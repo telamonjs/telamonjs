@@ -228,6 +228,44 @@ describe('telamonjs link / unlink in a multi-app workspace', () => {
     expect(snapshot([root, api])).toEqual(originals)
   })
 
+  it('warns per package when the checkout is behind the pinned range, also when already linked', () => {
+    const app = join(dir, 'behind')
+    const file = join(app, 'package.json')
+    write(file, { name: 'behind', dependencies: { '@telamonjs/ui': '^1.2.0', '@telamonjs/queue': '^1.0.0' } })
+    writeFileSync(join(app, 'pnpm-workspace.yaml'), 'packages: []\n') // its own root, not the stray one above
+    commit(app)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      link({ cwd: app, ui: join(checkout, 'packages/ui') })
+      // queue's checkout has no version: nothing to compare
+      expect(warn.mock.calls.map(c => String(c[0]))).toEqual([expect.stringContaining('local checkout ui@1.0.9 is behind the pinned ^1.2.0 — pull it')])
+      warn.mockClear()
+      // already linked: the pinned range is the one committed at HEAD
+      link({ cwd: app, ui: join(checkout, 'packages/ui'), quiet: true })
+      expect(warn).toHaveBeenCalledTimes(1)
+      warn.mockClear()
+      write(file, { name: 'behind', dependencies: { '@telamonjs/ui': '~1.0.9' } })
+      link({ cwd: app, ui: join(checkout, 'packages/ui') })
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('--quiet relink: an already linked app is left as is and nothing is printed', () => {
+    const app = join(dir, 'relink')
+    const file = join(app, 'package.json')
+    write(file, { name: 'relink', dependencies: { '@telamonjs/ui': '^1.0.1' } })
+    writeFileSync(join(app, 'pnpm-workspace.yaml'), 'packages: []\n') // its own root, not the stray one above
+    link({ cwd: app, ui: join(checkout, 'packages/ui') })
+    const linked = readFileSync(file, 'utf8')
+    const log = vi.mocked(console.log)
+    log.mockClear()
+    link({ cwd: app, ui: join(checkout, 'packages/ui'), quiet: true })
+    expect(readFileSync(file, 'utf8')).toBe(linked)
+    expect(log).not.toHaveBeenCalled()
+  })
+
   it('a workspace with no @telamonjs/* dependency fails without writing', () => {
     const repo = join(dir, 'empty-ws')
     write(join(repo, 'package.json'), { name: 'ws', workspaces: ['apps/*'] })
@@ -282,7 +320,7 @@ describe('monorepo template husky hooks', () => {
   it('post-commit relinks when node_modules still holds the injected checkout', () => {
     installAt(join(repo, 'node_modules/.pnpm/@telamonjs+ui@file+..+telamonjs+packages+ui/node_modules/@telamonjs/ui'))
     expect(run('post-commit')).toBe(0)
-    expect(logged()).toEqual(['telamonjs link'])
+    expect(logged()).toEqual(['telamonjs link --quiet'])
   })
 
   it('pre-commit unlinks a linked app and aborts when the lockfile update fails', () => {

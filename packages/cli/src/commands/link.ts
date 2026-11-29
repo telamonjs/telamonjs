@@ -42,6 +42,8 @@ export interface LinkOptions {
    */
   package?: string | string[]
   cwd?: string
+  /** Print only warnings and errors (for hooks that relink after each commit) */
+  quiet?: boolean
 }
 
 interface Workspace {
@@ -186,9 +188,8 @@ function scoped({ files }: Workspace, cwd: string): ScopedDependency[] {
   return found
 }
 
-// The specifier to go back to: the one committed at HEAD, else the latest
-// published version. Never the checkout's own version, which may not be on npm yet.
-function publishedRange(file: string, section: Section, name: string): string {
+/** The non-local specifier committed at HEAD, if any. */
+function committedRange(file: string, section: Section, name: string): string | undefined {
   try {
     const committed = (
       JSON.parse(
@@ -203,12 +204,30 @@ function publishedRange(file: string, section: Section, name: string): string {
   } catch {
     // not a git repository, no commit yet, or the file is new
   }
-  return '^' + execFileSync('npm', ['view', name, 'version'], { encoding: 'utf8' }).trim()
+  return undefined
+}
+
+// The specifier to go back to: the one committed at HEAD, else the latest
+// published version. Never the checkout's own version, which may not be on npm yet.
+const publishedRange = (file: string, section: Section, name: string): string =>
+  committedRange(file, section, name) ?? '^' + execFileSync('npm', ['view', name, 'version'], { encoding: 'utf8' }).trim()
+
+const triple = (version: string): number[] | undefined => /(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1).map(Number)
+
+// ponytail: compares against the range's first x.y.z (the lower bound of ^, ~,
+// >= and exact ranges); `||` ranges and prerelease tags are not parsed.
+function isBehind(version: unknown, range: string | undefined): boolean {
+  const local = typeof version === 'string' ? triple(version) : undefined
+  const pinned = range ? triple(range) : undefined
+  if (!local || !pinned) return false
+  const i = local.findIndex((n, index) => n !== pinned[index])
+  return i >= 0 && local[i] < pinned[i]
 }
 
 const nextStep = (manager: Manager) => console.log(chalk.cyan(`Next: ${manager} install`))
 
-export function link({ ui, package: pkgOption, cwd = process.cwd() }: LinkOptions = {}): void {
+export function link({ ui, package: pkgOption, cwd = process.cwd(), quiet = false }: LinkOptions = {}): void {
+  const log = quiet ? () => {} : console.log
   const workspace = locate(cwd, pkgOption)
   const { files, rootFile, manager } = workspace
   const dependencies = scoped(workspace, cwd)
@@ -236,6 +255,18 @@ export function link({ ui, package: pkgOption, cwd = process.cwd() }: LinkOption
     }
   }
 
+  // a checkout older than what the app pins (already linked: the range committed at HEAD)
+  const warned = new Set<string>()
+  for (const dep of dependencies) {
+    const range = isLocal(dep.spec) ? committedRange(dep.file, dep.section, dep.name) : dep.spec
+    const { version } = readJson(join(dirOf(dep.name), 'package.json'))
+    const message = `local checkout ${dep.name.slice(SCOPE.length)}@${String(version)} is behind the pinned ${range} — pull it`
+    if (!warned.has(message) && isBehind(version, range)) {
+      warned.add(message)
+      console.warn(chalk.yellow(message))
+    }
+  }
+
   // pnpm: an injected file: for a package with peers (the copy resolves the
   // app's react, next, @nestjs/*), else a live link: (also what an override
   // points at). npm and yarn know neither injected nor link:, so file:
@@ -250,7 +281,7 @@ export function link({ ui, package: pkgOption, cwd = process.cwd() }: LinkOption
         ;(pkg[dep.section] as Record<string, string>)[dep.name] = to
         if (injected) pkg.dependenciesMeta = { ...pkg.dependenciesMeta, [dep.name]: { injected: true } }
         const where = files.length > 1 ? ` (${relative(dirname(rootFile), file)})` : ''
-        if (dep.spec !== to) console.log(`${dep.name}: ${dep.spec} -> ${to}${where}`)
+        if (dep.spec !== to) log(`${dep.name}: ${dep.spec} -> ${to}${where}`)
       }
     })
   }
@@ -265,7 +296,7 @@ export function link({ ui, package: pkgOption, cwd = process.cwd() }: LinkOption
       else pkg.overrides = { ...pkg.overrides, ...links }
     })
   }
-  nextStep(manager)
+  if (!quiet) nextStep(manager)
 }
 
 export function unlink({ package: pkgOption, cwd = process.cwd() }: Omit<LinkOptions, 'ui'> = {}): void {

@@ -82,6 +82,7 @@ program
   .description('Point every @telamonjs/* dependency (all workspace packages) at a local TelamonJS checkout (injected file: or link:, plus overrides for their workspace packages)')
   .option('--ui <path>', 'The checkout\'s packages/ui (default: $TELAMONJS_UI, else ../telamonjs/packages/ui from the workspace root)')
   .option('--package <path...>', linkScope)
+  .option('-q, --quiet', 'Print only warnings and errors: an already linked app is left as is, silently (for a post-commit hook)')
   .action(runLink)
 
 program

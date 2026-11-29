@@ -7,6 +7,6 @@
 installed=$(cd -P apps/web/node_modules/@telamonjs/ui 2>/dev/null && pwd -P)
 case "$installed" in
   */.pnpm/@telamonjs+ui@file+*)
-    grep -Eq '"@telamonjs/ui": "(file|link):' apps/web/package.json || telamonjs link
+    grep -Eq '"@telamonjs/ui": "(file|link):' apps/web/package.json || telamonjs link --quiet
     ;;
 esac

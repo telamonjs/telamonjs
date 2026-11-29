@@ -142,7 +142,7 @@ afterwards. What is deprecated and why:
 ## Link a local TelamonJS checkout
 
 ```bash
-telamonjs link [--ui <path>] [--package <dir...>]   # @telamonjs/* from the checkout
+telamonjs link [--ui <path>] [--package <dir...>] [--quiet]   # @telamonjs/* from the checkout
 telamonjs unlink [--package <dir...>]               # back to the committed ranges
 pnpm install                                        # neither command installs
 ```
@@ -169,6 +169,21 @@ byte-identical. `--ui` defaults to `$TELAMONJS_UI`, else `../telamonjs/packages/
 next to the workspace root. Monorepo apps wrap both in `pnpm telamonjs:link` /
 `pnpm telamonjs:unlink`, and their husky hooks unlink before each commit and
 relink after it.
+
+`link` warns, per package, when the checkout is older than the range the app pins
+(for an entry that is already linked, the range committed at `HEAD`):
+`local checkout ui@1.15.3 is behind the pinned ^1.18.0 — pull it`. Linking an
+already linked app changes nothing; `--quiet` prints only warnings and errors, which
+is what a hook that relinks after each commit wants. A single app with a pre-commit
+`telamonjs unlink` relinks with:
+
+```sh
+# .husky/post-commit: relink when node_modules still holds the injected checkout
+installed=$(cd -P node_modules/@telamonjs/ui 2>/dev/null && pwd -P)
+case "$installed" in
+  */.pnpm/@telamonjs+ui@file+*) telamonjs link --quiet ;;
+esac
+```
 
 ## Other commands
 
