@@ -9,7 +9,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@telamonjs/queue": "^1.6.0",
+    "@telamonjs/queue": "^1.8.0",
     "{{scope}}/shared": "workspace:*",
     "@prisma/client": "7.10.1"
   },

@@ -1,5 +1,10 @@
 # Changelog
 
+## cli 1.7.1 (2026-11-29)
+
+- Generated apps mount the library's `AppProviders` instead of a hand-written provider tree.
+- New apps pin the current packages: ui 1.19, data 1.8, auth 1.8, permissions 1.5, queue 1.8 and logger 1.1.
+
 ## ui 1.19.0, data 1.8.0, auth 1.8.0, permissions 1.5.0, queue 1.8.0, logger 1.1.1 (2026-11-29)
 
 - `@telamonjs/queue` and `@telamonjs/logger` ship real CommonJS (`require` → `.cjs`, with `.d.cts` types). The
