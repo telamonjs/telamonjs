@@ -1450,6 +1450,8 @@ Types:
 - `QueueHealthResponse` (type)
 - `QueueHealthStatus` (type)
 - `QueueHttpDeps` (type)
+- `QueueHttpMessageParams` (type)
+- `QueueHttpMessages` (type)
 - `QueueSource` (type)
 - `QueueStatsEntry` (type)
 - `QueueStatsResponse` (type)
@@ -1465,6 +1467,7 @@ Types:
 
 - `ActorRequest` (type)
 - `GetActorFn` (type)
+- `QueueAuthorizeFn` (type)
 - `QueueHttpModuleOptions` (type)
 
 ## @telamonjs/cli

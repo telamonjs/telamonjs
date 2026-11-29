@@ -265,6 +265,27 @@ The stream's last frame is `event: reconnect`, so the dashboard reconnects at
 once and keeps showing `connected`. A client that stops reading is dropped
 sooner: once 1 MiB of frames is waiting for it, the route closes the stream.
 
+### Without `@telamonjs/permissions`
+
+Pass `authorize` instead of the two permission options: a guard the module adds
+after `guards` calls it with `'read'` (every `GET` route, the SSE stream and
+Redis metrics included) or `'write'` (every `POST`/`PATCH` route),
+`request.user` as your auth guard left it, and the request. `false` answers 403.
+It is mutually exclusive with `readPermission`/`writePermission`: `forRoot()`
+throws when both are given.
+
+```ts
+QueueHttpModule.forRoot({
+  depsFactory: () => ({ queues, jobConfigStore, contracts, eventBroadcaster }),
+  guards: [MyAuthGuard], // sets request.user
+  getActor: req => req.user.email,
+  authorize: (access, user) => {
+    const role = (user as { role?: string } | undefined)?.role
+    return role === 'ADMIN' || (access === 'read' && role === 'SUPPORT')
+  },
+})
+```
+
 ### Your own guard stack
 
 An app with its own guards and decorators passes them through `decorators`
@@ -294,6 +315,46 @@ QueueHttpModule.forRoot({
   (501 without `redis` in the deps). It is a read route: `guards`,
   `readPermission` and the `controller`/`read` decorators apply. It is off by
   default, so it can't shadow a route the app already serves at that path.
+
+### Messages
+
+The routes answer in English. `messages` on `forRoot()` (or on the `./http`
+deps, `QueueHttpDeps.messages`) replaces them by key, a string or a function of
+the key's params; a key you leave out keeps its default. `forRoot()`'s wins over
+the one `depsFactory` returns.
+
+```ts
+QueueHttpModule.forRoot({
+  // ...
+  messages: {
+    unknownQueue: ({ queueName }) => t('queue.unknownQueue', { queueName }), // your app's i18n
+    invalidJobConfig: ({ detail }) => t('queue.invalidJobConfig', { detail }),
+    notDispatchable: 'This job cannot be run manually',
+  },
+})
+```
+
+| Key | Params | Answered when |
+| --- | --- | --- |
+| `invalidLimit` | `{ max }` | 400: `limit` is not an integer from 1 to `max` |
+| `invalidOffset` | — | 400: `offset` is not an integer `>= 0` |
+| `invalidState` | `{ value, allowed }` | 400: unknown `state`/`status`/`statuses` |
+| `invalidDate` | `{ param }` | 400: `startDate`/`endDate` is not ISO 8601 |
+| `invalidJobConfig` | `{ detail }` | 400: a job config edit fails validation |
+| `invalidJobData` | `{ queueName, detail }` | 422: dispatch data fails the contract's `schema` |
+| `unknownQueue` | `{ queueName }` | 404: the queue does not exist |
+| `notDispatchable` | `{ queueName }` | 400: dispatch of a job that is not `dispatchable` |
+| `cleaned` | `{ removed, queues, failed }` | the `message` of a clean across every queue (`'*'`) |
+
+The adapters throw an `Error` whose `message` is the API's (a superjson-wrapped
+`{ json: { message } }`, a plain `{ message }`, or a class-validator `message`
+array joined with `; `), with the HTTP status on `error.status`, so the
+dashboard's toasts show these messages as they are.
+
+A clean across every queue that fails on some of them still answers 200 and
+lists them in `errors` by display label (contract `label`, else `description`,
+else the job name); the raw error is logged through the deps' `logger`, never
+sent to the client.
 
 ## Real-time updates (SSE)
 
