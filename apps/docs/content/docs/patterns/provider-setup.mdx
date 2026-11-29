@@ -347,6 +347,10 @@ import { iconRegistry } from '@/lib/icons'
 setIconResolver(name => iconRegistry[name])
 ```
 
+The resolver is client-side state, and `getIcon()` comes from the `'use client'` root, so it
+cannot be called from a Server Component; there, read `iconRegistry` directly (see
+[Troubleshooting](/docs/troubleshooting#calling-geticon-or-another-root-helper-from-a-server-component)).
+
 The same strings work everywhere an icon is accepted — menu items, `TabItem.icon`,
 `AdminHeader.icon` and dashboard items all take `string | IconComponent`:
 

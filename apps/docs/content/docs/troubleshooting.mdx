@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Two copies of a peer dependency, "No QueryClient set", consuming the packages via link:, NestJS guard exceptions across package instances, and the Zustand getSnapshot loop
+description: Two copies of a peer dependency, "No QueryClient set", consuming the packages via link:, NestJS guard exceptions across package instances, the Zustand getSnapshot loop, and calling a root helper from a Server Component
 ---
 
 Most hard-to-read errors in a TelamonJS app have one of two causes: **two copies of a peer
@@ -194,3 +194,26 @@ const data = formState.forms[formId]
 
 Static selectors (`state => state.items`) are fine. The full explanation, the trade-offs and when
 to reach for `useShallow` are in [Zustand Selector Pattern](/docs/patterns/zustand-selector).
+
+---
+
+## Calling `getIcon()` (or another root helper) from a Server Component
+
+**Symptom:** the page type-checks and builds, then fails at request time with
+`Attempted to call getIcon() from the server but getIcon is on the client`.
+
+**Cause:** the `@telamonjs/ui` root entry is `'use client'`. In a Server Component, everything
+imported from it is a client reference: components can be rendered and passed as props, but
+functions cannot be called. `getIcon()` is client-side on purpose: it consults the resolver that
+`setIconResolver()` registers in the browser, which a server render would not see anyway.
+
+**Fix:** keep server code on server-safe modules.
+
+- **Icons:** look the name up in your own registry (the `src/lib/icons.ts` of
+  [Icon Resolver](/docs/patterns/provider-setup#icon-resolver-seticonresolver), which has no
+  `'use client'`), import the Lucide component directly, or pass the icon **name** to a client
+  component and let it resolve it.
+- **`cn()`:** the library does not export one; use your app's own (`src/lib/utils.ts` in a
+  generated app), which is safe on both sides.
+- **Pagination, Prisma and cache helpers:** import them from
+  [`@telamonjs/ui/server`](/docs/reference/exports), never from the root.
