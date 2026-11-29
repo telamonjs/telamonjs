@@ -41,6 +41,27 @@ export function AuditEntryChanges({ log }: { log: AuditLogRow }) {
   (`before={null}`) lists every field of `after`. When nothing differs, the viewer says so and the
   toggle still shows every field. Unchanged fields render muted.
 - `null` shows as `null` and a missing value as `—`, so "cleared" and "not recorded" stay distinct.
+- Booleans show as a localized "Yes" / "No".
+
+## Field names
+
+Rows are headed by the raw key unless you name them. `fieldLabels` takes a map or a function of
+the key (`undefined` falls back to the key); either may return a `msg()`. A diff entry can also
+carry its own name, `{ field: { old, new, label } }` (same for `{ before, after }` and
+`{ from, to }`), which wins over `fieldLabels`. A renamed row keeps the raw key as its header's
+`title`, so it is still one hover away.
+
+```tsx
+import { AuditChangesViewer } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+
+<AuditChangesViewer
+  before={log.before}
+  after={log.after}
+  fieldLabels={{ nome: 'Name', ativo: msg('users.fields.active') }}
+/>
+<AuditChangesViewer changes={{ ativo: { old: false, new: true, label: 'Active' } }} />
+```
 
 ## Redaction
 
@@ -63,6 +84,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |
 
 Labels come from the library messages (`telamonjs.admin.auditChanges.*`).
@@ -70,8 +92,8 @@ Labels come from the library messages (`telamonjs.admin.auditChanges.*`).
 ## What stays in your app
 
 The rest of the audit detail: who, when, IP, user agent, action badges and entity names (compose
-them with [DetailCard](/docs/components/detail-card) and [Tabs](/docs/components/tabs)), field
-display names, and adapting other shapes. A list of changes, for example, becomes a diff in one line:
+them with [DetailCard](/docs/components/detail-card) and [Tabs](/docs/components/tabs)), and
+adapting other shapes. A list of changes, for example, becomes a diff in one line:
 `Object.fromEntries(list.map(c => [c.field, { from: c.from, to: c.to }]))`.
 
 ## Related

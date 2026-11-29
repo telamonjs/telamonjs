@@ -126,6 +126,7 @@ Runtime:
 - `Dialog`
 - `DialogClose`
 - `DialogContent`
+- `DialogDefaultsProvider`
 - `DialogDescription`
 - `DialogFooter`
 - `DialogFrame`
@@ -469,7 +470,9 @@ Types:
 - `DetailStatsGridProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailStatusProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DialogConfig` (type)
+- `DialogDefaultsProviderProps` (type)
 - `DialogFrameProps` (type)
+- `DialogHeaderActionsContext` (type)
 - `DialogHeaderConfig` (type)
 - `DialogHeaderProps` (type)
 - `DialogHeight` (type)
@@ -917,8 +920,10 @@ Types:
 Runtime:
 
 - `DEFAULT_REDACT_KEYS`
+- `computeChanges`
 - `computeDiff`
 - `createPaginatedResponse`
+- `paginationArgs`
 - `redactPayload`
 - `resolveSort`
 - `resolveSortPath`
@@ -935,7 +940,9 @@ Types:
 - `FilterOption` (type)
 - `FilterValue` (type)
 - `PaginatedResponse` (type)
+- `PaginationInput` (type)
 - `PaginationParams` (type)
+- `RedactPayloadOptions` (type)
 - `SortField` (type)
 
 ### `@telamonjs/data/prisma`
@@ -948,6 +955,7 @@ Runtime:
 - `buildSearchConditions`
 - `buildWhereClause`
 - `createPaginationContext`
+- `resolveOrderBy`
 
 Types:
 
@@ -963,7 +971,9 @@ Types:
 - `PrismaClient` (type)
 - `PrismaIncludeClause` (type)
 - `PrismaOrderBy` (type)
+- `PrismaOrderByDefaults` (type)
 - `PrismaWhereClause` (type)
+- `ResolveOrderByOptions` (type)
 - `SearchCondition` (type)
 
 ### `@telamonjs/data/nest`
@@ -986,6 +996,7 @@ Types:
 - `HealthModuleOptions` (type)
 - `HealthResponse` (type)
 - `PrismaErrorMessage` (type)
+- `PrismaErrorRule` (type)
 - `PrismaExceptionFilterOptions` (type)
 - `PrismaKnownRequestErrorLike` (type)
 - `PrismaValidationErrorLike` (type)
@@ -1038,17 +1049,20 @@ Runtime:
 
 Types:
 
+- `ApiKeyGuardMessage` (type)
 - `ApiKeyGuardOptions` (type)
 - `ApiKeyOptions` (type)
 - `ApiKeyVerifier` (type)
 - `AuthUser` (type)
 - `JwtAuthGuardClass` (type)
+- `JwtAuthGuardMessage` (type)
 - `JwtAuthGuardOptions` (type)
 - `JwtPayload` (type)
 - `MfJwtPayload` (type)
 - `RequestLike` (type)
 - `RoleInfo` (type)
 - `ServicePrincipal` (type)
+- `ValidateUserCacheStore` (type)
 
 ### `@telamonjs/auth/next`
 
@@ -1086,18 +1100,23 @@ Types:
 - `PermissionClause` (type)
 - `PermissionDefinition` (type)
 - `PermissionRow` (type)
+- `PermissionSubject` (type)
 - `ResolvedPermission` (type)
 - `RoleInfo` (type)
+- `RoleRef` (type)
 - `UserWithPermissions` (type)
 
 ### `@telamonjs/permissions/nest`
 
 Runtime:
 
+- `AUTHENTICATED_KEY`
+- `Authenticated`
 - `IS_PUBLIC_KEY`
 - `PERMISSIONS_KEY`
 - `Permissions`
 - `Public`
+- `RequireAllPermissions`
 - `RequirePermission`
 - `createPermissionsGuard`
 
@@ -1105,7 +1124,9 @@ Types:
 
 - `PermissionClause` (type)
 - `PermissionDeniedContext` (type)
+- `PermissionSubject` (type)
 - `PermissionsGuardOptions` (type)
+- `RoleRef` (type)
 - `UserWithPermissions` (type)
 
 ### `@telamonjs/permissions/prisma/schema.prisma`
@@ -1387,6 +1408,7 @@ Runtime:
 - `handleGetJobConfigs`
 - `handleGetJobs`
 - `handleGetJobsAll`
+- `handleGetRedisMetrics`
 - `handleGetStats`
 - `handlePerformAction`
 - `handlePromoteJob`
@@ -1431,6 +1453,8 @@ Types:
 - `QueueHealthResponse` (type)
 - `QueueHealthStatus` (type)
 - `QueueHttpDeps` (type)
+- `QueueHttpMessageParams` (type)
+- `QueueHttpMessages` (type)
 - `QueueSource` (type)
 - `QueueStatsEntry` (type)
 - `QueueStatsResponse` (type)
@@ -1446,6 +1470,7 @@ Types:
 
 - `ActorRequest` (type)
 - `GetActorFn` (type)
+- `QueueAuthorizeFn` (type)
 - `QueueHttpModuleOptions` (type)
 
 ## @telamonjs/cli

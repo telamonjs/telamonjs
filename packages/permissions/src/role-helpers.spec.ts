@@ -43,4 +43,12 @@ describe('role-helpers', () => {
     expect(getPrimaryRole(null)).toBeNull()
     expect(getPrimaryRole()).toBeNull()
   })
+
+  it('accepts roles as plain strings', () => {
+    expect(isAdminRole('admin')).toBe(true)
+    expect(isAdminRole(null, ['agente', 'superadmin'])).toBe(true)
+    expect(isSuperAdminRole('superadmin')).toBe(true)
+    expect(isSuperAdminRole(null, ['admin', { code: 'superadmin' }])).toBe(true)
+    expect(hasGlobalDataVisibility('agente')).toBe(false)
+  })
 })

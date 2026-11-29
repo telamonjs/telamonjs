@@ -30,4 +30,10 @@ export {
   type PermissionCatalogDiff
 } from './catalog'
 
-export type { RoleInfo, UserWithPermissions, PermissionClause } from './types'
+export type {
+  RoleInfo,
+  RoleRef,
+  PermissionSubject,
+  UserWithPermissions,
+  PermissionClause
+} from './types'

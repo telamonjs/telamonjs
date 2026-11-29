@@ -4,8 +4,8 @@
  * Prisma query helpers.
  */
 
-import { describe, it, expect } from 'vitest'
-import { buildPrismaOrderBy, buildPrismaOrderByMulti } from './order-by.js'
+import { describe, it, expect, expectTypeOf } from 'vitest'
+import { buildPrismaOrderBy, buildPrismaOrderByMulti, type PrismaOrderBy } from './order-by.js'
 import type { SortField } from '../contract.js'
 
 describe('prisma-helpers', () => {
@@ -187,6 +187,51 @@ describe('prisma-helpers', () => {
         { categoria: { nome: 'asc' } },
         { status: 'asc' },
       ])
+    })
+  })
+
+  describe('missing sort and defaults', () => {
+    it('a missing or empty sortBy means no ordering, instead of a TypeError', () => {
+      expect(buildPrismaOrderBy(undefined)).toBeUndefined()
+      expect(buildPrismaOrderBy(null)).toBeUndefined()
+      expect(buildPrismaOrderBy('')).toBeUndefined()
+      expect(buildPrismaOrderBy(undefined, 'asc')).toBeUndefined()
+    })
+
+    it('keeps the old return type for a string sortBy (overload)', () => {
+      expectTypeOf(buildPrismaOrderBy('name')).toEqualTypeOf<PrismaOrderBy>()
+      const optional: string | undefined = undefined
+      expectTypeOf(buildPrismaOrderBy(optional)).toEqualTypeOf<PrismaOrderBy | undefined>()
+    })
+
+    it('falls back to defaultSortBy when given', () => {
+      expect(buildPrismaOrderBy(undefined, undefined, undefined, { defaultSortBy: 'name' })).toEqual({
+        name: 'desc',
+      })
+      expect(buildPrismaOrderBy('', 'asc', undefined, { defaultSortBy: 'customer_name' })).toEqual({
+        customer: { name: 'asc' },
+      })
+    })
+
+    it('defaultOrder replaces desc only when sortOrder is missing', () => {
+      expect(buildPrismaOrderBy('name', undefined, undefined, { defaultOrder: 'asc' })).toEqual({ name: 'asc' })
+      expect(buildPrismaOrderBy('name', 'desc', undefined, { defaultOrder: 'asc' })).toEqual({ name: 'desc' })
+      expect(buildPrismaOrderBy('name')).toEqual({ name: 'desc' })
+    })
+
+    it('Multi: a missing list is no ordering; an empty one takes the default', () => {
+      expect(buildPrismaOrderByMulti(undefined)).toEqual([])
+      expect(buildPrismaOrderByMulti(null)).toEqual([])
+      expect(buildPrismaOrderByMulti([], undefined, { defaultSortBy: 'name', defaultOrder: 'asc' })).toEqual([
+        { name: 'asc' },
+      ])
+      expect(buildPrismaOrderByMulti(undefined, undefined, { defaultSortBy: 'name' })).toEqual([{ name: 'desc' }])
+    })
+
+    it('Multi: an entry without order takes defaultOrder; one without field is dropped', () => {
+      const sent = [{ field: 'name' }, { field: '', order: 'asc' }] as unknown as SortField[]
+      expect(buildPrismaOrderByMulti(sent, undefined, { defaultOrder: 'asc' })).toEqual([{ name: 'asc' }])
+      expect(buildPrismaOrderByMulti(sent)).toEqual([{ name: 'desc' }])
     })
   })
 })

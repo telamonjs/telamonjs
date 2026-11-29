@@ -32,8 +32,8 @@ export async function handleGetJobs(
     throw new QueueHttpError('Missing required query parameter: queueName', 400)
   }
 
-  const state = parseJobState(params.state, 'waiting')
-  const { limit } = parseListQuery(params, 50)
+  const state = parseJobState(deps, params.state, 'waiting')
+  const { limit } = parseListQuery(deps, params, 50)
   const queue = getQueueOrThrow(deps, queueName)
 
   const jobs = await fetchJobsByState(deps, queue, queueName, state, 0, limit - 1)
@@ -45,8 +45,8 @@ export async function handleGetJobsAll(
   deps: QueueHttpDeps,
   params: GetJobsAllParams
 ): Promise<JobsAllResponse> {
-  const state = parseJobState(params.status, 'waiting')
-  const { limit, offset } = parseListQuery(params, 100)
+  const state = parseJobState(deps, params.status, 'waiting')
+  const { limit, offset } = parseListQuery(deps, params, 100)
   const search = params.search
   const hasSearch = Boolean(search && search.trim())
 

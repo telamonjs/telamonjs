@@ -62,7 +62,9 @@ EventSource/SSE, which can't send headers), then the NextAuth cookies. Cookie
 decoding is salt-aware (`__Secure-` names under HTTPS) and reassembles chunked
 cookies. While a `__Secure-` cookie is present, the plain one is never read; an
 HTTPS-only API passes `cookieNames: ['__Secure-authjs.session-token']` so it is
-never read at all. Opt a route out with `@Public()`.
+never read at all. Opt a route out with `@Public()`. A Bearer that fails to
+decode falls through to `?token=` and the cookies; `bearerFallthrough: false`
+makes it a hard 401.
 
 A token in the URL ends up in access logs, proxies and Referer headers, so
 read `?token=` only on SSE requests (`Accept: text/event-stream`, which
@@ -86,6 +88,10 @@ every request; `undefined` falls back to the env vars:
 createJwtAuthGuard({ secret: () => process.env.AUTH_SECRET })
 ```
 
+With no secret at all (option and env vars empty), every request that needs a
+session fails with a configuration error, a 500 logged once, instead of a 401:
+a missing secret is a deployment error, not a bad token.
+
 While the package is linked (`link:`/`file:`), its `@nestjs/common` is not the
 host's, and the host's filters turn the guard's 401 into a 500. Pass
 `createException` so the guard throws the host's class (same signature as the
@@ -98,6 +104,19 @@ const createException = (status: 401 | 403, message: string) =>
   status === 401 ? new UnauthorizedException(message) : new ForbiddenException(message)
 
 createJwtAuthGuard({ createException })
+```
+
+The 401 texts are English. Replace any of them with `messages` (a key left out
+keeps its default; `createException` receives the replaced text):
+
+```ts
+createJwtAuthGuard({
+  messages: {
+    invalidToken: 'Token inválido ou expirado',         // 'Invalid or expired token'
+    sessionInvalid: 'Sessão não é mais válida',          // 'Session is no longer valid'
+    impersonationInactive: 'Personificação encerrada',   // 'Impersonation session is no longer active'
+  },
+})
 ```
 
 ## Impersonation
@@ -179,6 +198,46 @@ reason going to the Nest `Logger`. A thrown error propagates (a 5xx), like
 `resolveUser`'s, so a database outage doesn't sign users out. The cache is in
 memory, per process, bounded to 1000 tokens, and never keeps a thrown error.
 
+The cache is keyed by a hash of the session token and indexed by user, so
+`JwtAuthGuard.invalidateUser(userId)` (a static of the guard class) drops every
+cached verdict of that user, including the impersonations they started. Call it
+from the flows that deactivate a user or end their sessions. On several
+replicas, pass a shared store so the call reaches all of them: an object with
+`get(key)`, `set(key, value, ttlMs, userIds)` and `deleteUser(userId)`, string
+values with a millisecond TTL, the shape of a Redis client:
+
+```ts
+import Redis from 'ioredis'
+import { createJwtAuthGuard, type ValidateUserCacheStore } from '@telamonjs/auth/nest'
+
+const redis = new Redis(process.env.REDIS_URL!)
+const validateUserCache: ValidateUserCacheStore = {
+  get: (key) => redis.get(`authz:${key}`),
+  set: (key, value, ttlMs, userIds) => {
+    const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+    for (const id of userIds) tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+    return tx.exec()
+  },
+  deleteUser: async (userId) => {
+    const keys = await redis.smembers(`authz:user:${userId}`)
+    await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+  },
+}
+
+export class JwtAuthGuard extends createJwtAuthGuard({
+  validateUserCacheTtlMs: 300_000,
+  validateUserCache,
+}) { /* validateUser as above */ }
+
+// users.service.ts, after setting active = false
+await JwtAuthGuard.invalidateUser(user.id)
+```
+
+A store error is logged and treated as a miss (`validateUser` runs), so a
+Redis outage costs database checks, never logins. Without a shared store the
+TTL is the bound: each replica forgets a verdict at most that long after it
+was cached.
+
 ## Service-to-service (API keys)
 
 Jobs, CI and other APIs call with a key instead of a session. A route that
@@ -198,10 +257,12 @@ export const InternalKeyGuard = createApiKeyGuard({
 
 `verify(key, request)` returns a principal, or `null` (any falsy value) to
 reject (sync or async, so a database lookup fits too). The principal goes to `request.servicePrincipal`;
-`request.user` is left alone. Anything else is a generic 401 (`createException`
-applies); the guard logs nothing, and a thrown verifier error propagates.
-`staticApiKey` compares sha256 digests with `timingSafeEqual` and rejects
-everything while the expected key is unset.
+`request.user` is left alone. Anything else is a generic 401 'Invalid or
+missing API key' (`createException` applies; `messages: { invalidKey: '…' }`
+replaces the text); the guard logs nothing, and a thrown verifier error
+propagates. `staticApiKey` compares sha256 digests with `timingSafeEqual` and
+rejects everything while the expected key is unset: a missing env var is that
+same 401, on purpose (fail closed), not a 500.
 
 A route that takes a session **or** a key: give the session guard `apiKey` and
 mark the route.
@@ -222,6 +283,19 @@ Unmarked routes never read the key.
 Keys stored in the database: `generateApiKey(prefix?)` (32 random bytes,
 base64url) and `await hashApiKey(key)` (hex sha256) from the core entry. Store
 the hash, show the key once, look it up by `hashApiKey(key)` in `verify`.
+`inject` hands Nest providers to `verify`, after `request` (the guard is then
+built by DI):
+
+```ts
+export const IntegrationKeyGuard = createApiKeyGuard({
+  inject: [PrismaService],
+  verify: async (key, _request, prisma: PrismaService) =>
+    prisma.integration.findUnique({ where: { keyHash: await hashApiKey(key) } }),
+})
+```
+
+A principal with a `permissions` array is checked by `@telamonjs/permissions`'
+guard on routes marked `@AllowServiceToken()`.
 Scopes, rotation and audit logging stay in your app.
 
 ## Core (isomorphic)

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   Injectable,
   Logger,
@@ -29,6 +30,15 @@ export interface RequestLike {
   url?: string
 }
 
+/** The 401s `createJwtAuthGuard` emits; keys of its `messages` option. */
+export type JwtAuthGuardMessage = 'invalidToken' | 'sessionInvalid' | 'impersonationInactive'
+
+const DEFAULT_MESSAGES: Record<JwtAuthGuardMessage, string> = {
+  invalidToken: 'Invalid or expired token',
+  sessionInvalid: 'Session is no longer valid',
+  impersonationInactive: 'Impersonation session is no longer active',
+}
+
 export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
   /**
    * The JWE secret, or a function resolved on every request (sync or async).
@@ -39,8 +49,12 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * createJwtAuthGuard({ secret: () => process.env.AUTH_SECRET })
    * ```
    *
-   * `undefined` (static or returned) falls back to
-   * `process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET`.
+   * `undefined` or `''` (static or returned) falls back to
+   * `process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET`. When all of
+   * them are empty, the guard throws a configuration `Error` (a 500, logged
+   * once through Nest's `Logger`) on every request that needs a session,
+   * instead of a 401: a missing secret is a deployment error, not a bad
+   * token. `@Public()` routes and accepted API keys do not need it.
    */
   secret?: string | (() => string | undefined | Promise<string | undefined>)
   /**
@@ -62,6 +76,17 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * serves both guards (this guard only ever passes 401).
    */
   createException?: (status: 401 | 403, message: string) => Error
+  /**
+   * Replaces the English text of the guard's 401s (also what
+   * `createException` receives). A key left out keeps its default:
+   *
+   * - `invalidToken`: 'Invalid or expired token' (no token decodes)
+   * - `sessionInvalid`: 'Session is no longer valid' (`resolveUser` returned
+   *   `null`, or `validateUser` rejected)
+   * - `impersonationInactive`: 'Impersonation session is no longer active'
+   *   (`isImpersonationActive` said no)
+   */
+  messages?: Partial<Record<JwtAuthGuardMessage, string>>
   /**
    * Cookie names to look for the session token in, in priority order.
    * Default: [`__Secure-${salt}`, salt]. The `__Secure-` cookie, which only a
@@ -100,9 +125,17 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * Default: no cache. The cache is in memory, per guard class (per process),
    * bounded to 1000 tokens; a thrown error is never cached. A change in the
    * database (user deactivated, sessions revoked) takes up to this long to
-   * apply — keep it short (e.g. `30_000`).
+   * apply — keep it short (e.g. `30_000`), or call the guard's static
+   * `invalidateUser(userId)` from the flow that makes the change.
    */
   validateUserCacheTtlMs?: number
+  /**
+   * Where the `validateUser` verdicts live instead of the in-memory default.
+   * Pass a shared store (Redis) when the API runs on several replicas, so
+   * `invalidateUser(userId)` on one of them reaches all. Needs
+   * `validateUserCacheTtlMs`. See `ValidateUserCacheStore`.
+   */
+  validateUserCache?: ValidateUserCacheStore
   /**
    * Lets routes marked `@AllowServiceToken()` take an API key instead of a
    * session. On those routes a valid key passes and attaches the verifier's
@@ -131,6 +164,50 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * option.
    */
   allowQueryToken?: boolean | ((request: RequestLike) => boolean)
+  /**
+   * Whether a Bearer token that fails to decode falls through to `?token=`
+   * and the cookies. Default: `true`. Pass `false` so an invalid or expired
+   * Bearer is a hard 401 ('Invalid or expired token'): an API client that
+   * sends a Bearer then never authenticates by an ambient cookie instead.
+   */
+  bearerFallthrough?: boolean
+}
+
+/**
+ * Storage for the `validateUser` verdicts, shaped after a Redis client: string
+ * values with a millisecond TTL. Keys are a SHA-256 of the session token
+ * (base64url), never the token itself; values are the JSON verdict (`true`,
+ * `false` or a reason string). Methods may be sync or async. A store error is
+ * logged and treated as a miss: `validateUser` decides, so a cache outage is
+ * never an auth outage.
+ *
+ * ```ts
+ * const redis = new Redis(process.env.REDIS_URL)
+ * const store: ValidateUserCacheStore = {
+ *   get: (key) => redis.get(`authz:${key}`),
+ *   set: (key, value, ttlMs, userIds) => {
+ *     const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+ *     for (const id of userIds) tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+ *     return tx.exec()
+ *   },
+ *   deleteUser: async (userId) => {
+ *     const keys = await redis.smembers(`authz:user:${userId}`)
+ *     await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+ *   },
+ * }
+ * ```
+ */
+export interface ValidateUserCacheStore {
+  /** The stored value, or `null`/`undefined` on a miss (or an expired entry). */
+  get(key: string): string | null | undefined | Promise<string | null | undefined>
+  /**
+   * Stores `value` for `ttlMs`. `userIds` are the users whose
+   * `invalidateUser` must drop this entry: the token's user and, while
+   * impersonating, the actor too. Index the key under each (a Redis set).
+   */
+  set(key: string, value: string, ttlMs: number, userIds: string[]): unknown
+  /** Drops every entry indexed under `userId`. Required by `invalidateUser`. */
+  deleteUser?(userId: string): unknown
 }
 
 /**
@@ -146,6 +223,10 @@ export function sseOnlyQueryToken(request: RequestLike): boolean {
   return value.toLowerCase().includes('text/event-stream')
 }
 
+const MISSING_SECRET =
+  'createJwtAuthGuard: no secret configured. Pass the `secret` option or set ' +
+  'AUTH_SECRET (or NEXTAUTH_SECRET); every authenticated request fails with a 500 until then.'
+
 /** Most tokens the `validateUser` cache keeps; past it, the oldest goes first. */
 const VALIDATE_CACHE_MAX = 1000
 
@@ -155,6 +236,8 @@ interface TokenCandidate {
   salts: string[]
   /** Came from `?token=` (drives the non-SSE warning). */
   fromQuery?: boolean
+  /** Came from `Authorization: Bearer` (drives `bearerFallthrough`). */
+  fromBearer?: boolean
 }
 
 /**
@@ -219,9 +302,60 @@ export class JwtAuthGuardBase<TUser> implements CanActivate {
 }
 
 /** Constructor type returned by `createJwtAuthGuard` (subclassable, DI-friendly). */
-export type JwtAuthGuardClass<TUser> = new (
+export type JwtAuthGuardClass<TUser> = (new (
   reflector?: Reflector
-) => JwtAuthGuardBase<TUser>
+) => JwtAuthGuardBase<TUser>) & {
+  /**
+   * Drops the cached `validateUser` verdicts of every session of `userId`
+   * (and of the impersonations it started), so the next request of each runs
+   * `validateUser` again. Call it after deactivating a user or ending their
+   * sessions. With a shared `validateUserCache` it reaches every replica; the
+   * in-memory default only reaches this process. Resolves at once without
+   * `validateUserCacheTtlMs`; rejects when the store has no `deleteUser`.
+   */
+  invalidateUser(userId: string): Promise<void>
+}
+
+/** In-memory default for `validateUserCache`, per guard class. */
+function memoryCache(): Required<ValidateUserCacheStore> {
+  // ponytail: FIFO eviction via Map insertion order; an LRU if churn shows up.
+  const entries = new Map<
+    string,
+    { value: string; expiresAt: number; userIds: string[] }
+  >()
+  return {
+    get(key) {
+      const hit = entries.get(key)
+      if (hit && hit.expiresAt > Date.now()) return hit.value
+      entries.delete(key)
+      return undefined
+    },
+    set(key, value, ttlMs, userIds) {
+      if (entries.size >= VALIDATE_CACHE_MAX) {
+        entries.delete(entries.keys().next().value as string)
+      }
+      entries.set(key, { value, expiresAt: Date.now() + ttlMs, userIds })
+    },
+    deleteUser(userId) {
+      for (const [key, entry] of entries) {
+        if (entry.userIds.includes(userId)) entries.delete(key)
+      }
+    },
+  }
+}
+
+/** A stored verdict, or `undefined` for a miss or an unreadable value. */
+function parseVerdict(raw: string | null | undefined): boolean | string | undefined {
+  if (raw == null) return undefined
+  try {
+    const verdict: unknown = JSON.parse(raw)
+    return typeof verdict === 'boolean' || typeof verdict === 'string'
+      ? verdict
+      : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * Creates the authentication guard: decodes the NextAuth session JWE
@@ -252,22 +386,49 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   const cookieNames = options?.cookieNames ?? [`__Secure-${salt}`, salt]
   // Bearer/query arrive without a cookie name — we try every possible salt
   const headerSalts = [...new Set([salt, ...cookieNames])]
-  const unauthorized = (message: string): Error =>
-    options?.createException?.(401, message) ??
-    new UnauthorizedException(message)
+  const unauthorized = (key: JwtAuthGuardMessage): Error => {
+    const message = options?.messages?.[key] ?? DEFAULT_MESSAGES[key]
+    return (
+      options?.createException?.(401, message) ??
+      new UnauthorizedException(message)
+    )
+  }
   // Once per guard class: a warning per request would flood the logs
   let warnedIrrevocable = false
   let warnedQueryToken = false
+  let loggedMissingSecret = false
   const logger = new Logger('JwtAuthGuard')
   const cacheTtl = options?.validateUserCacheTtlMs ?? 0
+  if (options?.validateUserCache && !(cacheTtl > 0)) {
+    throw new Error('createJwtAuthGuard: validateUserCache needs validateUserCacheTtlMs')
+  }
   // Keyed by the token, not the user id: a verdict can depend on its claims
   // (session id, authTime), and a new login must not inherit an old `false`.
-  // ponytail: FIFO eviction via Map insertion order; an LRU if churn shows up.
-  const verdicts = new Map<string, { verdict: boolean | string; expiresAt: number }>()
+  // Indexed by user id, so invalidateUser can still drop all of a user's.
+  const verdicts = options?.validateUserCache ?? memoryCache()
+  /** A store error is a miss, not an outage: validateUser decides. */
+  const safely = async <T>(op: string, run: () => T): Promise<Awaited<T> | undefined> => {
+    try {
+      return await run()
+    } catch (error) {
+      logger.warn(`validateUser cache ${op} failed: ${String(error)}`)
+      return undefined
+    }
+  }
 
   @Injectable()
   class JwtAuthGuard extends JwtAuthGuardBase<TUser> {
     private readonly reflector: Reflector
+
+    static async invalidateUser(userId: string): Promise<void> {
+      if (!(cacheTtl > 0)) return
+      if (!verdicts.deleteUser) {
+        throw new Error(
+          'invalidateUser: the validateUserCache store has no deleteUser(userId)'
+        )
+      }
+      await verdicts.deleteUser(userId)
+    }
 
     // Reflector is stateless; the default covers instantiation outside DI (tests, @UseGuards)
     constructor(reflector?: Reflector) {
@@ -299,10 +460,21 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       }
 
       // Resolved here, per request: a function reads values loaded after import
-      const secret =
+      const configured =
         typeof options?.secret === 'function'
           ? await options.secret()
           : options?.secret
+      const secret =
+        configured || process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
+      // A deployment error, not a bad token: a 401 would sign every user out
+      // and hide the cause, so fail loud (500) and log it once
+      if (!secret) {
+        if (!loggedMissingSecret) {
+          loggedMissingSecret = true
+          logger.error(MISSING_SECRET)
+        }
+        throw new Error(MISSING_SECRET)
+      }
 
       for (const candidate of this.extractTokenCandidates(request)) {
         for (const candidateSalt of candidate.salts) {
@@ -320,12 +492,12 @@ export function createJwtAuthGuard<TUser = AuthUser>(
                   context
                 ))
               if (!active) {
-                throw unauthorized('Impersonation session is no longer active')
+                throw unauthorized('impersonationInactive')
               }
             }
             const user = await this.resolveUser(payload, context)
             if (user == null) {
-              throw unauthorized('Session is no longer valid')
+              throw unauthorized('sessionInvalid')
             }
             // A thrown error propagates (5xx), like resolveUser's: an outage
             // must not look like an expired session and sign every user out
@@ -339,7 +511,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
               logger.warn(
                 `validateUser rejected user ${payload.id}: ${verdict || 'returned false'}`
               )
-              throw unauthorized('Session is no longer valid')
+              throw unauthorized('sessionInvalid')
             }
             if (
               payload.impersonatedUserId &&
@@ -371,9 +543,12 @@ export function createJwtAuthGuard<TUser = AuthUser>(
             return true
           }
         }
+        if (candidate.fromBearer && options?.bearerFallthrough === false) {
+          throw unauthorized('invalidToken')
+        }
       }
 
-      throw unauthorized('Invalid or expired token')
+      throw unauthorized('invalidToken')
     }
 
     protected override allowQueryToken(request: RequestLike): boolean {
@@ -387,16 +562,17 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       payload: MfJwtPayload,
       context: ExecutionContext
     ): Promise<boolean | string> {
-      const hit = verdicts.get(token)
-      if (hit && hit.expiresAt > Date.now()) return hit.verdict
-      verdicts.delete(token)
+      if (!(cacheTtl > 0)) return this.validateUser(user, payload, context)
+      const key = createHash('sha256').update(token).digest('base64url')
+      const hit = parseVerdict(await safely('get', () => verdicts.get(key)))
+      if (hit !== undefined) return hit
       const verdict = await this.validateUser(user, payload, context)
-      if (cacheTtl > 0) {
-        if (verdicts.size >= VALIDATE_CACHE_MAX) {
-          verdicts.delete(verdicts.keys().next().value as string)
-        }
-        verdicts.set(token, { verdict, expiresAt: Date.now() + cacheTtl })
-      }
+      const userIds = [payload.id, payload.originalUserId].filter(
+        (id): id is string => !!id
+      )
+      await safely('set', () =>
+        verdicts.set(key, JSON.stringify(verdict), cacheTtl, userIds)
+      )
       return verdict
     }
 
@@ -406,7 +582,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       // Priority 1: Bearer token from Authorization header (API pattern)
       const authHeader = request.headers['authorization']
       if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-        candidates.push({ token: authHeader.substring(7), salts: headerSalts })
+        candidates.push({ token: authHeader.substring(7), salts: headerSalts, fromBearer: true })
       }
 
       // Priority 2: query param (SSE/EventSource cannot send custom headers)

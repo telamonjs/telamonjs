@@ -241,6 +241,14 @@ The guard looks for the session token in three places, in priority order:
 On success the guard attaches the decoded `AuthUser` to `request.user`; any
 failure is a single `UnauthorizedException('Invalid or expired token')`.
 
+A Bearer token that fails to decode falls through to the next places by
+default. `bearerFallthrough: false` makes it a hard 401 instead, so a client
+that sends a Bearer never authenticates by an ambient cookie:
+
+```ts
+export const JwtAuthGuard = createJwtAuthGuard({ bearerFallthrough: false })
+```
+
 ### Tokens in URLs
 
 A session token in the URL is copied wherever the URL goes: access logs,
@@ -280,8 +288,15 @@ export const JwtAuthGuard = createJwtAuthGuard({
 })
 ```
 
-Returning `undefined` falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`, as with
-a static value. Subclasses inherit it unchanged.
+Returning `undefined` (or `''`) falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`,
+as with a static value. Subclasses inherit it unchanged.
+
+When the option and both env vars are empty, the guard does not answer 401:
+a missing secret is a deployment error, and a 401 would sign every user out
+while hiding the cause. Every request that needs a session fails with a plain
+`Error` (a 500, never passed to `createException`), and the guard logs it once
+through Nest's `Logger`. `@Public()` routes and accepted API keys never read
+the secret, so they keep working.
 
 ### Throwing the host's exceptions (`createException`)
 
@@ -292,6 +307,27 @@ the package is linked and that copy is not the host's — see
 [NestJS guard exceptions across package instances](/docs/troubleshooting#nestjs-guard-exceptions-across-package-instances).
 It has the same signature as the option of `createPermissionsGuard`, so one
 function serves both guards.
+
+### Translating the 401 messages (`messages`)
+
+The guard's 401 texts are English. `messages` replaces any of them; a key left
+out keeps its default, and `createException` receives the replaced text:
+
+| Key | Default | Thrown when |
+| --- | --- | --- |
+| `invalidToken` | 'Invalid or expired token' | no token was sent, or none decodes |
+| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null`, or `validateUser` rejected |
+| `impersonationInactive` | 'Impersonation session is no longer active' | `isImpersonationActive` returned `false` (or the token has no `impersonationLogId`) |
+
+```ts
+createJwtAuthGuard({
+  messages: {
+    invalidToken: 'Token inválido ou expirado',
+    sessionInvalid: 'Sessão não é mais válida',
+    impersonationInactive: 'Personificação encerrada',
+  },
+})
+```
 
 Downstream, pair it with the permissions guard from
 [@telamonjs/permissions](/docs/packages/permissions), which reads
@@ -524,6 +560,81 @@ export class JwtAuthGuard extends createJwtAuthGuard({ validateUserCacheTtlMs: 3
   keep it short; with the cache on, the verdict must not depend on the
   request. Without `validateUserCacheTtlMs`, it runs on every request.
 
+### Invalidating cached verdicts (several replicas)
+
+A cached `true` keeps a deactivated user in until the TTL runs out. To end it
+at once, call the guard class's static `invalidateUser(userId)` from the flow
+that makes the change:
+
+```ts title="src/users/users.service.ts"
+async deactivate(id: string) {
+  await this.prisma.user.update({ where: { id }, data: { active: false } })
+  await JwtAuthGuard.invalidateUser(id)
+}
+```
+
+Entries are keyed by a SHA-256 of the session token (a new login never
+inherits an old verdict) and indexed by user id: the token's user and, while
+impersonating, the actor too. `invalidateUser` drops every entry of that
+user, whatever token it came from.
+
+The default store is in memory, so `invalidateUser` only reaches the process
+that calls it. With several replicas, pass `validateUserCache`, a store shared
+by all of them. Its shape is a Redis client's: string values with a
+millisecond TTL, plus a set per user for the index.
+
+```ts title="src/common/guards/jwt-auth.guard.ts"
+import Redis from 'ioredis'
+import { createJwtAuthGuard, type ValidateUserCacheStore } from '@telamonjs/auth/nest'
+
+const redis = new Redis(process.env.REDIS_URL!)
+
+const validateUserCache: ValidateUserCacheStore = {
+  get: (key) => redis.get(`authz:${key}`),
+  set: (key, value, ttlMs, userIds) => {
+    const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+    for (const id of userIds) {
+      tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+    }
+    return tx.exec()
+  },
+  deleteUser: async (userId) => {
+    const keys = await redis.smembers(`authz:user:${userId}`)
+    await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+  },
+}
+
+@Injectable()
+export class JwtAuthGuard extends createJwtAuthGuard({
+  validateUserCacheTtlMs: 300_000,
+  validateUserCache,
+}) {
+  // validateUser as above
+}
+```
+
+- `get(key)` returns the stored string, or `null`/`undefined` on a miss.
+  `set(key, value, ttlMs, userIds)` stores the JSON verdict; `deleteUser(userId)`
+  drops every key indexed under that user. Each may be sync or async.
+- `validateUserCache` needs `validateUserCacheTtlMs`: the guard throws at
+  creation without it. `invalidateUser` rejects when the store has no
+  `deleteUser`, and resolves at once when there is no cache.
+- A store error is logged and counts as a miss, so `validateUser` decides: a
+  Redis outage costs database checks, never logins. A thrown `validateUser`
+  error is still never cached.
+- Each index set lives as long as its newest entry. A member whose entry
+  already expired is harmless: deleting it is a no-op.
+- A request that read the database just before the deactivation can still
+  write its `true` just after `invalidateUser`. The TTL bounds that window, so
+  keep it modest even with a shared store.
+
+<Callout type="info">
+Without `invalidateUser`, the other way to cut a user off is the revocation
+mark from the section above: bump the user's `revokedAt` and have
+`validateUser` compare it with `sessionState`. A cached verdict still holds
+until it expires, so that route pairs with a short TTL.
+</Callout>
+
 ---
 
 ## Service-to-service (API keys)
@@ -562,6 +673,8 @@ emit(@Req() req: { servicePrincipal: ServicePrincipal }) {}
   a service for one.
 - Anything else is a 401 'Invalid or missing API key', built by
   `createException` when you pass it (same option as `createJwtAuthGuard`).
+  `messages: { invalidKey: 'Chave de API inválida ou ausente' }` replaces the
+  text, as the session guard's `messages` does.
   The guard logs nothing, so no key reaches the logs.
 - A thrown verifier error propagates as-is: a database outage is not an
   invalid key. To send a specific 401/403 body (e.g. a suspended client),
@@ -573,7 +686,8 @@ emit(@Req() req: { servicePrincipal: ServicePrincipal }) {}
 hashes both sides with sha256 and compares them with `timingSafeEqual`, so
 neither the content nor the length leaks through timing, and it resolves to
 `{ name }` (`ServicePrincipal`). An unset or empty expected key rejects every
-request, never "open when unconfigured". Pass a function: the guard is built
+request, never "open when unconfigured": a missing env var is the same 401 as
+a wrong key, on purpose, not a 500. Pass a function: the guard is built
 at import, before your env loads, and the function is called per request.
 
 ### A route that takes a session or a key
@@ -607,10 +721,12 @@ The option lives on the session guard rather than in a second guard because a
 global guard is the one that has to let the key through: a second guard after
 it would never run for a request without a session.
 
-A service request has no `request.user`, so a `PermissionsGuard` after the
-session guard answers 401 on a route with `@Permissions`. When a route takes
-both, decide in your own guard what a service may do (e.g. skip the
-permission check when `request.servicePrincipal` is set).
+A service request has no `request.user`. The `PermissionsGuard` of
+[@telamonjs/permissions](/docs/packages/permissions#api-key-callers--allowservicetoken)
+reads `@AllowServiceToken()` too: on a marked route it checks a principal that
+carries a `permissions` array and lets one without it through; unmarked
+routes keep answering 401. Mark the routes of a `createApiKeyGuard` with
+`@AllowServiceToken()` as well when a `PermissionsGuard` runs on them.
 
 ### Keys stored in the database
 
@@ -626,16 +742,30 @@ await prisma.integration.create({
 // show `key` once; it cannot be recovered
 ```
 
+The guard class has no constructor of its own, so `verify` reaches Nest
+providers through `inject`: the tokens are resolved by DI and passed to
+`verify` after `request`, in order (as `createAuditInterceptor`'s `inject` in
+[@telamonjs/data](/docs/packages/data)):
+
 ```ts
+import { hashApiKey } from '@telamonjs/auth'
+import { createApiKeyGuard } from '@telamonjs/auth/nest'
+
 export const IntegrationKeyGuard = createApiKeyGuard({
-  verify: async key => {
+  inject: [PrismaService],
+  verify: async (key, _request, prisma: PrismaService) => {
     const row = await prisma.integration.findUnique({
       where: { keyHash: await hashApiKey(key) },
     })
-    return row?.active ? { clientId: row.clientId } : null
+    return row?.active ? { clientId: row.clientId, permissions: row.scopes } : null
   },
 })
 ```
+
+With `inject`, Nest builds the guard: list it in `@UseGuards` of a module that
+can see those providers, or register it as `APP_GUARD`. Without `inject`,
+`new IntegrationKeyGuard()` keeps working. The `permissions` array on the
+principal is optional; the permissions guard checks it when present.
 
 `hashApiKey` is the hex sha256 of the key, the same digest as
 `createHash('sha256').update(key).digest('hex')`, so hashes stored that way

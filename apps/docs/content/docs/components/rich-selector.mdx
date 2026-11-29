@@ -207,7 +207,7 @@ With `multiple`, the value is an array and the panel stays open between picks. T
 
 ## Behavior
 
-- **Hover**: `RichSelector` opens on hover, like the other `@telamonjs/ui` selectors. The click that follows keeps it open. On touch devices, a tap toggles it. It stays open while the search has text, and a hover doesn't move the caret out of a field being typed in.
+- **Hover**: `RichSelector` opens on hover, like the other `@telamonjs/ui` selectors (`RichSelectorField` and the [`useUrlFilters`](/docs/hooks/use-url-filters) panel turn it off). The click that follows keeps it open. On touch devices, a tap toggles it. It stays open while the search has text, and a hover doesn't move the caret out of a field being typed in.
 - **Keyboard**: the arrow keys open the panel and move through the options, skipping disabled ones. Enter picks the highlighted option: without a highlight, the current value, then the first enabled option. It waits for a running search to finish, so it never picks from an old list. Enter never submits the surrounding form. Esc closes. With `searchable={false}`, Space also picks.
 - **Failures**: a failed load shows the error and a retry button.
 - **Reopening**: closing clears the search and the highlight, so the next opening starts with the full list.

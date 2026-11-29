@@ -7,7 +7,9 @@
 // before its own decorators run, so one import here covers both.
 import 'reflect-metadata'
 import { Body, Get, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common'
-import type { Request, Response } from 'express'
+// Aliased: the build (swc) writes a type-only name into `design:paramtypes` as is,
+// and a bare `Request`/`Response` would resolve to the fetch globals instead of Object
+import type { Request as ExpressRequest, Response as ExpressResponse } from 'express'
 import {
   handleGetStats,
   handleGetHealth,
@@ -77,7 +79,7 @@ export abstract class QueueControllerBase {
 
   /** `GET /queue/events` — Server-Sent Events stream. */
   @Get('events')
-  async events(@Res() res: Response): Promise<void> {
+  async events(@Res() res: ExpressResponse): Promise<void> {
     if (!this.deps.eventBroadcaster) {
       res.status(501).json({
         message: 'SSE not configured: pass eventBroadcaster in QueueHttpModule.forRoot() deps',
@@ -166,7 +168,7 @@ export abstract class QueueControllerBase {
   }
 
   @Post('dispatch')
-  async dispatch(@Body() body: DispatchRequestBody, @Req() req: Request) {
+  async dispatch(@Body() body: DispatchRequestBody, @Req() req: ExpressRequest) {
     try {
       return await handleDispatch(this.deps, body, this.getActor(req))
     } catch (err) {
@@ -223,13 +225,15 @@ export abstract class QueueControllerBase {
   @Get('jobs')
   async getJobs(
     @Query('queueName') queueName: string,
-    @Query('state') state?: JobState,
+    // `string`, not `JobState`: the build (swc) can't resolve a type alias in
+    // `design:paramtypes` and would emit Object (Swagger: an object query param)
+    @Query('state') state?: string,
     @Query('limit') limit?: string
   ) {
     try {
       return await handleGetJobs(this.deps, {
         queueName,
-        state,
+        state: state as JobState | undefined, // validated by the handler
         limit: queryNumber(limit),
       })
     } catch (err) {
@@ -239,7 +243,7 @@ export abstract class QueueControllerBase {
 
   @Get('jobs/all')
   async getJobsAll(
-    @Query('status') status?: JobState,
+    @Query('status') status?: string, // `string`: see getJobs
     @Query('queue') queue?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
@@ -247,7 +251,7 @@ export abstract class QueueControllerBase {
   ) {
     try {
       return await handleGetJobsAll(this.deps, {
-        status,
+        status: status as JobState | undefined, // validated by the handler
         queue,
         search,
         limit: queryNumber(limit),
@@ -316,7 +320,7 @@ export abstract class QueueControllerBase {
   async updateJobConfig(
     @Param('jobName') jobName: string,
     @Body() body: JobConfigUpdateInput,
-    @Req() req: Request
+    @Req() req: ExpressRequest
   ) {
     try {
       return await handleUpdateJobConfig(this.deps, jobName, body, this.getActor(req))
@@ -329,7 +333,7 @@ export abstract class QueueControllerBase {
   async toggleJobConfig(
     @Param('jobName') jobName: string,
     @Body() body: { enabled: boolean } | undefined,
-    @Req() req: Request
+    @Req() req: ExpressRequest
   ) {
     try {
       return await handleToggleJobConfig(this.deps, jobName, body?.enabled, this.getActor(req))
@@ -342,7 +346,7 @@ export abstract class QueueControllerBase {
   async toggleModuleJobConfigs(
     @Param('module') moduleName: string,
     @Body() body: { enabled: boolean } | undefined,
-    @Req() req: Request
+    @Req() req: ExpressRequest
   ) {
     try {
       return await handleToggleModuleJobConfigs(

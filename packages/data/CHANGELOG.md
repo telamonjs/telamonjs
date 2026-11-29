@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.8.0
+
+### Minor Changes
+
+- c28faa0: `createAuditInterceptor` takes `before` (runs ahead of the handler with the context and the `inject` tokens; its result, redacted, is the entry's new `before` field, and a failure goes to `onError` without blocking the request), `diff` (with `before`, `changes` becomes `computeDiff(before, body)`), and `ip` (resolves `ipAddress` instead of `request.ip`, e.g. from `cf-connecting-ip`).
+
+## 1.7.0
+
+### Minor Changes
+
+- 933bd64: `sanitizePaginationParams` accepts raw query-string values (`page: '3'`, as Nest's `@Query()` delivers them) and treats `''`, `'0'`, `0` and `null` as "not given" (page 1, the default page size) — so `sanitizePaginationParams(query)` works on a DTO without converting first. A `pageSize` of `0` used to become `1`.
+
+## 1.6.0
+
+### Minor Changes
+
+- 767d073: `PrismaExceptionFilter({ rules })` overrides the status as well as the text per Prisma code,
+  `validation` or `default` (`{ P2025: { status: 410 } }`), and maps codes the filter leaves out
+  instead of answering them with the logged 500. `messages` keeps working as the text-only shorthand;
+  `rules[key].message` wins over it. The body's `error` now follows any status (`410` → `'Gone'`).
+  New type `PrismaErrorRule`.
+
+  `PrismaExceptionFilter({ logger })`: any object with `error(message, ...meta)` (an `ILogger` from
+  `@telamonjs/logger`, winston) logs the unmapped errors instead of Nest's `Logger`, as
+  `error(message, { error })`. Structural, no import needed.
+
+  `computeDiff(before, after, { strict: true })`: a value of another type is a change (`'1'` vs `1`,
+  `1n` vs `1`); the default still compares numeric strings as numbers. New `computeChanges(before,
+after, options?)` returns the same diff as `{ before: {...changed}, after: {...changed} }` for audit
+  rows with before/after columns.
+
+  `redactPayload(value, { keys?, match?: 'contains' | 'exact' })`: `match: 'exact'` masks only whole
+  key names (case-insensitive, ignoring `-`/`_`) instead of any key containing a fragment. The array
+  form keeps working. New type `RedactPayloadOptions`. (It was already deep, through nested objects and
+  arrays; the docs now say so.)
+
+## 1.5.0
+
+### Minor Changes
+
+- 9c326ae: `PrismaExceptionFilter` maps `P2023` (inconsistent column data, typically a malformed id or uuid in a `where`) to 400 with the English default "Invalid identifier or value", overridable through `messages.P2023`. It was a 500 before.
+
+  `createAuditInterceptor` takes `anonymous: true` to audit requests nobody signed (`@Public()` forgot-password, accepting an invite), with no `userId`. `AuditEntry` and `AuditInterceptorOptions` gain a type parameter: `AuditEntry<true>` types `userId` as `string | undefined`, while plain `AuditEntry` keeps it required, so existing typed `write`s compile unchanged.
+
+  `createAuditInterceptor` takes `auditErrors: true` to record mutations whose handler threw, with the error's status (`HttpException.getStatus()`, else 500) and no response body. It combines with `anonymous`. The status is read before exception filters run, as the docs now explain.
+
+  New `resolveOrderBy(params, { sortableFields, defaultSortBy?, defaultOrder })` in `/prisma`: `resolveSort` + `buildPrismaOrderBy(Multi)` in one call, returning a Prisma `orderBy` or `undefined`. The fallback direction always comes from the caller (`defaultOrder` is required), and the return type is a generic `TOrderBy`, inferred from `findMany({ orderBy })`. New `PaginationInput` type (root): `PaginationParams` with optional `page`/`pageSize`, now taken by `PaginatedService.list`; `beforeQuery` receives the sanitized page.
+
+  Real CommonJS output: each entry (`.`, `./prisma`, `./nest`) now ships `.cjs` with `.d.cts` next to the ESM `.js`/`.d.ts`, and `exports.require` points to it (built with tsup, like `@telamonjs/auth`). A CommonJS Nest app no longer depends on Node's `require(esm)`, and Jest with ts-jest no longer fails with "Unexpected token 'export'", so the `transformIgnorePatterns` workaround can go.
+
+  New `paginationArgs({ page, pageSize })` in the root entry: Prisma's `{ skip, take }` from the output of `sanitizePaginationParams`. Pure arithmetic, no second clamp, so a custom `maxPageSize` survives; it returns only `skip` and `take`, so it spreads into `findMany`.
+
+  `buildPrismaOrderBy` and `buildPrismaOrderByMulti` no longer throw a TypeError on a missing sort (an optional DTO `sortBy` without a default). A missing or empty `sortBy` gives `undefined` (no ordering), and a missing Multi list gives `[]`. A new last argument, `PrismaOrderByDefaults` (`{ defaultSortBy?, defaultOrder? }`), sets the fallback field and direction; the default direction stays `'desc'`. A string `sortBy` keeps the `PrismaOrderBy` return type.
+
 ## 1.4.1
 
 ### Patch Changes

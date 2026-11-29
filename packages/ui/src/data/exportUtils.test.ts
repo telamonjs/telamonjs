@@ -27,6 +27,8 @@ vi.mock('jspdf', () => ({
 }))
 
 import { exportToExcel, exportToPDF, exportToCSV, exportTableData } from './exportUtils'
+import type { ExportColumn } from '../components/export/ExportButtons'
+import type { CrudColumnDef } from '../types/crud'
 
 const t = ((k: string, v?: Record<string, unknown>) =>
   k === 'data.sheetName' ? 'Dados' : `${k}${v?.date ? `:${v.date}` : ''}`) as never
@@ -162,6 +164,64 @@ describe('exportUtils', () => {
         '+55',
         'ok',
       ])
+    })
+  })
+
+  describe('per-column format and width', () => {
+    type Row = { meters: number; plate: string | null }
+    const rows: Row[] = [
+      { meters: 1500, plate: 'ABC' },
+      { meters: 250, plate: null },
+    ]
+    const km = (value: unknown) => `${Number(value) / 1000} km`
+    // ExportColumn (ExportButtons) carries them at the top level...
+    const exportColumns: ExportColumn<Row>[] = [
+      { header: 'Distance', accessorKey: 'meters', format: km, width: 30 },
+      { header: 'Plate', accessorKey: 'plate', format: (v, row) => (v ? `${v}-${row.meters}` : null) },
+    ]
+    // ...a list column (ListPage, ExportMenu) in `meta`
+    const listColumns: CrudColumnDef<Row>[] = [
+      { header: 'Distance', accessorKey: 'meters', meta: { exportFormat: km, exportWidth: 30 } },
+      {
+        header: 'Plate',
+        accessorKey: 'plate',
+        meta: { exportFormat: (v, row) => (v ? `${v}-${row.meters}` : null) },
+      },
+    ]
+
+    it.each([
+      ['ExportColumn', exportColumns],
+      ['meta', listColumns],
+    ] as const)('excel applies format and the fixed width (%s)', async (_, columns) => {
+      captureDownloads()
+      await exportToExcel(rows, columns as ColumnDef<Row>[], 'x', base)
+      expect(m.writeXlsx).toHaveBeenCalledWith(
+        expect.objectContaining({
+          rows: [
+            ['1.5 km', 'ABC-1500'],
+            ['0.25 km', ''],
+          ],
+          widths: [30, 10],
+        })
+      )
+    })
+
+    it.each([
+      ['ExportColumn', exportColumns],
+      ['meta', listColumns],
+    ] as const)('csv and pdf apply format (%s)', async (_, columns) => {
+      const { blobs } = captureDownloads()
+      exportToCSV(rows, columns as ColumnDef<Row>[], 'x', base)
+      expect(await readBlob(blobs[0] as Blob)).toBe('\uFEFFDistance,Plate\r\n1.5 km,ABC-1500\r\n0.25 km,')
+      await exportToPDF(rows, columns as ColumnDef<Row>[], 'x', base)
+      expect(m.autoTable.mock.calls[0][1]).toEqual(
+        expect.objectContaining({
+          body: [
+            ['1.5 km', 'ABC-1500'],
+            ['0.25 km', ''],
+          ],
+        })
+      )
     })
   })
 

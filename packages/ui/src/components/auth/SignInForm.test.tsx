@@ -299,4 +299,39 @@ describe('SignInForm', () => {
       expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('Campo obrigatório')
     })
   })
+
+  describe('initialError', () => {
+    it('shows an initial error (string, msg() or node) in the same alert, styled by errorClassName', () => {
+      const { rerender } = render(<SignInForm initialError='Ticket expired' errorClassName='bg-amber-50' />)
+      expect(screen.getByRole('alert')).toHaveTextContent('Ticket expired')
+      expect(screen.getByRole('alert')).toHaveClass('bg-amber-50')
+      rerender(<SignInForm initialError={msg('telamonjs.auth.signInError')} />)
+      expect(screen.getByRole('alert')).not.toHaveTextContent('telamonjs')
+      rerender(<SignInForm initialError={<a href='/help'>Help</a>} />)
+      expect(screen.getByRole('link', { name: 'Help' })).toBeInTheDocument()
+    })
+
+    it('is cleared by the next submit attempt (one alert, never stale)', async () => {
+      render(<SignInForm initialError='Ticket expired' />)
+      signIn.mockResolvedValueOnce({ ...ok, ok: false, error: 'CredentialsSignin' })
+      await fillAndSubmit()
+      const alerts = await screen.findAllByRole('alert')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]).not.toHaveTextContent('Ticket expired')
+    })
+
+    it('is cleared even when validation stops the attempt', async () => {
+      const user = userEvent.setup()
+      render(<SignInForm initialError='Ticket expired' />)
+      await user.click(screen.getByRole('button', { name: 'Entrar' }))
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('a successful attempt leaves no alert', async () => {
+      render(<SignInForm initialError='Ticket expired' />)
+      await fillAndSubmit()
+      await waitFor(() => expect(push).toHaveBeenCalled())
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
 })

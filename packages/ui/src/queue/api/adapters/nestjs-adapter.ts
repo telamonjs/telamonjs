@@ -31,6 +31,7 @@ import type {
   QueueHealthResponse,
   FailureGroupsResponse,
 } from '../../types'
+import { queueApiError } from './api-error'
 
 /** How long a resolved auth token is reused before asking again. */
 const TOKEN_TTL_MS = 60_000
@@ -156,7 +157,9 @@ export function createNestJSAdapter(
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => 'Unknown error')
-      throw new Error(
+      throw queueApiError(
+        res.status,
+        errorText,
         `Queue API error: ${res.status} ${res.statusText} - ${errorText}`
       )
     }

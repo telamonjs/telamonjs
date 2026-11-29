@@ -27,6 +27,16 @@ export interface PaginationParams {
   filters?: Record<string, any>
 }
 
+/**
+ * What a server helper takes: `PaginationParams` with `page` and `pageSize`
+ * optional, since `sanitizePaginationParams` fills them. A raw query DTO fits
+ * without `Partial<>`.
+ */
+export type PaginationInput = Omit<PaginationParams, 'page' | 'pageSize'> & {
+  page?: number
+  pageSize?: number
+}
+
 /** What the endpoint answers: one page plus the totals the list paginates with. */
 export interface PaginatedResponse<T> {
   data: T[]
@@ -59,15 +69,21 @@ export function createPaginatedResponse<T>(
  * default page size instead of reaching the query as `NaN`.
  */
 export function sanitizePaginationParams(params: {
-  page?: number
-  pageSize?: number
+  /** A number, or the raw query-string value (`'3'`); `''`/`'0'`/`null` mean "not given". */
+  page?: number | string | null
+  pageSize?: number | string | null
   maxPageSize?: number
   defaultPageSize?: number
 }): { page: number; pageSize: number } {
   const fallbackPageSize = params.defaultPageSize || 10
-  const { page = 1, pageSize = fallbackPageSize, maxPageSize = 100 } = params
-  const finitePage = Math.floor(Number(page))
-  const finitePageSize = Math.floor(Number(pageSize))
+  const { maxPageSize = 100 } = params
+  // Nest @Query values arrive as strings: empty or zero counts as absent
+  const given = (value: number | string | null | undefined): number | undefined =>
+    value === undefined || value === null || value === '' || Number(value) === 0
+      ? undefined
+      : Number(value)
+  const finitePage = Math.floor(given(params.page) ?? 1)
+  const finitePageSize = Math.floor(given(params.pageSize) ?? fallbackPageSize)
 
   return {
     page: Number.isFinite(finitePage) ? Math.max(1, finitePage) : 1,
@@ -76,4 +92,26 @@ export function sanitizePaginationParams(params: {
       Math.max(1, Number.isFinite(finitePageSize) ? finitePageSize : fallbackPageSize)
     ),
   }
+}
+
+/**
+ * Prisma-style `{ skip, take }` for a page. Pure arithmetic: pass values that
+ * are already sanitized, i.e. the output of `sanitizePaginationParams` (it
+ * does not clamp again, so a custom `maxPageSize` survives). Returns only
+ * `skip` and `take`, so it spreads straight into `findMany`:
+ *
+ * ```ts
+ * const page = sanitizePaginationParams(query)
+ * const [rows, total] = await Promise.all([
+ *   prisma.user.findMany({ where, ...paginationArgs(page) }),
+ *   prisma.user.count({ where }),
+ * ])
+ * return createPaginatedResponse(rows, total, page.page, page.pageSize)
+ * ```
+ */
+export function paginationArgs(params: { page: number; pageSize: number }): {
+  skip: number
+  take: number
+} {
+  return { skip: (params.page - 1) * params.pageSize, take: params.pageSize }
 }

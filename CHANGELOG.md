@@ -1,5 +1,109 @@
 # Changelog
 
+## ui 1.19.0, data 1.8.0, auth 1.8.0, permissions 1.5.0, queue 1.8.0, logger 1.1.1 (2026-11-29)
+
+- `@telamonjs/queue` and `@telamonjs/logger` ship real CommonJS (`require` → `.cjs`, with `.d.cts` types). The
+  queue also has `typesVersions` for every subpath, so Jest (CJS) needs no `transformIgnorePatterns` and
+  `moduleResolution: node` resolves `@telamonjs/queue/http` and the other subpaths.
+- `@telamonjs/queue`: `QueueHttpModule.forRoot({ decorators: { routes: { events: [SkipThrottle()] } } })` adds
+  decorators to one route. An unknown route name throws.
+- `@telamonjs/permissions`: on a route marked `@AllowServiceToken()`, the guard admits an API-key caller
+  (`request.servicePrincipal`). A principal with `permissions` is checked like a user.
+- `@telamonjs/auth`: `createApiKeyGuard({ inject, verify: (key, request, ...deps) => … })`.
+- `@telamonjs/data`: `createAuditInterceptor` takes `before` (load the old record ahead of the handler; it
+  lands on `entry.before`), `diff: true` (`changes` becomes `{ field: { old, new } }`) and `ip` (resolve the
+  client address).
+- `@telamonjs/ui`:
+  - `ConfirmActionDialog` has a `'success'` variant and keeps its texts during the close animation.
+  - `AuditChangesViewer` shows booleans as localized Yes/No.
+  - Export columns take `format` and `width` (Excel), also as `meta.exportFormat`/`meta.exportWidth`.
+  - `AdminShell` takes `sidebarFooter`, `logoClassName` and `commandPlaceholder`.
+
+## ui 1.18.0, data 1.7.0 (2026-11-29)
+
+- `@telamonjs/ui`:
+  - `DialogDefaultsProvider` takes `headerActions(ctx)`, a default header action (for example a help
+    button) for every library dialog: CRUD view/edit/create, plain and rich headers, and
+    `ViewPortalDialog`. A dialog's own `actions` replaces it, and `null` hides it.
+  - `ViewDialog`/`ViewPortalDialog` take `actions`.
+  - Fix: the ListPage "Filters" popover scrolls instead of running off-screen on short windows.
+- `@telamonjs/data`: `sanitizePaginationParams` accepts raw query-string values and treats `''`/`'0'` as
+  "not given".
+
+**Consumer tests (ui 1.17.0):** `ContentTabs`/`AdminTabs` tab buttons became `role="tab"`, so e2e or unit
+tests that select a tab with `getByRole('button', { name })` must use `getByRole('tab', { name })`.
+
+**Type change (queue 1.6.0):** `QueueHttpDeps.jobConfigStore` became optional, so code that closes it
+(`deps.jobConfigStore.close()`) needs `deps.jobConfigStore?.close()` under `strict`.
+
+## ui 1.17.1, data 1.6.0, auth 1.7.0, queue 1.7.0 (2026-11-29)
+
+`@telamonjs/queue`:
+- `QueueHttpModule.forRoot({ messages })` overrides the API's user-facing messages by key.
+- `authorize(access, user, request)` is an alternative to `readPermission`/`writePermission` for apps
+  without `@telamonjs/permissions`.
+- A failed clean on `'*'` reports the queues by display label and logs the raw Redis error, instead of
+  sending it to the client.
+
+`@telamonjs/ui`:
+- The queue dashboard adapters throw the API's own error message, so toasts no longer show raw JSON.
+
+`@telamonjs/data`:
+- `PrismaExceptionFilter` takes `rules` (status and message per code) and `logger`.
+- `computeDiff` has a `strict` mode, and `computeChanges` returns `{ before, after }`.
+- `redactPayload` can match keys exactly: `{ match: 'exact' }`.
+
+`@telamonjs/auth`:
+- A missing secret in `createJwtAuthGuard` is a 500 configuration error, logged once, instead of a 401.
+- `bearerFallthrough: false` makes an invalid Bearer token a hard 401.
+
+## ui 1.17.0, data 1.5.0, auth 1.6.0, permissions 1.4.0, queue 1.6.0, cli 1.7.0 (2026-11-29)
+
+Gaps found by the apps that adopted the previous releases. No breaking changes, apart from one type: see
+`@telamonjs/ui`.
+
+`@telamonjs/ui`:
+- `activeFilter` takes `labels`, `allValue` and `options`.
+- `AuditChangesViewer` takes `fieldLabels`, and a per-entry `label`.
+- `ThemeToggle` has `mode: 'menu'` (Light / Dark / System).
+- The dialog header has an `actions` slot.
+- `ContentTabs`/`AdminTabs` expose `tab`/`tablist`/`tabpanel` roles and arrow-key navigation (a11y
+  fix).
+- The Filters panel's selectors no longer open on hover.
+- `CardLink` uses theme tokens and takes `description`.
+- `AvatarImage loading="lazy"` really loads lazily.
+- `SignInForm` takes `initialError`. `ForgotPasswordForm` takes `description` and `errorMessage`.
+- `PermissionMatrix` takes `onRoleChange(roleId, ids[])`, serialized per role with rollback.
+  `PermissionMatrixProps` became a type alias, so an `interface … extends PermissionMatrixProps` no
+  longer compiles.
+
+`@telamonjs/data`:
+- Real CommonJS output for every entry, so Jest with ts-jest loads it without transforms.
+- `paginationArgs` and `PaginationInput`. The paginated service no longer requires `page`/`pageSize`.
+- `resolveOrderBy(params, { sortableFields, defaultSortBy, defaultOrder })`.
+- `buildPrismaOrderBy` no longer throws on a missing `sortBy`, and takes defaults.
+- `PrismaExceptionFilter` maps P2023 to 400.
+- `createAuditInterceptor` takes `anonymous` and `auditErrors`.
+
+`@telamonjs/auth`:
+- The `validateUser` cache store is pluggable (Redis), and `invalidateUser(userId)` invalidates a user
+  across replicas.
+- `messages` on the JWT and API-key guards.
+
+`@telamonjs/permissions`:
+- Roles may be plain strings everywhere: checks, `bypassRoles`, `rolePermissions`.
+- `can` no longer requires `id`.
+- New `@Authenticated()` and `@RequireAllPermissions()`. The OR/AND semantics are documented.
+
+`@telamonjs/queue`:
+- `QueueHttpModule` takes `decorators` (controller/read/write) and an optional `jobConfigStore`, whose
+  config routes answer 501 without it. `redisMetrics` adds `GET /admin/metrics/redis`.
+- Fix: wrapped routes keep their names, so Swagger operationIds are unique again.
+
+`@telamonjs/cli`:
+- `telamonjs link`/`unlink` work across a workspace (pnpm, npm or yarn): every `@telamonjs/*` dependency
+  in every package is linked. `--package` narrows the scope.
+
 ## cli 1.6.0 (2026-11-29)
 
 - `@telamonjs/cli`: generated apps run on Prisma 7.10.1. The connection moves to `prisma.config.ts`, the

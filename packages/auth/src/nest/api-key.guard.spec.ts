@@ -1,5 +1,11 @@
+import 'reflect-metadata'
 import { describe, it, expect, vi } from 'vitest'
-import { UnauthorizedException, type ExecutionContext } from '@nestjs/common'
+import {
+  Module,
+  UnauthorizedException,
+  type ExecutionContext,
+} from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
 import { createApiKeyGuard, staticApiKey } from './api-key.guard'
 import {
   createApiKeyGuard as createFromBarrel,
@@ -171,6 +177,47 @@ describe('createApiKeyGuard', () => {
   })
 })
 
+describe('createApiKeyGuard — inject', () => {
+  const STORE = Symbol('STORE')
+  interface Store {
+    find(key: string): Promise<{ id: string } | null>
+  }
+  const store: Store = {
+    find: async key => (key === KEY ? { id: 'integration-1' } : null),
+  }
+
+  it('resolves the inject tokens through Nest DI and passes them to verify, after the request', async () => {
+    const verify = vi.fn((key: string, _request: unknown, found: Store) =>
+      found.find(key)
+    )
+    const Guard = createApiKeyGuard({ inject: [STORE], verify })
+    @Module({ providers: [{ provide: STORE, useValue: store }, Guard] })
+    class AppModule {}
+    const app = await NestFactory.createApplicationContext(AppModule, {
+      logger: false,
+    })
+    try {
+      const request: FakeRequest = { headers: { 'x-api-key': KEY } }
+      expect(await run(app.get(Guard), request)).toBe(true)
+      expect(verify).toHaveBeenCalledWith(KEY, request, store)
+      expect(request.servicePrincipal).toEqual({ id: 'integration-1' })
+      await expect(
+        run(app.get(Guard), { headers: { 'x-api-key': 'wrong' } })
+      ).rejects.toThrow(UnauthorizedException)
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('without inject, verify gets only the key and the request (staticApiKey unchanged)', async () => {
+    const verify = vi.fn(staticApiKey(KEY))
+    const Guard = createApiKeyGuard({ verify })
+    const request: FakeRequest = { headers: { 'x-api-key': KEY } }
+    expect(await run(new Guard(), request)).toBe(true)
+    expect(verify).toHaveBeenCalledWith(KEY, request)
+  })
+})
+
 describe('staticApiKey', () => {
   it('accepts the exact key and returns the named principal', async () => {
     expect(await staticApiKey(KEY, 'ci')(KEY, { headers: {} })).toEqual({
@@ -197,6 +244,43 @@ describe('staticApiKey', () => {
     expect(await verify(KEY, { headers: {} })).toBeNull()
     env.key = KEY
     expect(await verify(KEY, { headers: {} })).toEqual({ name: 'service' })
+  })
+})
+
+describe('createApiKeyGuard — messages', () => {
+  it('replaces the 401 text, also what createException receives', async () => {
+    const Guard = createApiKeyGuard({
+      verify: staticApiKey(KEY),
+      messages: { invalidKey: 'Chave de API inválida ou ausente' },
+    })
+    await expect(run(new Guard(), { headers: {} })).rejects.toThrowError(
+      new UnauthorizedException('Chave de API inválida ou ausente')
+    )
+    const createException = vi.fn((_status: 401 | 403, message: string) => new Error(message))
+    const Linked = createApiKeyGuard({
+      verify: staticApiKey(KEY),
+      messages: { invalidKey: 'Chave inválida' },
+      createException,
+    })
+    await expect(run(new Linked(), { headers: { 'x-api-key': 'nope' } })).rejects.toThrow('Chave inválida')
+    expect(createException).toHaveBeenCalledWith(401, 'Chave inválida')
+  })
+
+  it('without messages keeps the English default', async () => {
+    const Guard = createApiKeyGuard({ verify: staticApiKey(KEY), messages: {} })
+    await expect(run(new Guard(), { headers: {} })).rejects.toThrowError(
+      new UnauthorizedException('Invalid or missing API key')
+    )
+  })
+
+  it('an unset env key is a 401, not a 500 (fail closed), with the replaced text', async () => {
+    const Guard = createApiKeyGuard({
+      verify: staticApiKey(() => undefined),
+      messages: { invalidKey: 'Chave de API inválida ou ausente' },
+    })
+    await expect(run(new Guard(), { headers: { 'x-api-key': KEY } })).rejects.toThrowError(
+      new UnauthorizedException('Chave de API inválida ou ausente')
+    )
   })
 })
 

@@ -10,6 +10,7 @@
  * shared-type import.
  */
 import type { Queue as BullQueue } from 'bullmq'
+import type { Redis } from 'ioredis'
 import type { ILogger } from '@telamonjs/logger'
 import type { QueueStats } from '../core/types.js'
 import type { JobConfigStore } from '../job-config/JobConfigStore.js'
@@ -38,7 +39,12 @@ export interface QueueHttpDeps {
    * that already owns a `QueueManager` can pass `queueSourceFromManager(qm)`.
    */
   queues: QueueSource
-  jobConfigStore: JobConfigStore
+  /**
+   * Optional. Backs the job config routes (`config`, `config/:jobName`, its
+   * PATCH, toggles and history); without it those answer 501 and every other
+   * route works. The `SchedulerReconciler` takes its own store, not this one.
+   */
+  jobConfigStore?: JobConfigStore
   contracts: JobContractRegistry
   eventBroadcaster?: SSEBroadcaster
   /**
@@ -47,6 +53,48 @@ export interface QueueHttpDeps {
    * during a `'*'` action are logged here. Silently dropped otherwise.
    */
   logger?: ILogger
+  /**
+   * Optional. The connection `handleGetRedisMetrics` runs `INFO` on (any
+   * connection to the same server: the figures are server-wide). Without it
+   * that handler answers 501.
+   */
+  redis?: Redis
+  /**
+   * Optional. Replaces the user-facing messages the handlers answer with
+   * (e.g. to translate them), by key — a string, or a function of the key's
+   * params. A key left out keeps its English default.
+   */
+  messages?: QueueHttpMessages
+}
+
+/**
+ * The params each overridable message receives — the keys of
+ * `QueueHttpDeps.messages` / `QueueHttpModule.forRoot({ messages })`.
+ */
+export interface QueueHttpMessageParams {
+  /** 400: `limit` outside `1..max` on a list route. */
+  invalidLimit: { max: number }
+  /** 400: `offset` not an integer `>= 0`. */
+  invalidOffset: Record<string, never>
+  /** 400: an unknown job state in `state`/`status`/`statuses`. */
+  invalidState: { value: string; allowed: readonly string[] }
+  /** 400: `startDate`/`endDate` not parseable as ISO 8601. */
+  invalidDate: { param: 'startDate' | 'endDate' }
+  /** 400: a job config edit that fails validation; `detail` lists `field: problem` pairs. */
+  invalidJobConfig: { detail: string }
+  /** 422: dispatch data rejected by the job's schema; `detail` is the flattened zod error as JSON. */
+  invalidJobData: { queueName: string; detail: string }
+  /** 404: the queue named in the request does not exist. */
+  unknownQueue: { queueName: string }
+  /** 400: a dispatch for a job whose contract is not `dispatchable`. */
+  notDispatchable: { queueName: string }
+  /** The `message` of a clean across every queue (`queueName: '*'`). */
+  cleaned: { removed: number; queues: number; failed: number }
+}
+
+/** Per-key overrides for the queue HTTP messages; see `QueueHttpMessageParams`. */
+export type QueueHttpMessages = {
+  [K in keyof QueueHttpMessageParams]?: string | ((params: QueueHttpMessageParams[K]) => string)
 }
 
 /**
@@ -57,7 +105,8 @@ export interface QueueHttpDeps {
 export class QueueHttpError extends Error {
   constructor(
     message: string,
-    public readonly status: 400 | 404 | 409 | 422 = 400
+    /** 501: the route needs an optional dep (`jobConfigStore`, `redis`) that wasn't passed. */
+    public readonly status: 400 | 404 | 409 | 422 | 501 = 400
   ) {
     super(message)
     this.name = 'QueueHttpError'
@@ -142,6 +191,11 @@ export interface ActionResponse {
   message?: string
   removed?: number
   byQueue?: Record<string, number>
+  /**
+   * `clean` on `'*'`: the display label of each queue that failed to clean
+   * (the raw error goes to `deps.logger`). `retry-all`: `<jobId>: <error>`
+   * per job that could not be retried.
+   */
   errors?: string[]
 }
 

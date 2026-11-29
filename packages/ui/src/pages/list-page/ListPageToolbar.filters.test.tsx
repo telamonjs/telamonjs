@@ -48,6 +48,15 @@ describe('ListPageToolbar Filters popover (keepOpen)', () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
   afterEach(() => vi.useRealTimers())
 
+  // Many filters on a short window: the panel must scroll instead of running off-screen
+  it('caps the panel at the available height and scrolls', () => {
+    renderToolbar(<input aria-label='Número' />)
+    open()
+    const content = screen.getByTestId('panel').closest('[data-radix-popper-content-wrapper] > *') as HTMLElement
+    expect(content.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(content.className).toContain('overflow-y-auto')
+  })
+
   it('hover then leave closes it, even when the opening focused a field', async () => {
     renderToolbar(<input aria-label='Número' />)
     open()

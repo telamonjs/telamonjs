@@ -263,7 +263,7 @@ export function ListPageToolbar<TData>({
             <PopoverContent
               ref={filtersRef}
               align='start'
-              className='w-80 space-y-4'
+              className='w-80 space-y-4 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto'
               {...filtersContentProps}
               // React events bubble through portals: these also see the panel's popups
               onFocus={e => {

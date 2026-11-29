@@ -27,6 +27,13 @@ export interface ExportColumn<T = Record<string, unknown>> {
   header: string
   accessorKey?: keyof T & string
   accessorFn?: (row: T) => string | number | null | undefined
+  /**
+   * The cell as written to the file (CSV, Excel and PDF), from the raw value
+   * (`accessorKey`/`accessorFn`) and the row. `null`/`undefined` leave it empty.
+   */
+  format?: (value: unknown, row: T) => string | number | null | undefined
+  /** Excel column width, in characters. Default: fitted to the content (10–50). CSV and PDF ignore it */
+  width?: number
 }
 
 export interface ExportLabels {

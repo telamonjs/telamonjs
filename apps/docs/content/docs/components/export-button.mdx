@@ -82,8 +82,14 @@ component renders nothing.
     header: { description: 'Column header text', type: 'string', required: true },
     accessorKey: { description: 'Field key on the row (mutually exclusive with accessorFn)', type: 'keyof T & string' },
     accessorFn: { description: 'Derived/formatted value for the cell', type: '(row: T) => string | number | null | undefined' },
+    format: { description: 'The cell as written to the file (CSV, Excel and PDF), from the raw value and the row; `null`/`undefined` leave it empty', type: '(value: unknown, row: T) => string | number | null | undefined' },
+    width: { description: 'Excel column width in characters (default: fitted to the content, 10–50); CSV and PDF ignore it', type: 'number' },
   }}
 />
+
+`ExportColumn` is also a valid column for the `exportTo*` utilities below, so handlers can
+pass `columns` straight through and keep `format` and `width`. A TanStack `ColumnDef` (a
+`ListPage` column) carries the same two settings as `meta.exportFormat` and `meta.exportWidth`.
 
 ### ExportPDFButton / ExportExcelButton
 
@@ -200,7 +206,7 @@ export function UsersExport({ users }: { users: User[] }) {
       data={users}
       columns={exportColumns}
       filename='users'
-      onExportCSV={async data => exportToCSV(data, columnDefs, 'users', { t, locale })}
+      onExportCSV={async (data, cols, filename) => exportToCSV(data, cols, filename, { t, locale })}
     />
   )
 }
@@ -222,7 +228,7 @@ export function UsersExport({ users }: { users: User[] }) {
 ## Best Practices
 
 1. **Limit data** - Don't export 100,000+ records client-side; generate large files on the server and download the URL
-2. **Format values** - Use `accessorFn` (ExportColumn) or cell accessors (ColumnDef) for dates and currency
+2. **Format values** - Use `format` (ExportColumn) or `meta.exportFormat` (ColumnDef) for units, dates and currency
 3. **Descriptive filenames** - The utilities append the date automatically
 4. **Error handling** - `ExportButtons` logs handler errors; surface feedback via `ExportMenu`'s `onExportError` or your own toasts
 5. **Permissions and audit** - Enforce who can export on the server, and log exports for compliance

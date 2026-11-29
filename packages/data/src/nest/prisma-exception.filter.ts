@@ -1,3 +1,4 @@
+import { STATUS_CODES } from 'node:http'
 import { Catch, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
 
 /** Shape of Prisma's `PrismaClientKnownRequestError`, read without importing `@prisma/client`. */
@@ -48,13 +49,39 @@ export type PrismaErrorMessage =
   | string
   | ((fields: string[], error: PrismaKnownRequestErrorLike | PrismaValidationErrorLike) => string)
 
+/** Overrides one case of the filter: the status, the text, or both. */
+export interface PrismaErrorRule {
+  /** HTTP status; `error` in the body follows it (`410` → `'Gone'`). */
+  status?: number
+  message?: PrismaErrorMessage
+}
+
 export interface PrismaExceptionFilterOptions {
   /**
    * Replaces the English default text, keyed by Prisma code (`P2002`, …),
    * `validation` (`PrismaClientValidationError`) or `default` (a code this
-   * filter does not map, answered with 500).
+   * filter does not map, answered with 500). Shorthand for `rules` when only
+   * the text changes.
    */
   messages?: Partial<Record<string, PrismaErrorMessage>>
+  /**
+   * Overrides the status and/or the text, keyed like `messages`. A field left
+   * out keeps the default; `rules[key].message` wins over `messages[key]`. A
+   * code the filter does not map gets this rule instead of the logged 500:
+   *
+   * ```ts
+   * new PrismaExceptionFilter({ rules: { P2025: { status: 410 }, P2034: { status: 409, message: 'Try again' } } })
+   * ```
+   */
+  rules?: Partial<Record<string, PrismaErrorRule>>
+  /**
+   * Where an unmapped error (the `default` case) is logged, as
+   * `error(message, { error })` with the Prisma error. Default: Nest's
+   * `Logger` ('PrismaExceptionFilter'), with the stack. Structural, so an
+   * `ILogger` from `@telamonjs/logger` (or winston) fits without this package
+   * importing it.
+   */
+  logger?: { error(message: string, ...meta: unknown[]): void }
 }
 
 /** Matches a Prisma error by shape: Nest picks a filter with `instanceof`, which calls this. */
@@ -62,14 +89,6 @@ class PrismaErrorShape {
   static [Symbol.hasInstance](value: unknown): boolean {
     return isPrismaKnownRequestError(value) || isPrismaValidationError(value)
   }
-}
-
-const REASON: Record<number, string> = {
-  400: 'Bad Request',
-  404: 'Not Found',
-  409: 'Conflict',
-  500: 'Internal Server Error',
-  503: 'Service Unavailable',
 }
 
 const CONNECTION = { status: 503, message: 'Database connection error' }
@@ -83,6 +102,8 @@ const RULES: Record<string, { status: number; message: PrismaErrorMessage }> = {
   P2011: { status: 400, message: 'Invalid data: a required value is missing' },
   P2012: { status: 400, message: 'Invalid data: a required value is missing' },
   P2014: { status: 400, message: 'Cannot delete: the record is referenced by other records' },
+  // Inconsistent column data: typically a malformed id/uuid in a `where`
+  P2023: { status: 400, message: 'Invalid identifier or value' },
   P1000: CONNECTION,
   P1001: CONNECTION,
   P1002: CONNECTION,
@@ -114,6 +135,7 @@ interface ResponseLike {
  * | `P2003` foreign key | 400, `field` = constraint |
  * | `P2025` not found | 404 |
  * | `P2011`, `P2012`, `P2014`, validation error | 400 |
+ * | `P2023` inconsistent column data (malformed id/uuid) | 400 |
  * | `P1000`–`P1003` connection | 503 |
  * | any other code | 500, logged |
  *
@@ -123,6 +145,9 @@ interface ResponseLike {
  * ```ts
  * app.useGlobalFilters(new PrismaExceptionFilter({ messages: { P2025: 'Nothing here' } }))
  * ```
+ *
+ * `rules` changes the status too (`{ P2025: { status: 410 } }`), and maps codes
+ * the table leaves out.
  *
  * Subclass and override `catch` to change one case and call `super.catch` for the rest.
  */
@@ -137,22 +162,29 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     if (!isPrismaKnownRequestError(exception) && !isPrismaValidationError(exception)) throw exception
 
     const known = isPrismaKnownRequestError(exception)
-    const key = known ? (exception.code in RULES ? exception.code : 'default') : 'validation'
+    const custom = this.options.rules ?? {}
+    const key = known
+      ? exception.code in RULES || custom[exception.code] ? exception.code : 'default'
+      : 'validation'
     if (known && key === 'default') {
-      this.logger.error(`Unmapped Prisma error ${exception.code}: ${exception.message}`, (exception as Error).stack)
+      const message = `Unmapped Prisma error ${exception.code}: ${exception.message}`
+      if (this.options.logger) this.options.logger.error(message, { error: exception })
+      else this.logger.error(message, (exception as Error).stack)
     }
 
     const fields = known ? fieldsOf(exception.meta) : []
-    const rule = RULES[key]
-    const text = this.options.messages?.[key] ?? rule.message
+    // A code only `rules` maps starts from the `default` case
+    const base = key in RULES ? RULES[key] : RULES.default
+    const status = custom[key]?.status ?? base.status
+    const text = custom[key]?.message ?? this.options.messages?.[key] ?? base.message
     const http = host.switchToHttp()
     http
       .getResponse<ResponseLike>()
-      .status(rule.status)
+      .status(status)
       .json({
-        statusCode: rule.status,
+        statusCode: status,
         message: typeof text === 'function' ? text(fields, exception) : text,
-        error: REASON[rule.status],
+        error: STATUS_CODES[status],
         ...((key === 'P2002' || key === 'P2003') && fields.length > 0 && { field: fields[0] }),
         timestamp: new Date().toISOString(),
         path: http.getRequest<{ url?: string }>().url,

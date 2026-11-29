@@ -11,6 +11,7 @@ import type { useTelamonjsT } from '../i18n/use-t'
 import { getColumnLabel } from './column-label'
 import { writeXlsx } from './xlsx-writer'
 import { MissingPeerError, isModuleNotFound } from './missing-peer'
+import type { ExportColumn } from '../components/export/ExportButtons'
 
 export interface ExportOptions {
   includeHiddenColumns?: boolean
@@ -109,9 +110,26 @@ function getColumnHeader<T>(column: ColumnDef<T>): string {
 }
 
 /**
- * Get cell value from row data
+ * Per-column export settings: `format`/`width` of an `ExportColumn`, or
+ * `meta.exportFormat`/`meta.exportWidth` of a list column (`CrudColumnDef`)
+ */
+function exportSettings<T>(column: ColumnDef<T>) {
+  const c = column as Pick<ExportColumn<T>, 'format' | 'width'> & {
+    meta?: { exportFormat?: ExportColumn<T>['format']; exportWidth?: number }
+  }
+  return { format: c.format ?? c.meta?.exportFormat, width: c.width ?? c.meta?.exportWidth }
+}
+
+/**
+ * Cell value from row data, through the column's export `format` when it has one
  */
 function getCellValue<T>(row: T, column: ColumnDef<T>): unknown {
+  const { format } = exportSettings(column)
+  const value = getRawCellValue(row, column)
+  return format ? format(value, row) : value
+}
+
+function getRawCellValue<T>(row: T, column: ColumnDef<T>): unknown {
   const accessorKey = (column as { accessorKey?: string }).accessorKey
 
   if (accessorKey) {
@@ -221,8 +239,10 @@ export async function exportToExcel<T>(
     exportColumns.map(col => formatValueForExport(getCellValue(row, col), t, locale))
   )
 
-  // Auto-size columns
+  // A column's own width, else auto-sized
   const widths = headers.map((header, idx) => {
+    const fixed = exportSettings(exportColumns[idx] as ColumnDef<T>).width
+    if (fixed !== undefined) return fixed
     const maxDataLength = Math.max(
       ...rows.map(row => String(row[idx] || '').length),
       10 // Minimum width

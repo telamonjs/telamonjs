@@ -1,5 +1,22 @@
 import { contractDisplayName } from './helpers.js'
-import type { QueueHttpDeps, QueueStatsEntry, QueueStatsResponse } from './types.js'
+import { getRedisConnectionMetrics, type RedisConnectionMetrics } from '../monitoring/redisMetrics.js'
+import {
+  QueueHttpError,
+  type QueueHttpDeps,
+  type QueueStatsEntry,
+  type QueueStatsResponse,
+} from './types.js'
+
+/**
+ * `GET /v1/admin/metrics/redis` (the path the ui adapter reads):
+ * `getRedisConnectionMetrics(deps.redis)`. 501 when `deps.redis` is not set.
+ */
+export async function handleGetRedisMetrics(deps: QueueHttpDeps): Promise<RedisConnectionMetrics> {
+  if (!deps.redis) {
+    throw new QueueHttpError('Redis metrics not configured: pass redis in the deps', 501)
+  }
+  return getRedisConnectionMetrics(deps.redis)
+}
 
 /**
  * `GET /v1/queue/stats`.

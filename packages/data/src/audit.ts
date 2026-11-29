@@ -7,6 +7,12 @@ export interface FieldChange {
 export interface ComputeDiffOptions {
   /** Keys never reported. Replaces the default `['createdAt', 'updatedAt']`. */
   ignore?: string[]
+  /**
+   * A value of another type is a change: `'1'` vs `1`, or `1n` vs `1`. Default
+   * `false` compares a numeric string as a number. A Decimal-like still
+   * compares as a number and dates still compare by instant.
+   */
+  strict?: boolean
 }
 
 const DIFF_IGNORE = ['createdAt', 'updatedAt']
@@ -14,13 +20,16 @@ const DIFF_IGNORE = ['createdAt', 'updatedAt']
 const isDecimal = (value: unknown): value is { toNumber(): number } =>
   typeof value === 'object' && value !== null && typeof (value as { toNumber?: unknown }).toNumber === 'function'
 
-function changed(before: unknown, after: unknown): boolean {
+const isNumeric = (value: unknown): boolean => typeof value === 'number' || typeof value === 'bigint'
+
+function changed(before: unknown, after: unknown, strict: boolean): boolean {
   if (before == null || after == null) return (before == null) !== (after == null)
   if (before instanceof Date || after instanceof Date) {
     return new Date(before as Date | string).getTime() !== new Date(after as Date | string).getTime()
   }
   const a = isDecimal(before) ? before.toNumber() : before
   const b = isDecimal(after) ? after.toNumber() : after
+  if (strict && (isNumeric(a) || isNumeric(b)) && typeof a !== typeof b) return true
   if (typeof a === 'number' || typeof b === 'number') return Number(a) !== Number(b)
   if (typeof a === 'bigint' || typeof b === 'bigint') return String(a) !== String(b)
   if (typeof a === 'object' || typeof b === 'object') return JSON.stringify(a) !== JSON.stringify(b)
@@ -33,7 +42,8 @@ function changed(before: unknown, after: unknown): boolean {
  * works, and skips its `undefined` values. Shallow: a nested object or array is
  * one value, compared as JSON. `null` equals `undefined`; dates compare by
  * instant (Date or ISO string); a Decimal-like (`toNumber()`) or numeric string
- * compares as a number.
+ * compares as a number (`strict` makes `'1'` vs `1` a change). `computeChanges`
+ * returns the same result as `{ before, after }`.
  *
  * ```ts
  * const before = await prisma.order.findUniqueOrThrow({ where: { id } })
@@ -46,9 +56,27 @@ export function computeDiff(before: object, after: object, options: ComputeDiffO
   const diff: Record<string, FieldChange> = {}
   for (const [key, value] of Object.entries(after)) {
     if (value === undefined || ignore.includes(key)) continue
-    if (changed(old[key], value)) diff[key] = { old: old[key] ?? null, new: value }
+    if (changed(old[key], value, options.strict ?? false)) diff[key] = { old: old[key] ?? null, new: value }
   }
   return diff
+}
+
+/**
+ * `computeDiff` shaped as two records of the changed fields, for an audit row
+ * with `before`/`after` columns: `{ before: { status: 'OPEN' }, after: { status: 'PAID' } }`
+ * (both `{}` when nothing changed). Same options and comparison rules.
+ */
+export function computeChanges(
+  before: object,
+  after: object,
+  options: ComputeDiffOptions = {}
+): { before: Record<string, unknown>; after: Record<string, unknown> } {
+  const changes = { before: {} as Record<string, unknown>, after: {} as Record<string, unknown> }
+  for (const [key, change] of Object.entries(computeDiff(before, after, options))) {
+    changes.before[key] = change.old
+    changes.after[key] = change.new
+  }
+  return changes
 }
 
 /**
@@ -71,6 +99,8 @@ export const DEFAULT_REDACT_KEYS: readonly string[] = [
 ]
 
 const REDACTED = '[REDACTED]'
+// Array.isArray does not narrow a readonly array out of a union
+const isReadonlyArray = (value: unknown): value is readonly string[] => Array.isArray(value)
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '')
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -79,23 +109,44 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return proto === Object.prototype || proto === null
 }
 
+export interface RedactPayloadOptions {
+  /** Key names or fragments to mask. Default: `DEFAULT_REDACT_KEYS`. */
+  keys?: readonly string[]
+  /**
+   * `'contains'` (default): a key containing one of `keys` is secret.
+   * `'exact'`: only a key equal to one of them, still case-insensitive and
+   * ignoring `-`/`_` (`token` masks `Token`, not `accessToken`).
+   */
+  match?: 'contains' | 'exact'
+}
+
 /**
  * A copy of `value` with the value of every secret key replaced by
- * `'[REDACTED]'`, through nested objects and arrays. A key is secret when,
- * lowercased and without `-`/`_`, it contains one of `keys` (so `password`
- * catches `newPassword`, `token` catches `REFRESH_TOKEN`, `apikey` catches
- * `api-key`). `keys` replaces the default list. Dates and class instances
- * (Decimal, Buffer) are returned as they are; the input is never mutated.
+ * `'[REDACTED]'`, through nested objects and arrays at any depth. A key is
+ * secret when, lowercased and without `-`/`_`, it contains one of `keys` (so
+ * `password` catches `newPassword`, `token` catches `REFRESH_TOKEN`, `apikey`
+ * catches `api-key`). `keys` replaces the default list; pass
+ * `{ keys, match: 'exact' }` to match whole key names only. Dates and class
+ * instances (Decimal, Buffer) are returned as they are; the input is never
+ * mutated.
  */
-export function redactPayload(value: unknown, keys: readonly string[] = DEFAULT_REDACT_KEYS): unknown {
+export function redactPayload(
+  value: unknown,
+  keysOrOptions: readonly string[] | RedactPayloadOptions = DEFAULT_REDACT_KEYS
+): unknown {
+  const { keys = DEFAULT_REDACT_KEYS, match = 'contains' }: RedactPayloadOptions = isReadonlyArray(keysOrOptions)
+    ? { keys: keysOrOptions }
+    : keysOrOptions
   const fragments = keys.map(normalize)
+  const secret = (name: string): boolean =>
+    match === 'exact' ? fragments.includes(name) : fragments.some((fragment) => name.includes(fragment))
   const walk = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(walk)
     if (!isPlainObject(node)) return node
     return Object.fromEntries(
       Object.entries(node).map(([key, child]) => {
         const name = normalize(key)
-        return [key, fragments.some((fragment) => name.includes(fragment)) ? REDACTED : walk(child)]
+        return [key, secret(name) ? REDACTED : walk(child)]
       })
     )
   }

@@ -132,6 +132,7 @@ barrel pulls in `next/navigation`.
     systemName: { description: 'App name displayed in the sidebar header', type: 'string' },
     logoUrl: { description: 'Full logo URL (expanded sidebar)', type: 'string' },
     compactLogoUrl: { description: 'Compact logo URL (collapsed sidebar)', type: 'string' },
+    logoClassName: { description: 'Extra CSS classes for the sidebar logo', type: 'string' },
     logoHeight: { description: 'Logo height in pixels', type: 'number | string' },
     logoMaxWidth: { description: 'Logo max width (expanded sidebar)', type: 'number | string' },
     compactLogoHeight: {
@@ -161,19 +162,27 @@ barrel pulls in `next/navigation`.
       description: 'Route for the sidebar user menu "Profile" item (disabled without it)',
       type: 'string',
     },
+    sidebarFooter: {
+      description: 'Content at the bottom of the sidebar, below the user info (a version, a support link)',
+      type: 'React.ReactNode',
+    },
     headerActions: {
       description: 'Slot for header right-side actions (notifications, settings buttons, etc.)',
       type: 'React.ReactNode',
     },
     themeToggle: {
       description:
-        'Shows a light/dark ThemeToggle at the right end of the header, after headerActions (see Theming)',
-      type: 'boolean',
+        "Shows a light/dark ThemeToggle at the right end of the header, after headerActions; 'menu' shows the Light / Dark / System menu instead (see Theming)",
+      type: "boolean | 'menu'",
       default: 'false',
     },
     commandActions: {
       description: 'App-specific quick actions appended after the auto-generated menuConfig items',
       type: 'CommandPaletteItem[]',
+    },
+    commandPlaceholder: {
+      description: 'Search placeholder of the command palette (default: localized "Type a command or search...")',
+      type: 'I18nText',
     },
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },
@@ -199,6 +208,7 @@ interface AdminShellProps {
   systemName?: string
   logoUrl?: string
   compactLogoUrl?: string
+  logoClassName?: string
   logoHeight?: number | string
   logoMaxWidth?: number | string
   compactLogoHeight?: number | string
@@ -208,9 +218,11 @@ interface AdminShellProps {
   showImpersonationBanner?: boolean // default false
   localeSwitcher?: boolean // default true
   profileHref?: string
+  sidebarFooter?: React.ReactNode
   headerActions?: React.ReactNode
-  themeToggle?: boolean // default false
+  themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
+  commandPlaceholder?: I18nText
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string
   contentClassName?: string

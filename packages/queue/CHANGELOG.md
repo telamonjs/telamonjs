@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.8.0
+
+### Minor Changes
+
+- 952df33: Real CommonJS output: every entry (`.`, `./job-config`, `./contracts`, `./dashboard`, `./monitoring`, `./metrics`, `./utils`, `./scheduler`, `./http`, `./nestjs`) now ships `.cjs` with `.d.cts` next to the ESM `.js`/`.d.ts`, and `exports.require` points to it (built with tsup, like `@telamonjs/data`). A CommonJS Nest app no longer depends on Node's `require(esm)`, and Jest with ts-jest no longer needs `@telamonjs/queue` in `transformIgnorePatterns`. Code shared by several entries stays one module in each format, so classes (the error hierarchy, `QueueHttpError`) are the same object whichever entry you import them from.
+
+  `typesVersions` now maps every subpath, so TypeScript with `moduleResolution: node` resolves `@telamonjs/queue/http`, `/nestjs`, `/contracts` and the rest without `paths` aliases.
+
+- f5db416: `QueueHttpModule.forRoot({ decorators: { routes } })` applies method decorators to single routes by handler name (`events` for the SSE stream, `getRedisMetrics` for the `redisMetrics` route, the other `QueueControllerBase` method names for the rest), after the `read`/`write` decorators. Wrapped handlers keep their names, so Swagger operationIds don't change. `forRoot()` throws on a name that is not a mounted route. Use case: `routes: { events: [SkipThrottle()] }`.
+
+### Patch Changes
+
+- Updated dependencies [589cf8d]
+  - @telamonjs/logger@1.1.1
+
+## 1.7.0
+
+### Minor Changes
+
+- 6049d42: `QueueHttpModule.forRoot()` gains `messages` (also `QueueHttpDeps.messages` in `./http`), which overrides the routes' user-facing messages by key (`invalidLimit`, `invalidOffset`, `invalidState`, `invalidDate`, `invalidJobConfig`, `invalidJobData`, `unknownQueue`, `notDispatchable`, `cleaned`), and `authorize(access, user, request)`, a callback guard for apps without `@telamonjs/permissions` (mutually exclusive with `readPermission`/`writePermission`). New types: `QueueHttpMessages`, `QueueHttpMessageParams` (`./http`) and `QueueAuthorizeFn` (`./nestjs`). A clean across every queue that fails on some of them now lists them in `errors` by display label instead of `<queue key>: <raw Redis error>`; the raw error is logged through the deps' `logger`.
+
+## 1.6.0
+
+### Minor Changes
+
+- 5fc2cbf: `QueueHttpModule` fits an app with its own guard stack:
+
+  - `forRoot({ decorators: { controller, read, write } })` applies your class decorators to every controller the module mounts, and your method decorators to every `GET` route (`read`) or every `POST`/`PATCH` route (`write`), on top of `guards`, `readPermission` and `writePermission`.
+  - `jobConfigStore` is now optional in `QueueHttpDeps`. Without it the job config routes answer 501 and every other route works.
+  - `forRoot({ redisMetrics: true })` mounts `GET /admin/metrics/redis`, the route the ui dashboard's Redis panel reads, answering `getRedisConnectionMetrics(deps.redis)` through the new optional `QueueHttpDeps.redis` and the new `handleGetRedisMetrics` handler (`@telamonjs/queue/http`). Without `redis` in the deps it answers 501.
+  - `QueueHttpError` accepts status 501, mapped to Nest's `NotImplementedException`.
+
+  Fix: with `readPermission`/`writePermission` (or route `decorators`), every wrapped route reached Swagger named `wrapper`, so all operationIds collided (`BoundQueueController_wrapper`, invalid OpenAPI). Each wrapper now keeps its route's name.
+
 ## 1.5.2
 
 ### Patch Changes

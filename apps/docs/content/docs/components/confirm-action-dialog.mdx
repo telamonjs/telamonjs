@@ -84,6 +84,10 @@ buttons. For fields, prefer `inputs` with `validate`: it receives the field valu
 value, and returns the message to show (text or `msg()`) or `undefined`. Messages appear from
 the first confirm attempt on and update as the user types.
 
+While the dialog closes, it keeps showing the texts it had open (`title`, `description` and the
+button labels), so clearing your state in `onOpenChange(false)` does not flash the default title
+during the exit animation.
+
 ```tsx
 <ConfirmActionDialog
   title='Write off invoice?'
@@ -151,7 +155,7 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `pendingText` | `I18nText` — confirm label while pending | `confirmText` |
 | `pending` | `boolean` — caller-controlled pending, no auto-close | dialog-owned |
 | `confirmDisabled` | `boolean` | `false` |
-| `variant` | `'default' \| 'destructive'` | `'default'` |
+| `variant` | `'default' \| 'destructive' \| 'success'` — red or green confirm button | `'default'` |
 | `inputs` | `ConfirmDialogInput[]` — see [Input options](#input-options) | — |
 | `disableUntilValid` | `boolean` — confirm off while an input fails, messages live | `false` |
 

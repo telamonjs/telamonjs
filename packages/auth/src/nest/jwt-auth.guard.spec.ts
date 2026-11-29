@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import {
   UnauthorizedException,
   type CanActivate,
@@ -736,6 +736,65 @@ describe('createJwtAuthGuard — createException (linked package)', () => {
   })
 })
 
+describe('createJwtAuthGuard — messages', () => {
+  const reflector = { getAllAndOverride: () => false } as unknown as Reflector
+  const messages = {
+    invalidToken: 'Token inválido ou expirado',
+    sessionInvalid: 'Sessão não é mais válida',
+    impersonationInactive: 'Personificação encerrada',
+  }
+
+  it('replaces the text of every 401, also through createException', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    await expect(
+      guard({ secret: SECRET, messages }).canActivate(ctx({ headers: {} }))
+    ).rejects.toThrowError(new UnauthorizedException(messages.invalidToken))
+
+    class Rejecting extends createJwtAuthGuard({ secret: SECRET, messages }) {
+      protected override resolveUser(p: MfJwtPayload): AuthUser | null {
+        return p.id === 'gone' ? null : payloadToAuthUser(p)
+      }
+      protected override validateUser(): string {
+        return 'suspended'
+      }
+    }
+    for (const id of ['gone', 'u1']) {
+      const token = await encodeSessionToken({ ...payload, id }, { secret: SECRET })
+      await expect(
+        new Rejecting(reflector).canActivate(
+          ctx({ headers: { authorization: `Bearer ${token}` } })
+        )
+      ).rejects.toThrowError(new UnauthorizedException(messages.sessionInvalid))
+    }
+
+    const impersonation = await encodeSessionToken(
+      { ...payload, impersonatedUserId: 'u1', originalUserId: 'admin-1' },
+      { secret: SECRET }
+    )
+    const seen: string[] = []
+    await expect(
+      guard({
+        secret: SECRET,
+        messages,
+        isImpersonationActive: () => true,
+        createException: (_status, message) => {
+          seen.push(message)
+          return new Error(message)
+        },
+      }).canActivate(ctx({ headers: { authorization: `Bearer ${impersonation}` } }))
+    ).rejects.toThrow(messages.impersonationInactive)
+    expect(seen).toEqual([messages.impersonationInactive])
+  })
+
+  it('a key left out keeps the English default', async () => {
+    await expect(
+      guard({ secret: SECRET, messages: { sessionInvalid: 'x' } }).canActivate(
+        ctx({ headers: {} })
+      )
+    ).rejects.toThrowError(new UnauthorizedException('Invalid or expired token'))
+  })
+})
+
 describe('createJwtAuthGuard — validateUser', () => {
   const reflector = { getAllAndOverride: () => false } as unknown as Reflector
   type Verdict = boolean | string | Promise<boolean | string>
@@ -759,7 +818,7 @@ describe('createJwtAuthGuard — validateUser', () => {
         return spy(user, p, context)
       }
     }
-    return { g: new AppGuard(reflector), spy }
+    return { g: new AppGuard(reflector), spy, Guard: AppGuard }
   }
 
   async function bearer(extra: Partial<MfJwtPayload> = {}) {
@@ -943,6 +1002,179 @@ describe('createJwtAuthGuard — validateUser', () => {
       expect(spy).toHaveBeenCalledTimes(1001)
       await g.canActivate(ctx(first()))
       expect(spy).toHaveBeenCalledTimes(1002)
+    })
+  })
+  describe('invalidateUser (default in-memory cache)', () => {
+    it('drops the cached verdicts of that user only', async () => {
+      const active = new Set(['u1', 'u2'])
+      const { g, spy, Guard } = checked((user) => active.has(user.id), {
+        validateUserCacheTtlMs: 30_000,
+      })
+      const u1 = await bearer()
+      const u2 = await bearer({ id: 'u2' })
+      await g.canActivate(ctx(u1()))
+      await g.canActivate(ctx(u2()))
+      expect(spy).toHaveBeenCalledTimes(2)
+
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      active.delete('u1')
+      await Guard.invalidateUser('u1')
+      await expect(g.canActivate(ctx(u1()))).rejects.toThrow(UnauthorizedException)
+      expect(await g.canActivate(ctx(u2()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(3)
+    })
+
+    it('without validateUserCacheTtlMs there is nothing to drop', async () => {
+      const { Guard } = checked(() => true)
+      await expect(Guard.invalidateUser('u1')).resolves.toBeUndefined()
+    })
+  })
+
+  describe('validateUserCache (pluggable store)', () => {
+    /** Redis-like store shared by replicas: string values, PX ttl, a set per user. */
+    function fakeRedis() {
+      const strings = new Map<string, { value: string; expiresAt: number }>()
+      const sets = new Map<string, Set<string>>()
+      const store = {
+        get: vi.fn(async (key: string) => {
+          const hit = strings.get(key)
+          return hit && hit.expiresAt > Date.now() ? hit.value : null
+        }),
+        set: vi.fn(
+          async (key: string, value: string, ttlMs: number, userIds: string[]) => {
+            strings.set(key, { value, expiresAt: Date.now() + ttlMs })
+            for (const id of userIds) {
+              sets.set(id, (sets.get(id) ?? new Set()).add(key))
+            }
+          }
+        ),
+        deleteUser: vi.fn(async (userId: string) => {
+          for (const key of sets.get(userId) ?? []) strings.delete(key)
+          sets.delete(userId)
+        }),
+      }
+      return { store, strings }
+    }
+
+    it('replicas share verdicts; invalidateUser on one makes every replica reject', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const { store } = fakeRedis()
+      const active = new Set(['u1'])
+      const options = { validateUserCacheTtlMs: 300_000, validateUserCache: store }
+      const a = checked((user) => active.has(user.id) || 'user inactive', options)
+      const b = checked((user) => active.has(user.id) || 'user inactive', options)
+      const request = await bearer()
+
+      expect(await a.g.canActivate(ctx(request()))).toBe(true)
+      expect(await b.g.canActivate(ctx(request()))).toBe(true)
+      expect(a.spy).toHaveBeenCalledTimes(1)
+      expect(b.spy).not.toHaveBeenCalled()
+
+      // The admin deactivates u1 through replica A
+      active.delete('u1')
+      await a.Guard.invalidateUser('u1')
+      await expect(b.g.canActivate(ctx(request()))).rejects.toThrow(
+        UnauthorizedException
+      )
+      expect(b.spy).toHaveBeenCalledTimes(1)
+      expect(String(warn.mock.calls.at(-1)?.[0])).toMatch(/user inactive/)
+      // The rejection is cached for the other replica too
+      await expect(a.g.canActivate(ctx(request()))).rejects.toThrow(
+        UnauthorizedException
+      )
+      expect(a.spy).toHaveBeenCalledTimes(1)
+    })
+
+    it('stores a serialized verdict under a hash of the token, never the token itself', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      const { store, strings } = fakeRedis()
+      const options = { validateUserCacheTtlMs: 30_000, validateUserCache: store }
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      await checked(() => 'suspended', options)
+        .g.canActivate(ctx({ headers: { authorization: `Bearer ${token}` } }))
+        .catch(() => undefined)
+      const [key, value, ttl, userIds] = store.set.mock.calls[0] ?? []
+      expect(key).not.toContain(token)
+      expect(key).toMatch(/^[\w-]{43}$/)
+      expect(value).toBe('"suspended"')
+      expect(ttl).toBe(30_000)
+      expect(userIds).toEqual(['u1'])
+      expect([...strings.keys()]).toEqual([key])
+    })
+
+    it('indexes an impersonation entry under the actor too', async () => {
+      const { store } = fakeRedis()
+      const { g, spy, Guard } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      const request = await bearer({ impersonatedUserId: 'u1', originalUserId: 'admin' })
+      await g.canActivate(ctx(request()))
+      expect(store.set.mock.calls[0]?.[3]).toEqual(['u1', 'admin'])
+      await Guard.invalidateUser('admin')
+      await g.canActivate(ctx(request()))
+      expect(spy).toHaveBeenCalledTimes(2)
+    })
+
+    it('never caches a thrown error', async () => {
+      const { store } = fakeRedis()
+      const { g } = checked(
+        () => {
+          throw new Error('db down')
+        },
+        { validateUserCacheTtlMs: 30_000, validateUserCache: store }
+      )
+      await expect(g.canActivate(ctx((await bearer())()))).rejects.toThrow('db down')
+      expect(store.set).not.toHaveBeenCalled()
+    })
+
+    it('a failing store is a miss, not an outage: validateUser decides and the error is logged', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const store = {
+        get: () => Promise.reject(new Error('ECONNREFUSED')),
+        set: () => {
+          throw new Error('ECONNREFUSED')
+        },
+      }
+      const { g, spy } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      expect(await g.canActivate(ctx((await bearer())()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(
+        /ECONNREFUSED/
+      )
+    })
+
+    it('an unreadable stored value is a miss', async () => {
+      const store = { get: () => 'not json', set: vi.fn() }
+      const { g, spy } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      expect(await g.canActivate(ctx((await bearer())()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(store.set).toHaveBeenCalledTimes(1)
+    })
+
+    it('invalidateUser rejects when the store has no deleteUser', async () => {
+      const { Guard } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: { get: () => null, set: () => undefined },
+      })
+      await expect(Guard.invalidateUser('u1')).rejects.toThrow(/deleteUser/)
+    })
+
+    it('needs validateUserCacheTtlMs', () => {
+      expect(() =>
+        createJwtAuthGuard({ validateUserCache: { get: () => null, set: () => undefined } })
+      ).toThrow(/validateUserCacheTtlMs/)
     })
   })
 })
@@ -1146,5 +1378,97 @@ describe('tokens in URLs (?token=)', () => {
       await g.canActivate(ctx({ headers: {}, cookies: { 'authjs.session-token': token } }))
       expect(warn).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('createJwtAuthGuard — bearerFallthrough', () => {
+  const cookie = async () => ({
+    'authjs.session-token': await encodeSessionToken(payload, { secret: SECRET }),
+  })
+
+  it('default (true): an invalid Bearer falls through to the cookie', async () => {
+    const request: FakeRequest = {
+      headers: { authorization: 'Bearer garbage' },
+      cookies: await cookie(),
+    }
+    expect(await guard({ secret: SECRET }).canActivate(ctx(request))).toBe(true)
+    expect(request.user?.id).toBe('u1')
+  })
+
+  it('false: an invalid Bearer is a hard 401, even with a valid cookie or ?token=', async () => {
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    const request: FakeRequest = {
+      headers: { authorization: 'Bearer garbage' },
+      query: { token },
+      cookies: await cookie(),
+    }
+    await expect(
+      guard({ secret: SECRET, bearerFallthrough: false }).canActivate(ctx(request))
+    ).rejects.toThrowError(new UnauthorizedException('Invalid or expired token'))
+    expect(request.user).toBeUndefined()
+  })
+
+  it('false: a valid Bearer, or no Bearer at all, still authenticates', async () => {
+    const g = guard({ secret: SECRET, bearerFallthrough: false })
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    expect(await g.canActivate(ctx({ headers: { authorization: `Bearer ${token}` } }))).toBe(true)
+    expect(await g.canActivate(ctx({ headers: {}, cookies: await cookie() }))).toBe(true)
+  })
+})
+
+describe('createJwtAuthGuard — missing secret (deployment error)', () => {
+  const saved = { AUTH_SECRET: process.env.AUTH_SECRET, NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET }
+  const restore = (name: keyof typeof saved) => {
+    if (saved[name] === undefined) delete process.env[name]
+    else process.env[name] = saved[name]
+  }
+  beforeEach(() => {
+    delete process.env.AUTH_SECRET
+    delete process.env.NEXTAUTH_SECRET
+  })
+  afterEach(() => {
+    restore('AUTH_SECRET')
+    restore('NEXTAUTH_SECRET')
+    vi.restoreAllMocks()
+  })
+
+  it('no secret anywhere → a configuration error (500), never a 401, logged once', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const createException = vi.fn((_status: 401 | 403, message: string) => new Error(message))
+    const g = guard({ createException })
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    for (const request of [
+      { headers: {} },
+      { headers: { authorization: `Bearer ${token}` } },
+      { headers: {}, cookies: { 'authjs.session-token': token } },
+    ]) {
+      const rejected = g.canActivate(ctx(request))
+      await expect(rejected).rejects.toThrow(/no secret configured/)
+      await expect(rejected).rejects.not.toBeInstanceOf(UnauthorizedException)
+    }
+    expect(createException).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(String(error.mock.calls[0]?.[0])).toMatch(/AUTH_SECRET/)
+  })
+
+  it('a secret function returning empty falls back to the env, and fails the same without it', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    const request = () => ({ headers: { authorization: `Bearer ${token}` } })
+    const g = guard({ secret: () => '' })
+    await expect(g.canActivate(ctx(request()))).rejects.toThrow(/no secret configured/)
+    process.env.NEXTAUTH_SECRET = SECRET
+    expect(await g.canActivate(ctx(request()))).toBe(true)
+  })
+
+  it('@Public routes and accepted API keys never need the secret', async () => {
+    expect(await guard({}, true).canActivate(ctx({ headers: {} }))).toBe(true)
+    const Guard = createJwtAuthGuard({ apiKey: { verify: staticApiKey('k-0123456789abcdef') } })
+    const reflector = {
+      getAllAndOverride: (key: string) => key === ALLOW_SERVICE_TOKEN_KEY,
+    } as unknown as Reflector
+    expect(
+      await new Guard(reflector).canActivate(ctx({ headers: { 'x-api-key': 'k-0123456789abcdef' } }))
+    ).toBe(true)
   })
 })

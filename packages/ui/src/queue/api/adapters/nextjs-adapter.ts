@@ -20,6 +20,7 @@ import type {
   BulkOperationParams
 } from '../types'
 import type { JobState, DispatchableJob } from '../../types'
+import { queueApiError } from './api-error'
 
 export interface NextJSAdapterConfig {
   /** Route prefix (default: '/api/queue') */
@@ -85,7 +86,7 @@ export function createNextJSAdapter(
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => 'Unknown error')
-      throw new Error(`Queue API error: ${res.status} - ${errorText}`)
+      throw queueApiError(res.status, errorText, `Queue API error: ${res.status} - ${errorText}`)
     }
 
     return res.json() as Promise<T>

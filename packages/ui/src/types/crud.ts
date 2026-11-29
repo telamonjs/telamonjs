@@ -68,6 +68,7 @@ import type { ReactNode } from 'react'
 import type { ActionConfig, DataTableActionsConfig } from './actions'
 import type { ListQueryParams, PaginatedResponse, SortField } from './pagination'
 import type { ExportFormat } from '../data/ExportMenu'
+import type { ExportColumn } from '../components/export/ExportButtons'
 import type { FormSection } from './forms/admin-form'
 import type { DialogHeaderConfig } from './dialog-header'
 import type { DialogSize, DialogHeight } from '../utils/spacing'
@@ -103,6 +104,13 @@ export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
      * cliente + CNPJ).
      */
     exportOnly?: boolean
+    /**
+     * The cell as written to the export (CSV, Excel and PDF), from the raw value and the
+     * row (a unit, a label); the table's `cell` renderer never reaches the file.
+     */
+    exportFormat?: ExportColumn<T>['format']
+    /** Excel column width, in characters. Default: fitted to the content (10–50). CSV and PDF ignore it */
+    exportWidth?: number
   }
 }
 

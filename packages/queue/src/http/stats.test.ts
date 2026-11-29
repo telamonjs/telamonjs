@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { handleGetStats } from './stats.js'
+import type { Redis } from 'ioredis'
+import { handleGetStats, handleGetRedisMetrics } from './stats.js'
 import { makeDeps, makeQueueSource, makeContracts } from './test-support.js'
 
 describe('handleGetStats', () => {
@@ -100,6 +101,25 @@ describe('handleGetStats', () => {
       totalFailed: 0,
       totalDelayed: 0,
       queues: [],
+    })
+  })
+})
+
+describe('handleGetRedisMetrics', () => {
+  it('reads the connection metrics off deps.redis', async () => {
+    const info = vi.fn().mockResolvedValue('# Clients\r\nconnected_clients:3\r\nmaxclients:100\r\n')
+    const redis = { info } as unknown as Redis
+
+    const result = await handleGetRedisMetrics(makeDeps({ redis }))
+
+    expect(info).toHaveBeenCalled()
+    expect(result).toMatchObject({ connected_clients: 3, max_clients: 100, utilization_percent: 3 })
+  })
+
+  it('answers 501 when deps.redis is not configured', async () => {
+    await expect(handleGetRedisMetrics(makeDeps())).rejects.toMatchObject({
+      status: 501,
+      message: /redis/,
     })
   })
 })

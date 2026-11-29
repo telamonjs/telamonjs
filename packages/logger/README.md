@@ -19,6 +19,9 @@ built-ins into your bundle. It has no runtime dependencies.
 pnpm add @telamonjs/logger
 ```
 
+It ships both ESM and CommonJS (`.js` and `.cjs`, with `.d.ts` and `.d.cts`), so a
+CommonJS Nest build or Jest with ts-jest loads it without transforming `node_modules`.
+
 ## Quick start
 
 ```ts

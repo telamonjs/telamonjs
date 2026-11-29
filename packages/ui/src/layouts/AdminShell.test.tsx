@@ -5,7 +5,7 @@
  * Structure: Rendering, Interactions, State Management, Edge Cases, Accessibility.
  */
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AdminShell } from './AdminShell'
 import { PermissionsProvider } from '../providers/PermissionsProvider'
@@ -35,12 +35,16 @@ vi.mock('./ModernSidebar', () => ({
     compactLogoHeight,
     compactLogoMaxWidth,
     logoMaxWidth,
+    logoClassName,
+    footerContent,
   }: {
     menuConfig?: MenuItem[]
     systemName?: string
     compactLogoHeight?: number | string
     compactLogoMaxWidth?: number | string
     logoMaxWidth?: number | string
+    logoClassName?: string
+    footerContent?: React.ReactNode
   }) =>
     React.createElement(
       'nav',
@@ -50,8 +54,10 @@ vi.mock('./ModernSidebar', () => ({
         'data-compact-logo-height': compactLogoHeight,
         'data-compact-logo-max-width': compactLogoMaxWidth,
         'data-logo-max-width': logoMaxWidth,
+        'data-logo-class-name': logoClassName,
       },
       [
+        React.createElement('footer', { key: 'footer' }, footerContent),
         React.createElement(
           'ul',
           { key: 'menu' },
@@ -71,9 +77,11 @@ vi.mock('./ModernSidebar', () => ({
 
 // CommandPalette mock — captures items prop so we can inspect it
 let capturedCommandItems: CommandPaletteItem[] = []
+let capturedPlaceholder: unknown
 vi.mock('../navigation/CommandPalette', () => ({
-  CommandPalette: ({ items }: { items: CommandPaletteItem[] }) => {
+  CommandPalette: ({ items, placeholder }: { items: CommandPaletteItem[]; placeholder?: unknown }) => {
     capturedCommandItems = items
+    capturedPlaceholder = placeholder
     return React.createElement(
       'div',
       { 'data-testid': 'command-palette' },
@@ -185,6 +193,7 @@ async function openPalette() {
 describe('AdminShell', () => {
   beforeEach(() => {
     capturedCommandItems = []
+    capturedPlaceholder = undefined
     vi.clearAllMocks()
   })
 
@@ -292,6 +301,19 @@ describe('AdminShell', () => {
       )
       expect(logoutEntry).toBeDefined()
       expect(logoutEntry?.type).toBe('action')
+    })
+
+    it('commandPlaceholder reaches the palette (it defaults there when unset)', async () => {
+      const { unmount } = render(
+        React.createElement(AdminShell, { ...defaultProps, commandPlaceholder: 'Find a vehicle...' })
+      )
+      await openPalette()
+      expect(capturedPlaceholder).toBe('Find a vehicle...')
+      unmount()
+
+      render(React.createElement(AdminShell, defaultProps))
+      await openPalette()
+      expect(capturedPlaceholder).toBeUndefined()
     })
 
     it('sets onSelect that calls router.push with the item href', async () => {
@@ -457,6 +479,14 @@ describe('AdminShell', () => {
       const toggle = screen.getByRole('button', { name: 'Alternar tema' })
       expect(container.querySelector('header')).toContainElement(toggle)
     })
+
+    it("themeToggle='menu' renders the Light / Dark / System menu in the header", () => {
+      const { container } = render(
+        React.createElement(AdminShell, { ...defaultProps, themeToggle: 'menu' })
+      )
+      const header = container.querySelector('header') as HTMLElement
+      expect(within(header).getByText('Sistema')).toBeInTheDocument()
+    })
   })
 
   // ── Accessibility ──────────────────────────────────────────────────────────
@@ -498,6 +528,17 @@ describe('AdminShell', () => {
       expect(nav).toHaveAttribute('data-compact-logo-height', '28')
       expect(nav).toHaveAttribute('data-compact-logo-max-width', '40')
       expect(nav).toHaveAttribute('data-logo-max-width', '160')
+    })
+
+    it('passes sidebarFooter and logoClassName to ModernSidebar', () => {
+      render(
+        <AdminShell menuConfig={[]} logoClassName='rounded' sidebarFooter={<span>v1.2.3</span>}>
+          <div />
+        </AdminShell>
+      )
+      const nav = screen.getByTestId('modern-sidebar')
+      expect(nav).toHaveAttribute('data-logo-class-name', 'rounded')
+      expect(within(nav).getByText('v1.2.3')).toBeInTheDocument()
     })
   })
 })

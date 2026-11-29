@@ -11,6 +11,8 @@
  */
 export type {
   QueueHttpDeps,
+  QueueHttpMessages,
+  QueueHttpMessageParams,
   QueueSource,
   JobState,
   QueueStatsEntry,
@@ -46,7 +48,7 @@ export type {
 export { QueueHttpError } from './types.js'
 export { queueSourceFromManager, queueSourceFromRegistry } from './queue-source.js'
 
-export { handleGetStats } from './stats.js'
+export { handleGetStats, handleGetRedisMetrics } from './stats.js'
 export { handleGetDispatchableJobs, handleDispatch } from './dispatch.js'
 export { handlePerformAction } from './actions.js'
 export {

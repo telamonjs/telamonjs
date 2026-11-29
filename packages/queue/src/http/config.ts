@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { isValidCronPattern } from '../core/scheduling.js'
-import { parseListQuery, parseUpdatedByUser } from './helpers.js'
+import { messageFor, parseListQuery, parseUpdatedByUser } from './helpers.js'
 import type { JobConfig } from '../job-config/types.js'
+import type { JobConfigStore } from '../job-config/JobConfigStore.js'
 import {
   QueueHttpError,
   type JobConfigUpdateInput,
@@ -10,9 +11,17 @@ import {
   type QueueHttpDeps,
 } from './types.js'
 
+/** The store is optional in the deps: every config route answers 501 without it. */
+function storeOf(deps: QueueHttpDeps): JobConfigStore {
+  if (!deps.jobConfigStore) {
+    throw new QueueHttpError('Job config store not configured: pass jobConfigStore in the deps', 501)
+  }
+  return deps.jobConfigStore
+}
+
 /** `GET /v1/queue/config` */
 export async function handleGetJobConfigs(deps: QueueHttpDeps): Promise<JobConfig[]> {
-  return deps.jobConfigStore.getAll()
+  return storeOf(deps).getAll()
 }
 
 /** `GET /v1/queue/config/:jobName` */
@@ -20,7 +29,7 @@ export async function handleGetJobConfig(
   deps: QueueHttpDeps,
   jobName: string
 ): Promise<JobConfigWithUser> {
-  const config = await deps.jobConfigStore.get(jobName)
+  const config = await storeOf(deps).get(jobName)
   if (!config) {
     throw new QueueHttpError(`Job config not found: ${jobName}`, 404)
   }
@@ -41,13 +50,13 @@ const jobConfigUpdateSchema = z.object({
   timeout: positiveInt.nullable().optional(),
 })
 
-function parseUpdateBody(body: unknown): JobConfigUpdateInput {
+function parseUpdateBody(deps: QueueHttpDeps, body: unknown): JobConfigUpdateInput {
   const result = jobConfigUpdateSchema.safeParse(body ?? {})
   if (!result.success) {
     const detail = result.error.issues
       .map(issue => `${issue.path.join('.') || 'body'}: ${issue.message}`)
       .join('; ')
-    throw new QueueHttpError(`Invalid job config: ${detail}`, 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidJobConfig', { detail }), 400)
   }
   return result.data
 }
@@ -60,7 +69,7 @@ function assertEnabledFlag(enabled: unknown): asserts enabled is boolean {
 
 /** 404 instead of letting a write create (and index) a config for a job that doesn't exist. */
 async function assertJobConfigExists(deps: QueueHttpDeps, jobName: string): Promise<void> {
-  if (!(await deps.jobConfigStore.get(jobName))) {
+  if (!(await storeOf(deps).get(jobName))) {
     throw new QueueHttpError(`Job config not found: ${jobName}`, 404)
   }
 }
@@ -82,9 +91,9 @@ export async function handleUpdateJobConfig(
   body: JobConfigUpdateInput,
   actor: string
 ): Promise<JobConfigWithUser> {
-  const input = parseUpdateBody(body)
+  const input = parseUpdateBody(deps, body)
   await assertJobConfigExists(deps, jobName)
-  await deps.jobConfigStore.set(jobName, toPartialConfig(input), actor)
+  await storeOf(deps).set(jobName, toPartialConfig(input), actor)
   return handleGetJobConfig(deps, jobName)
 }
 
@@ -97,7 +106,7 @@ export async function handleToggleJobConfig(
 ): Promise<JobConfigWithUser> {
   assertEnabledFlag(enabled)
   await assertJobConfigExists(deps, jobName)
-  await deps.jobConfigStore.toggleEnabled(jobName, enabled, actor)
+  await storeOf(deps).toggleEnabled(jobName, enabled, actor)
   return handleGetJobConfig(deps, jobName)
 }
 
@@ -109,7 +118,7 @@ export async function handleToggleModuleJobConfigs(
   actor: string
 ): Promise<{ updated: number }> {
   assertEnabledFlag(enabled)
-  const changed = await deps.jobConfigStore.toggleModuleJobConfigs(moduleName, enabled, actor)
+  const changed = await storeOf(deps).toggleModuleJobConfigs(moduleName, enabled, actor)
   return { updated: changed.length }
 }
 
@@ -119,9 +128,9 @@ export async function handleGetJobConfigHistory(
   jobName: string,
   limit?: number
 ): Promise<JobHistoryEntry[]> {
-  const entries = await deps.jobConfigStore.getHistory(
+  const entries = await storeOf(deps).getHistory(
     jobName,
-    parseListQuery({ limit }, 50).limit
+    parseListQuery(deps, { limit }, 50).limit
   )
 
   return entries.map((entry, index) => ({

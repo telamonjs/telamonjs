@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createPermissionChecker } from './checker'
-import type { UserWithPermissions } from './types'
+import type { PermissionSubject, UserWithPermissions } from './types'
 
 const checker = createPermissionChecker({ bypassRoles: ['superadmin'] })
 
@@ -21,10 +21,48 @@ const singularAdmin: UserWithPermissions = {
 }
 
 describe('createPermissionChecker', () => {
-  it('can: denies without user or without id', () => {
+  it('can: denies without user, or with a user that holds nothing', () => {
     expect(checker.can(null, 'x.read')).toBe(false)
     expect(checker.can(undefined, 'x.read')).toBe(false)
     expect(checker.can({ id: '' }, 'x.read')).toBe(false)
+    expect(checker.can({}, 'x.read')).toBe(false)
+  })
+
+  it('can: `id` is not required — any user object with role/permissions is checked', () => {
+    const webUser: PermissionSubject = { role: 'gestor', permissions: ['x.read'] }
+    expect(checker.can(webUser, 'x.read')).toBe(true)
+    expect(checker.canAny(webUser, ['y', 'x.read'])).toBe(true)
+    expect(checker.canAll(webUser, ['x.read'])).toBe(true)
+    expect(checker.can(webUser, 'y.read')).toBe(false)
+  })
+
+  describe('role as a plain string', () => {
+    const c = createPermissionChecker({
+      bypassRoles: ['ADMIN'],
+      rolePermissions: { TEACHER: ['grades.write'] }
+    })
+
+    it('bypassRoles match a string role and string roles[]', () => {
+      expect(c.hasBypassRole({ role: 'ADMIN' })).toBe(true)
+      expect(c.can({ role: 'ADMIN' }, 'any.thing')).toBe(true)
+      expect(c.can({ roles: ['USER', 'ADMIN'] }, 'any.thing')).toBe(true)
+      expect(c.can({ role: 'USER' }, 'any.thing')).toBe(false)
+    })
+
+    it('rolePermissions match a string role and string roles[]', () => {
+      expect(c.can({ role: 'TEACHER' }, 'grades.write')).toBe(true)
+      expect(c.can({ roles: ['TEACHER'] }, 'grades.write')).toBe(true)
+      expect(c.canAll({ role: 'TEACHER', permissions: ['x'] }, ['grades.write', 'x'])).toBe(true)
+    })
+
+    it('roles[] may mix strings and objects', () => {
+      expect(c.can({ roles: ['USER', { code: 'ADMIN' }] }, 'any.thing')).toBe(true)
+      expect(c.can({ roles: [{ code: 'TEACHER' }, 'USER'] }, 'grades.write')).toBe(true)
+    })
+
+    it('roles[] present still ignores the singular role', () => {
+      expect(c.can({ role: 'ADMIN', roles: ['USER'] }, 'any.thing')).toBe(false)
+    })
   })
 
   it('can: bypass via roles[] and via singular role (fallback)', () => {
@@ -113,9 +151,9 @@ describe('createPermissionChecker', () => {
       ).toBe(false)
     })
 
-    it('unknown role, no user id or an empty list still deny', () => {
+    it('unknown role, no user or an empty list still deny', () => {
       expect(c.can({ id: 'u10', roles: [{ id: 'r', code: 'guest' }] }, 'classes.read')).toBe(false)
-      expect(c.can({ id: '', roles: [{ id: 'r', code: 'teacher' }] }, 'classes.read')).toBe(false)
+      expect(c.can(null, 'classes.read')).toBe(false)
       expect(c.canAny({ id: 'u11', roles: [{ id: 'r', code: 'teacher' }] }, [])).toBe(false)
     })
   })

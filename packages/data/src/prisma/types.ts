@@ -6,7 +6,7 @@
  * @module data/prisma
  */
 
-import type { PaginatedResponse, PaginationParams } from '../contract.js'
+import type { PaginatedResponse, PaginationInput, PaginationParams } from '../contract.js'
 import type {
   AuthUser,
   FilterFieldConfig,
@@ -113,7 +113,8 @@ export interface PaginatedServiceConfig<TModel extends string = string> {
  */
 export interface PaginatedService<T = Record<string, unknown>> {
   // Main pagination method
-  list: (params?: PaginationParams) => Promise<PaginatedResponse<T>>
+  /** `page`/`pageSize` may be left out: they are sanitized and filled. */
+  list: (params?: PaginationInput) => Promise<PaginatedResponse<T>>
 
   // Get filter options for dynamic filters
   /** `locale` is handed to `PaginationContext.filterLabels` */

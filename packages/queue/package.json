@@ -1,66 +1,147 @@
 {
   "name": "@telamonjs/queue",
-  "version": "1.5.2",
+  "version": "1.8.0",
   "description": "BullMQ job engine: config-driven jobs stored in Redis, workers, dead-letter queues, Bull Board dashboard, Prometheus metrics and an HTTP/NestJS backend for queue dashboards",
-  "main": "dist/index.js",
+  "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./job-config": {
-      "types": "./dist/job-config/index.d.ts",
-      "import": "./dist/job-config/index.js",
-      "require": "./dist/job-config/index.js"
+      "import": {
+        "types": "./dist/job-config/index.d.ts",
+        "default": "./dist/job-config/index.js"
+      },
+      "require": {
+        "types": "./dist/job-config/index.d.cts",
+        "default": "./dist/job-config/index.cjs"
+      }
     },
     "./contracts": {
-      "types": "./dist/contracts/index.d.ts",
-      "import": "./dist/contracts/index.js",
-      "require": "./dist/contracts/index.js"
+      "import": {
+        "types": "./dist/contracts/index.d.ts",
+        "default": "./dist/contracts/index.js"
+      },
+      "require": {
+        "types": "./dist/contracts/index.d.cts",
+        "default": "./dist/contracts/index.cjs"
+      }
     },
     "./dashboard": {
-      "types": "./dist/dashboard/index.d.ts",
-      "import": "./dist/dashboard/index.js",
-      "require": "./dist/dashboard/index.js"
+      "import": {
+        "types": "./dist/dashboard/index.d.ts",
+        "default": "./dist/dashboard/index.js"
+      },
+      "require": {
+        "types": "./dist/dashboard/index.d.cts",
+        "default": "./dist/dashboard/index.cjs"
+      }
     },
     "./monitoring": {
-      "types": "./dist/monitoring/index.d.ts",
-      "import": "./dist/monitoring/index.js",
-      "require": "./dist/monitoring/index.js"
+      "import": {
+        "types": "./dist/monitoring/index.d.ts",
+        "default": "./dist/monitoring/index.js"
+      },
+      "require": {
+        "types": "./dist/monitoring/index.d.cts",
+        "default": "./dist/monitoring/index.cjs"
+      }
     },
     "./metrics": {
-      "types": "./dist/metrics/index.d.ts",
-      "import": "./dist/metrics/index.js",
-      "require": "./dist/metrics/index.js"
+      "import": {
+        "types": "./dist/metrics/index.d.ts",
+        "default": "./dist/metrics/index.js"
+      },
+      "require": {
+        "types": "./dist/metrics/index.d.cts",
+        "default": "./dist/metrics/index.cjs"
+      }
     },
     "./utils": {
-      "types": "./dist/utils/index.d.ts",
-      "import": "./dist/utils/index.js",
-      "require": "./dist/utils/index.js"
+      "import": {
+        "types": "./dist/utils/index.d.ts",
+        "default": "./dist/utils/index.js"
+      },
+      "require": {
+        "types": "./dist/utils/index.d.cts",
+        "default": "./dist/utils/index.cjs"
+      }
     },
     "./scheduler": {
-      "types": "./dist/scheduler/index.d.ts",
-      "import": "./dist/scheduler/index.js",
-      "require": "./dist/scheduler/index.js"
+      "import": {
+        "types": "./dist/scheduler/index.d.ts",
+        "default": "./dist/scheduler/index.js"
+      },
+      "require": {
+        "types": "./dist/scheduler/index.d.cts",
+        "default": "./dist/scheduler/index.cjs"
+      }
     },
     "./http": {
-      "types": "./dist/http/index.d.ts",
-      "import": "./dist/http/index.js",
-      "require": "./dist/http/index.js"
+      "import": {
+        "types": "./dist/http/index.d.ts",
+        "default": "./dist/http/index.js"
+      },
+      "require": {
+        "types": "./dist/http/index.d.cts",
+        "default": "./dist/http/index.cjs"
+      }
     },
     "./nestjs": {
-      "types": "./dist/nestjs/index.d.ts",
-      "import": "./dist/nestjs/index.js",
-      "require": "./dist/nestjs/index.js"
+      "import": {
+        "types": "./dist/nestjs/index.d.ts",
+        "default": "./dist/nestjs/index.js"
+      },
+      "require": {
+        "types": "./dist/nestjs/index.d.cts",
+        "default": "./dist/nestjs/index.cjs"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "job-config": [
+        "./dist/job-config/index.d.ts"
+      ],
+      "contracts": [
+        "./dist/contracts/index.d.ts"
+      ],
+      "dashboard": [
+        "./dist/dashboard/index.d.ts"
+      ],
+      "monitoring": [
+        "./dist/monitoring/index.d.ts"
+      ],
+      "metrics": [
+        "./dist/metrics/index.d.ts"
+      ],
+      "utils": [
+        "./dist/utils/index.d.ts"
+      ],
+      "scheduler": [
+        "./dist/scheduler/index.d.ts"
+      ],
+      "http": [
+        "./dist/http/index.d.ts"
+      ],
+      "nestjs": [
+        "./dist/nestjs/index.d.ts"
+      ]
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
@@ -119,6 +200,7 @@
     "@nestjs/core": "^11.1.19",
     "@nestjs/platform-express": "^11.1.19",
     "@nestjs/testing": "^11.1.19",
+    "@swc/core": "^1.16.22",
     "@telamonjs/permissions": "workspace:^",
     "@types/node": "catalog:",
     "@types/supertest": "^7.2.1",
@@ -129,6 +211,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "supertest": "^7.3.2",
+    "tsup": "^8.5.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
@@ -136,7 +219,6 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "!dist/**/*.tsbuildinfo",
     "LICENSE"
   ],
   "repository": {

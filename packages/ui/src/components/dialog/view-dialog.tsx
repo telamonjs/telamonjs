@@ -31,6 +31,7 @@ import { logger } from '../../utils/logger'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { CrudDialogShell } from './CrudDialogShell'
+import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 export interface ViewDialogProps<T extends Record<string, unknown>> {
   /** Entity ID to view (null when dialog is closed) */
@@ -79,6 +80,13 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
    *
    */
   headerConfig?: DialogHeaderConfig<T>
+  /**
+   * Extra controls at the right of the header (e.g. a help button), default or
+   * `headerConfig` header. Replaces the `DialogDefaultsProvider` default (`null`
+   * hides it); `headerConfig.actions` wins over it. The function form receives
+   * the record, `null` while it loads.
+   */
+  actions?: React.ReactNode | ((item: T | null) => React.ReactNode)
   /** Extra dialog className, merged over the `size` preset (and applied to the mobile Sheet minus w-/h- utilities) */
   dialogClassName?: string
   /** Dialog height: 'auto' (default, capped at 90vh) or 'full' (`h-[min(800px,85vh)]`, body scrolls). */
@@ -179,6 +187,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   renderContent,
   renderHeader: renderHeaderProp,
   headerConfig,
+  actions,
   dialogClassName,
   dialogHeight,
   size = 'full',
@@ -195,7 +204,14 @@ export function ViewDialog<T extends Record<string, unknown>>({
   // Use renderHeader prop if provided, otherwise create from headerConfig
   const renderHeader =
     renderHeaderProp ||
-    (headerConfig ? createHeaderRenderer(headerConfig, 'view') : undefined)
+    (headerConfig
+      ? createHeaderRenderer(
+          actions === undefined || headerConfig.actions !== undefined
+            ? headerConfig
+            : { ...headerConfig, actions },
+          'view'
+        )
+      : undefined)
 
   // Use the extracted hook for data fetching
   const { data, isLoading, error, refetch, refetchSilent } = useDialogData(
@@ -385,6 +401,9 @@ export function ViewDialog<T extends Record<string, unknown>>({
       onOpenChange={onOpenChange}
       title={resolvedTitle}
       description={description}
+      actionsMode='view'
+      actionsItem={data ?? null}
+      actions={actions as HeaderActionsOverride<unknown> | undefined}
       customHeader={
         renderHeader && data ? <>{renderHeader(data)}</> : undefined
       }

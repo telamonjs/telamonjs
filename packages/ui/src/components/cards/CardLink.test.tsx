@@ -1,10 +1,21 @@
 import { describe, it, expect } from 'vitest'
+import { axe } from 'vitest-axe'
+import * as axeMatchers from 'vitest-axe/matchers'
 import { act, render, screen } from '@testing-library/react'
 import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { NextIntlClientProvider } from 'next-intl'
 import { telamonjsMessages } from '../../i18n/messages'
 import { CardLink } from './CardLink'
+import { msg } from '../../i18n/msg'
+
+expect.extend(axeMatchers)
+
+/** Every class under `root` naming a fixed palette color (blue-500, from-blue-600/5…). */
+const paletteClasses = (root: Element) =>
+  [root, ...root.querySelectorAll('[class]')].flatMap(el =>
+    (el.getAttribute('class') ?? '').split(/\s+/).filter(c => /-(?:blue|indigo|sky)-\d/.test(c))
+  )
 
 describe('CardLink', () => {
   describe('Rendering', () => {
@@ -36,6 +47,48 @@ describe('CardLink', () => {
       )
       expect(container.querySelector('svg')).toBeInTheDocument()
       expect(container.querySelector('rect')).toBeInTheDocument()
+    })
+  })
+
+  describe('Theming and description', () => {
+    it('paints with theme tokens, not a fixed blue gradient', () => {
+      const { container } = render(<CardLink href='/x' title='Module' iconName='ticket' />)
+      expect(paletteClasses(container)).toEqual([])
+      expect(container.querySelector('.bg-primary')).not.toBeNull()
+    })
+
+    it('className and iconClassName recolor the card and the icon circle', () => {
+      const { container } = render(
+        <CardLink href='/x' title='Module' className='border-emerald-500' iconClassName='bg-emerald-600' />
+      )
+      expect(screen.getByRole('link')).toHaveClass('border-emerald-500')
+      expect(container.querySelector('.bg-emerald-600')).not.toBeNull()
+    })
+
+    it('description (I18nText) replaces the default hint', () => {
+      const { rerender } = render(<CardLink href='/x' title='Module' description='Issue tickets' />)
+      expect(screen.getByText('Issue tickets')).toBeInTheDocument()
+      expect(screen.queryByText('Acessar módulo')).toBeNull()
+      rerender(<CardLink href='/x' title='Module' description={msg('telamonjs.dashboard.unavailable')} />)
+      expect(screen.getByText('Indisponível')).toBeInTheDocument()
+    })
+
+    it('disabled: shows the description and still says unavailable', () => {
+      render(<CardLink href='/x' title='Module' description='Issue tickets' disabled />)
+      expect(screen.getByText('Issue tickets')).toBeInTheDocument()
+      expect(screen.getByText('Indisponível')).toBeInTheDocument()
+    })
+  })
+
+  describe('Accessibility', () => {
+    it('has no axe violations (active and disabled)', async () => {
+      const { container } = render(
+        <>
+          <CardLink href='/x' title='Module' description='Issue tickets' iconName='ticket' />
+          <CardLink href='/y' title='Other' disabled />
+        </>
+      )
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 

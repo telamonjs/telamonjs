@@ -1,9 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import {
+  Inject,
   Injectable,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
+  type InjectionToken,
 } from '@nestjs/common'
 import type { RequestLike } from './jwt-auth.guard'
 
@@ -36,9 +38,36 @@ export interface ApiKeyOptions<TPrincipal = ServicePrincipal> {
 
 export interface ApiKeyGuardOptions<TPrincipal = ServicePrincipal>
   extends ApiKeyOptions<TPrincipal> {
+  /**
+   * As in `ApiKeyOptions`; the `inject` tokens follow `request`, in order:
+   *
+   * ```ts
+   * inject: [PrismaService],
+   * verify: (key, _request, prisma: PrismaService) =>
+   *   prisma.integration.findUnique({ where: { keyHash: hashApiKey(key) } }),
+   * ```
+   */
+  verify: (
+    key: string,
+    request: RequestLike,
+    ...deps: never[]
+  ) => TPrincipal | null | undefined | Promise<TPrincipal | null | undefined>
+  /** Tokens resolved by Nest DI and passed to `verify`. Default none. */
+  inject?: InjectionToken[]
   /** Builds the 401, as in `createJwtAuthGuard` (host's class while linked). */
   createException?: (status: 401 | 403, message: string) => Error
+  /**
+   * Replaces the English text of the guard's 401 (also what
+   * `createException` receives), as in `createJwtAuthGuard`:
+   *
+   * - `invalidKey`: 'Invalid or missing API key' (no key, a rejected key, or
+   *   an unset expected key: `staticApiKey` fails closed with this 401)
+   */
+  messages?: Partial<Record<ApiKeyGuardMessage, string>>
 }
+
+/** The 401s `createApiKeyGuard` emits; keys of its `messages` option. */
+export type ApiKeyGuardMessage = 'invalidKey'
 
 const INVALID_KEY = 'Invalid or missing API key'
 
@@ -48,7 +77,8 @@ const INVALID_KEY = 'Invalid or missing API key'
  */
 export async function verifyApiKey<TPrincipal>(
   request: RequestLike,
-  options: ApiKeyOptions<TPrincipal>
+  options: ApiKeyOptions<TPrincipal> | ApiKeyGuardOptions<TPrincipal>,
+  deps: unknown[] = []
 ): Promise<TPrincipal | null> {
   const header = options.header ?? 'x-api-key'
   let key = header ? request.headers[header.toLowerCase()] : undefined
@@ -62,7 +92,7 @@ export async function verifyApiKey<TPrincipal>(
   if (typeof key !== 'string' || !key) return null
   // Fail closed on every falsy result (false, 0, '', NaN), not only null:
   // a predicate verifier (`key => key === expected`) must not let a wrong key in
-  return (await options.verify(key, request)) || null
+  return (await options.verify(key, request, ...(deps as never[]))) || null
 }
 
 /**
@@ -85,25 +115,39 @@ export async function verifyApiKey<TPrincipal>(
  *
  * It does not read `@Public()`. For a route that takes a key OR a session,
  * use `createJwtAuthGuard({ apiKey })` + `@AllowServiceToken()` instead.
+ *
+ * `inject` hands Nest providers to `verify` (a key table in the database);
+ * the guard is then resolved by DI, so list it where those providers are
+ * visible (`@UseGuards` in a module that has them, or `APP_GUARD`).
  */
 export function createApiKeyGuard<TPrincipal = ServicePrincipal>(
   options: ApiKeyGuardOptions<TPrincipal>
-): new () => CanActivate {
+): new (...deps: unknown[]) => CanActivate {
   @Injectable()
   class ApiKeyGuard implements CanActivate {
+    private readonly deps: unknown[]
+
+    constructor(...deps: unknown[]) {
+      this.deps = deps
+    }
+
     async canActivate(context: ExecutionContext): Promise<boolean> {
       const request = context.switchToHttp().getRequest<RequestLike>()
-      const principal = await verifyApiKey(request, options)
+      const principal = await verifyApiKey(request, options, this.deps)
       if (principal == null) {
+        const message = options.messages?.invalidKey ?? INVALID_KEY
         throw (
-          options.createException?.(401, INVALID_KEY) ??
-          new UnauthorizedException(INVALID_KEY)
+          options.createException?.(401, message) ??
+          new UnauthorizedException(message)
         )
       }
       request.servicePrincipal = principal
       return true
     }
   }
+  ;(options.inject ?? []).forEach((token, index) =>
+    Inject(token)(ApiKeyGuard, undefined, index)
+  )
   return ApiKeyGuard
 }
 

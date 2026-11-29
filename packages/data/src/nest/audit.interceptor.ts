@@ -10,21 +10,34 @@ import {
   type NestInterceptor,
   type Type,
 } from '@nestjs/common'
-import { concatMap, tap, type Observable } from 'rxjs'
-import { DEFAULT_REDACT_KEYS, redactPayload } from '../audit.js'
+import { catchError, concatMap, defer, tap, type Observable } from 'rxjs'
+import { DEFAULT_REDACT_KEYS, computeDiff, redactPayload } from '../audit.js'
 
-/** One audit row, ready for the app to persist. */
-export interface AuditEntry {
-  userId: string
+/**
+ * One audit row, ready for the app to persist. `AuditEntry<true>` is what an
+ * interceptor built with `anonymous: true` writes: `userId` may be missing
+ * there. Plain `AuditEntry` keeps it required.
+ */
+export interface AuditEntry<Anonymous extends boolean = false> {
+  /** Absent only with `anonymous: true`, on a request nobody signed. */
+  userId: Anonymous extends true ? string | undefined : string
   /** `request.user.originalUser.id` while impersonating. */
   impersonatedBy?: string
   /** `CREATE` (POST), `UPDATE` (PUT, PATCH), `DELETE`, or the HTTP method for anything else. */
   action: 'CREATE' | 'UPDATE' | 'DELETE' | (string & {})
   entityType: string
   entityId?: string
-  /** The request body, redacted; absent when the body is empty. */
+  /**
+   * The request body, redacted; absent when the body is empty. With `diff`
+   * and a `before` record, `{ field: { old, new } }` instead (`computeDiff`).
+   */
   changes?: unknown
-  /** `request.ip`: set Express's `trust proxy` so it reads `X-Forwarded-For`. */
+  /** What the `before` option resolved (the record as it was), redacted; absent when it resolved nothing. */
+  before?: unknown
+  /**
+   * `request.ip` (set Express's `trust proxy` so it reads `X-Forwarded-For`),
+   * or what the `ip` option resolves.
+   */
   ipAddress?: string
   userAgent?: string
   method: string
@@ -33,7 +46,7 @@ export interface AuditEntry {
   statusCode: number
 }
 
-export interface AuditInterceptorOptions {
+export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
   /**
    * Persists one entry. The `inject` tokens follow `context`, in order:
    *
@@ -42,9 +55,36 @@ export interface AuditInterceptorOptions {
    * write: (entry, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
    * ```
    */
-  write: (entry: AuditEntry, context: ExecutionContext, ...deps: never[]) => unknown
-  /** Tokens passed to `write`. */
+  write: (entry: AuditEntry<Anonymous>, context: ExecutionContext, ...deps: never[]) => unknown
+  /** Tokens passed to `write` and `before`. */
   inject?: InjectionToken[]
+  /**
+   * Runs before the handler, on audited requests only, and resolves the
+   * record as it was (an UPDATE's or DELETE's old row); the result, redacted,
+   * is the entry's `before`. The `inject` tokens follow `context`:
+   *
+   * ```ts
+   * inject: [PrismaService],
+   * before: (context, prisma: PrismaService) =>
+   *   prisma.order.findUnique({ where: { id: context.switchToHttp().getRequest().params.id } }),
+   * ```
+   *
+   * One that throws or rejects never blocks the request: the error goes to
+   * `onError` with the entry, which is written without `before`.
+   */
+  before?: (context: ExecutionContext, ...deps: never[]) => unknown
+  /**
+   * With `before`: `changes` becomes `computeDiff(before, body)`, only the
+   * fields that changed as `{ field: { old, new } }`, redacted. Used when
+   * both are objects and the body is not empty; otherwise `changes` stays the
+   * body. Default `false`.
+   */
+  diff?: boolean
+  /**
+   * The caller's address, e.g. `(req) => req.headers['cf-connecting-ip']`
+   * behind Cloudflare; `undefined` leaves `ipAddress` out. Default `request.ip`.
+   */
+  ip?: (request: unknown) => string | undefined
   /** Audited HTTP methods. Default `['POST', 'PUT', 'PATCH', 'DELETE']`. */
   methods?: string[]
   /**
@@ -60,7 +100,23 @@ export interface AuditInterceptorOptions {
   /** Key fragments masked in `changes`, on top of `DEFAULT_REDACT_KEYS`. */
   redact?: string[]
   /**
-   * Who acts; no `id` skips the request (anonymous writes are not audited).
+   * Also audit requests nobody signed (`@Public()` forgot-password, accept an
+   * invite): the entry has no `userId`, so `write` gets `AuditEntry<true>`.
+   * Default `false`: anonymous requests are skipped.
+   */
+  anonymous?: Anonymous
+  /**
+   * Also audit mutations whose handler threw: `statusCode` is the error's
+   * (`HttpException.getStatus()`, else 500) and there is no response body, so
+   * the entity id comes from the `:id` param only (`resolveEntity` gets
+   * `undefined`). The status is read from the error before any exception
+   * filter runs: an error a filter maps (a Prisma `P2025` → 404) is recorded
+   * as 500 unless it is an `HttpException`. The error still reaches the
+   * client unchanged. Default `false`: failed requests are not written.
+   */
+  auditErrors?: boolean
+  /**
+   * Who acts; no `id` skips the request, unless `anonymous` is set.
    * Default: `request.user.id` and `request.user.originalUser.id`, the
    * `@telamonjs/auth` user; without a user, an API-key caller's
    * `request.servicePrincipal` as `service:<id or name>` (`service:unknown`
@@ -69,8 +125,11 @@ export interface AuditInterceptorOptions {
   user?: (request: unknown) => { id?: string; impersonatedBy?: string } | null | undefined
   /** Wait for `write` before answering. Default `false`: the response never waits on the audit. */
   await?: boolean
-  /** A `write` that throws or rejects. Default: logged with Nest's `Logger`. The request never fails. */
-  onError?: (error: unknown, entry: AuditEntry) => void
+  /**
+   * A `write` or `before` that throws or rejects. Default: logged with Nest's
+   * `Logger`. The request never fails.
+   */
+  onError?: (error: unknown, entry: AuditEntry<Anonymous>) => void
 }
 
 interface RequestLike {
@@ -130,14 +189,23 @@ function defaultUser(req: unknown): { id?: string; impersonatedBy?: string } {
   return { id: `service:${idOf(servicePrincipal) ?? idOf(principal.id) ?? idOf(principal.name) ?? 'unknown'}` }
 }
 
+/** An `HttpException`'s status (by shape, so a linked `@nestjs/common` copy works), else 500. */
+function statusOfError(error: unknown): number {
+  const getStatus = (error as { getStatus?: unknown } | null)?.getStatus
+  const status: unknown = typeof getStatus === 'function' ? getStatus.call(error) : undefined
+  return typeof status === 'number' ? status : 500
+}
+
 const isEmpty = (body: unknown): boolean =>
   body == null || (typeof body === 'object' && Object.keys(body).length === 0)
 
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
+
 /**
  * An interceptor class that hands every successful, authenticated mutation to
- * `write` as an `AuditEntry`. Nothing is written when the handler throws or the
- * request is anonymous; a failing `write` is reported to `onError` and never
- * fails the request. Register it globally or per controller:
+ * `write` as an `AuditEntry`. Nothing is written when the handler throws
+ * (unless `auditErrors`) or the request is anonymous (unless `anonymous`); a
+ * failing `write` is reported to `onError` and never fails the request. Register it globally or per controller:
  *
  * ```ts
  * const AuditInterceptor = createAuditInterceptor({
@@ -149,7 +217,9 @@ const isEmpty = (body: unknown): boolean =>
  *
  * Outside HTTP (RPC, WebSocket) requests pass through untouched.
  */
-export function createAuditInterceptor(options: AuditInterceptorOptions): Type<NestInterceptor> {
+export function createAuditInterceptor<Anonymous extends boolean = false>(
+  options: AuditInterceptorOptions<Anonymous>
+): Type<NestInterceptor> {
   const methods = options.methods ?? ['POST', 'PUT', 'PATCH', 'DELETE']
   const keys = [...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])]
   const resolveUser = options.user ?? defaultUser
@@ -176,42 +246,73 @@ export function createAuditInterceptor(options: AuditInterceptorOptions): Type<N
         return next.handle()
       }
       const user = resolveUser(req)
-      if (!user?.id) return next.handle()
-      const { id: userId, impersonatedBy } = user
+      if (!user?.id && !options.anonymous) return next.handle()
+      const userId = user?.id
+      const impersonatedBy = userId ? user?.impersonatedBy : undefined
+      let before: unknown
+      let beforeFailure: { error: unknown } | undefined
 
-      const record = async (body: unknown): Promise<void> => {
+      const report = (error: unknown, entry: AuditEntry<Anonymous>, step: string): void => {
+        if (options.onError) options.onError(error, entry)
+        else this.logger.error(`Audit ${step} failed for ${method} ${entry.path}`, (error as Error)?.stack)
+      }
+
+      const record = async (body: unknown, failedStatus?: number): Promise<void> => {
         const path = pathOf(String(req.originalUrl ?? req.url ?? ''))
         const entity = options.resolveEntity ? options.resolveEntity(context, body) : defaultEntity(req, path, body)
         if (!entity) return
         const userAgent = req.headers['user-agent']
-        const entry: AuditEntry = {
-          userId,
+        const ipAddress = options.ip ? options.ip(req) : req.ip
+        const changes =
+          options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body) : req.body
+        // userId is missing only when `anonymous` let the request through
+        const entry = {
+          ...(userId && { userId }),
           ...(impersonatedBy && { impersonatedBy }),
           action: ACTIONS[method] ?? method,
           entityType: entity.type,
           ...(entity.id !== undefined && { entityId: entity.id }),
-          ...(!isEmpty(req.body) && { changes: redactPayload(req.body, keys) }),
-          ...(req.ip && { ipAddress: req.ip }),
+          ...(!isEmpty(req.body) && { changes: redactPayload(changes, keys) }),
+          ...(before != null && { before: redactPayload(before, keys) }),
+          ...(ipAddress && { ipAddress }),
           ...(typeof userAgent === 'string' && { userAgent }),
           method,
           path,
-          statusCode: context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
-        }
+          statusCode: failedStatus ?? context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
+        } as AuditEntry<Anonymous>
+        if (beforeFailure) report(beforeFailure.error, entry, 'before')
         try {
           await options.write(entry, context, ...(this.deps as never[]))
         } catch (error) {
-          if (options.onError) options.onError(error, entry)
-          else this.logger.error(`Audit write failed for ${method} ${path}`, (error as Error)?.stack)
+          report(error, entry, 'write')
         }
       }
 
       // A throwing resolveEntity or onError must not become an unhandled rejection either.
-      const safeRecord = (body: unknown): Promise<void> =>
-        record(body).catch((error: unknown) => this.logger.error('Audit failed', (error as Error)?.stack))
+      const safeRecord = (body: unknown, failedStatus?: number): Promise<void> =>
+        record(body, failedStatus).catch((error: unknown) => this.logger.error('Audit failed', (error as Error)?.stack))
 
-      return options.await
-        ? next.handle().pipe(concatMap(async (body) => (await safeRecord(body), body)))
-        : next.handle().pipe(tap((body) => void safeRecord(body)))
+      const handled = options.auditErrors
+        ? next.handle().pipe(
+            catchError(async (error: unknown) => {
+              const audit = safeRecord(undefined, statusOfError(error))
+              if (options.await) await audit
+              throw error
+            })
+          )
+        : next.handle()
+      const audited = options.await
+        ? handled.pipe(concatMap(async (body) => (await safeRecord(body), body)))
+        : handled.pipe(tap((body) => void safeRecord(body)))
+      const runBefore = options.before
+      if (!runBefore) return audited
+      return defer(async () => {
+        try {
+          before = await runBefore(context, ...(this.deps as never[]))
+        } catch (error) {
+          beforeFailure = { error }
+        }
+      }).pipe(concatMap(() => audited))
     }
   }
 

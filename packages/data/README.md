@@ -9,14 +9,18 @@ This package reads them on the endpoint and turns them into a query, with no dep
 without React, Next or Prisma. A NestJS API also gets the Prisma exception filter, health
 endpoint and audit interceptor every API repeats.
 
+Zero runtime dependencies · dual ESM/CJS (each entry ships `.js` and `.cjs`, with `.d.ts` and
+`.d.cts`, so a CommonJS Nest build or ts-jest loads it without transforming `node_modules`) ·
+`sideEffects: false`.
+
 ```bash
 pnpm add @telamonjs/data
 ```
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
-| `@telamonjs/data/prisma` | `buildPrismaOrderBy(Multi)`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `computeChanges`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data/prisma` | `buildPrismaOrderBy(Multi)`, `resolveOrderBy`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
 ## Sorting what a list sends
@@ -35,6 +39,23 @@ buildPrismaOrderBy('_count.items', 'desc')                // { items: { _count: 
 buildPrismaOrderBy('created_at', 'asc', ['created_at'])   // { created_at: 'asc' }
 ```
 
+A missing direction is `'desc'`. A missing or empty `sortBy` (an optional DTO field without a
+default) gives `undefined`, no ordering, which Prisma's `orderBy` accepts. The fourth argument
+changes both fallbacks:
+
+```ts
+buildPrismaOrderBy(undefined)                                    // undefined
+buildPrismaOrderBy('name')                                       // { name: 'desc' }
+buildPrismaOrderBy(query.sortBy, query.sortOrder, sortableFields, {
+  defaultSortBy: 'name', // when sortBy is missing or empty
+  defaultOrder: 'asc',   // when sortOrder is missing
+})
+```
+
+`buildPrismaOrderByMulti(sorting, sortableFields, defaults)` takes the same `defaults`: a missing
+list is `[]`, an empty one is `[defaultSortBy]` when given, an entry without `order` takes
+`defaultOrder`, and one without `field` is dropped.
+
 Pass the endpoint's `sortableFields`. A listed snake_case field (`created_at`) then stays a
 scalar, and anything not listed is rejected:
 
@@ -50,6 +71,52 @@ const sort = resolveSort(query.sortBy ?? 'name', query.sortOrder, {
 
 Without an ORM, `resolveSort` and `resolveSortPath` are all you need to build your own
 `ORDER BY`.
+
+`resolveOrderBy` does the whitelist and the conversion in one call, for an endpoint that builds
+its own `findMany`:
+
+```ts
+import { resolveOrderBy } from '@telamonjs/data/prisma'
+
+const users = await prisma.user.findMany({
+  where,
+  orderBy: resolveOrderBy(query, {
+    sortableFields: ['name', 'createdAt', 'customer.name'],
+    defaultSortBy: 'createdAt', // optional; without it, nothing valid means no ordering
+    defaultOrder: 'desc',       // required
+  }),
+})
+```
+
+It reads `query.sortBy` (a field or `SortField[]`) and `query.sortOrder`. A field outside
+`sortableFields` falls back to `defaultSortBy` in `defaultOrder`; a missing or invalid direction
+is `defaultOrder`. `defaultOrder` is required on purpose: a helper default that differs from the
+service's flips the list. It returns `undefined` when nothing valid was sent and there is no
+`defaultSortBy`. The return type is a generic, `TOrderBy`, inferred from `orderBy` as above, or
+given as `resolveOrderBy<Prisma.UserOrderByWithRelationInput>(…)`.
+
+## Paging by hand
+
+`sanitizePaginationParams` clamps what the client sent (`page` ≥ 1, `1 ≤ pageSize ≤ maxPageSize`,
+non-numeric values fall back to the defaults). `paginationArgs` turns that result into Prisma's
+`{ skip, take }`. It is pure arithmetic and does not clamp again, so a custom `maxPageSize`
+survives; pass it sanitized values only. It returns just `skip` and `take`, so it spreads into
+`findMany`:
+
+```ts
+import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from '@telamonjs/data'
+
+const page = sanitizePaginationParams({ page: query.page, pageSize: query.pageSize })
+const [rows, total] = await Promise.all([
+  prisma.user.findMany({ where, ...paginationArgs(page) }), // { skip, take }
+  prisma.user.count({ where }),
+])
+return createPaginatedResponse(rows, total, page.page, page.pageSize)
+```
+
+Server helpers take `PaginationInput`: `PaginationParams` with `page` and `pageSize` optional, so
+a query DTO fits without `Partial<>`. A service's `list(params)` sanitizes and fills them, and
+`beforeQuery` receives the sanitized values.
 
 ## Scope-safe `where`
 
@@ -129,8 +196,9 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 | `P2003` foreign key | 400, `field` = constraint |
 | `P2025` not found | 404 |
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
+| `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |
 | `P1000`–`P1003` connection | 503 |
-| any other code | 500, logged with Nest's `Logger` |
+| any other code | 500, logged with Nest's `Logger` (or the `logger` option) |
 
 The body is `{ statusCode, message, error, field?, timestamp, path }`, written with Express's
 `res.status().json()`. Outside HTTP (RPC, WebSocket, GraphQL) the error is rethrown. Messages are
@@ -146,7 +214,24 @@ new PrismaExceptionFilter({
 })
 ```
 
-To change one case (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
+`rules` overrides the status too, keyed the same way. A field left out keeps its default,
+`rules[key].message` wins over `messages[key]`, `error` follows the status, and a code the table
+leaves out gets the rule instead of the logged 500:
+
+```ts
+new PrismaExceptionFilter({
+  rules: {
+    P2025: { status: 410, message: 'This record was deleted' },
+    P2034: { status: 409, message: 'Write conflict, try again' }, // unmapped by default
+  },
+})
+```
+
+`logger` takes any object with `error(message, ...meta)` (an `ILogger` from
+`@telamonjs/logger`, winston) in place of Nest's `Logger` for unmapped codes; it receives
+`(message, { error })` with the Prisma error.
+
+To change one case by request (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
 and call `super.catch(exception, host)` for the rest.
 
 ### Health endpoint
@@ -220,13 +305,14 @@ model AuditLog {
 | `userId`, `impersonatedBy` | `request.user.id` and `request.user.originalUser.id`, the `@telamonjs/auth` user; without one, an API-key caller's `request.servicePrincipal` as `service:<id or name>` (`user` option to read another shape) |
 | `action` | `POST` → `CREATE`, `PUT`/`PATCH` → `UPDATE`, `DELETE` → `DELETE`; any other audited method as is |
 | `entityType`, `entityId` | The first static segment of the matched route that is not `api` or a version (`/v1/orders/:id` → `orders`, however the client spelled the URL), and the `:id` param as sent or the response body's `id`; a numeric pipe's `42` for `/v1/orders/042` is used only when the handler returns the record, so numeric-id mutations should return it (`resolveEntity` option to change both) |
-| `changes` | The request body through `redactPayload`; absent when the body is empty |
-| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy) and the `User-Agent` header |
+| `changes` | The request body through `redactPayload`; absent when the body is empty. With `diff`, the changed fields against `before` |
+| `before` | What the `before` option resolved, through `redactPayload`; absent without it |
+| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy; `ip` option to read another source) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
 
-Nothing is written when the handler throws, when there is neither a user nor an API-key
-principal (logins, public sign-ups) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
-`write` that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
+Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
+nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
+`write` (or `before`) that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
 request.
 
 ```ts
@@ -242,13 +328,73 @@ createAuditInterceptor({
 
 `@SkipAudit()` on a handler or a controller skips it, the same as `ignore`.
 
+`anonymous: true` audits requests nobody signed too (`@Public()` forgot-password, accepting an
+invite). Their entry has no `userId`, so the column must be nullable (`userId String?`), and
+`write` is typed with `AuditEntry<true>`, where `userId` is `string | undefined`. Plain
+`AuditEntry` keeps `userId: string`, so a `write` typed against it still compiles without the
+option and fails to compile with it:
+
+```ts
+createAuditInterceptor({
+  anonymous: true,
+  write: (entry) => prisma.auditLog.create({ data: entry }), // entry: AuditEntry<true>
+})
+```
+
+`auditErrors: true` also records mutations whose handler threw, so the trail keeps failed
+attempts. There is no response body, so `entityId` comes from the `:id` param only
+(`resolveEntity` gets `undefined`), and `statusCode` is the error's: an `HttpException`'s
+`getStatus()`, anything else 500. The client still gets the error unchanged. It combines with
+`anonymous`: a failed anonymous attempt (a wrong reset token) is recorded without a `userId`.
+
+`before` runs ahead of the handler, on audited requests only, and resolves the record as it was
+(an `UPDATE`'s or `DELETE`'s old row). It gets the context and the `inject` tokens, like `write`;
+its result, redacted, is the entry's `before`. With `diff: true`, `changes` becomes
+`computeDiff(before, body)` instead of the body: only the fields that changed, as
+`{ field: { old, new } }` (the body stays when `before` resolved nothing or the body is empty, as
+on a `DELETE`). A `before` that throws or rejects never blocks the request: the error goes to
+`onError` with the entry, which is still written, without `before`.
+
+```ts
+createAuditInterceptor({
+  inject: [PrismaService],
+  before: (context, prisma: PrismaService) => {
+    const { params } = context.switchToHttp().getRequest()
+    return params.id ? prisma.order.findUnique({ where: { id: params.id } }) : null
+  },
+  diff: true,
+  // `before` is on the entry: drop it, or map it to a column, when the table has none
+  write: ({ before, ...entry }, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
+})
+```
+
+`ip: (request) => string | undefined` replaces `request.ip` as the source of `ipAddress`, e.g.
+`(req) => req.headers['cf-connecting-ip']` behind Cloudflare.
+
+An API-key caller is audited as `service:<id or name>`. When `userId` is a foreign key to your
+users table, that id does not fit it. Either read only the session user and set `anonymous: true`,
+so a key's entry has no `userId` (`user: (req) => ({ id: req.user?.id, impersonatedBy: req.user?.originalUser?.id })`),
+or keep the default and remap the entry in `write` (e.g. move a `service:` id to its own column).
+
+> Interceptors run inside exception filters: the interceptor sees the error the handler threw,
+> before any filter turns it into a response. An error a filter maps, such as a Prisma `P2025`
+> that `PrismaExceptionFilter` answers with 404, is recorded as 500. Throw an `HttpException`
+> (or map the error in the service) when the recorded status must match the response.
+
 ### Audit helpers (`@telamonjs/data`)
 
-The root entry has the two pure helpers the interceptor and hand-written audit calls share.
-`redactPayload(value, keys = DEFAULT_REDACT_KEYS)` returns a deep copy with the value of every
+The root entry has the pure helpers the interceptor and hand-written audit calls share.
+`redactPayload(value, keys = DEFAULT_REDACT_KEYS)` (or `redactPayload(value, { keys, match })`) returns a deep copy with the value of every
 secret key replaced by `'[REDACTED]'`. A key is secret when, lowercased and without `-`/`_`, it
 contains one of `keys`: `password` catches `newPassword`, `senha` catches `novaSenha`, `token` catches
-`REFRESH_TOKEN`, `apikey` catches `api-key`. Spread `DEFAULT_REDACT_KEYS` to add your own.
+`REFRESH_TOKEN`, `apikey` catches `api-key`. It walks every level of nested objects and arrays.
+Spread `DEFAULT_REDACT_KEYS` to add your own. When substring matching catches too much (`token`
+masking `tokenizer`), pass `{ keys, match: 'exact' }`: only whole key names match, still
+case-insensitive and ignoring `-`/`_` (`keys` defaults to `DEFAULT_REDACT_KEYS` there too):
+
+```ts
+redactPayload(body, { keys: ['token', 'apikey'], match: 'exact' })   // masks Token and api-key, not accessToken
+```
 
 `computeDiff(before, after)` returns the fields of `after` that changed, as `{ key: { old, new } }`.
 It reads only the keys of `after`, so a partial DTO works; `null` equals `undefined`, dates compare
@@ -262,6 +408,17 @@ import { computeDiff } from '@telamonjs/data'
 const before = await prisma.order.findUniqueOrThrow({ where: { id } })
 await prisma.order.update({ where: { id }, data: dto })
 const changes = computeDiff(before, dto)   // { status: { old: 'OPEN', new: 'PAID' } }; {} when nothing changed
+```
+
+`{ strict: true }` makes a value of another type a change (`'1'` vs `1`), for columns where the type
+itself matters; a Decimal still compares as a number and dates by instant. For an audit row with
+`before`/`after` columns, `computeChanges` takes the same arguments and returns the changed fields as
+two records:
+
+```ts
+import { computeChanges } from '@telamonjs/data'
+
+computeChanges(before, dto)   // { before: { status: 'OPEN' }, after: { status: 'PAID' } }
 ```
 
 ## License

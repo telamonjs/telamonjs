@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import { Badge } from '../ui/badge'
@@ -144,6 +144,9 @@ export function ContentTabs({
   )
   const currentValue = value ?? internalValue
   const handleValueChange = onValueChange ?? setInternalValue
+  const idBase = useId()
+  const tabId = (i: number) => `${idBase}-tab-${i}`
+  const panelId = (i: number) => `${idBase}-panel-${i}`
 
   // Lazy mount: only render tabs when first visited (keep-alive pattern)
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => {
@@ -196,6 +199,23 @@ export function ContentTabs({
     updateScrollState()
   }, [tabs.length, updateScrollState])
 
+  // WAI-ARIA tabs keyboard model (automatic activation, like the Radix variants)
+  const onTabKeyDown = (e: React.KeyboardEvent) => {
+    const current = tabs.findIndex(tab => tab.value === currentValue)
+    const last = tabs.length - 1
+    const next =
+      e.key === 'ArrowRight' ? (current >= last ? 0 : current + 1)
+      : e.key === 'ArrowLeft' ? (current <= 0 ? last : current - 1)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? last
+      : -1
+    const tab = tabs[next]
+    if (!tab) return
+    e.preventDefault()
+    handleValueChange(tab.value)
+    navRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus()
+  }
+
   // Variant "default" - same style as telamonjs's AdminForm
   if (variant === 'default') {
     return (
@@ -236,14 +256,22 @@ export function ContentTabs({
               canScrollRight && 'pr-8'
             )}
             aria-label={t('shell.tabsNav')}
+            role='tablist'
+            onKeyDown={onTabKeyDown}
           >
-            {tabs.map(tab => {
+            {tabs.map((tab, i) => {
               const isActive = currentValue === tab.value
 
               return (
                 <button
                   key={tab.value}
                   type='button'
+                  role='tab'
+                  id={tabId(i)}
+                  aria-selected={isActive}
+                  // only once the panel is mounted (lazy) — never point at a missing id
+                  aria-controls={mountedTabs.has(tab.value) ? panelId(i) : undefined}
+                  tabIndex={isActive ? 0 : -1}
                   data-tab-value={tab.value}
                   data-testid={`content-tab-${tab.value}`}
                   onClick={() => handleValueChange(tab.value)}
@@ -320,12 +348,17 @@ export function ContentTabs({
             fillHeight && 'flex-1 min-h-0 overflow-hidden'
           )}
         >
-          {tabs.map(tab => {
+          {tabs.map((tab, i) => {
             const isActive = currentValue === tab.value
             if (!isActive && !mountedTabs.has(tab.value)) return null
             return (
               <div
                 key={tab.value}
+                role='tabpanel'
+                id={panelId(i)}
+                aria-labelledby={tabId(i)}
+                hidden={!isActive}
+                tabIndex={0}
                 className={cn(
                   isActive ? 'block' : 'hidden',
                   fillHeight && 'h-full'

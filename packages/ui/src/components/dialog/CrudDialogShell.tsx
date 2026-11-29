@@ -20,6 +20,11 @@ import {
 import { cn } from '../../utils'
 import { DialogLoadingState } from './DialogLoadingState'
 import { QueryErrorState } from '../utilities/QueryErrorState'
+import {
+  useHeaderActionsResolver,
+  type DialogHeaderActionsContext,
+  type HeaderActionsOverride,
+} from '../../providers/DialogDefaultsProvider'
 
 /**
  * Desktop loading/error status configuration.
@@ -67,6 +72,12 @@ export interface CrudDialogShellProps {
   customHeader?: React.ReactNode
   /** Force desktop Dialog even on mobile (ViewDialog only) */
   forceDesktopMode?: boolean
+  /** Which dialog asks for the DialogDefaultsProvider header actions (default header only) */
+  actionsMode: DialogHeaderActionsContext['mode']
+  /** Record handed to the header actions (`null` in create / while loading) */
+  actionsItem?: unknown
+  /** The dialog's own header actions, replacing the provider default (ViewDialog `actions`) */
+  actions?: HeaderActionsOverride<unknown>
 
   // --- Mobile (Sheet) configuration ---
   /** SheetContent className (side is always 'bottom') */
@@ -123,6 +134,9 @@ export function CrudDialogShell({
   description,
   customHeader,
   forceDesktopMode = false,
+  actionsMode,
+  actionsItem = null,
+  actions,
   sheetContentClassName,
   sheetBodyClassName,
   sheetHeaderClassName,
@@ -140,6 +154,25 @@ export function CrudDialogShell({
   const isMobile = isMobileDetected && !forceDesktopMode
 
   const hasCustomHeader = customHeader !== undefined
+
+  // A custom header owns its controls; the default header gets the dialog's
+  // own `actions`, else the DialogDefaultsProvider default.
+  const resolveActions = useHeaderActionsResolver()
+  // Resolved only where the default header renders (not in the status card)
+  const withActions = (titleNode: React.ReactNode) => {
+    const headerActions = resolveActions(actions, { mode: actionsMode, title, item: actionsItem })
+    return headerActions == null || headerActions === false ? (
+      titleNode
+    ) : (
+      <div className='flex items-start justify-between gap-4'>
+        {titleNode}
+        {/* mr-6 clears the close button */}
+        <div data-slot='dialog-header-actions' className='mr-6 flex flex-shrink-0 items-center gap-1'>
+          {headerActions}
+        </div>
+      </div>
+    )
+  }
 
   // Mobile: Use Sheet (bottom panel)
   if (isMobile) {
@@ -160,7 +193,7 @@ export function CrudDialogShell({
             </>
           ) : (
             <SheetHeader className={sheetHeaderClassName}>
-              <SheetTitle className={sheetTitleClassName}>{title}</SheetTitle>
+              {withActions(<SheetTitle className={sheetTitleClassName}>{title}</SheetTitle>)}
               {description && (
                 <SheetDescription>{description}</SheetDescription>
               )}
@@ -220,7 +253,7 @@ export function CrudDialogShell({
           </>
         ) : (
           <DialogHeader className={dialogHeaderClassName}>
-            <DialogTitle>{title}</DialogTitle>
+            {withActions(<DialogTitle>{title}</DialogTitle>)}
             {description && (
               <DialogDescription className='text-sm text-muted-foreground'>
                 {description}

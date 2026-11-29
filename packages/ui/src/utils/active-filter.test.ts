@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createTranslator } from 'next-intl'
 import { activeFilter } from './active-filter'
-import { isMessageRef, type I18nText } from '../i18n/msg'
+import { isMessageRef, msg, type I18nText } from '../i18n/msg'
 import { telamonjsMessages } from '../i18n/messages'
 import { toolbarQueryFilters } from '../pages/list-page/useListPageToolbar'
 
@@ -42,5 +42,33 @@ describe('activeFilter', () => {
     expect(toolbarQueryFilters({ ativo: 'all' }, [f])).toEqual({})
     expect(toolbarQueryFilters({ ativo: 'true' }, [f])).toEqual({ ativo: 'true' })
     expect(toolbarQueryFilters({ ativo: 'false' }, [f])).toEqual({ ativo: 'false' })
+  })
+
+  it('labels: per-option wording (feminine/plural) keeps the library message for the rest', () => {
+    const f = activeFilter('ativa', { labels: { all: 'Todas', active: msg('app.ativas') } })
+    expect(f.options.map(o => o.label)).toEqual(['Todas', msg('app.ativas'), msg('telamonjs.list.activeFilterInactive')])
+  })
+
+  it("allValue: a legacy 'todos' value is the All option and still drops out of the query", () => {
+    const f = activeFilter('ativo', { allValue: 'todos', defaultValue: 'todos' })
+    expect(f.allValue).toBe('todos')
+    expect(f.options.map(o => o.value)).toEqual(['todos', 'true', 'false'])
+    expect(toolbarQueryFilters({ ativo: 'todos' }, [f])).toEqual({})
+    expect(toolbarQueryFilters({ ativo: 'true' }, [f])).toEqual({ ativo: 'true' })
+  })
+
+  it('options: a function decorates the generated options (e.g. a color dot)', () => {
+    const f = activeFilter('ativo', {
+      labels: { all: 'Todas' },
+      options: opts => opts.map(o => (o.value === 'true' ? { ...o, dot: 'bg-green-500' } : o)),
+    })
+    expect(f.options.map(o => o.value)).toEqual(['all', 'true', 'false'])
+    expect(f.options[0]?.label).toBe('Todas')
+    expect(f.options[1]?.dot).toBe('bg-green-500')
+  })
+
+  it('options: an array replaces the generated options', () => {
+    const f = activeFilter('ativo', { options: [{ value: 'true', label: 'Sim' }] })
+    expect(f.options).toEqual([{ value: 'true', label: 'Sim' }])
   })
 })

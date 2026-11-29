@@ -23,6 +23,14 @@ export interface ForgotPasswordFormProps {
   /** Renders a "Back to sign in" link, in the form and in the success state. */
   signInHref?: string
   emailPlaceholder?: I18nText
+  /** Helper text under the email field (e.g. "The link is valid for 1 hour"). */
+  description?: I18nText
+  /**
+   * Message for a rejected `onSubmit`, e.g. a throttle ("try again in 1 minute").
+   * Return `undefined` for the generic error. Without it, the backend's text is
+   * never shown.
+   */
+  errorMessage?: (error: unknown) => I18nText | undefined
   /** Focuses the email field on mount. */
   autoFocus?: boolean
   className?: string
@@ -47,6 +55,8 @@ export function ForgotPasswordForm({
   onSubmit,
   signInHref,
   emailPlaceholder,
+  description,
+  errorMessage,
   autoFocus,
   className,
   errorClassName,
@@ -56,7 +66,8 @@ export function ForgotPasswordForm({
   const text = useText()
   const id = useId()
   const [sent, setSent] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // false, or the message to show (true: the generic one)
+  const [failed, setFailed] = useState<I18nText | boolean>(false)
 
   const schema = useMemo(
     () =>
@@ -81,8 +92,8 @@ export function ForgotPasswordForm({
     try {
       await onSubmit(email)
       setSent(true)
-    } catch {
-      setFailed(true)
+    } catch (e) {
+      setFailed(errorMessage?.(e) ?? true)
     }
   })
 
@@ -111,7 +122,7 @@ export function ForgotPasswordForm({
     <form onSubmit={submit} noValidate className={cn('space-y-4', className)}>
       {failed && (
         <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-destructive', errorClassName)}>
-          {t('auth.forgotError')}
+          {(typeof failed !== 'boolean' && text(failed)) || t('auth.forgotError')}
         </div>
       )}
 
@@ -128,9 +139,17 @@ export function ForgotPasswordForm({
           autoFocus={autoFocus}
           disabled={isSubmitting}
           aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? `${emailId}-error` : undefined}
+          aria-describedby={
+            [description && `${emailId}-description`, errors.email && `${emailId}-error`].filter(Boolean).join(' ') ||
+            undefined
+          }
           {...register('email')}
         />
+        {description && (
+          <p id={`${emailId}-description`} className='text-sm text-muted-foreground'>
+            {text(description)}
+          </p>
+        )}
         <FieldError id={`${emailId}-error`} message={errors.email?.message} />
       </div>
 

@@ -190,6 +190,22 @@ const columns: ColumnDef<User>[] = [
 
 Use `cell` function to customize rendering.
 
+**Avatars in cells:** pass `loading='lazy'` to `AvatarImage`. Without it, the Radix primitive
+preloads every row's image with `new Image()` as soon as the row mounts, whatever `loading`
+says; with it, the image is a native lazy `<img>` drawn over the fallback, which shows while it
+loads and stays if it fails.
+
+```tsx
+import { Avatar, AvatarFallback, AvatarImage } from '@telamonjs/ui'
+
+cell: ({ row }) => (
+  <Avatar className='h-8 w-8'>
+    <AvatarImage src={row.original.photoUrl} alt='' loading='lazy' />
+    <AvatarFallback>{row.original.initials}</AvatarFallback>
+  </Avatar>
+),
+```
+
 ### Global Search
 
 `enableSearch` (default `true`) renders the search input and filters

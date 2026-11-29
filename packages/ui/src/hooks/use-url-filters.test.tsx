@@ -225,6 +225,16 @@ describe('useUrlFilters (panel)', () => {
     expect(screen.getByTestId('url-filter-aStatus').className).toContain('min-w-0')
   })
 
+  it('selectors open on click only: hover-open would fight the cursor path inside the panel', async () => {
+    const user = userEvent.setup()
+    renderPanel([STATUS, QUOTA])
+    await user.hover(screen.getByRole('combobox', { name: 'Status' }))
+    await act(() => new Promise(resolve => setTimeout(resolve, 300)))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.click(screen.getByRole('combobox', { name: 'Status' }))
+    expect(await screen.findByRole('listbox')).toBeInTheDocument()
+  })
+
   it('picking an option writes the URL with replace', async () => {
     const user = userEvent.setup()
     renderPanel([STATUS])

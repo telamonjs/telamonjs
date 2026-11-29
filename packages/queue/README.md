@@ -44,6 +44,11 @@ actually loads at runtime:
 
 The Nest peers are only needed for `@telamonjs/queue/nestjs`.
 
+Every entry ships both ESM and CommonJS (`.js` and `.cjs`, with `.d.ts` and `.d.cts`), so a
+CommonJS Nest build or Jest with ts-jest loads it without transforming `node_modules`, and
+`typesVersions` lets TypeScript with `moduleResolution: node` resolve the subpaths
+(`@telamonjs/queue/http`, `/nestjs`, ...) without `paths` aliases.
+
 ## Define a job and run a worker
 
 ```ts
@@ -232,6 +237,90 @@ Each option takes what `@Permissions(...)` takes: a string, or a list of clauses
 (OR between entries, an inner array is AND). They are metadata only: the
 permissions guard enforces them, so it must run on these routes. Omit both and
 the behaviour is unchanged.
+
+**No `@telamonjs/permissions`?** Pass `authorize` instead: a guard the module
+adds after `guards` calls it with `'read'` (every `GET` route, SSE and Redis
+metrics included) or `'write'` (every `POST`/`PATCH` route), `request.user` as
+your auth guard left it, and the request. `false` answers 403. It is mutually
+exclusive with `readPermission`/`writePermission`: `forRoot()` throws when both
+are given.
+
+```ts
+QueueHttpModule.forRoot({
+  depsFactory: () => ({ queues, jobConfigStore: store, contracts, eventBroadcaster }),
+  guards: [MyAuthGuard], // sets request.user
+  getActor: req => (req as AuthedRequest).user.email,
+  authorize: (access, user) => {
+    const role = (user as { role?: string } | undefined)?.role
+    return role === 'ADMIN' || (access === 'read' && role === 'SUPPORT')
+  },
+})
+```
+
+**An app with its own guard stack** passes its decorators instead of writing
+its own controller. `controller` goes on every controller the module mounts,
+`read` on every `GET` route and `write` on every `POST`/`PATCH` route, on top
+of `guards` and the permissions. `routes` targets single routes by handler name
+(`events` is the SSE stream, `getRedisMetrics` the `redisMetrics` route), after
+`read`/`write`; `forRoot()` throws on a name that is not a mounted route:
+
+```ts
+QueueHttpModule.forRoot({
+  depsFactory: (redis: Redis) => ({ queues, contracts, redis }), // no jobConfigStore
+  inject: [REDIS_CLIENT],
+  getActor: req => (req as AuthedRequest).user.email,
+  decorators: {
+    controller: [UseGuards(HostGuard), SkipTenant()],
+    read: [DenyRoles('GUEST')],
+    write: [Roles('ADMIN')],
+    routes: { events: [SkipThrottle()] }, // the SSE stream only
+  },
+  redisMetrics: true, // GET /admin/metrics/redis for the dashboard's Redis panel
+})
+```
+
+`jobConfigStore` is optional in the deps: without it the job config routes
+(`config`, `config/:jobName`, its PATCH, the toggles and the config history)
+answer 501 and every other route works. `redisMetrics: true` mounts
+`GET /admin/metrics/redis`, the path the ui adapter reads, which answers
+`getRedisConnectionMetrics(deps.redis)` (501 without `redis` in the deps). It is
+a read route: `guards`, `readPermission` and the `controller`/`read` decorators
+apply. It is off by default so it can't shadow a route the app already serves
+at that path.
+
+**Messages.** The routes answer in English. `messages` replaces them by key, a
+string or a function of the key's params (to translate them, say); a key you
+leave out keeps its default. It is also a field of the `./http` deps
+(`QueueHttpDeps.messages`), and `forRoot()`'s wins over the one `depsFactory`
+returns:
+
+```ts
+QueueHttpModule.forRoot({
+  // ...
+  messages: {
+    unknownQueue: ({ queueName }) => t('queue.unknownQueue', { queueName }), // your app's i18n
+    invalidJobConfig: ({ detail }) => t('queue.invalidJobConfig', { detail }),
+    notDispatchable: 'This job cannot be run manually',
+  },
+})
+```
+
+| Key | Params | Answered when |
+| --- | --- | --- |
+| `invalidLimit` | `{ max }` | 400: `limit` is not an integer from 1 to `max` |
+| `invalidOffset` | — | 400: `offset` is not an integer `>= 0` |
+| `invalidState` | `{ value, allowed }` | 400: unknown `state`/`status`/`statuses` |
+| `invalidDate` | `{ param }` | 400: `startDate`/`endDate` is not ISO 8601 |
+| `invalidJobConfig` | `{ detail }` | 400: a job config edit fails validation |
+| `invalidJobData` | `{ queueName, detail }` | 422: dispatch data fails the contract's `schema` |
+| `unknownQueue` | `{ queueName }` | 404: the queue does not exist |
+| `notDispatchable` | `{ queueName }` | 400: dispatch of a job that is not `dispatchable` |
+| `cleaned` | `{ removed, queues, failed }` | the `message` of a clean across every queue (`'*'`) |
+
+A clean across every queue that fails on some of them still answers 200 and
+lists them in `errors` by display label (contract `label`, else `description`,
+else the job name); the raw error is logged through the deps' `logger`, never
+sent to the client.
 
 The SSE route sets `X-Accel-Buffering: no`, which only disables buffering on
 nginx; other reverse proxies need their own config.

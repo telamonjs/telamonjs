@@ -113,6 +113,16 @@ describe('PrismaExceptionFilter', () => {
       })
     })
 
+    it('P2023 (malformed id/uuid in a where) → 400 instead of 500', () => {
+      const error = known('P2023', {
+        message: 'Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `x` at 1',
+      })
+      const { status, body } = run(filter, error)
+      expect(status).toBe(400)
+      expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: 'Invalid identifier or value' })
+      expect(body).not.toHaveProperty('field')
+    })
+
     it.each([
       ['P2025', 404, 'Not Found'],
       ['P2011', 400, 'Bad Request'],
@@ -150,12 +160,14 @@ describe('PrismaExceptionFilter', () => {
       const filter = new PrismaExceptionFilter({
         messages: {
           P2025: 'Nothing here',
+          P2023: 'Bad id',
           P2002: (fields) => `Taken: ${fields.join(' + ')}`,
           validation: 'Bad input',
           default: 'Oops',
         },
       })
       expect(run(filter, known('P2025')).body.message).toBe('Nothing here')
+      expect(run(filter, known('P2023')).body.message).toBe('Bad id')
       expect(run(filter, known('P2002', { target: ['a', 'b'] })).body.message).toBe('Taken: a + b')
       expect(run(filter, validation()).body.message).toBe('Bad input')
       vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
@@ -170,6 +182,79 @@ describe('PrismaExceptionFilter', () => {
         messages: { P2003: (_fields, error) => `code ${String((error as { code?: string }).code)}` },
       })
       expect(run(filter, known('P2003')).body.message).toBe('code P2003')
+    })
+
+    it('rules override the status and the text per code', () => {
+      const filter = new PrismaExceptionFilter({
+        rules: {
+          P2025: { status: 410, message: 'Gone for good' },
+          P2002: { status: 422 },
+          P2003: { message: (fields) => `No ${fields[0]}` },
+        },
+      })
+      expect(run(filter, known('P2025'))).toMatchObject({
+        status: 410,
+        body: { statusCode: 410, error: 'Gone', message: 'Gone for good' },
+      })
+      const duplicate = run(filter, known('P2002', { target: ['email'] }))
+      expect(duplicate).toMatchObject({
+        status: 422,
+        body: { statusCode: 422, error: 'Unprocessable Entity', field: 'email' },
+      })
+      // A rule without a message keeps the default text
+      expect(duplicate.body.message).toBe('Duplicate record: email already exists')
+      expect(run(filter, known('P2003', { field_name: 'authorId' }))).toMatchObject({
+        status: 400,
+        body: { message: 'No authorId' },
+      })
+    })
+
+    it('a rule maps a code the filter does not know, without logging it as unmapped', () => {
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const filter = new PrismaExceptionFilter({ rules: { P2034: { status: 409, message: 'Try again' } } })
+      expect(run(filter, known('P2034'))).toMatchObject({
+        status: 409,
+        body: { statusCode: 409, error: 'Conflict', message: 'Try again' },
+      })
+      expect(log).not.toHaveBeenCalled()
+      log.mockRestore()
+    })
+
+    it('rules[code].message wins over messages[code]; messages still apply to the rest', () => {
+      const filter = new PrismaExceptionFilter({
+        messages: { P2025: 'from messages', P2014: 'in use' },
+        rules: { P2025: { status: 410, message: 'from rules' } },
+      })
+      expect(run(filter, known('P2025')).body.message).toBe('from rules')
+      expect(run(filter, known('P2014')).body.message).toBe('in use')
+    })
+
+    it('logger replaces Nest Logger for unmapped errors', () => {
+      const nest = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const logger = { error: vi.fn() }
+      const filter = new PrismaExceptionFilter({ logger })
+      expect(run(filter, known('P2034')).status).toBe(500)
+      const error = known('P2034')
+      run(filter, error)
+      expect(logger.error).toHaveBeenLastCalledWith(expect.stringContaining('P2034'), { error })
+      // Mapped codes are answers, not errors: never logged
+      run(filter, known('P2025'))
+      expect(logger.error).toHaveBeenCalledTimes(2)
+      expect(nest).not.toHaveBeenCalled()
+      nest.mockRestore()
+    })
+
+    it('rules cover validation and default too', () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const filter = new PrismaExceptionFilter({
+        rules: { validation: { status: 422 }, default: { status: 502, message: 'Upstream' } },
+      })
+      expect(run(filter, validation())).toMatchObject({ status: 422, body: { message: 'Invalid data' } })
+      expect(run(filter, known('P2034'))).toMatchObject({
+        status: 502,
+        body: { error: 'Bad Gateway', message: 'Upstream' },
+      })
+      vi.restoreAllMocks()
     })
   })
 

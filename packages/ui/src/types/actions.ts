@@ -39,8 +39,8 @@ export interface ConfirmDialogConfig<TData = any> {
   confirmText?: I18nText
   /** Cancel button text */
   cancelText?: I18nText
-  /** Dialog variant */
-  variant?: 'default' | 'destructive'
+  /** Dialog variant: `'destructive'` paints the confirm button red, `'success'` green */
+  variant?: 'default' | 'destructive' | 'success'
   /**
    * Fields asked before confirming (a reason, a note…). Their values reach the
    * action as the second argument of `handler`/`onClick`: `(row, { inputs })`.

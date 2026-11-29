@@ -11,6 +11,7 @@ export type {
   PrismaKnownRequestErrorLike,
   PrismaValidationErrorLike,
   PrismaErrorMessage,
+  PrismaErrorRule,
   PrismaExceptionFilterOptions,
 } from './prisma-exception.filter.js'
 export {

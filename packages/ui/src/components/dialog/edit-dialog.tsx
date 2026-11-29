@@ -392,6 +392,8 @@ export function EditDialog<T extends Record<string, unknown>>({
         onOpenChange={handleShellOpenChange}
         title={resolvedTitle}
         description={description}
+        actionsMode='edit'
+        actionsItem={headerSource ?? null}
         customHeader={
           renderHeader && headerSource ? (
             <>{renderHeader(headerSource)}</>

@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { request as rawRequest } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import {
   BadRequestException,
   Body,
@@ -116,8 +116,8 @@ class FakeStoreModule {}
 
 let app: INestApplication | undefined
 
-async function boot(
-  options: AuditInterceptorOptions,
+async function boot<Anonymous extends boolean = false>(
+  options: AuditInterceptorOptions<Anonymous>,
   controllers: Type[] = [OrdersController, WebhooksController]
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -242,11 +242,114 @@ describe('createAuditInterceptor', () => {
       expect(entries).toEqual([])
     })
 
+    it('anonymous: true records anonymous writes without a userId (@Public forgot-password)', async () => {
+      const entries: AuditEntry<true>[] = []
+      const server = (await boot({ await: true, anonymous: true, write: (entry) => void entries.push(entry) })).getHttpServer()
+      const res = await request(server).post('/v1/orders').send({ email: 'a@b.c' })
+      expect(res.status).toBe(201)
+      expect(entries).toEqual([
+        expect.objectContaining({ action: 'CREATE', entityType: 'orders', changes: { email: 'a@b.c' } }),
+      ])
+      expect(entries[0]).not.toHaveProperty('userId')
+      await request(server).post('/v1/orders').set('x-user', USER)
+      expect(entries[1]).toMatchObject({ userId: 'u-1' })
+    })
+
+    it('userId is optional only on AuditEntry<true>, so typed writes keep compiling', () => {
+      expectTypeOf<AuditEntry['userId']>().toEqualTypeOf<string>()
+      expectTypeOf<AuditEntry<true>['userId']>().toEqualTypeOf<string | undefined>()
+      const strict = (entry: AuditEntry): string => entry.userId
+      createAuditInterceptor({ write: strict })
+      // @ts-expect-error a write that needs a userId cannot take anonymous entries
+      createAuditInterceptor({ anonymous: true, write: strict })
+    })
+
     it('writes nothing when the handler fails', async () => {
       const { entries, options } = recorder()
       const res = await request((await boot(options)).getHttpServer()).post('/v1/orders/fail').set('x-user', USER)
       expect(res.status).toBe(400)
       expect(entries).toEqual([])
+    })
+
+    describe('auditErrors', () => {
+      @Controller('v1/payments')
+      class PaymentsController {
+        @Delete(':id')
+        remove(): never {
+          throw new Error('db down')
+        }
+      }
+
+      it('records a failed mutation with the HttpException status, and the client still gets the error', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true })).getHttpServer())
+          .post('/v1/orders/fail')
+          .set('x-user', USER)
+          .send({ total: 1 })
+        expect(res.status).toBe(400)
+        expect(entries).toEqual([
+          expect.objectContaining({
+            userId: 'u-1',
+            action: 'CREATE',
+            entityType: 'orders',
+            changes: { total: 1 },
+            path: '/v1/orders/fail',
+            statusCode: 400,
+          }),
+        ])
+        expect(entries[0]).not.toHaveProperty('entityId')
+      })
+
+      it('any other error is a 500, keyed by the :id param', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true }, [PaymentsController])).getHttpServer())
+          .delete('/v1/payments/p-7')
+          .set('x-user', USER)
+        expect(res.status).toBe(500)
+        expect(entries).toEqual([expect.objectContaining({ action: 'DELETE', entityId: 'p-7', statusCode: 500 })])
+      })
+
+      it('also without await (fire-and-forget)', async () => {
+        const entries: AuditEntry[] = []
+        let written!: () => void
+        const done = new Promise<void>((resolve) => (written = resolve))
+        const res = await request(
+          (
+            await boot({
+              auditErrors: true,
+              write: (entry) => {
+                entries.push(entry)
+                written()
+              },
+            })
+          ).getHttpServer()
+        )
+          .post('/v1/orders/fail')
+          .set('x-user', USER)
+        expect(res.status).toBe(400)
+        await done
+        expect(entries[0]).toMatchObject({ statusCode: 400 })
+      })
+
+      it('combines with anonymous: a failed anonymous attempt has no userId', async () => {
+        const entries: AuditEntry<true>[] = []
+        const res = await request(
+          (
+            await boot({ await: true, anonymous: true, auditErrors: true, write: (entry) => void entries.push(entry) })
+          ).getHttpServer()
+        ).post('/v1/orders/fail')
+        expect(res.status).toBe(400)
+        expect(entries).toHaveLength(1)
+        expect(entries[0]).toMatchObject({ statusCode: 400 })
+        expect(entries[0]).not.toHaveProperty('userId')
+      })
+
+      it('skipped requests stay skipped (reads, anonymous without the option)', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true })).getHttpServer()).post('/v1/orders/fail')
+        expect(res.status).toBe(400)
+        expect(entries).toEqual([])
+      })
     })
 
     it('skips reads by default; methods widens the list', async () => {
@@ -461,5 +564,105 @@ describe('createAuditInterceptor', () => {
       await request((await boot(options, [RootController])).getHttpServer()).post('/v2').set('x-user', USER)
       expect(entries).toEqual([])
     })
+  })
+})
+
+describe('createAuditInterceptor — before, diff and ip', () => {
+  const calls: string[] = []
+
+  @Controller('v1/items')
+  class ItemsController {
+    @Patch(':id')
+    update(@Param('id') id: string, @Body() body: Record<string, unknown>): Record<string, unknown> {
+      calls.push('handler')
+      return { id, ...body }
+    }
+
+    @Delete(':id')
+    remove(): void {
+      calls.push('handler')
+    }
+  }
+
+  const OLD = { id: 'i-1', name: 'Ann', status: 'OPEN', passwordHash: 'h' }
+
+  afterEach(() => {
+    calls.length = 0
+  })
+
+  it('runs before ahead of the handler with the context and the inject tokens; its result is entry.before, redacted', async () => {
+    const before = vi.fn((context: ExecutionContext, store: FakeStore) => {
+      calls.push('before')
+      expect(store).toBeInstanceOf(FakeStore)
+      expect(context.switchToHttp().getRequest<{ params: { id: string } }>().params.id).toBe('i-1')
+      return OLD
+    })
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, inject: [FakeStore], before }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(calls).toEqual(['before', 'handler'])
+    expect(entries[0]).toMatchObject({
+      before: { id: 'i-1', name: 'Ann', status: 'OPEN', passwordHash: '[REDACTED]' },
+      changes: { name: 'Bea' },
+    })
+  })
+
+  it('awaits an async before', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: async () => OLD }, [ItemsController])).getHttpServer())
+      .delete('/v1/items/i-1')
+      .set('x-user', USER)
+    expect(entries[0]).toMatchObject({ action: 'DELETE', before: expect.objectContaining({ name: 'Ann' }) })
+    expect(entries[0]).not.toHaveProperty('changes')
+  })
+
+  it('diff: true turns changes into { field: { old, new } } against before, redacted', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: () => OLD, diff: true }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea', status: 'OPEN', passwordHash: 'h2' })
+    expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: 'Bea' }, passwordHash: '[REDACTED]' })
+  })
+
+  it('diff: true keeps the plain body when before resolves nothing', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: () => null, diff: true }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(entries[0].changes).toEqual({ name: 'Bea' })
+    expect(entries[0]).not.toHaveProperty('before')
+  })
+
+  it('a before that throws does not block the request: onError gets it with the entry, which is still written', async () => {
+    const failure = new Error('db down')
+    const onError = vi.fn()
+    const { entries, options } = recorder()
+    const before = (): never => {
+      throw failure
+    }
+    const res = await request((await boot({ ...options, onError, before }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(res.status).toBe(200)
+    expect(calls).toEqual(['handler'])
+    expect(entries).toEqual([expect.objectContaining({ entityId: 'i-1', changes: { name: 'Bea' } })])
+    expect(entries[0]).not.toHaveProperty('before')
+    expect(onError).toHaveBeenCalledWith(failure, entries[0])
+  })
+
+  it('ip resolves ipAddress from the request; undefined leaves it out', async () => {
+    const { entries, options } = recorder()
+    const ip = (req: unknown): string | undefined =>
+      (req as { headers: Record<string, string | undefined> }).headers['cf-connecting-ip']
+    const server = (await boot({ ...options, ip }, [ItemsController])).getHttpServer()
+    await request(server).delete('/v1/items/i-1').set('x-user', USER).set('cf-connecting-ip', '203.0.113.7')
+    await request(server).delete('/v1/items/i-2').set('x-user', USER)
+    expect(entries[0].ipAddress).toBe('203.0.113.7')
+    expect(entries[1]).not.toHaveProperty('ipAddress')
   })
 })

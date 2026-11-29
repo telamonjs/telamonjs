@@ -2,8 +2,10 @@ import 'reflect-metadata'
 import * as http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
-import { Injectable } from '@nestjs/common'
+import { Injectable, SetMetadata, UseGuards } from '@nestjs/common'
 import type { CanActivate, ExecutionContext, INestApplication } from '@nestjs/common'
+import { Reflector } from '@nestjs/core'
+import type { Redis } from 'ioredis'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import type { Request, Response } from 'express'
@@ -257,6 +259,265 @@ describe('QueueHttpModule e2e (readPermission / writePermission)', () => {
     await request(app.getHttpServer()).get('/queue/config').expect(403)
     await request(app.getHttpServer()).patch('/queue/config/send-email').send({}).expect(403)
     await request(app.getHttpServer()).post('/queue/jobs/remove').send({}).expect(403)
+  })
+})
+
+/**
+ * `authorize`: a callback instead of permission metadata, for an app without
+ * `@telamonjs/permissions`. Gets the access kind, `request.user` (set by the
+ * app's own guard, which runs first) and the request.
+ */
+describe('QueueHttpModule e2e (authorize)', () => {
+  let app: INestApplication
+  const authorize = vi.fn(
+    (access: 'read' | 'write', user: unknown) =>
+      (user as { permissions: string[] }).permissions.includes(`queue.${access}`)
+  )
+
+  beforeAll(async () => {
+    const queue = makeQueue({ add: vi.fn().mockResolvedValue(makeBullJob({ id: 'd-1' })) })
+    const queues = makeQueueSource(
+      { 'send-email': queue },
+      { 'send-email': { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 } }
+    )
+    const contracts = makeContracts([
+      { name: 'send-email', module: 'notifications', description: 'Send email', dispatchable: true },
+    ])
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        QueueHttpModule.forRoot({
+          depsFactory: () => makeDeps({ queues, contracts }),
+          getActor: () => 'qa',
+          guards: [HeaderUserGuard],
+          authorize: async (access, user, req) => {
+            expect(req.headers).toBeDefined()
+            return authorize(access, user)
+          },
+          redisMetrics: true,
+        }),
+      ],
+    }).compile()
+
+    app = moduleRef.createNestApplication()
+    await app.listen(0, '127.0.0.1')
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  beforeEach(() => {
+    authorize.mockClear()
+  })
+
+  const dispatch = (permissions: string) =>
+    request(app.getHttpServer())
+      .post('/queue/dispatch')
+      .set('x-permissions', permissions)
+      .send({ queueName: 'send-email', data: {} })
+
+  it('asks for read on GET routes and write on the others', async () => {
+    await request(app.getHttpServer())
+      .get('/queue/stats')
+      .set('x-permissions', 'queue.read')
+      .expect(200)
+    expect(authorize).toHaveBeenLastCalledWith('read', { id: 'u1', permissions: ['queue.read'] })
+    await dispatch('queue.read').expect(403)
+    expect(authorize).toHaveBeenLastCalledWith('write', { id: 'u1', permissions: ['queue.read'] })
+    expect((await dispatch('queue.write')).status).toBe(201)
+  })
+
+  it('covers the Redis metrics route as a read route', async () => {
+    await request(app.getHttpServer()).get('/admin/metrics/redis').expect(403)
+    expect(authorize).toHaveBeenLastCalledWith('read', { id: 'u1', permissions: [] })
+  })
+})
+
+/**
+ * `decorators`: an app's own class- and method-level decorators, the way a
+ * consumer with its own guard stack writes them (`@Roles('ADMIN')` read by a
+ * global roles guard, a tenant-skip marker, a deny guard).
+ */
+describe('QueueHttpModule e2e (decorators)', () => {
+  let app: INestApplication
+  const reflector = new Reflector()
+  const roleOf = (context: ExecutionContext) =>
+    context.switchToHttp().getRequest<Request>().headers['x-role']
+  const Roles = (...roles: string[]) => SetMetadata('roles', roles)
+  // Stands in for the app's global roles guard: reads what `Roles()` declared
+  const rolesGuard: CanActivate = {
+    canActivate: context => {
+      const roles = reflector.getAllAndOverride<string[] | undefined>('roles', [
+        context.getHandler(),
+        context.getClass(),
+      ])
+      return !roles || roles.includes(String(roleOf(context)))
+    },
+  }
+  const tenantSkips: unknown[] = []
+  const tenantGuard: CanActivate = {
+    canActivate: context => {
+      tenantSkips.push(reflector.get('tenant-skip', context.getClass()))
+      return true
+    },
+  }
+  const denyViewer: CanActivate = { canActivate: context => roleOf(context) !== 'VIEWER' }
+
+  beforeAll(async () => {
+    const queue = makeQueue({ add: vi.fn().mockResolvedValue(makeBullJob({ id: 'd-1' })) })
+    const queues = makeQueueSource(
+      { 'send-email': queue },
+      { 'send-email': { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 } }
+    )
+    const contracts = makeContracts([
+      { name: 'send-email', module: 'notifications', description: 'Send email', dispatchable: true },
+    ])
+    const redis = { info: vi.fn().mockResolvedValue('connected_clients:1\r\n') } as unknown as Redis
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        QueueHttpModule.forRoot({
+          depsFactory: () => makeDeps({ queues, contracts, redis }),
+          getActor: () => 'qa',
+          guards: [rolesGuard],
+          redisMetrics: true,
+          decorators: {
+            controller: [SetMetadata('tenant-skip', true), UseGuards(tenantGuard)],
+            read: [UseGuards(denyViewer)],
+            write: [Roles('ADMIN')],
+            routes: { getHealth: [Roles('OPS')] },
+          },
+        }),
+      ],
+    }).compile()
+
+    app = moduleRef.createNestApplication()
+    await app.listen(0, '127.0.0.1')
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  it('applies the class decorators to every controller the module mounts', async () => {
+    tenantSkips.length = 0
+    await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'USER').expect(200)
+    await request(app.getHttpServer()).get('/admin/metrics/redis').set('x-role', 'USER').expect(200)
+    expect(tenantSkips).toEqual([true, true])
+  })
+
+  it('applies the write decorators to POST/PATCH routes only', async () => {
+    const dispatch = (role: string) =>
+      request(app.getHttpServer())
+        .post('/queue/dispatch')
+        .set('x-role', role)
+        .send({ queueName: 'send-email', data: {} })
+
+    await dispatch('USER').expect(403)
+    await dispatch('ADMIN').expect(201)
+    await request(app.getHttpServer()).patch('/queue/config/send-email').set('x-role', 'USER').send({}).expect(403)
+  })
+
+  it('applies the read decorators to GET routes only: a deny guard blocks them', async () => {
+    await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'VIEWER').expect(403)
+    await request(app.getHttpServer()).get('/admin/metrics/redis').set('x-role', 'VIEWER').expect(403)
+    await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'USER').expect(200)
+  })
+
+  it('applies a route decorator to that route only', async () => {
+    await request(app.getHttpServer()).get('/queue/health').set('x-role', 'USER').expect(403)
+    await request(app.getHttpServer()).get('/queue/health').set('x-role', 'OPS').expect(200)
+    await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'USER').expect(200)
+  })
+})
+
+describe('QueueHttpModule e2e (no jobConfigStore, Redis metrics)', () => {
+  const queues = makeQueueSource(
+    { 'send-email': makeQueue() },
+    { 'send-email': { waiting: 2, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 } }
+  )
+  const boot = async (options: Partial<Parameters<typeof QueueHttpModule.forRoot>[0]>) => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        QueueHttpModule.forRoot({
+          depsFactory: () => makeDeps({ queues, jobConfigStore: undefined }),
+          getActor: () => 'qa',
+          ...options,
+        }),
+      ],
+    }).compile()
+    const nest = moduleRef.createNestApplication()
+    await nest.listen(0, '127.0.0.1')
+    return nest
+  }
+
+  it('serves every other route and answers 501 on the job config routes', async () => {
+    const app = await boot({})
+    try {
+      const server = app.getHttpServer()
+      const res = await request(server).get('/queue/stats').expect(200)
+      expect(res.body.totalWaiting).toBe(2)
+      await request(server).get('/queue/dispatch').expect(200)
+
+      await request(server).get('/queue/config').expect(501)
+      await request(server).get('/queue/config/send-email').expect(501)
+      await request(server).get('/queue/config/send-email/history').expect(501)
+      await request(server).patch('/queue/config/send-email').send({ priority: 3 }).expect(501)
+      await request(server).post('/queue/config/send-email/toggle').send({ enabled: true }).expect(501)
+      const toggle = await request(server)
+        .post('/queue/config/modules/notifications/toggle')
+        .send({ enabled: true })
+        .expect(501)
+      expect(toggle.body.message).toMatch(/jobConfigStore/)
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('does not mount GET /admin/metrics/redis unless redisMetrics is set', async () => {
+    const app = await boot({})
+    try {
+      await request(app.getHttpServer()).get('/admin/metrics/redis').expect(404)
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('serves getRedisConnectionMetrics() on GET /admin/metrics/redis, behind readPermission', async () => {
+    const redis = {
+      info: vi.fn().mockResolvedValue('connected_clients:5\r\nmaxclients:50\r\nrejected_connections:1\r\n'),
+    } as unknown as Redis
+    const app = await boot({
+      depsFactory: () => makeDeps({ queues, redis }),
+      guards: [HeaderUserGuard, createPermissionsGuard()],
+      readPermission: 'queue.read',
+      redisMetrics: true,
+    })
+    try {
+      const server = app.getHttpServer()
+      await request(server).get('/admin/metrics/redis').set('x-permissions', 'queue.write').expect(403)
+      const res = await request(server)
+        .get('/admin/metrics/redis')
+        .set('x-permissions', 'queue.read')
+        .expect(200)
+      expect(res.body).toMatchObject({
+        connected_clients: 5,
+        max_clients: 50,
+        utilization_percent: 10,
+        rejected_connections: 1,
+      })
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('answers 501 on GET /admin/metrics/redis when the deps carry no redis', async () => {
+    const app = await boot({ redisMetrics: true })
+    try {
+      await request(app.getHttpServer()).get('/admin/metrics/redis').expect(501)
+    } finally {
+      await app.close()
+    }
   })
 })
 
