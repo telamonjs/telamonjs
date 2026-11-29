@@ -44,7 +44,12 @@ describe('AuditChangesViewer', () => {
     it('renders a plain object as key/value', () => {
       render(<AuditChangesViewer changes={{ title: 'Hello', published: true, views: 3 }} />)
       expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Campo', 'Valor'])
-      expect(rows()).toEqual(['title | Hello', 'published | true', 'views | 3'])
+      expect(rows()).toEqual(['title | Hello', 'published | Sim', 'views | 3'])
+    })
+
+    it('renders booleans as localized yes/no, in a diff too', () => {
+      render(<AuditChangesViewer changes={{ active: { old: false, new: true } }} />)
+      expect(rows()).toEqual(['active | Não | Sim'])
     })
 
     it('pretty-prints nested values inside a collapsible <details>', async () => {
@@ -93,7 +98,7 @@ describe('AuditChangesViewer', () => {
           fieldLabels={{ ativo: 'Ignored' }}
         />
       )
-      expect(rows()).toEqual(['Active | false | true', 'E-mail | a | b'])
+      expect(rows()).toEqual(['Active | Não | Sim', 'E-mail | a | b'])
     })
   })
 

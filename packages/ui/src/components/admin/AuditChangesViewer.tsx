@@ -118,6 +118,7 @@ export function AuditChangesViewer({
     if (secret(key)) return <span className='italic text-muted-foreground'>{redacted}</span>
     if (v === undefined) return <span className='text-muted-foreground'>—</span>
     if (v === null) return <span className='italic text-muted-foreground'>null</span>
+    if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no')
     if (typeof v !== 'object') return String(v)
     return (
       <details>
