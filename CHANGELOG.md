@@ -1,5 +1,15 @@
 # Changelog
 
+## ui 1.21.0 (2026-11-29)
+
+- `AdminShell`:
+  - The root is a positioned container (`relative`), so absolutely positioned descendants stay inside it.
+  - `impersonationBannerPlacement: 'top'` renders the banner full width, above the sidebar and the column.
+  - `afterContent` renders after `<main>` inside the column, and `innerClassName` styles the div that wraps
+    the children.
+  - `can={() => true}` skips client-side menu filtering for a menu the server already filtered.
+- The command palette carries a group item's `shortcut` and finds it by id.
+
 ## cli 1.9.0 (2026-11-29)
 
 - `telamonjs generate module` builds a module in a monorepo app (API and web) from a definition: the
