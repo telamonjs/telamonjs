@@ -18,5 +18,5 @@ export type {
   FilterOption,
   FilterValue,
 } from './types.js'
-export type { FieldChange, ComputeDiffOptions } from './audit.js'
+export type { FieldChange, ComputeDiffOptions, RedactPayloadOptions } from './audit.js'
 export { computeChanges, computeDiff, redactPayload, DEFAULT_REDACT_KEYS } from './audit.js'

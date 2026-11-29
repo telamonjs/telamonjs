@@ -16,3 +16,8 @@ New type `PrismaErrorRule`.
 `1n` vs `1`); the default still compares numeric strings as numbers. New `computeChanges(before,
 after, options?)` returns the same diff as `{ before: {...changed}, after: {...changed} }` for audit
 rows with before/after columns.
+
+`redactPayload(value, { keys?, match?: 'contains' | 'exact' })`: `match: 'exact'` masks only whole
+key names (case-insensitive, ignoring `-`/`_`) instead of any key containing a fragment. The array
+form keeps working. New type `RedactPayloadOptions`. (It was already deep, through nested objects and
+arrays; the docs now say so.)

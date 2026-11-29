@@ -939,6 +939,7 @@ Types:
 - `PaginatedResponse` (type)
 - `PaginationInput` (type)
 - `PaginationParams` (type)
+- `RedactPayloadOptions` (type)
 - `SortField` (type)
 
 ### `@telamonjs/data/prisma`

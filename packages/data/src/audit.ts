@@ -99,6 +99,8 @@ export const DEFAULT_REDACT_KEYS: readonly string[] = [
 ]
 
 const REDACTED = '[REDACTED]'
+// Array.isArray does not narrow a readonly array out of a union
+const isReadonlyArray = (value: unknown): value is readonly string[] => Array.isArray(value)
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '')
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
@@ -107,23 +109,44 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return proto === Object.prototype || proto === null
 }
 
+export interface RedactPayloadOptions {
+  /** Key names or fragments to mask. Default: `DEFAULT_REDACT_KEYS`. */
+  keys?: readonly string[]
+  /**
+   * `'contains'` (default): a key containing one of `keys` is secret.
+   * `'exact'`: only a key equal to one of them, still case-insensitive and
+   * ignoring `-`/`_` (`token` masks `Token`, not `accessToken`).
+   */
+  match?: 'contains' | 'exact'
+}
+
 /**
  * A copy of `value` with the value of every secret key replaced by
- * `'[REDACTED]'`, through nested objects and arrays. A key is secret when,
- * lowercased and without `-`/`_`, it contains one of `keys` (so `password`
- * catches `newPassword`, `token` catches `REFRESH_TOKEN`, `apikey` catches
- * `api-key`). `keys` replaces the default list. Dates and class instances
- * (Decimal, Buffer) are returned as they are; the input is never mutated.
+ * `'[REDACTED]'`, through nested objects and arrays at any depth. A key is
+ * secret when, lowercased and without `-`/`_`, it contains one of `keys` (so
+ * `password` catches `newPassword`, `token` catches `REFRESH_TOKEN`, `apikey`
+ * catches `api-key`). `keys` replaces the default list; pass
+ * `{ keys, match: 'exact' }` to match whole key names only. Dates and class
+ * instances (Decimal, Buffer) are returned as they are; the input is never
+ * mutated.
  */
-export function redactPayload(value: unknown, keys: readonly string[] = DEFAULT_REDACT_KEYS): unknown {
+export function redactPayload(
+  value: unknown,
+  keysOrOptions: readonly string[] | RedactPayloadOptions = DEFAULT_REDACT_KEYS
+): unknown {
+  const { keys = DEFAULT_REDACT_KEYS, match = 'contains' }: RedactPayloadOptions = isReadonlyArray(keysOrOptions)
+    ? { keys: keysOrOptions }
+    : keysOrOptions
   const fragments = keys.map(normalize)
+  const secret = (name: string): boolean =>
+    match === 'exact' ? fragments.includes(name) : fragments.some((fragment) => name.includes(fragment))
   const walk = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(walk)
     if (!isPlainObject(node)) return node
     return Object.fromEntries(
       Object.entries(node).map(([key, child]) => {
         const name = normalize(key)
-        return [key, fragments.some((fragment) => name.includes(fragment)) ? REDACTED : walk(child)]
+        return [key, secret(name) ? REDACTED : walk(child)]
       })
     )
   }

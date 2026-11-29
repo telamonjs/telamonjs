@@ -202,6 +202,33 @@ describe('redactPayload', () => {
       })
     })
 
+    it("match: 'exact' masks only whole key names (case, - and _ ignored), at any depth", () => {
+      expect(
+        redactPayload(
+          { token: 'a', Token: 'b', accessToken: 'c', tokenizer: 'd', nested: [{ 'api-key': 'e', apiKeyId: 'f' }] },
+          { keys: ['token', 'apikey'], match: 'exact' }
+        )
+      ).toEqual({
+        token: '[REDACTED]',
+        Token: '[REDACTED]',
+        accessToken: 'c',
+        tokenizer: 'd',
+        nested: [{ 'api-key': '[REDACTED]', apiKeyId: 'f' }],
+      })
+    })
+
+    it('the options form defaults to DEFAULT_REDACT_KEYS and contains', () => {
+      expect(redactPayload({ newPassword: 'x', name: 'a' }, {})).toEqual({ newPassword: '[REDACTED]', name: 'a' })
+      expect(redactPayload({ password: 'x', newPassword: 'y' }, { match: 'exact' })).toEqual({
+        password: '[REDACTED]',
+        newPassword: 'y',
+      })
+      expect(redactPayload({ ssn: '1', mySsn: '2' }, { keys: ['ssn'], match: 'contains' })).toEqual({
+        ssn: '[REDACTED]',
+        mySsn: '[REDACTED]',
+      })
+    })
+
     it('does not mutate its input', () => {
       const body = { password: 'x', nested: { token: 'y' } }
       redactPayload(body)

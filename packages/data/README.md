@@ -354,10 +354,17 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 ### Audit helpers (`@telamonjs/data`)
 
 The root entry has the pure helpers the interceptor and hand-written audit calls share.
-`redactPayload(value, keys = DEFAULT_REDACT_KEYS)` returns a deep copy with the value of every
+`redactPayload(value, keys = DEFAULT_REDACT_KEYS)` (or `redactPayload(value, { keys, match })`) returns a deep copy with the value of every
 secret key replaced by `'[REDACTED]'`. A key is secret when, lowercased and without `-`/`_`, it
 contains one of `keys`: `password` catches `newPassword`, `senha` catches `novaSenha`, `token` catches
-`REFRESH_TOKEN`, `apikey` catches `api-key`. Spread `DEFAULT_REDACT_KEYS` to add your own.
+`REFRESH_TOKEN`, `apikey` catches `api-key`. It walks every level of nested objects and arrays.
+Spread `DEFAULT_REDACT_KEYS` to add your own. When substring matching catches too much (`token`
+masking `tokenizer`), pass `{ keys, match: 'exact' }`: only whole key names match, still
+case-insensitive and ignoring `-`/`_` (`keys` defaults to `DEFAULT_REDACT_KEYS` there too):
+
+```ts
+redactPayload(body, { keys: ['token', 'apikey'], match: 'exact' })   // masks Token and api-key, not accessToken
+```
 
 `computeDiff(before, after)` returns the fields of `after` that changed, as `{ key: { old, new } }`.
 It reads only the keys of `after`, so a partial DTO works; `null` equals `undefined`, dates compare
