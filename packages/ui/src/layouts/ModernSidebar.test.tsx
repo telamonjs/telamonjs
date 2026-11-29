@@ -400,6 +400,14 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
   })
 })
 
+describe('ModernSidebar - desktop height', () => {
+  it('is one screen tall, capped by its container (a banner above it in AdminShell)', () => {
+    const { container } = render(<ModernSidebar menuConfig={[]} />)
+    const panel = container.querySelector('aside > div')
+    expect(panel).toHaveClass('h-screen', 'max-h-full')
+  })
+})
+
 describe('ModernSidebar - LocaleSwitcher', () => {
   const session = {
     user: { name: 'Test User', email: 'test@example.com', role: { name: 'Admin' } },

@@ -97,12 +97,19 @@ export interface AdminShellProps {
   /** Callback to stop impersonation; forwarded to ModernSidebar */
   onStopImpersonation?: () => Promise<void>
   /**
-   * OPT-IN: renders the `ImpersonationBanner` above the header while
-   * `session.isImpersonating` is true. Off by default so it doesn't change
-   * the layout for existing shell users. The "Voltar ao Original" item in
-   * the sidebar footer keeps working with or without the banner.
+   * OPT-IN: renders the `ImpersonationBanner` while `session.isImpersonating`
+   * is true (where: `impersonationBannerPlacement`). Off by default so it
+   * doesn't change the layout for existing shell users. The sidebar footer's
+   * "back to original" item keeps working with or without the banner.
    */
   showImpersonationBanner?: boolean
+  /**
+   * Where the opt-in `ImpersonationBanner` renders. `'content'` (default):
+   * inside the main column, above the header. `'top'`: full width above the
+   * sidebar and the main column; the shell stays one screen tall, with the
+   * sidebar and the column in the row below the banner.
+   */
+  impersonationBannerPlacement?: 'top' | 'content'
   /** Shows the language item in the user menu when >1 locale is configured. Default: true. */
   localeSwitcher?: boolean
   /** Profile route for the sidebar user menu's "Profile" item (disabled without it). */
@@ -254,6 +261,7 @@ export function AdminShell({
   onSignOut,
   onStopImpersonation,
   showImpersonationBanner = false,
+  impersonationBannerPlacement = 'content',
   localeSwitcher = true,
   profileHref,
   sidebarFooter,
@@ -319,10 +327,20 @@ export function AdminShell({
     [navigationItems, commandActions]
   )
 
-  return (
-    // `relative`: absolutely positioned descendants (e.g. `sr-only` in tables)
-    // need a positioned ancestor, or they escape the overflow and scroll the page
-    <div className='relative flex h-screen overflow-hidden bg-background'>
+  // Opt-in banner; `impersonationBannerPlacement` decides where it renders
+  const banner = showImpersonationBanner && (
+    <ImpersonationBanner
+      isImpersonating={session?.isImpersonating}
+      currentUserName={session?.user?.name}
+      originalUserName={session?.originalUser?.name}
+      onStop={onStopImpersonation ? () => void stopImpersonation() : undefined}
+      isPending={isStoppingImpersonation}
+    />
+  )
+  const bannerOnTop = impersonationBannerPlacement === 'top'
+
+  const sidebarAndColumn = (
+    <>
       {/* Sidebar — manages mobile drawer and desktop compact/expanded state internally */}
       <ModernSidebar
         menuConfig={visibleMenu}
@@ -347,18 +365,8 @@ export function AdminShell({
 
       {/* Main Column */}
       <div className='flex min-w-0 flex-1 flex-col overflow-hidden bg-muted/30'>
-        {/* Impersonation banner (opt-in) — acima do header, fora da área rolável */}
-        {showImpersonationBanner && (
-          <ImpersonationBanner
-            isImpersonating={session?.isImpersonating}
-            currentUserName={session?.user?.name}
-            originalUserName={session?.originalUser?.name}
-            onStop={
-              onStopImpersonation ? () => void stopImpersonation() : undefined
-            }
-            isPending={isStoppingImpersonation}
-          />
-        )}
+        {/* 'content' placement: above the header, outside the scrollable area */}
+        {!bannerOnTop && banner}
 
         {/* Sticky Header */}
         <header className='sticky top-0 z-30 border-b border-border/60 bg-card/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/80'>
@@ -398,6 +406,28 @@ export function AdminShell({
           </div>
         </main>
       </div>
+    </>
+  )
+
+  return (
+    // `relative`: absolutely positioned descendants (e.g. `sr-only` in tables)
+    // need a positioned ancestor, or they escape the overflow and scroll the page
+    <div
+      className={cn(
+        'relative flex h-screen overflow-hidden bg-background',
+        bannerOnTop && 'flex-col'
+      )}
+    >
+      {bannerOnTop ? (
+        <>
+          {banner}
+          <div className='flex min-h-0 flex-1 overflow-hidden'>
+            {sidebarAndColumn}
+          </div>
+        </>
+      ) : (
+        sidebarAndColumn
+      )}
 
       {/* Global Cmd+K Command Palette — rendered outside the flex layout to avoid clipping */}
       {paletteMounted && (

@@ -415,6 +415,52 @@ describe('AdminShell', () => {
     })
   })
 
+  // ── Impersonation banner placement ─────────────────────────────────────────
+
+  describe('Impersonation banner placement', () => {
+    const impersonating = {
+      ...defaultProps,
+      showImpersonationBanner: true,
+      session: { isImpersonating: true, user: { name: 'Ana' } },
+    }
+
+    it("defaults to 'content': the banner sits in the main column, above the header", () => {
+      const { container } = render(React.createElement(AdminShell, impersonating))
+      const root = container.firstElementChild as HTMLElement
+      const banner = screen.getByTestId('impersonation-banner')
+      expect(banner.nextElementSibling).toBe(container.querySelector('header'))
+      expect(root).not.toHaveClass('flex-col')
+      expect(screen.getByTestId('modern-sidebar').parentElement).toBe(root)
+    })
+
+    it("'top' renders the banner full width above the sidebar and the main column", () => {
+      const { container } = render(
+        React.createElement(AdminShell, {
+          ...impersonating,
+          impersonationBannerPlacement: 'top',
+        })
+      )
+      const root = container.firstElementChild as HTMLElement
+      expect(root).toHaveClass('relative', 'flex', 'flex-col', 'h-screen', 'overflow-hidden')
+      expect(root.firstElementChild).toBe(screen.getByTestId('impersonation-banner'))
+      const row = screen.getByTestId('modern-sidebar').parentElement as HTMLElement
+      expect(row.parentElement).toBe(root)
+      expect(row).toHaveClass('flex', 'min-h-0', 'flex-1', 'overflow-hidden')
+      expect(row).toContainElement(container.querySelector('main'))
+    })
+
+    it("'top' without the banner keeps the sidebar and column in the row", () => {
+      render(
+        React.createElement(AdminShell, {
+          ...defaultProps,
+          impersonationBannerPlacement: 'top',
+        })
+      )
+      expect(screen.queryByTestId('impersonation-banner')).not.toBeInTheDocument()
+      expect(screen.getByText('Page Content')).toBeInTheDocument()
+    })
+  })
+
   // ── Breadcrumb passthrough ─────────────────────────────────────────────────
 
   describe('Breadcrumb', () => {

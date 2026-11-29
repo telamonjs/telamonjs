@@ -100,7 +100,8 @@ export function SidebarDesktopShell({
         <TooltipProvider delayDuration={0}>
           <div
             className={cn(
-              'flex h-screen flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
+              // max-h-full: shorter than the screen when AdminShell puts a banner above it
+              'flex h-screen max-h-full flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
               'transition-all duration-300 ease-in-out',
               isCompact ? 'w-16' : 'w-64',
               !isCompact && narrowAutoCompact && 'max-lg:w-16',
