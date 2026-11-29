@@ -10,7 +10,7 @@ import {
   type NestInterceptor,
   type Type,
 } from '@nestjs/common'
-import { concatMap, tap, type Observable } from 'rxjs'
+import { catchError, concatMap, tap, type Observable } from 'rxjs'
 import { DEFAULT_REDACT_KEYS, redactPayload } from '../audit.js'
 
 /**
@@ -70,6 +70,16 @@ export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
    * Default `false`: anonymous requests are skipped.
    */
   anonymous?: Anonymous
+  /**
+   * Also audit mutations whose handler threw: `statusCode` is the error's
+   * (`HttpException.getStatus()`, else 500) and there is no response body, so
+   * the entity id comes from the `:id` param only (`resolveEntity` gets
+   * `undefined`). The status is read from the error before any exception
+   * filter runs: an error a filter maps (a Prisma `P2025` → 404) is recorded
+   * as 500 unless it is an `HttpException`. The error still reaches the
+   * client unchanged. Default `false`: failed requests are not written.
+   */
+  auditErrors?: boolean
   /**
    * Who acts; no `id` skips the request, unless `anonymous` is set.
    * Default: `request.user.id` and `request.user.originalUser.id`, the
@@ -141,14 +151,21 @@ function defaultUser(req: unknown): { id?: string; impersonatedBy?: string } {
   return { id: `service:${idOf(servicePrincipal) ?? idOf(principal.id) ?? idOf(principal.name) ?? 'unknown'}` }
 }
 
+/** An `HttpException`'s status (by shape, so a linked `@nestjs/common` copy works), else 500. */
+function statusOfError(error: unknown): number {
+  const getStatus = (error as { getStatus?: unknown } | null)?.getStatus
+  const status: unknown = typeof getStatus === 'function' ? getStatus.call(error) : undefined
+  return typeof status === 'number' ? status : 500
+}
+
 const isEmpty = (body: unknown): boolean =>
   body == null || (typeof body === 'object' && Object.keys(body).length === 0)
 
 /**
  * An interceptor class that hands every successful, authenticated mutation to
- * `write` as an `AuditEntry`. Nothing is written when the handler throws or the
- * request is anonymous; a failing `write` is reported to `onError` and never
- * fails the request. Register it globally or per controller:
+ * `write` as an `AuditEntry`. Nothing is written when the handler throws
+ * (unless `auditErrors`) or the request is anonymous (unless `anonymous`); a
+ * failing `write` is reported to `onError` and never fails the request. Register it globally or per controller:
  *
  * ```ts
  * const AuditInterceptor = createAuditInterceptor({
@@ -193,7 +210,7 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
       const userId = user?.id
       const impersonatedBy = userId ? user?.impersonatedBy : undefined
 
-      const record = async (body: unknown): Promise<void> => {
+      const record = async (body: unknown, failedStatus?: number): Promise<void> => {
         const path = pathOf(String(req.originalUrl ?? req.url ?? ''))
         const entity = options.resolveEntity ? options.resolveEntity(context, body) : defaultEntity(req, path, body)
         if (!entity) return
@@ -210,7 +227,7 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
           ...(typeof userAgent === 'string' && { userAgent }),
           method,
           path,
-          statusCode: context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
+          statusCode: failedStatus ?? context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
         } as AuditEntry<Anonymous>
         try {
           await options.write(entry, context, ...(this.deps as never[]))
@@ -221,12 +238,21 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
       }
 
       // A throwing resolveEntity or onError must not become an unhandled rejection either.
-      const safeRecord = (body: unknown): Promise<void> =>
-        record(body).catch((error: unknown) => this.logger.error('Audit failed', (error as Error)?.stack))
+      const safeRecord = (body: unknown, failedStatus?: number): Promise<void> =>
+        record(body, failedStatus).catch((error: unknown) => this.logger.error('Audit failed', (error as Error)?.stack))
 
+      const handled = options.auditErrors
+        ? next.handle().pipe(
+            catchError(async (error: unknown) => {
+              const audit = safeRecord(undefined, statusOfError(error))
+              if (options.await) await audit
+              throw error
+            })
+          )
+        : next.handle()
       return options.await
-        ? next.handle().pipe(concatMap(async (body) => (await safeRecord(body), body)))
-        : next.handle().pipe(tap((body) => void safeRecord(body)))
+        ? handled.pipe(concatMap(async (body) => (await safeRecord(body), body)))
+        : handled.pipe(tap((body) => void safeRecord(body)))
     }
   }
 

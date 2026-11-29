@@ -261,8 +261,8 @@ model AuditLog {
 | `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
 
-Nothing is written when the handler throws, when there is neither a user nor an API-key
-principal (logins, public sign-ups) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
+Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
+nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
 `write` that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
 request.
 
@@ -291,6 +291,17 @@ createAuditInterceptor({
   write: (entry) => prisma.auditLog.create({ data: entry }), // entry: AuditEntry<true>
 })
 ```
+
+`auditErrors: true` also records mutations whose handler threw, so the trail keeps failed
+attempts. There is no response body, so `entityId` comes from the `:id` param only
+(`resolveEntity` gets `undefined`), and `statusCode` is the error's: an `HttpException`'s
+`getStatus()`, anything else 500. The client still gets the error unchanged. It combines with
+`anonymous`: a failed anonymous attempt (a wrong reset token) is recorded without a `userId`.
+
+> Interceptors run inside exception filters: the interceptor sees the error the handler threw,
+> before any filter turns it into a response. An error a filter maps, such as a Prisma `P2025`
+> that `PrismaExceptionFilter` answers with 404, is recorded as 500. Throw an `HttpException`
+> (or map the error in the service) when the recorded status must match the response.
 
 ### Audit helpers (`@telamonjs/data`)
 

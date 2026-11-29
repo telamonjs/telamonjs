@@ -271,6 +271,87 @@ describe('createAuditInterceptor', () => {
       expect(entries).toEqual([])
     })
 
+    describe('auditErrors', () => {
+      @Controller('v1/payments')
+      class PaymentsController {
+        @Delete(':id')
+        remove(): never {
+          throw new Error('db down')
+        }
+      }
+
+      it('records a failed mutation with the HttpException status, and the client still gets the error', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true })).getHttpServer())
+          .post('/v1/orders/fail')
+          .set('x-user', USER)
+          .send({ total: 1 })
+        expect(res.status).toBe(400)
+        expect(entries).toEqual([
+          expect.objectContaining({
+            userId: 'u-1',
+            action: 'CREATE',
+            entityType: 'orders',
+            changes: { total: 1 },
+            path: '/v1/orders/fail',
+            statusCode: 400,
+          }),
+        ])
+        expect(entries[0]).not.toHaveProperty('entityId')
+      })
+
+      it('any other error is a 500, keyed by the :id param', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true }, [PaymentsController])).getHttpServer())
+          .delete('/v1/payments/p-7')
+          .set('x-user', USER)
+        expect(res.status).toBe(500)
+        expect(entries).toEqual([expect.objectContaining({ action: 'DELETE', entityId: 'p-7', statusCode: 500 })])
+      })
+
+      it('also without await (fire-and-forget)', async () => {
+        const entries: AuditEntry[] = []
+        let written!: () => void
+        const done = new Promise<void>((resolve) => (written = resolve))
+        const res = await request(
+          (
+            await boot({
+              auditErrors: true,
+              write: (entry) => {
+                entries.push(entry)
+                written()
+              },
+            })
+          ).getHttpServer()
+        )
+          .post('/v1/orders/fail')
+          .set('x-user', USER)
+        expect(res.status).toBe(400)
+        await done
+        expect(entries[0]).toMatchObject({ statusCode: 400 })
+      })
+
+      it('combines with anonymous: a failed anonymous attempt has no userId', async () => {
+        const entries: AuditEntry<true>[] = []
+        const res = await request(
+          (
+            await boot({ await: true, anonymous: true, auditErrors: true, write: (entry) => void entries.push(entry) })
+          ).getHttpServer()
+        ).post('/v1/orders/fail')
+        expect(res.status).toBe(400)
+        expect(entries).toHaveLength(1)
+        expect(entries[0]).toMatchObject({ statusCode: 400 })
+        expect(entries[0]).not.toHaveProperty('userId')
+      })
+
+      it('skipped requests stay skipped (reads, anonymous without the option)', async () => {
+        const { entries, options } = recorder()
+        const res = await request((await boot({ ...options, auditErrors: true })).getHttpServer()).post('/v1/orders/fail')
+        expect(res.status).toBe(400)
+        expect(entries).toEqual([])
+      })
+    })
+
     it('skips reads by default; methods widens the list', async () => {
       const first = recorder()
       await request((await boot(first.options)).getHttpServer()).get('/v1/orders').set('x-user', USER)
