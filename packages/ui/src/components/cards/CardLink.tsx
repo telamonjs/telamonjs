@@ -5,7 +5,9 @@ import { ReactElement, isValidElement, memo, useSyncExternalStore } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { resolveNamedIcon, type IconName } from '../../utils/icon'
 import { sanitizeSvg } from '../../utils/sanitize-html'
-import { useTelamonjsT } from '../../i18n/use-t'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
+import type { I18nText } from '../../i18n/msg'
+import { cn } from '../../utils'
 
 interface CardLinkIconProps {
   icon?: LucideIcon | ReactElement | string
@@ -61,7 +63,16 @@ interface CardLinkProps {
    */
   iconName?: IconName
   title: string
+  /** Line under the title (default: the localized "Access module"; disabled cards still say "Unavailable"). */
+  description?: I18nText
   disabled?: boolean
+  /** Extra classes for the card, merged. */
+  className?: string
+  /**
+   * Extra classes for the icon circle, merged over the theme's `bg-primary
+   * text-primary-foreground`: e.g. `'bg-emerald-600 text-white'` to color one card.
+   */
+  iconClassName?: string
 }
 
 // memo: CardLink renders CardLinkIcon, whose own body resolves a component
@@ -72,45 +83,58 @@ export const CardLink = memo(function CardLink({
   icon,
   iconName,
   title,
+  description,
   disabled,
+  className,
+  iconClassName,
 }: CardLinkProps) {
   const t = useTelamonjsT()
+  const text = useText()
+  const desc = text(description)
   if (!disabled) {
     return (
       <Link
         href={href}
         passHref
-        className='group relative overflow-hidden modern-card rounded-xl p-6 subtle-shadow
-        hover:shadow-xl hover:-translate-y-1 transition-all duration-300'
+        className={cn(
+          'group relative overflow-hidden modern-card rounded-xl p-6 subtle-shadow hover:shadow-xl hover:-translate-y-1 transition-all duration-300',
+          className
+        )}
       >
         <div className='flex flex-col items-center space-y-4 text-center'>
-          <div className='flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg group-hover:shadow-xl transition-shadow duration-300'>
-            <CardLinkIcon
-              icon={icon}
-              iconName={iconName}
-              iconClassName='h-8 w-8'
-              svgWrapperClassName='text-white'
-            />
+          <div
+            className={cn(
+              'flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg group-hover:shadow-xl transition-shadow duration-300',
+              iconClassName
+            )}
+          >
+            <CardLinkIcon icon={icon} iconName={iconName} iconClassName='h-8 w-8' />
           </div>
           <div className='space-y-1'>
-            <h3 className='font-semibold text-foreground group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors duration-200'>
+            <h3 className='font-semibold text-foreground group-hover:text-primary transition-colors duration-200'>
               {title}
             </h3>
-            <p className='text-sm text-muted-foreground'>{t('dashboard.accessModule')}</p>
+            <p className='text-sm text-muted-foreground'>{desc || t('dashboard.accessModule')}</p>
           </div>
         </div>
-        <div className='absolute inset-0 bg-gradient-to-br from-blue-500/0 to-blue-600/0 group-hover:from-blue-500/5 group-hover:to-blue-600/10 transition-all duration-300 rounded-xl' />
+        <div className='pointer-events-none absolute inset-0 rounded-xl bg-primary/0 transition-colors duration-300 group-hover:bg-primary/5' />
       </Link>
     )
   } else {
     return (
-      <div className='relative overflow-hidden rounded-xl bg-muted p-6 subtle-shadow cursor-not-allowed opacity-60'>
+      <div
+        className={cn(
+          'relative overflow-hidden rounded-xl bg-muted p-6 subtle-shadow cursor-not-allowed opacity-60',
+          className
+        )}
+      >
         <div className='flex flex-col items-center space-y-4 text-center'>
           <div className='flex h-16 w-16 items-center justify-center rounded-full bg-muted-foreground/20 text-muted-foreground'>
             <CardLinkIcon icon={icon} iconName={iconName} iconClassName='h-8 w-8' />
           </div>
           <div className='space-y-1'>
             <h3 className='font-semibold text-muted-foreground'>{title}</h3>
+            {desc && <p className='text-sm text-muted-foreground'>{desc}</p>}
             <p className='text-sm text-muted-foreground/60'>{t('dashboard.unavailable')}</p>
           </div>
         </div>

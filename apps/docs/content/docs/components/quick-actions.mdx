@@ -209,6 +209,33 @@ export default function DashboardQuickActions() {
 
 ---
 
+## CardLink
+
+A bigger, centered module tile for a home page: icon circle, title and one line of text, the
+whole card a link. The circle paints with the theme (`bg-primary text-primary-foreground`), so
+it follows your palette and dark mode; `iconClassName` recolors one card and `className` is
+merged into the card. `description` (an `I18nText`) replaces the default "Access module" line;
+a `disabled` card renders muted, not a link, and still says "Unavailable".
+
+```tsx
+import { CardLink } from '@telamonjs/ui'
+
+<CardLink href='/admin/tickets' iconName='ticket' title='Tickets' description='Issue and track tickets' />
+<CardLink href='/admin/finance' iconName='dollar-sign' title='Finance' iconClassName='bg-emerald-600 text-white' />
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `href` | `string` | Link target |
+| `title` | `string` | Card title |
+| `icon` / `iconName` | component, element or SVG string / icon name | `iconName` for Server Components |
+| `description` | `I18nText` | Line under the title (default: "Access module") |
+| `disabled` | `boolean` | Muted, not a link |
+| `className` | `string` | Merged into the card |
+| `iconClassName` | `string` | Merged into the icon circle |
+
+---
+
 ## Related Components
 
 - [DashboardGrid](/docs/components/dashboard-grid) - Dashboard layout
