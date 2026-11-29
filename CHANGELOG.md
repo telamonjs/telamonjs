@@ -1,5 +1,22 @@
 # Changelog
 
+## ui 1.18.0, data 1.7.0 (2026-11-29)
+
+- `@telamonjs/ui`:
+  - `DialogDefaultsProvider` takes `headerActions(ctx)`, a default header action (for example a help
+    button) for every library dialog: CRUD view/edit/create, plain and rich headers, and
+    `ViewPortalDialog`. A dialog's own `actions` replaces it, and `null` hides it.
+  - `ViewDialog`/`ViewPortalDialog` take `actions`.
+  - Fix: the ListPage "Filters" popover scrolls instead of running off-screen on short windows.
+- `@telamonjs/data`: `sanitizePaginationParams` accepts raw query-string values and treats `''`/`'0'` as
+  "not given".
+
+**Consumer tests (ui 1.17.0):** `ContentTabs`/`AdminTabs` tab buttons became `role="tab"`, so e2e or unit
+tests that select a tab with `getByRole('button', { name })` must use `getByRole('tab', { name })`.
+
+**Type change (queue 1.6.0):** `QueueHttpDeps.jobConfigStore` became optional, so code that closes it
+(`deps.jobConfigStore.close()`) needs `deps.jobConfigStore?.close()` under `strict`.
+
 ## ui 1.17.1, data 1.6.0, auth 1.7.0, queue 1.7.0 (2026-11-29)
 
 `@telamonjs/queue`:

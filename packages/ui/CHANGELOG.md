@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.18.0
+
+### Minor Changes
+
+- e9ef4e1: `DialogDefaultsProvider` sets app-wide dialog header actions (e.g. a help button) once:
+  `headerActions({ mode, title, item })` renders in every library dialog header — the
+  CrudConfig view/edit/create dialogs (with or without `headerConfig`), `ViewDialog`,
+  `EditDialog`, `CreateDialog`, `ViewPortalDialog` (`mode: 'portal'`) and any
+  `DialogHeaderContent`. A dialog's own actions replace the default: `headerConfig.actions`,
+  then the new `actions` prop of `ViewDialog` / `ViewPortalDialog`; `null` hides it.
+
+### Patch Changes
+
+- cd94b10: Fix: the ListPage "Filters" popover is capped at the available viewport height and scrolls. With many filters on a short window, the ones at the bottom ran off-screen with no way to reach them.
+- Updated dependencies [933bd64]
+  - @telamonjs/data@1.7.0
+
 ## 1.17.1
 
 ### Patch Changes
