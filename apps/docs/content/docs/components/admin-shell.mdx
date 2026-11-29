@@ -167,8 +167,8 @@ barrel pulls in `next/navigation`.
     },
     themeToggle: {
       description:
-        'Shows a light/dark ThemeToggle at the right end of the header, after headerActions (see Theming)',
-      type: 'boolean',
+        "Shows a light/dark ThemeToggle at the right end of the header, after headerActions; 'menu' shows the Light / Dark / System menu instead (see Theming)",
+      type: "boolean | 'menu'",
       default: 'false',
     },
     commandActions: {
@@ -209,7 +209,7 @@ interface AdminShellProps {
   localeSwitcher?: boolean // default true
   profileHref?: string
   headerActions?: React.ReactNode
-  themeToggle?: boolean // default false
+  themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string

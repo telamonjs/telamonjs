@@ -87,9 +87,20 @@ import { ThemeToggle } from '@telamonjs/ui'
 | Prop | Type | Description |
 | --- | --- | --- |
 | `className` | `string` | Extra classes, merged into the ghost icon button |
+| `mode` | `'toggle' \| 'menu'` | `'toggle'` (default) flips light/dark; `'menu'` opens Light / Dark / System |
 
 Its label (`aria-label` and tooltip) is the `shell.toggleTheme` message (see [i18n](/docs/patterns/i18n)).
-For a light / dark / system menu instead of a button, build it on `useTheme()`.
+
+`mode='menu'` turns the button into a dropdown with Light, Dark and System (labels from
+`shell.theme.*`), the current choice checked. System calls `setTheme('system')`, which follows
+`prefers-color-scheme` when the provider has `enableSystem` (the `AppProviders` default). In the
+shell, pass `themeToggle='menu'`:
+
+```tsx
+<AdminShell menuConfig={menuConfig} themeToggle='menu'>
+  {children}
+</AdminShell>
+```
 
 ## Following the OS preference
 

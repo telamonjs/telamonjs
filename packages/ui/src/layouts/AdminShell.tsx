@@ -111,9 +111,10 @@ export interface AdminShellProps {
   /**
    * Shows a light/dark `ThemeToggle` at the right end of the header, after
    * `headerActions`. It drives the next-themes provider mounted by
-   * `AppProviders`. Default: false.
+   * `AppProviders`. `'menu'` shows the Light / Dark / System menu instead
+   * (`ThemeToggle mode='menu'`). Default: false.
    */
-  themeToggle?: boolean
+  themeToggle?: boolean | 'menu'
 
   // ── Command Palette ─────────────────────────────────────────────────────
   /**
@@ -364,7 +365,7 @@ export function AdminShell({
             {(headerActions || themeToggle) && (
               <div className='ml-4 flex items-center space-x-2'>
                 {headerActions}
-                {themeToggle && <ThemeToggle />}
+                {themeToggle && <ThemeToggle mode={themeToggle === 'menu' ? 'menu' : 'toggle'} />}
               </div>
             )}
           </div>

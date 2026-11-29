@@ -5,7 +5,7 @@
  * Structure: Rendering, Interactions, State Management, Edge Cases, Accessibility.
  */
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AdminShell } from './AdminShell'
 import { PermissionsProvider } from '../providers/PermissionsProvider'
@@ -456,6 +456,14 @@ describe('AdminShell', () => {
       )
       const toggle = screen.getByRole('button', { name: 'Alternar tema' })
       expect(container.querySelector('header')).toContainElement(toggle)
+    })
+
+    it("themeToggle='menu' renders the Light / Dark / System menu in the header", () => {
+      const { container } = render(
+        React.createElement(AdminShell, { ...defaultProps, themeToggle: 'menu' })
+      )
+      const header = container.querySelector('header') as HTMLElement
+      expect(within(header).getByText('Sistema')).toBeInTheDocument()
     })
   })
 
