@@ -7,3 +7,5 @@
 `createAuditInterceptor` takes `anonymous: true` to audit requests nobody signed (`@Public()` forgot-password, accepting an invite), with no `userId`. `AuditEntry` and `AuditInterceptorOptions` gain a type parameter: `AuditEntry<true>` types `userId` as `string | undefined`, while plain `AuditEntry` keeps it required, so existing typed `write`s compile unchanged.
 
 `createAuditInterceptor` takes `auditErrors: true` to record mutations whose handler threw, with the error's status (`HttpException.getStatus()`, else 500) and no response body. It combines with `anonymous`. The status is read before exception filters run, as the docs now explain.
+
+New `resolveOrderBy(params, { sortableFields, defaultSortBy?, defaultOrder })` in `/prisma`: `resolveSort` + `buildPrismaOrderBy(Multi)` in one call, returning a Prisma `orderBy` or `undefined`. The fallback direction always comes from the caller (`defaultOrder` is required), and the return type is a generic `TOrderBy`, inferred from `findMany({ orderBy })`. New `PaginationInput` type (root): `PaginationParams` with optional `page`/`pageSize`, now taken by `PaginatedService.list`; `beforeQuery` receives the sanitized page.

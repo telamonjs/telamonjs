@@ -27,6 +27,16 @@ export interface PaginationParams {
   filters?: Record<string, any>
 }
 
+/**
+ * What a server helper takes: `PaginationParams` with `page` and `pageSize`
+ * optional, since `sanitizePaginationParams` fills them. A raw query DTO fits
+ * without `Partial<>`.
+ */
+export type PaginationInput = Omit<PaginationParams, 'page' | 'pageSize'> & {
+  page?: number
+  pageSize?: number
+}
+
 /** What the endpoint answers: one page plus the totals the list paginates with. */
 export interface PaginatedResponse<T> {
   data: T[]

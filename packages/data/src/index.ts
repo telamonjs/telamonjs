@@ -7,7 +7,7 @@
  * @module data
  */
 
-export type { SortField, PaginationParams, PaginatedResponse } from './contract.js'
+export type { SortField, PaginationParams, PaginationInput, PaginatedResponse } from './contract.js'
 export { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from './contract.js'
 export { resolveSort, resolveSortPath } from './sort.js'
 export type {

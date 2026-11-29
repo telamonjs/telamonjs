@@ -1,5 +1,5 @@
 import type { SortField } from '../contract.js'
-import { resolveSortPath } from '../sort.js'
+import { resolveSort, resolveSortPath } from '../sort.js'
 
 /** A Prisma `orderBy` entry: nested objects ending in the direction. */
 export type PrismaOrderBy = Record<string, unknown>
@@ -100,4 +100,60 @@ export function buildPrismaOrderByMulti(
   return entries.map(sort =>
     toPrismaOrderBy(resolveSortPath(sort.field, sortableFields), sort.order ?? order)
   )
+}
+
+/** Whitelist and fallbacks for {@link resolveOrderBy}. */
+export interface ResolveOrderByOptions {
+  /** Fields the client may sort by (data paths, `_count.<relation>`); anything else falls back. */
+  sortableFields: readonly string[]
+  /** Field used when the client sent none, or one outside `sortableFields`. Default: no ordering. */
+  defaultSortBy?: string
+  /**
+   * Direction used when the client sent none or an invalid one, and for the
+   * fallback field. Required: a helper default that differs from the
+   * service's would flip the list.
+   */
+  defaultOrder: 'asc' | 'desc'
+}
+
+/**
+ * The client's sort, checked against `sortableFields`, as a ready Prisma
+ * `orderBy`: `resolveSort` + `buildPrismaOrderBy(Multi)` in one call.
+ * `undefined` (no ordering) when nothing valid was sent and there is no
+ * `defaultSortBy`. A field outside the list falls back to `defaultSortBy`
+ * ordered by `defaultOrder`; a missing or invalid direction is `defaultOrder`.
+ *
+ * `TOrderBy` is the model's generated orderBy type. It is inferred from
+ * `findMany({ orderBy })`, or pass it (`resolveOrderBy<Prisma.UserOrderByWithRelationInput>`);
+ * the default, `PrismaOrderBy`, does not fit a generated type.
+ *
+ * ```ts
+ * prisma.user.findMany({
+ *   orderBy: resolveOrderBy(query, {
+ *     sortableFields: ['name', 'createdAt', 'customer.name'],
+ *     defaultSortBy: 'createdAt',
+ *     defaultOrder: 'desc',
+ *   }),
+ * })
+ * ```
+ */
+export function resolveOrderBy<TOrderBy = PrismaOrderBy>(
+  params: { sortBy?: string | SortField[] | null; sortOrder?: unknown },
+  options: ResolveOrderByOptions
+): TOrderBy | TOrderBy[] | undefined {
+  const { sortableFields, defaultSortBy, defaultOrder } = options
+  const sent = params.sortBy && params.sortBy.length > 0 ? params.sortBy : undefined
+  const sortBy = sent ?? defaultSortBy
+  if (!sortBy) return undefined
+  // An empty default list makes an unlisted field resolve to "no ordering"
+  const sort = resolveSort(sortBy, params.sortOrder, {
+    defaultOrderBy: defaultSortBy ?? [],
+    defaultOrderDirection: defaultOrder,
+    sortableFields,
+  })
+  if (typeof sort.sortBy === 'string') {
+    return buildPrismaOrderBy(sort.sortBy, sort.sortOrder, sortableFields) as TOrderBy
+  }
+  if (sort.sortBy.length === 0) return undefined
+  return buildPrismaOrderByMulti(sort.sortBy as SortField[], sortableFields) as TOrderBy[]
 }

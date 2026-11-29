@@ -15,8 +15,8 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
-| `@telamonjs/data/prisma` | `buildPrismaOrderBy(Multi)`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data/prisma` | `buildPrismaOrderBy(Multi)`, `resolveOrderBy`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
 ## Sorting what a list sends
@@ -68,6 +68,29 @@ const sort = resolveSort(query.sortBy ?? 'name', query.sortOrder, {
 Without an ORM, `resolveSort` and `resolveSortPath` are all you need to build your own
 `ORDER BY`.
 
+`resolveOrderBy` does the whitelist and the conversion in one call, for an endpoint that builds
+its own `findMany`:
+
+```ts
+import { resolveOrderBy } from '@telamonjs/data/prisma'
+
+const users = await prisma.user.findMany({
+  where,
+  orderBy: resolveOrderBy(query, {
+    sortableFields: ['name', 'createdAt', 'customer.name'],
+    defaultSortBy: 'createdAt', // optional; without it, nothing valid means no ordering
+    defaultOrder: 'desc',       // required
+  }),
+})
+```
+
+It reads `query.sortBy` (a field or `SortField[]`) and `query.sortOrder`. A field outside
+`sortableFields` falls back to `defaultSortBy` in `defaultOrder`; a missing or invalid direction
+is `defaultOrder`. `defaultOrder` is required on purpose: a helper default that differs from the
+service's flips the list. It returns `undefined` when nothing valid was sent and there is no
+`defaultSortBy`. The return type is a generic, `TOrderBy`, inferred from `orderBy` as above, or
+given as `resolveOrderBy<Prisma.UserOrderByWithRelationInput>(…)`.
+
 ## Paging by hand
 
 `sanitizePaginationParams` clamps what the client sent (`page` ≥ 1, `1 ≤ pageSize ≤ maxPageSize`,
@@ -86,6 +109,10 @@ const [rows, total] = await Promise.all([
 ])
 return createPaginatedResponse(rows, total, page.page, page.pageSize)
 ```
+
+Server helpers take `PaginationInput`: `PaginationParams` with `page` and `pageSize` optional, so
+a query DTO fits without `Partial<>`. A service's `list(params)` sanitizes and fills them, and
+`beforeQuery` receives the sanitized values.
 
 ## Scope-safe `where`
 

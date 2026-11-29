@@ -6,7 +6,7 @@
  */
 
 import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from '../contract.js'
-import type { PaginatedResponse, PaginationParams, SortField } from '../contract.js'
+import type { PaginatedResponse, PaginationInput, SortField } from '../contract.js'
 import { resolveSort } from '../sort.js'
 import { buildPrismaOrderBy, buildPrismaOrderByMulti, type PrismaOrderBy } from './order-by.js'
 import type {
@@ -165,7 +165,7 @@ export function createPaginationContext(context: PaginationContext) {
 
     // Main pagination function
     async function list(
-      params?: PaginationParams
+      params?: PaginationInput
     ): Promise<PaginatedResponse<Record<string, unknown>>> {
       const scope = await resolveScope()
       // No user, return empty result
@@ -174,7 +174,7 @@ export function createPaginationContext(context: PaginationContext) {
     }
 
     async function listFor(
-      params: PaginationParams | undefined,
+      params: PaginationInput | undefined,
       visibilityWhere: PrismaWhereClause | undefined
     ): Promise<PaginatedResponse<Record<string, unknown>>> {
       // Destructure params with defaults
@@ -213,11 +213,8 @@ export function createPaginationContext(context: PaginationContext) {
 
       // Apply beforeQuery hook if defined
       if (beforeQuery) {
-        const queryParams: PaginationParams = params || {
-          page: 1,
-          pageSize: defaultPageSize,
-        }
-        where = beforeQuery(queryParams, where)
+        // The hook reads PaginationParams: hand it the sanitized page
+        where = beforeQuery({ ...params, page, pageSize }, where)
       }
 
       // Build orderBy clause (sortBy/sortOrder come from the client)
@@ -415,7 +412,7 @@ export function createPaginationContext(context: PaginationContext) {
       config.visibility ? `user:${scope.userId}_${keyJson(scope.where)}_` : ''
 
     // Wrap list function with caching
-    async function cachedList(params?: PaginationParams) {
+    async function cachedList(params?: PaginationInput) {
       const scope = await resolveScope()
       // Nobody signed in: skip the cache, the service answers that case
       if (!scope) return service.list(params)

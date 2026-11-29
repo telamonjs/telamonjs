@@ -936,6 +936,7 @@ Types:
 - `FilterOption` (type)
 - `FilterValue` (type)
 - `PaginatedResponse` (type)
+- `PaginationInput` (type)
 - `PaginationParams` (type)
 - `SortField` (type)
 
@@ -949,6 +950,7 @@ Runtime:
 - `buildSearchConditions`
 - `buildWhereClause`
 - `createPaginationContext`
+- `resolveOrderBy`
 
 Types:
 
@@ -966,6 +968,7 @@ Types:
 - `PrismaOrderBy` (type)
 - `PrismaOrderByDefaults` (type)
 - `PrismaWhereClause` (type)
+- `ResolveOrderByOptions` (type)
 - `SearchCondition` (type)
 
 ### `@telamonjs/data/nest`

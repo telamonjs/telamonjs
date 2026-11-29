@@ -21168,8 +21168,8 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
-| `@telamonjs/data/prisma` | `buildPrismaOrderBy`, `buildPrismaOrderByMulti`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data/prisma` | `buildPrismaOrderBy`, `buildPrismaOrderByMulti`, `resolveOrderBy`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
 ## Sort
@@ -21224,6 +21224,29 @@ const sort = resolveSort(query.sortBy ?? 'name', query.sortOrder, {
 With another ORM or plain SQL, `resolveSort` and `resolveSortPath` are all you need to build your
 own `ORDER BY`.
 
+`resolveOrderBy` does the whitelist and the conversion in one call, for an endpoint that builds
+its own `findMany`:
+
+```ts
+import { resolveOrderBy } from '@telamonjs/data/prisma'
+
+const users = await prisma.user.findMany({
+  where,
+  orderBy: resolveOrderBy(query, {
+    sortableFields: ['name', 'createdAt', 'customer.name'],
+    defaultSortBy: 'createdAt', // optional; without it, nothing valid means no ordering
+    defaultOrder: 'desc',       // required
+  }),
+})
+```
+
+It reads `query.sortBy` (a field or `SortField[]`) and `query.sortOrder`. A field outside
+`sortableFields` falls back to `defaultSortBy` in `defaultOrder`; a missing or invalid direction
+is `defaultOrder`. `defaultOrder` is required on purpose: a helper default that differs from the
+service's flips the list. It returns `undefined` when nothing valid was sent and there is no
+`defaultSortBy`. The return type is a generic, `TOrderBy`, inferred from `orderBy` as above, or
+given as `resolveOrderBy<Prisma.UserOrderByWithRelationInput>(…)`.
+
 ## Paging by hand
 
 `sanitizePaginationParams` clamps what the client sent (`page` ≥ 1, `1 ≤ pageSize ≤ maxPageSize`,
@@ -21242,6 +21265,10 @@ const [rows, total] = await Promise.all([
 ])
 return createPaginatedResponse(rows, total, page.page, page.pageSize)
 ```
+
+Server helpers take `PaginationInput`: `PaginationParams` with `page` and `pageSize` optional, so
+a query DTO fits without `Partial<>`. A service's `list(params)` sanitizes and fills them, and
+`beforeQuery` receives the sanitized values.
 
 ## Where
 
@@ -21417,8 +21444,8 @@ model AuditLog {
 | `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
 
-Nothing is written when the handler throws, when there is neither a user nor an API-key
-principal (logins, public sign-ups) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
+Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
+nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
 `write` that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
 request.
 
@@ -21434,6 +21461,32 @@ createAuditInterceptor({
 ```
 
 `@SkipAudit()` on a handler or a controller skips it, the same as `ignore`.
+
+`anonymous: true` audits requests nobody signed too (`@Public()` forgot-password, accepting an
+invite). Their entry has no `userId`, so the column must be nullable (`userId String?`), and
+`write` is typed with `AuditEntry<true>`, where `userId` is `string | undefined`. Plain
+`AuditEntry` keeps `userId: string`, so a `write` typed against it still compiles without the
+option and fails to compile with it:
+
+```ts
+createAuditInterceptor({
+  anonymous: true,
+  write: (entry) => prisma.auditLog.create({ data: entry }), // entry: AuditEntry<true>
+})
+```
+
+`auditErrors: true` also records mutations whose handler threw, so the trail keeps failed
+attempts. There is no response body, so `entityId` comes from the `:id` param only
+(`resolveEntity` gets `undefined`), and `statusCode` is the error's: an `HttpException`'s
+`getStatus()`, anything else 500. The client still gets the error unchanged. It combines with
+`anonymous`: a failed anonymous attempt (a wrong reset token) is recorded without a `userId`.
+
+<Callout type='warn'>
+  Interceptors run inside exception filters: the interceptor sees the error the handler threw,
+  before any filter turns it into a response. An error a filter maps, such as a Prisma `P2025`
+  that `PrismaExceptionFilter` answers with 404, is recorded as 500. Throw an `HttpException`
+  (or map the error in the service) when the recorded status must match the response.
+</Callout>
 
 ### Audit helpers
 
