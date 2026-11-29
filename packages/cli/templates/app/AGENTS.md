@@ -543,8 +543,9 @@ The locale is resolved once per request in `src/i18n/request.ts`
 (`NEXT_LOCALE` cookie → `Accept-Language` → `pt-BR`) and merged with the
 library's own `telamonjs.*` messages (`@telamonjs/ui/i18n`'s
 `telamonjsMessages`). `LocaleSwitcher` (rendered by `AdminShell` by default)
-writes the cookie and calls `router.refresh()`. Zod's error map speaks the
-active locale via `setupZodLocale(locale)`, wired in `app-providers.tsx`.
+writes the cookie and calls `router.refresh()`. `app-providers.tsx` mounts the
+library's `AppProviders`, which also makes Zod's error map speak the active
+locale and shows the instant tooltip of icon-only buttons (`tooltip`).
 
 ---
 

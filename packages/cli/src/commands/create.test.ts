@@ -138,6 +138,11 @@ describe('createApp — generated app structure', () => {
     // src/, not the root: with src/app, Next.js ignores a root middleware.ts.
     expect(existsSync(join(projectPath, 'middleware.ts'))).toBe(false)
     expect(read('src/middleware.ts')).toContain('if (!req.auth?.user)')
+    // The library's AppProviders: it mounts the instant tooltip that icon-only
+    // buttons (row actions with a `tooltip`) rely on, plus i18n, session, theme
+    expect(read('src/components/providers/app-providers.tsx')).toContain(
+      "import { AppProviders as TelamonjsProviders, setIconResolver } from '@telamonjs/ui'"
+    )
     // The session cookie rides same-site form posts: /api writes from another
     // origin are refused before any Route Handler runs
     expect(read('src/middleware.ts')).toContain("matcher: ['/admin/:path*', '/api/:path*']")
@@ -406,6 +411,8 @@ describe('template usuarios/papeis modules — compile guard', () => {
         'src/lib/api',
         'src/lib/icons.ts',
         'src/lib/permissions.ts',
+        'src/components/providers/app-providers.tsx',
+        'src/i18n/config.ts',
       ]) {
         cpSync(join(template, rel), join(cwd, rel), { recursive: true })
       }

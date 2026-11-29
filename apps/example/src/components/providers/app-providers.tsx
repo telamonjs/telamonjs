@@ -1,11 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { SessionProvider } from 'next-auth/react'
+import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl'
-import { setIconResolver } from '@telamonjs/ui'
-import { TelamonjsI18nProvider, setupZodLocale } from '@telamonjs/ui/i18n'
+import type { AbstractIntlMessages } from 'next-intl'
+import { AppProviders as TelamonjsProviders, setIconResolver } from '@telamonjs/ui'
 import { iconRegistry } from '@/lib/icons'
 import { currency, locales, type AppLocale } from '@/i18n/config'
 
@@ -25,18 +23,17 @@ export function AppProviders({ children, locale, messages, timeZone }: AppProvid
   // shared across requests/users on the server.
   const [queryClient] = useState(() => new QueryClient())
 
-  // zod error map speaks the active locale (validation messages in forms).
-  useEffect(() => {
-    setupZodLocale(locale)
-  }, [locale])
-
+  // The library's providers: next-intl and its i18n context (zod messages in
+  // the active locale included), the session, the theme, and the instant
+  // tooltip of icon-only buttons. Same client in both: the outer provider
+  // matters when the library is linked (`telamonjs link`).
   return (
-    <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
-      <TelamonjsI18nProvider currency={currency} locales={locales}>
-        <SessionProvider>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        </SessionProvider>
-      </TelamonjsI18nProvider>
-    </NextIntlClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <TelamonjsProviders
+        config={{ queryClient, i18n: { locale, messages, timeZone, currency, locales } }}
+      >
+        {children}
+      </TelamonjsProviders>
+    </QueryClientProvider>
   )
 }
