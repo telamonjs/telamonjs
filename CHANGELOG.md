@@ -1,5 +1,19 @@
 # Changelog
 
+## permissions 1.6.0, queue 1.9.0, cli 1.8.0 (2026-11-29)
+
+- `@telamonjs/permissions`:
+  - `roleCode: (role) => string` reads roles of the app's own shape (for example `{ id, codigo, nome }`) for
+    `bypassRoles` and `rolePermissions`, in the checker and in the Nest guard.
+  - The guard takes `messages: { unauthenticated, forbidden }` and `unauthenticatedStatus: 403`.
+    `createException(status, message, { user, required, request })` gets the context as a third argument.
+- `@telamonjs/queue`: `messages.forbidden` (params `{ access }`) is the text of the 403 when `authorize` returns
+  false.
+- `@telamonjs/cli`:
+  - `telamonjs migrate` points `'use client'` files at `@telamonjs/data`, not `@telamonjs/ui/server`.
+  - `telamonjs link` warns when a local checkout is behind the pinned range, and `--quiet` makes a relink
+    silent (the monorepo template's post-commit hook uses it).
+
 ## cli 1.7.1 (2026-11-29)
 
 - Generated apps mount the library's `AppProviders` instead of a hand-written provider tree.
