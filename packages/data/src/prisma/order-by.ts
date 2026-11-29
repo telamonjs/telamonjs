@@ -135,6 +135,14 @@ export interface ResolveOrderByOptions {
  *     defaultOrder: 'desc',
  *   }),
  * })
+ *
+ * // Assigned to a variable first, there is nothing to infer from: pass the type
+ * const orderBy = resolveOrderBy<Prisma.UserOrderByWithRelationInput>(query, {
+ *   sortableFields: ['name', 'createdAt'],
+ *   defaultSortBy: 'name',
+ *   defaultOrder: 'asc',
+ * })
+ * prisma.user.findMany({ orderBy })
  * ```
  */
 export function resolveOrderBy<TOrderBy = PrismaOrderBy>(
