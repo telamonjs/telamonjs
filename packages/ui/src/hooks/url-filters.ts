@@ -46,6 +46,8 @@ interface UrlFilterOptionsCommon extends UrlFilterBase {
   noDefaultValue?: string
   /** "No filter" text of the selector. Default: "All". */
   allLabel?: I18nText
+  /** Open this selector on hover. Default: the hook's `openOnHover` (click when unset). */
+  openOnHover?: boolean
   icon?: ComponentType<{ className?: string }>
   searchPlaceholder?: I18nText
   emptyLabel?: I18nText

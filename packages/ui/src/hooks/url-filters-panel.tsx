@@ -18,9 +18,11 @@ export function OptionsFilter({
   value,
   parent,
   selectedItem,
+  openOnHover,
   onChange,
 }: {
   def: UrlFilterOptionsDef
+  openOnHover: boolean
   label: string
   value: string | null
   parent: string | null
@@ -43,8 +45,8 @@ export function OptionsFilter({
     // With a default and nothing to write instead, clearing would just bring it back
     clearable: !def.defaultValue || def.noDefaultValue !== undefined,
     disabled: missingParent,
-    // Inside the Filters popover, hover-open pops a selector up as the cursor crosses it
-    openOnHover: false,
+    // Default off: inside the Filters popover, hover-open pops a selector up as the cursor crosses it
+    openOnHover,
     renderItem: def.renderItem,
     renderValue: valueWithTitle,
     'aria-label': label,
