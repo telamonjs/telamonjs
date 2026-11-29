@@ -200,6 +200,43 @@ describe('staticApiKey', () => {
   })
 })
 
+describe('createApiKeyGuard — messages', () => {
+  it('replaces the 401 text, also what createException receives', async () => {
+    const Guard = createApiKeyGuard({
+      verify: staticApiKey(KEY),
+      messages: { invalidKey: 'Chave de API inválida ou ausente' },
+    })
+    await expect(run(new Guard(), { headers: {} })).rejects.toThrowError(
+      new UnauthorizedException('Chave de API inválida ou ausente')
+    )
+    const createException = vi.fn((_status: 401 | 403, message: string) => new Error(message))
+    const Linked = createApiKeyGuard({
+      verify: staticApiKey(KEY),
+      messages: { invalidKey: 'Chave inválida' },
+      createException,
+    })
+    await expect(run(new Linked(), { headers: { 'x-api-key': 'nope' } })).rejects.toThrow('Chave inválida')
+    expect(createException).toHaveBeenCalledWith(401, 'Chave inválida')
+  })
+
+  it('without messages keeps the English default', async () => {
+    const Guard = createApiKeyGuard({ verify: staticApiKey(KEY), messages: {} })
+    await expect(run(new Guard(), { headers: {} })).rejects.toThrowError(
+      new UnauthorizedException('Invalid or missing API key')
+    )
+  })
+
+  it('an unset env key is a 401, not a 500 (fail closed), with the replaced text', async () => {
+    const Guard = createApiKeyGuard({
+      verify: staticApiKey(() => undefined),
+      messages: { invalidKey: 'Chave de API inválida ou ausente' },
+    })
+    await expect(run(new Guard(), { headers: { 'x-api-key': KEY } })).rejects.toThrowError(
+      new UnauthorizedException('Chave de API inválida ou ausente')
+    )
+  })
+})
+
 describe('nest barrel', () => {
   it('exports the guard factory, the static verifier and the decorator', () => {
     expect(createFromBarrel).toBe(createApiKeyGuard)

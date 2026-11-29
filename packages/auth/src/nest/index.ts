@@ -12,6 +12,7 @@ export { Public, IS_PUBLIC_KEY } from './public.decorator'
 export {
   createApiKeyGuard,
   staticApiKey,
+  type ApiKeyGuardMessage,
   type ApiKeyGuardOptions,
   type ApiKeyOptions,
   type ApiKeyVerifier,

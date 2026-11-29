@@ -251,10 +251,12 @@ export const InternalKeyGuard = createApiKeyGuard({
 
 `verify(key, request)` returns a principal, or `null` (any falsy value) to
 reject (sync or async, so a database lookup fits too). The principal goes to `request.servicePrincipal`;
-`request.user` is left alone. Anything else is a generic 401 (`createException`
-applies); the guard logs nothing, and a thrown verifier error propagates.
-`staticApiKey` compares sha256 digests with `timingSafeEqual` and rejects
-everything while the expected key is unset.
+`request.user` is left alone. Anything else is a generic 401 'Invalid or
+missing API key' (`createException` applies; `messages: { invalidKey: '…' }`
+replaces the text); the guard logs nothing, and a thrown verifier error
+propagates. `staticApiKey` compares sha256 digests with `timingSafeEqual` and
+rejects everything while the expected key is unset: a missing env var is that
+same 401, on purpose (fail closed), not a 500.
 
 A route that takes a session **or** a key: give the session guard `apiKey` and
 mark the route.

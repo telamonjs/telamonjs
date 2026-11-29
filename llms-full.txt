@@ -22117,6 +22117,8 @@ emit(@Req() req: { servicePrincipal: ServicePrincipal }) {}
   a service for one.
 - Anything else is a 401 'Invalid or missing API key', built by
   `createException` when you pass it (same option as `createJwtAuthGuard`).
+  `messages: { invalidKey: 'Chave de API inválida ou ausente' }` replaces the
+  text, as the session guard's `messages` does.
   The guard logs nothing, so no key reaches the logs.
 - A thrown verifier error propagates as-is: a database outage is not an
   invalid key. To send a specific 401/403 body (e.g. a suspended client),
@@ -22128,7 +22130,8 @@ emit(@Req() req: { servicePrincipal: ServicePrincipal }) {}
 hashes both sides with sha256 and compares them with `timingSafeEqual`, so
 neither the content nor the length leaks through timing, and it resolves to
 `{ name }` (`ServicePrincipal`). An unset or empty expected key rejects every
-request, never "open when unconfigured". Pass a function: the guard is built
+request, never "open when unconfigured": a missing env var is the same 401 as
+a wrong key, on purpose, not a 500. Pass a function: the guard is built
 at import, before your env loads, and the function is called per request.
 
 ### A route that takes a session or a key

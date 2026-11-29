@@ -38,7 +38,18 @@ export interface ApiKeyGuardOptions<TPrincipal = ServicePrincipal>
   extends ApiKeyOptions<TPrincipal> {
   /** Builds the 401, as in `createJwtAuthGuard` (host's class while linked). */
   createException?: (status: 401 | 403, message: string) => Error
+  /**
+   * Replaces the English text of the guard's 401 (also what
+   * `createException` receives), as in `createJwtAuthGuard`:
+   *
+   * - `invalidKey`: 'Invalid or missing API key' (no key, a rejected key, or
+   *   an unset expected key: `staticApiKey` fails closed with this 401)
+   */
+  messages?: Partial<Record<ApiKeyGuardMessage, string>>
 }
+
+/** The 401s `createApiKeyGuard` emits; keys of its `messages` option. */
+export type ApiKeyGuardMessage = 'invalidKey'
 
 const INVALID_KEY = 'Invalid or missing API key'
 
@@ -95,9 +106,10 @@ export function createApiKeyGuard<TPrincipal = ServicePrincipal>(
       const request = context.switchToHttp().getRequest<RequestLike>()
       const principal = await verifyApiKey(request, options)
       if (principal == null) {
+        const message = options.messages?.invalidKey ?? INVALID_KEY
         throw (
-          options.createException?.(401, INVALID_KEY) ??
-          new UnauthorizedException(INVALID_KEY)
+          options.createException?.(401, message) ??
+          new UnauthorizedException(message)
         )
       }
       request.servicePrincipal = principal

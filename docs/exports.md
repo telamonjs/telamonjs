@@ -1040,6 +1040,7 @@ Runtime:
 
 Types:
 
+- `ApiKeyGuardMessage` (type)
 - `ApiKeyGuardOptions` (type)
 - `ApiKeyOptions` (type)
 - `ApiKeyVerifier` (type)
