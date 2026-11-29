@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core'
 import { createPermissionChecker, type PermissionCheckerConfig } from '../checker'
 import type { PermissionClause, PermissionSubject } from '../types'
 import {
+  ALLOW_SERVICE_TOKEN_KEY,
   AUTHENTICATED_KEY,
   IS_PUBLIC_KEY,
   PERMISSIONS_KEY
@@ -17,7 +18,11 @@ import {
 
 /** What `onDenied` receives. */
 export interface PermissionDeniedContext {
-  /** `request.user`; undefined only on a `failClosed` denial without a user. */
+  /**
+   * `request.user` — or the API-key caller's `request.servicePrincipal` when
+   * it was checked in its place; undefined only on a `failClosed` denial
+   * without a user.
+   */
   user: PermissionSubject | undefined
   /** The route's `@Permissions` clauses; `[]` on a `failClosed` denial. */
   required: PermissionClause[]
@@ -66,6 +71,12 @@ export interface PermissionsGuardOptions
  * attaches `request.user` with the `permissions` array materialized in the JWT).
  * `request.user.role`/`roles[]` may be plain strings or `{ code }` objects.
  *
+ * An API-key caller (`request.servicePrincipal` from `@telamonjs/auth`, no
+ * `request.user`) passes only on a route or controller marked
+ * `@AllowServiceToken()`: a principal with a `permissions` array is checked
+ * like a user, one without it (`staticApiKey`'s `{ name }`) is let through by
+ * that marker. Elsewhere it still gets the 401.
+ *
  * ```ts
  * export const PermissionsGuard = createPermissionsGuard()
  * ```
@@ -106,8 +117,16 @@ export function createPermissionsGuard(
 
       const request = context
         .switchToHttp()
-        .getRequest<{ user?: PermissionSubject }>()
+        .getRequest<{ user?: PermissionSubject; servicePrincipal?: unknown }>()
       const user = request.user
+      // An API-key caller (`@telamonjs/auth`): no user, a principal, and a
+      // route that opted in with `@AllowServiceToken()`
+      const service =
+        !user &&
+        request.servicePrincipal != null &&
+        this.reflector.getAllAndOverride<boolean>(ALLOW_SERVICE_TOKEN_KEY, targets)
+          ? (request.servicePrincipal as PermissionSubject)
+          : undefined
 
       // Empty metadata (hand-made SetMetadata; the decorator rejects it) is a
       // misconfiguration, never "no decorator": deny, whoever the user is
@@ -122,7 +141,7 @@ export function createPermissionsGuard(
       // @Authenticated() = any user, failClosed or not
       if (!clauses) {
         if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_KEY, targets)) {
-          if (!user) throw exception(401, 'User not authenticated')
+          if (!user && !service) throw exception(401, 'User not authenticated')
           return true
         }
         if (!options?.failClosed) return true
@@ -132,19 +151,24 @@ export function createPermissionsGuard(
         throw deny({ user, required: [], request })
       }
 
-      if (!user) throw exception(401, 'User not authenticated')
+      // The route's @AllowServiceToken() is the grant for a principal without
+      // a `permissions` array (`staticApiKey`'s `{ name }`); one that carries
+      // it is checked like a user, below
+      if (service && !Array.isArray(service.permissions)) return true
+      const subject = user ?? service
+      if (!subject) throw exception(401, 'User not authenticated')
 
-      if (checker.hasBypassRole(user)) return true
+      if (checker.hasBypassRole(subject)) return true
 
       // Clauses are OR; clause-array = AND — always via the canonical checker
       // (an inline copy here has already drifted from it once)
       const allowed = clauses.some((clause) =>
         Array.isArray(clause)
-          ? checker.canAll(user, clause)
-          : checker.can(user, clause)
+          ? checker.canAll(subject, clause)
+          : checker.can(subject, clause)
       )
 
-      if (!allowed) throw deny({ user, required: clauses, request })
+      if (!allowed) throw deny({ user: subject, required: clauses, request })
 
       return true
     }

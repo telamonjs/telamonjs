@@ -140,6 +140,26 @@ me() {}
 or without `failClosed`. It grants no permission: a `@Permissions` on the same
 route still applies. `request.user.role`/`roles[]` may be plain strings.
 
+An API-key caller from `@telamonjs/auth` (`createApiKeyGuard`, or
+`createJwtAuthGuard({ apiKey })`) has `request.servicePrincipal` and no
+`request.user`. The guard lets it through only on a route or controller marked
+`@AllowServiceToken()` (auth's decorator; same metadata key, no dependency
+between the packages), for `@Permissions` and `@Authenticated()` alike:
+
+- a principal with a `permissions` array (return it from `verify`) is checked
+  like a user;
+- one without it (`staticApiKey`'s `{ name }`) passes on the marker alone.
+
+Elsewhere it still gets the 401, so a key reaches only the routes that say so.
+
+```ts
+@AllowServiceToken()
+@UseGuards(IntegrationKeyGuard, PermissionsGuard)
+@Permissions('orders.read')
+@Get('orders')
+list() {}
+```
+
 Two more options:
 
 - `onDenied({ user, required, request })` is called right before every 403

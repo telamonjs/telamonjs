@@ -433,6 +433,36 @@ me() {}
 
 It grants no permission: a `@Permissions` on the same route still applies.
 
+### API-key callers — `@AllowServiceToken()`
+
+The API-key guards of [@telamonjs/auth](/docs/packages/auth) (`createApiKeyGuard`,
+or `createJwtAuthGuard({ apiKey })`) put the caller on
+`request.servicePrincipal` and leave `request.user` unset. The permissions guard
+lets that caller through only on a route or controller marked
+`@AllowServiceToken()` — auth's decorator, read through the same metadata key
+(`'allowServiceToken'`), with no dependency between the packages — for
+`@Permissions` and `@Authenticated()` alike:
+
+- a principal with a `permissions` array (return it from `verify`) is checked
+  like a user, bypass roles included;
+- a principal without one (`staticApiKey`'s `{ name }`) passes on the marker
+  alone: the route already declared that it takes a key.
+
+Without the marker, the caller still gets the 401. When both a user and a
+principal are present, the user is checked. `onDenied` receives the principal as
+`user` when it was the one denied.
+
+```ts
+import { AllowServiceToken } from '@telamonjs/auth/nest'
+import { Permissions } from '@telamonjs/permissions/nest'
+
+@AllowServiceToken()
+@UseGuards(IntegrationKeyGuard, PermissionsGuard)
+@Permissions('orders.read')
+@Get('orders')
+list() {}
+```
+
 ### `onDenied` — observe denials
 
 `onDenied` is called right before every 403 with
@@ -474,7 +504,8 @@ user log out/in, or implement token refresh. Verify by logging
 ### Guard throws "User not authenticated" (401)
 
 `PermissionsGuard` ran without `JwtAuthGuard` before it — nothing attached
-`request.user`. Check guard order.
+`request.user`. Check guard order. For an API-key caller, the route needs
+`@AllowServiceToken()` (see above).
 
 ### Every check passes for some users
 

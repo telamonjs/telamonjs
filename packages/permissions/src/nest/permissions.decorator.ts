@@ -62,6 +62,13 @@ export const IS_PUBLIC_KEY = 'isPublic'
 /** Marks a route/controller public — lets it through a `failClosed` guard. */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true)
 
+/**
+ * Same key as `@telamonjs/auth/nest`'s `ALLOW_SERVICE_TOKEN_KEY`: the guard
+ * reads auth's `@AllowServiceToken()` to admit an API-key caller
+ * (`request.servicePrincipal`) without a dependency between the packages.
+ */
+export const ALLOW_SERVICE_TOKEN_KEY = 'allowServiceToken'
+
 export const AUTHENTICATED_KEY = 'isAuthenticated'
 
 /**

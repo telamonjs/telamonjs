@@ -12,6 +12,7 @@ import {
 } from './permissions.guard'
 import { Reflector as RealReflector } from '@nestjs/core'
 import {
+  ALLOW_SERVICE_TOKEN_KEY,
   AUTHENTICATED_KEY,
   Authenticated,
   IS_PUBLIC_KEY,
@@ -400,6 +401,62 @@ describe('createPermissionsGuard', () => {
       const g = guardWith(['usuarios.write'], { failClosed: true }, undefined, authenticated)
       expect(() => g.canActivate(ctx(semPermissao))).toThrow(ForbiddenException)
       expect(g.canActivate(ctx(superadmin))).toBe(true)
+    })
+  })
+
+  // A caller authenticated by an API key (`@telamonjs/auth`'s createApiKeyGuard
+  // or createJwtAuthGuard({ apiKey })) carries request.servicePrincipal, no user
+  describe('service principals (@AllowServiceToken)', () => {
+    const service = (principal: unknown): ExecutionContext =>
+      ctx(undefined, { servicePrincipal: principal })
+    const marked = { [ALLOW_SERVICE_TOKEN_KEY]: true }
+
+    it('uses the same metadata key as @telamonjs/auth AllowServiceToken()', () => {
+      expect(ALLOW_SERVICE_TOKEN_KEY).toBe('allowServiceToken')
+    })
+
+    it('lets a principal without permissions through a route marked @AllowServiceToken', () => {
+      const g = guardWith(['processos.read'], undefined, undefined, marked)
+      expect(g.canActivate(service({ name: 'jobs' }))).toBe(true)
+    })
+
+    it('checks a principal that carries a permissions array like a user', () => {
+      const g = guardWith(['processos.read'], undefined, undefined, marked)
+      expect(
+        g.canActivate(service({ name: 'erp', permissions: ['processos.read'] }))
+      ).toBe(true)
+      expect(() =>
+        g.canActivate(service({ name: 'erp', permissions: ['outros.read'] }))
+      ).toThrow(ForbiddenException)
+    })
+
+    it('still answers 401 to a principal on a route without @AllowServiceToken', () => {
+      const g = guardWith(['processos.read'])
+      expect(() => g.canActivate(service({ name: 'jobs' }))).toThrow(
+        UnauthorizedException
+      )
+    })
+
+    it('still answers 401 on a marked route when there is no principal', () => {
+      const g = guardWith(['processos.read'], undefined, undefined, marked)
+      expect(() => g.canActivate(ctx())).toThrow(UnauthorizedException)
+    })
+
+    it('lets a principal through @Authenticated() on a marked route', () => {
+      const g = guardWith(undefined, undefined, undefined, {
+        ...marked,
+        [AUTHENTICATED_KEY]: true
+      })
+      expect(g.canActivate(service({ name: 'jobs' }))).toBe(true)
+    })
+
+    it('checks the user, not the principal, when both are present', () => {
+      const g = guardWith(['processos.read'], undefined, undefined, marked)
+      expect(() =>
+        g.canActivate(
+          ctx(semPermissao, { user: semPermissao, servicePrincipal: { name: 'jobs' } })
+        )
+      ).toThrow(ForbiddenException)
     })
   })
 
