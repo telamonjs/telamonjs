@@ -2,25 +2,40 @@
   "name": "@telamonjs/data",
   "version": "1.4.1",
   "description": "The server half of a TelamonJS list: the ListPage wire contract, sort and paging sanitizers, a Prisma adapter (orderBy, scope-safe where, paginated services) and NestJS plumbing (Prisma exception filter, health module, audit interceptor) and audit helpers. Zero dependencies",
-  "main": "dist/index.js",
+  "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./prisma": {
-      "types": "./dist/prisma/index.d.ts",
-      "import": "./dist/prisma/index.js",
-      "require": "./dist/prisma/index.js"
+      "import": {
+        "types": "./dist/prisma/index.d.ts",
+        "default": "./dist/prisma/index.js"
+      },
+      "require": {
+        "types": "./dist/prisma/index.d.cts",
+        "default": "./dist/prisma/index.cjs"
+      }
     },
     "./nest": {
-      "types": "./dist/nest/index.d.ts",
-      "import": "./dist/nest/index.js",
-      "require": "./dist/nest/index.js"
+      "import": {
+        "types": "./dist/nest/index.d.ts",
+        "default": "./dist/nest/index.js"
+      },
+      "require": {
+        "types": "./dist/nest/index.d.cts",
+        "default": "./dist/nest/index.cjs"
+      }
     }
   },
   "typesVersions": {
@@ -34,8 +49,8 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -84,6 +99,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "supertest": "^7.3.2",
+    "tsup": "^8.5.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

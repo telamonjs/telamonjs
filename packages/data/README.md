@@ -9,6 +9,10 @@ This package reads them on the endpoint and turns them into a query, with no dep
 without React, Next or Prisma. A NestJS API also gets the Prisma exception filter, health
 endpoint and audit interceptor every API repeats.
 
+Zero runtime dependencies · dual ESM/CJS (each entry ships `.js` and `.cjs`, with `.d.ts` and
+`.d.cts`, so a CommonJS Nest build or ts-jest loads it without transforming `node_modules`) ·
+`sideEffects: false`.
+
 ```bash
 pnpm add @telamonjs/data
 ```
