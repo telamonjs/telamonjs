@@ -180,7 +180,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function overwriteExisting(target: Record<string, unknown>, source: Record<string, unknown>): boolean {
   let changed = false
   for (const [k, v] of Object.entries(source)) {
-    if (!(k in target)) continue
+    // Own keys only, never the prototype chain: a message JSON could carry `__proto__`
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype' || !Object.prototype.hasOwnProperty.call(target, k)) continue
     if (isRecord(v) && isRecord(target[k])) changed = overwriteExisting(target[k] as Record<string, unknown>, v) || changed
     else if (!isRecord(v) && target[k] !== v) {
       target[k] = v

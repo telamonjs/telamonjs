@@ -73,7 +73,8 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
 
 /** The built-in shared lines of a module: the catalog (`permissions`) and `AppModule`. */
 function builtinSharedLines(mod: NormalizedModule, layout: Layout, root: string): SharedLine[] {
-  const category = mod.label.other.replace(/'/g, "\\'")
+  // Goes inside a single-quoted TS string: escape the backslash first, then the quote
+  const category = mod.label.other.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
   const words = mod.name.replace(/-/g, ' ')
   const permissions = [
     { code: mod.permissions.read, description: `View ${words}` },
