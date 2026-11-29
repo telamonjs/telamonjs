@@ -270,6 +270,29 @@ describe('QueueHttpModule.forRoot', () => {
       ).toThrow(/writePermission/)
     })
 
+    it('throws at boot when authorize is combined with a permission option', () => {
+      const base = { depsFactory: vi.fn(), getActor: vi.fn(), authorize: () => true }
+      expect(() => QueueHttpModule.forRoot({ ...base, readPermission: 'queue.read' })).toThrow(
+        /authorize.*readPermission/
+      )
+      expect(() => QueueHttpModule.forRoot({ ...base, writePermission: 'queue.write' })).toThrow(
+        /authorize/
+      )
+    })
+
+    it('keeps route names and declares no permission metadata with authorize', () => {
+      const dynamicModule = QueueHttpModule.forRoot({
+        depsFactory: vi.fn(),
+        getActor: vi.fn(),
+        authorize: () => true,
+      })
+      const [controller] = dynamicModule.controllers as AnyController[]
+      for (const name of routeNames) {
+        expect((handlerOf(controller, name) as { name: string }).name).toBe(name)
+        expect(Reflect.getMetadata(PERMISSIONS_KEY, handlerOf(controller, name))).toBeUndefined()
+      }
+    })
+
     it('does not leak permissions between forRoot() calls or onto the base class', () => {
       const first = QueueHttpModule.forRoot({
         depsFactory: vi.fn(),

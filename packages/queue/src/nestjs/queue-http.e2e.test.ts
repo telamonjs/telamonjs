@@ -263,6 +263,77 @@ describe('QueueHttpModule e2e (readPermission / writePermission)', () => {
 })
 
 /**
+ * `authorize`: a callback instead of permission metadata, for an app without
+ * `@telamonjs/permissions`. Gets the access kind, `request.user` (set by the
+ * app's own guard, which runs first) and the request.
+ */
+describe('QueueHttpModule e2e (authorize)', () => {
+  let app: INestApplication
+  const authorize = vi.fn(
+    (access: 'read' | 'write', user: unknown) =>
+      (user as { permissions: string[] }).permissions.includes(`queue.${access}`)
+  )
+
+  beforeAll(async () => {
+    const queue = makeQueue({ add: vi.fn().mockResolvedValue(makeBullJob({ id: 'd-1' })) })
+    const queues = makeQueueSource(
+      { 'send-email': queue },
+      { 'send-email': { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0, paused: 0 } }
+    )
+    const contracts = makeContracts([
+      { name: 'send-email', module: 'notifications', description: 'Send email', dispatchable: true },
+    ])
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        QueueHttpModule.forRoot({
+          depsFactory: () => makeDeps({ queues, contracts }),
+          getActor: () => 'qa',
+          guards: [HeaderUserGuard],
+          authorize: async (access, user, req) => {
+            expect(req.headers).toBeDefined()
+            return authorize(access, user)
+          },
+          redisMetrics: true,
+        }),
+      ],
+    }).compile()
+
+    app = moduleRef.createNestApplication()
+    await app.listen(0, '127.0.0.1')
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  beforeEach(() => {
+    authorize.mockClear()
+  })
+
+  const dispatch = (permissions: string) =>
+    request(app.getHttpServer())
+      .post('/queue/dispatch')
+      .set('x-permissions', permissions)
+      .send({ queueName: 'send-email', data: {} })
+
+  it('asks for read on GET routes and write on the others', async () => {
+    await request(app.getHttpServer())
+      .get('/queue/stats')
+      .set('x-permissions', 'queue.read')
+      .expect(200)
+    expect(authorize).toHaveBeenLastCalledWith('read', { id: 'u1', permissions: ['queue.read'] })
+    await dispatch('queue.read').expect(403)
+    expect(authorize).toHaveBeenLastCalledWith('write', { id: 'u1', permissions: ['queue.read'] })
+    expect((await dispatch('queue.write')).status).toBe(201)
+  })
+
+  it('covers the Redis metrics route as a read route', async () => {
+    await request(app.getHttpServer()).get('/admin/metrics/redis').expect(403)
+    expect(authorize).toHaveBeenLastCalledWith('read', { id: 'u1', permissions: [] })
+  })
+})
+
+/**
  * `decorators`: an app's own class- and method-level decorators, the way a
  * consumer with its own guard stack writes them (`@Roles('ADMIN')` read by a
  * global roles guard, a tenant-skip marker, a deny guard).

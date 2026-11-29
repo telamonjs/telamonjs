@@ -24,3 +24,19 @@ export interface ActorRequest {
 export type GetActorFn = {
   bivarianceHack(req: ActorRequest): string
 }['bivarianceHack']
+
+/**
+ * `QueueHttpModuleOptions.authorize`: decides whether the request may use a
+ * route — `access` is `'read'` for `GET` routes (SSE included) and `'write'`
+ * for `POST`/`PATCH` ones; `user` is `request.user`, as the app's auth
+ * guard left it. `false` answers 403.
+ *
+ * Method signature for the same bivariance as `GetActorFn`.
+ */
+export type QueueAuthorizeFn = {
+  bivarianceHack(
+    access: 'read' | 'write',
+    user: unknown,
+    request: ActorRequest
+  ): boolean | Promise<boolean>
+}['bivarianceHack']

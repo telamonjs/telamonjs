@@ -4,6 +4,7 @@ import { METHOD_METADATA } from '@nestjs/common/constants.js'
 import type {
   CanActivate,
   DynamicModule,
+  ExecutionContext,
   InjectionToken,
   OptionalFactoryDependency,
   Type,
@@ -17,7 +18,7 @@ import {
   QUEUE_HTTP_GET_ACTOR,
 } from './constants.js'
 import { handleGetRedisMetrics, type QueueHttpDeps, type QueueHttpMessages } from '../http/index.js'
-import type { GetActorFn } from './types.js'
+import type { ActorRequest, GetActorFn, QueueAuthorizeFn } from './types.js'
 
 /**
  * Permissions a route requires, as `@telamonjs/permissions`' `@Permissions()`
@@ -57,6 +58,20 @@ export interface QueueHttpModuleOptions {
    * guards can write.
    */
   writePermission?: QueueRoutePermission
+  /**
+   * For an app without `@telamonjs/permissions`: a callback run by a guard
+   * this module adds to every route, after `guards` — `'read'` on `GET`
+   * routes (SSE and Redis metrics included), `'write'` on `POST`/`PATCH`,
+   * with `request.user` and the request. `false` answers 403. Mutually
+   * exclusive with `readPermission`/`writePermission` (`forRoot()` throws
+   * when both are given).
+   *
+   * @example
+   * ```ts
+   * authorize: (access, user) => (user as AppUser | undefined)?.role === 'ADMIN' || access === 'read'
+   * ```
+   */
+  authorize?: QueueAuthorizeFn
   /**
    * Your own decorators, for an app with its own guard stack: `controller`
    * goes on every controller this module mounts (a host guard, a tenant-skip
@@ -141,6 +156,17 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
   }
 }
 
+/** The guard behind `authorize`: the route's HTTP method picks the access kind. */
+function authorizeGuard(authorize: QueueAuthorizeFn): CanActivate {
+  return {
+    canActivate: async (context: ExecutionContext): Promise<boolean> => {
+      const method: unknown = Reflect.getMetadata(METHOD_METADATA, context.getHandler())
+      const request = context.switchToHttp().getRequest<ActorRequest>()
+      return authorize(method === RequestMethod.GET ? 'read' : 'write', request.user, request)
+    },
+  }
+}
+
 /**
  * Wires the pure `./http` handlers + the SSE route to a NestJS controller.
  * `@nestjs/common`/`@nestjs/core` are optional peers — only a consumer that
@@ -149,7 +175,7 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
 @Module({})
 export class QueueHttpModule {
   static forRoot(options: QueueHttpModuleOptions): DynamicModule {
-    const { depsFactory, inject = [], guards = [], getActor, messages } = options
+    const { depsFactory, inject = [], getActor, messages, authorize } = options
     const { sseMaxAgeMs = DEFAULT_SSE_MAX_AGE_MS } = options
     // setTimeout fires at once outside 1..2^31-1: every stream would end on open
     if (!(sseMaxAgeMs >= 1 && sseMaxAgeMs <= 2 ** 31 - 1)) {
@@ -158,6 +184,14 @@ export class QueueHttpModule {
 
     // An empty list would declare `[]`, which leaves the routes open: fail at boot
     const permissions = { readPermission: options.readPermission, writePermission: options.writePermission }
+    if (authorize) {
+      for (const [option, value] of Object.entries(permissions)) {
+        if (value !== undefined) {
+          throw new Error(`QueueHttpModule.forRoot(): authorize and ${option} are mutually exclusive`)
+        }
+      }
+    }
+    const guards = [...(options.guards ?? []), ...(authorize ? [authorizeGuard(authorize)] : [])]
     for (const [option, value] of Object.entries(permissions)) {
       const empty = (v: unknown): boolean => Array.isArray(v) && v.length === 0
       if (empty(value) || (Array.isArray(value) && value.some(empty))) {
