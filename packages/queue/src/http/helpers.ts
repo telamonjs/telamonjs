@@ -25,6 +25,7 @@ const DEFAULT_MESSAGES: { [K in MessageKey]: (params: QueueHttpMessageParams[K])
   notDispatchable: ({ queueName }) => `Job is not dispatchable: ${queueName}`,
   cleaned: ({ removed, queues, failed }) =>
     `Cleaned ${removed} jobs across ${queues} queues${failed > 0 ? ` (${failed} failed)` : ''}`,
+  forbidden: () => 'Forbidden resource',
 }
 
 /** A user-facing message: the `deps.messages` override for `key`, or its English default. */

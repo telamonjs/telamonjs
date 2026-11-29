@@ -241,7 +241,8 @@ the behaviour is unchanged.
 **No `@telamonjs/permissions`?** Pass `authorize` instead: a guard the module
 adds after `guards` calls it with `'read'` (every `GET` route, SSE and Redis
 metrics included) or `'write'` (every `POST`/`PATCH` route), `request.user` as
-your auth guard left it, and the request. `false` answers 403. It is mutually
+your auth guard left it, and the request. `false` answers 403 with the
+`forbidden` message (see Messages below). It is mutually
 exclusive with `readPermission`/`writePermission`: `forRoot()` throws when both
 are given.
 
@@ -316,6 +317,7 @@ QueueHttpModule.forRoot({
 | `unknownQueue` | `{ queueName }` | 404: the queue does not exist |
 | `notDispatchable` | `{ queueName }` | 400: dispatch of a job that is not `dispatchable` |
 | `cleaned` | `{ removed, queues, failed }` | the `message` of a clean across every queue (`'*'`) |
+| `forbidden` | `{ access }` | 403: `authorize` returned `false` (`access` is `'read'` or `'write'`); default `Forbidden resource` |
 
 A clean across every queue that fails on some of them still answers 200 and
 lists them in `errors` by display label (contract `label`, else `description`,

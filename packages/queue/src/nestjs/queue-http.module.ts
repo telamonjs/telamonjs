@@ -1,4 +1,14 @@
-import { Controller, Get, Inject, Module, RequestMethod, SetMetadata, UseGuards } from '@nestjs/common'
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Inject,
+  Injectable,
+  Module,
+  RequestMethod,
+  SetMetadata,
+  UseGuards,
+} from '@nestjs/common'
 // `.js`: @nestjs/common has no `exports` map, so Node16 resolution needs the file name.
 import { METHOD_METADATA } from '@nestjs/common/constants.js'
 import type {
@@ -18,6 +28,7 @@ import {
   QUEUE_HTTP_GET_ACTOR,
 } from './constants.js'
 import { handleGetRedisMetrics, type QueueHttpDeps, type QueueHttpMessages } from '../http/index.js'
+import { messageFor } from '../http/helpers.js'
 import type { ActorRequest, GetActorFn, QueueAuthorizeFn } from './types.js'
 
 /**
@@ -65,7 +76,8 @@ export interface QueueHttpModuleOptions {
    * For an app without `@telamonjs/permissions`: a callback run by a guard
    * this module adds to every route, after `guards` — `'read'` on `GET`
    * routes (SSE and Redis metrics included), `'write'` on `POST`/`PATCH`,
-   * with `request.user` and the request. `false` answers 403. Mutually
+   * with `request.user` and the request. `false` answers 403, with the
+   * `forbidden` message (`messages`; default `Forbidden resource`). Mutually
    * exclusive with `readPermission`/`writePermission` (`forRoot()` throws
    * when both are given).
    *
@@ -174,15 +186,25 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
   return found
 }
 
-/** The guard behind `authorize`: the route's HTTP method picks the access kind. */
-function authorizeGuard(authorize: QueueAuthorizeFn): CanActivate {
-  return {
-    canActivate: async (context: ExecutionContext): Promise<boolean> => {
+/**
+ * The guard behind `authorize`: the route's HTTP method picks the access kind.
+ * A class, so DI hands it the deps and their merged `messages`.
+ */
+function authorizeGuard(authorize: QueueAuthorizeFn): Type<CanActivate> {
+  @Injectable()
+  class QueueAuthorizeGuard implements CanActivate {
+    @Inject(QUEUE_HTTP_DEPS)
+    private readonly deps!: QueueHttpDeps
+
+    async canActivate(context: ExecutionContext): Promise<boolean> {
       const method: unknown = Reflect.getMetadata(METHOD_METADATA, context.getHandler())
       const request = context.switchToHttp().getRequest<ActorRequest>()
-      return authorize(method === RequestMethod.GET ? 'read' : 'write', request.user, request)
-    },
+      const access = method === RequestMethod.GET ? 'read' : 'write'
+      if (await authorize(access, request.user, request)) return true
+      throw new ForbiddenException(messageFor(this.deps, 'forbidden', { access }))
+    }
   }
+  return QueueAuthorizeGuard
 }
 
 /**

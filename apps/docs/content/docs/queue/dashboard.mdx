@@ -270,8 +270,9 @@ sooner: once 1 MiB of frames is waiting for it, the route closes the stream.
 Pass `authorize` instead of the two permission options: a guard the module adds
 after `guards` calls it with `'read'` (every `GET` route, the SSE stream and
 Redis metrics included) or `'write'` (every `POST`/`PATCH` route),
-`request.user` as your auth guard left it, and the request. `false` answers 403.
-It is mutually exclusive with `readPermission`/`writePermission`: `forRoot()`
+`request.user` as your auth guard left it, and the request. `false` answers 403,
+with the `forbidden` message ([Messages](#messages)). A `readPermission`/`writePermission`
+denial is the permissions guard's own 403 instead. It is mutually exclusive with `readPermission`/`writePermission`: `forRoot()`
 throws when both are given.
 
 ```ts
@@ -351,6 +352,7 @@ QueueHttpModule.forRoot({
 | `unknownQueue` | `{ queueName }` | 404: the queue does not exist |
 | `notDispatchable` | `{ queueName }` | 400: dispatch of a job that is not `dispatchable` |
 | `cleaned` | `{ removed, queues, failed }` | the `message` of a clean across every queue (`'*'`) |
+| `forbidden` | `{ access }` | 403: `authorize` returned `false` (`access` is `'read'` or `'write'`); default `Forbidden resource` |
 
 The adapters throw an `Error` whose `message` is the API's (a superjson-wrapped
 `{ json: { message } }`, a plain `{ message }`, or a class-validator `message`

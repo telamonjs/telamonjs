@@ -90,6 +90,13 @@ export interface QueueHttpMessageParams {
   notDispatchable: { queueName: string }
   /** The `message` of a clean across every queue (`queueName: '*'`). */
   cleaned: { removed: number; queues: number; failed: number }
+  /**
+   * 403: `QueueHttpModule`'s `authorize` returned `false` for a `'read'`
+   * (`GET`) or `'write'` (`POST`/`PATCH`) route. Default: Nest's
+   * `Forbidden resource`. A `readPermission`/`writePermission` denial is the
+   * permissions guard's 403, not this one.
+   */
+  forbidden: { access: 'read' | 'write' }
 }
 
 /** Per-key overrides for the queue HTTP messages; see `QueueHttpMessageParams`. */

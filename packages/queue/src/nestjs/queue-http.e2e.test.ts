@@ -331,6 +331,58 @@ describe('QueueHttpModule e2e (authorize)', () => {
     await request(app.getHttpServer()).get('/admin/metrics/redis').expect(403)
     expect(authorize).toHaveBeenLastCalledWith('read', { id: 'u1', permissions: [] })
   })
+
+  it("answers false with Nest's default 403 text", async () => {
+    const res = await dispatch('queue.read').expect(403)
+    expect(res.body).toMatchObject({ statusCode: 403, message: 'Forbidden resource' })
+  })
+})
+
+/** `messages.forbidden`: the text of the 403 `authorize` answers, by access kind. */
+describe('QueueHttpModule e2e (authorize, messages.forbidden)', () => {
+  const start = async (
+    options: Pick<Parameters<typeof QueueHttpModule.forRoot>[0], 'messages'>,
+    depsMessages?: Record<string, unknown>
+  ): Promise<INestApplication> => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        QueueHttpModule.forRoot({
+          depsFactory: () => ({
+            ...makeDeps({ queues: makeQueueSource({}) }),
+            ...(depsMessages ? { messages: depsMessages } : {}),
+          }),
+          getActor: () => 'qa',
+          authorize: () => false,
+          ...options,
+        }),
+      ],
+    }).compile()
+    const app = moduleRef.createNestApplication()
+    await app.init()
+    return app
+  }
+
+  it('uses the forbidden message with the access kind', async () => {
+    const app = await start({ messages: { forbidden: ({ access }) => `No ${access} access` } })
+    try {
+      const read = await request(app.getHttpServer()).get('/queue/stats').expect(403)
+      expect(read.body).toMatchObject({ statusCode: 403, message: 'No read access' })
+      const write = await request(app.getHttpServer()).post('/queue/dispatch').send({}).expect(403)
+      expect(write.body.message).toBe('No write access')
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('reads it from the messages the depsFactory returns too', async () => {
+    const app = await start({}, { forbidden: 'Sem acesso' })
+    try {
+      const res = await request(app.getHttpServer()).get('/queue/stats').expect(403)
+      expect(res.body.message).toBe('Sem acesso')
+    } finally {
+      await app.close()
+    }
+  })
 })
 
 /**
