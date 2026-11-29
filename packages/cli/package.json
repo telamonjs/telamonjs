@@ -34,7 +34,7 @@
   "license": "MIT",
   "dependencies": {
     "chalk": "^4.1.2",
-    "commander": "^11.1.0",
+    "commander": "^15.1.0",
     "execa": "^5.1.1",
     "fs-extra": "^11.4.1",
     "inquirer": "^8.2.6",
@@ -43,10 +43,10 @@
     "validate-npm-package-name": "^5.0.0"
   },
   "devDependencies": {
-    "@telamonjs/permissions": "workspace:*",
-    "@telamonjs/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-table": "^8.21.3",
+    "@telamonjs/permissions": "workspace:*",
+    "@telamonjs/ui": "workspace:*",
     "@types/fs-extra": "^11.0.4",
     "@types/inquirer": "^8.2.10",
     "@types/node": "catalog:",
@@ -68,7 +68,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   },
   "repository": {
     "type": "git",
