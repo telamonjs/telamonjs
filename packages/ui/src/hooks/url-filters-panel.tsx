@@ -43,6 +43,8 @@ export function OptionsFilter({
     // With a default and nothing to write instead, clearing would just bring it back
     clearable: !def.defaultValue || def.noDefaultValue !== undefined,
     disabled: missingParent,
+    // Inside the Filters popover, hover-open pops a selector up as the cursor crosses it
+    openOnHover: false,
     renderItem: def.renderItem,
     renderValue: valueWithTitle,
     'aria-label': label,
