@@ -5,6 +5,7 @@ export {
   type JwtAuthGuardClass,
   type JwtAuthGuardOptions,
   type RequestLike,
+  type ValidateUserCacheStore,
 } from './jwt-auth.guard'
 export { Public, IS_PUBLIC_KEY } from './public.decorator'
 export {

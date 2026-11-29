@@ -524,6 +524,81 @@ export class JwtAuthGuard extends createJwtAuthGuard({ validateUserCacheTtlMs: 3
   keep it short; with the cache on, the verdict must not depend on the
   request. Without `validateUserCacheTtlMs`, it runs on every request.
 
+### Invalidating cached verdicts (several replicas)
+
+A cached `true` keeps a deactivated user in until the TTL runs out. To end it
+at once, call the guard class's static `invalidateUser(userId)` from the flow
+that makes the change:
+
+```ts title="src/users/users.service.ts"
+async deactivate(id: string) {
+  await this.prisma.user.update({ where: { id }, data: { active: false } })
+  await JwtAuthGuard.invalidateUser(id)
+}
+```
+
+Entries are keyed by a SHA-256 of the session token (a new login never
+inherits an old verdict) and indexed by user id: the token's user and, while
+impersonating, the actor too. `invalidateUser` drops every entry of that
+user, whatever token it came from.
+
+The default store is in memory, so `invalidateUser` only reaches the process
+that calls it. With several replicas, pass `validateUserCache`, a store shared
+by all of them. Its shape is a Redis client's: string values with a
+millisecond TTL, plus a set per user for the index.
+
+```ts title="src/common/guards/jwt-auth.guard.ts"
+import Redis from 'ioredis'
+import { createJwtAuthGuard, type ValidateUserCacheStore } from '@telamonjs/auth/nest'
+
+const redis = new Redis(process.env.REDIS_URL!)
+
+const validateUserCache: ValidateUserCacheStore = {
+  get: (key) => redis.get(`authz:${key}`),
+  set: (key, value, ttlMs, userIds) => {
+    const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+    for (const id of userIds) {
+      tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+    }
+    return tx.exec()
+  },
+  deleteUser: async (userId) => {
+    const keys = await redis.smembers(`authz:user:${userId}`)
+    await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+  },
+}
+
+@Injectable()
+export class JwtAuthGuard extends createJwtAuthGuard({
+  validateUserCacheTtlMs: 300_000,
+  validateUserCache,
+}) {
+  // validateUser as above
+}
+```
+
+- `get(key)` returns the stored string, or `null`/`undefined` on a miss.
+  `set(key, value, ttlMs, userIds)` stores the JSON verdict; `deleteUser(userId)`
+  drops every key indexed under that user. Each may be sync or async.
+- `validateUserCache` needs `validateUserCacheTtlMs`: the guard throws at
+  creation without it. `invalidateUser` rejects when the store has no
+  `deleteUser`, and resolves at once when there is no cache.
+- A store error is logged and counts as a miss, so `validateUser` decides: a
+  Redis outage costs database checks, never logins. A thrown `validateUser`
+  error is still never cached.
+- Each index set lives as long as its newest entry. A member whose entry
+  already expired is harmless: deleting it is a no-op.
+- A request that read the database just before the deactivation can still
+  write its `true` just after `invalidateUser`. The TTL bounds that window, so
+  keep it modest even with a shared store.
+
+<Callout type="info">
+Without `invalidateUser`, the other way to cut a user off is the revocation
+mark from the section above: bump the user's `revokedAt` and have
+`validateUser` compare it with `sessionState`. A cached verdict still holds
+until it expires, so that route pairs with a short TTL.
+</Callout>
+
 ---
 
 ## Service-to-service (API keys)

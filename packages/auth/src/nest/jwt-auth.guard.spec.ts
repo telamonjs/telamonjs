@@ -759,7 +759,7 @@ describe('createJwtAuthGuard — validateUser', () => {
         return spy(user, p, context)
       }
     }
-    return { g: new AppGuard(reflector), spy }
+    return { g: new AppGuard(reflector), spy, Guard: AppGuard }
   }
 
   async function bearer(extra: Partial<MfJwtPayload> = {}) {
@@ -943,6 +943,179 @@ describe('createJwtAuthGuard — validateUser', () => {
       expect(spy).toHaveBeenCalledTimes(1001)
       await g.canActivate(ctx(first()))
       expect(spy).toHaveBeenCalledTimes(1002)
+    })
+  })
+  describe('invalidateUser (default in-memory cache)', () => {
+    it('drops the cached verdicts of that user only', async () => {
+      const active = new Set(['u1', 'u2'])
+      const { g, spy, Guard } = checked((user) => active.has(user.id), {
+        validateUserCacheTtlMs: 30_000,
+      })
+      const u1 = await bearer()
+      const u2 = await bearer({ id: 'u2' })
+      await g.canActivate(ctx(u1()))
+      await g.canActivate(ctx(u2()))
+      expect(spy).toHaveBeenCalledTimes(2)
+
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      active.delete('u1')
+      await Guard.invalidateUser('u1')
+      await expect(g.canActivate(ctx(u1()))).rejects.toThrow(UnauthorizedException)
+      expect(await g.canActivate(ctx(u2()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(3)
+    })
+
+    it('without validateUserCacheTtlMs there is nothing to drop', async () => {
+      const { Guard } = checked(() => true)
+      await expect(Guard.invalidateUser('u1')).resolves.toBeUndefined()
+    })
+  })
+
+  describe('validateUserCache (pluggable store)', () => {
+    /** Redis-like store shared by replicas: string values, PX ttl, a set per user. */
+    function fakeRedis() {
+      const strings = new Map<string, { value: string; expiresAt: number }>()
+      const sets = new Map<string, Set<string>>()
+      const store = {
+        get: vi.fn(async (key: string) => {
+          const hit = strings.get(key)
+          return hit && hit.expiresAt > Date.now() ? hit.value : null
+        }),
+        set: vi.fn(
+          async (key: string, value: string, ttlMs: number, userIds: string[]) => {
+            strings.set(key, { value, expiresAt: Date.now() + ttlMs })
+            for (const id of userIds) {
+              sets.set(id, (sets.get(id) ?? new Set()).add(key))
+            }
+          }
+        ),
+        deleteUser: vi.fn(async (userId: string) => {
+          for (const key of sets.get(userId) ?? []) strings.delete(key)
+          sets.delete(userId)
+        }),
+      }
+      return { store, strings }
+    }
+
+    it('replicas share verdicts; invalidateUser on one makes every replica reject', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const { store } = fakeRedis()
+      const active = new Set(['u1'])
+      const options = { validateUserCacheTtlMs: 300_000, validateUserCache: store }
+      const a = checked((user) => active.has(user.id) || 'user inactive', options)
+      const b = checked((user) => active.has(user.id) || 'user inactive', options)
+      const request = await bearer()
+
+      expect(await a.g.canActivate(ctx(request()))).toBe(true)
+      expect(await b.g.canActivate(ctx(request()))).toBe(true)
+      expect(a.spy).toHaveBeenCalledTimes(1)
+      expect(b.spy).not.toHaveBeenCalled()
+
+      // The admin deactivates u1 through replica A
+      active.delete('u1')
+      await a.Guard.invalidateUser('u1')
+      await expect(b.g.canActivate(ctx(request()))).rejects.toThrow(
+        UnauthorizedException
+      )
+      expect(b.spy).toHaveBeenCalledTimes(1)
+      expect(String(warn.mock.calls.at(-1)?.[0])).toMatch(/user inactive/)
+      // The rejection is cached for the other replica too
+      await expect(a.g.canActivate(ctx(request()))).rejects.toThrow(
+        UnauthorizedException
+      )
+      expect(a.spy).toHaveBeenCalledTimes(1)
+    })
+
+    it('stores a serialized verdict under a hash of the token, never the token itself', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      const { store, strings } = fakeRedis()
+      const options = { validateUserCacheTtlMs: 30_000, validateUserCache: store }
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      await checked(() => 'suspended', options)
+        .g.canActivate(ctx({ headers: { authorization: `Bearer ${token}` } }))
+        .catch(() => undefined)
+      const [key, value, ttl, userIds] = store.set.mock.calls[0] ?? []
+      expect(key).not.toContain(token)
+      expect(key).toMatch(/^[\w-]{43}$/)
+      expect(value).toBe('"suspended"')
+      expect(ttl).toBe(30_000)
+      expect(userIds).toEqual(['u1'])
+      expect([...strings.keys()]).toEqual([key])
+    })
+
+    it('indexes an impersonation entry under the actor too', async () => {
+      const { store } = fakeRedis()
+      const { g, spy, Guard } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+      const request = await bearer({ impersonatedUserId: 'u1', originalUserId: 'admin' })
+      await g.canActivate(ctx(request()))
+      expect(store.set.mock.calls[0]?.[3]).toEqual(['u1', 'admin'])
+      await Guard.invalidateUser('admin')
+      await g.canActivate(ctx(request()))
+      expect(spy).toHaveBeenCalledTimes(2)
+    })
+
+    it('never caches a thrown error', async () => {
+      const { store } = fakeRedis()
+      const { g } = checked(
+        () => {
+          throw new Error('db down')
+        },
+        { validateUserCacheTtlMs: 30_000, validateUserCache: store }
+      )
+      await expect(g.canActivate(ctx((await bearer())()))).rejects.toThrow('db down')
+      expect(store.set).not.toHaveBeenCalled()
+    })
+
+    it('a failing store is a miss, not an outage: validateUser decides and the error is logged', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const store = {
+        get: () => Promise.reject(new Error('ECONNREFUSED')),
+        set: () => {
+          throw new Error('ECONNREFUSED')
+        },
+      }
+      const { g, spy } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      expect(await g.canActivate(ctx((await bearer())()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(
+        /ECONNREFUSED/
+      )
+    })
+
+    it('an unreadable stored value is a miss', async () => {
+      const store = { get: () => 'not json', set: vi.fn() }
+      const { g, spy } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: store,
+      })
+      expect(await g.canActivate(ctx((await bearer())()))).toBe(true)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(store.set).toHaveBeenCalledTimes(1)
+    })
+
+    it('invalidateUser rejects when the store has no deleteUser', async () => {
+      const { Guard } = checked(() => true, {
+        validateUserCacheTtlMs: 30_000,
+        validateUserCache: { get: () => null, set: () => undefined },
+      })
+      await expect(Guard.invalidateUser('u1')).rejects.toThrow(/deleteUser/)
+    })
+
+    it('needs validateUserCacheTtlMs', () => {
+      expect(() =>
+        createJwtAuthGuard({ validateUserCache: { get: () => null, set: () => undefined } })
+      ).toThrow(/validateUserCacheTtlMs/)
     })
   })
 })

@@ -179,6 +179,46 @@ reason going to the Nest `Logger`. A thrown error propagates (a 5xx), like
 `resolveUser`'s, so a database outage doesn't sign users out. The cache is in
 memory, per process, bounded to 1000 tokens, and never keeps a thrown error.
 
+The cache is keyed by a hash of the session token and indexed by user, so
+`JwtAuthGuard.invalidateUser(userId)` (a static of the guard class) drops every
+cached verdict of that user, including the impersonations they started. Call it
+from the flows that deactivate a user or end their sessions. On several
+replicas, pass a shared store so the call reaches all of them: an object with
+`get(key)`, `set(key, value, ttlMs, userIds)` and `deleteUser(userId)`, string
+values with a millisecond TTL, the shape of a Redis client:
+
+```ts
+import Redis from 'ioredis'
+import { createJwtAuthGuard, type ValidateUserCacheStore } from '@telamonjs/auth/nest'
+
+const redis = new Redis(process.env.REDIS_URL!)
+const validateUserCache: ValidateUserCacheStore = {
+  get: (key) => redis.get(`authz:${key}`),
+  set: (key, value, ttlMs, userIds) => {
+    const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+    for (const id of userIds) tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+    return tx.exec()
+  },
+  deleteUser: async (userId) => {
+    const keys = await redis.smembers(`authz:user:${userId}`)
+    await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+  },
+}
+
+export class JwtAuthGuard extends createJwtAuthGuard({
+  validateUserCacheTtlMs: 300_000,
+  validateUserCache,
+}) { /* validateUser as above */ }
+
+// users.service.ts, after setting active = false
+await JwtAuthGuard.invalidateUser(user.id)
+```
+
+A store error is logged and treated as a miss (`validateUser` runs), so a
+Redis outage costs database checks, never logins. Without a shared store the
+TTL is the bound: each replica forgets a verdict at most that long after it
+was cached.
+
 ## Service-to-service (API keys)
 
 Jobs, CI and other APIs call with a key instead of a session. A route that
