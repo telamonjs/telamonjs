@@ -445,6 +445,19 @@ describe('AdminShell', () => {
       expect(screen.getByTestId('menu-item-dashboard')).toBeInTheDocument()
     })
 
+    it('can={() => true} skips client filtering of a menu the server already filtered', async () => {
+      render(
+        <PermissionsProvider can={() => false}>
+          <AdminShell menuConfig={guardedMenu} can={() => true}>
+            <div />
+          </AdminShell>
+        </PermissionsProvider>
+      )
+      expect(screen.getByTestId('menu-item-dashboard')).toBeInTheDocument()
+      await openPalette()
+      expect(capturedCommandItems.map(i => i.id)).toContain('dashboard')
+    })
+
     it('shows every item when can is not set', () => {
       render(
         <AdminShell menuConfig={guardedMenu}>

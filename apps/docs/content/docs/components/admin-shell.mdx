@@ -93,6 +93,13 @@ above the shell filters instead, so one checker gates the menu and every list.
 - Separators left at the start, at the end or doubled by the filtering are dropped.
 - The breadcrumb keeps labeling routes from the full menu: a user can still land on a page by link.
 
+If the server already filtered the menu, pass `can={() => true}`. It wins over the provider's
+`can`, so the shell renders `menuConfig` as given and does not filter it again on the client:
+
+```tsx
+<AdminShell menuConfig={serverFilteredMenu} can={() => true}>
+```
+
 For a menu rendered outside `AdminShell`, the same rule is exported as a pure function,
 `filterMenuByPermission(menu, can)`, which returns a new array and leaves the input untouched.
 Import it, and the menu types, from `@telamonjs/ui/menu` in plain modules such as a menu config

@@ -65,10 +65,16 @@ export interface AdminShellProps {
    * `PermissionsProvider` above the shell filters instead; without either every
    * item shows.
    *
+   * Menu already filtered on the server? Pass `can={() => true}`: it wins over
+   * the provider's `can`, so the shell shows `menuConfig` as given and does not
+   * filter it again on the client.
+   *
    * @example
    * ```tsx
    * // with @telamonjs/permissions
    * <AdminShell menuConfig={menuConfig} can={perm => checker.can(session.user, perm)}>
+   * // menu filtered on the server
+   * <AdminShell menuConfig={serverMenu} can={() => true}>
    * ```
    */
   can?: (permission: string) => boolean
