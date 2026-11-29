@@ -853,7 +853,7 @@ what it can prove:
 
 | Transform | Default | What it does |
 | --- | --- | --- |
-| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written |
+| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written. In a file that starts with `'use client'`, `createPaginatedResponse` goes to `@telamonjs/data` (the same function, client-safe) instead of the `@telamonjs/ui/server` entry, and the report notes when that `package.json` lacks `@telamonjs/data` |
 | `query-params` | on | Renames `PaginationParams` to `ListQueryParams` where it types the parameter of a `queryFn`, or of a function that forwards to `config.query.queryFn` (the `withExternalFilters` pattern), and only when every use in the file is such a parameter. Otherwise the file is listed for manual review |
 | `unwrap-asqueryfn` | off | `asQueryFn(fn)` → `fn`. `asQueryFn` is an unchecked cast, so run the type-check afterwards: a client that does not resolve `PaginatedResponse<T>` fails to compile without it |
 
@@ -870,7 +870,7 @@ nothing. Run the app's type-check and tests after it.
 ## link / unlink
 
 ```bash
-telamonjs link [--ui <path>] [--package <dir...>]
+telamonjs link [--ui <path>] [--package <dir...>] [--quiet]
 telamonjs unlink [--package <dir...>]
 ```
 
@@ -892,6 +892,10 @@ checkout, following the [link recipe](/docs/troubleshooting#consuming-the-packag
   checkout's own version, which may not be on npm yet. It removes the overrides
   and the `dependenciesMeta` entries. A `link` then `unlink` leaves every file
   byte-identical, and running either twice changes nothing the second time.
+- `link` warns, per package, when the checkout's version is below the range the
+  app pins: the entry itself, or the range committed at `HEAD` when the entry is
+  already linked. For example `local checkout ui@1.15.3 is behind the pinned
+  ^1.18.0 — pull it`. Only the range's lower bound is compared.
 
 ### In a workspace
 
@@ -917,6 +921,7 @@ two-copies caveats of the recipe apply.
 | --- | --- | --- |
 | `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; every linked package must sit next to it in `packages/` |
 | `--package <dir...>` | every workspace package; outside a workspace, `apps/web/package.json` when it exists, else `package.json` | Limit the edit to these directories (or `package.json` paths); overrides still go to the workspace root |
+| `-q, --quiet` | off | `link` only: print warnings and errors, nothing else. An already linked app is left as is, so a hook can relink after every commit |
 
 Neither command runs `pnpm install`: run it afterwards. A missing checkout or
 package, or no `@telamonjs/*` dependency in the edited files, exits 1 without
@@ -927,24 +932,19 @@ and `pnpm telamonjs:unlink` run the command and then `pnpm install`. Its husky
 hooks keep commits on the published ranges: `pre-commit` runs `telamonjs unlink`
 when any workspace `package.json` holds a local `@telamonjs/*` specifier and
 updates the lockfile (a failed update aborts the commit), and `post-commit`
-runs `telamonjs link` again when `node_modules` still holds the checkout. For a
-checkout outside the default location, export `TELAMONJS_UI` so the hook relinks
-the same path.
+runs `telamonjs link --quiet` again when `node_modules` still holds the checkout.
+For a checkout outside the default location, export `TELAMONJS_UI` so the hook
+relinks the same path.
 
---- | --- | --- |
-| `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; `packages/logger` and `packages/data` must sit next to it |
-| `--package <path>` | `apps/web/package.json` when it exists, else `package.json` | The `package.json` that depends on `@telamonjs/ui` |
+A single app that unlinks in its own `pre-commit` hook relinks the same way:
 
-Neither command runs `pnpm install`: run it afterwards. A missing checkout, or a
-`package.json` without `@telamonjs/ui`, exits 1 without writing anything.
-
-In a monorepo generated with `--monorepo`, the root scripts `pnpm telamonjs:link`
-and `pnpm telamonjs:unlink` run the command and then `pnpm install`. Its husky
-hooks keep commits on the published range: `pre-commit` runs `telamonjs unlink`
-and updates the lockfile (a failed update aborts the commit), and `post-commit`
-runs `telamonjs link` again when `node_modules` still holds the checkout. For a
-checkout outside the default location, export `TELAMONJS_UI` so the hook relinks
-the same path.
+```sh
+# .husky/post-commit: relink when node_modules still holds the injected checkout
+installed=$(cd -P node_modules/@telamonjs/ui 2>/dev/null && pwd -P)
+case "$installed" in
+  */.pnpm/@telamonjs+ui@file+*) telamonjs link --quiet ;;
+esac
+```
 
 ---
 
@@ -23952,7 +23952,8 @@ import { type DetailCardProps as CardProps } from '@telamonjs/ui/detail'
 ```
 
 The default transforms are `subpath-imports` (the rewrite above: aliases and `type`
-modifiers stay, names join an existing subpath import) and `query-params`
+modifiers stay, names join an existing subpath import; a `'use client'` file gets
+`createPaginatedResponse` from `@telamonjs/data`, not from the server entry) and `query-params`
 (`PaginationParams` → `ListQueryParams` where it types a `queryFn` parameter, only when
 that is unambiguous). `--transform unwrap-asqueryfn` also replaces `asQueryFn(fn)` with
 `fn`; run the type-check right after it. Files the codemod cannot rewrite safely are
