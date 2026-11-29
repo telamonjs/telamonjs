@@ -20,16 +20,46 @@ const Avatar = React.forwardRef<
 ))
 Avatar.displayName = AvatarPrimitive.Root.displayName
 
+/**
+ * Radix preloads the image with `new Image()` (eager, ignoring `loading`) and
+ * renders the `<img>` only once loaded. With `loading='lazy'` (avatars in list
+ * rows) this renders a native lazy `<img>` instead, layered over the fallback,
+ * which shows while it loads and stays if it fails.
+ */
 const AvatarImage = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Image>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Image
-    ref={ref}
-    className={cn('aspect-square h-full w-full', className)}
-    {...props}
-  />
-))
+>(({ className, ...props }, ref) => {
+  const [failed, setFailed] = React.useState<unknown>()
+  if (props.loading !== 'lazy') {
+    return (
+      <AvatarPrimitive.Image
+        ref={ref}
+        className={cn('aspect-square h-full w-full', className)}
+        {...props}
+      />
+    )
+  }
+  const { onLoadingStatusChange, onLoad, onError, ...imgProps } = props
+  // ponytail: the fallback stays mounted under the image, so a transparent image shows it through
+  if (!props.src || failed === props.src) return null
+  return (
+    <img
+      ref={ref}
+      className={cn('absolute inset-0 aspect-square h-full w-full object-cover', className)}
+      onLoad={e => {
+        onLoadingStatusChange?.('loaded')
+        onLoad?.(e)
+      }}
+      onError={e => {
+        setFailed(props.src)
+        onLoadingStatusChange?.('error')
+        onError?.(e)
+      }}
+      {...imgProps}
+    />
+  )
+})
 AvatarImage.displayName = AvatarPrimitive.Image.displayName
 
 const AvatarFallback = React.forwardRef<
