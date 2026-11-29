@@ -54,6 +54,16 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visibleDefs.map((d) => d.val
 
 ---
 
+## Accessibility
+
+The default variant renders its own buttons with the WAI-ARIA tabs pattern, like the Radix
+variants: a `tablist` of `tab`s (`aria-selected`, `aria-controls` once the panel is mounted)
+and `tabpanel`s labelled by their tab. Only the selected tab is in the Tab order; Arrow
+Left/Right (wrapping), Home and End move focus and select. Tests can use
+`getByRole('tab', { name })`.
+
+---
+
 ## Related
 
 - [ShellPage](/docs/components/shell-page) — full-height container
