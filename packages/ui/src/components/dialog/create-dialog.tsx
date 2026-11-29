@@ -242,6 +242,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
         onOpenChange={handleShellOpenChange}
         title={resolvedTitle}
         description={description}
+        actionsMode='create'
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
         sheetContentClassName={cn(
           'h-[95vh] px-4 pt-3 pb-0 flex flex-col',

@@ -3422,6 +3422,37 @@ headerConfig: {
 }
 ```
 
+### Header actions in every dialog
+
+When a control belongs in **every** dialog header — a help button the whole app shares —
+declare it once with `DialogDefaultsProvider` instead of repeating `actions` in each config:
+
+```tsx title="app/admin/layout-client.tsx (excerpt)"
+'use client'
+
+import { DialogDefaultsProvider } from '@telamonjs/ui'
+
+<DialogDefaultsProvider
+  headerActions={({ mode, title, item }) => (
+    <HelpButton topic={title} mode={mode} recordId={(item as { id?: string } | null)?.id} />
+  )}
+>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</DialogDefaultsProvider>
+```
+
+`headerActions` receives what the header knows: `mode` (`'view'`, `'edit'`, `'create'` or
+`'portal'`), the `title` it shows, and the record as `item` (`null` in create and while the
+record loads). It renders in the CrudConfig view/edit/create dialogs (with or without
+`headerConfig`), `ViewDialog`, `EditDialog`, `CreateDialog`, `ViewPortalDialog` and any
+`DialogHeaderContent` you place in your own dialog (`DialogFrame` / `SplitDialogFrame` with a
+`renderHeader`). A `renderHeader` that draws its own JSX is left alone.
+
+**Precedence:** a dialog's own actions replace the default, they do not add to it —
+`headerConfig.actions`, then the `actions` prop of `ViewDialog` / `ViewPortalDialog`, then the
+provider. `actions: null` hides the default in that one dialog. Nest another
+`DialogDefaultsProvider` around a page to change the default there (a help topic per module).
+
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
   on their own — in a form they would repeat the fields being edited.
@@ -3706,6 +3737,9 @@ dialogs: {
 - With `config.permissions.edit` set, only users granted it get the section pencils
   (`onSaveSection` is dropped otherwise) — in `ListPage` and in `CrudViewDialog`.
 - Leaving a dirty section (switching, back to the grid, closing) asks to discard first.
+- Header actions: `headerConfig.actions`, or the `actions` prop when mounted standalone
+  (same shape — a node, or a function of the record). Without either, the
+  `DialogDefaultsProvider` default renders with `mode: 'portal'`.
 - Sections also accept `description` (shown on the grid card), `group` and `padded`
   (default `true`; pass `false` for lists and full-bleed content). `defaultSection` skips the
   grid; `columns` caps the grid columns.
@@ -3750,7 +3784,8 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 `id`. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
 `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
-fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header).
+fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
+`ViewPortalDialog` take `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).
 
 ```tsx
 'use client'
@@ -4927,6 +4962,20 @@ checker usually reads the session through a hook that only works inside `Session
 
 See [One checker for the whole app](/docs/getting-started/crud-config#one-checker-for-the-whole-app).
 
+### Dialog defaults (optional)
+
+A control every dialog header should carry (a help button) goes in `DialogDefaultsProvider`,
+next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog` and your own dialogs
+built on `DialogHeaderContent`:
+
+```tsx
+<DialogDefaultsProvider headerActions={({ title }) => <HelpButton topic={title} />}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</DialogDefaultsProvider>
+```
+
+See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
+
 ---
 
 ## Provider Hierarchy
@@ -4936,8 +4985,9 @@ QueryClientProvider (the app's QueryClient)
   └── AppProviders (i18n, theme, session, same QueryClient, maps)
        └── app/admin/layout.tsx (Server Component: session + redirect)
             └── PermissionsProvider (optional: the session's `can`)
-                 └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
-                      └── {children}
+                 └── DialogDefaultsProvider (optional: header actions in every dialog)
+                      └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
+                           └── {children}
 ```
 
 ---

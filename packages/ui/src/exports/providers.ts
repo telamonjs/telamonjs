@@ -6,6 +6,12 @@ export type { ProvidersConfig } from '../providers/AppProviders'
 // The session's permission checker, once for every CrudConfig and the AdminShell menu
 export { PermissionsProvider } from '../providers/PermissionsProvider'
 export type { PermissionsProviderProps } from '../providers/PermissionsProvider'
+// App-wide dialog defaults (header actions in every library dialog)
+export { DialogDefaultsProvider } from '../providers/DialogDefaultsProvider'
+export type {
+  DialogDefaultsProviderProps,
+  DialogHeaderActionsContext,
+} from '../providers/DialogDefaultsProvider'
 export {
   SystemConfigProvider,
   useSystemConfig,

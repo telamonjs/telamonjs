@@ -126,6 +126,7 @@ Runtime:
 - `Dialog`
 - `DialogClose`
 - `DialogContent`
+- `DialogDefaultsProvider`
 - `DialogDescription`
 - `DialogFooter`
 - `DialogFrame`
@@ -469,7 +470,9 @@ Types:
 - `DetailStatsGridProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailStatusProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DialogConfig` (type)
+- `DialogDefaultsProviderProps` (type)
 - `DialogFrameProps` (type)
+- `DialogHeaderActionsContext` (type)
 - `DialogHeaderConfig` (type)
 - `DialogHeaderProps` (type)
 - `DialogHeight` (type)

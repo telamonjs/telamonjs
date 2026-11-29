@@ -10,6 +10,7 @@ import {
 } from '../../utils/color-presets'
 import { Badge } from '../../ui/badge'
 import { StatsRow } from './StatsGrid'
+import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import { isMessageRef } from '../../i18n/msg'
 import type { I18nText } from '../../i18n/msg'
 import type {
@@ -100,6 +101,7 @@ export function DialogHeaderContent<T extends Record<string, unknown>>({
 }: DialogHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
+  const resolveActions = useHeaderActionsResolver()
   // iconColor/gradient may be functions of the item; without one (create) they fall back
   const { iconColor, gradient: gradientConfig } = config
   const iconColors = getColorClasses(
@@ -113,7 +115,8 @@ export function DialogHeaderContent<T extends Record<string, unknown>>({
   // Resolve title and subtitle
   const title = resolveString(item, config.title, text)
   const subtitle = resolveSubtitle(item, config.subtitle, text)
-  const actions = typeof config.actions === 'function' ? config.actions(item) : config.actions
+  // config.actions, else the DialogDefaultsProvider default
+  const actions = resolveActions(config.actions, { mode, title, item })
   const hasStats = Boolean(config.stats && item)
 
   // Resolve badge

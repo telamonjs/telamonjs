@@ -276,6 +276,20 @@ checker usually reads the session through a hook that only works inside `Session
 
 See [One checker for the whole app](/docs/getting-started/crud-config#one-checker-for-the-whole-app).
 
+### Dialog defaults (optional)
+
+A control every dialog header should carry (a help button) goes in `DialogDefaultsProvider`,
+next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog` and your own dialogs
+built on `DialogHeaderContent`:
+
+```tsx
+<DialogDefaultsProvider headerActions={({ title }) => <HelpButton topic={title} />}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</DialogDefaultsProvider>
+```
+
+See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
+
 ---
 
 ## Provider Hierarchy
@@ -285,8 +299,9 @@ QueryClientProvider (the app's QueryClient)
   └── AppProviders (i18n, theme, session, same QueryClient, maps)
        └── app/admin/layout.tsx (Server Component: session + redirect)
             └── PermissionsProvider (optional: the session's `can`)
-                 └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
-                      └── {children}
+                 └── DialogDefaultsProvider (optional: header actions in every dialog)
+                      └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
+                           └── {children}
 ```
 
 ---
