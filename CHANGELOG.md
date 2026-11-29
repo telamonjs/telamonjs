@@ -1,5 +1,12 @@
 # Changelog
 
+## cli 1.6.0 (2026-11-29)
+
+- `@telamonjs/cli`: generated apps run on Prisma 7.10.1. The connection moves to `prisma.config.ts`, the
+  app connects through a driver adapter per provider (`@prisma/adapter-pg` or `@prisma/adapter-mariadb`)
+  and `.env` is read through `dotenv`. The generator stays `prisma-client-js`, so imports from
+  `@prisma/client` are unchanged. Existing apps are not affected.
+
 ## ui 1.16.0, auth 1.5.0, cli 1.5.0, queue 1.5.2 (2026-11-29)
 
 No breaking changes: deprecated names keep working.
