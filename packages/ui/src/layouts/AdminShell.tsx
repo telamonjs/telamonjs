@@ -145,7 +145,9 @@ export interface AdminShellProps {
 
 /**
  * Flatten a MenuItem tree into CommandPaletteItem[] for navigation.
- * Groups are represented as "<Group> > <Item>" labels.
+ * Children get "<Group> > <Item>" labels; a group with its own `href` is an
+ * item too. Each item carries the menu item's `shortcut` (display text, shown
+ * as written) and searches its title, `description` and id.
  */
 function flattenMenuToCommandItems(
   items: MenuItem[],
@@ -191,7 +193,8 @@ function flattenMenuToCommandItems(
           type: 'navigation',
           icon: resolveIcon(group.icon),
           href: group.href,
-          keywords: [title, description].filter(Boolean),
+          shortcut: group.shortcut,
+          keywords: [title, description, group.id].filter(Boolean),
           onSelect: () => router.push(group.href!),
         })
       }

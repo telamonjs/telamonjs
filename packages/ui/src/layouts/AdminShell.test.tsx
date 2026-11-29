@@ -326,6 +326,46 @@ describe('AdminShell', () => {
       expect(capturedPlaceholder).toBeUndefined()
     })
 
+    it("carries the item's shortcut and searches its description; a group with its own href is an item too", async () => {
+      const menu: MenuItem[] = [
+        {
+          id: 'reports',
+          type: 'single',
+          title: 'Reports',
+          description: 'Monthly totals',
+          href: '/admin/reports',
+          shortcut: 'Ctrl+R',
+        },
+        {
+          id: 'fleet',
+          type: 'group',
+          title: 'Fleet',
+          description: 'Vehicles and drivers',
+          href: '/admin/fleet',
+          shortcut: 'Ctrl+F',
+          children: [
+            { id: 'vehicles', type: 'single', title: 'Vehicles', href: '/admin/fleet/vehicles' },
+          ],
+        },
+      ]
+      render(<AdminShell menuConfig={menu}><div /></AdminShell>)
+      await openPalette()
+      const byId = (id: string) => capturedCommandItems.find(i => i.id === id)
+      expect(byId('reports')).toMatchObject({
+        shortcut: 'Ctrl+R',
+        keywords: expect.arrayContaining(['Monthly totals']),
+      })
+      expect(byId('fleet')).toMatchObject({
+        label: 'Fleet',
+        href: '/admin/fleet',
+        shortcut: 'Ctrl+F',
+        keywords: expect.arrayContaining(['Vehicles and drivers', 'fleet']),
+      })
+      byId('fleet')?.onSelect?.()
+      expect(routerPushSpy).toHaveBeenCalledWith('/admin/fleet')
+      expect(byId('vehicles')?.label).toBe('Fleet > Vehicles')
+    })
+
     it('sets onSelect that calls router.push with the item href', async () => {
       render(React.createElement(AdminShell, defaultProps))
       await openPalette()
