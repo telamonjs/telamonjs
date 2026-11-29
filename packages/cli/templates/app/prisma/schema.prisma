@@ -5,9 +5,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// The connection URL lives in prisma.config.ts (CLI) and src/lib/prisma-adapter.ts (runtime)
 datasource db {
   provider = "{{databaseProvider}}"
-  url      = env("DATABASE_URL")
 }
 
 // ============================================================================

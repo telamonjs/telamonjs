@@ -1,9 +1,10 @@
-import { PrismaClient } from '@prisma/client'
+// tsx doesn't load .env, and Prisma 7 no longer does either (in Docker the
+// variables come from the environment and this is a no-op)
+import 'dotenv/config'
 import { diffPermissionCatalog } from '@telamonjs/permissions'
 import bcrypt from 'bcryptjs'
+import { prisma } from '../src/lib/prisma'
 import { ADMIN_ROLE_CODE, PERMISSIONS, markRoleHoldersStale } from '../src/rbac'
-
-const prisma = new PrismaClient()
 
 // Idempotent: run it again after adding a permission to src/rbac.ts.
 async function main() {

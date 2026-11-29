@@ -8,6 +8,8 @@ import {
   renderTemplatePlaceholders,
   restoreDotfiles,
   initGit,
+  applyDatabaseProvider,
+  prismaDriverData,
   type TemplateData,
 } from '../utils/index.js'
 import { DEFAULT_UI_VERSION } from './create.js'
@@ -39,7 +41,10 @@ export interface MonorepoCreateOptions {
 // the root's own file.
 const WEB_PATHS_TO_REMOVE = [
   'prisma',
+  'prisma.config.ts',
   'src/lib/prisma.ts',
+  'src/lib/prisma-adapter.ts',
+  'src/lib/prisma-adapter.mysql.ts',
   'src/app/api/usuarios',
   'src/app/api/roles',
   'docker-compose.yml',
@@ -86,6 +91,7 @@ export async function createMonorepoApp(
     appName,
     scope,
     databaseProvider: provider,
+    ...prismaDriverData(provider),
     databaseName: isPostgres ? 'PostgreSQL' : 'MySQL',
     uiVersion: DEFAULT_UI_VERSION,
     cliVersion: `^${cliVersion}`,
@@ -124,7 +130,12 @@ export async function createMonorepoApp(
   // shared package scaffolding (package.json, tsconfig, prisma client).
   const sharedPath = path.join(projectPath, 'packages/shared')
   await fs.copy(path.join(monorepoTemplate, 'packages/shared'), sharedPath)
-  await fs.copy(path.join(appTemplate, 'prisma'), path.join(sharedPath, 'prisma'))
+  // Same Prisma setup as the single app (schema, migrations, seed, and the
+  // client with its driver adapter); prisma.config.ts is the package's own
+  for (const rel of ['prisma', 'src/lib/prisma.ts', 'src/lib/prisma-adapter.ts', 'src/lib/prisma-adapter.mysql.ts']) {
+    await fs.copy(path.join(appTemplate, rel), path.join(sharedPath, rel))
+  }
+  await applyDatabaseProvider(sharedPath, provider)
   // The RBAC catalog + loadAccess serve apps/web (sign-in), apps/api (guard)
   // and the seed: `{{scope}}/shared/rbac`. Same relative path for the seed
   // (`../src/rbac`) in both layouts.

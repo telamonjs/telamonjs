@@ -556,6 +556,7 @@ pnpm build            # production build
 pnpm type-check       # TypeScript check
 pnpm lint:telamonjs     # telamonjs lint src/app/admin (conventions above)
 pnpm telamonjs generate crud <module> --model <Model>  # new module in this same pattern, from prisma/schema.prisma
+pnpm db:migrate --name <name> && pnpm prisma generate  # after a schema change (Prisma 7: migrate dev doesn't regenerate the client)
 pnpm telamonjs add admin audit       # admin kit: audit log (also: parameters, invitations); then db:migrate + db:seed
 pnpm db:seed          # permission catalog + admin role (idempotent); on an empty database, admin@example.com / 12345
 pnpm telamonjs migrate --dry-run     # after upgrading @telamonjs/ui: deprecated root imports -> their subpath (drop --dry-run to write)
@@ -592,6 +593,7 @@ sign-in, so every check is a lookup in `session.user.permissions` — no query.
 | Piece | File |
 | --- | --- |
 | Tables `Role`, `Permission`, `RolePermission`, `UserRole` (the `@telamonjs/permissions` fragment); `User.active`, `accessChangedAt`, `sessionsRevokedAt` | `prisma/schema.prisma` |
+| The Prisma client (Prisma 7: connects through a driver adapter; the CLI reads `prisma.config.ts`) | `src/lib/prisma.ts`, `src/lib/prisma-adapter.ts` |
 | The permission catalog (`PERMISSIONS`), `loadAccess()`, `markRoleHoldersStale()`, `canGrant()` (the privilege ceiling) | `src/rbac.ts` |
 | Syncs the catalog (`diffPermissionCatalog`), the built-in `admin` role (every permission, `system: true`) and, on an empty database, the first admin user | `prisma/seed.ts` |
 | The client-safe checker (`can`, `canAny`; no bypass role) | `src/lib/permissions.ts` |
