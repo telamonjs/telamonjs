@@ -65,3 +65,18 @@ describe('i18n-untranslated', () => {
     expect(report.findings.some((f) => f.rule === 'i18n-untranslated')).toBe(false)
   })
 })
+
+describe('i18n-untranslated, per-namespace layout (messages/<locale>/<ns>.json)', () => {
+  it('flags the untranslated keys in the namespace file, with the namespace as the key prefix', () => {
+    const report = lintProject(join(fixtures, 'i18n-namespaces', 'src', 'app', 'admin'))
+    const findings = report.findings.filter((f) => f.rule === 'i18n-untranslated')
+
+    const en = findings.filter((f) => f.file.endsWith(join('en', 'produtos.json')))
+    const es = findings.filter((f) => f.file.endsWith(join('es', 'produtos.json')))
+    expect(en.map((f) => f.message)).toEqual([expect.stringContaining('`produtos.title`')])
+    expect(es).toHaveLength(3)
+    // nav.json is translated in every locale
+    expect(findings.filter((f) => f.file.endsWith('nav.json'))).toEqual([])
+    expect(findings).toHaveLength(4)
+  })
+})

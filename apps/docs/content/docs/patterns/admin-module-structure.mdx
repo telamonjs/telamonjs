@@ -387,7 +387,9 @@ outgrows a dialog, the standalone pages are documented in
 schema. For six or more detail sections, prefer `dialogs.view.portal` over a route.
 
 `telamonjs lint` reports `adicionar/page.tsx`, `[id]/page.tsx` and
-`[id]/editar/page.tsx` next to a `config.tsx` as `no-crud-pages` errors. Silence it
+`[id]/editar/page.tsx` next to a `config.tsx` as `no-crud-pages` errors; an
+`[id]/page.tsx` detail hub (renders `AdminTabs`, calls `useTabUrlSync`, no form),
+like the one `telamonjs generate module` writes for `detail.tabs`, passes. Silence it
 per file with `// telamonjs-lint-disable-file no-crud-pages` when the page is
 deliberate. See the [rule table](/docs/packages/cli#lint).
 

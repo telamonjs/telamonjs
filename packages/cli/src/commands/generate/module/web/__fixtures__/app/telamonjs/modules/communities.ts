@@ -1,0 +1,19 @@
+import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'communities',
+  model: 'Community',
+  label: { one: 'Comunidade', other: 'Comunidades' },
+  display: 'name',
+  fields: {
+    territory: { type: 'ref', module: 'territories', label: 'Território' },
+    origin: { type: 'ref', module: 'territories', label: 'Território de origem', optional: true },
+    name: { type: 'text', label: 'Nome' },
+    kind: { type: 'enum', label: 'Tipo', values: { settlement: 'Assentamento', quilombo: 'Quilombo', other: 'Outro' } },
+    area: { type: 'decimal', label: 'Área', optional: true },
+    latitude: { type: 'coordinate', axis: 'lat', optional: true, label: 'Latitude' },
+  },
+  unique: [{ fields: ['territory', 'name'], message: 'Já existe uma comunidade com este nome no território' }],
+  list: { sort: { by: 'name', order: 'asc' }, filters: ['territory', 'kind'] },
+  detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }] },
+})

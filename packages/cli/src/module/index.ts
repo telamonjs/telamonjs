@@ -1,0 +1,466 @@
+/**
+ * `@telamonjs/cli/module` — the types of a `telamonjs generate module`
+ * definition and the identity helpers that give them to an editor.
+ *
+ * Nothing here runs at generation time beyond returning its argument: the CLI
+ * validates a definition itself (with errors naming the file and the key).
+ * Keep this file free of imports — the CLI loads definitions against its own
+ * copy of it.
+ */
+
+/** Extra keys a preset reads from `meta`. Augment it in the app, never in a published package:
+ *
+ * ```ts
+ * declare module '@telamonjs/cli/module' {
+ *   interface ModuleMeta { scope?: 'tenant' | 'global' }
+ * }
+ * ```
+ */
+export interface ModuleMeta {}
+
+/** Every field type a definition accepts. */
+export type ModuleFieldType = 'text' | 'date' | 'boolean' | 'int' | 'decimal' | 'coordinate' | 'enum' | 'ref'
+
+/** Keys every field type shares. Labels are in the app's source language. */
+export interface FieldBase {
+  label: string
+  /** Default `false`: required. */
+  optional?: boolean
+  /** Form help text. */
+  description?: string
+  hidden?: Array<'list' | 'form'>
+}
+
+/** `String`. Trimmed; an optional empty value is stored as `null`. */
+export interface TextField extends FieldBase {
+  type: 'text'
+  /** Regular expression source, checked after `transform`. */
+  pattern?: string
+  maxLength?: number
+  transform?: 'upper' | 'lower'
+  default?: string
+}
+
+/** `DateTime @db.Date`, on the wire a `'YYYY-MM-DD'` string, never a `Date`. */
+export interface DateField extends FieldBase {
+  type: 'date'
+  /** `'YYYY-MM-DD'`. */
+  default?: string
+}
+
+export interface BooleanField extends FieldBase {
+  type: 'boolean'
+  default?: boolean
+}
+
+/** `Int` (int4 range). */
+export interface IntField extends FieldBase {
+  type: 'int'
+  default?: number
+}
+
+/** `Decimal @db.Decimal(precision, scale)`, default `(14, 2)`; a `number` on the wire. */
+export interface DecimalField extends FieldBase {
+  type: 'decimal'
+  precision?: number
+  scale?: number
+  default?: number
+}
+
+/** `Decimal @db.Decimal(9, 6)`, ±90 for `lat`, ±180 for `lng`. */
+export interface CoordinateField extends FieldBase {
+  type: 'coordinate'
+  axis: 'lat' | 'lng'
+}
+
+/** Stored as `String` and validated against `values` (a new value needs no migration). */
+export interface EnumField extends FieldBase {
+  type: 'enum'
+  /** Stored value → label. The single source of the option list and its labels. */
+  values: Record<string, string>
+  default?: string
+}
+
+/**
+ * Many-to-one to a parent: a `<field>Id` column plus the relation. `module` names
+ * the parent's definition; a parent without one (a hand-written model) also
+ * needs `model`, `client` and `display`.
+ */
+export interface RefField extends FieldBase {
+  type: 'ref'
+  module: string
+  model?: string
+  client?: string
+  display?: string
+}
+
+export type ModuleField = TextField | DateField | BooleanField | IntField | DecimalField | CoordinateField | EnumField | RefField | KindField
+
+export type ModuleFields = Record<string, ModuleField>
+
+export interface ModuleUnique<K extends string = string> {
+  /** Definition field names; a `ref` expands to its `<field>Id` column. */
+  fields: K[]
+  /** Answered with 409 when the constraint is violated. */
+  message: string
+}
+
+export interface ModuleList<K extends string = string> {
+  /** Default: every field, in order. */
+  columns?: K[]
+  /** Text fields. Default: every text field. */
+  search?: K[]
+  /** Default: `createdAt desc`. */
+  sort?: { by: K | 'createdAt' | 'updatedAt'; order: 'asc' | 'desc' }
+  /** `ref` or `enum` fields: a query parameter and a toolbar select each. */
+  filters?: K[]
+}
+
+export interface ModuleTab {
+  id: string
+  label: string
+  order: number
+}
+
+export interface ModuleParent<K extends string = string> {
+  /** A `ref` field, also listed in `list.filters`. */
+  field: K
+  /** The tab added to the parent's detail page. */
+  tab?: { label: string; order: number }
+  /** `false` drops the child's own menu entry and list route. Default `true`. */
+  standalone?: boolean
+}
+
+export interface ModuleDefinition<F extends ModuleFields = ModuleFields> {
+  /** kebab-case: route, folder, permission prefix, i18n namespace. */
+  name: string
+  /** PascalCase Prisma model. */
+  model: string
+  label: { one: string; other: string }
+  /** The field that names a row (dialog title, parent selects, tab header). */
+  display?: Extract<keyof F, string>
+  fields: F
+  unique?: Array<ModuleUnique<Extract<keyof F, string>>>
+  list?: ModuleList<Extract<keyof F, string>>
+  /**
+   * A detail hub at `/admin/<name>/<id>`: one tab per entry (at least one).
+   * The tab with id `data` shows the record's fields; any other id gets an
+   * owned `_components/<Id>Tab.tsx` to fill. Sub-resources add their own tab.
+   */
+  detail?: { tabs: ModuleTab[] }
+  parent?: ModuleParent<Extract<keyof F, string>>
+  /** Default `<name>.read` / `<name>.write`. */
+  permissions?: { read?: string; write?: string }
+  /** `icon` is a name from the app's icon registry. */
+  menu?: { icon?: string; group?: string; order?: number }
+  /** Generated files the app takes over (created once, never rewritten), e.g. `'page.tsx'`. */
+  own?: string[]
+  meta?: ModuleMeta
+}
+
+// ---------------------------------------------------------------------------
+// The normalized module: what templates and preset hooks read
+// ---------------------------------------------------------------------------
+
+/** A `ref` resolved to its parent. */
+export interface ResolvedRef {
+  module: string
+  model: string
+  /** The parent's REST client export, e.g. `territoriesApi`. */
+  client: string
+  /** The parent's field shown in selects and list cells. */
+  display: string
+  /** `true` when the parent has a definition (its model is generated too). */
+  generated: boolean
+  /** Prisma relation name, set when the module has more than one ref to the same model. */
+  relationName?: string
+}
+
+type Normalized<F> = F & {
+  name: string
+  /** The Prisma/wire column: the field name, or `<field>Id` for a ref. */
+  column: string
+  optional: boolean
+  hidden: Array<'list' | 'form'>
+  /** Set on a field of a preset's field kind: its extra DTO validator. */
+  validator?: FieldKindValidator
+}
+
+export type NormalizedField =
+  | Normalized<Exclude<ModuleField, RefField | DecimalField | KindField>>
+  | Normalized<DecimalField & { precision: number; scale: number }>
+  | Normalized<Omit<RefField, 'model' | 'client' | 'display'> & { ref: ResolvedRef }>
+
+export type NormalizedRefField = Extract<NormalizedField, { type: 'ref' }>
+
+/** A child module's ref pointing at this module: the parent side of the relation. */
+export interface InverseRelation {
+  /** Field name on the parent model, e.g. `communities` (or `communitiesOrigin` for a second ref). */
+  name: string
+  module: string
+  model: string
+  /** The child's ref field. */
+  field: string
+  relationName?: string
+  /** Set when the child is a sub-resource listed in a tab of this module. */
+  tab?: { label: string; order: number }
+}
+
+/** A definition with every default applied, refs resolved and inverse relations computed. */
+export interface NormalizedModule {
+  /** The definition file, relative to the app root. */
+  file: string
+  name: string
+  model: string
+  label: { one: string; other: string }
+  display: string
+  /** In definition order. */
+  fields: NormalizedField[]
+  unique: Array<{ fields: string[]; columns: string[]; message: string }>
+  list: {
+    columns: string[]
+    search: string[]
+    sort: { by: string; order: 'asc' | 'desc' }
+    filters: string[]
+  }
+  detail?: { tabs: ModuleTab[] }
+  parent?: { field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }
+  permissions: { read: string; write: string }
+  menu: { icon?: string; group?: string; order?: number }
+  own: string[]
+  meta: ModuleMeta
+  /** Sorted by name. */
+  inverse: InverseRelation[]
+}
+
+// ---------------------------------------------------------------------------
+// Presets (design §4.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * The named places of the built-in templates where a preset injects text
+ * (`fragments`). The list is fixed: a need without a slot is a new slot in a
+ * minor release, or a replaced template (`templates`).
+ *
+ * | Slot | Where the text goes |
+ * | --- | --- |
+ * | `service.imports` | import lines of `generated/<name>.service.base.ts` |
+ * | `service.createData` | properties added to the data of `create()`, e.g. `tenantId: requireTenant(),` |
+ * | `service.listWhere` | statements in `list()` after the filters, with `where` in scope |
+ * | `service.hooks` | members appended to the service base class |
+ * | `controller.imports` | import lines of the controller |
+ * | `controller.decorators` | decorators of the controller class, above `@Controller` |
+ * | `dto.imports` | import lines of the DTO file |
+ * | `dto.createFields` | properties appended to the create DTO |
+ * | `client.imports` | import lines of the web REST client |
+ * | `client.fields` | properties of the client's entity, which then extends the wire type of the domain file |
+ * | `config.imports` | import lines of `config.tsx` |
+ * | `config.base` | properties appended to `baseConfig` in `config.tsx` |
+ * | `page.imports` | import lines of `page.tsx` |
+ * | `page.props` | JSX attributes of `<ListPage>` in `page.tsx` |
+ * | `spec.imports` | import lines of `generated/<name>.int.spec.ts` |
+ * | `spec.setup` | statements in the spec's top `describe`, after its `beforeAll`: own hooks, fixtures, replaced `tokens` or `bodies` entries |
+ * | `spec.cases` | tests appended to the spec's top `describe` |
+ *
+ * In `spec.setup` and `spec.cases`, the generated spec has in scope: `api`
+ * (`startApi()` of `apps/api/test/int-harness.ts`: `request`, `token`,
+ * `prisma`), `MODULE` (the module name, also its route), `PERMISSIONS`
+ * (`read`, `write`, `all`), `tokens` (`writer`, `reader`, `nobody`, reassignable
+ * in a `beforeAll`), `bodies` (a valid create body per module, replaceable),
+ * `create(module, body, token?)` (POST, 201 expected, deleted after the suite)
+ * and `parent(module)` (creates a row, returns its id).
+ */
+export const MODULE_SLOTS = [
+  'service.imports',
+  'service.createData',
+  'service.listWhere',
+  'service.hooks',
+  'controller.imports',
+  'controller.decorators',
+  'dto.imports',
+  'dto.createFields',
+  'client.imports',
+  'client.fields',
+  'config.imports',
+  'config.base',
+  'page.imports',
+  'page.props',
+  'spec.imports',
+  'spec.setup',
+  'spec.cases',
+] as const
+
+export type ModuleSlot = (typeof MODULE_SLOTS)[number]
+
+/**
+ * The built-in templates a preset can replace (`templates`), by id. The detail
+ * hub's are `web.detail` (`[id]/page.tsx`), `web.tabs` (the `[id]/tabs.ts`
+ * registry, created once), `web.tab.data` (`_components/DataTab.tsx`) and
+ * `web.tab.child` (a sub-resource's `_components/<Name>Tab.tsx`).
+ */
+export const MODULE_TEMPLATES = [
+  'prisma.model',
+  'api.dto',
+  'api.controller',
+  'api.service.base',
+  'api.index',
+  'api.service',
+  'api.module',
+  'api.spec',
+  'domain',
+  'web.client',
+  'web.config',
+  'web.config.custom',
+  'web.page',
+  'web.menu',
+  'web.detail',
+  'web.tabs',
+  'web.tab.data',
+  'web.tab.child',
+] as const
+
+export type ModuleTemplateId = (typeof MODULE_TEMPLATES)[number]
+
+/** Text for a slot: fixed, or per module (`undefined` adds nothing). Several lines are indented as the slot. */
+export type ModuleFragment = string | ((mod: NormalizedModule) => string | undefined)
+
+/** A preset's field kind: a DTO validator on top of the base type. */
+export interface FieldKindValidator {
+  /** The import line, e.g. `import { IsDocument } from '../../../common/validators'`. */
+  import: string
+  /** e.g. `@IsDocument()`. */
+  decorator: string
+}
+
+/** A named field type built on a base type; a definition uses its name as `type`. */
+export interface FieldKind {
+  base: 'text' | 'int' | 'decimal' | 'date' | 'boolean'
+  /** Defaults for the base type's keys (`pattern`, `maxLength`, `transform`…); the definition's own keys win. */
+  pattern?: string
+  maxLength?: number
+  transform?: 'upper' | 'lower'
+  precision?: number
+  scale?: number
+  validator?: FieldKindValidator
+}
+
+/** Names of the app's field kinds, for `type` in definitions. Augment it in the app, like `ModuleMeta`. */
+export interface ModuleFieldKinds {}
+
+/** A field of a preset's kind (see `ModuleFieldKinds`). */
+export interface KindField extends FieldBase {
+  type: Extract<keyof ModuleFieldKinds, string>
+}
+
+/** One extra Prisma field row: `name type attributes`. */
+export interface ModelField {
+  name: string
+  /** e.g. `String`, `Tenant`. */
+  type: string
+  attributes?: string
+}
+
+/** An extra file per module. */
+export interface PresetFile {
+  /** Relative to the app root. */
+  path: string
+  content: string
+  /** `generator` (default): rewritten on every run, under the generated header. `scaffold`: created once. */
+  owner?: 'generator' | 'scaffold'
+}
+
+/**
+ * One line inserted at its sorted position in an app file (design §3.4).
+ * Built-in ids: `permissions` (the two catalog lines in `rbac.ts`),
+ * `app-module.import` and `app-module.entry` (`AppModule`).
+ */
+export interface SharedLine {
+  id: string
+  /** Relative to the app root (or absolute). */
+  path: string
+  /** Opens the block (exclusive); omitted: the file's start. */
+  start?: RegExp
+  /** Closes the block (exclusive); omitted: the file's end. */
+  end?: RegExp
+  /** An item of the block; its first group is the sort key. */
+  item: RegExp
+  line: string
+  /** The warning when the file or anchor is missing. */
+  manual?: string
+}
+
+/** What `afterGenerate` gets: the paths written and a command runner. */
+export interface AfterGenerateContext {
+  /** The app root, the cwd of `run`. */
+  root: string
+  /** The modules of this run. */
+  modules: string[]
+  created: string[]
+  modified: string[]
+  /** Runs a shell command in `root`, output inherited; throws when it fails. */
+  run(command: string): void
+}
+
+/**
+ * A preset adapts the generator to an app (design §4.2). Several presets
+ * compose in config order: lists (model fields, attributes, doc comments,
+ * fragments, files) concatenate; for replacements (`model.relation`, field
+ * kinds) the last preset that answers wins; `templates` and `sharedLines`
+ * chain, each preset getting the previous result.
+ */
+export interface ModulePreset {
+  name: string
+  /** Extra reserved field names (a tenant column, for instance). */
+  reserved?: string[]
+  model?: {
+    /** Extra fields on every generated model, after `id`. */
+    fields?(mod: NormalizedModule): ModelField[]
+    /** Extra block attributes (`@@unique`, `@@index`), before `@@map`. */
+    attributes?(mod: NormalizedModule): string[]
+    /** `///` lines above the model, without the slashes. */
+    docComments?(mod: NormalizedModule): string[]
+    /** The `@relation(...)` of a ref (e.g. a composite key); `undefined` keeps the default. */
+    relation?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+  }
+  /** Named field types; a definition uses the name as `type`. */
+  fieldKinds?: Record<string, FieldKind>
+  /** Text injected at the slots of the built-in templates (`MODULE_SLOTS`). */
+  fragments?: Partial<Record<ModuleSlot, ModuleFragment>>
+  /** Extra files per module. */
+  files?(mod: NormalizedModule): PresetFile[]
+  /** The module's shared-file lines: return `lines` changed (drop a built-in id to replace it). */
+  sharedLines?(mod: NormalizedModule, lines: SharedLine[]): SharedLine[]
+  /** Replaces a built-in template; `render()` is the built-in output (or the previous preset's). */
+  templates?: Partial<Record<ModuleTemplateId, (mod: NormalizedModule, render: () => string) => string>>
+  /** Checks a definition's `meta`: return an error message to refuse it. */
+  meta?(meta: ModuleMeta, definition: ModuleDefinition): string | undefined
+  /** Runs after a run that wrote files (never with `--check`, `--dry-run`, or when nothing changed). */
+  afterGenerate?(ctx: AfterGenerateContext): void | Promise<void>
+}
+
+/** `telamonjs.config.ts`. Every key is optional; no file means the defaults. */
+export interface ModuleConfig {
+  /** Default `telamonjs/modules`. */
+  modulesDir?: string
+  /** `source` defaults to `pt-BR`: the locale the definitions' labels are written in. */
+  i18n?: { source?: string }
+  presets?: ModulePreset[]
+}
+
+/**
+ * Field names are checked against `fields` (in `display`, `unique`, `list`,
+ * `parent`). Returns the plain `ModuleDefinition`: `keyof F` makes
+ * `ModuleDefinition<F>` invariant, so the narrow type would not fit lists of
+ * definitions.
+ */
+export function defineModule<F extends ModuleFields>(definition: ModuleDefinition<F>): ModuleDefinition {
+  return definition as unknown as ModuleDefinition
+}
+
+export function defineConfig(config: ModuleConfig): ModuleConfig {
+  return config
+}
+
+export function definePreset(preset: ModulePreset): ModulePreset {
+  return preset
+}

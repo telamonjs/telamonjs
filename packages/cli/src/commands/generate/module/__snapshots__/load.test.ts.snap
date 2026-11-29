@@ -1,0 +1,356 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`loadModules > normalizes the fixture project (config, defaults, refs, inverse relations) 1`] = `
+{
+  "config": {
+    "i18n": {
+      "source": "pt-BR",
+    },
+    "modulesDir": "definitions",
+    "presets": [
+      {
+        "name": "tenant",
+        "reserved": [
+          "tenantId",
+        ],
+      },
+    ],
+  },
+  "modules": [
+    {
+      "detail": {
+        "tabs": [
+          {
+            "id": "data",
+            "label": "Dados",
+            "order": 10,
+          },
+        ],
+      },
+      "display": "name",
+      "fields": [
+        {
+          "column": "territoryId",
+          "hidden": [],
+          "label": "Território",
+          "module": "territories",
+          "name": "territory",
+          "optional": false,
+          "ref": {
+            "client": "territoriesApi",
+            "display": "name",
+            "generated": true,
+            "model": "Territory",
+            "module": "territories",
+            "relationName": "CommunityTerritory",
+          },
+          "type": "ref",
+        },
+        {
+          "column": "originId",
+          "hidden": [],
+          "label": "Território de origem",
+          "module": "territories",
+          "name": "origin",
+          "optional": true,
+          "ref": {
+            "client": "territoriesApi",
+            "display": "name",
+            "generated": true,
+            "model": "Territory",
+            "module": "territories",
+            "relationName": "CommunityOrigin",
+          },
+          "type": "ref",
+        },
+        {
+          "column": "name",
+          "hidden": [],
+          "label": "Nome",
+          "name": "name",
+          "optional": false,
+          "type": "text",
+        },
+        {
+          "column": "kind",
+          "hidden": [],
+          "label": "Tipo",
+          "name": "kind",
+          "optional": false,
+          "type": "enum",
+          "values": {
+            "other": "Outro",
+            "quilombo": "Quilombo",
+            "settlement": "Assentamento",
+          },
+        },
+        {
+          "column": "area",
+          "hidden": [],
+          "label": "Área",
+          "name": "area",
+          "optional": true,
+          "precision": 14,
+          "scale": 2,
+          "type": "decimal",
+        },
+        {
+          "axis": "lat",
+          "column": "latitude",
+          "hidden": [],
+          "label": "Latitude",
+          "name": "latitude",
+          "optional": true,
+          "type": "coordinate",
+        },
+      ],
+      "file": "definitions/communities.ts",
+      "inverse": [
+        {
+          "field": "community",
+          "model": "CommunityVisit",
+          "module": "community-visits",
+          "name": "communityVisits",
+          "tab": {
+            "label": "Visitas",
+            "order": 30,
+          },
+        },
+      ],
+      "label": {
+        "one": "Comunidade",
+        "other": "Comunidades",
+      },
+      "list": {
+        "columns": [
+          "territory",
+          "origin",
+          "name",
+          "kind",
+          "area",
+          "latitude",
+        ],
+        "filters": [
+          "territory",
+          "kind",
+        ],
+        "search": [
+          "name",
+        ],
+        "sort": {
+          "by": "name",
+          "order": "asc",
+        },
+      },
+      "menu": {},
+      "meta": {},
+      "model": "Community",
+      "name": "communities",
+      "own": [],
+      "permissions": {
+        "read": "communities.read",
+        "write": "communities.write",
+      },
+      "unique": [
+        {
+          "columns": [
+            "territoryId",
+            "name",
+          ],
+          "fields": [
+            "territory",
+            "name",
+          ],
+          "message": "Já existe uma comunidade com este nome no território",
+        },
+      ],
+    },
+    {
+      "display": "notes",
+      "fields": [
+        {
+          "column": "communityId",
+          "hidden": [],
+          "label": "Comunidade",
+          "module": "communities",
+          "name": "community",
+          "optional": false,
+          "ref": {
+            "client": "communitiesApi",
+            "display": "name",
+            "generated": true,
+            "model": "Community",
+            "module": "communities",
+          },
+          "type": "ref",
+        },
+        {
+          "column": "visitedById",
+          "hidden": [],
+          "label": "Visitante",
+          "module": "users",
+          "name": "visitedBy",
+          "optional": false,
+          "ref": {
+            "client": "usuariosApi",
+            "display": "name",
+            "generated": false,
+            "model": "User",
+            "module": "users",
+          },
+          "type": "ref",
+        },
+        {
+          "column": "visitedOn",
+          "hidden": [],
+          "label": "Data",
+          "name": "visitedOn",
+          "optional": false,
+          "type": "date",
+        },
+        {
+          "column": "notes",
+          "hidden": [],
+          "label": "Observações",
+          "name": "notes",
+          "optional": true,
+          "type": "text",
+        },
+      ],
+      "file": "definitions/community-visits.ts",
+      "inverse": [],
+      "label": {
+        "one": "Visita",
+        "other": "Visitas",
+      },
+      "list": {
+        "columns": [
+          "visitedOn",
+          "visitedBy",
+        ],
+        "filters": [
+          "community",
+        ],
+        "search": [
+          "notes",
+        ],
+        "sort": {
+          "by": "createdAt",
+          "order": "desc",
+        },
+      },
+      "menu": {},
+      "meta": {},
+      "model": "CommunityVisit",
+      "name": "community-visits",
+      "own": [],
+      "parent": {
+        "field": "community",
+        "module": "communities",
+        "standalone": false,
+        "tab": {
+          "label": "Visitas",
+          "order": 30,
+        },
+      },
+      "permissions": {
+        "read": "communities.read",
+        "write": "communities.write",
+      },
+      "unique": [],
+    },
+    {
+      "detail": {
+        "tabs": [
+          {
+            "id": "data",
+            "label": "Dados",
+            "order": 10,
+          },
+        ],
+      },
+      "display": "name",
+      "fields": [
+        {
+          "column": "active",
+          "default": true,
+          "hidden": [],
+          "label": "Ativo",
+          "name": "active",
+          "optional": false,
+          "type": "boolean",
+        },
+        {
+          "column": "name",
+          "hidden": [],
+          "label": "Nome",
+          "name": "name",
+          "optional": false,
+          "type": "text",
+        },
+        {
+          "column": "code",
+          "hidden": [
+            "list",
+          ],
+          "label": "Código",
+          "name": "code",
+          "optional": false,
+          "transform": "upper",
+          "type": "text",
+        },
+      ],
+      "file": "definitions/territories.ts",
+      "inverse": [
+        {
+          "field": "origin",
+          "model": "Community",
+          "module": "communities",
+          "name": "communitiesOrigin",
+          "relationName": "CommunityOrigin",
+        },
+        {
+          "field": "territory",
+          "model": "Community",
+          "module": "communities",
+          "name": "communitiesTerritory",
+          "relationName": "CommunityTerritory",
+        },
+      ],
+      "label": {
+        "one": "Território",
+        "other": "Territórios",
+      },
+      "list": {
+        "columns": [
+          "active",
+          "name",
+        ],
+        "filters": [],
+        "search": [
+          "name",
+          "code",
+        ],
+        "sort": {
+          "by": "createdAt",
+          "order": "desc",
+        },
+      },
+      "menu": {
+        "group": "registry",
+        "icon": "Map",
+        "order": 10,
+      },
+      "meta": {},
+      "model": "Territory",
+      "name": "territories",
+      "own": [],
+      "permissions": {
+        "read": "territories.read",
+        "write": "territories.write",
+      },
+      "unique": [],
+    },
+  ],
+}
+`;

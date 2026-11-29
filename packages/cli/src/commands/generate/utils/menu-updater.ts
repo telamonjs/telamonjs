@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { capitalize } from './formatters.js'
+import { insertBeforeArrayClose } from '../../_shared/insert.js'
 
 export interface MenuUpdateOptions {
   name: string
@@ -135,31 +136,6 @@ function generateMenuItemCode(
     ...(item.permission ? [`permission: '${item.permission}',`] : []),
   ]
   return [`${indent}{`, ...lines.map((line) => `${indent}  ${line}`), `${indent}},`].join('\n')
-}
-
-/**
- * Inserts `code` (whole lines) just before the `]` that closes the array
- * opened at `openIndex`, at that array's own nesting depth: a nested `[...]`
- * inside it is skipped. Returns null when the array never closes.
- */
-export function insertBeforeArrayClose(content: string, openIndex: number, code: string): string | null {
-  let depth = 0
-  for (let i = openIndex; i < content.length; i++) {
-    const char = content[i]
-    if (char === '[') depth++
-    else if (char === ']') {
-      depth--
-      if (depth === 0) {
-        // `]` on a line of its own: the code takes the lines just above it
-        const lineStart = content.lastIndexOf('\n', i - 1) + 1
-        if (content.slice(lineStart, i).trim() === '') {
-          return content.slice(0, lineStart) + code + '\n' + content.slice(lineStart)
-        }
-        return content.slice(0, i) + '\n' + code + '\n' + content.slice(i)
-      }
-    }
-  }
-  return null
 }
 
 /**

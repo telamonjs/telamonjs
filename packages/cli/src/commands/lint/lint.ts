@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import chalk from 'chalk'
 import { findCrudConfig, parse } from './ast.js'
 import { type Finding, configRules, fileRules, pageRules } from './rules.js'
-import { findAncestorDir } from '../generate/messages-writer.js'
+import { LOCALES, findAncestorDir, hasI18n, localeMessageFiles } from '../generate/messages-writer.js'
 
 export interface LintReport {
   files: number
@@ -52,9 +52,9 @@ export function lintProject(dir: string): LintReport {
   }
 }
 
-/** Walks up from `dir` looking for `messages/pt-BR.json` (app-level, not per-config-file). */
+/** Walks up from `dir` looking for an app's `messages/` dir, in either layout (app-level, not per-config-file). */
 function findMessagesDir(dir: string): string | undefined {
-  const appRoot = findAncestorDir(dir, (d) => existsSync(join(d, 'messages', 'pt-BR.json')))
+  const appRoot = findAncestorDir(dir, (d) => existsSync(join(d, 'messages')) && hasI18n(d))
   return appRoot ? join(appRoot, 'messages') : undefined
 }
 
@@ -78,29 +78,32 @@ function lineOfJsonKey(raw: string, path: string): number {
 }
 
 /**
- * `i18n-untranslated` (warning): a key whose value in `en.json`/`es.json` is
- * byte-for-byte the same as `pt-BR.json` -- a stub `writeModuleMessages` wrote
- * that nobody has translated yet.
+ * `i18n-untranslated` (warning): a key whose value in en/es is byte-for-byte
+ * the same as in pt-BR -- a stub `writeModuleMessages` wrote that nobody has
+ * translated yet. Reads either layout: `messages/<locale>.json` or
+ * `messages/<locale>/<namespace>.json` (the namespace prefixes the keys).
  */
 function i18nUntranslatedFindings(messagesDir: string): Finding[] {
-  const ptFile = join(messagesDir, 'pt-BR.json')
-  if (!existsSync(ptFile)) return []
-  const pt = flattenMessages(JSON.parse(readFileSync(ptFile, 'utf-8')))
+  const [source, ...targets] = LOCALES
+  const read = (locale: string) =>
+    localeMessageFiles(messagesDir, locale).map(({ file, namespace }) => {
+      const raw = readFileSync(file, 'utf-8')
+      return { file, raw, messages: flattenMessages(JSON.parse(raw), namespace) }
+    })
+  const pt: Record<string, string> = Object.assign({}, ...read(source).map((f) => f.messages))
   const out: Finding[] = []
-  for (const locale of ['en', 'es']) {
-    const file = join(messagesDir, `${locale}.json`)
-    if (!existsSync(file)) continue
-    const raw = readFileSync(file, 'utf-8')
-    const data = flattenMessages(JSON.parse(raw))
-    for (const [path, value] of Object.entries(pt)) {
-      if (data[path] === value) {
-        out.push({
-          rule: 'i18n-untranslated',
-          severity: 'warning',
-          message: `\`${path}\` — same value as pt-BR.json in ${locale}.json (not translated)`,
-          file,
-          line: lineOfJsonKey(raw, path),
-        })
+  for (const locale of targets) {
+    for (const { file, raw, messages } of read(locale)) {
+      for (const [path, value] of Object.entries(messages)) {
+        if (pt[path] === value) {
+          out.push({
+            rule: 'i18n-untranslated',
+            severity: 'warning',
+            message: `\`${path}\` — same value as ${source} in ${relative(messagesDir, file)} (not translated)`,
+            file,
+            line: lineOfJsonKey(raw, path),
+          })
+        }
       }
     }
   }

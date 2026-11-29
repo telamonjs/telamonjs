@@ -1,0 +1,768 @@
+/**
+ * Web templates of `telamonjs generate module` (monorepo target): the REST
+ * client, the `CrudConfig` (`config.tsx` + the owned `config.custom.tsx`), the
+ * list page and the menu entry. Pure functions of a normalized module; the
+ * output follows the template's Prettier style and passes `telamonjs lint`.
+ *
+ * Text is never a literal: labels are `msg('<module>.fields.<field>')`, enum
+ * labels `msg('<module>.options.<field>.<value>')` (both written to the
+ * messages by `messagesBlock`), chrome text comes from the library's own
+ * `telamonjs.*` messages.
+ */
+import type { NormalizedField, NormalizedModule } from '../load.js'
+import { camelCase, capitalize, kebabCase, lowerFirst } from '../../utils/formatters.js'
+import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
+import { domainImport, enums } from '../domain.js'
+import { enumConst } from '../api/names.js'
+
+type RefNormalizedField = Extract<NormalizedField, { type: 'ref' }>
+
+/** A single-quoted TS string literal. */
+const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+
+export const apiVar = (mod: NormalizedModule) => `${camelCase(mod.name)}Api`
+export const configVar = (mod: NormalizedModule) => `${camelCase(mod.name)}Config`
+const formDataType = (mod: NormalizedModule) => `${mod.model}FormData`
+/** `territoriesApi` → `territories-client`, `usuariosApi` → `usuarios-client` (the template's naming). */
+export const clientFile = (client: string) => `${kebabCase(client.replace(/Api$/, ''))}-client`
+/** The options loader exported by config.tsx for a parent: `territoriesOptions`. */
+const optionsVar = (ref: RefNormalizedField['ref']) => `${lowerFirst(ref.client.replace(/Api$/, ''))}Options`
+
+const fieldMsg = (mod: NormalizedModule, f: NormalizedField) => `msg(${q(`${mod.name}.fields.${f.name}`)})`
+const refs = (fields: NormalizedField[]) => fields.filter((f): f is RefNormalizedField => f.type === 'ref')
+/** One entry per parent client, in first-use order. */
+const parents = (fields: NormalizedField[]) => [...new Map(refs(fields).map(f => [f.ref.client, f.ref])).values()]
+const field = (mod: NormalizedModule, name: string) => mod.fields.find(f => f.name === name) as NormalizedField
+/** The select options of an enum: the domain file's list, each value with its message. */
+const enumOptions = (mod: NormalizedModule, f: NormalizedField) =>
+  `${enumConst(mod.model, f.name)}.map((value) => ({ value, label: msg(\`${mod.name}.options.${f.name}.\${value}\`) }))`
+/** The import of the enum lists `fields` use from the module's domain file, or ''. */
+const enumImport = (mod: NormalizedModule, fields: NormalizedField[], sharedPackage: string) => {
+  const lists = enums(fields).map(f => enumConst(mod.model, f.name))
+  return lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
+}
+
+// ---------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------
+
+/** The module's namespace in the source locale: every text the web templates reference. */
+export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
+  const lower = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1)
+  const fields = Object.fromEntries(mod.fields.map(f => [f.name, f.label]))
+  const descriptions = Object.fromEntries(mod.fields.flatMap(f => (f.description ? [[f.name, f.description]] : [])))
+  const options = Object.fromEntries(mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])))
+  return {
+    title: mod.label.other,
+    one: mod.label.one,
+    counter: `{count, plural, one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
+    fields,
+    ...(Object.keys(descriptions).length ? { descriptions } : {}),
+    ...(Object.keys(options).length ? { options } : {}),
+    ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
+    ...(mod.parent?.tab ? { tab: mod.parent.tab.label } : {}),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// REST client — src/lib/api/<name>-client.ts
+// ---------------------------------------------------------------------------
+
+export function renderClient(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
+  // The wire type lives in the client-safe domain file (design §5); a preset's
+  // \`client.fields\` extend it here.
+  const fields = slot(preset, 'client.fields', mod, '  ')
+  const from = q(domainImport(sharedPackage, mod))
+  const entity = fields
+    ? `import type { ${mod.model} as ${mod.model}Row } from ${from}\n${slot(preset, 'client.imports', mod)}\nexport interface ${mod.model} extends ${mod.model}Row {\n${fields}}\n`
+    : `import type { ${mod.model} } from ${from}\n${slot(preset, 'client.imports', mod)}\nexport type { ${mod.model} }\n`
+  return `/**
+ * The ONLY file that talks to the ${mod.name} API. config.tsx and components
+ * import from here, never from apiGet/apiPost directly. Extra endpoints go in
+ * a hand-written file next to this one.
+ */
+import type { ListQueryParams, PaginatedResponse } from '@telamonjs/ui'
+import { apiDelete, apiGet, apiPatch, apiPost } from './client'
+import type { ${formDataType(mod)} } from '@/app/admin/${mod.name}/config'
+${entity}
+const BASE_URL = '/${mod.name}'
+
+export const ${apiVar(mod)} = {
+  list: (params: ListQueryParams): Promise<PaginatedResponse<${mod.model}>> => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      pageSize: String(params.pageSize),
+    })
+    if (params.search) query.set('search', params.search)
+    if (params.sortBy) query.set('sortBy', params.sortBy)
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder)
+    // Toolbar filters arrive keyed by column (\`territoryId\`), the API's query params
+    for (const [name, value] of Object.entries(params.filters ?? {})) {
+      if (value !== undefined && value !== null && value !== '') query.set(name, String(value))
+    }
+    return apiGet(\`\${BASE_URL}?\${query}\`)
+  },
+  getById: (id: string): Promise<${mod.model}> => apiGet(\`\${BASE_URL}/\${id}\`),
+  create: (data: ${formDataType(mod)}): Promise<${mod.model}> => apiPost(BASE_URL, data),
+  update: (id: string, data: Partial<${formDataType(mod)}>): Promise<${mod.model}> =>
+    apiPatch(\`\${BASE_URL}/\${id}\`, data),
+  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),
+}
+`
+}
+
+// ---------------------------------------------------------------------------
+// config.tsx
+// ---------------------------------------------------------------------------
+
+/** Form value → API value. FormData submits strings, the masked date field an ISO instant. */
+const PREPROCESS = {
+  text: `const text = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v)`,
+  upper: `const upper = (v: unknown) => (typeof v === 'string' ? v.trim().toUpperCase() || null : v)`,
+  lower: `const lower = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() || null : v)`,
+  num: `const num = (v: unknown) => (v === '' || v === null || v === undefined ? null : Number(v))`,
+  bool: `const bool = (v: unknown) => (typeof v === 'string' ? v === 'true' : v)`,
+  // The date field sends an ISO instant (local noon), the API a 'YYYY-MM-DD' day
+  day: `const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) || null : v)`,
+  option: `const option = (v: unknown) => (v === '' ? null : v)`,
+} as const
+type Preprocess = keyof typeof PREPROCESS
+
+function zodFor(f: NormalizedField, mod: NormalizedModule): { pre: Preprocess; schema: string } {
+  switch (f.type) {
+    case 'text': {
+      let schema = 'z.string()'
+      if (f.maxLength !== undefined) schema += `.max(${f.maxLength})`
+      if (f.pattern !== undefined) schema += `.regex(new RegExp(${q(f.pattern)}))`
+      return { pre: f.transform ?? 'text', schema }
+    }
+    case 'date':
+      return { pre: 'day', schema: `z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)` }
+    case 'boolean':
+      return { pre: 'bool', schema: 'z.boolean()' }
+    case 'int':
+      return { pre: 'num', schema: 'z.number().int().min(-2147483648).max(2147483647)' }
+    case 'decimal': {
+      const limit = 10 ** (f.precision - f.scale)
+      return { pre: 'num', schema: `z.number().gt(-${limit}).lt(${limit})` }
+    }
+    case 'coordinate': {
+      const limit = f.axis === 'lat' ? 90 : 180
+      return { pre: 'num', schema: `z.number().min(-${limit}).max(${limit})` }
+    }
+    case 'enum':
+      return { pre: 'option', schema: `z.enum(${enumConst(mod.model, f.name)})` }
+    case 'ref':
+      return { pre: 'option', schema: 'z.string().min(1)' }
+  }
+}
+
+function formType(f: NormalizedField): string {
+  switch (f.type) {
+    case 'int':
+      return 'number'
+    case 'decimal':
+    case 'coordinate':
+      return 'float'
+    case 'enum':
+    case 'ref':
+      return 'relationship'
+    default:
+      return f.type
+  }
+}
+
+function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): string {
+  const lines = [`name: ${q(f.column)}`, `label: ${fieldMsg(mod, f)}`, `type: ${q(formType(f))}`]
+  if (!f.optional) lines.push('required: true')
+  if (first) lines.push('focus: true')
+  if (f.description) lines.push(`description: msg(${q(`${mod.name}.descriptions.${f.name}`)})`)
+  if (f.type === 'enum') lines.push(`loadField: async () => ${enumOptions(mod, f)}`)
+  if (f.type === 'ref') lines.push(`loadField: ${optionsVar(f.ref)}`)
+  return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
+}
+
+function column(mod: NormalizedModule, f: NormalizedField): string {
+  const header = `header: ${fieldMsg(mod, f)}`
+  const v = `row.original.${f.column}`
+  const guard = (expr: string, empty = 'null') => (f.optional ? `${v} === null ? ${empty} : ${expr}` : expr)
+  switch (f.type) {
+    case 'ref':
+      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
+    case 'enum':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)},\n  },`
+    case 'boolean':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => <Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />,\n  },`
+    case 'date':
+      return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => formatDay(${v}) },`
+    case 'decimal':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`, "''")},\n  },`
+    default:
+      return `  { ${header}, accessorKey: ${q(f.column)} },`
+  }
+}
+
+export function renderConfig(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
+  const Entity = mod.model
+  const api = apiVar(mod)
+  const formFields = mod.fields.filter(f => !f.hidden.includes('form'))
+  const columns = mod.list.columns.map(name => field(mod, name))
+  const zod = formFields.map(f => ({ f, ...zodFor(f, mod) }))
+  const used = new Set(zod.map(z => z.pre))
+  const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
+  const usesMsgComponent = columns.some(f => f.type === 'enum' || f.type === 'boolean')
+  const formatDay = columns.some(f => f.type === 'date')
+
+  const parentImports = parents(formFields)
+    .map(ref => `import { ${ref.client} } from '@/lib/api/${clientFile(ref.client)}'`)
+  const optionLoaders = parents(formFields).map(
+    ref => `/** Options of the ${ref.module} selects and filters (value: id, label: ${ref.display}). */
+// ponytail: first 100 parents by ${ref.display}; a search-as-you-type select when a parent list outgrows it
+export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label: string }>> => {
+  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, sortBy: ${q(ref.display)}, sortOrder: 'asc' })
+  return data.map((row) => ({ value: row.id, label: String(row.${ref.display}) }))
+}`
+  )
+
+  const defaults = formFields.flatMap(f => {
+    const value = 'default' in f && f.default !== undefined ? f.default : f.type === 'boolean' ? false : undefined
+    return value === undefined ? [] : [`${f.column}: ${typeof value === 'string' ? q(value) : String(value)}`]
+  })
+  const sort = mod.list.sort
+  const sortBy = sort.by === 'createdAt' || sort.by === 'updatedAt' ? sort.by : field(mod, sort.by).column
+  const display = field(mod, mod.display)
+  const title = (v: string) => `String(${v}.${display.column}${display.optional ? " ?? ''" : ''})`
+
+  return `'use client'
+
+import { z } from 'zod'
+import type { CrudColumnDef, CrudConfig, FormSection } from '@telamonjs/ui'
+import { msg${usesMsgComponent ? ', Msg' : ''} } from '@telamonjs/ui/i18n'
+import { getIcon } from '@/lib/icons'
+import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
+${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
+
+// ============================================================================
+// 1. VALIDATION SCHEMA
+// ============================================================================
+${helpers.join('\n')}
+
+export const validationSchema = z.object({
+${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}${f.optional ? '.nullish()' : ''}),`).join('\n')}
+})
+
+export type ${formDataType(mod)} = z.infer<typeof validationSchema>
+${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
+    formatDay
+      ? `
+// 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
+const formatDay = (value: string | null) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '')
+`
+      : ''
+  }
+// ============================================================================
+// 2. COLUMNS
+// ============================================================================
+export const columns: CrudColumnDef<${Entity}>[] = [
+${columns.map(f => column(mod, f)).join('\n')}
+]
+
+// ============================================================================
+// 3. FORM SECTIONS (rendered inside the create/edit dialogs)
+// ============================================================================
+export const formSections: FormSection[] = [
+  {
+    label: msg('telamonjs.common.details'),
+    grid: '2',
+    fields: [
+${formFields.map((f, i) => formField(mod, f, i === 0)).join('\n')}
+    ],
+  },
+]
+
+// ============================================================================
+// 4. CRUD CONFIG (adjust it in config.custom.tsx, never here)
+// ============================================================================
+const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
+  module: {
+    name: ${q(mod.name)},
+    title: msg(${q(`${mod.name}.title`)}),
+    description: msg(${q(`${mod.name}.title`)}),
+    route: ${q(`/admin/${mod.name}`)},
+  },
+
+  // Checked with the PermissionsProvider's \`can\`; the API enforces the same codes.
+  permissions: {
+    view: ${q(mod.permissions.read)},
+    create: ${q(mod.permissions.write)},
+    edit: ${q(mod.permissions.write)},
+    delete: ${q(mod.permissions.write)},
+  },
+
+  list: {
+    // Empty: the shell breadcrumb already names the page.
+    title: '',
+    description: '',
+    columns,
+    defaultSortBy: ${q(sortBy)},
+    defaultSortOrder: ${q(sort.order)},
+    serverSidePagination: true,
+    infiniteScroll: true,
+    defaultPageSize: 100,
+    toolbar: { counterLabel: msg(${q(`${mod.name}.counter`)})${mod.list.search.length ? '' : ', showSearch: false'} },
+  },
+
+  form: { sections: formSections, validation: validationSchema },
+
+  query: { queryKey: [${q(mod.name)}], queryFn: ${api}.list, staleTime: 30_000 },
+
+  mutations: {
+    // mutationFn resolves { success, data? }: the client returns the raw entity.
+    create: {
+      mutationFn: async (data) => ({ success: true, data: await ${api}.create(data) }),
+      invalidates: [[${q(mod.name)}]],
+    },
+    update: {
+      mutationFn: async ({ id, data }) => ({ success: true, data: await ${api}.update(id, data) }),
+      invalidates: [[${q(mod.name)}]],
+    },
+    delete: {
+      mutationFn: async ({ id }) => {
+        await ${api}.delete(id)
+        return { success: true }
+      },
+      invalidates: [[${q(mod.name)}]],
+    },
+    // The entity's columns are the form's field names
+    getForEdit: ${api}.getById,
+  },
+
+  actionsConfig: {${mod.detail ? `
+    // The detail hub (/admin/${mod.name}/<id>): tabs with the record and its sub-resources
+    custom: [
+      {
+        id: 'open',
+        position: 'before',
+        icon: getIcon('ArrowRight'),
+        tooltip: msg('telamonjs.common.details'),
+        href: (row) => \`/admin/${mod.name}/\${row.id}\`,
+      },
+    ],` : ''}
+    standard: {
+      view: false,
+      edit: { icon: getIcon('Pencil'), tooltip: msg('telamonjs.common.edit') },
+      delete: {
+        icon: getIcon('Trash2'),
+        tooltip: msg('telamonjs.common.delete'),
+        confirmDialog: {
+          title: (row) => ${title('row')},
+          description: msg('telamonjs.dialog.confirmDeleteDescription'),
+          confirmText: msg('telamonjs.common.delete'),
+          cancelText: msg('telamonjs.common.cancel'),
+          variant: 'destructive',
+        },
+      },
+    },
+  },
+
+  dialogs: {
+    edit: { urlParam: 'edit', title: (item) => ${title('item')} },
+    create: {
+      urlParam: 'create',
+      title: msg(${q(`${mod.name}.one`)}),${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
+    },
+  },
+}
+
+export const ${configVar(mod)} = customize(baseConfig)
+${mod.parent ? subresourceFactory(mod) : ''}`
+}
+
+/** `communityVisitsConfigFor`: the sub-resource's config scoped to one parent row. */
+export const factoryVar = (mod: NormalizedModule) => `${configVar(mod)}For`
+
+/**
+ * A sub-resource's list inside its parent's tab: rows of that parent only
+ * (`?<parent>Id=`), the parent field hidden from the dialogs (`visibleWhen`
+ * drops it from the submitted values) and sent by the create mutation.
+ */
+function subresourceFactory(mod: NormalizedModule): string {
+  const config = configVar(mod)
+  const parent = field(mod, (mod.parent as NonNullable<NormalizedModule['parent']>).field)
+  const id = parent.column
+  return `
+const hideParent = <F extends { name: string }>(f: F) => (f.name === ${q(id)} ? { ...f, visibleWhen: () => false } : f)
+
+/** This list inside a ${parent.name} detail tab: its rows only; the dialogs hide the ${parent.name} and create under it. */
+export const ${factoryVar(mod)} = (${id}: string): typeof ${config} => ({
+  ...${config},
+  query: {
+    ...${config}.query,
+    queryKey: [${q(mod.name)}, ${id}],
+    queryFn: (params) => ${apiVar(mod)}.list({ ...params, filters: { ...params.filters, ${id} } }),
+  },
+  form: {
+    ...${config}.form,
+    sections: [${config}.form?.sections ?? formSections].flat().map((section) => ({
+      ...section,
+      fields: section.fields.map((f) => (Array.isArray(f) ? f.map(hideParent) : hideParent(f))) as FormSection['fields'],
+    })),
+  },
+  mutations: {
+    ...${config}.mutations,
+    create: {
+      invalidates: [[${q(mod.name)}]],
+      ...${config}.mutations.create,
+      mutationFn: async (data) => ({ success: true, data: await ${apiVar(mod)}.create({ ...data, ${id} }) }),
+    },
+  },
+})
+`
+}
+
+/** The owned seam: created once, never rewritten. */
+export function renderConfigCustom(mod: NormalizedModule): string {
+  const T = `CrudConfig<${mod.model}, ${formDataType(mod)}>`
+  return `import type { CrudConfig } from '@telamonjs/ui'
+import type { ${mod.model} } from '@/lib/api/${clientFile(apiVar(mod))}'
+import type { ${formDataType(mod)} } from './config'
+
+/**
+ * Hand-written adjustments to the generated config.tsx: extra columns, custom
+ * actions, a view dialog. Created once by \`telamonjs generate module\`; the
+ * generator never touches this file again.
+ */
+export const customize = (
+  config: ${T}
+): ${T} => config
+`
+}
+
+// ---------------------------------------------------------------------------
+// page.tsx
+// ---------------------------------------------------------------------------
+
+export function renderPage(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
+  const imports = slot(preset, 'page.imports', mod)
+  const props = preset.fragments('page.props', mod).map(p => ` ${p.trim()}`).join('')
+  const Page = `${capitalize(camelCase(mod.name))}Page`
+  const config = configVar(mod)
+  const filters = mod.list.filters.map(name => field(mod, name))
+  if (!filters.length) {
+    return `'use client'
+
+import { ListPage } from '@telamonjs/ui'
+${imports}import { ${config} } from './config'
+
+// All CRUD happens in dialogs on this list: there are no new/ or edit routes.
+export default function ${Page}() {
+  return <ListPage config={${config}}${props} />
+}
+`
+  }
+
+  const parentRefs = parents(filters)
+  const queryVar = (ref: RefNormalizedField['ref']) => optionsVar(ref).replace(/Options$/, '')
+  const queries = parentRefs.map(
+    ref => `  const ${queryVar(ref)} = useQuery({
+    queryKey: [${q(ref.module)}, 'options'],
+    queryFn: ${optionsVar(ref)},
+    staleTime: 60_000,
+  })`
+  )
+  const filterConfig = (f: NormalizedField) => {
+    const options =
+      f.type === 'ref'
+        ? `...(${queryVar(f.ref)}.data ?? [])`
+        : `...${enumOptions(mod, f)}`
+    return `        {
+          key: ${q(f.column)},
+          label: ${fieldMsg(mod, f)},
+          displayMode: 'select',
+          allValue: 'all',
+          options: [
+            { value: 'all', label: msg('telamonjs.common.all') },
+            ${options},
+          ],
+        },`
+  }
+  const filtered = (indent: string) =>
+    `({
+  ...${config},
+  list: {
+    ...${config}.list,
+    toolbar: {
+      ...${config}.list.toolbar,
+      filters: [
+${filters.map(filterConfig).join('\n')}
+      ],
+    },
+  },
+})`.replace(/\n/g, `\n${indent}`)
+  const header = (react: boolean) => `'use client'
+
+${react ? `import { useMemo } from 'react'\nimport { useQuery } from '@tanstack/react-query'\n` : ''}import { ListPage } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+${enumImport(mod, filters, sharedPackage)}${imports}import { ${[config, ...parentRefs.map(optionsVar)].join(', ')} } from './config'
+
+// All CRUD happens in dialogs on this list: there are no new/ or edit routes.
+`
+  if (!parentRefs.length) {
+    return `${header(false)}// One toolbar select per list filter.
+const config: typeof ${config} = ${filtered('')}
+
+export default function ${Page}() {
+  return <ListPage config={config}${props} />
+}
+`
+  }
+  return `${header(true)}// One toolbar select per list filter; parent options load once (React Query).
+export default function ${Page}() {
+${queries.join('\n')}
+  const config = useMemo(
+    (): typeof ${config} => ${filtered('    ')},
+    [${parentRefs.map(ref => `${queryVar(ref)}.data`).join(', ')}]
+  )
+
+  return <ListPage config={config}${props} />
+}
+`
+}
+
+// ---------------------------------------------------------------------------
+// Menu
+// ---------------------------------------------------------------------------
+
+/** The menu entry as one line: an item of a single-file `menuConfig`. */
+export function menuItemLine(mod: NormalizedModule): string {
+  const parts = [
+    `id: ${q(mod.name)}`,
+    `type: 'single'`,
+    `title: msg(${q(`${mod.name}.title`)})`,
+    `href: ${q(`/admin/${mod.name}`)}`,
+    ...(mod.menu.icon ? [`icon: ${q(mod.menu.icon)}`] : []),
+    `permission: ${q(mod.permissions.read)}`,
+  ]
+  return `{ ${parts.join(', ')} },`
+}
+
+/** `src/config/menu/<name>.ts` of a per-module menu folder. */
+export function renderMenuFile(mod: NormalizedModule): string {
+  const extra = [
+    ...(mod.menu.group ? [`group: ${q(mod.menu.group)}`] : []),
+    ...(mod.menu.order !== undefined ? [`order: ${mod.menu.order}`] : []),
+  ]
+  const item = menuItemLine(mod).replace(/ },$/, extra.length ? `, ${extra.join(', ')} },` : ' },')
+  return `import type { SingleMenuItem } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+
+/** This module's menu entry: \`group\` is the id of a menu group, \`order\` sorts it among its siblings. */
+export const ${camelCase(mod.name)}: Array<SingleMenuItem & { group?: string; order?: number }> = [
+  ${item}
+]
+`
+}
+
+// ---------------------------------------------------------------------------
+// Detail hub — [id]/page.tsx, [id]/tabs.ts, _components/*Tab.tsx (design §2.5)
+// ---------------------------------------------------------------------------
+
+/** The record query shared by the hub's header and the data tab (React Query dedupes it). */
+const detailQuery = (mod: NormalizedModule) =>
+  `{ queryKey: [${q(mod.name)}, 'detail', id], queryFn: () => ${apiVar(mod)}.getById(id) }`
+
+/** `history` → `HistoryTab`; the `data` tab is `DataTab`. */
+export const tabComponent = (id: string) => `${capitalize(camelCase(id))}Tab`
+
+/** A tab's component import in a parent's `tabs.ts` (one sorted line, keyed by the component). */
+export const TAB_IMPORT = /^import \{ (\w+) \} from '@\/app\/admin\/[\w-]+\/_components\/\w+'$/
+/** A tab's entry in `tabs` (one sorted line, keyed by the tab id). */
+export const TAB_ENTRY = /^\s*\{ id: '([^']+)',/
+
+export interface TabLine {
+  import: string
+  entry: string
+}
+
+/** The detail tabs a module declares (`detail.tabs`). */
+export function ownTabLines(mod: NormalizedModule): TabLine[] {
+  return (mod.detail?.tabs ?? []).map(t => ({
+    import: `import { ${tabComponent(t.id)} } from '@/app/admin/${mod.name}/_components/${tabComponent(t.id)}'`,
+    entry: `{ id: ${q(t.id)}, label: msg(${q(`${mod.name}.tabs.${t.id}`)}), order: ${t.order}, component: ${tabComponent(t.id)} },`,
+  }))
+}
+
+/** The line a sub-resource adds to its parent's `tabs.ts`, gated by the child's read permission. */
+export function childTabLine(mod: NormalizedModule): TabLine {
+  const Tab = tabComponent(mod.name)
+  const order = mod.parent?.tab?.order ?? 0
+  return {
+    import: `import { ${Tab} } from '@/app/admin/${mod.name}/_components/${Tab}'`,
+    entry: `{ id: ${q(mod.name)}, label: msg(${q(`${mod.name}.tab`)}), order: ${order}, permission: ${q(mod.permissions.read)}, component: ${Tab} },`,
+  }
+}
+
+/**
+ * `[id]/tabs.ts`, created once: the module's own tabs plus its generated
+ * sub-resources. Shared afterwards: the generator only inserts lines.
+ */
+export function renderTabs(mod: NormalizedModule, lines: TabLine[]): string {
+  const sorted = <T>(list: T[], key: (t: T) => string) => [...list].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+  const imports = sorted(lines.map(l => l.import), l => l.match(TAB_IMPORT)?.[1] ?? l)
+  const entries = sorted(lines.map(l => l.entry), l => l.match(TAB_ENTRY)?.[1] ?? l)
+  return `/**
+ * The tabs of the ${mod.name} detail page: one import and one line per tab,
+ * in alphabetical order. \`telamonjs generate module\` created this file and
+ * only inserts lines here (the definition's detail.tabs, each sub-resource's
+ * parent.tab); add a hand-written tab the same way.
+ */
+import type { ComponentType } from 'react'
+import { msg, type I18nText } from '@telamonjs/ui/i18n'
+${imports.join('\n')}
+
+export interface DetailTab {
+  id: string
+  label: I18nText
+  /** Left to right, ascending. */
+  order: number
+  /** Hidden for users without it. */
+  permission?: string
+  /** Gets the id of the record the page shows. */
+  component: ComponentType<{ id: string }>
+}
+
+// prettier-ignore
+export const tabs: DetailTab[] = [
+${entries.map(e => `  ${e}`).join('\n')}
+]
+`
+}
+
+export function renderDetailPage(mod: NormalizedModule): string {
+  const display = field(mod, mod.display)
+  const title = `String(data.${display.column}${display.optional ? " ?? ''" : ''})`
+  const Page = `${mod.model}DetailPage`
+  return `'use client'
+
+import { useParams } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { AdminHeader, AdminTabs, ShellPage, useTabUrlSync } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+import { useSession } from '@/hooks/use-session'
+import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+import { can } from '@/lib/permissions'
+import { tabs } from './tabs'
+
+// The detail hub of a ${mod.name} record: a header and the tabs of tabs.ts.
+// It only reads: records are created and edited in the list's dialogs.
+export default function ${Page}() {
+  const { id } = useParams<{ id: string }>()
+  const { user } = useSession()
+  const { data } = useQuery(${detailQuery(mod)})
+  const visible = tabs.filter((t) => !t.permission || can(user, t.permission)).sort((a, b) => a.order - b.order)
+  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id) })
+
+  return (
+    <ShellPage>
+      <AdminHeader title={data ? ${title} : msg(${q(`${mod.name}.one`)})}${mod.menu.icon ? ` icon=${q(mod.menu.icon)}` : ''} />
+      <AdminTabs
+        tabs={visible.map(({ id: value, label, component: Tab }) => ({ value, label, content: <Tab id={id} /> }))}
+        value={activeTab}
+        onValueChange={setTab}
+      />
+    </ShellPage>
+  )
+}
+`
+}
+
+/** The read-only value of a field in the data tab, from \`row\`. */
+function viewValue(mod: NormalizedModule, f: NormalizedField): string {
+  const v = `row.${f.column}`
+  const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
+  switch (f.type) {
+    case 'ref':
+      return `row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? ' ?? null' : ''}`
+    case 'enum':
+      return guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)
+    case 'boolean':
+      return `<Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />`
+    case 'date':
+      // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
+      return guard(`${v}.slice(0, 10).split('-').reverse().join('/')`)
+    case 'decimal':
+      return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
+    default:
+      return v
+  }
+}
+
+/** `_components/DataTab.tsx`: the record's fields (all but those hidden from both list and form). */
+export function renderDataTab(mod: NormalizedModule): string {
+  const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')))
+  const usesMsg = shown.some(f => f.type === 'enum' || f.type === 'boolean')
+  const fields = shown.map(f => `        { name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`)
+  return `'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { LoadingSkeleton, QueryErrorState } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
+import { msg${usesMsg ? ', Msg' : ''} } from '@telamonjs/ui/i18n'
+import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+
+/** The fields of a ${mod.name} record, read-only: editing stays in the list's dialog. */
+export function DataTab({ id }: { id: string }) {
+  const { data: row, error, refetch } = useQuery(${detailQuery(mod)})
+  if (error) return <QueryErrorState error={error} onRetry={refetch} />
+  if (!row) return <LoadingSkeleton shape='card' />
+
+  return (
+    <DetailCard
+      fieldLayout='2-col'
+      fields={[
+${fields.join('\n')}
+      ]}
+    />
+  )
+}
+`
+}
+
+/** An owned stub for a declared tab other than \`data\`: created once, the app fills it. */
+export function renderOwnedTab(mod: NormalizedModule, tab: { id: string; label: string }): string {
+  return `'use client'
+
+/**
+ * The "${tab.label}" tab of the ${mod.name} detail page. Created once by
+ * \`telamonjs generate module\`: yours to fill; it gets the record's id.
+ */
+export function ${tabComponent(tab.id)}(_props: { id: string }) {
+  return null
+}
+`
+}
+
+/** \`_components/<Name>Tab.tsx\` of a sub-resource: its list, embedded in the parent's tab. */
+export function renderChildTab(mod: NormalizedModule): string {
+  const parent = field(mod, (mod.parent as NonNullable<NormalizedModule['parent']>).field)
+  return `'use client'
+
+import { useMemo } from 'react'
+import { ListPage } from '@telamonjs/ui'
+import { ${factoryVar(mod)} } from '../config'
+
+/**
+ * The ${mod.name} of one ${parent.name}, in a tab of its detail page
+ * (registered with one line in that page's tabs.ts).
+ *
+ * AdminTabs keeps every tab mounted: \`dialogUrlSync={false}\` stops two lists
+ * from both opening on one \`?edit=\`, and the toolbar's add button exists once
+ * per mounted list (inactive tabs are hidden, so role queries see only the
+ * active one; text and test-id queries see them all).
+ */
+export function ${tabComponent(mod.name)}({ id }: { id: string }) {
+  const config = useMemo(() => ${factoryVar(mod)}(id), [id])
+  return <ListPage config={config} embedded dialogUrlSync={false} />
+}
+`
+}

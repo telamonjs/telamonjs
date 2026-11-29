@@ -4,7 +4,8 @@
   "private": true,
   "exports": {
     "./prisma": "./dist/lib/prisma.js",
-    "./rbac": "./dist/rbac.js"
+    "./rbac": "./dist/rbac.js",
+    "./domain/*": "./dist/domain/*.js"
   },
   "scripts": {
     "postinstall": "prisma generate",

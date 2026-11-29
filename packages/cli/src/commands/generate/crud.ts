@@ -15,7 +15,8 @@ import {
   listPrismaModels,
   PrismaField,
 } from './utils/prisma-detector.js'
-import { insertBeforeArrayClose, updateMenuItems } from './utils/menu-updater.js'
+import { updateMenuItems } from './utils/menu-updater.js'
+import { insertBeforeArrayClose } from '../_shared/insert.js'
 import { capitalize, singular } from './utils/formatters.js'
 import { hasI18n, writeModuleMessages } from './messages-writer.js'
 

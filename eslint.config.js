@@ -26,6 +26,7 @@ export default [
       'packages/*/dist/**',
       'packages/cli/dist/**',
       'packages/cli/src/commands/lint/__fixtures__/**', // verbatim copies of consumer modules (lint fixtures)
+      'packages/cli/src/commands/generate/module/__fixtures__/monorepo/golden/**', // generate module output (golden files)
       '**/storybook-static/**',
       'packages/queue/examples/**',
       '**/*.cjs',

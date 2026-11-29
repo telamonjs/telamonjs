@@ -675,7 +675,8 @@ It also adds `<name>.read` and `<name>.write` to `PERMISSIONS` in `src/rbac.ts`
 (`packages/shared/src/rbac.ts` from a monorepo's `apps/web`), adds the module
 to the menu with `permission: '<name>.read'` and gives the `CrudConfig` the
 same codes in `permissions`, writes the module's messages to
-`messages/{pt-BR,en,es}.json` when the app has i18n, and formats the files with
+`messages/{pt-BR,en,es}.json` when the app has i18n (or to
+`messages/<locale>/<name>.json` when the app keeps one file per namespace), and formats the files with
 Prettier when it is available. In an app whose `src/lib/auth.ts` has no
 `requirePermission()` (one created before the template shipped RBAC), it stops
 before writing anything and names the template files to add first.
@@ -704,10 +705,106 @@ the other roles that need the module. Icons are resolved by name from
 `src/lib/icons.ts`.
 
 <Callout type='warn' title='Monorepo apps'>
-  The generated Route Handlers import `@/lib/prisma`, which only exists in the single-app
-  template. In a monorepo, the API belongs in `apps/api`: move the data access there and
-  point the generated client at it.
+  `generate crud` is the generator for single-package apps: its Route Handlers import
+  `@/lib/prisma`, which only exists in the single-app template. In a monorepo, use
+  [`generate module`](#generate-module), which writes the API in `apps/api`.
 </Callout>
+
+---
+
+## generate module
+
+```bash
+telamonjs generate module [name...] [options]
+```
+
+Generates and regenerates modules from declarative definitions, one file per
+module in `telamonjs/modules/` (`defineModule` from `@telamonjs/cli/module`;
+`modulesDir` in `telamonjs.config.ts` moves the folder). With no name it runs
+every definition. It targets the monorepo layout (single-package apps keep
+`generate crud`): the Prisma model, the Nest module under
+`apps/api/src/modules/<name>/` (DTOs, controller, service), the permission
+catalog lines, the `AppModule` import, and the web list, dialogs, menu entry and
+messages. The [walkthrough](/docs/guides/generate-module) builds a parent and a
+sub-resource, customizes them, adds a preset and runs the specs.
+
+| Field `type` | Column | Keys besides `label`, `optional`, `description`, `hidden` |
+| --- | --- | --- |
+| `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
+| `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
+| `boolean` | `Boolean` | `default` |
+| `int` | `Int` | `default` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
+| `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
+| `enum` | `String` checked against `values` | `values` (value → label), `default` |
+| `ref` | `<field>Id` + relation, `onDelete: Restrict` | `module`; a hand-written parent also `model`, `client`, `display` |
+
+Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
+`unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
+`detail: { tabs }`, `parent: { field, tab, standalone }`, `permissions`, `menu`,
+`own` (generated files the app takes over) and `meta` (preset keys, typed by
+augmenting `ModuleMeta`).
+
+Generated files start with a `@generated` header holding a hash of their
+content and are rewritten on every run; a generated file edited by hand stops
+the run before anything is written. Owned files (`<name>.service.ts`,
+`<name>.module.ts`, `<name>.spec.ts`, `config.custom.tsx`, `[id]/tabs.ts`, tab
+stubs) are created once and never rewritten: business rules override the
+generated service's hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`,
+`toOutput`, `assertParentVisible`), and `customize()` in `config.custom.tsx`
+adjusts the generated `CrudConfig`. The module's messages go to every locale in
+either messages layout; the source locale (`i18n.source`, default `pt-BR`)
+follows the definition, the others only get missing keys. Run `--check` in CI.
+
+Each module also gets a client-safe domain file,
+`packages/shared/src/domain/<name>.ts`, with no imports: its enum value lists,
+its wire type and its limits. The DTOs validate against those lists and the web
+imports them (and the wire type) from `<shared package>/domain/<name>`; the run
+adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports`
+when it is missing (and warns when the package has no `exports` map).
+
+A definition with `detail: { tabs: [...] }` also gets a detail hub at
+`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, `AdminHeader`, `AdminTabs`,
+`useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one line per tab
+in alphabetical order, and `_components/DataTab.tsx` showing the record's fields
+for the tab with id `data` (any other id gets an owned stub to fill). The list
+gets an "open" row action to the hub. A sub-resource (`parent: { field, tab }`)
+is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
+`<name>ConfigFor(parentId)` factory (the parent's rows only, the parent field
+hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds
+that list; one line in the parent's `tabs.ts` registers it, gated by the child's
+read permission. `tabs.ts` is created once and only receives inserted lines, so a
+hand-written tab added the same way survives. `parent.standalone: false` drops
+the child's own page and menu entry.
+
+Each module also gets an integration spec, `generated/<name>.int.spec.ts`
+(Jest): CRUD, one 400 per validation rule, the uniques' 409 messages, 401/403
+per route, 404 for an unknown parent filter, 400 when deleting a row with
+children, pagination, search and sort (and, for a sub-resource, the rows of one
+parent only). Business tests go in the owned `<name>.spec.ts`. Both use
+`apps/api/test/int-harness.ts`, created once per app and then yours: it boots
+`AppModule` on a random port and signs session tokens for throwaway users. The
+specs are skipped unless `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only;
+presets extend them through the `spec.imports`, `spec.setup` and `spec.cases`
+slots (template id `api.spec`).
+
+Presets adapt the output to an app without forking the templates: `presets` in
+`telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
+block attributes and `///` doc lines to every model, render refs differently
+(a composite key), define field kinds, inject text at the fixed template slots
+(`MODULE_SLOTS`: service, controller, DTO, client, config, page and spec), add files
+and shared-file lines per module, replace a template by id (`MODULE_TEMPLATES`),
+validate `meta` and run `afterGenerate` steps (migrations, `prisma generate`)
+after a run that wrote files. Several presets apply in order.
+
+| Option | Effect |
+| --- | --- |
+| `[name...]` | Modules to generate (default: every definition) |
+| `--dry-run` | List what would change, write nothing |
+| `--diff` | Like `--dry-run`, and print a unified diff |
+| `--check` | Write nothing; exit 1 when a generated file is stale or edited by hand (CI) |
+| `--force` | Overwrite generated files edited by hand, and hand-written files in the way |
+| `--cwd <dir>` | App root (default: the current directory) |
 
 ---
 
@@ -764,8 +861,9 @@ Shared edits, all idempotent:
   (`packages/shared/src/rbac.ts` in the monorepo).
 - A menu entry with its `permission` joins the Administration group of
   `src/config/menu.ts`.
-- The module's keys are merged into `messages/{pt-BR,en,es}.json`; keys the app
-  already has are never overwritten.
+- The module's keys are merged into `messages/{pt-BR,en,es}.json`, or into
+  `messages/<locale>/<namespace>.json` (a new namespace gets its own file) when
+  `messages/pt-BR/` is a directory; keys the app already has are never overwritten.
 - `@telamonjs/data` is added to the dependencies when missing.
 
 A second run changes nothing, and a module file that already exists is kept as
@@ -820,13 +918,13 @@ Portuguese.
 | `portal-size` | warning | A view dialog body with more than 5 tabs: use `dialogs.view.portal` |
 | `form-span` | error | A field `span` other than `'1'`, `'2'`, `'3'`, `'12'` or `'full'` |
 | `no-fetch-in-config` | error | `fetch()` in `config.tsx`: only `src/lib/api/<module>-client.ts` calls `fetch` |
-| `no-crud-pages` | error | `adicionar/page.tsx`, `[id]/page.tsx` or `[id]/editar/page.tsx` next to a `config.tsx`: CRUD happens in the list's dialogs |
+| `no-crud-pages` | error | `adicionar/page.tsx`, `new/page.tsx`, `[id]/editar/page.tsx`, `[id]/edit/page.tsx`, or an `[id]/page.tsx` that is not a detail hub, next to a `config.tsx`: CRUD happens in the list's dialogs. A hub (renders `AdminTabs`, calls `useTabUrlSync`, no form: no `<form>`, no `*Form` component, no `react-hook-form`) passes, as `generate module` writes it |
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` instead of using `getIcon('Name')` from `@/lib/icons` |
 | `no-raw-link` | error | A raw `<a>` or next/link `<Link>` for navigation instead of `<Button asChild><Link /></Button>` (external `target='_blank'`, downloads, `mailto:` and `tel:` are allowed) |
 | `button-icon-size` | warning | An icon inside a `Button` whose `className` lacks `h-4 w-4` or `size-4` |
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
-| `i18n-untranslated` | warning | A key in `messages/en.json` or `es.json` whose value is identical to `pt-BR.json` |
+| `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`; reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
 
 To silence a deliberate exception, add a comment to the flagged file:
@@ -2045,7 +2143,9 @@ outgrows a dialog, the standalone pages are documented in
 schema. For six or more detail sections, prefer `dialogs.view.portal` over a route.
 
 `telamonjs lint` reports `adicionar/page.tsx`, `[id]/page.tsx` and
-`[id]/editar/page.tsx` next to a `config.tsx` as `no-crud-pages` errors. Silence it
+`[id]/editar/page.tsx` next to a `config.tsx` as `no-crud-pages` errors; an
+`[id]/page.tsx` detail hub (renders `AdminTabs`, calls `useTabUrlSync`, no form),
+like the one `telamonjs generate module` writes for `detail.tabs`, passes. Silence it
 per file with `// telamonjs-lint-disable-file no-crud-pages` when the page is
 deliberate. See the [rule table](/docs/packages/cli#lint).
 
@@ -5489,6 +5589,312 @@ columns: [
 
 - [Provider Setup](/docs/patterns/provider-setup)
 - [Form Pattern](/docs/patterns/form-pattern)
+
+---
+
+# Generate Modules from Definitions
+
+> Write a module definition, generate the Prisma model, API, web pages and tests, customize them without forking, and keep CI honest with --check
+
+Source: apps/docs/content/docs/guides/generate-module.mdx
+
+`telamonjs generate module` turns one definition file per module into every layer of a CRUD
+module in a monorepo app (`telamonjs create --monorepo`): the Prisma model, the NestJS module, the
+permission codes, the client-safe domain file, the web list and its dialogs, the menu entry, the
+messages, a detail hub with tabs and a generated integration spec. You change the definition and
+run the command again; the generator rewrites what it owns and never touches what you own.
+
+This walkthrough builds two modules, `projects` and its sub-resource `tasks`. The full option and
+flag reference is on the [CLI page](/docs/packages/cli#generate-module).
+
+<Callout type='info' title='Which generator'>
+  `generate module` targets the monorepo layout (`apps/api` + `packages/shared`). In a single
+  Next.js app, keep using [`generate crud`](/docs/packages/cli#generate-crud), which reads a Prisma
+  model you wrote and generates Route Handlers.
+</Callout>
+
+## 1. Write the parent definition
+
+Definitions live in `telamonjs/modules/<name>.ts` at the app root, one per module, and the file
+name must equal `name`. `defineModule` gives the editor the types and checks every field name you
+use in `display`, `unique`, `list` and `parent`:
+
+```ts title="telamonjs/modules/projects.ts"
+import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'projects',
+  model: 'Project',
+  label: { one: 'Project', other: 'Projects' },
+  display: 'name',
+  fields: {
+    name: { type: 'text', label: 'Name', maxLength: 120 },
+    code: { type: 'text', label: 'Code', transform: 'upper', pattern: '^[A-Z]{2,6}$' },
+    status: { type: 'enum', label: 'Status', values: { draft: 'Draft', active: 'Active', closed: 'Closed' }, default: 'draft' },
+    startsOn: { type: 'date', label: 'Start', optional: true },
+    budget: { type: 'decimal', label: 'Budget', optional: true },
+  },
+  unique: [{ fields: ['code'], message: 'A project with this code already exists' }],
+  list: { search: ['name', 'code'], sort: { by: 'name', order: 'asc' }, filters: ['status'] },
+  detail: {
+    tabs: [
+      { id: 'data', label: 'Details', order: 10 },
+      { id: 'notes', label: 'Notes', order: 90 },
+    ],
+  },
+  menu: { icon: 'FolderKanban', order: 20 },
+})
+```
+
+Labels are written in the app's source locale. It defaults to `pt-BR`; this example writes English,
+so the config says so (step 5 adds the rest of the config):
+
+```ts title="telamonjs.config.ts"
+import { defineConfig } from '@telamonjs/cli/module'
+
+export default defineConfig({ i18n: { source: 'en' } })
+```
+
+## 2. Write the child definition
+
+A `ref` field is a many-to-one to another module: a `projectId` column, the relation, a select in
+the form and the parent's `display` in the list. `parent` makes `tasks` a sub-resource of
+`projects`: a tab on the project's detail page lists that project's tasks.
+
+```ts title="telamonjs/modules/tasks.ts"
+import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'tasks',
+  model: 'Task',
+  label: { one: 'Task', other: 'Tasks' },
+  display: 'title',
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'Project' },
+    title: { type: 'text', label: 'Title' },
+    done: { type: 'boolean', label: 'Done', default: false },
+    dueOn: { type: 'date', label: 'Due', optional: true },
+    hours: { type: 'int', label: 'Hours', optional: true },
+  },
+  list: { filters: ['project'] },
+  parent: { field: 'project', tab: { label: 'Tasks', order: 20 } },
+})
+```
+
+A `parent.field` must also be in `list.filters`: the tab lists the rows through
+`GET /tasks?projectId=<id>`. `parent.standalone: false` drops the child's own page and menu entry,
+so it is reachable only through the parent's tab.
+
+## 3. Generate
+
+```bash
+pnpm telamonjs generate module --dry-run    # what would be created or modified
+pnpm telamonjs generate module               # every definition
+pnpm telamonjs generate module tasks         # only these modules
+```
+
+For each module the run writes:
+
+| Layer | Files |
+| --- | --- |
+| Prisma | `packages/shared/prisma/schema/<name>.prisma` (or a marked block in `schema.prisma`) |
+| Domain | `packages/shared/src/domain/<name>.ts`: enum value lists, the wire type and limits, no imports |
+| API | `apps/api/src/modules/<name>/generated/` (DTOs, controller, service base, `index.ts`, integration spec), plus the owned `<name>.service.ts`, `<name>.module.ts` and `<name>.spec.ts` |
+| Shared lines | the `<name>.read` / `<name>.write` codes in `rbac.ts`, the import in `AppModule` |
+| Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
+| Detail | with `detail.tabs`: `[id]/page.tsx`, the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
+
+Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
+codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
+has an "open" action to `/admin/projects/<id>` with the Details, Tasks and Notes tabs.
+
+## 4. Customize without editing generated files
+
+Every generated file starts with a `@generated` header holding a hash of its content. A generated
+file edited by hand stops the next run before anything is written, and the message names the file
+to edit instead. Each layer has an owned seam, created once and never rewritten:
+
+**Business rules: the service subclass.** `<name>.service.ts` extends the generated base. Override
+its hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `assertParentVisible`) or
+any public method:
+
+```ts title="apps/api/src/modules/projects/projects.service.ts"
+import { BadRequestException, Injectable } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
+import { ProjectsServiceBase } from './generated/projects.service.base'
+
+@Injectable()
+export class ProjectsService extends ProjectsServiceBase {
+  protected async beforeUpdate(id: string, data: Prisma.ProjectUncheckedUpdateInput): Promise<Prisma.ProjectUncheckedUpdateInput> {
+    if (data.status === 'closed') {
+      const open = await this.prisma.client.task.count({ where: { projectId: id, done: false } })
+      if (open) throw new BadRequestException('Finish the open tasks first')
+    }
+    return data
+  }
+}
+```
+
+**Screens: `config.custom.tsx`.** The generated `config.tsx` exports `customize(baseConfig)`;
+`customize` lives in the owned `config.custom.tsx` and gets the full `CrudConfig`:
+
+```tsx title="apps/web/src/app/admin/projects/config.custom.tsx"
+import type { CrudConfig } from '@telamonjs/ui'
+import type { Project } from '@/lib/api/projects-client'
+import type { ProjectFormData } from './config'
+
+export const customize = (config: CrudConfig<Project, ProjectFormData>): CrudConfig<Project, ProjectFormData> => ({
+  ...config,
+  list: { ...config.list, defaultSortBy: 'startsOn', defaultSortOrder: 'desc' },
+})
+```
+
+**Tabs.** The `notes` tab got an owned `_components/NotesTab.tsx` stub that receives the record's
+`id`; fill it in. Only the tab with id `data` is generated.
+
+**Taking a file over.** `own: ['page.tsx']` in a definition turns that generated file into an owned
+one: created when missing, never rewritten. Use it for the rare screen that outgrows the seams.
+
+Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
+messages and spec follow. A label changed in the definition is rewritten in the source locale; the
+other locales only receive new keys, as copies that `telamonjs lint` reports with
+`i18n-untranslated` until someone translates them.
+
+## 5. Add a sub-resource tab later
+
+Any definition with `parent: { field, tab }` adds itself to the parent's hub: a
+`_components/<Name>Tab.tsx` that embeds the child's list through its `<name>ConfigFor(parentId)`
+factory (only that parent's rows, the parent field hidden in the dialogs and sent on create), and
+one sorted import plus one line in the parent's `[id]/tabs.ts`, gated by the child's read
+permission. Say each project also has milestones:
+
+```ts title="telamonjs/modules/milestones.ts"
+import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'milestones',
+  model: 'Milestone',
+  label: { one: 'Milestone', other: 'Milestones' },
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'Project' },
+    title: { type: 'text', label: 'Title' },
+    dueOn: { type: 'date', label: 'Due' },
+  },
+  list: { filters: ['project'], sort: { by: 'dueOn', order: 'asc' } },
+  parent: { field: 'project', tab: { label: 'Milestones', order: 30 }, standalone: false },
+})
+```
+
+```bash
+pnpm telamonjs generate module
+```
+
+Run it without names (or name `projects` too): a new child also changes its parent's model (the
+inverse relation) and spec. `tabs.ts` is owned: the run only inserts the new lines, so a tab you registered by hand the same way
+stays. The parent needs `detail.tabs`; without it the run refuses the child and says what to add.
+
+## 6. Adapt the output to your app with a preset
+
+Conventions that repeat in every module (a tenant column, an audit field, a custom decorator)
+belong in a preset rather than in each subclass. A preset adds model fields, injects text at the
+fixed template slots (`MODULE_SLOTS` in `@telamonjs/cli/module`), adds files and shared-file lines,
+replaces a template by id (`MODULE_TEMPLATES`), validates `meta` and runs steps after a run that
+wrote files. A tenant example, where `requireTenant()` is your app's helper returning the current
+tenant id:
+
+```ts title="telamonjs.config.ts"
+import { defineConfig, definePreset } from '@telamonjs/cli/module'
+
+const tenant = definePreset({
+  name: 'tenant',
+  reserved: ['tenantId'],
+  model: {
+    fields: () => [{ name: 'tenantId', type: 'String' }],
+    attributes: () => ['@@index([tenantId])'],
+  },
+  fragments: {
+    'service.imports': "import { requireTenant } from '../../../common/tenant'",
+    'service.createData': 'tenantId: requireTenant(),',
+    'spec.cases': `it('stores the tenant on create', async () => {
+  const row = await create(MODULE, await bodies[MODULE]())
+  expect(row.tenantId).toBeTruthy()
+})`,
+  },
+  afterGenerate: ({ run }) => run('pnpm db:push'),
+})
+
+export default defineConfig({ i18n: { source: 'en' }, presets: [tenant] })
+```
+
+Every model now gets `tenantId`, every create stores it, every module's spec checks it, and the
+schema is pushed after each run that changed files (never with `--check` or `--dry-run`). A
+fragment can also be a function of the normalized module (`(mod) => …`, `undefined` adds nothing);
+several presets apply in config order. Preset keys in `meta` are typed by augmenting
+`ModuleMeta`:
+
+```ts
+declare module '@telamonjs/cli/module' {
+  interface ModuleMeta {
+    scope?: 'tenant' | 'global'
+  }
+}
+```
+
+A need without a slot is either a template replaced through `templates` (the callback gets the
+built-in output through `render()`) or a request for a new slot.
+
+## 7. Run the integration specs
+
+Each module gets `generated/<name>.int.spec.ts`, derived from the definition: CRUD, one 400 per
+validation rule, the uniques' 409 messages, 401/403 per route, 404 for an unknown parent filter, 400
+when deleting a row that still has children, pagination, search and sort, and for a sub-resource
+the rows of one parent only. Business tests go in the owned `<name>.spec.ts`.
+
+Both run through `apps/api/test/int-harness.ts`, created once per app and then yours (extra
+middleware, token claims, a database per worker): `startApi()` boots `AppModule` on a random port
+and `describeIntegration` skips the suite unless `TEST_INTEGRATION=1`, so the regular test run stays
+unit-only. Against a migrated test database:
+
+```bash
+TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec
+```
+
+```ts title="apps/api/src/modules/projects/projects.spec.ts"
+import { describeIntegration, startApi, type Api } from '../../../test/int-harness'
+
+describeIntegration('projects (business rules)', () => {
+  let api: Api
+  beforeAll(async () => {
+    api = await startApi()
+  })
+  afterAll(() => api.close())
+
+  it('refuses to close a project with open tasks', async () => {
+    const token = await api.token(['projects.read', 'projects.write', 'tasks.write'])
+    const project = await api.request('POST', '/projects', { token, body: { name: 'Roof', code: 'ROOF' } })
+    await api.request('POST', '/tasks', { token, body: { projectId: project.body.id, title: 'Tiles' } })
+    const close = await api.request('PATCH', `/projects/${project.body.id}`, { token, body: { status: 'closed' } })
+    expect(close.status).toBe(400)
+  })
+})
+```
+
+## 8. Keep CI honest
+
+```bash
+pnpm telamonjs generate module --check
+```
+
+`--check` writes nothing and exits 1 when a generated file is stale (the definition, a preset or the
+CLI changed and nobody regenerated) or was edited by hand. Add it to CI next to `telamonjs lint`.
+Locally, `--diff` prints what a run would change, and `--force` overwrites hand edits in generated
+files (move them to a seam first).
+
+## Related
+
+- [CLI](/docs/packages/cli#generate-module): flags and the definition reference
+- [Detail page](/docs/patterns/detail-page): the hub pattern the generated `[id]/page.tsx` follows
+- [i18n](/docs/patterns/i18n): the messages the generated config reads
 
 ---
 

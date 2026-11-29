@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { hasI18n, writeModuleMessages } from './messages-writer.js'
+import { hasI18n, mergeLocaleMessages, writeModuleMessages } from './messages-writer.js'
 
 let root: string
 
@@ -71,6 +71,79 @@ describe('writeModuleMessages', () => {
   })
 })
 
+describe('writeModuleMessages, per-namespace layout (messages/<locale>/<ns>.json)', () => {
+  const nsFile = (locale: string, ns: string) => join(root, 'messages', locale, `${ns}.json`)
+
+  beforeEach(() => {
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      mkdirSync(join(root, 'messages', locale), { recursive: true })
+      writeFileSync(nsFile(locale, 'usuarios'), JSON.stringify({ title: 'Usuários' }))
+    }
+  })
+
+  it('a new namespace gets its own file per locale, holding the block itself', () => {
+    writeModuleMessages(root, 'produtos', { title: 'Produtos', fields: { nome: 'Nome' } })
+
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      const raw = readFileSync(nsFile(locale, 'produtos'), 'utf-8')
+      expect(raw.endsWith('\n')).toBe(true)
+      expect(JSON.parse(raw)).toEqual({ title: 'Produtos', fields: { nome: 'Nome' } })
+      expect(JSON.parse(readFileSync(nsFile(locale, 'usuarios'), 'utf-8'))).toEqual({ title: 'Usuários' })
+    }
+    expect(existsSync(join(root, 'messages', 'pt-BR.json'))).toBe(false)
+  })
+
+  it('throws when the namespace file already exists and force is not set', () => {
+    expect(() => writeModuleMessages(root, 'usuarios', { title: 'New' })).toThrow(/usuarios/)
+  })
+
+  it('overwrites the namespace file when force is set', () => {
+    writeModuleMessages(root, 'usuarios', { title: 'New' }, { force: true })
+    expect(JSON.parse(readFileSync(nsFile('en', 'usuarios'), 'utf-8'))).toEqual({ title: 'New' })
+  })
+})
+
+describe('mergeLocaleMessages', () => {
+  const read = (path: string) => (existsSync(path) ? readFileSync(path, 'utf-8') : undefined)
+
+  it('single file: merges only the missing keys into messages/<locale>.json', () => {
+    mkdirSync(join(root, 'messages'))
+    writeFileSync(join(root, 'messages', 'en.json'), JSON.stringify({ nav: { users: 'Users' } }))
+
+    const writes = mergeLocaleMessages(join(root, 'messages'), 'en', { nav: { users: 'X', audit: 'Audit' } }, read)
+
+    expect(writes.map(([path]) => path)).toEqual([join(root, 'messages', 'en.json')])
+    expect(JSON.parse(writes[0][1])).toEqual({ nav: { users: 'Users', audit: 'Audit' } })
+  })
+
+  it('per namespace: existing namespace merged into its file, new namespace gets a new file', () => {
+    mkdirSync(join(root, 'messages', 'pt-BR'), { recursive: true })
+    mkdirSync(join(root, 'messages', 'en'))
+    writeFileSync(join(root, 'messages', 'en', 'nav.json'), JSON.stringify({ users: 'Users' }))
+
+    const writes = mergeLocaleMessages(
+      join(root, 'messages'),
+      'en',
+      { nav: { users: 'X', audit: 'Audit' }, auditoria: { title: 'Audit log' } },
+      read
+    )
+
+    expect(Object.fromEntries(writes.map(([path, text]) => [path, JSON.parse(text)]))).toEqual({
+      [join(root, 'messages', 'en', 'nav.json')]: { users: 'Users', audit: 'Audit' },
+      [join(root, 'messages', 'en', 'auditoria.json')]: { title: 'Audit log' },
+    })
+  })
+
+  it('nothing to add, or the locale missing from the app -> no writes', () => {
+    mkdirSync(join(root, 'messages', 'pt-BR'), { recursive: true })
+    mkdirSync(join(root, 'messages', 'en'))
+    writeFileSync(join(root, 'messages', 'en', 'nav.json'), JSON.stringify({ users: 'Users' }))
+
+    expect(mergeLocaleMessages(join(root, 'messages'), 'en', { nav: { users: 'X' } }, read)).toEqual([])
+    expect(mergeLocaleMessages(join(root, 'messages'), 'es', { nav: { users: 'X' } }, read)).toEqual([])
+  })
+})
+
 describe('hasI18n', () => {
   it('false when neither signal is present', () => {
     expect(hasI18n(root)).toBe(false)
@@ -85,6 +158,11 @@ describe('hasI18n', () => {
   it('true when messages/pt-BR.json exists', () => {
     mkdirSync(join(root, 'messages'), { recursive: true })
     writeFileSync(join(root, 'messages', 'pt-BR.json'), '{}')
+    expect(hasI18n(root)).toBe(true)
+  })
+
+  it('true when messages/pt-BR/ (per-namespace layout) exists', () => {
+    mkdirSync(join(root, 'messages', 'pt-BR'), { recursive: true })
     expect(hasI18n(root)).toBe(true)
   })
 })

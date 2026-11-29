@@ -18,7 +18,7 @@ itself**. If you are working **in an app that consumes TelamonJS**, read the
 | `packages/permissions` | RBAC materialized into the JWT — checks are array lookups, no queries |
 | `packages/logger` | One `ILogger` across browser/server/worker; `audit()`/`perf()` |
 | `packages/queue` | BullMQ engine: config-driven jobs, scheduler reconciler, Bull Board |
-| `packages/cli` | `create-telamonjs-app` + CRUD generation from a Prisma schema + `telamonjs lint` |
+| `packages/cli` | `create-telamonjs-app` + `generate module` (modules from definitions, monorepo apps) + `generate crud` (from a Prisma model, single-package apps) + `telamonjs lint` |
 
 Each package README documents its own API — read it before proposing code.
 
@@ -140,6 +140,7 @@ generates it, renders it at build time, links to it, or doesn't state it.
 | Package versions | `package.json` | `<PkgVersion>` / `<VersionMatrix>` on the site; never in prose |
 | Field types | the `FieldType` union in `packages/ui/src/field-system` | the field-types reference page |
 | CLI commands and options | `packages/cli/src/cli.ts` + `commands/*/index.ts` | the CLI README and site page (hand-written, checked by `docs:check`) |
+| `generate module` definition, slots and template ids | `packages/cli/src/module/index.ts` (types, `MODULE_SLOTS`, `MODULE_TEMPLATES`) + `commands/generate/module/` | the CLI README, the site's CLI page and guide, `commands/generate/MODULE.md` (hand-written, checked by `docs:check`) |
 | CLI lint rules | `packages/cli/src/commands/lint/rules.ts` | the rule table in `packages/cli/templates/app/AGENTS.md` and on the site (ids must match) |
 | Repo commands | root `package.json` scripts + `.github/workflows/ci.yml` | `CONTRIBUTING.md`, this file |
 | The canonical `CrudConfig` example | `apps/example/src/app/admin/usuarios/config.tsx` (compiled in CI) | one full copy in `getting-started/crud-config.mdx`; other pages show short excerpts and link there |

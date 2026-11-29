@@ -10,8 +10,12 @@ modules (audit log, system parameters), lint admin modules against the
 framework conventions and manage database dumps.
 
 <!-- generated:entries -->
-- `create-telamonjs-app`
-- `telamonjs`
+- `create-telamonjs-app` (bin)
+- `telamonjs` (bin)
+- `@telamonjs/cli/module`
+- `@telamonjs/cli/package.json` (file `./package.json`)
+
+Every name each entry point exports, runtime and types: [Public API index](https://github.com/telamonjs/telamonjs/blob/main/docs/exports.md).
 <!-- /generated:entries -->
 
 ## Create an app
@@ -50,6 +54,9 @@ commands below also run locally, for example `pnpm telamonjs lint`.
 telamonjs generate crud products --model Product
 ```
 
+The generator for single-package apps (in a monorepo, prefer `generate module`
+below).
+
 Reads the Prisma schema (`package.json#prisma.schema`, `prisma/schema.prisma`, a
 multi-file `prisma/schema/` folder, or a monorepo's `packages/shared/prisma`;
 it stops with an error when the schema or the model is missing), maps the fields to the field system and writes
@@ -63,7 +70,185 @@ stops before writing anything. It also adds the module to the menu; the menu ent
 `CrudConfig` check the same codes. Missing arguments are asked interactively. Options: `-m, --model`,
 `-p, --path` (default `src/app/admin/<name>`), `--no-prisma-schema`,
 `--no-update-menu`, `-f, --force` (overwrite the module's messages block).
+
+Messages, here and in `add admin` and `lint`, live in `messages/<locale>.json`
+or, when `messages/pt-BR/` is a directory, one file per namespace:
+`messages/<locale>/<namespace>.json` (a new module gets its own file; keys added
+to an existing namespace are merged into its file).
 `telamonjs g` is an alias of `generate`.
+
+## Generate modules from definitions
+
+```bash
+telamonjs generate module [name...] [--dry-run] [--diff] [--check] [--force] [--cwd <dir>]
+```
+
+Generates, and regenerates, every layer of a CRUD module from one definition
+file. Monorepo apps (`telamonjs create --monorepo`); single-package apps keep
+`generate crud` above. Without a name it runs every definition. Walkthrough:
+[Generate modules from definitions](https://telamonjs.com/docs/guides/generate-module);
+a worked example with its output:
+[`MODULE.md`](https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md).
+
+| Option | Effect |
+| --- | --- |
+| `[name...]` | Modules to generate (default: every definition) |
+| `--dry-run` | List what would be created, modified or refused; write nothing |
+| `--diff` | Like `--dry-run`, and print a unified diff |
+| `--check` | Write nothing; exit 1 when a generated file is stale or edited by hand (CI) |
+| `--force` | Overwrite generated files edited by hand, and hand-written files in the way |
+| `--cwd <dir>` | App root (default: the current directory) |
+
+### What a run writes
+
+| Layer | Files |
+| --- | --- |
+| Prisma | `packages/shared/prisma/schema/<name>.prisma`, or a marked block in a single `schema.prisma` |
+| Domain | `packages/shared/src/domain/<name>.ts`: enum value lists, the wire type and limits, with no imports; the run adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports` (or warns with the line) |
+| API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
+| Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
+| Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
+| Detail hub | with `detail.tabs`: `[id]/page.tsx`, owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "open" row action |
+| Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts` |
+| Tests | once per app, owned: `apps/api/test/int-harness.ts` |
+
+### The definition
+
+`telamonjs/modules/<name>.ts` (the file name equals `name`), default-exporting
+`defineModule({ … })` from `@telamonjs/cli/module`:
+
+```ts
+import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'tasks',                                   // kebab-case: route, folder, permission prefix, i18n namespace
+  model: 'Task',                                   // PascalCase Prisma model
+  label: { one: 'Task', other: 'Tasks' },          // in the source locale
+  display: 'title',                                // names a row (default: the first text field)
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'Project' },
+    title: { type: 'text', label: 'Title', maxLength: 200 },
+    status: { type: 'enum', label: 'Status', values: { open: 'Open', done: 'Done' }, default: 'open' },
+    dueOn: { type: 'date', label: 'Due', optional: true },
+  },
+  unique: [{ fields: ['project', 'title'], message: 'This project already has a task with this title' }],
+  list: { columns: ['title', 'status', 'dueOn'], search: ['title'], sort: { by: 'dueOn', order: 'asc' }, filters: ['project', 'status'] },
+  parent: { field: 'project', tab: { label: 'Tasks', order: 20 } },
+})
+```
+
+Every field takes `label`, `optional` (default required), `description` (form
+help) and `hidden: ['list' | 'form']`. `id`, `createdAt` and `updatedAt` are
+reserved.
+
+| `type` | Column | Keys | Example |
+| --- | --- | --- | --- |
+| `text` | `String`, trimmed; an optional empty value is `null` | `pattern` (checked after `transform`), `maxLength`, `transform: 'upper' \| 'lower'`, `default` | `{ type: 'text', label: 'Code', transform: 'upper', pattern: '^[A-Z]{2,4}$' }` |
+| `date` | `DateTime @db.Date`, a `'YYYY-MM-DD'` string on the wire | `default` (`'YYYY-MM-DD'`) | `{ type: 'date', label: 'Due', optional: true }` |
+| `boolean` | `Boolean` | `default` | `{ type: 'boolean', label: 'Active', default: true }` |
+| `int` | `Int` (int4) | `default` | `{ type: 'int', label: 'People', default: 1 }` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3 }` |
+| `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
+| `enum` | `String` checked against `values` (a new value needs no migration) | `values` (value → label), `default` | `{ type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } }` |
+| `ref` | `<field>Id` + the relation, `onDelete: Restrict` | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
+
+A preset can add field kinds (a named type built on one of these, with an extra
+validator); a definition uses the kind's name as `type`.
+
+| Key | Meaning |
+| --- | --- |
+| `unique` | `{ fields, message }[]`: a `ref` expands to its column; a violation answers 409 with `message` |
+| `list` | `columns` (default: every field), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
+| `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
+| `parent` | `{ field, tab?, standalone? }`: a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` drops its own page and menu entry |
+| `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
+| `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
+| `own` | generated files the app takes over, e.g. `['page.tsx']`: created once, never rewritten |
+| `meta` | preset keys; augment `ModuleMeta` to type them |
+
+`telamonjs.config.ts` (optional, `defineConfig`): `modulesDir` (default
+`telamonjs/modules`), `i18n.source` (the locale the labels are written in,
+default `pt-BR`) and `presets`. Definitions are validated before anything is
+planned; every error names the file and the key.
+
+### Generated and owned files
+
+Generated files start with a `@generated by telamonjs generate module` header
+naming the definition (and the owned file to edit instead, when the layer has
+one) and a hash of the content. They are rewritten on every run. A generated file edited by hand, or a
+hand-written file where a generated one goes, stops the run before anything is
+written (`refused`); move the change into a seam, or pass `--force`. Owned files
+are created when missing and never touched again. The seams:
+
+- **Service subclass** (`<name>.service.ts`): extends the generated
+  `<Name>ServiceBase`; override its hooks `beforeCreate`, `beforeUpdate`,
+  `beforeDelete`, `toOutput`, `assertParentVisible`, or any public method.
+- **`config.custom.tsx`**: `config.tsx` exports `customize(baseConfig)`; the
+  owned `customize` receives the whole `CrudConfig` and returns it changed
+  (columns, actions, a view dialog).
+- **Owned tabs and `tabs.ts`**: tab stubs are yours to fill; `tabs.ts` only
+  receives inserted lines, so hand-written tabs registered the same way stay.
+- **Owned spec** (`<name>.spec.ts`): business-rule tests; the generated spec
+  holds the contract.
+- **`own`** in the definition, for a screen that outgrows the seams.
+
+Run `generate module --check` in CI: it fails when a definition, a preset or the
+CLI changed without a regeneration, or when a generated file was edited. A new
+`ref` also changes its parent (the inverse relation in its model, its spec):
+regenerate without names, or name the parent too.
+
+### Messages
+
+The module's namespace (`title`, `one`, `counter`, `fields`, `descriptions`,
+`options`, `tabs`, `tab`) is written to every locale in `apps/web/messages`, in
+either layout: `messages/<locale>.json`, or one file per namespace
+(`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
+source locale follows the definition: a changed label is rewritten in place.
+The other locales only receive missing keys, as copies of the source text that
+`telamonjs lint` reports (`i18n-untranslated`) until translated. Keys of removed
+fields are left alone.
+
+### Integration specs
+
+`generated/<name>.int.spec.ts` (Jest) covers CRUD, one 400 per validation rule,
+the uniques' 409 messages, 401/403 per route, 404 for an unknown parent filter,
+400 when deleting a row with children, pagination, search and sort (and, for a
+sub-resource, the rows of one parent only). It and the owned `<name>.spec.ts`
+use `apps/api/test/int-harness.ts` (`startApi()` boots `AppModule` on a random
+port and signs tokens for throwaway users; `describeIntegration` skips unless
+`TEST_INTEGRATION=1`, so `pnpm test` stays unit-only). Against a migrated test
+database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
+
+### Presets
+
+`presets` in `telamonjs.config.ts` takes `definePreset({ … })` objects that adapt
+the output without forking the templates: `reserved` field names; `model.fields`,
+`model.attributes`, `model.docComments` and `model.relation` (a composite key,
+for instance); `fieldKinds`; text at the fixed template slots (`fragments`, keys
+from `MODULE_SLOTS`: service, controller, DTO, client, config, page and spec,
+where `spec.setup` / `spec.cases` add fixtures and tests); extra `files` per
+module (generated or `owner: 'scaffold'`); `sharedLines` (drop the built-in
+`permissions`, `app-module.import` or `app-module.entry` line to replace it);
+`templates` replacing a built-in by id (`MODULE_TEMPLATES`, the callback gets the
+built-in output through `render()`); `meta` validation; and `afterGenerate`
+(migrations, `prisma generate`), run after a run that wrote files and never with
+`--check`, `--dry-run` or `--diff`. Several presets apply in config order.
+
+```ts
+import { defineConfig, definePreset } from '@telamonjs/cli/module'
+
+const tenant = definePreset({
+  name: 'tenant',
+  reserved: ['tenantId'],
+  model: { fields: () => [{ name: 'tenantId', type: 'String' }], attributes: () => ['@@index([tenantId])'] },
+  fragments: {
+    'service.imports': "import { requireTenant } from '../../../common/tenant'",
+    'service.createData': 'tenantId: requireTenant(),',
+  },
+})
+
+export default defineConfig({ presets: [tenant] })
+```
 
 ## Admin kit: add admin
 
@@ -117,7 +302,8 @@ and `redactPayload` (`@telamonjs/data`), `AuditChangesViewer` and
 telamonjs lint [dir]     # default: src/app/admin when it exists, else .
 ```
 
-Checks admin modules against the list/dialog/hub conventions. `--json` prints
+Checks admin modules against the list/dialog/hub conventions, and the app's
+messages for untranslated keys. `--json` prints
 the report as JSON. Exits 1 on errors. The rules live in
 [`rules.ts`](https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/lint/rules.ts).
 

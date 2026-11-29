@@ -1,0 +1,307 @@
+/**
+ * Validation of a `generate module` definition. The `@telamonjs/cli/module`
+ * types catch most mistakes in the editor; this catches the rest (and the
+ * definitions written without types) with one message per offending key.
+ */
+import type { ModuleDefinition, ModuleFieldType } from '../../../module/index.js'
+
+export interface ModuleIssue {
+  /** Dotted key path inside the definition, e.g. `fields.name.type`; `''` for the whole value. */
+  path: string
+  message: string
+}
+
+export interface ValidateModuleOptions {
+  /** Names of every module definition in the project; enables the unknown-ref check. */
+  modules?: string[]
+  /** Extra reserved field names (from presets). */
+  reserved?: string[]
+}
+
+export const FIELD_TYPES: readonly ModuleFieldType[] = ['text', 'date', 'boolean', 'int', 'decimal', 'coordinate', 'enum', 'ref']
+export const RESERVED_FIELDS: readonly string[] = ['id', 'createdAt', 'updatedAt']
+
+const COMMON_KEYS = ['type', 'label', 'optional', 'description', 'hidden']
+const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
+  text: ['pattern', 'maxLength', 'transform', 'default'],
+  date: ['default'],
+  boolean: ['default'],
+  int: ['default'],
+  decimal: ['precision', 'scale', 'default'],
+  coordinate: ['axis'],
+  enum: ['values', 'default'],
+  ref: ['module', 'model', 'client', 'display'],
+}
+const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'unique', 'list', 'detail', 'parent', 'permissions', 'menu', 'own', 'meta']
+
+const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+const PASCAL = /^[A-Z][A-Za-z0-9]*$/
+const CAMEL = /^[a-z][A-Za-z0-9]*$/
+// Enum values become message keys (`<ns>.options.<field>.<value>`): no dots.
+const ENUM_VALUE = /^[A-Za-z0-9_-]+$/
+const INT4 = 2 ** 31
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+const isPosInt = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0
+
+function isRegExpSource(v: unknown): boolean {
+  if (typeof v !== 'string') return false
+  try {
+    new RegExp(v)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function isCalendarDate(v: unknown): boolean {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
+/** Every problem in `input`, in definition order; `[]` when it is valid. */
+export function validateModule(input: unknown, options: ValidateModuleOptions = {}): ModuleIssue[] {
+  const issues: ModuleIssue[] = []
+  const add = (path: string, message: string) => issues.push({ path, message })
+  if (!isObj(input)) {
+    add('', 'a module definition must be an object (export default defineModule({ … }))')
+    return issues
+  }
+  const d = input
+
+  for (const key of Object.keys(d)) {
+    if (!TOP_KEYS.includes(key)) add(key, `unknown key "${key}" (expected one of: ${TOP_KEYS.join(', ')})`)
+  }
+  if (d.name === undefined) add('name', 'is required (kebab-case, e.g. "communities")')
+  else if (typeof d.name !== 'string' || !KEBAB.test(d.name)) add('name', `must be kebab-case, e.g. "communities" (got ${JSON.stringify(d.name)})`)
+  if (typeof d.model !== 'string' || !PASCAL.test(d.model)) add('model', `must be a PascalCase Prisma model name, e.g. "Community" (got ${JSON.stringify(d.model)})`)
+  if (!isObj(d.label)) add('label', 'must be { one, other }: the singular and plural labels')
+  else for (const k of ['one', 'other']) if (!isText(d.label[k])) add(`label.${k}`, 'must be a non-empty string')
+
+  // ── fields ────────────────────────────────────────────────────────────────
+  const fields: Record<string, Obj> = {}
+  const reserved = new Set([...RESERVED_FIELDS, ...(options.reserved ?? [])])
+  if (!isObj(d.fields) || Object.keys(d.fields).length === 0) {
+    add('fields', 'must declare at least one field')
+  } else {
+    const names = Object.keys(d.fields)
+    for (const [name, raw] of Object.entries(d.fields)) {
+      const at = `fields.${name}`
+      if (!CAMEL.test(name)) add(at, `field names must be camelCase identifiers (got "${name}")`)
+      if (reserved.has(name)) add(at, `"${name}" is reserved (${[...reserved].join(', ')})`)
+      if (!isObj(raw)) {
+        add(at, 'must be an object with a type and a label')
+        continue
+      }
+      fields[name] = raw
+      const type = raw.type as ModuleFieldType
+      if (!FIELD_TYPES.includes(type)) {
+        add(`${at}.type`, `unknown type ${JSON.stringify(raw.type)} (expected one of: ${FIELD_TYPES.join(', ')})`)
+        continue
+      }
+      for (const key of Object.keys(raw)) {
+        if (!COMMON_KEYS.includes(key) && !TYPE_KEYS[type].includes(key)) add(at, `unknown key "${key}" for a ${type} field`)
+      }
+      if (!isText(raw.label)) add(`${at}.label`, 'must be a non-empty string')
+      if (raw.optional !== undefined && typeof raw.optional !== 'boolean') add(`${at}.optional`, 'must be a boolean')
+      if (raw.description !== undefined && typeof raw.description !== 'string') add(`${at}.description`, 'must be a string')
+      if (raw.hidden !== undefined && !(Array.isArray(raw.hidden) && raw.hidden.every(h => h === 'list' || h === 'form'))) {
+        add(`${at}.hidden`, "must be an array of 'list' | 'form'")
+      }
+      checkField(name, type, raw, d.name, names, reserved, options, add)
+    }
+  }
+  const known = Object.keys(fields)
+  const typeOf = (name: string) => fields[name]?.type as ModuleFieldType | undefined
+
+  /** Checks a list of field names; `accept` returns an error message for a field it refuses. */
+  const fieldList = (path: string, value: unknown, accept?: (name: string, type: ModuleFieldType) => string | undefined) => {
+    if (!Array.isArray(value)) return add(path, 'must be an array of field names')
+    const seen = new Set<unknown>()
+    for (const name of value) {
+      if (seen.has(name)) add(path, `repeats ${JSON.stringify(name)}`)
+      seen.add(name)
+      if (typeof name !== 'string' || !known.includes(name)) {
+        add(path, `${JSON.stringify(name)} is not a field (fields: ${known.join(', ')})`)
+        continue
+      }
+      const type = typeOf(name)
+      const refusal = type && accept?.(name, type)
+      if (refusal) add(path, refusal)
+    }
+  }
+
+  if (d.display !== undefined) {
+    if (typeof d.display !== 'string' || !known.includes(d.display)) add('display', `${JSON.stringify(d.display)} is not a field`)
+    else if (typeOf(d.display) === 'ref') add('display', `"${d.display}" cannot be a ref: display names a row with one of its own fields`)
+  }
+
+  // ── unique ────────────────────────────────────────────────────────────────
+  if (d.unique !== undefined) {
+    if (!Array.isArray(d.unique)) add('unique', 'must be an array of { fields, message }')
+    else
+      d.unique.forEach((u: unknown, i) => {
+        const at = `unique[${i}]`
+        if (!isObj(u)) return add(at, 'must be { fields, message }')
+        if (!Array.isArray(u.fields) || u.fields.length === 0) add(`${at}.fields`, 'must be a non-empty array of field names')
+        else fieldList(`${at}.fields`, u.fields)
+        if (!isText(u.message)) add(`${at}.message`, 'must be a non-empty string (answered with 409 Conflict)')
+      })
+  }
+
+  // ── list ──────────────────────────────────────────────────────────────────
+  const filters: unknown[] = isObj(d.list) && Array.isArray(d.list.filters) ? d.list.filters : []
+  if (d.list !== undefined) {
+    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters }')
+    else {
+      const l = d.list
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters'].includes(key)) add('list', `unknown key "${key}"`)
+      if (l.columns !== undefined) fieldList('list.columns', l.columns)
+      if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
+      if (l.filters !== undefined) {
+        fieldList('list.filters', l.filters, (n, t) => (t === 'ref' || t === 'enum' ? undefined : `"${n}" is a ${t} field; filters accept ref or enum fields only`))
+      }
+      if (l.sort !== undefined) {
+        if (!isObj(l.sort)) add('list.sort', "must be { by, order: 'asc' | 'desc' }")
+        else {
+          const by = l.sort.by
+          const sortable = by === 'createdAt' || by === 'updatedAt' || (typeof by === 'string' && known.includes(by) && typeOf(by) !== 'ref')
+          if (!sortable) add('list.sort.by', `${JSON.stringify(by)} is not sortable (a non-ref field, createdAt or updatedAt)`)
+          if (l.sort.order !== 'asc' && l.sort.order !== 'desc') add('list.sort.order', "must be 'asc' | 'desc'")
+        }
+      }
+    }
+  }
+
+  // ── detail ────────────────────────────────────────────────────────────────
+  if (d.detail !== undefined) {
+    if (!isObj(d.detail) || !Array.isArray(d.detail.tabs)) add('detail', 'must be { tabs: [{ id, label, order }] }')
+    else if (!d.detail.tabs.length) add('detail.tabs', "must list at least one tab, e.g. { id: 'data', label: 'Dados', order: 10 }")
+    else {
+      const ids = new Set<unknown>()
+      d.detail.tabs.forEach((t: unknown, i) => {
+        const at = `detail.tabs[${i}]`
+        if (!isObj(t)) return add(at, 'must be { id, label, order }')
+        if (typeof t.id !== 'string' || !CAMEL.test(t.id)) add(`${at}.id`, `must be a camelCase identifier (got ${JSON.stringify(t.id)})`)
+        else if (ids.has(t.id)) add(`${at}.id`, `repeats "${t.id}"`)
+        ids.add(t.id)
+        if (!isText(t.label)) add(`${at}.label`, 'must be a non-empty string')
+        if (typeof t.order !== 'number') add(`${at}.order`, 'must be a number')
+      })
+    }
+  }
+
+  // ── parent ────────────────────────────────────────────────────────────────
+  if (d.parent !== undefined) {
+    if (!isObj(d.parent)) add('parent', 'must be { field, tab?, standalone? }')
+    else {
+      const p = d.parent
+      if (typeof p.field !== 'string' || typeOf(p.field) !== 'ref') add('parent.field', `must name a ref field (got ${JSON.stringify(p.field)})`)
+      else if (!filters.includes(p.field)) add('parent.field', `add "${p.field}" to list.filters: a sub-resource is listed through ?${p.field}Id=`)
+      if (p.tab !== undefined) {
+        if (!isObj(p.tab)) add('parent.tab', 'must be { label, order }')
+        else {
+          if (!isText(p.tab.label)) add('parent.tab.label', 'must be a non-empty string')
+          if (typeof p.tab.order !== 'number') add('parent.tab.order', 'must be a number')
+        }
+      }
+      if (p.standalone !== undefined && typeof p.standalone !== 'boolean') add('parent.standalone', 'must be a boolean')
+    }
+  }
+
+  // ── permissions, menu, own, meta ──────────────────────────────────────────
+  if (d.permissions !== undefined) {
+    if (!isObj(d.permissions)) add('permissions', 'must be { read?, write? }')
+    else for (const k of ['read', 'write']) if (d.permissions[k] !== undefined && !isText(d.permissions[k])) add(`permissions.${k}`, 'must be a non-empty string')
+  }
+  if (d.menu !== undefined) {
+    if (!isObj(d.menu)) add('menu', 'must be { icon?, group?, order? }')
+    else {
+      for (const k of ['icon', 'group']) if (d.menu[k] !== undefined && !isText(d.menu[k])) add(`menu.${k}`, 'must be a non-empty string')
+      if (d.menu.order !== undefined && typeof d.menu.order !== 'number') add('menu.order', 'must be a number')
+    }
+  }
+  if (d.own !== undefined && !(Array.isArray(d.own) && d.own.every(isText))) add('own', "must be an array of file names, e.g. ['page.tsx']")
+  if (d.meta !== undefined && !isObj(d.meta)) add('meta', 'must be an object')
+
+  return issues
+}
+
+function checkField(
+  name: string,
+  type: ModuleFieldType,
+  f: Obj,
+  moduleName: unknown,
+  names: string[],
+  reserved: Set<string>,
+  options: ValidateModuleOptions,
+  add: (path: string, message: string) => void,
+): void {
+  const at = `fields.${name}`
+  const def = f.default
+  switch (type) {
+    case 'text':
+      if (f.pattern !== undefined && !isRegExpSource(f.pattern)) add(`${at}.pattern`, `${JSON.stringify(f.pattern)} is not a valid regular expression`)
+      if (f.maxLength !== undefined && !isPosInt(f.maxLength)) add(`${at}.maxLength`, 'must be a positive integer')
+      if (f.transform !== undefined && f.transform !== 'upper' && f.transform !== 'lower') add(`${at}.transform`, "must be 'upper' | 'lower'")
+      if (def !== undefined && typeof def !== 'string') add(`${at}.default`, 'must be a string')
+      break
+    case 'date':
+      if (def !== undefined && !isCalendarDate(def)) add(`${at}.default`, `must be a real day as 'YYYY-MM-DD' (got ${JSON.stringify(def)})`)
+      break
+    case 'boolean':
+      if (def !== undefined && typeof def !== 'boolean') add(`${at}.default`, 'must be a boolean')
+      break
+    case 'int':
+      if (def !== undefined && !(Number.isInteger(def) && Math.abs(def as number) < INT4)) add(`${at}.default`, 'must be an integer in the int4 range')
+      break
+    case 'decimal': {
+      if (f.precision !== undefined && !isPosInt(f.precision)) add(`${at}.precision`, 'must be a positive integer')
+      const precision = isPosInt(f.precision) ? f.precision : 14
+      if (f.scale !== undefined && !(Number.isInteger(f.scale) && (f.scale as number) >= 0 && (f.scale as number) <= precision)) {
+        add(`${at}.scale`, `must be an integer between 0 and precision (${precision})`)
+      }
+      if (def !== undefined && typeof def !== 'number') add(`${at}.default`, 'must be a number')
+      break
+    }
+    case 'coordinate':
+      if (f.axis !== 'lat' && f.axis !== 'lng') add(`${at}.axis`, "is required: 'lat' | 'lng'")
+      break
+    case 'enum':
+      if (!isObj(f.values)) add(`${at}.values`, 'must be an object of value → label, e.g. { active: "Ativo" }')
+      else if (Object.keys(f.values).length === 0) add(`${at}.values`, 'must declare at least one value')
+      else {
+        for (const [value, label] of Object.entries(f.values)) {
+          if (!ENUM_VALUE.test(value)) add(`${at}.values.${value}`, 'values may only use letters, digits, "_" and "-"')
+          if (!isText(label)) add(`${at}.values.${value}`, 'the label must be a non-empty string')
+        }
+        const values = Object.keys(f.values)
+        if (def !== undefined && !values.includes(def as string)) add(`${at}.default`, `must be one of: ${values.join(', ')}`)
+      }
+      break
+    case 'ref': {
+      const column = `${name}Id`
+      if (names.includes(column)) add(`fields.${column}`, `duplicates the column of ref "${name}" (${column})`)
+      if (reserved.has(column)) add(at, `its column "${column}" is reserved`)
+      const explicit = ['model', 'client', 'display'].filter(k => f[k] !== undefined)
+      if (explicit.length > 0 && explicit.length < 3) add(at, 'a hand-written parent needs all three of model, client and display')
+      if (typeof f.module !== 'string' || !KEBAB.test(f.module)) add(`${at}.module`, 'must be the parent module name in kebab-case')
+      else if (f.module === moduleName) add(`${at}.module`, `"${f.module}" refers to the module itself: self relations stay hand-written`)
+      else if (options.modules && !options.modules.includes(f.module) && explicit.length === 0) {
+        add(`${at}.module`, `unknown module "${f.module}": add its definition, or name the hand-written parent's model, client and display`)
+      }
+      break
+    }
+  }
+}
+
+/** Returns `input` when valid; otherwise throws one error listing every issue, prefixed with `file`. */
+export function assertValidModule(input: unknown, options: ValidateModuleOptions & { file?: string } = {}): ModuleDefinition {
+  const issues = validateModule(input, options)
+  if (issues.length === 0) return input as ModuleDefinition
+  const head = `${options.file ? `${options.file}: ` : ''}invalid module definition (${issues.length} issue${issues.length === 1 ? '' : 's'})`
+  throw new Error([head, ...issues.map(i => `  - ${i.path || '(definition)'}: ${i.message}`)].join('\n'))
+}

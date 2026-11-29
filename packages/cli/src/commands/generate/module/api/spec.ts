@@ -1,0 +1,553 @@
+/**
+ * The integration spec of a module in a monorepo (design §3.3): a generated
+ * `generated/<name>.int.spec.ts` with the HTTP contract the definition
+ * implies (CRUD, validation, uniques, permissions, parent filters, children,
+ * list), an owned `<name>.spec.ts` for business rules, and the owned
+ * `apps/api/test/int-harness.ts` they share, created once per app.
+ *
+ * The specs run against a real database and are skipped unless
+ * `TEST_INTEGRATION=1`, so the app's `pnpm test` stays unit-only.
+ */
+import { domainImport } from '../domain.js'
+import type { NormalizedField, NormalizedModule } from '../load.js'
+import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
+import { delegate, enumConst } from './names.js'
+import { nestNames, q, requiredOnCreate } from './nest.js'
+
+const DIGITS = '0123456789'
+const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const LOWER = 'abcdefghijklmnopqrstuvwxyz'
+const WORD = `${UPPER}${LOWER}${DIGITS}_`
+/** A valid uuid no row has: an unknown parent. */
+const UNKNOWN_UUID = '00000000-0000-4000-8000-000000000000'
+/** The rows a list test just created come first. */
+const NEWEST = 'sortBy=createdAt&sortOrder=desc&pageSize=100'
+
+/** The characters of a `[...]` class body: ranges, `\d`, `\w`, literals. */
+function expandClass(body: string): string {
+  let out = ''
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]
+    if (c === '\\') {
+      const e = body[++i]
+      out += e === 'd' ? DIGITS : e === 'w' ? WORD : e
+    } else if (body[i + 1] === '-' && i + 2 < body.length) {
+      for (let k = c.charCodeAt(0); k <= body.charCodeAt(i + 2); k++) out += String.fromCharCode(k)
+      i += 2
+    } else out += c
+  }
+  return out
+}
+
+/**
+ * A JS expression that builds a random value matching `pattern`, or undefined.
+ * ponytail: literals, `\d`, `\w`, `[...]` classes and quantifiers only; groups,
+ * alternation, `.` and negated classes give up (the spec then asks the app to
+ * replace the module's entry of `bodies` in `spec.setup`).
+ */
+export function patternSample(pattern: string): string | undefined {
+  const src = pattern.replace(/^\^/, '').replace(/(?<!\\)\$$/, '')
+  const parts: Array<{ chars: string; n: number }> = []
+  let i = 0
+  while (i < src.length) {
+    let chars: string
+    const c = src[i]
+    if (c === '\\') {
+      const e = src[i + 1]
+      if (e === 'd') chars = DIGITS
+      else if (e === 'w') chars = WORD
+      else if (/[a-zA-Z0-9]/.test(e ?? '')) return undefined
+      else chars = e
+      i += 2
+    } else if (c === '[') {
+      const end = src.indexOf(']', i + 2)
+      if (end === -1 || src[i + 1] === '^') return undefined
+      chars = expandClass(src.slice(i + 1, end))
+      i = end + 1
+    } else if ('()|.*+?{}^$'.includes(c)) return undefined
+    else {
+      chars = c
+      i++
+    }
+    let n = 1
+    const m = /^\{(\d+)(?:,(\d*))?\}/.exec(src.slice(i))
+    if (m) {
+      n = m[2] ? Number(m[2]) : Number(m[1])
+      i += m[0].length
+    } else if (src[i] === '+' || src[i] === '*') {
+      n = 8
+      i++
+    } else if (src[i] === '?') i++
+    if (!chars) return undefined
+    parts.push({ chars, n })
+  }
+  // the first character of every class must match too, or the parser misread the pattern
+  if (!parts.length || !new RegExp(pattern).test(parts.map((p) => p.chars[0].repeat(p.n)).join(''))) return undefined
+  return parts.map((p) => (p.chars.length === 1 ? q(p.chars.repeat(p.n)) : `pick(${q(p.chars)}, ${p.n})`)).join(' + ')
+}
+
+type TextField = Extract<NormalizedField, { type: 'text' }>
+
+const transformed = (f: TextField, value: string) =>
+  f.transform === 'upper' ? value.toUpperCase() : f.transform === 'lower' ? value.toLowerCase() : value
+
+/** A value the pattern refuses even after trimming and `transform`, or undefined. */
+function patternMiss(f: TextField): string | undefined {
+  const re = new RegExp(f.pattern!)
+  return ['!', '#%&', '~', '0', 'a', 'Z', 'a-0', '00000000000000000000'].find((v) => !re.test(transformed(f, v.trim())))
+}
+
+/** A JS expression for a valid value of `f` (not for refs). */
+function valueOf(f: NormalizedField, mod: NormalizedModule): string {
+  switch (f.type) {
+    case 'text': {
+      let expr = f.pattern ? patternSample(f.pattern) : `\`${f.name}-\${uniq()}\``
+      if (!expr) return `fail(${q(`${mod.name}.${f.name}: no value derived from the pattern ${f.pattern}; replace bodies[${q(mod.name)}] in spec.setup`)})`
+      if (f.maxLength !== undefined && !f.pattern) expr = `${expr}.slice(0, ${f.maxLength})`
+      if (f.transform) expr = `(${expr}).${f.transform === 'upper' ? 'toUpperCase' : 'toLowerCase'}()`
+      return expr
+    }
+    case 'date':
+      return "'2026-01-15'"
+    case 'boolean':
+      return 'true'
+    case 'int':
+      return 'Math.floor(Math.random() * 1000)'
+    case 'decimal':
+      return f.scale ? '1.5' : '1'
+    case 'coordinate':
+      return f.axis === 'lat' ? '-5.5' : '-37.5'
+    case 'enum':
+      // the list lives in the module's domain file (design §5)
+      return `${enumConst(mod.model, f.name)}[0]`
+    case 'ref':
+      throw new Error('refs are resolved by the body builder')
+  }
+}
+
+/** The `bodies` entry of a module: its parents first, then the body. */
+function bodyBuilder(mod: NormalizedModule): string {
+  const lines: string[] = []
+  const props = mod.fields.map((f) => {
+    if (f.type !== 'ref') return `${f.column}: ${valueOf(f, mod)},`
+    if (f.ref.generated) lines.push(`const ${f.column} = await parent(${q(f.ref.module)})`)
+    else {
+      const what = `${mod.name}.${f.name}: no ${f.ref.model} row to point at; seed one, or replace bodies[${q(mod.name)}] in spec.setup`
+      lines.push(`const ${f.column} = (await api.prisma.${delegate(f.ref.model)}.findFirst({ select: { id: true } }))?.id ?? fail(${q(what)})`)
+    }
+    return `${f.column},`
+  })
+  const name = q(mod.name)
+  if (!lines.length) return `    ${name}: async () => ({\n${props.map((p) => `      ${p}\n`).join('')}    }),`
+  return `    ${name}: async () => {\n${lines.map((l) => `      ${l}\n`).join('')}      return {\n${props.map((p) => `        ${p}\n`).join('')}      }\n    },`
+}
+
+/** The module, its children, and every generated parent of them, by name. */
+function closure(mod: NormalizedModule, modules: NormalizedModule[]): NormalizedModule[] {
+  const byName = new Map(modules.map((m) => [m.name, m]))
+  const seen = new Map<string, NormalizedModule>()
+  const visit = (m: NormalizedModule | undefined) => {
+    if (!m || seen.has(m.name)) return
+    seen.set(m.name, m)
+    for (const f of m.fields) if (f.type === 'ref' && f.ref.generated) visit(byName.get(f.ref.module))
+  }
+  visit(mod)
+  for (const child of mod.inverse) visit(byName.get(child.module))
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function specFile(
+  mod: NormalizedModule,
+  modules: NormalizedModule[],
+  sharedPackage: string,
+  preset: ComposedPreset = NO_PRESET
+): string {
+  const { service } = nestNames(mod)
+  const { read, write } = mod.permissions
+  const involved = closure(mod, modules.some((m) => m.name === mod.name) ? modules : [...modules, mod])
+  const all = [...new Set(involved.flatMap((m) => [m.permissions.read, m.permissions.write]))].sort()
+  const bodies = involved.map(bodyBuilder).join('\n')
+  const usesFail = bodies.includes('fail(')
+  const usesPick = bodies.includes('pick(')
+  const field = (name: string) => mod.fields.find((f) => f.name === name)!
+
+  // validation: one bad value per rule of the DTO, each on top of a valid body
+  const cases: Array<[string, string]> = []
+  for (const f of mod.fields) {
+    const c = f.column
+    if (requiredOnCreate(f)) cases.push([`${c}: missing`, `{ ${c}: undefined }`])
+    switch (f.type) {
+      case 'text': {
+        if (!f.optional) cases.push([`${c}: blank`, `{ ${c}: '   ' }`])
+        if (f.maxLength !== undefined) cases.push([`${c}: longer than ${f.maxLength}`, `{ ${c}: 'x'.repeat(${f.maxLength + 1}) }`])
+        const miss = f.pattern ? patternMiss(f) : undefined
+        if (miss !== undefined) cases.push([`${c}: outside the pattern`, `{ ${c}: ${q(miss)} }`])
+        break
+      }
+      case 'date':
+        cases.push([`${c}: a day that does not exist`, `{ ${c}: '2026-02-30' }`], [`${c}: not YYYY-MM-DD`, `{ ${c}: '15/01/2026' }`])
+        break
+      case 'boolean':
+        cases.push([`${c}: not a boolean`, `{ ${c}: 'yes' }`])
+        break
+      case 'int':
+        cases.push([`${c}: not an integer`, `{ ${c}: 1.5 }`])
+        break
+      case 'decimal':
+        cases.push([`${c}: more than ${f.scale} decimal places`, `{ ${c}: 1.${'0'.repeat(f.scale)}1 }`])
+        break
+      case 'coordinate':
+        cases.push([`${c}: out of range`, `{ ${c}: ${f.axis === 'lat' ? 91 : 181} }`])
+        break
+      case 'enum':
+        cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+        break
+      case 'ref':
+        if (f.ref.generated) cases.push([`${c}: not a uuid`, `{ ${c}: 'not-a-uuid' }`])
+        cases.push([`${c}: unknown ${f.ref.model}`, `{ ${c}: ${q(f.ref.generated ? UNKNOWN_UUID : 'unknown-id')} }`])
+        break
+    }
+  }
+  cases.push(['a property the DTO does not declare', '{ notAField: 1 }'])
+  const required = mod.fields.find((f) => !f.optional)
+
+  const editable = mod.fields.find((f) => f.name === mod.display && f.type !== 'ref') ?? mod.fields.find((f) => f.type !== 'ref')
+  const change = editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}'
+
+  const uniques = mod.unique.map(
+    (u) => `
+  it(${q(`answers 409 with the message of unique [${u.fields.join(', ')}]`)}, async () => {
+    const first = await create(MODULE, await bodies[MODULE]())
+    const res = await api.request('POST', \`/\${MODULE}\`, {
+      token: tokens.writer,
+      body: { ...(await bodies[MODULE]()), ${u.columns.map((c) => `${c}: first.${c}`).join(', ')} },
+    })
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe(${q(u.message)})
+  })
+`
+  )
+
+  const byName = new Map(modules.map((m) => [m.name, m]))
+  const children = mod.inverse
+    .map((i) => ({ i, column: byName.get(i.module)?.fields.find((f) => f.name === i.field)?.column }))
+    .filter((c): c is { i: (typeof mod.inverse)[number]; column: string } => !!c.column)
+    .map(
+      ({ i, column }) => `
+  it(${q(`refuses to delete a row that has ${i.module} (400)`)}, async () => {
+    const row = await create(MODULE, await bodies[MODULE]())
+    await create(${q(i.module)}, { ...(await bodies[${q(i.module)}]()), ${column}: row.id })
+    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(400)
+  })
+`
+    )
+
+  const filters = mod.list.filters.map((name) => {
+    const f = field(name)
+    const c = f.column
+    const bad = f.type === 'ref' ? [`a ${c} the caller cannot see answers 404`, UNKNOWN_UUID, 404] : [`a ${c} outside the list answers 400`, 'not-an-option', 400]
+    return `
+    it(${q(`filters by ${c}`)}, async () => {
+      const res = await list(\`${c}=\${encodeURIComponent(rows[0].${c})}&${NEWEST}\`)
+      expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
+      expect(res.body.data.every((r: Row) => r.${c} === rows[0].${c})).toBe(true)
+    })
+
+    it(${q(bad[0] as string)}, async () => {
+      expect((await list('${c}=${bad[1]}')).status).toBe(${bad[2]})
+    })
+`
+  })
+  // a sub-resource's tab lists the rows of one parent through ?<parent>Id= (design §2.5)
+  const parentField = mod.parent ? field(mod.parent.field) : undefined
+  const subResource =
+    parentField?.type === 'ref' && parentField.ref.generated
+      ? `
+    it(${q(`lists only the rows of one ${parentField.name} (its tab in ${parentField.ref.module})`)}, async () => {
+      const sibling = await create(MODULE, { ...(await bodies[MODULE]()), ${parentField.column}: rows[0].${parentField.column} })
+      const res = await list(\`${parentField.column}=\${rows[0].${parentField.column}}&${NEWEST}\`)
+      const ids = res.body.data.map((r: Row) => r.id)
+      expect(ids).toEqual(expect.arrayContaining([rows[0].id, sibling.id]))
+      expect(ids).not.toContain(rows[1].id)
+    })
+`
+      : ''
+  const searchColumns = mod.list.search.map((name) => field(name).column)
+  const search = searchColumns.length
+    ? `
+    it(${q(`searches ${searchColumns.join(', ')}`)}, async () => {
+      const term = String(rows[0].${searchColumns[0]})
+      const res = await list(\`search=\${encodeURIComponent(term)}&${NEWEST}\`)
+      expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
+      const hit = (r: Row) => [${searchColumns.map((c) => `r.${c}`).join(', ')}].some((v) => typeof v === 'string' && v.toLowerCase().includes(term.toLowerCase()))
+      expect(res.body.data.every(hit)).toBe(true)
+    })
+`
+    : ''
+
+  const readerCase =
+    read === write
+      ? ''
+      : `
+    it(${q(`with only ${read}: create, update and delete answer 403`)}, async () => {
+      const as = { token: tokens.reader, body: {} }
+      expect((await api.request('POST', \`/\${MODULE}\`, as)).status).toBe(403)
+      expect((await api.request('PATCH', \`/\${MODULE}/\${id}\`, as)).status).toBe(403)
+      expect((await api.request('DELETE', \`/\${MODULE}/\${id}\`, { token: tokens.reader })).status).toBe(403)
+    })
+`
+
+  // the enum lists the bodies use, from each module's domain file
+  const domainImports = involved
+    .map((m) => {
+      const used = m.fields
+        .filter((f) => f.type === 'enum')
+        .map((f) => enumConst(m.model, f.name))
+        .filter((c) => new RegExp(`\\b${c}\\b`).test(bodies + change))
+      return used.length ? `import { ${used.join(', ')} } from ${q(domainImport(sharedPackage, m))}\n` : ''
+    })
+    .join('')
+  const imports = [...new Set(preset.fragments('spec.imports', mod).flatMap((t) => t.split('\n')))].map((l) => `${l}\n`).join('')
+  const setup = slot(preset, 'spec.setup', mod, '  ')
+  const extra = slot(preset, 'spec.cases', mod, '  ')
+
+  return `import { describeIntegration, startApi, type Api, type Body, type Row } from '../../../../test/int-harness'
+${domainImports}${imports}
+/**
+ * The HTTP contract of ${mod.name}, derived from its definition: CRUD,
+ * validation, uniques (409), permissions (403), parent filters (404),
+ * children (400), pagination, search and sort. Runs against a real database
+ * with TEST_INTEGRATION=1 (see test/int-harness.ts). Tests of the business
+ * rules of ${service} go in ../${mod.name}.spec.ts, never here.
+ */
+describeIntegration(${q(`${mod.name} (generated contract)`)}, () => {
+  const MODULE = ${q(mod.name)}
+  /** \`all\`: what the writer holds, this module's codes and those of the modules its bodies create. */
+  const PERMISSIONS = { read: ${q(read)}, write: ${q(write)}, all: [${all.map(q).join(', ')}] }
+
+  let api: Api
+  const tokens = { writer: '', reader: '', nobody: '' }
+  const created: Array<{ module: string; id: string }> = []
+  const uniq = () => Math.random().toString(36).slice(2, 10)
+${usesPick ? '  const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join(\'\')\n' : ''}${usesFail ? '  const fail = (message: string): never => {\n    throw new Error(message)\n  }\n' : ''}
+  /** A valid create body per module, its parents created on the way. */
+  const bodies: Record<string, () => Promise<Body>> = {
+${bodies}
+  }
+
+  /** POSTs \`body\` (201 expected) and returns the row; every row is deleted after the suite, newest first. */
+  async function create(module: string, body: Body, token = tokens.writer): Promise<Row> {
+    const res = await api.request('POST', \`/\${module}\`, { token, body })
+    if (res.status !== 201) throw new Error(\`POST /\${module} answered \${res.status}: \${JSON.stringify(res.body)}\`)
+    created.push({ module, id: res.body.id })
+    return res.body
+  }
+
+  const parent = async (module: string): Promise<string> => (await create(module, await bodies[module]())).id
+
+  beforeAll(async () => {
+    api = await startApi()
+    tokens.writer = await api.token(PERMISSIONS.all)
+    tokens.reader = await api.token([PERMISSIONS.read])
+    tokens.nobody = await api.token([])
+  })
+
+  afterAll(async () => {
+    if (!api) return
+    for (const { module, id } of created.reverse()) await api.request('DELETE', \`/\${module}/\${id}\`, { token: tokens.writer })
+    await api.close()
+  })
+${setup ? `\n${setup}` : ''}
+  it('creates, reads, updates and deletes a row', async () => {
+    const body = await bodies[MODULE]()
+    const row = await create(MODULE, body)
+    expect(row).toMatchObject(body)
+
+    const read = await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })
+    expect(read.status).toBe(200)
+    expect(read.body).toMatchObject(body)
+
+    const change: Body = ${change}
+    const updated = await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })
+    expect(updated.status).toBe(200)
+    expect(updated.body).toMatchObject(change)
+
+    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(204)
+    expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(404)
+  })
+
+  it('answers 404 for an unknown id and 400 for an id that is not a uuid', async () => {
+    expect((await api.request('GET', \`/\${MODULE}/${UNKNOWN_UUID}\`, { token: tokens.reader })).status).toBe(404)
+    expect((await api.request('GET', \`/\${MODULE}/not-a-uuid\`, { token: tokens.reader })).status).toBe(400)
+  })
+
+  describe('validation (400)', () => {
+    const cases: Array<[string, Body]> = [
+${cases.map(([name, patch]) => `      [${q(name)}, ${patch}],`).join('\n')}
+    ]
+
+    it.each(cases)('create: %s', async (_, patch) => {
+      const res = await api.request('POST', \`/\${MODULE}\`, { token: tokens.writer, body: { ...(await bodies[MODULE]()), ...patch } })
+      expect(res.status).toBe(400)
+    })
+${
+  required
+    ? `
+    it(${q(`update: ${required.column} set to null`)}, async () => {
+      const row = await create(MODULE, await bodies[MODULE]())
+      const res = await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: { ${required.column}: null } })
+      expect(res.status).toBe(400)
+    })
+`
+    : ''
+}  })
+${uniques.join('')}${children.join('')}
+  describe('permissions', () => {
+    let id = ''
+    beforeAll(async () => {
+      id = (await create(MODULE, await bodies[MODULE]())).id
+    })
+
+    it('without a session: 401', async () => {
+      expect((await api.request('GET', \`/\${MODULE}\`)).status).toBe(401)
+    })
+
+    it(${q(`without ${read}: list and read answer 403`)}, async () => {
+      expect((await api.request('GET', \`/\${MODULE}\`, { token: tokens.nobody })).status).toBe(403)
+      expect((await api.request('GET', \`/\${MODULE}/\${id}\`, { token: tokens.nobody })).status).toBe(403)
+    })
+${readerCase}  })
+
+  describe('list', () => {
+    const rows: Row[] = []
+    const list = (query: string) => api.request('GET', \`/\${MODULE}?\${query}\`, { token: tokens.reader })
+    beforeAll(async () => {
+      for (let i = 0; i < 3; i++) rows.push(await create(MODULE, await bodies[MODULE]()))
+    })
+
+    it('paginates', async () => {
+      const res = await list('page=1&pageSize=2')
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({ page: 1, pageSize: 2 })
+      expect(res.body.data.length).toBeLessThanOrEqual(2)
+      expect(res.body.total).toBeGreaterThanOrEqual(3)
+    })
+
+    it('sorts by createdAt', async () => {
+      const res = await list('sortBy=createdAt&sortOrder=asc&pageSize=100')
+      const dates = res.body.data.map((r: Row) => r.createdAt)
+      expect(dates).toEqual([...dates].sort())
+    })
+${search}${filters.join('')}${subResource}  })
+${extra ? `\n${extra}` : ''}})
+`
+}
+
+/** The owned starter of the hand-written spec: business rules. */
+export function ownedSpecFile(mod: NormalizedModule): string {
+  const { service } = nestNames(mod)
+  return `import { describeIntegration } from '../../../test/int-harness'
+
+/**
+ * Business rules of ${service}. Created once by \`telamonjs generate module\`
+ * and never rewritten; the generated contract is generated/${mod.name}.int.spec.ts.
+ * Use describeIntegration (and startApi) for tests that need the database,
+ * a plain describe for unit tests.
+ */
+describeIntegration(${q(`${mod.name} (business rules)`)}, () => {
+  it.todo('the rules of ${service}')
+})
+`
+}
+
+/** `apps/api/test/int-harness.ts`, owned: created once per app, then the app's. */
+export function harnessFile(): string {
+  return `/**
+ * Integration harness of the generated \`*.int.spec.ts\` (telamonjs generate
+ * module). Created once and never rewritten: adapt it to the app (extra
+ * middleware, tenant claims, a test database per worker).
+ *
+ * Run (needs a migrated database, DATABASE_URL in the root .env or the
+ * environment; rows are created and deleted, use a test database):
+ *
+ *   TEST_INTEGRATION=1 pnpm --filter <api package> test -- --runInBand int.spec
+ *
+ * Without TEST_INTEGRATION=1 every integration suite is skipped, so the
+ * app's \`pnpm test\` stays unit-only.
+ */
+import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import { ValidationPipe, type INestApplication } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import { ThrottlerGuard } from '@nestjs/throttler'
+import { encodeSessionToken } from '@telamonjs/auth'
+import { PrismaExceptionFilter } from '@telamonjs/data/nest'
+import { PrismaService } from '../src/common/prisma/prisma.service'
+
+/** A request or response body. */
+export type Body = Record<string, unknown>
+/** A row as the API answers it (plain JSON). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Row = Record<string, any>
+
+export interface Api {
+  /** The app's Prisma client, for fixtures the API cannot create. */
+  prisma: PrismaService['client']
+  /** A session token of a new active user holding \`permissions\`; \`claims\` are merged into it. */
+  token(permissions: string[], claims?: Body): Promise<string>
+  /** \`path\` is under the global prefix (\`/communities\` → \`/v1/communities\`). */
+  request(method: string, path: string, options?: { token?: string; body?: unknown }): Promise<{ status: number; body: Row }>
+  close(): Promise<void>
+}
+
+/** \`describe\` with TEST_INTEGRATION=1, \`describe.skip\` otherwise. */
+export const describeIntegration = process.env.TEST_INTEGRATION === '1' ? describe : describe.skip
+
+const envFile = resolve(__dirname, '../../../.env')
+if (!process.env.DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile)
+process.env.NEXTAUTH_SECRET ??= 'integration-test-secret'
+jest.setTimeout(30_000)
+
+/** Boots AppModule as main.ts does (pipe, filter, prefix), on a random port. */
+export async function startApi(): Promise<Api> {
+  // the throttler would answer 429 halfway through a suite
+  jest.spyOn(ThrottlerGuard.prototype, 'canActivate').mockResolvedValue(true)
+  // loaded here, not at the top: a skipped suite never boots the app
+  const { AppModule } = await import('../src/app.module')
+  const app: INestApplication = await NestFactory.create(AppModule, { logger: false })
+  app.useGlobalFilters(new PrismaExceptionFilter())
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
+  app.setGlobalPrefix('v1')
+  await app.listen(0)
+  const base = \`\${(await app.getUrl()).replace('[::1]', 'localhost')}/v1\`
+  const prisma = app.get(PrismaService).client
+  const users: string[] = []
+
+  return {
+    prisma,
+    async token(permissions, claims = {}) {
+      const user = await prisma.user.create({
+        data: { email: \`int-\${randomUUID()}@example.test\`, name: 'Integration test', password: '!' },
+      })
+      users.push(user.id)
+      const role = { id: 'integration', name: 'Integration', code: 'integration' }
+      return encodeSessionToken({ id: user.id, email: user.email, role, roles: [role], permissions, ...claims })
+    },
+    async request(method, path, { token, body } = {}) {
+      const res = await fetch(\`\${base}\${path}\`, {
+        method,
+        headers: { 'content-type': 'application/json', ...(token ? { authorization: \`Bearer \${token}\` } : {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      const text = await res.text()
+      return { status: res.status, body: text ? JSON.parse(text) : {} }
+    },
+    async close() {
+      await prisma.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined)
+      await app.close()
+    },
+  }
+}
+`
+}

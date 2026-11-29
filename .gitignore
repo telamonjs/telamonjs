@@ -45,6 +45,7 @@ Thumbs.db
 tmp/
 temp/
 packages/cli/.crud-compile-*/
+packages/cli/.module-compile-*/
 
 # Storybook
 storybook-static/
