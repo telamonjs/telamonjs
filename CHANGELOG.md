@@ -1,5 +1,26 @@
 # Changelog
 
+## ui 1.17.1, data 1.6.0, auth 1.7.0, queue 1.7.0 (2026-11-29)
+
+`@telamonjs/queue`:
+- `QueueHttpModule.forRoot({ messages })` overrides the API's user-facing messages by key.
+- `authorize(access, user, request)` is an alternative to `readPermission`/`writePermission` for apps
+  without `@telamonjs/permissions`.
+- A failed clean on `'*'` reports the queues by display label and logs the raw Redis error, instead of
+  sending it to the client.
+
+`@telamonjs/ui`:
+- The queue dashboard adapters throw the API's own error message, so toasts no longer show raw JSON.
+
+`@telamonjs/data`:
+- `PrismaExceptionFilter` takes `rules` (status and message per code) and `logger`.
+- `computeDiff` has a `strict` mode, and `computeChanges` returns `{ before, after }`.
+- `redactPayload` can match keys exactly: `{ match: 'exact' }`.
+
+`@telamonjs/auth`:
+- A missing secret in `createJwtAuthGuard` is a 500 configuration error, logged once, instead of a 401.
+- `bearerFallthrough: false` makes an invalid Bearer token a hard 401.
+
 ## ui 1.17.0, data 1.5.0, auth 1.6.0, permissions 1.4.0, queue 1.6.0, cli 1.7.0 (2026-11-29)
 
 Gaps found by the apps that adopted the previous releases. No breaking changes, apart from one type: see

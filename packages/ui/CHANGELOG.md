@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.1
+
+### Patch Changes
+
+- 6049d42: The queue adapters (`createNestJSAdapter`, `createNextJSAdapter`) now throw an `Error` with the API's own message on a non-2xx response (superjson-wrapped `{ json: { message } }`, plain `{ message }`, or a class-validator message array) and the HTTP status on `error.status`, so the dashboard's toasts show "Invalid job config: …" instead of `Queue API error: 400 Bad Request - {"json":…}`. Bodies without a message keep the previous text.
+- Updated dependencies [767d073]
+  - @telamonjs/data@1.6.0
+
 ## 1.17.0
 
 ### Minor Changes
