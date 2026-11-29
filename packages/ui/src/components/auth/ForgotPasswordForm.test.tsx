@@ -114,4 +114,40 @@ describe('ForgotPasswordForm', () => {
       expect(await axe(container)).toHaveNoViolations()
     })
   })
+
+  describe('description', () => {
+    it('renders helper text under the field and describes the input with it', () => {
+      render(<ForgotPasswordForm onSubmit={vi.fn()} description='The link is valid for 1 hour' />)
+      const help = screen.getByText('The link is valid for 1 hour')
+      expect(screen.getByLabelText('E-mail')).toHaveAttribute('aria-describedby', help.id)
+    })
+
+    it('has no axe violations with a description', async () => {
+      const { container } = render(<ForgotPasswordForm onSubmit={vi.fn()} description='The link is valid for 1 hour' />)
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+
+  describe('errorMessage', () => {
+    it('shows the text errorMessage returns for the rejection (e.g. a throttle)', async () => {
+      const errorMessage = vi.fn((e: unknown) => (e instanceof Error && e.message === 'throttled' ? 'Try again in 1 minute' : undefined))
+      render(<ForgotPasswordForm onSubmit={vi.fn().mockRejectedValue(new Error('throttled'))} errorMessage={errorMessage} />)
+      await submit('ana@example.com')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 1 minute')
+      expect(errorMessage).toHaveBeenCalledWith(new Error('throttled'))
+    })
+
+    it('falls back to the generic error when errorMessage returns undefined, and never leaks without it', async () => {
+      const { unmount } = render(
+        <ForgotPasswordForm onSubmit={vi.fn().mockRejectedValue(new Error('db down'))} errorMessage={() => undefined} />
+      )
+      await submit('ana@example.com')
+      expect(await screen.findByRole('alert')).not.toHaveTextContent('db down')
+      const generic = screen.getByRole('alert').textContent
+      unmount()
+      render(<ForgotPasswordForm onSubmit={vi.fn().mockRejectedValue(new Error('db down'))} />)
+      await submit('ana@example.com')
+      expect(await screen.findByRole('alert')).toHaveTextContent(generic ?? '')
+    })
+  })
 })

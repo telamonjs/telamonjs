@@ -66,6 +66,18 @@ class LockedError extends CredentialsSignin {
 <SignInForm errorMessages={{ locked: msg('auth.locked') }} />
 ```
 
+- **Initial error**: `initialError` shows a message before any attempt, in the same alert (and
+  with the same `errorClassName`, called with `undefined`), e.g. from a query param the page read.
+  The next submit clears it, so a failed attempt never leaves a stale second alert:
+
+```tsx
+// src/app/(auth)/sign-in/page.tsx
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams
+  return <SignInForm initialError={error === 'ticket' ? 'Your session ticket expired. Sign in again.' : undefined} />
+}
+```
+
 - **Password toggle**: an icon button that switches the field between hidden and visible, with a
   localized `aria-label`.
 
@@ -113,6 +125,7 @@ above), or anything else to continue to `onSuccess` / navigation.
 | `callbackUrl` | `string`, used when the URL has no same-origin `?callbackUrl` | `'/'` |
 | `forgotPasswordHref` | `string`, renders the "Forgot your password?" link | no link |
 | `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error `code`, then `error`; a node can carry an action link | — |
+| `initialError` | `I18nText \| ReactNode`, shown before any attempt, cleared by the next submit | — |
 | `onSubmit` | `(values: SignInFormValues) => Promise<SignInFormResult>` | next-auth `signIn` |
 | `onSuccess` | `(url: string) => void \| Promise<void>` | `router.push` + `router.refresh` |
 | `className` | `string`, on the `<form>` | — |
@@ -131,12 +144,23 @@ above), or anything else to continue to `onSuccess` / navigation.
 - On success it replaces the form with a neutral message ("If that email is registered...") in a
   `role="status"` region. Resolve `onSubmit` whether or not the account exists.
 - A rejection shows a generic localized error and keeps the form. The rejection's message is never
-  shown, so it cannot leak whether an account exists.
+  shown, so it cannot leak whether an account exists. To surface a safe backend message (a
+  throttle, say), map it with `errorMessage`; returning `undefined` keeps the generic text:
+
+```tsx
+<ForgotPasswordForm
+  onSubmit={(email) => authApi.requestPasswordReset(email)}
+  description='The link is valid for 1 hour.'
+  errorMessage={(e) => (e instanceof ApiError && e.status === 429 ? 'Too many requests. Try again in a minute.' : undefined)}
+/>
+```
 
 | Prop | Type | Default |
 | --- | --- | --- |
 | `onSubmit` | `(email: string) => Promise<unknown>`, the resolved value is ignored | — |
 | `emailPlaceholder` | `I18nText` | — |
+| `description` | `I18nText`, helper text under the field (linked with `aria-describedby`) | — |
+| `errorMessage` | `(error: unknown) => I18nText \| undefined`, the message for a rejection | generic error |
 | `autoFocus` | `boolean` | `false` |
 | `submitClassName` | `string`, on the submit button | — |
 | `errorClassName` | `string`, merged over the alert style | — |

@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Eye, EyeOff } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
-import type { I18nText } from '../../i18n/msg'
+import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
@@ -68,6 +68,12 @@ export interface SignInFormProps {
    */
   errorMessages?: Record<string, I18nText | ReactNode>
   /**
+   * An error to show before any attempt, e.g. from a `?error=ticket` the page
+   * read. Same alert (and `errorClassName`, called with `undefined`) as a failed
+   * attempt; cleared by the next submit.
+   */
+  initialError?: I18nText | ReactNode
+  /**
    * Classes for the error alert, merged over the default (destructive) style;
    * a function receives the error `code` (or `error`) to restyle one case,
    * e.g. a warning-colored notice for an SSO-only account.
@@ -112,6 +118,7 @@ export function SignInForm({
   callbackUrl = '/',
   forgotPasswordHref,
   errorMessages,
+  initialError,
   errorClassName,
   onSubmit,
   onSuccess,
@@ -125,6 +132,8 @@ export function SignInForm({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
   const [errorCode, setErrorCode] = useState<string | undefined>()
+  const [attempted, setAttempted] = useState(false)
+  const shownError = attempted ? error : isMessageRef(initialError) ? text(initialError) : initialError
   const [showPassword, setShowPassword] = useState(false)
 
   const schema = useMemo(() => {
@@ -196,8 +205,13 @@ export function SignInForm({
   const passwordId = `${id}-password`
 
   return (
-    <form onSubmit={submit} noValidate className={cn('space-y-4', className)}>
-      {error && (
+    <form
+      onSubmit={e => {
+        setAttempted(true) // clears initialError even when validation stops the attempt
+        return submit(e)
+      }}
+      noValidate className={cn('space-y-4', className)}>
+      {shownError && (
         <div
           role='alert'
           className={cn(
@@ -205,7 +219,7 @@ export function SignInForm({
             typeof errorClassName === 'function' ? errorClassName(errorCode) : errorClassName
           )}
         >
-          {error}
+          {shownError}
         </div>
       )}
 
