@@ -1,6 +1,6 @@
 {
   "name": "@telamonjs/logger",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Structured logging with one ILogger across browser, server and worker: audit and perf extensions, child loggers, request IDs and timers",
   "main": "dist/index.cjs",
   "module": "dist/index.js",

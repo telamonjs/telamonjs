@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0
+
+### Minor Changes
+
+- 952df33: Real CommonJS output: every entry (`.`, `./job-config`, `./contracts`, `./dashboard`, `./monitoring`, `./metrics`, `./utils`, `./scheduler`, `./http`, `./nestjs`) now ships `.cjs` with `.d.cts` next to the ESM `.js`/`.d.ts`, and `exports.require` points to it (built with tsup, like `@telamonjs/data`). A CommonJS Nest app no longer depends on Node's `require(esm)`, and Jest with ts-jest no longer needs `@telamonjs/queue` in `transformIgnorePatterns`. Code shared by several entries stays one module in each format, so classes (the error hierarchy, `QueueHttpError`) are the same object whichever entry you import them from.
+
+  `typesVersions` now maps every subpath, so TypeScript with `moduleResolution: node` resolves `@telamonjs/queue/http`, `/nestjs`, `/contracts` and the rest without `paths` aliases.
+
+- f5db416: `QueueHttpModule.forRoot({ decorators: { routes } })` applies method decorators to single routes by handler name (`events` for the SSE stream, `getRedisMetrics` for the `redisMetrics` route, the other `QueueControllerBase` method names for the rest), after the `read`/`write` decorators. Wrapped handlers keep their names, so Swagger operationIds don't change. `forRoot()` throws on a name that is not a mounted route. Use case: `routes: { events: [SkipThrottle()] }`.
+
+### Patch Changes
+
+- Updated dependencies [589cf8d]
+  - @telamonjs/logger@1.1.1
+
 ## 1.7.0
 
 ### Minor Changes

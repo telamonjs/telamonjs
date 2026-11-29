@@ -1,5 +1,24 @@
 # Changelog
 
+## ui 1.19.0, data 1.8.0, auth 1.8.0, permissions 1.5.0, queue 1.8.0, logger 1.1.1 (2026-11-29)
+
+- `@telamonjs/queue` and `@telamonjs/logger` ship real CommonJS (`require` → `.cjs`, with `.d.cts` types). The
+  queue also has `typesVersions` for every subpath, so Jest (CJS) needs no `transformIgnorePatterns` and
+  `moduleResolution: node` resolves `@telamonjs/queue/http` and the other subpaths.
+- `@telamonjs/queue`: `QueueHttpModule.forRoot({ decorators: { routes: { events: [SkipThrottle()] } } })` adds
+  decorators to one route. An unknown route name throws.
+- `@telamonjs/permissions`: on a route marked `@AllowServiceToken()`, the guard admits an API-key caller
+  (`request.servicePrincipal`). A principal with `permissions` is checked like a user.
+- `@telamonjs/auth`: `createApiKeyGuard({ inject, verify: (key, request, ...deps) => … })`.
+- `@telamonjs/data`: `createAuditInterceptor` takes `before` (load the old record ahead of the handler; it
+  lands on `entry.before`), `diff: true` (`changes` becomes `{ field: { old, new } }`) and `ip` (resolve the
+  client address).
+- `@telamonjs/ui`:
+  - `ConfirmActionDialog` has a `'success'` variant and keeps its texts during the close animation.
+  - `AuditChangesViewer` shows booleans as localized Yes/No.
+  - Export columns take `format` and `width` (Excel), also as `meta.exportFormat`/`meta.exportWidth`.
+  - `AdminShell` takes `sidebarFooter`, `logoClassName` and `commandPlaceholder`.
+
 ## ui 1.18.0, data 1.7.0 (2026-11-29)
 
 - `@telamonjs/ui`:
