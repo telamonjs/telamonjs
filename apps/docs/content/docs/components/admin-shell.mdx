@@ -156,9 +156,15 @@ barrel pulls in `next/navigation`.
       type: '() => Promise<void>',
     },
     showImpersonationBanner: {
-      description: 'Renders the ImpersonationBanner above the header while session.isImpersonating is true',
+      description: 'Renders the ImpersonationBanner while session.isImpersonating is true (where: impersonationBannerPlacement)',
       type: 'boolean',
       default: 'false',
+    },
+    impersonationBannerPlacement: {
+      description:
+        "'content': inside the main column, above the header. 'top': full width above the sidebar and the main column (the shell stays one screen tall)",
+      type: "'top' | 'content'",
+      default: "'content'",
     },
     localeSwitcher: {
       description: 'Shows the language item in the user menu when more than one locale is configured',
@@ -197,6 +203,14 @@ barrel pulls in `next/navigation`.
       description: 'Extra CSS classes on the scrollable <main> content area',
       type: 'string',
     },
+    innerClassName: {
+      description: 'Extra CSS classes on the div inside <main> that wraps children',
+      type: 'string',
+    },
+    afterContent: {
+      description: 'Rendered after <main>, inside the main column, outside the scrollable area (a peek panel or drawer host)',
+      type: 'React.ReactNode',
+    },
   }}
 />
 
@@ -223,6 +237,7 @@ interface AdminShellProps {
   onSignOut?: () => void
   onStopImpersonation?: () => Promise<void>
   showImpersonationBanner?: boolean // default false
+  impersonationBannerPlacement?: 'top' | 'content' // default 'content'
   localeSwitcher?: boolean // default true
   profileHref?: string
   sidebarFooter?: React.ReactNode
@@ -233,6 +248,8 @@ interface AdminShellProps {
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string
   contentClassName?: string
+  innerClassName?: string
+  afterContent?: React.ReactNode
 }
 ```
 
@@ -245,6 +262,8 @@ interface AdminShellProps {
 - **`ModernSidebar`** — compact/expanded sidebar + mobile drawer, hierarchical menu, avatar/role,
   impersonation banner.
 - **`CommandPalette`** — Cmd+K palette, items auto-generated from `menuConfig` plus `commandActions`.
+  Each menu item (and each group with its own `href`) becomes a navigation item that carries its
+  `shortcut` as written and is searchable by title, `description` and id.
 - **`ResponsiveBreadcrumb`** — auto-detects the current route.
 
 ---
