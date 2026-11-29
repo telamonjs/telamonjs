@@ -8,7 +8,7 @@
  */
 
 export type { SortField, PaginationParams, PaginatedResponse } from './contract.js'
-export { createPaginatedResponse, sanitizePaginationParams } from './contract.js'
+export { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from './contract.js'
 export { resolveSort, resolveSortPath } from './sort.js'
 export type {
   AuthUser,

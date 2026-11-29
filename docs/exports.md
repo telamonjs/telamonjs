@@ -919,6 +919,7 @@ Runtime:
 - `DEFAULT_REDACT_KEYS`
 - `computeDiff`
 - `createPaginatedResponse`
+- `paginationArgs`
 - `redactPayload`
 - `resolveSort`
 - `resolveSortPath`
@@ -1043,12 +1044,14 @@ Types:
 - `ApiKeyVerifier` (type)
 - `AuthUser` (type)
 - `JwtAuthGuardClass` (type)
+- `JwtAuthGuardMessage` (type)
 - `JwtAuthGuardOptions` (type)
 - `JwtPayload` (type)
 - `MfJwtPayload` (type)
 - `RequestLike` (type)
 - `RoleInfo` (type)
 - `ServicePrincipal` (type)
+- `ValidateUserCacheStore` (type)
 
 ### `@telamonjs/auth/next`
 

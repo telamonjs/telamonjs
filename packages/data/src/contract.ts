@@ -77,3 +77,25 @@ export function sanitizePaginationParams(params: {
     ),
   }
 }
+
+/**
+ * Prisma-style `{ skip, take }` for a page. Pure arithmetic: pass values that
+ * are already sanitized, i.e. the output of `sanitizePaginationParams` (it
+ * does not clamp again, so a custom `maxPageSize` survives). Returns only
+ * `skip` and `take`, so it spreads straight into `findMany`:
+ *
+ * ```ts
+ * const page = sanitizePaginationParams(query)
+ * const [rows, total] = await Promise.all([
+ *   prisma.user.findMany({ where, ...paginationArgs(page) }),
+ *   prisma.user.count({ where }),
+ * ])
+ * return createPaginatedResponse(rows, total, page.page, page.pageSize)
+ * ```
+ */
+export function paginationArgs(params: { page: number; pageSize: number }): {
+  skip: number
+  take: number
+} {
+  return { skip: (params.page - 1) * params.pageSize, take: params.pageSize }
+}

@@ -15,7 +15,7 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
 | `@telamonjs/data/prisma` | `buildPrismaOrderBy(Multi)`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
@@ -50,6 +50,25 @@ const sort = resolveSort(query.sortBy ?? 'name', query.sortOrder, {
 
 Without an ORM, `resolveSort` and `resolveSortPath` are all you need to build your own
 `ORDER BY`.
+
+## Paging by hand
+
+`sanitizePaginationParams` clamps what the client sent (`page` ≥ 1, `1 ≤ pageSize ≤ maxPageSize`,
+non-numeric values fall back to the defaults). `paginationArgs` turns that result into Prisma's
+`{ skip, take }`. It is pure arithmetic and does not clamp again, so a custom `maxPageSize`
+survives; pass it sanitized values only. It returns just `skip` and `take`, so it spreads into
+`findMany`:
+
+```ts
+import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from '@telamonjs/data'
+
+const page = sanitizePaginationParams({ page: query.page, pageSize: query.pageSize })
+const [rows, total] = await Promise.all([
+  prisma.user.findMany({ where, ...paginationArgs(page) }), // { skip, take }
+  prisma.user.count({ where }),
+])
+return createPaginatedResponse(rows, total, page.page, page.pageSize)
+```
 
 ## Scope-safe `where`
 

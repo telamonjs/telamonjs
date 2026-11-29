@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createPaginatedResponse, sanitizePaginationParams } from './contract.js'
+import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from './contract.js'
 
 describe('createPaginatedResponse', () => {
   it('derives totalPages, rounding up', () => {
@@ -43,5 +43,21 @@ describe('sanitizePaginationParams', () => {
     expect(sanitizePaginationParams({ page: abc, pageSize: abc })).toEqual({ page: 1, pageSize: 10 })
     const two = '2' as unknown as number
     expect(sanitizePaginationParams({ page: two, pageSize: two })).toEqual({ page: 2, pageSize: 2 })
+  })
+})
+
+describe('paginationArgs', () => {
+  it('turns a sanitized page into skip/take', () => {
+    expect(paginationArgs({ page: 1, pageSize: 10 })).toEqual({ skip: 0, take: 10 })
+    expect(paginationArgs({ page: 3, pageSize: 25 })).toEqual({ skip: 50, take: 25 })
+  })
+
+  it('takes the output of sanitizePaginationParams as is, keeping a custom maxPageSize', () => {
+    const page = sanitizePaginationParams({ page: 2, pageSize: 500, maxPageSize: 500 })
+    expect(paginationArgs(page)).toEqual({ skip: 500, take: 500 })
+  })
+
+  it('returns only skip and take, so it spreads into findMany', () => {
+    expect(Object.keys(paginationArgs({ page: 2, pageSize: 5 }))).toEqual(['skip', 'take'])
   })
 })

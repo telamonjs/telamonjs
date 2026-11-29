@@ -21168,7 +21168,7 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
 | `@telamonjs/data/prisma` | `buildPrismaOrderBy`, `buildPrismaOrderByMulti`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
@@ -21206,6 +21206,25 @@ const sort = resolveSort(query.sortBy ?? 'name', query.sortOrder, {
 
 With another ORM or plain SQL, `resolveSort` and `resolveSortPath` are all you need to build your
 own `ORDER BY`.
+
+## Paging by hand
+
+`sanitizePaginationParams` clamps what the client sent (`page` ≥ 1, `1 ≤ pageSize ≤ maxPageSize`,
+non-numeric values fall back to the defaults). `paginationArgs` turns that result into Prisma's
+`{ skip, take }`. It is pure arithmetic and does not clamp again, so a custom `maxPageSize`
+survives; pass it sanitized values only. It returns just `skip` and `take`, so it spreads into
+`findMany`:
+
+```ts
+import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from '@telamonjs/data'
+
+const page = sanitizePaginationParams({ page: query.page, pageSize: query.pageSize })
+const [rows, total] = await Promise.all([
+  prisma.user.findMany({ where, ...paginationArgs(page) }), // { skip, take }
+  prisma.user.count({ where }),
+])
+return createPaginatedResponse(rows, total, page.page, page.pageSize)
+```
 
 ## Where
 
@@ -21283,6 +21302,7 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 | `P2003` foreign key | 400, `field` = constraint |
 | `P2025` not found | 404 |
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
+| `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |
 | `P1000`–`P1003` connection | 503 |
 | any other code | 500, logged with Nest's `Logger` |
 
@@ -21715,6 +21735,27 @@ the package is linked and that copy is not the host's — see
 It has the same signature as the option of `createPermissionsGuard`, so one
 function serves both guards.
 
+### Translating the 401 messages (`messages`)
+
+The guard's 401 texts are English. `messages` replaces any of them; a key left
+out keeps its default, and `createException` receives the replaced text:
+
+| Key | Default | Thrown when |
+| --- | --- | --- |
+| `invalidToken` | 'Invalid or expired token' | no token was sent, or none decodes |
+| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null`, or `validateUser` rejected |
+| `impersonationInactive` | 'Impersonation session is no longer active' | `isImpersonationActive` returned `false` (or the token has no `impersonationLogId`) |
+
+```ts
+createJwtAuthGuard({
+  messages: {
+    invalidToken: 'Token inválido ou expirado',
+    sessionInvalid: 'Sessão não é mais válida',
+    impersonationInactive: 'Personificação encerrada',
+  },
+})
+```
+
 Downstream, pair it with the permissions guard from
 [@telamonjs/permissions](/docs/packages/permissions), which reads
 `request.user.permissions`.
@@ -21945,6 +21986,81 @@ export class JwtAuthGuard extends createJwtAuthGuard({ validateUserCacheTtlMs: 3
   error is never cached. A database change takes up to the TTL to apply, so
   keep it short; with the cache on, the verdict must not depend on the
   request. Without `validateUserCacheTtlMs`, it runs on every request.
+
+### Invalidating cached verdicts (several replicas)
+
+A cached `true` keeps a deactivated user in until the TTL runs out. To end it
+at once, call the guard class's static `invalidateUser(userId)` from the flow
+that makes the change:
+
+```ts title="src/users/users.service.ts"
+async deactivate(id: string) {
+  await this.prisma.user.update({ where: { id }, data: { active: false } })
+  await JwtAuthGuard.invalidateUser(id)
+}
+```
+
+Entries are keyed by a SHA-256 of the session token (a new login never
+inherits an old verdict) and indexed by user id: the token's user and, while
+impersonating, the actor too. `invalidateUser` drops every entry of that
+user, whatever token it came from.
+
+The default store is in memory, so `invalidateUser` only reaches the process
+that calls it. With several replicas, pass `validateUserCache`, a store shared
+by all of them. Its shape is a Redis client's: string values with a
+millisecond TTL, plus a set per user for the index.
+
+```ts title="src/common/guards/jwt-auth.guard.ts"
+import Redis from 'ioredis'
+import { createJwtAuthGuard, type ValidateUserCacheStore } from '@telamonjs/auth/nest'
+
+const redis = new Redis(process.env.REDIS_URL!)
+
+const validateUserCache: ValidateUserCacheStore = {
+  get: (key) => redis.get(`authz:${key}`),
+  set: (key, value, ttlMs, userIds) => {
+    const tx = redis.multi().set(`authz:${key}`, value, 'PX', ttlMs)
+    for (const id of userIds) {
+      tx.sadd(`authz:user:${id}`, key).pexpire(`authz:user:${id}`, ttlMs)
+    }
+    return tx.exec()
+  },
+  deleteUser: async (userId) => {
+    const keys = await redis.smembers(`authz:user:${userId}`)
+    await redis.del(`authz:user:${userId}`, ...keys.map((key) => `authz:${key}`))
+  },
+}
+
+@Injectable()
+export class JwtAuthGuard extends createJwtAuthGuard({
+  validateUserCacheTtlMs: 300_000,
+  validateUserCache,
+}) {
+  // validateUser as above
+}
+```
+
+- `get(key)` returns the stored string, or `null`/`undefined` on a miss.
+  `set(key, value, ttlMs, userIds)` stores the JSON verdict; `deleteUser(userId)`
+  drops every key indexed under that user. Each may be sync or async.
+- `validateUserCache` needs `validateUserCacheTtlMs`: the guard throws at
+  creation without it. `invalidateUser` rejects when the store has no
+  `deleteUser`, and resolves at once when there is no cache.
+- A store error is logged and counts as a miss, so `validateUser` decides: a
+  Redis outage costs database checks, never logins. A thrown `validateUser`
+  error is still never cached.
+- Each index set lives as long as its newest entry. A member whose entry
+  already expired is harmless: deleting it is a no-op.
+- A request that read the database just before the deactivation can still
+  write its `true` just after `invalidateUser`. The TTL bounds that window, so
+  keep it modest even with a shared store.
+
+<Callout type="info">
+Without `invalidateUser`, the other way to cut a user off is the revocation
+mark from the section above: bump the user's `revokedAt` and have
+`validateUser` compare it with `sessionState`. A cached verdict still holds
+until it expires, so that route pairs with a short TTL.
+</Callout>
 
 ---
 

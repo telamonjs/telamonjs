@@ -5,7 +5,7 @@
  * @module data/prisma
  */
 
-import { createPaginatedResponse, sanitizePaginationParams } from '../contract.js'
+import { createPaginatedResponse, paginationArgs, sanitizePaginationParams } from '../contract.js'
 import type { PaginatedResponse, PaginationParams, SortField } from '../contract.js'
 import { resolveSort } from '../sort.js'
 import { buildPrismaOrderBy, buildPrismaOrderByMulti, type PrismaOrderBy } from './order-by.js'
@@ -238,8 +238,7 @@ export function createPaginationContext(context: PaginationContext) {
       // Build query options
       const queryOptions: Record<string, unknown> = {
         where,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        ...paginationArgs({ page, pageSize }),
       }
 
       if (orderBy) {
