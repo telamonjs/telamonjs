@@ -21408,7 +21408,20 @@ new PrismaExceptionFilter({
 })
 ```
 
-To change one case (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
+`rules` overrides the status too, keyed the same way. A field left out keeps its default,
+`rules[key].message` wins over `messages[key]`, `error` follows the status, and a code the table
+leaves out gets the rule instead of the logged 500:
+
+```ts
+new PrismaExceptionFilter({
+  rules: {
+    P2025: { status: 410, message: 'This record was deleted' },
+    P2034: { status: 409, message: 'Write conflict, try again' }, // unmapped by default
+  },
+})
+```
+
+To change one case by request (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
 and call `super.catch(exception, host)` for the rest.
 
 ### Health endpoint
@@ -21797,6 +21810,14 @@ The guard looks for the session token in three places, in priority order:
 On success the guard attaches the decoded `AuthUser` to `request.user`; any
 failure is a single `UnauthorizedException('Invalid or expired token')`.
 
+A Bearer token that fails to decode falls through to the next places by
+default. `bearerFallthrough: false` makes it a hard 401 instead, so a client
+that sends a Bearer never authenticates by an ambient cookie:
+
+```ts
+export const JwtAuthGuard = createJwtAuthGuard({ bearerFallthrough: false })
+```
+
 ### Tokens in URLs
 
 A session token in the URL is copied wherever the URL goes: access logs,
@@ -21836,8 +21857,15 @@ export const JwtAuthGuard = createJwtAuthGuard({
 })
 ```
 
-Returning `undefined` falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`, as with
-a static value. Subclasses inherit it unchanged.
+Returning `undefined` (or `''`) falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`,
+as with a static value. Subclasses inherit it unchanged.
+
+When the option and both env vars are empty, the guard does not answer 401:
+a missing secret is a deployment error, and a 401 would sign every user out
+while hiding the cause. Every request that needs a session fails with a plain
+`Error` (a 500, never passed to `createException`), and the guard logs it once
+through Nest's `Logger`. `@Public()` routes and accepted API keys never read
+the secret, so they keep working.
 
 ### Throwing the host's exceptions (`createException`)
 

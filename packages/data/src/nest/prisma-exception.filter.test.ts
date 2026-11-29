@@ -183,6 +183,64 @@ describe('PrismaExceptionFilter', () => {
       })
       expect(run(filter, known('P2003')).body.message).toBe('code P2003')
     })
+
+    it('rules override the status and the text per code', () => {
+      const filter = new PrismaExceptionFilter({
+        rules: {
+          P2025: { status: 410, message: 'Gone for good' },
+          P2002: { status: 422 },
+          P2003: { message: (fields) => `No ${fields[0]}` },
+        },
+      })
+      expect(run(filter, known('P2025'))).toMatchObject({
+        status: 410,
+        body: { statusCode: 410, error: 'Gone', message: 'Gone for good' },
+      })
+      const duplicate = run(filter, known('P2002', { target: ['email'] }))
+      expect(duplicate).toMatchObject({
+        status: 422,
+        body: { statusCode: 422, error: 'Unprocessable Entity', field: 'email' },
+      })
+      // A rule without a message keeps the default text
+      expect(duplicate.body.message).toBe('Duplicate record: email already exists')
+      expect(run(filter, known('P2003', { field_name: 'authorId' }))).toMatchObject({
+        status: 400,
+        body: { message: 'No authorId' },
+      })
+    })
+
+    it('a rule maps a code the filter does not know, without logging it as unmapped', () => {
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const filter = new PrismaExceptionFilter({ rules: { P2034: { status: 409, message: 'Try again' } } })
+      expect(run(filter, known('P2034'))).toMatchObject({
+        status: 409,
+        body: { statusCode: 409, error: 'Conflict', message: 'Try again' },
+      })
+      expect(log).not.toHaveBeenCalled()
+      log.mockRestore()
+    })
+
+    it('rules[code].message wins over messages[code]; messages still apply to the rest', () => {
+      const filter = new PrismaExceptionFilter({
+        messages: { P2025: 'from messages', P2014: 'in use' },
+        rules: { P2025: { status: 410, message: 'from rules' } },
+      })
+      expect(run(filter, known('P2025')).body.message).toBe('from rules')
+      expect(run(filter, known('P2014')).body.message).toBe('in use')
+    })
+
+    it('rules cover validation and default too', () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const filter = new PrismaExceptionFilter({
+        rules: { validation: { status: 422 }, default: { status: 502, message: 'Upstream' } },
+      })
+      expect(run(filter, validation())).toMatchObject({ status: 422, body: { message: 'Invalid data' } })
+      expect(run(filter, known('P2034'))).toMatchObject({
+        status: 502,
+        body: { error: 'Bad Gateway', message: 'Upstream' },
+      })
+      vi.restoreAllMocks()
+    })
   })
 
   describe('Edge Cases', () => {

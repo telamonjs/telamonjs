@@ -991,6 +991,7 @@ Types:
 - `HealthModuleOptions` (type)
 - `HealthResponse` (type)
 - `PrismaErrorMessage` (type)
+- `PrismaErrorRule` (type)
 - `PrismaExceptionFilterOptions` (type)
 - `PrismaKnownRequestErrorLike` (type)
 - `PrismaValidationErrorLike` (type)

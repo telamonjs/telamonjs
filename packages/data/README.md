@@ -214,7 +214,20 @@ new PrismaExceptionFilter({
 })
 ```
 
-To change one case (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
+`rules` overrides the status too, keyed the same way. A field left out keeps its default,
+`rules[key].message` wins over `messages[key]`, `error` follows the status, and a code the table
+leaves out gets the rule instead of the logged 500:
+
+```ts
+new PrismaExceptionFilter({
+  rules: {
+    P2025: { status: 410, message: 'This record was deleted' },
+    P2034: { status: 409, message: 'Write conflict, try again' }, // unmapped by default
+  },
+})
+```
+
+To change one case by request (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
 and call `super.catch(exception, host)` for the rest.
 
 ### Health endpoint
