@@ -9,3 +9,7 @@ empty, every request that needs a session fails with a plain `Error` (a 500, nev
 requests without a token and threw a bare error for requests with one. This only changes behavior
 for misconfigured deployments; `@Public()` routes and accepted API keys never need the secret. An
 empty string option now falls back to the env vars, as the docs already said.
+
+`createJwtAuthGuard({ bearerFallthrough: false })`: a Bearer token that fails to decode is a hard
+401 instead of falling through to `?token=` and the cookies. The default (`true`) keeps today's
+behavior.

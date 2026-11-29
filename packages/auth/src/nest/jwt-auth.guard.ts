@@ -164,6 +164,13 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * option.
    */
   allowQueryToken?: boolean | ((request: RequestLike) => boolean)
+  /**
+   * Whether a Bearer token that fails to decode falls through to `?token=`
+   * and the cookies. Default: `true`. Pass `false` so an invalid or expired
+   * Bearer is a hard 401 ('Invalid or expired token'): an API client that
+   * sends a Bearer then never authenticates by an ambient cookie instead.
+   */
+  bearerFallthrough?: boolean
 }
 
 /**
@@ -229,6 +236,8 @@ interface TokenCandidate {
   salts: string[]
   /** Came from `?token=` (drives the non-SSE warning). */
   fromQuery?: boolean
+  /** Came from `Authorization: Bearer` (drives `bearerFallthrough`). */
+  fromBearer?: boolean
 }
 
 /**
@@ -534,6 +543,9 @@ export function createJwtAuthGuard<TUser = AuthUser>(
             return true
           }
         }
+        if (candidate.fromBearer && options?.bearerFallthrough === false) {
+          throw unauthorized('invalidToken')
+        }
       }
 
       throw unauthorized('invalidToken')
@@ -570,7 +582,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       // Priority 1: Bearer token from Authorization header (API pattern)
       const authHeader = request.headers['authorization']
       if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-        candidates.push({ token: authHeader.substring(7), salts: headerSalts })
+        candidates.push({ token: authHeader.substring(7), salts: headerSalts, fromBearer: true })
       }
 
       // Priority 2: query param (SSE/EventSource cannot send custom headers)

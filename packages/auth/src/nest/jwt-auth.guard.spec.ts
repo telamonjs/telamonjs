@@ -1381,6 +1381,41 @@ describe('tokens in URLs (?token=)', () => {
   })
 })
 
+describe('createJwtAuthGuard — bearerFallthrough', () => {
+  const cookie = async () => ({
+    'authjs.session-token': await encodeSessionToken(payload, { secret: SECRET }),
+  })
+
+  it('default (true): an invalid Bearer falls through to the cookie', async () => {
+    const request: FakeRequest = {
+      headers: { authorization: 'Bearer garbage' },
+      cookies: await cookie(),
+    }
+    expect(await guard({ secret: SECRET }).canActivate(ctx(request))).toBe(true)
+    expect(request.user?.id).toBe('u1')
+  })
+
+  it('false: an invalid Bearer is a hard 401, even with a valid cookie or ?token=', async () => {
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    const request: FakeRequest = {
+      headers: { authorization: 'Bearer garbage' },
+      query: { token },
+      cookies: await cookie(),
+    }
+    await expect(
+      guard({ secret: SECRET, bearerFallthrough: false }).canActivate(ctx(request))
+    ).rejects.toThrowError(new UnauthorizedException('Invalid or expired token'))
+    expect(request.user).toBeUndefined()
+  })
+
+  it('false: a valid Bearer, or no Bearer at all, still authenticates', async () => {
+    const g = guard({ secret: SECRET, bearerFallthrough: false })
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    expect(await g.canActivate(ctx({ headers: { authorization: `Bearer ${token}` } }))).toBe(true)
+    expect(await g.canActivate(ctx({ headers: {}, cookies: await cookie() }))).toBe(true)
+  })
+})
+
 describe('createJwtAuthGuard — missing secret (deployment error)', () => {
   const saved = { AUTH_SECRET: process.env.AUTH_SECRET, NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET }
   const restore = (name: keyof typeof saved) => {

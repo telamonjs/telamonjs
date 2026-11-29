@@ -241,6 +241,14 @@ The guard looks for the session token in three places, in priority order:
 On success the guard attaches the decoded `AuthUser` to `request.user`; any
 failure is a single `UnauthorizedException('Invalid or expired token')`.
 
+A Bearer token that fails to decode falls through to the next places by
+default. `bearerFallthrough: false` makes it a hard 401 instead, so a client
+that sends a Bearer never authenticates by an ambient cookie:
+
+```ts
+export const JwtAuthGuard = createJwtAuthGuard({ bearerFallthrough: false })
+```
+
 ### Tokens in URLs
 
 A session token in the URL is copied wherever the URL goes: access logs,

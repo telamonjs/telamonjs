@@ -62,7 +62,9 @@ EventSource/SSE, which can't send headers), then the NextAuth cookies. Cookie
 decoding is salt-aware (`__Secure-` names under HTTPS) and reassembles chunked
 cookies. While a `__Secure-` cookie is present, the plain one is never read; an
 HTTPS-only API passes `cookieNames: ['__Secure-authjs.session-token']` so it is
-never read at all. Opt a route out with `@Public()`.
+never read at all. Opt a route out with `@Public()`. A Bearer that fails to
+decode falls through to `?token=` and the cookies; `bearerFallthrough: false`
+makes it a hard 401.
 
 A token in the URL ends up in access logs, proxies and Referer headers, so
 read `?token=` only on SSE requests (`Accept: text/event-stream`, which
