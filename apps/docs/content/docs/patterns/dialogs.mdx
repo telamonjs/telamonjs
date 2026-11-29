@@ -203,6 +203,23 @@ headerConfig: {
 without a record (the create dialog) they fall back to `gray` and the default gradient.
 A stat can be hidden with `hidden` or turned into a link with `href`.
 
+`actions` puts your own controls at the right of the header, in all three dialogs: a help
+button, a link to the audit log. Pass a node, or a function of the record, which gets `null` in
+the create dialog:
+
+```tsx
+headerConfig: {
+  icon: 'Building2',
+  iconColor: 'blue',
+  title: c => c.name,
+  actions: c => (
+    <Button variant='ghost' size='icon' aria-label='Help' onClick={() => openHelp(c?.id)}>
+      <CircleHelp className='h-4 w-4' />
+    </Button>
+  ),
+}
+```
+
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
   on their own — in a form they would repeat the fields being edited.

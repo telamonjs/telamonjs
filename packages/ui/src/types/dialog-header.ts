@@ -140,6 +140,12 @@ export interface DialogHeaderConfig<T = any> {
   badge?: HeaderBadgeConfig<T>
   /** Stats grid configuration */
   stats?: HeaderStatsConfig<T>
+  /**
+   * Extra controls at the right of the header (e.g. a help button), in the view,
+   * edit and create dialogs. The function form receives the item, `null` in a
+   * create dialog.
+   */
+  actions?: ReactNode | ((item: T | null) => ReactNode)
   /** Optional: Additional CSS class for the header container */
   className?: string
 }

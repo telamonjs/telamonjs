@@ -113,6 +113,8 @@ export function DialogHeaderContent<T extends Record<string, unknown>>({
   // Resolve title and subtitle
   const title = resolveString(item, config.title, text)
   const subtitle = resolveSubtitle(item, config.subtitle, text)
+  const actions = typeof config.actions === 'function' ? config.actions(item) : config.actions
+  const hasStats = Boolean(config.stats && item)
 
   // Resolve badge
   const renderBadge = () => {
@@ -176,6 +178,16 @@ export function DialogHeaderContent<T extends Record<string, unknown>>({
             )}
           </div>
         </div>
+
+        {actions != null && actions !== false && (
+          // mr-6 clears the dialog's close button, unless StatsRow (which has it) follows
+          <div
+            data-slot='dialog-header-actions'
+            className={cn('flex flex-shrink-0 items-center gap-1', !hasStats && 'mr-6')}
+          >
+            {actions}
+          </div>
+        )}
 
         {/* Right: Stats inline (scrollable, wraps below on small screens) */}
         {config.stats && item && <StatsRow item={item} stats={config.stats} />}
