@@ -191,6 +191,11 @@ export interface ActionResponse {
   message?: string
   removed?: number
   byQueue?: Record<string, number>
+  /**
+   * `clean` on `'*'`: the display label of each queue that failed to clean
+   * (the raw error goes to `deps.logger`). `retry-all`: `<jobId>: <error>`
+   * per job that could not be retried.
+   */
   errors?: string[]
 }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { handlePerformAction } from './actions.js'
-import { makeDeps, makeQueue, makeQueueSource, makeBullJob } from './test-support.js'
+import { makeContracts, makeDeps, makeQueue, makeQueueSource, makeBullJob } from './test-support.js'
+import type { JobDefinition } from '../contracts/types.js'
 
 describe('handlePerformAction', () => {
   it('throws 400 when queueName or action is missing', async () => {
@@ -155,8 +156,34 @@ describe('handlePerformAction', () => {
 
       expect(result.success).toBe(false)
       expect(result.message).toBe('Cleaned 0 jobs across 1 queues (1 failed)')
-      expect(result.errors).toEqual(['q1: boom'])
+      expect(result.errors).toEqual(['q1'])
       expect(logger.error).toHaveBeenCalled()
+    })
+
+    it('reports a failed queue by its display label, never the raw error', async () => {
+      const failing = makeQueue({
+        clean: vi.fn().mockRejectedValue(new Error('READONLY You cannot write against a read only replica.')),
+      })
+      const ok = makeQueue({ clean: vi.fn().mockResolvedValue(['a']) })
+      const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
+      const deps = makeDeps({
+        queues: makeQueueSource({ 'billing-sync': failing, ok }),
+        contracts: makeContracts([
+          { name: 'billing-sync', module: 'billing', description: 'd', label: 'Billing sync' } as JobDefinition,
+        ]),
+        logger,
+      })
+
+      const result = await handlePerformAction(deps, { queueName: '*', action: 'clean' })
+
+      expect(result.success).toBe(true)
+      expect(result.message).toBe('Cleaned 2 jobs across 2 queues (1 failed)')
+      expect(result.errors).toEqual(['Billing sync'])
+      expect(JSON.stringify(result)).not.toContain('READONLY')
+      expect(logger.error).toHaveBeenCalledWith('Error cleaning queue billing-sync', {
+        queueName: 'billing-sync',
+        error: 'READONLY You cannot write against a read only replica.',
+      })
     })
   })
 })

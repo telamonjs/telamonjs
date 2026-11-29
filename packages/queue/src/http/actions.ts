@@ -1,4 +1,10 @@
-import { assertManualRetry, getAllQueueNames, getQueueOrThrow, messageFor } from './helpers.js'
+import {
+  assertManualRetry,
+  contractDisplayName,
+  getAllQueueNames,
+  getQueueOrThrow,
+  messageFor,
+} from './helpers.js'
 import {
   QueueHttpError,
   type ActionResponse,
@@ -133,9 +139,11 @@ async function performActionOnAllQueues(
         const count = removedIds.reduce((sum, ids) => sum + ids.length, 0)
         if (count > 0) byQueue[name] = count
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
-        deps.logger?.error(`Error cleaning queue ${name}`, { error: message })
-        errors.push(`${name}: ${message}`)
+        // The raw error (Redis text, key names) stays in the server log; the
+        // client only learns which job failed, by the label the dashboard shows.
+        const error = err instanceof Error ? err.message : String(err)
+        deps.logger?.error(`Error cleaning queue ${name}`, { queueName: name, error })
+        errors.push(contractDisplayName(name, deps.contracts.get(name)))
       }
     })
   )
