@@ -363,25 +363,68 @@ nothing. Run the app's type-check and tests after it.
 ## link / unlink
 
 ```bash
-telamonjs link [--ui <path>] [--package <path>]
-telamonjs unlink [--package <path>]
+telamonjs link [--ui <path>] [--package <dir...>]
+telamonjs unlink [--package <dir...>]
 ```
 
-Switch an app between the published `@telamonjs/ui` and a local TelamonJS
+Switch an app between the published `@telamonjs/*` packages and a local TelamonJS
 checkout, following the [link recipe](/docs/troubleshooting#consuming-the-packages-via-link):
 
-- `link` sets `@telamonjs/ui` to an injected `file:` dependency on the checkout's
-  `packages/ui` (`dependenciesMeta["@telamonjs/ui"].injected: true`) and adds a
-  `pnpm.overrides` entry, a `link:` to its folder in `packages/`, for each package
-  that `ui` declares as `workspace:^` (`@telamonjs/logger` and `@telamonjs/data`). The
-  overrides go in the workspace root's `package.json`: the nearest directory
-  with a `pnpm-workspace.yaml`, or the app itself.
-- `unlink` restores the range committed at `HEAD`, or `^` plus the latest
-  published version when `HEAD` has none, never the checkout's own version, which
-  may not be on npm yet. It removes the overrides and the `dependenciesMeta` entry.
+- `link` rewrites every `@telamonjs/*` entry of `dependencies` and
+  `devDependencies` to the checkout's `packages/<name>`. With pnpm, a package that
+  has peer dependencies (`ui`, `auth`, `permissions`, `queue`) becomes an injected
+  `file:` dependency (`dependenciesMeta["<name>"].injected: true`), so its copy
+  resolves the app's React, Next or Nest; one without peers (`cli`, `logger`)
+  becomes a `link:`. Each package that a linked one declares as `workspace:^`
+  (`@telamonjs/logger` and `@telamonjs/data`) gets a `pnpm.overrides` entry, a
+  `link:` to its folder in `packages/`, in the workspace root's `package.json`: the
+  nearest directory with a `pnpm-workspace.yaml`, or the app itself. A
+  `workspace:` dependency is left alone.
+- `unlink` restores, per package and per entry, the specifier committed at `HEAD`,
+  or `^` plus the latest published version when `HEAD` has none, never the
+  checkout's own version, which may not be on npm yet. It removes the overrides
+  and the `dependenciesMeta` entries. A `link` then `unlink` leaves every file
+  byte-identical, and running either twice changes nothing the second time.
+
+### In a workspace
+
+When the app sits in a workspace, both commands edit **every** package of it, the
+root included, not just one app: a monorepo with `@telamonjs/ui` in `apps/web`,
+`@telamonjs/queue` in `apps/api` and `apps/jobs`, and `@telamonjs/cli` as a root
+devDependency gets all four linked by one `telamonjs link`, from any directory
+inside it. The packages come from:
+
+| Workspace | Packages read from | Specifiers written | Overrides go to |
+| --- | --- | --- | --- |
+| pnpm | `packages:` globs of `pnpm-workspace.yaml` | injected `file:` (with peers) or `link:` | root `pnpm.overrides` |
+| npm | `workspaces` of the root `package.json` | `file:` | root `overrides` |
+| yarn (`yarn.lock` present) | `workspaces` (array or `{ packages }`) | `file:` | root `resolutions` |
+| none | `apps/web/package.json`, else `package.json` | as pnpm | the app's own `package.json` |
+
+Globs support `*`, `**` and `!` exclusions; `node_modules` and dot directories are
+skipped. npm and yarn know neither `injected` nor `link:`: there a linked package is
+a plain symlink and resolves its dependencies from the checkout, so the
+two-copies caveats of the recipe apply.
 
 | Option | Default | Effect |
 | --- | --- | --- |
+| `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; every linked package must sit next to it in `packages/` |
+| `--package <dir...>` | every workspace package; outside a workspace, `apps/web/package.json` when it exists, else `package.json` | Limit the edit to these directories (or `package.json` paths); overrides still go to the workspace root |
+
+Neither command runs `pnpm install`: run it afterwards. A missing checkout or
+package, or no `@telamonjs/*` dependency in the edited files, exits 1 without
+writing anything.
+
+In a monorepo generated with `--monorepo`, the root scripts `pnpm telamonjs:link`
+and `pnpm telamonjs:unlink` run the command and then `pnpm install`. Its husky
+hooks keep commits on the published ranges: `pre-commit` runs `telamonjs unlink`
+when any workspace `package.json` holds a local `@telamonjs/*` specifier and
+updates the lockfile (a failed update aborts the commit), and `post-commit`
+runs `telamonjs link` again when `node_modules` still holds the checkout. For a
+checkout outside the default location, export `TELAMONJS_UI` so the hook relinks
+the same path.
+
+--- | --- | --- |
 | `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; `packages/logger` and `packages/data` must sit next to it |
 | `--package <path>` | `apps/web/package.json` when it exists, else `package.json` | The `package.json` that depends on `@telamonjs/ui` |
 

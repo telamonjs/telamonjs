@@ -74,18 +74,20 @@ program.addCommand(migrateCommand)
 // Admin kit: audit, parameters
 program.addCommand(addCommand)
 
-// Link mode: @telamonjs/ui from a local TelamonJS checkout
+// Link mode: @telamonjs/* from a local TelamonJS checkout
+const linkScope =
+  'Limit to these packages: directories or package.json paths (default: every workspace package; outside a workspace, apps/web/package.json, else package.json)'
 program
   .command('link')
-  .description('Point @telamonjs/ui at a local TelamonJS checkout (injected file: + overrides for its workspace packages)')
+  .description('Point every @telamonjs/* dependency (all workspace packages) at a local TelamonJS checkout (injected file: or link:, plus overrides for their workspace packages)')
   .option('--ui <path>', 'The checkout\'s packages/ui (default: $TELAMONJS_UI, else ../telamonjs/packages/ui from the workspace root)')
-  .option('--package <path>', 'The package.json to edit (default: apps/web/package.json, else package.json)')
+  .option('--package <path...>', linkScope)
   .action(runLink)
 
 program
   .command('unlink')
-  .description('Restore the published @telamonjs/ui range and remove the link-mode entries')
-  .option('--package <path>', 'The package.json to edit (default: apps/web/package.json, else package.json)')
+  .description('Restore the committed (else published) @telamonjs/* specifiers and remove the link-mode entries')
+  .option('--package <path...>', linkScope)
   .action(runUnlink)
 
 // Git repository statistics

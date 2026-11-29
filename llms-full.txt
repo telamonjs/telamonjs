@@ -870,25 +870,68 @@ nothing. Run the app's type-check and tests after it.
 ## link / unlink
 
 ```bash
-telamonjs link [--ui <path>] [--package <path>]
-telamonjs unlink [--package <path>]
+telamonjs link [--ui <path>] [--package <dir...>]
+telamonjs unlink [--package <dir...>]
 ```
 
-Switch an app between the published `@telamonjs/ui` and a local TelamonJS
+Switch an app between the published `@telamonjs/*` packages and a local TelamonJS
 checkout, following the [link recipe](/docs/troubleshooting#consuming-the-packages-via-link):
 
-- `link` sets `@telamonjs/ui` to an injected `file:` dependency on the checkout's
-  `packages/ui` (`dependenciesMeta["@telamonjs/ui"].injected: true`) and adds a
-  `pnpm.overrides` entry, a `link:` to its folder in `packages/`, for each package
-  that `ui` declares as `workspace:^` (`@telamonjs/logger` and `@telamonjs/data`). The
-  overrides go in the workspace root's `package.json`: the nearest directory
-  with a `pnpm-workspace.yaml`, or the app itself.
-- `unlink` restores the range committed at `HEAD`, or `^` plus the latest
-  published version when `HEAD` has none, never the checkout's own version, which
-  may not be on npm yet. It removes the overrides and the `dependenciesMeta` entry.
+- `link` rewrites every `@telamonjs/*` entry of `dependencies` and
+  `devDependencies` to the checkout's `packages/<name>`. With pnpm, a package that
+  has peer dependencies (`ui`, `auth`, `permissions`, `queue`) becomes an injected
+  `file:` dependency (`dependenciesMeta["<name>"].injected: true`), so its copy
+  resolves the app's React, Next or Nest; one without peers (`cli`, `logger`)
+  becomes a `link:`. Each package that a linked one declares as `workspace:^`
+  (`@telamonjs/logger` and `@telamonjs/data`) gets a `pnpm.overrides` entry, a
+  `link:` to its folder in `packages/`, in the workspace root's `package.json`: the
+  nearest directory with a `pnpm-workspace.yaml`, or the app itself. A
+  `workspace:` dependency is left alone.
+- `unlink` restores, per package and per entry, the specifier committed at `HEAD`,
+  or `^` plus the latest published version when `HEAD` has none, never the
+  checkout's own version, which may not be on npm yet. It removes the overrides
+  and the `dependenciesMeta` entries. A `link` then `unlink` leaves every file
+  byte-identical, and running either twice changes nothing the second time.
+
+### In a workspace
+
+When the app sits in a workspace, both commands edit **every** package of it, the
+root included, not just one app: a monorepo with `@telamonjs/ui` in `apps/web`,
+`@telamonjs/queue` in `apps/api` and `apps/jobs`, and `@telamonjs/cli` as a root
+devDependency gets all four linked by one `telamonjs link`, from any directory
+inside it. The packages come from:
+
+| Workspace | Packages read from | Specifiers written | Overrides go to |
+| --- | --- | --- | --- |
+| pnpm | `packages:` globs of `pnpm-workspace.yaml` | injected `file:` (with peers) or `link:` | root `pnpm.overrides` |
+| npm | `workspaces` of the root `package.json` | `file:` | root `overrides` |
+| yarn (`yarn.lock` present) | `workspaces` (array or `{ packages }`) | `file:` | root `resolutions` |
+| none | `apps/web/package.json`, else `package.json` | as pnpm | the app's own `package.json` |
+
+Globs support `*`, `**` and `!` exclusions; `node_modules` and dot directories are
+skipped. npm and yarn know neither `injected` nor `link:`: there a linked package is
+a plain symlink and resolves its dependencies from the checkout, so the
+two-copies caveats of the recipe apply.
 
 | Option | Default | Effect |
 | --- | --- | --- |
+| `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; every linked package must sit next to it in `packages/` |
+| `--package <dir...>` | every workspace package; outside a workspace, `apps/web/package.json` when it exists, else `package.json` | Limit the edit to these directories (or `package.json` paths); overrides still go to the workspace root |
+
+Neither command runs `pnpm install`: run it afterwards. A missing checkout or
+package, or no `@telamonjs/*` dependency in the edited files, exits 1 without
+writing anything.
+
+In a monorepo generated with `--monorepo`, the root scripts `pnpm telamonjs:link`
+and `pnpm telamonjs:unlink` run the command and then `pnpm install`. Its husky
+hooks keep commits on the published ranges: `pre-commit` runs `telamonjs unlink`
+when any workspace `package.json` holds a local `@telamonjs/*` specifier and
+updates the lockfile (a failed update aborts the commit), and `post-commit`
+runs `telamonjs link` again when `node_modules` still holds the checkout. For a
+checkout outside the default location, export `TELAMONJS_UI` so the hook relinks
+the same path.
+
+--- | --- | --- |
 | `--ui <path>` | `$TELAMONJS_UI`, else `../telamonjs/packages/ui` from the workspace root | The checkout's `packages/ui`; `packages/logger` and `packages/data` must sit next to it |
 | `--package <path>` | `apps/web/package.json` when it exists, else `package.json` | The `package.json` that depends on `@telamonjs/ui` |
 
@@ -22555,6 +22598,25 @@ included: an empty requirement is a bug, not "nothing required". The
 `UserWithPermissions` type is structural on purpose: the `AuthUser` from the
 auth package satisfies it by shape, with no dependency between the packages.
 
+The functions accept the wider `PermissionSubject`: `{ id?, role?, roles?, permissions? }`,
+where each role is the code itself or an object with a `code` (`RoleRef`). Apps whose user
+carries `role: 'ADMIN'` work as they are:
+
+```ts
+const { can } = createPermissionChecker({
+  bypassRoles: ['ADMIN'],
+  rolePermissions: { TEACHER: ['grades.write'] },
+})
+
+can({ role: 'ADMIN' }, 'anything')                      // true: bypass role
+can({ roles: ['USER', { code: 'TEACHER' }] }, 'grades.write') // true: roles[] may mix both
+can({ role: 'USER', permissions: ['x.read'] }, 'x.read') // true: no id needed
+```
+
+`id` is not read: only `null`/`undefined` counts as "no user". Whether a session is
+authenticated is the auth layer's question; the checker answers from the role codes and
+`permissions[]` it is given.
+
 Two optional settings cover apps that keep (part of) the table in code:
 
 ```ts
@@ -22606,7 +22668,8 @@ import {
 | `getPrimaryRole(role, roles)` | First role of the list (or the singular role)     | Display  |
 
 All helpers check `roles[]` first (multi-role) and fall back to the singular
-`role`.
+`role`. `isAdminRole`, `isSuperAdminRole` and `hasGlobalDataVisibility` accept
+roles as plain strings or `{ code }` objects.
 
 ---
 
@@ -22615,21 +22678,43 @@ All helpers check `roles[]` first (multi-role) and fall back to the singular
 ### `@Permissions` — clause semantics
 
 ```ts
-import { Permissions, RequirePermission } from '@telamonjs/permissions/nest'
+import {
+  Permissions,
+  RequireAllPermissions,
+  RequirePermission,
+} from '@telamonjs/permissions/nest'
 
 // string clauses = OR: needs ONE of the two
 @Permissions('relatorios.read', 'relatorios.export')
 
 // array clause = AND: needs BOTH
 @Permissions(['clientes.update', 'clientes.approve'])
+@RequireAllPermissions('clientes.update', 'clientes.approve') // the same AND
 
 // mixed: (a AND b) OR c
 @Permissions(['clientes.update', 'clientes.approve'], 'admin.override')
 ```
 
 `RequirePermission` is an alias of `Permissions` for projects that use that
-naming convention. Routes without the decorator are **not** restricted by the
-guard, unless it is created with `failClosed: true` (see below).
+naming convention, with the **same** semantics: `@RequirePermission('a', 'b')`
+requires `a` **or** `b`. `@RequireAllPermissions('a', 'b')` requires both. Routes
+without a decorator are **not** restricted by the guard, unless it is created
+with `failClosed: true` (see below).
+
+### Migrating from a local guard
+
+A local `@RequirePermission` usually meant "all of these codes"; this package's
+alias means "any of them". Map each local decorator by what it meant, not by
+its name:
+
+| Local decorator you had | Meaning | Use |
+| --- | --- | --- |
+| `@RequirePermission('a', 'b')` that required **all** codes | AND | `@RequireAllPermissions('a', 'b')` (or `@Permissions(['a', 'b'])`) |
+| `@RequirePermission('a', 'b')` that required **any** code | OR | `@RequirePermission('a', 'b')` or `@Permissions('a', 'b')` |
+| `@RequirePermission('a')` | one code | either: with one code, OR and AND agree |
+| a role check (`@Roles('ADMIN')`) | role | a permission code, or `bypassRoles: ['ADMIN']` for full access |
+| "logged in, no permission" | authenticated | `@Authenticated()` |
+| no auth at all | public | `@Public()` |
 
 `@Permissions()` with no clause, or with an empty `[]` clause, throws when the
 decorator is applied. The guard denies (403) any route whose permission metadata
@@ -22655,7 +22740,8 @@ getAdminData() {}
 
 The guard runs **after** the auth guard from
 [@telamonjs/auth](/docs/packages/auth): it reads
-`request.user.permissions` (the array materialized in the JWT), applies the
+`request.user.permissions` (the array materialized in the JWT) and
+`request.user.role`/`roles[]` (plain strings or `{ code }` objects), applies the
 clause semantics, and throws `ForbiddenException` (403) with the generic message
 `Insufficient permissions` — the required codes are never sent to the client. A
 request without `request.user` gets `UnauthorizedException` (401). Bypass roles
@@ -22665,7 +22751,7 @@ the auth guard.
 ### `failClosed` — deny by default
 
 With `failClosed: true`, a route that carries no `@Permissions` is denied (403)
-unless it is marked `@Public()`. That turns a forgotten decorator into a denial
+unless it is marked `@Public()` or `@Authenticated()`. That turns a forgotten decorator into a denial
 instead of an open endpoint — useful with a global `APP_GUARD`.
 
 ```ts
@@ -22681,6 +22767,23 @@ health() {}
 `Public()` uses the metadata key `'isPublic'`, the same as `Public()` from
 `@telamonjs/auth/nest`, so either decorator marks a route public for both
 guards. Default: `false` — routes without the decorator stay open.
+
+### `@Authenticated()` — any logged-in user
+
+`@Authenticated()` marks a route as "any logged-in user, no specific permission":
+the guard lets any `request.user` through and answers 401 without one, whether
+`failClosed` is on or off. Under `failClosed` it is the way to open a route like
+`GET /me` to every user without inventing a permission for it.
+
+```ts
+import { Authenticated } from '@telamonjs/permissions/nest'
+
+@Authenticated()
+@Get('me')
+me() {}
+```
+
+It grants no permission: a `@Permissions` on the same route still applies.
 
 ### `onDenied` — observe denials
 
@@ -24029,8 +24132,9 @@ Keep these rules in mind:
   }
   ```
 
-  `telamonjs link` writes exactly these entries and `telamonjs unlink` removes them (see
-  [CLI › link / unlink](/docs/packages/cli#link--unlink)).
+  For an app whose only TelamonJS dependency is `@telamonjs/ui`, `telamonjs link` writes exactly
+  these entries and `telamonjs unlink` removes them; in a workspace it links every `@telamonjs/*`
+  dependency of every package (see [CLI › link / unlink](/docs/packages/cli#link--unlink)).
 
   Re-run `pnpm install` after rebuilding the package so the injected copy picks up the new `dist/`.
   The overrides are required, not optional: in the checkout, `@telamonjs/ui` declares

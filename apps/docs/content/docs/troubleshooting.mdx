@@ -114,8 +114,9 @@ Keep these rules in mind:
   }
   ```
 
-  `telamonjs link` writes exactly these entries and `telamonjs unlink` removes them (see
-  [CLI › link / unlink](/docs/packages/cli#link--unlink)).
+  For an app whose only TelamonJS dependency is `@telamonjs/ui`, `telamonjs link` writes exactly
+  these entries and `telamonjs unlink` removes them; in a workspace it links every `@telamonjs/*`
+  dependency of every package (see [CLI › link / unlink](/docs/packages/cli#link--unlink)).
 
   Re-run `pnpm install` after rebuilding the package so the injected copy picks up the new `dist/`.
   The overrides are required, not optional: in the checkout, `@telamonjs/ui` declares

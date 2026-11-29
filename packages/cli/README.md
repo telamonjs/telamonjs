@@ -140,20 +140,31 @@ afterwards. What is deprecated and why:
 ## Link a local TelamonJS checkout
 
 ```bash
-telamonjs link [--ui <path>] [--package <path>]   # @telamonjs/ui from the checkout
-telamonjs unlink [--package <path>]               # back to the published range
-pnpm install                                      # neither command installs
+telamonjs link [--ui <path>] [--package <dir...>]   # @telamonjs/* from the checkout
+telamonjs unlink [--package <dir...>]               # back to the committed ranges
+pnpm install                                        # neither command installs
 ```
 
-`link` points `@telamonjs/ui` at a checkout's `packages/ui` as an injected `file:`
-dependency and adds the required `pnpm.overrides` for each package that `ui` declares
-as `workspace:^` (`@telamonjs/logger` and `@telamonjs/data`, each a `link:` to its
-folder in the checkout's `packages/`) to the workspace root's `package.json`.
-`unlink` removes them and restores the range committed at `HEAD`, else `^` plus the
-latest published version, never the checkout's own version. The edited
-`package.json` is `apps/web/package.json` when it exists, else `./package.json`;
-`--ui` defaults to `$TELAMONJS_UI`, else `../telamonjs/packages/ui` next to the
-workspace root. Monorepo apps wrap both in `pnpm telamonjs:link` /
+`link` points every `@telamonjs/*` dependency (`dependencies` and `devDependencies`)
+at the checkout's `packages/<name>`. In a workspace (`pnpm-workspace.yaml`, or
+`workspaces` in the root `package.json`) it edits every package of it, the root
+included; outside one, `apps/web/package.json` when it exists, else
+`./package.json`. `--package` limits it to the listed directories (or
+`package.json` paths). A `workspace:` dependency is left alone.
+
+With pnpm, a package that has peer dependencies (`ui`, `auth`, `permissions`,
+`queue`) becomes an injected `file:` dependency, so its copy resolves the app's
+React/Next/Nest; the others (`cli`, `logger`) become a `link:`. Each package a
+linked one declares as `workspace:^` (`@telamonjs/logger`, `@telamonjs/data`) gets a
+`link:` in the workspace root's `pnpm.overrides`. With npm or yarn workspaces every
+package becomes a `file:` and the override goes to the root's `overrides` (npm) or
+`resolutions` (yarn, when a `yarn.lock` is present).
+
+`unlink` restores, per package, the specifier committed at `HEAD`, else `^` plus the
+latest published version (never the checkout's own version), and removes the
+overrides and `dependenciesMeta` entries; a link/unlink round trip leaves the files
+byte-identical. `--ui` defaults to `$TELAMONJS_UI`, else `../telamonjs/packages/ui`
+next to the workspace root. Monorepo apps wrap both in `pnpm telamonjs:link` /
 `pnpm telamonjs:unlink`, and their husky hooks unlink before each commit and
 relink after it.
 
