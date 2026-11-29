@@ -49,8 +49,12 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * createJwtAuthGuard({ secret: () => process.env.AUTH_SECRET })
    * ```
    *
-   * `undefined` (static or returned) falls back to
-   * `process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET`.
+   * `undefined` or `''` (static or returned) falls back to
+   * `process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET`. When all of
+   * them are empty, the guard throws a configuration `Error` (a 500, logged
+   * once through Nest's `Logger`) on every request that needs a session,
+   * instead of a 401: a missing secret is a deployment error, not a bad
+   * token. `@Public()` routes and accepted API keys do not need it.
    */
   secret?: string | (() => string | undefined | Promise<string | undefined>)
   /**
@@ -211,6 +215,10 @@ export function sseOnlyQueryToken(request: RequestLike): boolean {
   const value = Array.isArray(accept) ? accept.join(',') : (accept ?? '')
   return value.toLowerCase().includes('text/event-stream')
 }
+
+const MISSING_SECRET =
+  'createJwtAuthGuard: no secret configured. Pass the `secret` option or set ' +
+  'AUTH_SECRET (or NEXTAUTH_SECRET); every authenticated request fails with a 500 until then.'
 
 /** Most tokens the `validateUser` cache keeps; past it, the oldest goes first. */
 const VALIDATE_CACHE_MAX = 1000
@@ -379,6 +387,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   // Once per guard class: a warning per request would flood the logs
   let warnedIrrevocable = false
   let warnedQueryToken = false
+  let loggedMissingSecret = false
   const logger = new Logger('JwtAuthGuard')
   const cacheTtl = options?.validateUserCacheTtlMs ?? 0
   if (options?.validateUserCache && !(cacheTtl > 0)) {
@@ -442,10 +451,21 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       }
 
       // Resolved here, per request: a function reads values loaded after import
-      const secret =
+      const configured =
         typeof options?.secret === 'function'
           ? await options.secret()
           : options?.secret
+      const secret =
+        configured || process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
+      // A deployment error, not a bad token: a 401 would sign every user out
+      // and hide the cause, so fail loud (500) and log it once
+      if (!secret) {
+        if (!loggedMissingSecret) {
+          loggedMissingSecret = true
+          logger.error(MISSING_SECRET)
+        }
+        throw new Error(MISSING_SECRET)
+      }
 
       for (const candidate of this.extractTokenCandidates(request)) {
         for (const candidateSalt of candidate.salts) {

@@ -280,8 +280,15 @@ export const JwtAuthGuard = createJwtAuthGuard({
 })
 ```
 
-Returning `undefined` falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`, as with
-a static value. Subclasses inherit it unchanged.
+Returning `undefined` (or `''`) falls back to `AUTH_SECRET` / `NEXTAUTH_SECRET`,
+as with a static value. Subclasses inherit it unchanged.
+
+When the option and both env vars are empty, the guard does not answer 401:
+a missing secret is a deployment error, and a 401 would sign every user out
+while hiding the cause. Every request that needs a session fails with a plain
+`Error` (a 500, never passed to `createException`), and the guard logs it once
+through Nest's `Logger`. `@Public()` routes and accepted API keys never read
+the secret, so they keep working.
 
 ### Throwing the host's exceptions (`createException`)
 

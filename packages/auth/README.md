@@ -86,6 +86,10 @@ every request; `undefined` falls back to the env vars:
 createJwtAuthGuard({ secret: () => process.env.AUTH_SECRET })
 ```
 
+With no secret at all (option and env vars empty), every request that needs a
+session fails with a configuration error, a 500 logged once, instead of a 401:
+a missing secret is a deployment error, not a bad token.
+
 While the package is linked (`link:`/`file:`), its `@nestjs/common` is not the
 host's, and the host's filters turn the guard's 401 into a 500. Pass
 `createException` so the guard throws the host's class (same signature as the

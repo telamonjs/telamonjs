@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import {
   UnauthorizedException,
   type CanActivate,
@@ -1378,5 +1378,62 @@ describe('tokens in URLs (?token=)', () => {
       await g.canActivate(ctx({ headers: {}, cookies: { 'authjs.session-token': token } }))
       expect(warn).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('createJwtAuthGuard — missing secret (deployment error)', () => {
+  const saved = { AUTH_SECRET: process.env.AUTH_SECRET, NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET }
+  const restore = (name: keyof typeof saved) => {
+    if (saved[name] === undefined) delete process.env[name]
+    else process.env[name] = saved[name]
+  }
+  beforeEach(() => {
+    delete process.env.AUTH_SECRET
+    delete process.env.NEXTAUTH_SECRET
+  })
+  afterEach(() => {
+    restore('AUTH_SECRET')
+    restore('NEXTAUTH_SECRET')
+    vi.restoreAllMocks()
+  })
+
+  it('no secret anywhere → a configuration error (500), never a 401, logged once', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const createException = vi.fn((_status: 401 | 403, message: string) => new Error(message))
+    const g = guard({ createException })
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    for (const request of [
+      { headers: {} },
+      { headers: { authorization: `Bearer ${token}` } },
+      { headers: {}, cookies: { 'authjs.session-token': token } },
+    ]) {
+      const rejected = g.canActivate(ctx(request))
+      await expect(rejected).rejects.toThrow(/no secret configured/)
+      await expect(rejected).rejects.not.toBeInstanceOf(UnauthorizedException)
+    }
+    expect(createException).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(String(error.mock.calls[0]?.[0])).toMatch(/AUTH_SECRET/)
+  })
+
+  it('a secret function returning empty falls back to the env, and fails the same without it', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+    const token = await encodeSessionToken(payload, { secret: SECRET })
+    const request = () => ({ headers: { authorization: `Bearer ${token}` } })
+    const g = guard({ secret: () => '' })
+    await expect(g.canActivate(ctx(request()))).rejects.toThrow(/no secret configured/)
+    process.env.NEXTAUTH_SECRET = SECRET
+    expect(await g.canActivate(ctx(request()))).toBe(true)
+  })
+
+  it('@Public routes and accepted API keys never need the secret', async () => {
+    expect(await guard({}, true).canActivate(ctx({ headers: {} }))).toBe(true)
+    const Guard = createJwtAuthGuard({ apiKey: { verify: staticApiKey('k-0123456789abcdef') } })
+    const reflector = {
+      getAllAndOverride: (key: string) => key === ALLOW_SERVICE_TOKEN_KEY,
+    } as unknown as Reflector
+    expect(
+      await new Guard(reflector).canActivate(ctx({ headers: { 'x-api-key': 'k-0123456789abcdef' } }))
+    ).toBe(true)
   })
 })
