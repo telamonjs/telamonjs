@@ -53,6 +53,13 @@ export interface AdminShellProps {
   className?: string
   /** Extra CSS classes applied to the scrollable <main> content area */
   contentClassName?: string
+  /** Extra CSS classes on the div inside <main> that wraps `children` (merged after its defaults) */
+  innerClassName?: string
+  /**
+   * Rendered after <main>, inside the main column (outside the scrollable
+   * area): a host for a peek panel or a drawer that sits beside the page.
+   */
+  afterContent?: React.ReactNode
 
   // ── Menu & Navigation ───────────────────────────────────────────────────
   /** Menu tree passed to ModernSidebar, breadcrumb and CommandPalette (filtered by `can` when set) */
@@ -256,6 +263,8 @@ export function AdminShell({
   children,
   className,
   contentClassName,
+  innerClassName,
+  afterContent,
   menuConfig,
   can,
   session,
@@ -410,10 +419,17 @@ export function AdminShell({
             className
           )}
         >
-          <div className='max-w-full flex-1 min-h-0 flex flex-col'>
+          <div
+            className={cn(
+              'max-w-full flex-1 min-h-0 flex flex-col',
+              innerClassName
+            )}
+          >
             {children}
           </div>
         </main>
+
+        {afterContent}
       </div>
     </>
   )

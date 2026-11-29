@@ -561,6 +561,34 @@ describe('AdminShell', () => {
       const main = container.querySelector('main')
       expect(main).toHaveClass('test-content-class')
     })
+
+    it('applies innerClassName to the div wrapping children inside <main>', () => {
+      const { container } = render(
+        React.createElement(AdminShell, {
+          ...defaultProps,
+          contentClassName: 'on-main',
+          innerClassName: 'on-inner',
+        })
+      )
+      const main = container.querySelector('main') as HTMLElement
+      const inner = screen.getByTestId('page-content').parentElement
+      expect(inner?.parentElement).toBe(main)
+      expect(inner).toHaveClass('on-inner', 'flex-1')
+      expect(inner).not.toHaveClass('on-main')
+      expect(main).not.toHaveClass('on-inner')
+    })
+
+    it('renders afterContent after <main>, inside the main column', () => {
+      const { container } = render(
+        React.createElement(AdminShell, {
+          ...defaultProps,
+          afterContent: React.createElement('aside', { 'data-testid': 'peek-host' }),
+        })
+      )
+      const main = container.querySelector('main') as HTMLElement
+      expect(main.nextElementSibling).toBe(screen.getByTestId('peek-host'))
+      expect(main).not.toContainElement(screen.getByTestId('peek-host'))
+    })
   })
 
   // ── Theme ──────────────────────────────────────────────────────────────────
