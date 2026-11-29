@@ -480,7 +480,7 @@ list() {}
 
 ### `onDenied` — observe denials
 
-`onDenied` is called right before every 403 with
+`onDenied` is called right before every 403 for missing permissions with
 `{ user, required, request }`: the route's clauses (`[]` on a `failClosed`
 denial, where `user` may be `undefined`) and the raw HTTP request. The client
 still gets the generic `Insufficient permissions`.
@@ -497,14 +497,32 @@ inside it replaces the 403. It is not called on a 401.
 
 ### `createException` — throw the host's exceptions
 
-`createException?: (status: 401 | 403, message: string) => Error` builds the
-401 and 403 the guard throws. Leave it out and the guard throws
+`createException?: (status: 401 | 403, message: string, context) => Error` builds the
+401 and 403 the guard throws. `context` is `{ required, user, request }`, as `onDenied`
+gets it (`user` is `undefined` on a 401), so the response can name the missing permission. Leave it out and the guard throws
 `UnauthorizedException`/`ForbiddenException` from the package's
 `@nestjs/common`; set it when the package is linked and that copy is not the
 host's — see
 [NestJS guard exceptions across package instances](/docs/troubleshooting#nestjs-guard-exceptions-across-package-instances).
 The JWT guard of [@telamonjs/auth](/docs/packages/auth) takes the same option,
 so one function serves both.
+
+### `messages` and `unauthenticatedStatus`
+
+`messages` replaces the default texts — `unauthenticated` (`User not authenticated`) and
+`forbidden` (`Insufficient permissions`), the latter optionally a function of the route's
+clauses (`[]` on a `failClosed` denial). `unauthenticatedStatus: 403` answers a request
+without a user with a 403 instead of a 401; `onDenied` is not called for it.
+
+```ts
+export const PermissionsGuard = createPermissionsGuard({
+  messages: {
+    unauthenticated: 'Sign in first',
+    forbidden: (required) => `Missing permission: ${required.flat().join(', ')}`,
+  },
+  unauthenticatedStatus: 403,
+})
+```
 
 ---
 

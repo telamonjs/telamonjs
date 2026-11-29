@@ -171,14 +171,21 @@ Elsewhere it still gets the 401, so a key reaches only the routes that say so.
 list() {}
 ```
 
-Two more options:
+More options:
 
 - `onDenied({ user, required, request })` is called right before every 403
-  (log the denial there). The client still gets the generic message.
-- `createException(status, message)` builds the 401/403. Set it while the
-  package is linked (`link:`/`file:`), so the guard throws the host's
-  `@nestjs/common` classes instead of its own copy's, which the host's filters
-  would turn into a 500:
+  for missing permissions (log the denial there). The client still gets the
+  generic message.
+- `createException(status, message, { required, user, request })` builds the
+  401/403. Set it while the package is linked (`link:`/`file:`), so the guard
+  throws the host's `@nestjs/common` classes instead of its own copy's, which
+  the host's filters would turn into a 500. The third argument lets the
+  response carry the required permission.
+- `messages: { unauthenticated?, forbidden? }` replaces the default texts
+  (`User not authenticated`, `Insufficient permissions`); `forbidden` may be a
+  function of the route's clauses.
+- `unauthenticatedStatus: 403` answers a request without a user with a 403
+  instead of the default 401 (`onDenied` is not called for it).
 
 ```ts
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
@@ -187,6 +194,7 @@ export const PermissionsGuard = createPermissionsGuard({
   onDenied: ({ user, required }) => logger.warn('permission denied', { userId: user?.id, required }),
   createException: (status, message) =>
     status === 401 ? new UnauthorizedException(message) : new ForbiddenException(message),
+  messages: { forbidden: (required) => `Missing permission: ${required.flat().join(', ')}` },
 })
 ```
 

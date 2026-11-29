@@ -16,15 +16,18 @@ import {
   PERMISSIONS_KEY
 } from './permissions.decorator'
 
-/** What `onDenied` receives. */
+/** What `onDenied` receives — and `createException`, as its third argument. */
 export interface PermissionDeniedContext {
   /**
    * `request.user` — or the API-key caller's `request.servicePrincipal` when
-   * it was checked in its place; undefined only on a `failClosed` denial
-   * without a user.
+   * it was checked in its place; undefined on a `failClosed` denial without
+   * a user, and on every 401.
    */
   user: PermissionSubject | undefined
-  /** The route's `@Permissions` clauses; `[]` on a `failClosed` denial. */
+  /**
+   * The route's `@Permissions` clauses; `[]` on a `failClosed` denial and on
+   * an `@Authenticated()` route without a user.
+   */
   required: PermissionClause[]
   /** The raw HTTP request (Express/Fastify). */
   request: unknown
@@ -56,11 +59,34 @@ export interface PermissionsGuardOptions
    *     status === 401 ? new UnauthorizedException(message) : new ForbiddenException(message),
    * })
    * ```
+   *
+   * The third argument carries the route's `required` clauses, the `user` and
+   * the `request` — e.g. to put the missing permission in the response body.
    */
-  createException?: (status: 401 | 403, message: string) => Error
+  createException?: (
+    status: 401 | 403,
+    message: string,
+    context: PermissionDeniedContext
+  ) => Error
   /**
-   * Called right before every 403 (e.g. to log the denial). The client still
-   * gets the generic `Insufficient permissions`. Synchronous: a returned
+   * The texts of the default exceptions (and the `message` given to
+   * `createException`). `forbidden` may be a function of the route's clauses
+   * (`[]` on a `failClosed` denial). Defaults: `User not authenticated`,
+   * `Insufficient permissions`.
+   */
+  messages?: {
+    unauthenticated?: string
+    forbidden?: string | ((required: PermissionClause[]) => string)
+  }
+  /**
+   * The status of a request without a user, for apps that answer it with a
+   * 403. `onDenied` is still not called for it. Default: 401.
+   */
+  unauthenticatedStatus?: 401 | 403
+  /**
+   * Called right before every 403 for missing permissions (e.g. to log the
+   * denial). The client still gets the generic `Insufficient permissions`
+   * (or `messages.forbidden`). Synchronous: a returned
    * promise is not awaited, and an error thrown here replaces the 403.
    */
   onDenied?: (context: PermissionDeniedContext) => void
@@ -91,15 +117,34 @@ export function createPermissionsGuard(
     wildcard: options?.wildcard,
     roleCode: options?.roleCode
   })
-  const exception = (status: 401 | 403, message: string): Error =>
-    options?.createException?.(status, message) ??
+  const exception = (
+    status: 401 | 403,
+    message: string,
+    context: PermissionDeniedContext
+  ): Error =>
+    options?.createException?.(status, message, context) ??
     (status === 401
       ? new UnauthorizedException(message)
       : new ForbiddenException(message))
-  // Generic on purpose: the required codes are not the client's business
+  const unauthenticated = (
+    required: PermissionClause[],
+    request: unknown
+  ): Error =>
+    exception(
+      options?.unauthenticatedStatus ?? 401,
+      options?.messages?.unauthenticated ?? 'User not authenticated',
+      { user: undefined, required, request }
+    )
+  // Generic by default: the required codes are not the client's business
+  // unless the app says so (`messages.forbidden`, `createException`)
   const deny = (context: PermissionDeniedContext): Error => {
     options?.onDenied?.(context)
-    return exception(403, 'Insufficient permissions')
+    const forbidden = options?.messages?.forbidden ?? 'Insufficient permissions'
+    return exception(
+      403,
+      typeof forbidden === 'string' ? forbidden : forbidden(context.required),
+      context
+    )
   }
 
   @Injectable()
@@ -143,7 +188,7 @@ export function createPermissionsGuard(
       // @Authenticated() = any user, failClosed or not
       if (!clauses) {
         if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_KEY, targets)) {
-          if (!user && !service) throw exception(401, 'User not authenticated')
+          if (!user && !service) throw unauthenticated([], request)
           return true
         }
         if (!options?.failClosed) return true
@@ -158,7 +203,7 @@ export function createPermissionsGuard(
       // it is checked like a user, below
       if (service && !Array.isArray(service.permissions)) return true
       const subject = user ?? service
-      if (!subject) throw exception(401, 'User not authenticated')
+      if (!subject) throw unauthenticated(clauses, request)
 
       if (checker.hasBypassRole(subject)) return true
 

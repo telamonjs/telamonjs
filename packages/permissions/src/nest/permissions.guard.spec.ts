@@ -301,6 +301,123 @@ describe('createPermissionsGuard', () => {
     })
   })
 
+  describe('createException context', () => {
+    function recorder() {
+      const calls: Array<[401 | 403, string, PermissionDeniedContext]> = []
+      const createException = (
+        status: 401 | 403,
+        message: string,
+        context: PermissionDeniedContext
+      ) => {
+        calls.push([status, message, context])
+        return new Error(message)
+      }
+      return { calls, createException }
+    }
+
+    it('gets the required clauses, the user and the request on a 403', () => {
+      const { calls, createException } = recorder()
+      const request = { user: semPermissao, url: '/x' }
+      const clauses: PermissionClause[] = ['usuarios.write', ['a', 'b']]
+      expect(() =>
+        guardWith(clauses, { createException }).canActivate(ctx(semPermissao, request))
+      ).toThrow('Insufficient permissions')
+      expect(calls).toEqual([
+        [403, 'Insufficient permissions', { user: semPermissao, required: clauses, request }]
+      ])
+    })
+
+    it('gets no user and the route clauses on a 401', () => {
+      const { calls, createException } = recorder()
+      const request = { url: '/x' }
+      expect(() =>
+        guardWith(['usuarios.write'], { createException }).canActivate(ctx(undefined, request))
+      ).toThrow('User not authenticated')
+      expect(calls).toEqual([
+        [401, 'User not authenticated', { user: undefined, required: ['usuarios.write'], request }]
+      ])
+    })
+
+    it('gets required = [] on an @Authenticated() 401', () => {
+      const { calls, createException } = recorder()
+      expect(() =>
+        guardWith(undefined, { createException }, false, {
+          [AUTHENTICATED_KEY]: true
+        }).canActivate(ctx())
+      ).toThrow('User not authenticated')
+      expect(calls[0]?.[2].required).toEqual([])
+    })
+  })
+
+  describe('messages', () => {
+    it('replaces the 401 and 403 texts', () => {
+      const messages = { unauthenticated: 'Login required', forbidden: 'No access' }
+      expect(() =>
+        guardWith(['x'], { messages }).canActivate(ctx())
+      ).toThrowError(new UnauthorizedException('Login required'))
+      expect(() =>
+        guardWith(['x'], { messages }).canActivate(ctx(semPermissao))
+      ).toThrowError(new ForbiddenException('No access'))
+      expect(() =>
+        guardWith(undefined, { messages, failClosed: true }).canActivate(ctx(gestor))
+      ).toThrowError(new ForbiddenException('No access'))
+    })
+
+    it('forbidden may be a function of the required clauses', () => {
+      const forbidden = (required: PermissionClause[]) =>
+        `Missing: ${required.map((c) => (Array.isArray(c) ? c.join('+') : c)).join(' or ')}`
+      expect(() =>
+        guardWith(['x.read', ['a', 'b']], { messages: { forbidden } }).canActivate(
+          ctx(semPermissao)
+        )
+      ).toThrowError(new ForbiddenException('Missing: x.read or a+b'))
+    })
+
+    it('keeps the default for a key left out', () => {
+      expect(() =>
+        guardWith(['x'], { messages: { unauthenticated: 'Login required' } }).canActivate(
+          ctx(semPermissao)
+        )
+      ).toThrowError(new ForbiddenException('Insufficient permissions'))
+    })
+  })
+
+  describe('unauthenticatedStatus', () => {
+    it('403 answers a request without a user with a 403', () => {
+      expect(() =>
+        guardWith(['x'], { unauthenticatedStatus: 403 }).canActivate(ctx())
+      ).toThrowError(new ForbiddenException('User not authenticated'))
+      expect(() =>
+        guardWith(undefined, { unauthenticatedStatus: 403 }, false, {
+          [AUTHENTICATED_KEY]: true
+        }).canActivate(ctx())
+      ).toThrowError(new ForbiddenException('User not authenticated'))
+    })
+
+    it('passes the status to createException and does not call onDenied', () => {
+      const statuses: number[] = []
+      let denied = 0
+      expect(() =>
+        guardWith(['x'], {
+          unauthenticatedStatus: 403,
+          createException: (status, message) => {
+            statuses.push(status)
+            return new Error(message)
+          },
+          onDenied: () => {
+            denied++
+          }
+        }).canActivate(ctx())
+      ).toThrow('User not authenticated')
+      expect(statuses).toEqual([403])
+      expect(denied).toBe(0)
+    })
+
+    it('defaults to 401', () => {
+      expect(() => guardWith(['x']).canActivate(ctx())).toThrow(UnauthorizedException)
+    })
+  })
+
   describe('onDenied', () => {
     function recorder() {
       const calls: PermissionDeniedContext[] = []
