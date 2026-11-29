@@ -1,5 +1,29 @@
 # Changelog
 
+## ui 1.16.0, auth 1.5.0, cli 1.5.0, queue 1.5.2 (2026-11-29)
+
+No breaking changes: deprecated names keep working.
+
+`@telamonjs/ui`:
+- 100 root re-exports that also live in a subpath are marked `@deprecated`, pointing to that subpath
+  (`/detail`, `/i18n`, `/charts`, `/business`, `/pickers`, `/cards`, `/filters`, `/server`). Editors
+  strike them through. The list is in the docs under "Deprecations & migrating".
+
+`@telamonjs/cli`:
+- `telamonjs migrate [--dry-run] [--transform …]` rewrites an app's deprecated imports to their subpaths
+  and renames `PaginationParams` to `ListQueryParams` where it types a `queryFn`. An opt-in transform
+  unwraps `asQueryFn(...)`. Re-runs change nothing.
+- `telamonjs lint` warns with `prefer-subpath-import`.
+- The monorepo API template accepts `?token=` only on SSE requests.
+- `commander` 15.
+
+`@telamonjs/auth`:
+- `sseOnlyQueryToken` and the `allowQueryToken` option restrict session tokens in URLs to SSE requests.
+  The guard warns once when it accepts a URL token on a request that is not SSE.
+
+`@telamonjs/queue`:
+- The dashboard uses `@bull-board/api` and `@bull-board/express` ^9.14.0.
+
 ## ui 1.15.6 (2026-11-27)
 
 - `@telamonjs/ui`: select, popover, dropdown menu, tooltip and hover card content opens on `z-[110]`, above the

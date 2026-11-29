@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+### Minor Changes
+
+- def6add: `telamonjs migrate [--dry-run] [--cwd <dir>] [--transform <name...>]`: a codemod for an app's `@telamonjs/ui` imports. `subpath-imports` (default) moves the deprecated root names to their subpath, keeping aliases and `type` modifiers; `query-params` (default) retypes `queryFn` params from `PaginationParams` to `ListQueryParams` when that is unambiguous; `unwrap-asqueryfn` (opt-in) replaces `asQueryFn(fn)` with `fn`. Idempotent; files it cannot rewrite safely are listed for manual review. New `telamonjs lint` rule `prefer-subpath-import` (warning) flags the same deprecated root imports, and `generate crud` now imports `SemanticCard`/`SemanticField` from `@telamonjs/ui/detail`.
+
+### Patch Changes
+
+- d8d0a28: commander 15. The CLI and generated apps now declare Node `>=22.12.0`, the floor commander 15 declares. Commands that take no arguments reject extra ones (`error: too many arguments`) instead of ignoring them.
+- bb8a587: The monorepo template's API `JwtAuthGuard` reads `?token=` only on SSE requests (`allowQueryToken: sseOnlyQueryToken`), so a session token in a URL is never accepted on a normal route.
+
 ## 1.4.4
 
 ### Patch Changes
