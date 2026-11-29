@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { payloadToAuthUser, sessionState, type AuthUser } from '@telamonjs/auth'
-import { createJwtAuthGuard, type MfJwtPayload } from '@telamonjs/auth/nest'
+import { createJwtAuthGuard, sseOnlyQueryToken, type MfJwtPayload } from '@telamonjs/auth/nest'
 import { loadAccess } from '{{scope}}/shared/rbac'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -10,8 +10,11 @@ export type { AuthUser }
 /**
  * JwtAuthGuard — global (APP_GUARD), built by @telamonjs/auth. Decodes the
  * NextAuth v5 session token issued by apps/web (`Authorization: Bearer`,
- * `?token=` for SSE, then the `authjs.session-token` / `__Secure-` cookies)
- * with the same NEXTAUTH_SECRET. Routes marked with @Public() (health) skip it.
+ * `?token=`, then the `authjs.session-token` / `__Secure-` cookies) with the
+ * same NEXTAUTH_SECRET. Routes marked with @Public() (health) skip it.
+ * `?token=` is read only on SSE requests (`Accept: text/event-stream`, what
+ * `EventSource` sends): anywhere else a token in the URL would land in access
+ * logs, proxies and Referer headers.
  *
  * `resolveUser` runs once the token is decoded — one query per request, by
  * primary key — and applies the session-freshness marks (`sessionState`):
@@ -23,7 +26,7 @@ export type { AuthUser }
  *   PermissionsGuard checks.
  */
 @Injectable()
-export class JwtAuthGuard extends createJwtAuthGuard() {
+export class JwtAuthGuard extends createJwtAuthGuard({ allowQueryToken: sseOnlyQueryToken }) {
   constructor(
     reflector: Reflector,
     private readonly prisma: PrismaService

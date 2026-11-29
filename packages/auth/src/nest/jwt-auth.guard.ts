@@ -117,6 +117,33 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * ```
    */
   apiKey?: ApiKeyOptions<unknown>
+  /**
+   * Whether `?token=` is read for a request. Default: `true` (every request).
+   * A token in the URL ends up in access logs, proxies and Referer headers, so
+   * restrict it to your SSE routes — `EventSource` cannot send headers, which
+   * is the only reason the query param exists:
+   *
+   * ```ts
+   * createJwtAuthGuard({ allowQueryToken: sseOnlyQueryToken })
+   * ```
+   *
+   * A subclass that overrides the `allowQueryToken` method replaces this
+   * option.
+   */
+  allowQueryToken?: boolean | ((request: RequestLike) => boolean)
+}
+
+/**
+ * `true` when the request asks for an event stream (`Accept` includes
+ * `text/event-stream`, which `EventSource` always sends). Pass it as the
+ * `allowQueryToken` option, or call it from an override, to read `?token=`
+ * only on SSE requests. Narrow it further by path in your own predicate:
+ * `(req) => sseOnlyQueryToken(req) && !!req.path?.startsWith('/v1/events')`.
+ */
+export function sseOnlyQueryToken(request: RequestLike): boolean {
+  const accept = request.headers['accept']
+  const value = Array.isArray(accept) ? accept.join(',') : (accept ?? '')
+  return value.toLowerCase().includes('text/event-stream')
 }
 
 /** Most tokens the `validateUser` cache keeps; past it, the oldest goes first. */
@@ -126,6 +153,8 @@ const VALIDATE_CACHE_MAX = 1000
 interface TokenCandidate {
   token: string
   salts: string[]
+  /** Came from `?token=` (drives the non-SSE warning). */
+  fromQuery?: boolean
 }
 
 /**
@@ -179,9 +208,10 @@ export class JwtAuthGuardBase<TUser> implements CanActivate {
   }
 
   /**
-   * Whether `?token=` (SSE) is read for this request. Default: `true`.
-   * Return `false` (e.g. outside your SSE routes, by `request.path`) to keep
-   * session tokens out of URLs and access logs.
+   * Whether `?token=` (SSE) is read for this request. Default: the
+   * `allowQueryToken` option, else `true`. Return `false` (e.g.
+   * `return sseOnlyQueryToken(request)`, or by `request.path`) to keep session
+   * tokens out of URLs and access logs. Overriding it replaces the option.
    */
   protected allowQueryToken(_request: RequestLike): boolean {
     return true
@@ -227,6 +257,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
     new UnauthorizedException(message)
   // Once per guard class: a warning per request would flood the logs
   let warnedIrrevocable = false
+  let warnedQueryToken = false
   const logger = new Logger('JwtAuthGuard')
   const cacheTtl = options?.validateUserCacheTtlMs ?? 0
   // Keyed by the token, not the user id: a verdict can depend on its claims
@@ -322,6 +353,20 @@ export function createJwtAuthGuard<TUser = AuthUser>(
                   'Pass isImpersonationActive to createJwtAuthGuard().'
               )
             }
+            if (
+              candidate.fromQuery &&
+              !warnedQueryToken &&
+              !sseOnlyQueryToken(request)
+            ) {
+              warnedQueryToken = true
+              logger.warn(
+                'Accepted a session token from ?token= on a request that is not SSE ' +
+                  '(no Accept: text/event-stream): tokens in URLs end up in access logs, ' +
+                  'proxies and Referer headers. Restrict allowQueryToken to your SSE routes: ' +
+                  'createJwtAuthGuard({ allowQueryToken: sseOnlyQueryToken }), or in a subclass ' +
+                  'protected override allowQueryToken(request: RequestLike) { return sseOnlyQueryToken(request) }.'
+              )
+            }
             request.user = user
             return true
           }
@@ -329,6 +374,11 @@ export function createJwtAuthGuard<TUser = AuthUser>(
       }
 
       throw unauthorized('Invalid or expired token')
+    }
+
+    protected override allowQueryToken(request: RequestLike): boolean {
+      const allow = options?.allowQueryToken ?? true
+      return typeof allow === 'function' ? allow(request) : allow
     }
 
     private async cachedVerdict(
@@ -366,7 +416,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
         queryToken &&
         this.allowQueryToken(request)
       ) {
-        candidates.push({ token: queryToken, salts: headerSalts })
+        candidates.push({ token: queryToken, salts: headerSalts, fromQuery: true })
       }
 
       // Priority 3: NextAuth cookies. NextAuth convention: the cookie NAME

@@ -10,7 +10,11 @@ import type { Reflector } from '@nestjs/core'
 import { createJwtAuthGuard } from './jwt-auth.guard'
 import { staticApiKey } from './api-key.guard'
 import { ALLOW_SERVICE_TOKEN_KEY } from './allow-service-token.decorator'
-import { createJwtAuthGuard as createFromBarrel, type RequestLike } from './index'
+import {
+  createJwtAuthGuard as createFromBarrel,
+  sseOnlyQueryToken,
+  type RequestLike,
+} from './index'
 import { encodeSessionToken, payloadToAuthUser } from '../jwt'
 import { createImpersonationToken } from '../impersonation'
 import type { AuthUser, MfJwtPayload } from '../types'
@@ -1039,5 +1043,108 @@ describe('createJwtAuthGuard — apiKey option (@AllowServiceToken)', () => {
     await expect(
       g.canActivate(ctx({ headers: { 'x-api-key': KEY } }))
     ).rejects.toBe(outage)
+  })
+})
+
+describe('tokens in URLs (?token=)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const sse = { accept: 'text/event-stream' }
+
+  describe('sseOnlyQueryToken', () => {
+    it('is true when Accept includes text/event-stream', () => {
+      expect(sseOnlyQueryToken({ headers: sse })).toBe(true)
+      expect(
+        sseOnlyQueryToken({ headers: { accept: 'text/event-stream, */*;q=0.1' } })
+      ).toBe(true)
+      expect(
+        sseOnlyQueryToken({ headers: { accept: ['application/json', 'text/event-stream'] } })
+      ).toBe(true)
+    })
+
+    it('is false without the SSE Accept', () => {
+      expect(sseOnlyQueryToken({ headers: {} })).toBe(false)
+      expect(sseOnlyQueryToken({ headers: { accept: 'application/json' } })).toBe(false)
+      expect(sseOnlyQueryToken({ headers: { accept: '*/*' } })).toBe(false)
+    })
+  })
+
+  describe('allowQueryToken option', () => {
+    it('false ignores ?token=', async () => {
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      await expect(
+        guard({ secret: SECRET, allowQueryToken: false }).canActivate(
+          ctx({ headers: sse, query: { token } })
+        )
+      ).rejects.toThrow(UnauthorizedException)
+    })
+
+    it('sseOnlyQueryToken reads ?token= only on SSE requests', async () => {
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      const g = guard({ secret: SECRET, allowQueryToken: sseOnlyQueryToken })
+      await expect(
+        g.canActivate(ctx({ headers: {}, query: { token } }))
+      ).rejects.toThrow(UnauthorizedException)
+      const request: FakeRequest = { headers: sse, query: { token } }
+      expect(await g.canActivate(ctx(request))).toBe(true)
+      expect(request.user?.id).toBe('u1')
+    })
+
+    it('a subclass override still wins over the option', async () => {
+      class AlwaysGuard extends createJwtAuthGuard({
+        secret: SECRET,
+        allowQueryToken: false,
+      }) {
+        protected override allowQueryToken(): boolean {
+          return true
+        }
+      }
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      const reflector = { getAllAndOverride: () => false } as unknown as Reflector
+      expect(
+        await new AlwaysGuard(reflector).canActivate(
+          ctx({ headers: {}, query: { token } })
+        )
+      ).toBe(true)
+    })
+  })
+
+  describe('non-SSE query token warning', () => {
+    it('warns once per guard class, without the token, when ?token= authenticates a non-SSE request', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      const g = guard({ secret: SECRET })
+
+      expect(await g.canActivate(ctx({ headers: {}, query: { token } }))).toBe(true)
+      expect(await g.canActivate(ctx({ headers: {}, query: { token } }))).toBe(true)
+      expect(warn).toHaveBeenCalledTimes(1)
+      const message = String(warn.mock.calls[0]?.[0])
+      expect(message).toMatch(/allowQueryToken/)
+      expect(message).toMatch(/sseOnlyQueryToken/)
+      expect(message).not.toContain(token)
+
+      // another guard class has its own flag
+      expect(
+        await guard({ secret: SECRET }).canActivate(ctx({ headers: {}, query: { token } }))
+      ).toBe(true)
+      expect(warn).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not warn on SSE requests, Bearer, or cookies', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined)
+      const token = await encodeSessionToken(payload, { secret: SECRET })
+      const g = guard({ secret: SECRET })
+
+      await g.canActivate(ctx({ headers: sse, query: { token } }))
+      await g.canActivate(ctx({ headers: { authorization: `Bearer ${token}` }, query: { token } }))
+      await g.canActivate(ctx({ headers: {}, cookies: { 'authjs.session-token': token } }))
+      expect(warn).not.toHaveBeenCalled()
+    })
   })
 })

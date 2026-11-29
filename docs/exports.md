@@ -1033,6 +1033,7 @@ Runtime:
 - `Public`
 - `createApiKeyGuard`
 - `createJwtAuthGuard`
+- `sseOnlyQueryToken`
 - `staticApiKey`
 
 Types:

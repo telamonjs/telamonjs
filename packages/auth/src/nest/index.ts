@@ -1,6 +1,7 @@
 export {
   createJwtAuthGuard,
   JwtAuthGuardBase,
+  sseOnlyQueryToken,
   type JwtAuthGuardClass,
   type JwtAuthGuardOptions,
   type RequestLike,

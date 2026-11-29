@@ -16,7 +16,8 @@ modules/<name>/
 
 - `JwtAuthGuard` — global (`APP_GUARD`), built with `createJwtAuthGuard()`
   from `@telamonjs/auth/nest`. Decodes the NextAuth session token issued by
-  `apps/web` (`Authorization: Bearer`, `?token=` for SSE, or the cookie) with
+  `apps/web` (`Authorization: Bearer`, `?token=` — only on SSE requests, via
+  `allowQueryToken: sseOnlyQueryToken` — or the cookie) with
   `NEXTAUTH_SECRET`, then `resolveUser` reads the user's freshness marks by
   primary key (`sessionState` of `@telamonjs/auth`): deleted, inactive or
   revoked (`sessionsRevokedAt`) → 401; access changed after the token was

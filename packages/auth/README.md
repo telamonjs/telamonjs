@@ -64,6 +64,20 @@ cookies. While a `__Secure-` cookie is present, the plain one is never read; an
 HTTPS-only API passes `cookieNames: ['__Secure-authjs.session-token']` so it is
 never read at all. Opt a route out with `@Public()`.
 
+A token in the URL ends up in access logs, proxies and Referer headers, so
+read `?token=` only on SSE requests (`Accept: text/event-stream`, which
+`EventSource` always sends):
+
+```ts
+import { createJwtAuthGuard, sseOnlyQueryToken } from '@telamonjs/auth/nest'
+
+export const JwtAuthGuard = createJwtAuthGuard({ allowQueryToken: sseOnlyQueryToken })
+```
+
+The default still reads it on every request (no breaking change), but the
+guard logs a one-time warning the first time a `?token=` authenticates a
+request that is not SSE.
+
 The guard is built when its module is imported, before Nest DI and env
 loading. To read the secret late, pass a function (sync or async), called on
 every request; `undefined` falls back to the env vars:
@@ -139,8 +153,8 @@ impersonation) are compared correctly too.
 On the Nest side, subclass the guard (`createJwtAuthGuard()` returns a subclass
 of `JwtAuthGuardBase`, exported for apps built with `declaration: true`) and
 override `resolveUser` (its return becomes `request.user`, `null` is a 401);
-`allowQueryToken` turns `?token=` off outside SSE routes. Full recipe on the
-docs site.
+overriding `allowQueryToken` replaces the option of the same name. Full recipe
+on the docs site.
 
 For yes/no checks on a user that comes from the token (still active, not
 suspended, session not ended), override `validateUser` instead: it runs after
