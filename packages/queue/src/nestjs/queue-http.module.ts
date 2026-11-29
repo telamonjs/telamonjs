@@ -16,7 +16,7 @@ import {
   QUEUE_HTTP_DEPS,
   QUEUE_HTTP_GET_ACTOR,
 } from './constants.js'
-import { handleGetRedisMetrics, type QueueHttpDeps } from '../http/index.js'
+import { handleGetRedisMetrics, type QueueHttpDeps, type QueueHttpMessages } from '../http/index.js'
 import type { GetActorFn } from './types.js'
 
 /**
@@ -80,6 +80,13 @@ export interface QueueHttpModuleOptions {
    * @default false
    */
   redisMetrics?: boolean
+  /**
+   * Replaces the user-facing messages the routes answer with (e.g. to
+   * translate them), by key — a string, or a function of the key's params.
+   * Merged over any `messages` the `depsFactory` returns; keys left out keep
+   * their English defaults. Keys: see `QueueHttpMessageParams`.
+   */
+  messages?: QueueHttpMessages
   /** Populates `triggeredBy`/`updatedBy` from the request — this package never assumes an auth/user shape. */
   getActor: GetActorFn
   /**
@@ -142,7 +149,7 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
 @Module({})
 export class QueueHttpModule {
   static forRoot(options: QueueHttpModuleOptions): DynamicModule {
-    const { depsFactory, inject = [], guards = [], getActor } = options
+    const { depsFactory, inject = [], guards = [], getActor, messages } = options
     const { sseMaxAgeMs = DEFAULT_SSE_MAX_AGE_MS } = options
     // setTimeout fires at once outside 1..2^31-1: every stream would end on open
     if (!(sseMaxAgeMs >= 1 && sseMaxAgeMs <= 2 ** 31 - 1)) {
@@ -195,7 +202,16 @@ export class QueueHttpModule {
       module: QueueHttpModule,
       controllers,
       providers: [
-        { provide: QUEUE_HTTP_DEPS, useFactory: depsFactory, inject },
+        {
+          provide: QUEUE_HTTP_DEPS,
+          useFactory: messages
+            ? async (...args: never[]): Promise<QueueHttpDeps> => {
+                const deps = await depsFactory(...args)
+                return { ...deps, messages: { ...deps.messages, ...messages } }
+              }
+            : depsFactory,
+          inject,
+        },
         { provide: QUEUE_HTTP_GET_ACTOR, useValue: getActor },
       ],
     }

@@ -4,7 +4,39 @@
  */
 import type { Job as BullJob, Queue as BullQueue } from 'bullmq'
 import type { JobContract } from '../contracts/types.js'
-import { QueueHttpError, type JobInfo, type JobState, type QueueHttpDeps } from './types.js'
+import {
+  QueueHttpError,
+  type JobInfo,
+  type JobState,
+  type QueueHttpDeps,
+  type QueueHttpMessageParams,
+} from './types.js'
+
+type MessageKey = keyof QueueHttpMessageParams
+
+const DEFAULT_MESSAGES: { [K in MessageKey]: (params: QueueHttpMessageParams[K]) => string } = {
+  invalidLimit: ({ max }) => `Invalid limit: must be an integer between 1 and ${max}`,
+  invalidOffset: () => 'Invalid offset: must be an integer >= 0',
+  invalidState: ({ value, allowed }) => `Invalid state: ${value} (expected ${allowed.join(', ')})`,
+  invalidDate: ({ param }) => `Invalid ${param}: use ISO 8601`,
+  invalidJobConfig: ({ detail }) => `Invalid job config: ${detail}`,
+  invalidJobData: ({ detail }) => `Invalid job data: ${detail}`,
+  unknownQueue: ({ queueName }) => `Unknown queue: ${queueName}`,
+  notDispatchable: ({ queueName }) => `Job is not dispatchable: ${queueName}`,
+  cleaned: ({ removed, queues, failed }) =>
+    `Cleaned ${removed} jobs across ${queues} queues${failed > 0 ? ` (${failed} failed)` : ''}`,
+}
+
+/** A user-facing message: the `deps.messages` override for `key`, or its English default. */
+export function messageFor<K extends MessageKey>(
+  deps: Pick<QueueHttpDeps, 'messages'>,
+  key: K,
+  params: QueueHttpMessageParams[K]
+): string {
+  const custom: string | ((p: QueueHttpMessageParams[K]) => string) =
+    deps.messages?.[key] ?? DEFAULT_MESSAGES[key]
+  return typeof custom === 'string' ? custom : custom(params)
+}
 
 /**
  * The `displayName` served to the dashboard: contract `label` → contract
@@ -36,32 +68,31 @@ const JOB_STATES: readonly JobState[] = ['waiting', 'active', 'delayed', 'comple
  * the whole set.
  */
 export function parseListQuery(
+  deps: Pick<QueueHttpDeps, 'messages'>,
   raw: { limit?: unknown; offset?: unknown },
   defaultLimit: number
 ): { limit: number; offset: number } {
   const limit = raw.limit ?? defaultLimit
   const offset = raw.offset ?? 0
   if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > MAX_PER_QUEUE_FETCH) {
-    throw new QueueHttpError(
-      `Invalid limit: must be an integer between 1 and ${MAX_PER_QUEUE_FETCH}`,
-      400
-    )
+    throw new QueueHttpError(messageFor(deps, 'invalidLimit', { max: MAX_PER_QUEUE_FETCH }), 400)
   }
   if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0) {
-    throw new QueueHttpError('Invalid offset: must be an integer >= 0', 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidOffset', {}), 400)
   }
   return { limit, offset }
 }
 
 /** A job state from the request, restricted to `allowed`; 400 otherwise. */
 export function parseJobState<S extends JobState>(
+  deps: Pick<QueueHttpDeps, 'messages'>,
   raw: unknown,
   fallback: S,
   allowed: readonly S[] = JOB_STATES as readonly S[]
 ): S {
   if (raw === undefined) return fallback
   if (!allowed.includes(raw as S)) {
-    throw new QueueHttpError(`Invalid state: ${String(raw)} (expected ${allowed.join(', ')})`, 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidState', { value: String(raw), allowed }), 400)
   }
   return raw as S
 }
@@ -69,7 +100,7 @@ export function parseJobState<S extends JobState>(
 export function getQueueOrThrow(deps: QueueHttpDeps, queueName: string): BullQueue {
   const queue = deps.queues.getQueue(queueName)
   if (!queue) {
-    throw new QueueHttpError(`Unknown queue: ${queueName}`, 404)
+    throw new QueueHttpError(messageFor(deps, 'unknownQueue', { queueName }), 404)
   }
   return queue
 }

@@ -34,6 +34,27 @@ describe('QueueHttpModule.forRoot', () => {
     )
   })
 
+  it('merges `messages` over the ones depsFactory returns', async () => {
+    const depsFactory = vi.fn(async (token: string) => ({
+      token,
+      messages: { invalidOffset: 'from deps', unknownQueue: 'from deps' },
+    }))
+    const dynamicModule = QueueHttpModule.forRoot({
+      depsFactory: depsFactory as never,
+      getActor: vi.fn(),
+      inject: ['TOKEN'],
+      messages: { unknownQueue: 'from forRoot' },
+    })
+
+    const depsProvider = (
+      dynamicModule.providers as Array<{ provide: unknown; useFactory?: (...a: unknown[]) => unknown }>
+    ).find(p => p.provide === QUEUE_HTTP_DEPS)
+    await expect(depsProvider?.useFactory?.('t')).resolves.toEqual({
+      token: 't',
+      messages: { invalidOffset: 'from deps', unknownQueue: 'from forRoot' },
+    })
+  })
+
   it('defaults `inject` to an empty array when omitted', () => {
     const depsFactory = vi.fn()
     const dynamicModule = QueueHttpModule.forRoot({ depsFactory, getActor: vi.fn() })

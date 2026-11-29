@@ -11,6 +11,8 @@
  */
 export type {
   QueueHttpDeps,
+  QueueHttpMessages,
+  QueueHttpMessageParams,
   QueueSource,
   JobState,
   QueueStatsEntry,

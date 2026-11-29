@@ -2,6 +2,7 @@ import {
   fetchJobsByState,
   getAllQueueNames,
   matchJobSearch,
+  messageFor,
   MAX_PER_QUEUE_FETCH,
   parseJobState,
   parseListQuery,
@@ -28,9 +29,9 @@ export async function handleGetHistory(
   if (!queueName) {
     throw new QueueHttpError('Missing required query parameter: queueName', 400)
   }
-  const { limit } = parseListQuery(params, 50)
+  const { limit } = parseListQuery(deps, params, 50)
   const queue = deps.queues.getQueue(queueName)
-  if (!queue) throw new QueueHttpError(`Unknown queue: ${queueName}`, 404)
+  if (!queue) throw new QueueHttpError(messageFor(deps, 'unknownQueue', { queueName }), 404)
 
   const [completed, failed] = await Promise.all([
     fetchJobsByState(deps, queue, queueName, 'completed', 0, limit - 1),
@@ -56,10 +57,10 @@ export async function handleGetHistoryAll(
   params: GetHistoryAllParams
 ): Promise<HistoryAllResponse> {
   if (params.startDate && isNaN(Date.parse(params.startDate))) {
-    throw new QueueHttpError('Invalid startDate: use ISO 8601', 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidDate', { param: 'startDate' }), 400)
   }
   if (params.endDate && isNaN(Date.parse(params.endDate))) {
-    throw new QueueHttpError('Invalid endDate: use ISO 8601', 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidDate', { param: 'endDate' }), 400)
   }
 
   // A set: each state is fetched once per queue, so a repeated status can't
@@ -68,10 +69,10 @@ export async function handleGetHistoryAll(
     ...new Set(
       (params.statuses ?? 'completed,failed')
         .split(',')
-        .map(s => parseJobState(s.trim(), 'completed', HISTORY_STATES))
+        .map(s => parseJobState(deps, s.trim(), 'completed', HISTORY_STATES))
     ),
   ]
-  const { limit, offset } = parseListQuery(params, 100)
+  const { limit, offset } = parseListQuery(deps, params, 100)
   const search = params.search
   const hasSearch = Boolean(search && search.trim())
   const hasDateFilter = Boolean(params.startDate || params.endDate)

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isValidCronPattern } from '../core/scheduling.js'
-import { parseListQuery, parseUpdatedByUser } from './helpers.js'
+import { messageFor, parseListQuery, parseUpdatedByUser } from './helpers.js'
 import type { JobConfig } from '../job-config/types.js'
 import type { JobConfigStore } from '../job-config/JobConfigStore.js'
 import {
@@ -50,13 +50,13 @@ const jobConfigUpdateSchema = z.object({
   timeout: positiveInt.nullable().optional(),
 })
 
-function parseUpdateBody(body: unknown): JobConfigUpdateInput {
+function parseUpdateBody(deps: QueueHttpDeps, body: unknown): JobConfigUpdateInput {
   const result = jobConfigUpdateSchema.safeParse(body ?? {})
   if (!result.success) {
     const detail = result.error.issues
       .map(issue => `${issue.path.join('.') || 'body'}: ${issue.message}`)
       .join('; ')
-    throw new QueueHttpError(`Invalid job config: ${detail}`, 400)
+    throw new QueueHttpError(messageFor(deps, 'invalidJobConfig', { detail }), 400)
   }
   return result.data
 }
@@ -91,7 +91,7 @@ export async function handleUpdateJobConfig(
   body: JobConfigUpdateInput,
   actor: string
 ): Promise<JobConfigWithUser> {
-  const input = parseUpdateBody(body)
+  const input = parseUpdateBody(deps, body)
   await assertJobConfigExists(deps, jobName)
   await storeOf(deps).set(jobName, toPartialConfig(input), actor)
   return handleGetJobConfig(deps, jobName)
@@ -130,7 +130,7 @@ export async function handleGetJobConfigHistory(
 ): Promise<JobHistoryEntry[]> {
   const entries = await storeOf(deps).getHistory(
     jobName,
-    parseListQuery({ limit }, 50).limit
+    parseListQuery(deps, { limit }, 50).limit
   )
 
   return entries.map((entry, index) => ({

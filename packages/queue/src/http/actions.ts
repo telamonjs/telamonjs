@@ -1,4 +1,4 @@
-import { assertManualRetry, getAllQueueNames, getQueueOrThrow } from './helpers.js'
+import { assertManualRetry, getAllQueueNames, getQueueOrThrow, messageFor } from './helpers.js'
 import {
   QueueHttpError,
   type ActionResponse,
@@ -145,10 +145,7 @@ async function performActionOnAllQueues(
 
   return {
     success: !allFailed,
-    message:
-      errors.length > 0
-        ? `Cleaned ${removed} jobs across ${names.length} queues (${errors.length} failed)`
-        : `Cleaned ${removed} jobs across ${names.length} queues`,
+    message: messageFor(deps, 'cleaned', { removed, queues: names.length, failed: errors.length }),
     removed,
     byQueue,
     ...(errors.length > 0 && { errors }),

@@ -1,4 +1,4 @@
-import { contractDisplayName } from './helpers.js'
+import { contractDisplayName, messageFor } from './helpers.js'
 import {
   QueueHttpError,
   type DispatchRequestBody,
@@ -35,10 +35,10 @@ export async function handleDispatch(
 
   const contract = deps.contracts.get(queueName)
   if (!contract) {
-    throw new QueueHttpError(`Unknown queue: ${queueName}`, 404)
+    throw new QueueHttpError(messageFor(deps, 'unknownQueue', { queueName }), 404)
   }
   if (!contract.dispatchable) {
-    throw new QueueHttpError(`Job is not dispatchable: ${queueName}`, 400)
+    throw new QueueHttpError(messageFor(deps, 'notDispatchable', { queueName }), 400)
   }
 
   // The job gets the schema's output, not the raw body: unknown keys
@@ -47,17 +47,15 @@ export async function handleDispatch(
   if (contract.schema) {
     const validation = contract.schema.safeParse(data)
     if (!validation.success) {
-      throw new QueueHttpError(
-        `Invalid job data: ${JSON.stringify(validation.error.flatten())}`,
-        422
-      )
+      const detail = JSON.stringify(validation.error.flatten())
+      throw new QueueHttpError(messageFor(deps, 'invalidJobData', { queueName, detail }), 422)
     }
     payload = validation.data
   }
 
   const queue = deps.queues.getQueue(queueName)
   if (!queue) {
-    throw new QueueHttpError(`Unknown queue: ${queueName}`, 404)
+    throw new QueueHttpError(messageFor(deps, 'unknownQueue', { queueName }), 404)
   }
 
   const jobData = {
