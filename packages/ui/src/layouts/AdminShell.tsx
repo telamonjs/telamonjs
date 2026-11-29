@@ -9,7 +9,8 @@ import React, {
   useState,
 } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTelamonjsT, useText } from '../i18n/use-t'
+import { useText } from '../i18n/use-t'
+import type { I18nText } from '../i18n/msg'
 import { ModernSidebar } from './ModernSidebar'
 import { ThemeToggle } from './ThemeToggle'
 import type { ModernSidebarProps } from './ModernSidebar'
@@ -81,6 +82,8 @@ export interface AdminShellProps {
   logoUrl?: string
   /** Compact logo URL (collapsed sidebar) */
   compactLogoUrl?: string
+  /** Extra CSS classes for the sidebar logo */
+  logoClassName?: string
   /** Logo height in pixels */
   logoHeight?: number | string
   /** Logo max width (expanded sidebar) */
@@ -104,6 +107,8 @@ export interface AdminShellProps {
   localeSwitcher?: boolean
   /** Profile route for the sidebar user menu's "Profile" item (disabled without it). */
   profileHref?: string
+  /** Content at the bottom of the sidebar, below the user info (a version, a support link) */
+  sidebarFooter?: React.ReactNode
 
   // ── Header ──────────────────────────────────────────────────────────────
   /** Slot for header right-side actions (notifications, settings buttons, etc.) */
@@ -122,6 +127,8 @@ export interface AdminShellProps {
    * navigation items from menuConfig. Use this for logout, create-X shortcuts, etc.
    */
   commandActions?: CommandPaletteItem[]
+  /** Search placeholder of the command palette. Default: localized "Type a command or search..." */
+  commandPlaceholder?: I18nText
 
   // ── Breadcrumb ──────────────────────────────────────────────────────────
   breadcrumbProps?: AdminShellBreadcrumbProps
@@ -239,6 +246,7 @@ export function AdminShell({
   systemName,
   logoUrl,
   compactLogoUrl,
+  logoClassName,
   logoHeight,
   logoMaxWidth,
   compactLogoHeight,
@@ -248,13 +256,14 @@ export function AdminShell({
   showImpersonationBanner = false,
   localeSwitcher = true,
   profileHref,
+  sidebarFooter,
   headerActions,
   themeToggle = false,
   commandActions,
+  commandPlaceholder,
   breadcrumbProps,
 }: AdminShellProps) {
   const router = useRouter()
-  const t = useTelamonjsT()
   const text = useText()
 
   // Own instance of the "back to original" state — the sidebar has its own
@@ -319,6 +328,7 @@ export function AdminShell({
         systemName={systemName}
         logoUrl={logoUrl}
         compactLogoUrl={compactLogoUrl}
+        logoClassName={logoClassName}
         logoHeight={logoHeight}
         logoMaxWidth={logoMaxWidth}
         compactLogoHeight={compactLogoHeight}
@@ -330,6 +340,7 @@ export function AdminShell({
         showUserRole
         localeSwitcher={localeSwitcher}
         profileHref={profileHref}
+        footerContent={sidebarFooter}
       />
 
       {/* Main Column */}
@@ -391,7 +402,7 @@ export function AdminShell({
         <Suspense fallback={null}>
           <CommandPalette
             items={allCommandItems}
-            placeholder={t('shell.searchPlaceholder')}
+            placeholder={commandPlaceholder}
             open={paletteOpen}
             onOpenChange={setPaletteOpen}
             enableShortcut={false}
