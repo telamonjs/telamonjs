@@ -16,7 +16,7 @@ import request from 'supertest'
 import {
   PrismaClientKnownRequestError,
   PrismaClientValidationError,
-} from '@prisma/client/runtime/library'
+} from '@prisma/client/runtime/client'
 import {
   PrismaExceptionFilter,
   isPrismaKnownRequestError,

@@ -166,6 +166,22 @@ describe('createApp — generated app structure', () => {
     expect(read('src/auth.ts')).toContain('loadAccess(prisma, user.id)')
     expect(read('src/auth.ts')).toContain('sessionState(token')
     expect(pkg.dependencies['@telamonjs/permissions']).toMatch(/^\^\d+\.\d+\.\d+/)
+
+    // Prisma 7: the URL leaves schema.prisma for prisma.config.ts (CLI) and a
+    // driver adapter (runtime); PostgreSQL apps connect through node-postgres
+    expect(schema).not.toMatch(/^\s*url\s*=/m)
+    expect(read('prisma.config.ts')).toContain("url: process.env.DATABASE_URL ?? ''")
+    expect(read('src/lib/prisma.ts')).toContain('adapter: prismaAdapter()')
+    expect(read('src/lib/prisma-adapter.ts')).toContain('new PrismaPg(')
+    expect(existsSync(join(projectPath, 'src/lib/prisma-adapter.mysql.ts'))).toBe(false)
+    expect(pkg.dependencies['@prisma/adapter-pg']).toBe(pkg.dependencies['@prisma/client'])
+    // the driver resolves from the app, so Next.js keeps it external
+    expect(pkg.dependencies.pg).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(pkg.devDependencies.prisma).toBe(pkg.dependencies['@prisma/client'])
+    // the seed reaches the database through that client, also in the image
+    expect(read('prisma/seed.ts')).toContain("import { prisma } from '../src/lib/prisma'")
+    expect(dockerfile).toContain('COPY package.json prisma.config.ts ./')
+    expect(dockerfile).toContain('COPY --from=builder /app/src/lib/prisma.ts /app/src/lib/prisma-adapter.ts ./src/lib/')
   })
 })
 
@@ -187,6 +203,14 @@ describe('createApp — MySQL on a custom port', () => {
       // `prisma migrate` refuses it on MySQL (P3019). db:migrate creates one.
       expect(existsSync(join(projectPath, 'prisma/migrations'))).toBe(false)
       expect(readFileSync(join(projectPath, 'prisma/schema.prisma'), 'utf-8')).toContain('provider = "mysql"')
+      // and connects through the MariaDB driver adapter
+      expect(readFileSync(join(projectPath, 'src/lib/prisma-adapter.ts'), 'utf-8')).toContain('new PrismaMariaDb(')
+      expect(existsSync(join(projectPath, 'src/lib/prisma-adapter.mysql.ts'))).toBe(false)
+      const pkg = JSON.parse(readFileSync(join(projectPath, 'package.json'), 'utf-8'))
+      expect(pkg.dependencies['@prisma/adapter-mariadb']).toBeDefined()
+      expect(pkg.dependencies['@prisma/adapter-pg']).toBeUndefined()
+      expect(pkg.dependencies.mariadb).toBeDefined()
+      expect(pkg.dependencies.pg).toBeUndefined()
       const prodCompose = readFileSync(join(projectPath, 'docker-compose.prod.yml'), 'utf-8')
       expect(prodCompose).toContain("- '3200:3001'")
       expect(prodCompose).toContain('NEXTAUTH_URL: http://localhost:3200')
@@ -273,8 +297,12 @@ describe('createApp --monorepo — generated tree', () => {
       'apps/web/src/app/api/usuarios',
       'apps/web/src/app/api/roles',
       'apps/web/src/lib/prisma.ts',
+      'apps/web/src/lib/prisma-adapter.ts',
+      'apps/web/src/lib/prisma-adapter.mysql.ts',
+      'apps/web/prisma.config.ts',
       'apps/web/src/rbac.ts',
       'apps/web/prisma',
+      'packages/shared/src/lib/prisma-adapter.mysql.ts',
       'apps/api/src/common/guards/admin.guard.ts',
     ]) {
       expect(existsSync(join(root, gone)), `should not exist: ${gone}`).toBe(false)
@@ -300,6 +328,14 @@ describe('createApp --monorepo — generated tree', () => {
     expect(webPkg.name).toBe('@teste-mono/web')
     expect(sharedPkg.name).toBe('@teste-mono/shared')
     expect(apiPkg.dependencies['@teste-mono/shared']).toBe('workspace:*')
+
+    // packages/shared owns the Prisma 7 setup: the single app's client and
+    // adapter, and its own prisma.config.ts reading the root .env
+    expect(readFileSync(join(root, 'packages/shared/src/lib/prisma-adapter.ts'), 'utf-8')).toContain('new PrismaPg(')
+    expect(readFileSync(join(root, 'packages/shared/prisma.config.ts'), 'utf-8')).toContain("config({ path: '../../.env' })")
+    expect(sharedPkg.prisma).toBeUndefined()
+    expect(sharedPkg.dependencies['@prisma/adapter-pg']).toBe(sharedPkg.dependencies['@prisma/client'])
+    expect(apiPkg.dependencies['@prisma/client']).toBe(sharedPkg.dependencies['@prisma/client'])
 
     // Ports: api = web + 1000.
     expect(webPkg.scripts.dev).toContain('-p 3001')

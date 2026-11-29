@@ -6,9 +6,9 @@ WORKDIR /app
 # Install pnpm
 RUN npm install -g pnpm
 
-# Copy package files, and the Prisma schema: the install runs the
-# `postinstall` script (`prisma generate`), which needs it
-COPY package.json ./
+# Copy package files, and the Prisma schema and config: the install runs the
+# `postinstall` script (`prisma generate`), which needs them
+COPY package.json prisma.config.ts ./
 COPY prisma ./prisma
 
 # Install dependencies
@@ -52,8 +52,11 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 # The seed (docker-entrypoint.sh) reads the permission catalog from src/rbac.ts
+# and connects through the app's client (src/lib/prisma*.ts)
 COPY --from=builder /app/src/rbac.ts ./src/rbac.ts
+COPY --from=builder /app/src/lib/prisma.ts /app/src/lib/prisma-adapter.ts ./src/lib/
 COPY --from=builder /app/package.json ./package.json
 
 # Copy entrypoint script

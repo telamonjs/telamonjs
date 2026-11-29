@@ -11,6 +11,9 @@ import {
   copyTemplate,
   detectPackageManager,
   setupAppTemplate,
+  applyDatabaseProvider,
+  prismaDriverData,
+  type DatabaseProvider,
   type TemplateData,
 } from '../utils/index.js'
 import { createMonorepoApp } from './create-monorepo.js'
@@ -201,6 +204,7 @@ export async function createApp(
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' '),
       databaseProvider: provider,
+      ...prismaDriverData(provider as DatabaseProvider),
       uiVersion: DEFAULT_UI_VERSION,
       cliVersion: `^${CLI_VERSION}`,
       appPort: appPort,
@@ -235,12 +239,7 @@ export async function createApp(
     // Copy template files
     const templatePath = path.join(__dirname, '../../templates/app')
     await copyTemplate(templatePath, projectPath, templateData)
-    // The shipped init migration is PostgreSQL SQL (migration_lock: postgresql),
-    // which `prisma migrate` refuses on MySQL (P3019): a MySQL app starts
-    // without migrations and its first `db:migrate` creates them.
-    if (!isPostgres) {
-      await fs.remove(path.join(projectPath, 'prisma/migrations'))
-    }
+    await applyDatabaseProvider(projectPath, provider as DatabaseProvider)
 
     if (isLocalDev) {
       logger.info(

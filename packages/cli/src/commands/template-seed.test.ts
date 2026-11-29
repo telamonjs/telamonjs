@@ -27,6 +27,9 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('bcryptjs', () => ({ default: { hash: async (plain: string) => `hash:${plain}` } }))
+// The seed connects through the app's client (src/lib/prisma.ts); its driver
+// adapter is not needed by the stand-in below
+vi.mock('../../templates/app/src/lib/prisma-adapter', () => ({ prismaAdapter: () => ({}) }))
 
 vi.mock('@prisma/client', () => {
   const id = () => `id${++state.nextId}`

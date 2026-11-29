@@ -238,7 +238,11 @@ The Prisma schema (`prisma/schema.prisma`) includes only the models required for
 pnpm prisma migrate dev --name add_seu_model
 ```
 
-3. The Prisma Client will be regenerated automatically
+3. Regenerate the client: `pnpm prisma generate` (Prisma 7's `migrate dev` no longer does it)
+
+The connection URL is `DATABASE_URL`, read by `prisma.config.ts` for the Prisma
+CLI and by `src/lib/prisma-adapter.ts`, the driver adapter the app connects
+through ({{databaseName}}).
 
 ## 🔐 Authentication
 

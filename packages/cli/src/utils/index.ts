@@ -8,3 +8,4 @@ export {
   type TemplateData,
 } from './copy.js'
 export { setupAppTemplate } from './setup.js'
+export { applyDatabaseProvider, prismaDriverData, type DatabaseProvider } from './database-provider.js'
