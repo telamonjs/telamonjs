@@ -3089,6 +3089,24 @@ columns: [
 ]
 ```
 
+### Export values and widths
+
+The export writes each column's raw value, never what `cell` renders. `meta.exportFormat`
+turns the raw value (and the row) into the cell written to the CSV, Excel and PDF files;
+`null`/`undefined` leave it empty. `meta.exportWidth` fixes the Excel column width, in
+characters (default: fitted to the content, 10–50); CSV and PDF ignore it.
+
+```tsx
+columns: [
+  {
+    accessorKey: 'odometer',
+    header: 'Odometer',
+    cell: ({ row }) => <Odometer meters={row.original.odometer} />,
+    meta: { exportFormat: meters => `${Number(meters) / 1000} km`, exportWidth: 14 },
+  },
+]
+```
+
 ---
 
 ## Lists Scoped to a Parent
@@ -7248,6 +7266,7 @@ interface AdminShellProps {
   systemName?: string
   logoUrl?: string
   compactLogoUrl?: string
+  logoClassName?: string
   logoHeight?: number | string
   logoMaxWidth?: number | string
   compactLogoHeight?: number | string
@@ -7257,9 +7276,11 @@ interface AdminShellProps {
   showImpersonationBanner?: boolean // default false
   localeSwitcher?: boolean // default true
   profileHref?: string
+  sidebarFooter?: React.ReactNode
   headerActions?: React.ReactNode
   themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
+  commandPlaceholder?: I18nText
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string
   contentClassName?: string
@@ -9990,6 +10011,10 @@ buttons. For fields, prefer `inputs` with `validate`: it receives the field valu
 value, and returns the message to show (text or `msg()`) or `undefined`. Messages appear from
 the first confirm attempt on and update as the user types.
 
+While the dialog closes, it keeps showing the texts it had open (`title`, `description` and the
+button labels), so clearing your state in `onOpenChange(false)` does not flash the default title
+during the exit animation.
+
 ```tsx
 <ConfirmActionDialog
   title='Write off invoice?'
@@ -10057,7 +10082,7 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `pendingText` | `I18nText` — confirm label while pending | `confirmText` |
 | `pending` | `boolean` — caller-controlled pending, no auto-close | dialog-owned |
 | `confirmDisabled` | `boolean` | `false` |
-| `variant` | `'default' \| 'destructive'` | `'default'` |
+| `variant` | `'default' \| 'destructive' \| 'success'` — red or green confirm button | `'default'` |
 | `inputs` | `ConfirmDialogInput[]` — see [Input options](#input-options) | — |
 | `disableUntilValid` | `boolean` — confirm off while an input fails, messages live | `false` |
 
@@ -15292,6 +15317,7 @@ export function AuditEntryChanges({ log }: { log: AuditLogRow }) {
   (`before={null}`) lists every field of `after`. When nothing differs, the viewer says so and the
   toggle still shows every field. Unchanged fields render muted.
 - `null` shows as `null` and a missing value as `—`, so "cleared" and "not recorded" stay distinct.
+- Booleans show as a localized "Yes" / "No".
 
 ## Field names
 
@@ -19485,8 +19511,14 @@ component renders nothing.
     header: { description: 'Column header text', type: 'string', required: true },
     accessorKey: { description: 'Field key on the row (mutually exclusive with accessorFn)', type: 'keyof T & string' },
     accessorFn: { description: 'Derived/formatted value for the cell', type: '(row: T) => string | number | null | undefined' },
+    format: { description: 'The cell as written to the file (CSV, Excel and PDF), from the raw value and the row; `null`/`undefined` leave it empty', type: '(value: unknown, row: T) => string | number | null | undefined' },
+    width: { description: 'Excel column width in characters (default: fitted to the content, 10–50); CSV and PDF ignore it', type: 'number' },
   }}
 />
+
+`ExportColumn` is also a valid column for the `exportTo*` utilities below, so handlers can
+pass `columns` straight through and keep `format` and `width`. A TanStack `ColumnDef` (a
+`ListPage` column) carries the same two settings as `meta.exportFormat` and `meta.exportWidth`.
 
 ### ExportPDFButton / ExportExcelButton
 
@@ -19603,7 +19635,7 @@ export function UsersExport({ users }: { users: User[] }) {
       data={users}
       columns={exportColumns}
       filename='users'
-      onExportCSV={async data => exportToCSV(data, columnDefs, 'users', { t, locale })}
+      onExportCSV={async (data, cols, filename) => exportToCSV(data, cols, filename, { t, locale })}
     />
   )
 }
@@ -19625,7 +19657,7 @@ export function UsersExport({ users }: { users: User[] }) {
 ## Best Practices
 
 1. **Limit data** - Don't export 100,000+ records client-side; generate large files on the server and download the URL
-2. **Format values** - Use `accessorFn` (ExportColumn) or cell accessors (ColumnDef) for dates and currency
+2. **Format values** - Use `format` (ExportColumn) or `meta.exportFormat` (ColumnDef) for units, dates and currency
 3. **Descriptive filenames** - The utilities append the date automatically
 4. **Error handling** - `ExportButtons` logs handler errors; surface feedback via `ExportMenu`'s `onExportError` or your own toasts
 5. **Permissions and audit** - Enforce who can export on the server, and log exports for compliance
@@ -21551,13 +21583,14 @@ model AuditLog {
 | `userId`, `impersonatedBy` | `request.user.id` and `request.user.originalUser.id`, the `@telamonjs/auth` user; without one, an API-key caller's `request.servicePrincipal` as `service:<id or name>` (`user` option to read another shape) |
 | `action` | `POST` → `CREATE`, `PUT`/`PATCH` → `UPDATE`, `DELETE` → `DELETE`; any other audited method as is |
 | `entityType`, `entityId` | The first static segment of the matched route that is not `api` or a version (`/v1/orders/:id` → `orders`, however the client spelled the URL), and the `:id` param as sent or the response body's `id`; a numeric pipe's `42` for `/v1/orders/042` is used only when the handler returns the record, so numeric-id mutations should return it (`resolveEntity` option to change both) |
-| `changes` | The request body through `redactPayload`; absent when the body is empty |
-| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy) and the `User-Agent` header |
+| `changes` | The request body through `redactPayload`; absent when the body is empty. With `diff`, the changed fields against `before` |
+| `before` | What the `before` option resolved, through `redactPayload`; absent without it |
+| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy; `ip` option to read another source) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
 
 Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
 nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
-`write` that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
+`write` (or `before`) that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
 request.
 
 ```ts
@@ -21591,6 +21624,35 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 (`resolveEntity` gets `undefined`), and `statusCode` is the error's: an `HttpException`'s
 `getStatus()`, anything else 500. The client still gets the error unchanged. It combines with
 `anonymous`: a failed anonymous attempt (a wrong reset token) is recorded without a `userId`.
+
+`before` runs ahead of the handler, on audited requests only, and resolves the record as it was
+(an `UPDATE`'s or `DELETE`'s old row). It gets the context and the `inject` tokens, like `write`;
+its result, redacted, is the entry's `before`. With `diff: true`, `changes` becomes
+`computeDiff(before, body)` instead of the body: only the fields that changed, as
+`{ field: { old, new } }` (the body stays when `before` resolved nothing or the body is empty, as
+on a `DELETE`). A `before` that throws or rejects never blocks the request: the error goes to
+`onError` with the entry, which is still written, without `before`.
+
+```ts
+createAuditInterceptor({
+  inject: [PrismaService],
+  before: (context, prisma: PrismaService) => {
+    const { params } = context.switchToHttp().getRequest()
+    return params.id ? prisma.order.findUnique({ where: { id: params.id } }) : null
+  },
+  diff: true,
+  // `before` is on the entry: drop it, or map it to a column, when the table has none
+  write: ({ before, ...entry }, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
+})
+```
+
+`ip: (request) => string | undefined` replaces `request.ip` as the source of `ipAddress`, e.g.
+`(req) => req.headers['cf-connecting-ip']` behind Cloudflare.
+
+An API-key caller is audited as `service:<id or name>`. When `userId` is a foreign key to your
+users table, that id does not fit it. Either read only the session user and set `anonymous: true`,
+so a key's entry has no `userId` (`user: (req) => ({ id: req.user?.id, impersonatedBy: req.user?.originalUser?.id })`),
+or keep the default and remap the entry in `write` (e.g. move a `service:` id to its own column).
 
 <Callout type='warn'>
   Interceptors run inside exception filters: the interceptor sees the error the handler threw,
@@ -22362,10 +22424,12 @@ The option lives on the session guard rather than in a second guard because a
 global guard is the one that has to let the key through: a second guard after
 it would never run for a request without a session.
 
-A service request has no `request.user`, so a `PermissionsGuard` after the
-session guard answers 401 on a route with `@Permissions`. When a route takes
-both, decide in your own guard what a service may do (e.g. skip the
-permission check when `request.servicePrincipal` is set).
+A service request has no `request.user`. The `PermissionsGuard` of
+[@telamonjs/permissions](/docs/packages/permissions#api-key-callers--allowservicetoken)
+reads `@AllowServiceToken()` too: on a marked route it checks a principal that
+carries a `permissions` array and lets one without it through; unmarked
+routes keep answering 401. Mark the routes of a `createApiKeyGuard` with
+`@AllowServiceToken()` as well when a `PermissionsGuard` runs on them.
 
 ### Keys stored in the database
 
@@ -22381,16 +22445,30 @@ await prisma.integration.create({
 // show `key` once; it cannot be recovered
 ```
 
+The guard class has no constructor of its own, so `verify` reaches Nest
+providers through `inject`: the tokens are resolved by DI and passed to
+`verify` after `request`, in order (as `createAuditInterceptor`'s `inject` in
+[@telamonjs/data](/docs/packages/data)):
+
 ```ts
+import { hashApiKey } from '@telamonjs/auth'
+import { createApiKeyGuard } from '@telamonjs/auth/nest'
+
 export const IntegrationKeyGuard = createApiKeyGuard({
-  verify: async key => {
+  inject: [PrismaService],
+  verify: async (key, _request, prisma: PrismaService) => {
     const row = await prisma.integration.findUnique({
       where: { keyHash: await hashApiKey(key) },
     })
-    return row?.active ? { clientId: row.clientId } : null
+    return row?.active ? { clientId: row.clientId, permissions: row.scopes } : null
   },
 })
 ```
+
+With `inject`, Nest builds the guard: list it in `@UseGuards` of a module that
+can see those providers, or register it as `APP_GUARD`. Without `inject`,
+`new IntegrationKeyGuard()` keeps working. The `permissions` array on the
+principal is optional; the permissions guard checks it when present.
 
 `hashApiKey` is the hex sha256 of the key, the same digest as
 `createHash('sha256').update(key).digest('hex')`, so hashes stored that way
@@ -22885,6 +22963,36 @@ me() {}
 
 It grants no permission: a `@Permissions` on the same route still applies.
 
+### API-key callers — `@AllowServiceToken()`
+
+The API-key guards of [@telamonjs/auth](/docs/packages/auth) (`createApiKeyGuard`,
+or `createJwtAuthGuard({ apiKey })`) put the caller on
+`request.servicePrincipal` and leave `request.user` unset. The permissions guard
+lets that caller through only on a route or controller marked
+`@AllowServiceToken()` — auth's decorator, read through the same metadata key
+(`'allowServiceToken'`), with no dependency between the packages — for
+`@Permissions` and `@Authenticated()` alike:
+
+- a principal with a `permissions` array (return it from `verify`) is checked
+  like a user, bypass roles included;
+- a principal without one (`staticApiKey`'s `{ name }`) passes on the marker
+  alone: the route already declared that it takes a key.
+
+Without the marker, the caller still gets the 401. When both a user and a
+principal are present, the user is checked. `onDenied` receives the principal as
+`user` when it was the one denied.
+
+```ts
+import { AllowServiceToken } from '@telamonjs/auth/nest'
+import { Permissions } from '@telamonjs/permissions/nest'
+
+@AllowServiceToken()
+@UseGuards(IntegrationKeyGuard, PermissionsGuard)
+@Permissions('orders.read')
+@Get('orders')
+list() {}
+```
+
 ### `onDenied` — observe denials
 
 `onDenied` is called right before every 403 with
@@ -22926,7 +23034,8 @@ user log out/in, or implement token refresh. Verify by logging
 ### Guard throws "User not authenticated" (401)
 
 `PermissionsGuard` ran without `JwtAuthGuard` before it — nothing attached
-`request.user`. Check guard order.
+`request.user`. Check guard order. For an API-key caller, the route needs
+`@AllowServiceToken()` (see above).
 
 ### Every check passes for some users
 
