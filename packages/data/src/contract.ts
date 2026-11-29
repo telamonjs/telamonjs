@@ -69,15 +69,21 @@ export function createPaginatedResponse<T>(
  * default page size instead of reaching the query as `NaN`.
  */
 export function sanitizePaginationParams(params: {
-  page?: number
-  pageSize?: number
+  /** A number, or the raw query-string value (`'3'`); `''`/`'0'`/`null` mean "not given". */
+  page?: number | string | null
+  pageSize?: number | string | null
   maxPageSize?: number
   defaultPageSize?: number
 }): { page: number; pageSize: number } {
   const fallbackPageSize = params.defaultPageSize || 10
-  const { page = 1, pageSize = fallbackPageSize, maxPageSize = 100 } = params
-  const finitePage = Math.floor(Number(page))
-  const finitePageSize = Math.floor(Number(pageSize))
+  const { maxPageSize = 100 } = params
+  // Nest @Query values arrive as strings: empty or zero counts as absent
+  const given = (value: number | string | null | undefined): number | undefined =>
+    value === undefined || value === null || value === '' || Number(value) === 0
+      ? undefined
+      : Number(value)
+  const finitePage = Math.floor(given(params.page) ?? 1)
+  const finitePageSize = Math.floor(given(params.pageSize) ?? fallbackPageSize)
 
   return {
     page: Number.isFinite(finitePage) ? Math.max(1, finitePage) : 1,

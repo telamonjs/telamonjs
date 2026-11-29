@@ -14,6 +14,14 @@ describe('createPaginatedResponse', () => {
 })
 
 describe('sanitizePaginationParams', () => {
+  // Nest @Query values arrive as strings; '' and '0' mean "not given"
+  it('accepts query-string values, treating empty and zero as absent', () => {
+    expect(sanitizePaginationParams({ page: '3', pageSize: '20' })).toEqual({ page: 3, pageSize: 20 })
+    expect(sanitizePaginationParams({ page: '', pageSize: '', defaultPageSize: 25 })).toEqual({ page: 1, pageSize: 25 })
+    expect(sanitizePaginationParams({ page: '0', pageSize: '0', defaultPageSize: 25 })).toEqual({ page: 1, pageSize: 25 })
+    expect(sanitizePaginationParams({ pageSize: null, defaultPageSize: 25 })).toEqual({ page: 1, pageSize: 25 })
+  })
+
   it('defaults to page 1 and the default page size', () => {
     expect(sanitizePaginationParams({ defaultPageSize: 25 })).toEqual({ page: 1, pageSize: 25 })
   })
