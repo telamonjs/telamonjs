@@ -38,6 +38,7 @@
     "queue",
     "---Reference---",
     "reference/exports",
+    "reference/deprecations",
     "reference/field-types",
     "reference",
     "troubleshooting",

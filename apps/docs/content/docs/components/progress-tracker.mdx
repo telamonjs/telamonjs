@@ -20,7 +20,7 @@ Visual progress tracking component for multi-step processes, workflows, and comp
 ## Basic Usage
 
 ```tsx
-import { ProgressTracker, type ProgressStep } from '@telamonjs/ui'
+import { ProgressTracker, type ProgressStep } from '@telamonjs/ui/charts'
 
 const steps: ProgressStep[] = [
   { label: 'Account Info', status: 'completed' },
@@ -140,7 +140,7 @@ Better for sidebars or narrow spaces.
 ```tsx title="components/onboarding-wizard.tsx"
 'use client'
 
-import { ProgressTracker, type ProgressStep } from '@telamonjs/ui'
+import { ProgressTracker, type ProgressStep } from '@telamonjs/ui/charts'
 import { useState } from 'react'
 
 const STEPS = [

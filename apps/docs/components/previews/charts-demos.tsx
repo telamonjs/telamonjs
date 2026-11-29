@@ -5,13 +5,8 @@
 // one async chunk instead of being hoisted into the shared route bundle.
 // Charts imported non-lazy on purpose — this whole module is already lazy.
 
-import {
-  LineChart,
-  BarChart,
-  PieChart,
-  AreaChart,
-  ChartWidget,
-} from '@telamonjs/ui'
+import { ChartWidget } from '@telamonjs/ui'
+import { LineChart, BarChart, PieChart, AreaChart } from '@telamonjs/ui/charts'
 import {
   Bar,
   CartesianGrid,

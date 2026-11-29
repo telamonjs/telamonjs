@@ -165,7 +165,8 @@ const columns: ColumnDef<User>[] = [
 ### In Card
 
 ```tsx
-import { DetailCard, StatusBadge } from '@telamonjs/ui'
+import { StatusBadge } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
 ;<DetailCard
   title='Order Details'
   headerBadge={<StatusBadge type='status' label={order.status} variant='success' />}

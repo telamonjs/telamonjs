@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Button } from '@telamonjs/ui'
+import { Button, LineChart, type DetailCardProps as CardProps } from '@telamonjs/ui'
 import { getIcon } from '@/lib/icons'
 
 const Icon = getIcon('Plus')

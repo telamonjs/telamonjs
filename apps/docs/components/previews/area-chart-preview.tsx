@@ -9,7 +9,7 @@ const AreaChartDemo = dynamic(
   { ssr: false, loading: ChartLoading }
 )
 
-const CODE = `import { AreaChart } from '@telamonjs/ui'
+const CODE = `import { AreaChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Mon', visits: 1200, signups: 240 },

@@ -1,10 +1,10 @@
 'use client'
 
 import { CheckCircle, Clock, XCircle } from 'lucide-react'
-import { DetailStatus, type StatusConfig } from '@telamonjs/ui'
+import { DetailStatus, type StatusConfig } from '@telamonjs/ui/detail'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { DetailStatus } from '@telamonjs/ui'
+const CODE = `import { DetailStatus } from '@telamonjs/ui/detail'
 import { CheckCircle, Clock, XCircle } from 'lucide-react'
 
 const statusConfig = {

@@ -22,7 +22,7 @@ optionally stacked to show how parts compose a total.
 ## Basic Usage
 
 ```tsx
-import { AreaChart } from '@telamonjs/ui'
+import { AreaChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Mon', visits: 1200 },
@@ -99,7 +99,7 @@ revenue streams); leave it off to compare independent trends.
 ```tsx
 'use client'
 
-import { AreaChart } from '@telamonjs/ui'
+import { AreaChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -120,7 +120,7 @@ export function TrafficBySource() {
 `AreaChartLazy` has the same props but code-splits the Recharts bundle:
 
 ```tsx
-import { AreaChartLazy } from '@telamonjs/ui'
+import { AreaChartLazy } from '@telamonjs/ui/charts'
 
 <AreaChartLazy data={data} dataKeys={['visits']} />
 ```

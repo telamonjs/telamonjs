@@ -56,7 +56,8 @@ and has no custom footer.
 ```tsx title="app/admin/orders/_components/OrderDetail.tsx"
 'use client'
 
-import { ContentTabs, DetailCard, DetailStatsGrid, DetailStatus, type TabItem } from '@telamonjs/ui'
+import { ContentTabs, type TabItem } from '@telamonjs/ui'
+import { DetailCard, DetailStatsGrid, DetailStatus } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { orderStatus } from '@/lib/order-status'
 import type { Order } from '@/lib/api/orders-client'
@@ -131,7 +132,7 @@ raw `Tabs`, each tab has a fixed height, and more than 5 tabs should become a
 Keep the `DetailStatus` map in a file next to the module and pass it in:
 
 ```tsx title="lib/order-status.ts"
-import type { StatusConfig } from '@telamonjs/ui'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 
 export const orderStatus: Record<string, StatusConfig> = {
@@ -157,7 +158,7 @@ module's API client and lays it out with `DetailLayout`:
 
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DetailActions, DetailCard, DetailLayout, DetailStatus } from '@telamonjs/ui'
+import { DetailActions, DetailCard, DetailLayout, DetailStatus } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { ordersApi } from '@/lib/api/orders-client'
 import { orderStatus } from '@/lib/order-status'

@@ -45,6 +45,22 @@ describe('telamonjs lint', () => {
     expect(lucide[0].severity).toBe('error')
   })
 
+  it('prefer-subpath-import warns per deprecated root name, naming its subpath (aliases and `type` too)', () => {
+    const report = lintProject(join(fixtures, 'bad', 'admin'))
+    const found = report.findings.filter((f) => f.rule === 'prefer-subpath-import')
+    expect(found.map((f) => [f.file.split('/').at(-1), f.line, f.severity])).toEqual([
+      ['Foo.tsx', 4, 'warning'],
+      ['Foo.tsx', 4, 'warning'],
+      // config.tsx too (SemanticCard, SemanticField): the rule runs on every file
+      ['config.tsx', 10, 'warning'],
+      ['config.tsx', 11, 'warning'],
+    ])
+    expect(found[0].message).toContain("`LineChart` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/charts'")
+    expect(found[1].message).toContain("`DetailCardProps` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/detail'")
+    // `Button` (same import) has no subpath: not reported
+    expect(found.some((f) => f.message.includes('`Button`'))).toBe(false)
+  })
+
   it('`// telamonjs-lint-disable-file <regra>` silencia só aquela regra naquele arquivo', () => {
     const report = lintProject(join(fixtures, 'bad', 'admin'))
     const crudPages = report.findings.filter((f) => f.rule === 'no-crud-pages').map((f) => f.file)

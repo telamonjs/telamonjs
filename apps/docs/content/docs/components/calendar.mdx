@@ -10,7 +10,7 @@ Two calendar components: `Calendar`, a date picker grid for selecting dates, and
 
 <Callout type='info' title='Which one?'>
   Use `Calendar` (from `@telamonjs/ui`) to pick a date, several dates or a range. Use
-  `CalendarWithEvents` (from `@telamonjs/ui` or `@telamonjs/ui/business`) for booking systems,
+  `CalendarWithEvents` (from `@telamonjs/ui/business`) for booking systems,
   event management and scheduling screens that show events per day.
 </Callout>
 
@@ -34,7 +34,7 @@ export default function DatePicker() {
 ```tsx
 'use client'
 
-import { CalendarWithEvents, type CalendarEvent } from '@telamonjs/ui'
+import { CalendarWithEvents, type CalendarEvent } from '@telamonjs/ui/business'
 
 export function TeamCalendar({ events }: { events: CalendarEvent[] }) {
   return (
@@ -183,7 +183,7 @@ Shows events on calendar dates.
 import { useState } from 'react'
 import { startOfMonth } from 'date-fns'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarWithEvents } from '@telamonjs/ui'
+import { CalendarWithEvents } from '@telamonjs/ui/business'
 
 export function AgendaCalendar() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))

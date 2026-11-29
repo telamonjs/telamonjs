@@ -64,7 +64,8 @@ ${cards.join('\n')}
   return `'use client'
 
 import { memo } from 'react'
-import { ContentTabs, SemanticCard, SemanticField, type TabItem } from '@telamonjs/ui'
+import { ContentTabs, type TabItem } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 ${i18n ? `import { msg } from '@telamonjs/ui/i18n'\n` : ''}${needsFormatDate ? `import { formatDate } from '@/lib/utils'\n` : ''}import type { ${Entity} } from '@/lib/api/${name}-client'
 

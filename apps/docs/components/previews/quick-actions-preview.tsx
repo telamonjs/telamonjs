@@ -1,11 +1,11 @@
 'use client'
 
 import { Plus, Upload, Download, Mail } from 'lucide-react'
-import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui'
+import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui/cards'
 import { Callout } from 'fumadocs-ui/components/callout'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui'
+const CODE = `import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui/cards'
 import { Plus, Upload, Download, Mail } from 'lucide-react'
 
 <QuickActionGrid columns={4}>

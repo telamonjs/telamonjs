@@ -20,7 +20,7 @@ Pie chart component built on Recharts for visualizing part-to-whole relationship
 ## Basic Usage
 
 ```tsx
-import { PieChart } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Desktop', value: 400 },
@@ -105,7 +105,7 @@ The ring thickness is `outerRadius - innerRadius`.
 <DonutChartPreview />
 
 ```tsx
-import { PieChart } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Completed', value: 620 },
@@ -161,7 +161,8 @@ balances legibility and weight.
 ```tsx title="components/traffic-sources.tsx"
 'use client'
 
-import { PieChart, BaseCard } from '@telamonjs/ui'
+import { BaseCard } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 interface TrafficSource {
   name: string

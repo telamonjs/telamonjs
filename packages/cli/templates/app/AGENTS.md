@@ -476,6 +476,7 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `button-icon-size` | warning | a capitalized JSX child of `<Button>` (not `asChild`) with a literal `className` lacking `h-4 w-4`/`size-4` — icons in Button use `mr-2 h-4 w-4` |
 | `i18n-literal-in-config` | error | in an app with `messages/`, a `title`/`label`/`header`/`placeholder`/`description` in `config.tsx` is a pt-BR string literal — use `msg('<key>')` |
 | `i18n-untranslated` | warning | a key in `messages/en.json` or `messages/es.json` has the same value as in `pt-BR.json` (a stub nobody translated) |
+| `prefer-subpath-import` | warning | a root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`); `telamonjs migrate` rewrites it |
 
 The linter only reports what it can prove in the AST (spreads, computed values and unresolvable components are skipped, never flagged). Per-file escape for a justified exception: `// telamonjs-lint-disable-file <rule>[, <rule>]` at the top of the *flagged* file (no rule = all rules) — always with a one-line reason next to it (e.g. a legitimate `[id]/page.tsx` for a long timeline).
 
@@ -557,6 +558,7 @@ pnpm lint:telamonjs     # telamonjs lint src/app/admin (conventions above)
 pnpm telamonjs generate crud <module> --model <Model>  # new module in this same pattern, from prisma/schema.prisma
 pnpm telamonjs add admin audit       # admin kit: audit log (also: parameters, invitations); then db:migrate + db:seed
 pnpm db:seed          # permission catalog + admin role (idempotent); on an empty database, admin@example.com / 12345
+pnpm telamonjs migrate --dry-run     # after upgrading @telamonjs/ui: deprecated root imports -> their subpath (drop --dry-run to write)
 pnpm telamonjs link   # @telamonjs/ui from a local checkout (../telamonjs); `pnpm telamonjs unlink` before committing
 docker compose up -d  # database only, for pnpm dev
 docker compose -f docker-compose.prod.yml up --build  # database + app (production build; needs NEXTAUTH_SECRET, DB_PASSWORD, and SEED_ADMIN_PASSWORD on an empty database)

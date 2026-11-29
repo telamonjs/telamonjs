@@ -22,7 +22,7 @@ with vertical (default) or horizontal bars.
 ## Basic Usage
 
 ```tsx
-import { BarChart } from '@telamonjs/ui'
+import { BarChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Electronics', sales: 4000 },
@@ -121,7 +121,7 @@ count); `categoryAxisWidth` widens the label column so long names are not clippe
 ```tsx
 'use client'
 
-import { BarChart } from '@telamonjs/ui'
+import { BarChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -142,7 +142,7 @@ export function SalesByCategory() {
 `BarChartLazy` has the same props but code-splits the Recharts bundle:
 
 ```tsx
-import { BarChartLazy } from '@telamonjs/ui'
+import { BarChartLazy } from '@telamonjs/ui/charts'
 
 <BarChartLazy data={data} dataKeys={['sales']} />
 ```

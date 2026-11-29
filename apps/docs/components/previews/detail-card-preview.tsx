@@ -1,10 +1,10 @@
 'use client'
 
 import { User } from 'lucide-react'
-import { DetailCard } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { DetailCard } from '@telamonjs/ui'
+const CODE = `import { DetailCard } from '@telamonjs/ui/detail'
 import { User } from 'lucide-react'
 
 <DetailCard

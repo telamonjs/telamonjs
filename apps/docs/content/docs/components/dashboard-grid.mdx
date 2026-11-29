@@ -12,7 +12,8 @@ persist the new layout through `onLayoutChange`.
 ```tsx
 'use client'
 
-import { DashboardGrid, StatCard, generateDefaultLayout } from '@telamonjs/ui'
+import { DashboardGrid, generateDefaultLayout } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { DollarSign, Users, ShoppingCart, TrendingUp } from 'lucide-react'
 
 const widgets = [
@@ -91,7 +92,8 @@ Persist the user's arrangement and restore it on the next visit:
 'use client'
 
 import { useState } from 'react'
-import { DashboardGrid, StatCard, ChartWidget } from '@telamonjs/ui'
+import { DashboardGrid, ChartWidget } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { Users } from 'lucide-react'
 
 const widgets = [

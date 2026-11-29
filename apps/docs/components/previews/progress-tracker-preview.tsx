@@ -1,9 +1,9 @@
 'use client'
 
-import { ProgressTracker } from '@telamonjs/ui'
+import { ProgressTracker } from '@telamonjs/ui/charts'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { ProgressTracker } from '@telamonjs/ui'
+const CODE = `import { ProgressTracker } from '@telamonjs/ui/charts'
 
 <ProgressTracker
   steps={[

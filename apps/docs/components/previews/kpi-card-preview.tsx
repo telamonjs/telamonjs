@@ -1,10 +1,10 @@
 'use client'
 
 import { DollarSign } from 'lucide-react'
-import { KPICard } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { KPICard } from '@telamonjs/ui'
+const CODE = `import { KPICard } from '@telamonjs/ui/charts'
 import { DollarSign } from 'lucide-react'
 
 <KPICard

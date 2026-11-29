@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import chalk from 'chalk'
 import { findCrudConfig, parse } from './ast.js'
-import { type Finding, configRules, pageRules } from './rules.js'
+import { type Finding, configRules, fileRules, pageRules } from './rules.js'
 import { findAncestorDir } from '../generate/messages-writer.js'
 
 export interface LintReport {
@@ -29,6 +29,7 @@ export function lintProject(dir: string): LintReport {
   const findings: Finding[] = []
   for (const file of files) {
     const parsed = parse(file)
+    for (const rule of Object.values(fileRules)) findings.push(...rule(parsed))
     if (file.endsWith(`${sep}config.tsx`)) {
       const config = findCrudConfig(parsed.sf)
       if (!config) continue

@@ -9,7 +9,7 @@ const PieChartDemo = dynamic(
   { ssr: false, loading: ChartLoading }
 )
 
-const CODE = `import { PieChart } from '@telamonjs/ui'
+const CODE = `import { PieChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Desktop', value: 4200 },

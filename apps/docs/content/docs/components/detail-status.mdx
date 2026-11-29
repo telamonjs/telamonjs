@@ -19,7 +19,7 @@ Status badge component that maps a raw status value (e.g. `'PENDING'`) to a labe
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailField, DetailStatus } from '@telamonjs/ui'
+import { DetailCard, DetailField, DetailStatus } from '@telamonjs/ui/detail'
 
 export default function OrderDetail({ order }) {
   return (
@@ -61,7 +61,7 @@ interface StatusConfig {
 }
 ```
 
-`DetailStatusProps` and `StatusConfig` are exported from `@telamonjs/ui` and `@telamonjs/ui/detail`. There is no `variant`, `icon` or `pulse` prop on `DetailStatus` itself: everything comes from the config entry.
+`DetailStatusProps` and `StatusConfig` are exported from `@telamonjs/ui/detail`. There is no `variant`, `icon` or `pulse` prop on `DetailStatus` itself: everything comes from the config entry.
 
 When `status` is not in `statusConfig` and no `fallback` is given, the raw status is shown as the label with the `outline` variant.
 
@@ -128,7 +128,7 @@ Use `className` for colors the four badge variants don't cover.
 ### Shared Config
 
 ```tsx title="lib/status-configs.ts"
-import type { StatusConfig } from '@telamonjs/ui'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 
 export const orderStatusConfig: Record<string, StatusConfig> = {
   DRAFT: { label: 'Draft', variant: 'outline' },
@@ -145,8 +145,8 @@ Centralized mapping ensures consistent status colors across the app.
 ## Complete Example
 
 ```tsx
-import { DetailCard, DetailStatus, DetailField } from '@telamonjs/ui'
-import type { StatusConfig } from '@telamonjs/ui'
+import { DetailCard, DetailStatus, DetailField } from '@telamonjs/ui/detail'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 import { CheckCircle, Clock, XCircle } from 'lucide-react'
 
 const orderStatusConfig: Record<string, StatusConfig> = {

@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import ts from 'typescript'
 import { findAncestorDir, hasI18n } from '../generate/messages-writer.js'
+import { DEPRECATED, UI } from '../migrate/transforms.js'
 import {
   type Parsed,
   type Resolved,
@@ -420,4 +421,33 @@ export const pageRules: Record<string, PageRule> = {
   'hub-tabs': hubTabs,
   'no-raw-link': noRawLink,
   'button-icon-size': buttonIconSize,
+}
+
+// ---------------------------------------------------------------------------
+// every file
+// ---------------------------------------------------------------------------
+
+/**
+ * `prefer-subpath-import` (warning): a root `@telamonjs/ui` import of a name whose home
+ * is a subpath (`LineChart` -> `@telamonjs/ui/charts`). The root still exports it;
+ * `telamonjs migrate` rewrites the import.
+ */
+const preferSubpathImport: PageRule = (ctx) => {
+  const out: Finding[] = []
+  for (const st of ctx.sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || st.moduleSpecifier.text !== UI) continue
+    const nb = st.importClause?.namedBindings
+    if (!nb || !ts.isNamedImports(nb)) continue
+    for (const el of nb.elements) {
+      const name = (el.propertyName ?? el.name).text
+      const home = DEPRECATED[name]
+      if (home) out.push(at(ctx, el, 'prefer-subpath-import', 'warning', `\`${name}\` from '${UI}' is deprecated — import it from '${home}' (\`telamonjs migrate\` rewrites it)`))
+    }
+  }
+  return out
+}
+
+/** Rules that run on every linted file, config.tsx included. */
+export const fileRules: Record<string, PageRule> = {
+  'prefer-subpath-import': preferSubpathImport,
 }

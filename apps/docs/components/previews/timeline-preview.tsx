@@ -1,9 +1,9 @@
 'use client'
 
-import { Timeline, type TimelineItem } from '@telamonjs/ui'
+import { Timeline, type TimelineItem } from '@telamonjs/ui/business'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { Timeline } from '@telamonjs/ui'
+const CODE = `import { Timeline } from '@telamonjs/ui/business'
 
 <Timeline
   items={[

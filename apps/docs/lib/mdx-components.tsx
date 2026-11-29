@@ -5,6 +5,7 @@ import { Accordion, Accordions } from 'fumadocs-ui/components/accordion'
 import { Step, Steps } from 'fumadocs-ui/components/steps'
 import { TypeTable } from 'fumadocs-ui/components/type-table'
 import { PeerDeps, PkgVersion, VersionMatrix } from './version-components'
+import { Deprecations } from './deprecations'
 import { ComponentPreview } from '@/components/component-preview'
 import * as previews from '@/components/previews'
 
@@ -31,6 +32,7 @@ export function useMDXComponents(
     PkgVersion,
     VersionMatrix,
     PeerDeps,
+    Deprecations,
     ComponentPreview,
     ...previews,
     ...components,

@@ -1,9 +1,9 @@
 'use client'
 
-import { ComparisonTable } from '@telamonjs/ui'
+import { ComparisonTable } from '@telamonjs/ui/charts'
 import { ComponentPreview } from '../component-preview'
 
-const CODE = `import { ComparisonTable } from '@telamonjs/ui'
+const CODE = `import { ComparisonTable } from '@telamonjs/ui/charts'
 
 <ComparisonTable
   columns={[

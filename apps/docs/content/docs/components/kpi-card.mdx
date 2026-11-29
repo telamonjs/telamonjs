@@ -20,7 +20,7 @@ Card component for displaying Key Performance Indicators (KPIs) with a trend bad
 ## Basic Usage
 
 ```tsx
-import { KPICard } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 import { DollarSign } from 'lucide-react'
 
 export default function Dashboard() {
@@ -120,7 +120,8 @@ There is no `subtitle` prop — use `description` (rendered below the value).
 ### With Footer
 
 ```tsx
-import { KPICard, Progress } from '@telamonjs/ui'
+import { Progress } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 
 <KPICard title='Premium Users' value='892' icon={<Star className='w-5 h-5' />} footer={<Progress value={62} />} />
 ```
@@ -145,7 +146,7 @@ interactive; wrap it in a `<Link>`/`<button>` if you need a clickable KPI.
 ```tsx title="components/revenue-kpis.tsx"
 'use client'
 
-import { KPICard } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 import { DollarSign, TrendingUp, ShoppingCart, Users } from 'lucide-react'
 import { use } from 'react'
 import { getKPIs } from './service'

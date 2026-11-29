@@ -9,7 +9,7 @@ const BarChartDemo = dynamic(
   { ssr: false, loading: ChartLoading }
 )
 
-const CODE = `import { BarChart } from '@telamonjs/ui'
+const CODE = `import { BarChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Electronics', sales: 4000, returns: 240 },

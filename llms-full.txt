@@ -802,7 +802,7 @@ to `src/app/admin` when it exists, otherwise the current directory. Generated ap
 have it as a script: `pnpm lint:telamonjs`.
 
 Rules on `CrudConfig` run on every `config.tsx`; page rules run on every other
-`.tsx`. A value the linter cannot resolve statically is never reported. The exit
+`.tsx`; `prefer-subpath-import` runs on both. A value the linter cannot resolve statically is never reported. The exit
 code is 1 when there is at least one error, 0 otherwise, and 2 when the directory
 does not exist. `--json` prints the report as JSON. Messages are printed in
 Portuguese.
@@ -827,6 +827,7 @@ Portuguese.
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
 | `i18n-untranslated` | warning | A key in `messages/en.json` or `es.json` whose value is identical to `pt-BR.json` |
+| `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
 
 To silence a deliberate exception, add a comment to the flagged file:
 
@@ -836,6 +837,33 @@ To silence a deliberate exception, add a comment to the flagged file:
 
 List several rules separated by commas, or name none to disable every rule in that
 file.
+
+---
+
+## migrate
+
+```bash
+telamonjs migrate [--dry-run] [--cwd <dir>] [--transform <name...>]
+```
+
+A codemod for an app's `@telamonjs/ui` imports. It reads every `.ts`/`.tsx`/`.js`/`.jsx`
+file under `--cwd` (default: the current directory) that imports `@telamonjs/ui`,
+skipping `node_modules`, `.next`, `dist` and other build folders, and rewrites only
+what it can prove:
+
+| Transform | Default | What it does |
+| --- | --- | --- |
+| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written |
+| `query-params` | on | Renames `PaginationParams` to `ListQueryParams` where it types the parameter of a `queryFn`, or of a function that forwards to `config.query.queryFn` (the `withExternalFilters` pattern), and only when every use in the file is such a parameter. Otherwise the file is listed for manual review |
+| `unwrap-asqueryfn` | off | `asQueryFn(fn)` → `fn`. `asQueryFn` is an unchecked cast, so run the type-check afterwards: a client that does not resolve `PaginatedResponse<T>` fails to compile without it |
+
+`--transform` picks the transforms to run instead of the defaults:
+`telamonjs migrate --transform unwrap-asqueryfn` runs only that one. `--dry-run`
+prints the same report and writes nothing. The report lists the changed files per
+transform and the files that need manual review. When the app uses Prettier (a config
+file or a `prettier` key in `package.json`), the touched files that were already
+formatted are formatted again; the others keep their formatting. A second run changes
+nothing. Run the app's type-check and tests after it.
 
 ---
 
@@ -3502,7 +3530,8 @@ switching tabs:
 ```tsx title="_components/CustomerDetail.tsx"
 'use client'
 
-import { ContentTabs, SemanticCard, SemanticField, getIcon, type TabItem } from '@telamonjs/ui'
+import { ContentTabs, getIcon, type TabItem } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 
 const UserIcon = getIcon('User')
 const PhoneIcon = getIcon('Phone')
@@ -4322,7 +4351,8 @@ and has no custom footer.
 ```tsx title="app/admin/orders/_components/OrderDetail.tsx"
 'use client'
 
-import { ContentTabs, DetailCard, DetailStatsGrid, DetailStatus, type TabItem } from '@telamonjs/ui'
+import { ContentTabs, type TabItem } from '@telamonjs/ui'
+import { DetailCard, DetailStatsGrid, DetailStatus } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { orderStatus } from '@/lib/order-status'
 import type { Order } from '@/lib/api/orders-client'
@@ -4397,7 +4427,7 @@ raw `Tabs`, each tab has a fixed height, and more than 5 tabs should become a
 Keep the `DetailStatus` map in a file next to the module and pass it in:
 
 ```tsx title="lib/order-status.ts"
-import type { StatusConfig } from '@telamonjs/ui'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 
 export const orderStatus: Record<string, StatusConfig> = {
@@ -4423,7 +4453,7 @@ module's API client and lays it out with `DetailLayout`:
 
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DetailActions, DetailCard, DetailLayout, DetailStatus } from '@telamonjs/ui'
+import { DetailActions, DetailCard, DetailLayout, DetailStatus } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { ordersApi } from '@/lib/api/orders-client'
 import { orderStatus } from '@/lib/order-status'
@@ -5996,7 +6026,8 @@ For multi-region scrolling (two independent columns), give each column `overflow
 'use client'
 
 import { useMemo } from 'react'
-import { DashboardShell, StatCard } from '@telamonjs/ui'
+import { DashboardShell } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { Truck, Activity, Navigation } from 'lucide-react'
 
 export default function AssetsPage() {
@@ -8098,11 +8129,10 @@ import {
   TabsTrigger,
   TabsContent,
   Badge,
-  DetailCard,
-  DetailField,
   DataTable,
-  Timeline,
 } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
+import { Timeline } from '@telamonjs/ui/business'
 import { User, ShoppingCart, Activity, Settings } from 'lucide-react'
 import { getUser, getUserOrders, getUserActivity } from './service'
 
@@ -12320,7 +12350,7 @@ Base layout component for detail/view pages with a title, alerts, header actions
 ## Basic Usage
 
 ```tsx
-import { DetailLayout, DetailCard, DetailField } from '@telamonjs/ui'
+import { DetailLayout, DetailCard, DetailField } from '@telamonjs/ui/detail'
 import { User } from 'lucide-react'
 
 export default function UserDetail({ user }) {
@@ -12513,7 +12543,7 @@ import {
   DetailStatsGrid,
   DetailActions,
   DetailAvatar,
-} from '@telamonjs/ui'
+} from '@telamonjs/ui/detail'
 import { User, Mail, Shield } from 'lucide-react'
 import { deleteUser, sendEmail } from '../service'
 import type { UserRecord, UserStats } from '../types'
@@ -12665,7 +12695,7 @@ Card component for grouping related information in detail/view pages with option
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailField } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
 import { User } from 'lucide-react'
 
 export default function UserDetail({ user }) {
@@ -13177,7 +13207,7 @@ Component for displaying label-value pairs in detail pages with optional icons, 
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailField } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -13320,7 +13350,8 @@ The `layout` prop picks the arrangement (same at every screen size):
 ## Complete Example
 
 ```tsx
-import { Badge, DetailCard, DetailField } from '@telamonjs/ui'
+import { Badge } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
 import { User, Mail, Phone, Calendar, DollarSign } from 'lucide-react'
 
 const currency = new Intl.NumberFormat('en-US', {
@@ -13425,7 +13456,7 @@ Grid component for displaying metrics, KPIs, and statistics in detail pages.
 ## Basic Usage
 
 ```tsx
-import { DetailStatsGrid } from '@telamonjs/ui'
+import { DetailStatsGrid } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ stats }) {
   return (
@@ -13460,7 +13491,7 @@ interface StatConfig {
 }
 ```
 
-`StatConfig` is exported from `@telamonjs/ui` and `@telamonjs/ui/detail`. There is no `trend`, `href` or `variant` prop.
+`StatConfig` is exported from `@telamonjs/ui/detail`. There is no `trend`, `href` or `variant` prop.
 
 ---
 
@@ -13572,7 +13603,7 @@ The grid uses `grid-cols-{columns}` at every screen size: it does not collapse o
 ## Complete Example
 
 ```tsx
-import { DetailStatsGrid } from '@telamonjs/ui'
+import { DetailStatsGrid } from '@telamonjs/ui/detail'
 import { DollarSign, Users, ShoppingCart, TrendingUp } from 'lucide-react'
 
 export default function DashboardStats({ stats }) {
@@ -13688,7 +13719,7 @@ Status badge component that maps a raw status value (e.g. `'PENDING'`) to a labe
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailField, DetailStatus } from '@telamonjs/ui'
+import { DetailCard, DetailField, DetailStatus } from '@telamonjs/ui/detail'
 
 export default function OrderDetail({ order }) {
   return (
@@ -13730,7 +13761,7 @@ interface StatusConfig {
 }
 ```
 
-`DetailStatusProps` and `StatusConfig` are exported from `@telamonjs/ui` and `@telamonjs/ui/detail`. There is no `variant`, `icon` or `pulse` prop on `DetailStatus` itself: everything comes from the config entry.
+`DetailStatusProps` and `StatusConfig` are exported from `@telamonjs/ui/detail`. There is no `variant`, `icon` or `pulse` prop on `DetailStatus` itself: everything comes from the config entry.
 
 When `status` is not in `statusConfig` and no `fallback` is given, the raw status is shown as the label with the `outline` variant.
 
@@ -13797,7 +13828,7 @@ Use `className` for colors the four badge variants don't cover.
 ### Shared Config
 
 ```tsx title="lib/status-configs.ts"
-import type { StatusConfig } from '@telamonjs/ui'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 
 export const orderStatusConfig: Record<string, StatusConfig> = {
   DRAFT: { label: 'Draft', variant: 'outline' },
@@ -13814,8 +13845,8 @@ Centralized mapping ensures consistent status colors across the app.
 ## Complete Example
 
 ```tsx
-import { DetailCard, DetailStatus, DetailField } from '@telamonjs/ui'
-import type { StatusConfig } from '@telamonjs/ui'
+import { DetailCard, DetailStatus, DetailField } from '@telamonjs/ui/detail'
+import type { StatusConfig } from '@telamonjs/ui/detail'
 import { CheckCircle, Clock, XCircle } from 'lucide-react'
 
 const orderStatusConfig: Record<string, StatusConfig> = {
@@ -13918,7 +13949,7 @@ Alert component for displaying contextual messages, warnings, and important info
 ## Basic Usage
 
 ```tsx
-import { DetailLayout, DetailAlert } from '@telamonjs/ui'
+import { DetailLayout, DetailAlert } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -14100,7 +14131,7 @@ DetailLayout renders alerts at the top of the page automatically.
 ```tsx
 'use client'
 
-import { DetailLayout, DetailAlert, DetailCard } from '@telamonjs/ui'
+import { DetailLayout, DetailAlert, DetailCard } from '@telamonjs/ui/detail'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 
@@ -14248,7 +14279,7 @@ Avatar component for displaying user profile pictures with automatic fallback to
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailAvatar } from '@telamonjs/ui'
+import { DetailCard, DetailAvatar } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -14373,7 +14404,7 @@ import {
   DetailAvatar,
   DetailField,
   DetailStatus,
-} from '@telamonjs/ui'
+} from '@telamonjs/ui/detail'
 import { User, Mail, Calendar } from 'lucide-react'
 
 export default function UserDetailPage({ user }) {
@@ -14520,7 +14551,7 @@ Card component for displaying action buttons in detail pages with consistent sty
 ## Basic Usage
 
 ```tsx
-import { DetailActions } from '@telamonjs/ui'
+import { DetailActions } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -14576,7 +14607,7 @@ type ButtonVariant =
   | 'link'
 ```
 
-`DetailActionsProps` and `ActionButton` are exported from `@telamonjs/ui` and `@telamonjs/ui/detail`.
+`DetailActionsProps` and `ActionButton` are exported from `@telamonjs/ui/detail`.
 
 ---
 
@@ -14736,7 +14767,7 @@ import {
   DetailActions,
   DetailCard,
   DetailField,
-} from '@telamonjs/ui'
+} from '@telamonjs/ui/detail'
 import { Edit, Trash2, Mail, Lock, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -15096,7 +15127,8 @@ persist the new layout through `onLayoutChange`.
 ```tsx
 'use client'
 
-import { DashboardGrid, StatCard, generateDefaultLayout } from '@telamonjs/ui'
+import { DashboardGrid, generateDefaultLayout } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { DollarSign, Users, ShoppingCart, TrendingUp } from 'lucide-react'
 
 const widgets = [
@@ -15175,7 +15207,8 @@ Persist the user's arrangement and restore it on the next visit:
 'use client'
 
 import { useState } from 'react'
-import { DashboardGrid, StatCard, ChartWidget } from '@telamonjs/ui'
+import { DashboardGrid, ChartWidget } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { Users } from 'lucide-react'
 
 const widgets = [
@@ -15549,7 +15582,7 @@ together with `StatsGrid` and `StatCardSkeleton`).
 ```tsx
 'use client'
 
-import { StatCard } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { DollarSign } from 'lucide-react'
 
 export function RevenueCard() {
@@ -15672,7 +15705,7 @@ import { StatCardSkeleton } from '@telamonjs/ui/cards'
 ```tsx title="components/dashboard-stats.tsx"
 'use client'
 
-import { StatCard } from '@telamonjs/ui'
+import { StatCard } from '@telamonjs/ui/cards'
 import { StatsGrid } from '@telamonjs/ui/cards'
 import { DollarSign, Users, ShoppingCart, TrendingUp } from 'lucide-react'
 
@@ -15766,7 +15799,7 @@ Card component for displaying Key Performance Indicators (KPIs) with a trend bad
 ## Basic Usage
 
 ```tsx
-import { KPICard } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 import { DollarSign } from 'lucide-react'
 
 export default function Dashboard() {
@@ -15866,7 +15899,8 @@ There is no `subtitle` prop — use `description` (rendered below the value).
 ### With Footer
 
 ```tsx
-import { KPICard, Progress } from '@telamonjs/ui'
+import { Progress } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 
 <KPICard title='Premium Users' value='892' icon={<Star className='w-5 h-5' />} footer={<Progress value={62} />} />
 ```
@@ -15891,7 +15925,7 @@ interactive; wrap it in a `<Link>`/`<button>` if you need a clickable KPI.
 ```tsx title="components/revenue-kpis.tsx"
 'use client'
 
-import { KPICard } from '@telamonjs/ui'
+import { KPICard } from '@telamonjs/ui/charts'
 import { DollarSign, TrendingUp, ShoppingCart, Users } from 'lucide-react'
 import { use } from 'react'
 import { getKPIs } from './service'
@@ -16069,7 +16103,7 @@ Line chart component built on Recharts for visualizing trends, time series data,
 ## Basic Usage
 
 ```tsx
-import { LineChart } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Jan', revenue: 4000 },
@@ -16169,7 +16203,7 @@ const data = [
 ```tsx
 'use client'
 
-import { LineChart } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -16191,7 +16225,7 @@ export function RevenueTrend() {
 loading it only when the chart mounts (a skeleton shows meanwhile):
 
 ```tsx
-import { LineChartLazy } from '@telamonjs/ui'
+import { LineChartLazy } from '@telamonjs/ui/charts'
 
 <LineChartLazy data={data} dataKeys={['revenue']} />
 ```
@@ -16243,7 +16277,7 @@ with vertical (default) or horizontal bars.
 ## Basic Usage
 
 ```tsx
-import { BarChart } from '@telamonjs/ui'
+import { BarChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Electronics', sales: 4000 },
@@ -16342,7 +16376,7 @@ count); `categoryAxisWidth` widens the label column so long names are not clippe
 ```tsx
 'use client'
 
-import { BarChart } from '@telamonjs/ui'
+import { BarChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -16363,7 +16397,7 @@ export function SalesByCategory() {
 `BarChartLazy` has the same props but code-splits the Recharts bundle:
 
 ```tsx
-import { BarChartLazy } from '@telamonjs/ui'
+import { BarChartLazy } from '@telamonjs/ui/charts'
 
 <BarChartLazy data={data} dataKeys={['sales']} />
 ```
@@ -16412,7 +16446,7 @@ optionally stacked to show how parts compose a total.
 ## Basic Usage
 
 ```tsx
-import { AreaChart } from '@telamonjs/ui'
+import { AreaChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Mon', visits: 1200 },
@@ -16489,7 +16523,7 @@ revenue streams); leave it off to compare independent trends.
 ```tsx
 'use client'
 
-import { AreaChart } from '@telamonjs/ui'
+import { AreaChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -16510,7 +16544,7 @@ export function TrafficBySource() {
 `AreaChartLazy` has the same props but code-splits the Recharts bundle:
 
 ```tsx
-import { AreaChartLazy } from '@telamonjs/ui'
+import { AreaChartLazy } from '@telamonjs/ui/charts'
 
 <AreaChartLazy data={data} dataKeys={['visits']} />
 ```
@@ -16557,7 +16591,7 @@ Pie chart component built on Recharts for visualizing part-to-whole relationship
 ## Basic Usage
 
 ```tsx
-import { PieChart } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Desktop', value: 400 },
@@ -16640,7 +16674,7 @@ A donut is `PieChart` with `innerRadius > 0`.
 The ring thickness is `outerRadius - innerRadius`.
 
 ```tsx
-import { PieChart } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Completed', value: 620 },
@@ -16696,7 +16730,8 @@ balances legibility and weight.
 ```tsx title="components/traffic-sources.tsx"
 'use client'
 
-import { PieChart, BaseCard } from '@telamonjs/ui'
+import { BaseCard } from '@telamonjs/ui'
+import { PieChart } from '@telamonjs/ui/charts'
 
 interface TrafficSource {
   name: string
@@ -16786,7 +16821,7 @@ Timeline component for displaying chronological events, activities, and status u
 ## Basic Usage
 
 ```tsx
-import { Timeline, type TimelineItem } from '@telamonjs/ui'
+import { Timeline, type TimelineItem } from '@telamonjs/ui/business'
 
 const events = [
   {
@@ -16980,7 +17015,7 @@ timestamps, use [ProgressTracker](/docs/components/progress-tracker).
 ```tsx title="components/order-tracking.tsx"
 'use client'
 
-import { Timeline, type TimelineItem } from '@telamonjs/ui'
+import { Timeline, type TimelineItem } from '@telamonjs/ui/business'
 import {
   Card,
   CardContent,
@@ -17142,7 +17177,7 @@ Kanban board component with drag-and-drop support for visual workflow management
 ```tsx
 'use client'
 
-import { KanbanBoard } from '@telamonjs/ui'
+import { KanbanBoard } from '@telamonjs/ui/business'
 
 const columns = [
   {
@@ -17320,7 +17355,7 @@ need a hard cap (skip the state update when the target column is full).
 'use client'
 
 import { useState } from 'react'
-import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui'
+import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 import { useMutation } from '@tanstack/react-query'
 import { tasksApi } from '@/lib/api/tasks-client'
 
@@ -17489,7 +17524,7 @@ Two calendar components: `Calendar`, a date picker grid for selecting dates, and
 
 <Callout type='info' title='Which one?'>
   Use `Calendar` (from `@telamonjs/ui`) to pick a date, several dates or a range. Use
-  `CalendarWithEvents` (from `@telamonjs/ui` or `@telamonjs/ui/business`) for booking systems,
+  `CalendarWithEvents` (from `@telamonjs/ui/business`) for booking systems,
   event management and scheduling screens that show events per day.
 </Callout>
 
@@ -17513,7 +17548,7 @@ export default function DatePicker() {
 ```tsx
 'use client'
 
-import { CalendarWithEvents, type CalendarEvent } from '@telamonjs/ui'
+import { CalendarWithEvents, type CalendarEvent } from '@telamonjs/ui/business'
 
 export function TeamCalendar({ events }: { events: CalendarEvent[] }) {
   return (
@@ -17662,7 +17697,7 @@ Shows events on calendar dates.
 import { useState } from 'react'
 import { startOfMonth } from 'date-fns'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarWithEvents } from '@telamonjs/ui'
+import { CalendarWithEvents } from '@telamonjs/ui/business'
 
 export function AgendaCalendar() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
@@ -17914,7 +17949,7 @@ one row per feature, optionally grouped by category.
 ## Basic Usage
 
 ```tsx
-import { ComparisonTable } from '@telamonjs/ui'
+import { ComparisonTable } from '@telamonjs/ui/charts'
 
 const columns = [
   { label: 'Basic', key: 'basic' },
@@ -18029,7 +18064,7 @@ import {
   ComparisonTable,
   type ComparisonColumn,
   type ComparisonRow,
-} from '@telamonjs/ui'
+} from '@telamonjs/ui/charts'
 import { use } from 'react'
 import { getPlans } from './service'
 
@@ -18126,7 +18161,7 @@ Visual progress tracking component for multi-step processes, workflows, and comp
 ## Basic Usage
 
 ```tsx
-import { ProgressTracker, type ProgressStep } from '@telamonjs/ui'
+import { ProgressTracker, type ProgressStep } from '@telamonjs/ui/charts'
 
 const steps: ProgressStep[] = [
   { label: 'Account Info', status: 'completed' },
@@ -18246,7 +18281,7 @@ Better for sidebars or narrow spaces.
 ```tsx title="components/onboarding-wizard.tsx"
 'use client'
 
-import { ProgressTracker, type ProgressStep } from '@telamonjs/ui'
+import { ProgressTracker, type ProgressStep } from '@telamonjs/ui/charts'
 import { useState } from 'react'
 
 const STEPS = [
@@ -18894,7 +18929,7 @@ Import them from `@telamonjs/ui` or `@telamonjs/ui/cards`.
 ## Basic Usage
 
 ```tsx
-import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui'
+import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui/cards'
 import { Plus, Upload, Download, Mail } from 'lucide-react'
 
 export default function Dashboard() {
@@ -18981,7 +19016,7 @@ smaller screens) regardless of the value passed.
 'use client'
 
 import { useState } from 'react'
-import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui'
+import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui/cards'
 import { Download } from 'lucide-react'
 
 export default function QuickActionsWithExport() {
@@ -19029,7 +19064,7 @@ registry (`setIconResolver`) — see
 ```tsx title="components/dashboard-quick-actions.tsx"
 'use client'
 
-import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui'
+import { QuickActionCard, QuickActionGrid } from '@telamonjs/ui/cards'
 import { Plus, Upload, Download, Mail, Users, FileText } from 'lucide-react'
 
 export default function DashboardQuickActions() {
@@ -19290,7 +19325,8 @@ Wiring them into `ExportButtons` handlers:
 'use client'
 
 import { useLocale } from 'next-intl'
-import { ExportButtons, exportToCSV, useTelamonjsT } from '@telamonjs/ui'
+import { ExportButtons, exportToCSV } from '@telamonjs/ui'
+import { useTelamonjsT } from '@telamonjs/ui/i18n'
 
 export function UsersExport({ users }: { users: User[] }) {
   const t = useTelamonjsT()
@@ -19839,7 +19875,8 @@ export default function UsersPage() {
 ```tsx
 'use client'
 
-import { LoadingSkeleton, DetailCard } from '@telamonjs/ui'
+import { LoadingSkeleton } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
 
 export default function UserCard({ userId }) {
   const { data: user, isLoading } = useUser(userId)
@@ -20145,7 +20182,8 @@ const columns: ColumnDef<User>[] = [
 ### In Card
 
 ```tsx
-import { DetailCard, StatusBadge } from '@telamonjs/ui'
+import { StatusBadge } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
 ;<DetailCard
   title='Order Details'
   headerBadge={<StatusBadge type='status' label={order.status} variant='success' />}
@@ -23148,6 +23186,82 @@ it('processes an enqueued job', async () => {
 
 ---
 
+# Deprecations & migrating
+
+> Root imports of @telamonjs/ui that have a subpath home, the lint rule that flags them and the codemod that rewrites them.
+
+Source: apps/docs/content/docs/reference/deprecations.mdx
+
+Some names are exported both by the root `@telamonjs/ui` and by a subpath
+(`@telamonjs/ui/charts`, `/detail`, `/business`, `/cards`, `/pickers`, `/filters`,
+`/i18n`, `/server`). The subpath is their home; the root re-export is deprecated.
+
+**Deprecated names stay exported. Nothing breaks**: every existing import keeps
+compiling and running. A deprecation only means your editor strikes the name through,
+`telamonjs lint` warns, and `telamonjs migrate` can rewrite the import for you.
+
+## Why
+
+- **Server helpers in a client barrel.** The root barrel starts with `'use client'`.
+  `buildPrismaOrderBy`, `buildPrismaOrderByMulti` and `createPaginatedResponse` belong
+  to server code, which imports them from `@telamonjs/ui/server` (or from
+  `@telamonjs/data` / `@telamonjs/data/prisma` in a backend without React).
+- **Charts.** `LineChart`, `BarChart`, `PieChart` and `AreaChart` pull recharts into
+  the module that imports them. Import them from `@telamonjs/ui/charts`, or use
+  `LineChartLazy` (and the other `*Lazy` variants) to load recharts only when the
+  chart mounts.
+- **One home per name.** A subpath import says where a component lives and keeps the
+  root barrel for the core: `ListPage`, forms, dialogs, the app shell, the primitives.
+
+## What moved where
+
+<Deprecations />
+
+Types are listed too: `import type { DetailCardProps } from '@telamonjs/ui/detail'`.
+The list-contract types (`PaginationParams`, `PaginatedResponse`, `SortField`,
+`ListQueryParams`) stay at the root. [docs/exports.md](https://github.com/telamonjs/telamonjs/blob/main/docs/exports.md)
+marks each deprecated root name with its subpath.
+
+## Migrate with the codemod
+
+```bash
+pnpm telamonjs migrate --dry-run   # report what would change
+pnpm telamonjs migrate             # write it
+pnpm type-check && pnpm test       # then check the app
+```
+
+{/* docs-check: allow — the "before" side of the rewrite */}
+```tsx
+// before
+import { ListPage, LineChart, type DetailCardProps as CardProps } from '@telamonjs/ui'
+
+// after
+import { ListPage } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
+import { type DetailCardProps as CardProps } from '@telamonjs/ui/detail'
+```
+
+The default transforms are `subpath-imports` (the rewrite above: aliases and `type`
+modifiers stay, names join an existing subpath import) and `query-params`
+(`PaginationParams` → `ListQueryParams` where it types a `queryFn` parameter, only when
+that is unambiguous). `--transform unwrap-asqueryfn` also replaces `asQueryFn(fn)` with
+`fn`; run the type-check right after it. Files the codemod cannot rewrite safely are
+listed for manual review, and a second run changes nothing. Every option is on the
+[CLI page](/docs/packages/cli#migrate).
+
+## The lint rule
+
+`telamonjs lint` reports each deprecated root import as a `prefer-subpath-import`
+warning that names the subpath. Warnings do not fail the run (the exit code stays 0
+without errors):
+
+```text
+src/app/admin/vendas/_components/VendaDetail.tsx
+     5  warning  `DetailCard` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/detail' (`telamonjs migrate` rewrites it)  prefer-subpath-import
+```
+
+---
+
 # Field Types
 
 > All 36 field types registered in the telamonjs-ui field system
@@ -24085,7 +24199,7 @@ Text values are `I18nText`: a literal, or `msg('key')` resolved in the active lo
 'use client'
 
 import { Mail, Wrench } from 'lucide-react'
-import { msg } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
 import { QueueTabbedDashboard } from '@telamonjs/ui/queue'
 
 const moduleLabels = {

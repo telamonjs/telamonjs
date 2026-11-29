@@ -17,7 +17,7 @@ Grid component for displaying metrics, KPIs, and statistics in detail pages.
 ## Basic Usage
 
 ```tsx
-import { DetailStatsGrid } from '@telamonjs/ui'
+import { DetailStatsGrid } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ stats }) {
   return (
@@ -52,7 +52,7 @@ interface StatConfig {
 }
 ```
 
-`StatConfig` is exported from `@telamonjs/ui` and `@telamonjs/ui/detail`. There is no `trend`, `href` or `variant` prop.
+`StatConfig` is exported from `@telamonjs/ui/detail`. There is no `trend`, `href` or `variant` prop.
 
 ---
 
@@ -164,7 +164,7 @@ The grid uses `grid-cols-{columns}` at every screen size: it does not collapse o
 ## Complete Example
 
 ```tsx
-import { DetailStatsGrid } from '@telamonjs/ui'
+import { DetailStatsGrid } from '@telamonjs/ui/detail'
 import { DollarSign, Users, ShoppingCart, TrendingUp } from 'lucide-react'
 
 export default function DashboardStats({ stats }) {

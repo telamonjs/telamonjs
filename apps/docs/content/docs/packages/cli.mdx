@@ -295,7 +295,7 @@ to `src/app/admin` when it exists, otherwise the current directory. Generated ap
 have it as a script: `pnpm lint:telamonjs`.
 
 Rules on `CrudConfig` run on every `config.tsx`; page rules run on every other
-`.tsx`. A value the linter cannot resolve statically is never reported. The exit
+`.tsx`; `prefer-subpath-import` runs on both. A value the linter cannot resolve statically is never reported. The exit
 code is 1 when there is at least one error, 0 otherwise, and 2 when the directory
 does not exist. `--json` prints the report as JSON. Messages are printed in
 Portuguese.
@@ -320,6 +320,7 @@ Portuguese.
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
 | `i18n-untranslated` | warning | A key in `messages/en.json` or `es.json` whose value is identical to `pt-BR.json` |
+| `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
 
 To silence a deliberate exception, add a comment to the flagged file:
 
@@ -329,6 +330,33 @@ To silence a deliberate exception, add a comment to the flagged file:
 
 List several rules separated by commas, or name none to disable every rule in that
 file.
+
+---
+
+## migrate
+
+```bash
+telamonjs migrate [--dry-run] [--cwd <dir>] [--transform <name...>]
+```
+
+A codemod for an app's `@telamonjs/ui` imports. It reads every `.ts`/`.tsx`/`.js`/`.jsx`
+file under `--cwd` (default: the current directory) that imports `@telamonjs/ui`,
+skipping `node_modules`, `.next`, `dist` and other build folders, and rewrites only
+what it can prove:
+
+| Transform | Default | What it does |
+| --- | --- | --- |
+| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written |
+| `query-params` | on | Renames `PaginationParams` to `ListQueryParams` where it types the parameter of a `queryFn`, or of a function that forwards to `config.query.queryFn` (the `withExternalFilters` pattern), and only when every use in the file is such a parameter. Otherwise the file is listed for manual review |
+| `unwrap-asqueryfn` | off | `asQueryFn(fn)` → `fn`. `asQueryFn` is an unchecked cast, so run the type-check afterwards: a client that does not resolve `PaginatedResponse<T>` fails to compile without it |
+
+`--transform` picks the transforms to run instead of the defaults:
+`telamonjs migrate --transform unwrap-asqueryfn` runs only that one. `--dry-run`
+prints the same report and writes nothing. The report lists the changed files per
+transform and the files that need manual review. When the app uses Prettier (a config
+file or a `prettier` key in `package.json`), the touched files that were already
+formatted are formatted again; the others keep their formatting. A second run changes
+nothing. Run the app's type-check and tests after it.
 
 ---
 

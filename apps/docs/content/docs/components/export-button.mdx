@@ -188,7 +188,8 @@ Wiring them into `ExportButtons` handlers:
 'use client'
 
 import { useLocale } from 'next-intl'
-import { ExportButtons, exportToCSV, useTelamonjsT } from '@telamonjs/ui'
+import { ExportButtons, exportToCSV } from '@telamonjs/ui'
+import { useTelamonjsT } from '@telamonjs/ui/i18n'
 
 export function UsersExport({ users }: { users: User[] }) {
   const t = useTelamonjsT()

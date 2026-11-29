@@ -9,7 +9,7 @@ const DonutChartDemo = dynamic(
   { ssr: false, loading: ChartLoading }
 )
 
-const CODE = `import { PieChart } from '@telamonjs/ui'
+const CODE = `import { PieChart } from '@telamonjs/ui/charts'
 
 // Donut = PieChart with innerRadius > 0 (there is no separate DonutChart export)
 <PieChart

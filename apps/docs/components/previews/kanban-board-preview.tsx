@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui'
+import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 import { ComponentPreview } from '../component-preview'
 
 const initialColumns: KanbanColumn[] = [
@@ -57,7 +57,7 @@ const initialColumns: KanbanColumn[] = [
   },
 ]
 
-const CODE = `import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui'
+const CODE = `import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 
 const [columns, setColumns] = useState<KanbanColumn[]>(initialColumns)
 

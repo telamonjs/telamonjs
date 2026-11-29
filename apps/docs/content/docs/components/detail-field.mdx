@@ -17,7 +17,7 @@ Component for displaying label-value pairs in detail pages with optional icons, 
 ## Basic Usage
 
 ```tsx
-import { DetailCard, DetailField } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -160,7 +160,8 @@ The `layout` prop picks the arrangement (same at every screen size):
 ## Complete Example
 
 ```tsx
-import { Badge, DetailCard, DetailField } from '@telamonjs/ui'
+import { Badge } from '@telamonjs/ui'
+import { DetailCard, DetailField } from '@telamonjs/ui/detail'
 import { User, Mail, Phone, Calendar, DollarSign } from 'lucide-react'
 
 const currency = new Intl.NumberFormat('en-US', {

@@ -309,12 +309,8 @@ export default function ProdutosPage() {
 'use client'
 
 import { memo } from 'react'
-import {
-  ContentTabs,
-  SemanticCard,
-  SemanticField,
-  type TabItem,
-} from '@telamonjs/ui'
+import { ContentTabs, type TabItem } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { formatDate } from '@/lib/utils'
 import type { Produto } from '@/lib/api/produtos-client'

@@ -17,7 +17,7 @@ Card component for displaying action buttons in detail pages with consistent sty
 ## Basic Usage
 
 ```tsx
-import { DetailActions } from '@telamonjs/ui'
+import { DetailActions } from '@telamonjs/ui/detail'
 
 export default function UserDetail({ user }) {
   return (
@@ -73,7 +73,7 @@ type ButtonVariant =
   | 'link'
 ```
 
-`DetailActionsProps` and `ActionButton` are exported from `@telamonjs/ui` and `@telamonjs/ui/detail`.
+`DetailActionsProps` and `ActionButton` are exported from `@telamonjs/ui/detail`.
 
 ---
 
@@ -233,7 +233,7 @@ import {
   DetailActions,
   DetailCard,
   DetailField,
-} from '@telamonjs/ui'
+} from '@telamonjs/ui/detail'
 import { Edit, Trash2, Mail, Lock, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'

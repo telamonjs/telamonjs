@@ -22,7 +22,7 @@ Kanban board component with drag-and-drop support for visual workflow management
 ```tsx
 'use client'
 
-import { KanbanBoard } from '@telamonjs/ui'
+import { KanbanBoard } from '@telamonjs/ui/business'
 
 const columns = [
   {
@@ -200,7 +200,7 @@ need a hard cap (skip the state update when the target column is full).
 'use client'
 
 import { useState } from 'react'
-import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui'
+import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 import { useMutation } from '@tanstack/react-query'
 import { tasksApi } from '@/lib/api/tasks-client'
 

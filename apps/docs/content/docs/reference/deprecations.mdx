@@ -1,0 +1,72 @@
+---
+title: Deprecations & migrating
+description: Root imports of @telamonjs/ui that have a subpath home, the lint rule that flags them and the codemod that rewrites them.
+---
+
+Some names are exported both by the root `@telamonjs/ui` and by a subpath
+(`@telamonjs/ui/charts`, `/detail`, `/business`, `/cards`, `/pickers`, `/filters`,
+`/i18n`, `/server`). The subpath is their home; the root re-export is deprecated.
+
+**Deprecated names stay exported. Nothing breaks**: every existing import keeps
+compiling and running. A deprecation only means your editor strikes the name through,
+`telamonjs lint` warns, and `telamonjs migrate` can rewrite the import for you.
+
+## Why
+
+- **Server helpers in a client barrel.** The root barrel starts with `'use client'`.
+  `buildPrismaOrderBy`, `buildPrismaOrderByMulti` and `createPaginatedResponse` belong
+  to server code, which imports them from `@telamonjs/ui/server` (or from
+  `@telamonjs/data` / `@telamonjs/data/prisma` in a backend without React).
+- **Charts.** `LineChart`, `BarChart`, `PieChart` and `AreaChart` pull recharts into
+  the module that imports them. Import them from `@telamonjs/ui/charts`, or use
+  `LineChartLazy` (and the other `*Lazy` variants) to load recharts only when the
+  chart mounts.
+- **One home per name.** A subpath import says where a component lives and keeps the
+  root barrel for the core: `ListPage`, forms, dialogs, the app shell, the primitives.
+
+## What moved where
+
+<Deprecations />
+
+Types are listed too: `import type { DetailCardProps } from '@telamonjs/ui/detail'`.
+The list-contract types (`PaginationParams`, `PaginatedResponse`, `SortField`,
+`ListQueryParams`) stay at the root. [docs/exports.md](https://github.com/telamonjs/telamonjs/blob/main/docs/exports.md)
+marks each deprecated root name with its subpath.
+
+## Migrate with the codemod
+
+```bash
+pnpm telamonjs migrate --dry-run   # report what would change
+pnpm telamonjs migrate             # write it
+pnpm type-check && pnpm test       # then check the app
+```
+
+{/* docs-check: allow — the "before" side of the rewrite */}
+```tsx
+// before
+import { ListPage, LineChart, type DetailCardProps as CardProps } from '@telamonjs/ui'
+
+// after
+import { ListPage } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
+import { type DetailCardProps as CardProps } from '@telamonjs/ui/detail'
+```
+
+The default transforms are `subpath-imports` (the rewrite above: aliases and `type`
+modifiers stay, names join an existing subpath import) and `query-params`
+(`PaginationParams` → `ListQueryParams` where it types a `queryFn` parameter, only when
+that is unambiguous). `--transform unwrap-asqueryfn` also replaces `asQueryFn(fn)` with
+`fn`; run the type-check right after it. Files the codemod cannot rewrite safely are
+listed for manual review, and a second run changes nothing. Every option is on the
+[CLI page](/docs/packages/cli#migrate).
+
+## The lint rule
+
+`telamonjs lint` reports each deprecated root import as a `prefer-subpath-import`
+warning that names the subpath. Warnings do not fail the run (the exit code stays 0
+without errors):
+
+```text
+src/app/admin/vendas/_components/VendaDetail.tsx
+     5  warning  `DetailCard` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/detail' (`telamonjs migrate` rewrites it)  prefer-subpath-import
+```

@@ -2,7 +2,8 @@
 
 import { memo } from 'react'
 import { useTranslations } from 'next-intl'
-import { AuditChangesViewer, SemanticCard, SemanticField } from '@telamonjs/ui'
+import { AuditChangesViewer } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import type { AuditLog } from '@/lib/api/audit-client'
 

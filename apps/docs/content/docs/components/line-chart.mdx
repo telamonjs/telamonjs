@@ -21,7 +21,7 @@ Line chart component built on Recharts for visualizing trends, time series data,
 ## Basic Usage
 
 ```tsx
-import { LineChart } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Jan', revenue: 4000 },
@@ -121,7 +121,7 @@ const data = [
 ```tsx
 'use client'
 
-import { LineChart } from '@telamonjs/ui'
+import { LineChart } from '@telamonjs/ui/charts'
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '@/lib/api/metrics-client'
 
@@ -143,7 +143,7 @@ export function RevenueTrend() {
 loading it only when the chart mounts (a skeleton shows meanwhile):
 
 ```tsx
-import { LineChartLazy } from '@telamonjs/ui'
+import { LineChartLazy } from '@telamonjs/ui/charts'
 
 <LineChartLazy data={data} dataKeys={['revenue']} />
 ```

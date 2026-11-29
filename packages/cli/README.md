@@ -121,6 +121,22 @@ Checks admin modules against the list/dialog/hub conventions. `--json` prints
 the report as JSON. Exits 1 on errors. The rules live in
 [`rules.ts`](https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/lint/rules.ts).
 
+## Migrate deprecated imports
+
+```bash
+telamonjs migrate --dry-run          # report only
+telamonjs migrate [--cwd <dir>]      # subpath-imports + query-params
+telamonjs migrate --transform unwrap-asqueryfn
+```
+
+Rewrites the app's `@telamonjs/ui` imports: deprecated root names move to their
+subpath (`LineChart` → `@telamonjs/ui/charts`), and `PaginationParams` typing a
+`queryFn` param becomes `ListQueryParams` when that is unambiguous. `unwrap-asqueryfn`
+(opt-in) replaces `asQueryFn(fn)` with `fn`. The report lists the changed files and the
+files that need a human; a second run changes nothing. Run the app's type-check
+afterwards. What is deprecated and why:
+[Deprecations](https://telamonjs.com/docs/reference/deprecations).
+
 ## Link a local TelamonJS checkout
 
 ```bash

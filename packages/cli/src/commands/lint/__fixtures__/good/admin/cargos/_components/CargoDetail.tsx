@@ -4,10 +4,9 @@ import { memo } from 'react'
 import {
   ContentTabs,
   type TabItem,
-  SemanticCard,
-  SemanticField,
   Badge
 } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { formatDate } from '@/lib/utils'
 import type { CargoRow } from '../config'

@@ -9,7 +9,7 @@ const LineChartDemo = dynamic(
   { ssr: false, loading: ChartLoading }
 )
 
-const CODE = `import { LineChart } from '@telamonjs/ui'
+const CODE = `import { LineChart } from '@telamonjs/ui/charts'
 
 const data = [
   { name: 'Jan', revenue: 4000, expenses: 2400 },

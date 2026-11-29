@@ -38,16 +38,16 @@ Runtime:
 - `AppProviders`
 - `AppShell`
 - `AppStoreProvider`
-- `AreaChart`
-- `AreaChartLazy`
+- `AreaChart` — deprecated here, import from `@telamonjs/ui/charts`
+- `AreaChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
 - `AspectRatio`
 - `AuditChangesViewer`
 - `Avatar`
 - `AvatarFallback`
 - `AvatarImage`
 - `Badge`
-- `BarChart`
-- `BarChartLazy`
+- `BarChart` — deprecated here, import from `@telamonjs/ui/charts`
+- `BarChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
 - `BaseCard`
 - `BaseForm`
 - `BaseFormPage`
@@ -60,7 +60,7 @@ Runtime:
 - `BreadcrumbSeparator`
 - `Button`
 - `Calendar`
-- `CalendarWithEvents`
+- `CalendarWithEvents` — deprecated here, import from `@telamonjs/ui/business`
 - `Card`
 - `CardContent`
 - `CardDescription`
@@ -92,16 +92,16 @@ Runtime:
 - `CommandItem`
 - `CommandList`
 - `CommandPalette`
-- `ComparisonTable`
+- `ComparisonTable` — deprecated here, import from `@telamonjs/ui/charts`
 - `ConfirmActionDialog`
 - `ContentTabs`
 - `CreateDialog`
 - `CreateForm`
 - `CreatePage`
 - `CrudViewDialog`
-- `DEFAULT_CURRENCY`
-- `DEFAULT_LOCALE`
-- `DEFAULT_TIME_ZONE`
+- `DEFAULT_CURRENCY` — deprecated here, import from `@telamonjs/ui/i18n`
+- `DEFAULT_LOCALE` — deprecated here, import from `@telamonjs/ui/i18n`
+- `DEFAULT_TIME_ZONE` — deprecated here, import from `@telamonjs/ui/i18n`
 - `DashboardFullscreen`
 - `DashboardGrid`
 - `DashboardHeader`
@@ -109,20 +109,20 @@ Runtime:
 - `DataBoundary`
 - `DataTable`
 - `DateRangePicker`
-- `DateRangePickerDialog`
+- `DateRangePickerDialog` — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateSegment`
-- `DateTimePickerDialog`
+- `DateTimePickerDialog` — deprecated here, import from `@telamonjs/ui/pickers`
 - `DefaultErrorFallback`
-- `DetailActions`
-- `DetailAlert`
-- `DetailAvatar`
-- `DetailCard`
+- `DetailActions` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailAlert` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailAvatar` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailCard` — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailCardHeader`
-- `DetailField`
-- `DetailLayout`
+- `DetailField` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailLayout` — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailPage`
-- `DetailStatsGrid`
-- `DetailStatus`
+- `DetailStatsGrid` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailStatus` — deprecated here, import from `@telamonjs/ui/detail`
 - `Dialog`
 - `DialogClose`
 - `DialogContent`
@@ -178,35 +178,35 @@ Runtime:
 - `InputOTPGroup`
 - `InputOTPSeparator`
 - `InputOTPSlot`
-- `KPICard`
-- `KanbanBoard`
+- `KPICard` — deprecated here, import from `@telamonjs/ui/charts`
+- `KanbanBoard` — deprecated here, import from `@telamonjs/ui/business`
 - `Label`
-- `LineChart`
-- `LineChartLazy`
+- `LineChart` — deprecated here, import from `@telamonjs/ui/charts`
+- `LineChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
 - `ListPage`
 - `LoadingSkeleton`
-- `LocaleSwitcher`
+- `LocaleSwitcher` — deprecated here, import from `@telamonjs/ui/i18n`
 - `MobileCard`
 - `ModernSidebar`
-- `Msg`
+- `Msg` — deprecated here, import from `@telamonjs/ui/i18n`
 - `MultiSelect`
 - `PageContent`
 - `PageSkeleton`
 - `PermissionMatrix`
 - `PermissionsProvider`
-- `PieChart`
-- `PieChartLazy`
+- `PieChart` — deprecated here, import from `@telamonjs/ui/charts`
+- `PieChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
 - `Popover`
 - `PopoverContent`
 - `PopoverSelector`
 - `PopoverTrigger`
 - `Progress`
-- `ProgressTracker`
+- `ProgressTracker` — deprecated here, import from `@telamonjs/ui/charts`
 - `QueryClientProvider`
 - `QueryErrorState`
 - `QueryProvider`
-- `QuickActionCard`
-- `QuickActionGrid`
+- `QuickActionCard` — deprecated here, import from `@telamonjs/ui/cards`
+- `QuickActionGrid` — deprecated here, import from `@telamonjs/ui/cards`
 - `RadioGroup`
 - `RadioGroupItem`
 - `ReportLayout`
@@ -224,8 +224,8 @@ Runtime:
 - `SelectItem`
 - `SelectTrigger`
 - `SelectValue`
-- `SemanticCard`
-- `SemanticField`
+- `SemanticCard` — deprecated here, import from `@telamonjs/ui/detail`
+- `SemanticField` — deprecated here, import from `@telamonjs/ui/detail`
 - `Separator`
 - `Sheet`
 - `SheetClose`
@@ -241,15 +241,15 @@ Runtime:
 - `Slider`
 - `Sonner`
 - `SplitDialogFrame`
-- `StatCard`
+- `StatCard` — deprecated here, import from `@telamonjs/ui/cards`
 - `StatsGrid`
 - `StatusBadge`
-- `StatusFilter`
+- `StatusFilter` — deprecated here, import from `@telamonjs/ui/filters`
 - `Stepper`
 - `SubList`
 - `Switch`
 - `SystemConfigProvider`
-- `TELAMONJS_LOCALES`
+- `TELAMONJS_LOCALES` — deprecated here, import from `@telamonjs/ui/i18n`
 - `TabToolbar`
 - `Table`
 - `TableBody`
@@ -261,12 +261,12 @@ Runtime:
 - `TabsContent`
 - `TabsList`
 - `TabsTrigger`
-- `TelamonjsI18nProvider`
+- `TelamonjsI18nProvider` — deprecated here, import from `@telamonjs/ui/i18n`
 - `Textarea`
 - `ThemeToggle`
 - `TimeField`
 - `TimePickerUI`
-- `Timeline`
+- `Timeline` — deprecated here, import from `@telamonjs/ui/business`
 - `Toast`
 - `ToastAction`
 - `ToastClose`
@@ -293,14 +293,14 @@ Runtime:
 - `activeFilter`
 - `arrayQueryFn`
 - `asQueryFn`
-- `buildPrismaOrderBy`
-- `buildPrismaOrderByMulti`
+- `buildPrismaOrderBy` — deprecated here, import from `@telamonjs/ui/server`
+- `buildPrismaOrderByMulti` — deprecated here, import from `@telamonjs/ui/server`
 - `buttonVariants`
 - `cep`
 - `cnpj`
-- `colorStyles`
+- `colorStyles` — deprecated here, import from `@telamonjs/ui/detail`
 - `cpf`
-- `createPaginatedResponse`
+- `createPaginatedResponse` — deprecated here, import from `@telamonjs/ui/server`
 - `exportTableData`
 - `exportToCSV`
 - `exportToExcel`
@@ -312,18 +312,18 @@ Runtime:
 - `getFieldRenderer`
 - `getIcon`
 - `getSession`
-- `isMessageRef`
-- `isTelamonjsLocale`
-- `msg`
+- `isMessageRef` — deprecated here, import from `@telamonjs/ui/i18n`
+- `isTelamonjsLocale` — deprecated here, import from `@telamonjs/ui/i18n`
+- `msg` — deprecated here, import from `@telamonjs/ui/i18n`
 - `placa`
 - `registerFieldRenderer`
 - `renavam`
 - `setIconResolver`
-- `setLocaleCookie`
-- `setupZodLocale`
+- `setLocaleCookie` — deprecated here, import from `@telamonjs/ui/i18n`
+- `setupZodLocale` — deprecated here, import from `@telamonjs/ui/i18n`
 - `signIn`
 - `signOut`
-- `telamonjsMessages`
+- `telamonjsMessages` — deprecated here, import from `@telamonjs/ui/i18n`
 - `telefone`
 - `toast`
 - `toggleVariants`
@@ -331,13 +331,13 @@ Runtime:
 - `uniqueCPF`
 - `useAnimatedCounter`
 - `useCrudMutations`
-- `useDateFnsLocale`
+- `useDateFnsLocale` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useDebounce`
 - `useForm`
 - `useFormContext`
 - `useFormDraft`
 - `useFormStore`
-- `useFormat`
+- `useFormat` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useForms`
 - `useHoverPopover`
 - `useInfiniteListQuery`
@@ -349,11 +349,11 @@ Runtime:
 - `useTabUrlSync`
 - `useTableSorting`
 - `useTableState`
-- `useTelamonjsI18n`
-- `useTelamonjsT`
-- `useText`
+- `useTelamonjsI18n` — deprecated here, import from `@telamonjs/ui/i18n`
+- `useTelamonjsT` — deprecated here, import from `@telamonjs/ui/i18n`
+- `useText` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useTheme`
-- `useTickingNow`
+- `useTickingNow` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useUnsavedChangesGuard`
 - `useUrlFilters`
 - `useUrlSync`
@@ -370,7 +370,7 @@ Runtime:
 
 Types:
 
-- `ActionButton` (type)
+- `ActionButton` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `ActionConfig` (type)
 - `ActionContext` (type)
 - `ActionsDisplayConfig` (type)
@@ -387,12 +387,12 @@ Types:
 - `AppConfig` (type)
 - `AppShellProps` (type)
 - `AppStoreProviderProps` (type)
-- `AreaChartProps` (type)
+- `AreaChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ArrayQueryFnOptions` (type)
 - `AsyncCheckFn` (type)
 - `AuditChangesViewerProps` (type)
 - `BadgeVariant` (type)
-- `BarChartProps` (type)
+- `BarChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `BaseCardProps` (type)
 - `BaseFormActionConfig` (type)
 - `BaseFormActionsConfig` (type)
@@ -404,10 +404,10 @@ Types:
 - `BulkAction` (type)
 - `ButtonProps` (type)
 - `ButtonVariant` (type)
-- `CalendarEvent` (type)
+- `CalendarEvent` (type) — deprecated here, import from `@telamonjs/ui/business`
 - `CalendarProps` (type)
-- `CalendarWithEventsProps` (type)
-- `CardColor` (type)
+- `CalendarWithEventsProps` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `CardColor` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `CardFieldLayout` (type)
 - `ChartDataPoint` (type)
 - `ChartType` (type)
@@ -417,9 +417,9 @@ Types:
 - `ComboboxOption` (type)
 - `CommandPaletteItem` (type)
 - `CommandPaletteProps` (type)
-- `ComparisonColumn` (type)
-- `ComparisonRow` (type)
-- `ComparisonTableProps` (type)
+- `ComparisonColumn` (type) — deprecated here, import from `@telamonjs/ui/charts`
+- `ComparisonRow` (type) — deprecated here, import from `@telamonjs/ui/charts`
+- `ComparisonTableProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ConfirmActionDialogProps` (type)
 - `ConfirmDialogConfig` (type)
 - `ConfirmDialogInput` (type)
@@ -451,23 +451,23 @@ Types:
 - `DataTableExportMenuProps` (type)
 - `DataTableProps` (type)
 - `DateRange` (type)
-- `DateRangeLabels` (type)
-- `DateRangePickerDialogProps` (type)
+- `DateRangeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
+- `DateRangePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateRangePickerProps` (type)
 - `DateRangePreset` (type)
-- `DateTimeLabels` (type)
-- `DateTimePickerDialogProps` (type)
+- `DateTimeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
+- `DateTimePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `Density` (type)
-- `DetailActionsProps` (type)
-- `DetailAlertProps` (type)
-- `DetailAvatarProps` (type)
+- `DetailActionsProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailAlertProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailAvatarProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailCardHeaderProps` (type)
-- `DetailCardProps` (type)
-- `DetailFieldProps` (type)
-- `DetailLayoutMode` (type)
-- `DetailLayoutProps` (type)
-- `DetailStatsGridProps` (type)
-- `DetailStatusProps` (type)
+- `DetailCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailFieldProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailLayoutMode` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailLayoutProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailStatsGridProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailStatusProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DialogConfig` (type)
 - `DialogFrameProps` (type)
 - `DialogHeaderConfig` (type)
@@ -504,7 +504,7 @@ Types:
 - `GroupMenuItem` (type)
 - `HeaderBadgeConfig` (type)
 - `HeaderStatsConfig` (type)
-- `I18nText` (type)
+- `I18nText` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `IOption` (type)
 - `IconComponent` (type)
 - `IconInput` (type)
@@ -516,20 +516,20 @@ Types:
 - `ImpersonationDialogProps` (type)
 - `ImpersonationUserOption` (type)
 - `InfiniteListProps` (type)
-- `KPICardProps` (type)
-- `KanbanBoardProps` (type)
-- `KanbanCard` (type)
-- `KanbanColumn` (type)
-- `LineChartProps` (type)
+- `KPICardProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
+- `KanbanBoardProps` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `KanbanCard` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `KanbanColumn` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `LineChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ListConfig` (type)
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
 - `LoadingSkeletonProps` (type)
-- `LocaleSwitcherProps` (type)
+- `LocaleSwitcherProps` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `MenuItem` (type)
 - `MenuItemType` (type)
 - `MenuVariant` (type)
-- `MessageRef` (type)
+- `MessageRef` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `ModernSidebarProps` (type)
 - `ModuleMetadata` (type)
 - `MutationConfig` (type)
@@ -543,22 +543,22 @@ Types:
 - `PermissionMatrixProps` (type)
 - `PermissionMatrixRole` (type)
 - `PermissionsProviderProps` (type)
-- `PieChartProps` (type)
+- `PieChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `PopoverSelectorLabels` (type)
 - `PopoverSelectorMultiProps` (type)
 - `PopoverSelectorProps` (type)
 - `PopoverSelectorSingleProps` (type)
 - `PortalItem` (type)
 - `PortalSectionEdit` (type)
-- `ProgressStep` (type)
-- `ProgressTrackerProps` (type)
+- `ProgressStep` (type) — deprecated here, import from `@telamonjs/ui/charts`
+- `ProgressTrackerProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ProvidersConfig` (type)
 - `QueryBuilderField` (type)
 - `QueryBuilderFieldType` (type)
 - `QueryConfig` (type)
 - `QueryErrorStateProps` (type)
-- `QuickActionCardProps` (type)
-- `QuickActionGridProps` (type)
+- `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `QuickActionGridProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
 - `ReportLayoutProps` (type)
 - `ReportTableColumn` (type)
 - `ReportTableLabels` (type)
@@ -578,8 +578,8 @@ Types:
 - `RichSelectorValue` (type)
 - `SelectorGroup` (type)
 - `SelectorItem` (type)
-- `SemanticCardProps` (type)
-- `SemanticFieldProps` (type)
+- `SemanticCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `SemanticFieldProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `SeparatorMenuItem` (type)
 - `Session` (type)
 - `ShellContentProps` (type)
@@ -592,14 +592,14 @@ Types:
 - `SortField` (type)
 - `SplitDialogFrameProps` (type)
 - `StandardActionsConfig` (type)
-- `StatCardProps` (type)
-- `StatConfig` (type)
+- `StatCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `StatConfig` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `StatItem` (type)
 - `StatsGridProps` (type)
 - `StatusBadgeProps` (type)
-- `StatusConfig` (type)
-- `StatusFilterProps` (type)
-- `StatusOption` (type)
+- `StatusConfig` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `StatusFilterProps` (type) — deprecated here, import from `@telamonjs/ui/filters`
+- `StatusOption` (type) — deprecated here, import from `@telamonjs/ui/filters`
 - `StepConfig` (type)
 - `StepperProps` (type)
 - `SubListField` (type)
@@ -610,12 +610,12 @@ Types:
 - `TabToolbarPeriodOption` (type)
 - `TabToolbarSelectOption` (type)
 - `TabToolbarStatPill` (type)
-- `TelamonjsI18nConfig` (type)
-- `TelamonjsLocale` (type)
-- `TelamonjsMessages` (type)
+- `TelamonjsI18nConfig` (type) — deprecated here, import from `@telamonjs/ui/i18n`
+- `TelamonjsLocale` (type) — deprecated here, import from `@telamonjs/ui/i18n`
+- `TelamonjsMessages` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `ThemeToggleProps` (type)
-- `TimelineItem` (type)
-- `TimelineProps` (type)
+- `TimelineItem` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `TimelineProps` (type) — deprecated here, import from `@telamonjs/ui/business`
 - `ToolbarConfig` (type)
 - `ToolbarFilterConfig` (type)
 - `ToolbarFilterOption` (type)

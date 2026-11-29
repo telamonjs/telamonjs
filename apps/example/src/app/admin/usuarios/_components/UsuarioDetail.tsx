@@ -2,13 +2,8 @@
 
 import { memo } from 'react'
 import { useTranslations } from 'next-intl'
-import {
-  Badge,
-  ContentTabs,
-  SemanticCard,
-  SemanticField,
-  type TabItem,
-} from '@telamonjs/ui'
+import { Badge, ContentTabs, type TabItem } from '@telamonjs/ui'
+import { SemanticCard, SemanticField } from '@telamonjs/ui/detail'
 import { getIcon } from '@/lib/icons'
 import { formatDate } from '@/lib/utils'
 import type { Usuario } from '@/lib/api/usuarios-client'

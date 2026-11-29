@@ -157,7 +157,8 @@ export default function UsersPage() {
 ```tsx
 'use client'
 
-import { LoadingSkeleton, DetailCard } from '@telamonjs/ui'
+import { LoadingSkeleton } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
 
 export default function UserCard({ userId }) {
   const { data: user, isLoading } = useUser(userId)
