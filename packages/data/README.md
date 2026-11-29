@@ -35,6 +35,23 @@ buildPrismaOrderBy('_count.items', 'desc')                // { items: { _count: 
 buildPrismaOrderBy('created_at', 'asc', ['created_at'])   // { created_at: 'asc' }
 ```
 
+A missing direction is `'desc'`. A missing or empty `sortBy` (an optional DTO field without a
+default) gives `undefined`, no ordering, which Prisma's `orderBy` accepts. The fourth argument
+changes both fallbacks:
+
+```ts
+buildPrismaOrderBy(undefined)                                    // undefined
+buildPrismaOrderBy('name')                                       // { name: 'desc' }
+buildPrismaOrderBy(query.sortBy, query.sortOrder, sortableFields, {
+  defaultSortBy: 'name', // when sortBy is missing or empty
+  defaultOrder: 'asc',   // when sortOrder is missing
+})
+```
+
+`buildPrismaOrderByMulti(sorting, sortableFields, defaults)` takes the same `defaults`: a missing
+list is `[]`, an empty one is `[defaultSortBy]` when given, an entry without `order` takes
+`defaultOrder`, and one without `field` is dropped.
+
 Pass the endpoint's `sortableFields`. A listed snake_case field (`created_at`) then stays a
 scalar, and anything not listed is rejected:
 

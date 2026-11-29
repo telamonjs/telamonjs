@@ -964,6 +964,7 @@ Types:
 - `PrismaClient` (type)
 - `PrismaIncludeClause` (type)
 - `PrismaOrderBy` (type)
+- `PrismaOrderByDefaults` (type)
 - `PrismaWhereClause` (type)
 - `SearchCondition` (type)
 

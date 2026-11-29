@@ -8,7 +8,7 @@
  */
 
 export { buildPrismaOrderBy, buildPrismaOrderByMulti } from './order-by.js'
-export type { PrismaOrderBy } from './order-by.js'
+export type { PrismaOrderBy, PrismaOrderByDefaults } from './order-by.js'
 export { buildSearchConditions, buildFilterConditions, buildWhereClause } from './where.js'
 export { createPaginationContext } from './pagination.js'
 export type {
