@@ -7663,6 +7663,9 @@ export const menuConfig: MenuItem[] = [
 // LayoutProviders.tsx, with @telamonjs/permissions
 <AdminShell menuConfig={menuConfig} can={perm => checker.can(session.user, perm)}>
 ```
+```tsx
+<AdminShell menuConfig={serverFilteredMenu} can={() => true}>
+```
 ```typescript
 interface AdminShellProps {
   children: React.ReactNode
@@ -7680,6 +7683,7 @@ interface AdminShellProps {
   onSignOut?: () => void
   onStopImpersonation?: () => Promise<void>
   showImpersonationBanner?: boolean // default false
+  impersonationBannerPlacement?: 'top' | 'content' // default 'content'
   localeSwitcher?: boolean // default true
   profileHref?: string
   sidebarFooter?: React.ReactNode
@@ -7690,6 +7694,8 @@ interface AdminShellProps {
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string
   contentClassName?: string
+  innerClassName?: string
+  afterContent?: React.ReactNode
 }
 ```
 ```tsx
@@ -8295,6 +8301,10 @@ adding extra matchable terms per item:
   // Also matches: "people", "accounts", "customers"
 }
 ```
+
+Inside [AdminShell](/docs/components/admin-shell) the navigation items come from `menuConfig`:
+each menu item, and each group with its own `href`, carries its `shortcut` (display text, shown
+as written) and is searchable by its title, `description` and id.
 
 ---
 
