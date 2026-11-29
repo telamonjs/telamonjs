@@ -39,6 +39,12 @@ export interface UseUrlFiltersOptions {
   omit?: readonly string[]
   /** Values the scope fixes, keyed by `param`: the parent of a dependent filter whose parent left the panel. */
   fixed?: Readonly<Record<string, unknown>>
+  /**
+   * Open the panel's selectors on hover instead of on click (default `false`: inside the
+   * Filters popover, hover-open pops selectors up as the cursor crosses them). A filter's own
+   * `openOnHover` wins.
+   */
+  openOnHover?: boolean
 }
 
 export interface UseUrlFiltersResult {
@@ -68,7 +74,7 @@ const isRemote = (a: ActiveUrlFilter): a is RemoteActive => a.def.kind === 'opti
  */
 export function useUrlFilters(
   all: readonly UrlFilterDef[],
-  { omit = [], fixed }: UseUrlFiltersOptions = {}
+  { omit = [], fixed, openOnHover = false }: UseUrlFiltersOptions = {}
 ): UseUrlFiltersResult {
   const { getParam, setParams } = useUrlSync()
   const t = useTelamonjsT()
@@ -176,6 +182,7 @@ export function useUrlFilters(
                 value={current?.value ?? null}
                 parent={parentOf(def)}
                 selectedItem={remoteItems.get(def.param) ?? undefined}
+                openOnHover={def.openOnHover ?? openOnHover}
                 onChange={v => change(def, v)}
               />
             ) : def.kind === 'dateRange' ? (

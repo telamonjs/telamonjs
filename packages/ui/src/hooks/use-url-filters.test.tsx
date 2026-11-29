@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
-import { useUrlFilters, type UrlFilterDef } from './use-url-filters'
+import { useUrlFilters, type UrlFilterDef, type UseUrlFiltersOptions } from './use-url-filters'
 
 expect.extend(axeMatchers)
 
@@ -211,10 +211,11 @@ describe('useUrlFilters (state)', () => {
   })
 })
 
-function Panel({ defs }: { defs: readonly UrlFilterDef[] }) {
-  return <>{useUrlFilters(defs).filtersPanel}</>
+function Panel({ defs, options }: { defs: readonly UrlFilterDef[]; options?: UseUrlFiltersOptions }) {
+  return <>{useUrlFilters(defs, options).filtersPanel}</>
 }
-const renderPanel = (defs: readonly UrlFilterDef[]) => render(<Panel defs={defs} />, { wrapper })
+const renderPanel = (defs: readonly UrlFilterDef[], options?: UseUrlFiltersOptions) =>
+  render(<Panel defs={defs} options={options} />, { wrapper })
 
 describe('useUrlFilters (panel)', () => {
   it('lays out a one-column grid that never grows past the popover', () => {
@@ -232,6 +233,13 @@ describe('useUrlFilters (panel)', () => {
     await act(() => new Promise(resolve => setTimeout(resolve, 300)))
     expect(screen.queryByRole('listbox')).toBeNull()
     await user.click(screen.getByRole('combobox', { name: 'Status' }))
+    expect(await screen.findByRole('listbox')).toBeInTheDocument()
+  })
+
+  it('openOnHover opts the panel selectors back into hover-open; a filter can override it', async () => {
+    const user = userEvent.setup()
+    renderPanel([STATUS, { ...QUOTA, openOnHover: false }], { openOnHover: true })
+    await user.hover(screen.getByRole('combobox', { name: 'Status' }))
     expect(await screen.findByRole('listbox')).toBeInTheDocument()
   })
 

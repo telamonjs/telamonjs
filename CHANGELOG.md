@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.20.0 (2026-11-29)
+
+- `useUrlFilters(defs, { openOnHover: true })` opens the Filters panel's selectors on hover instead of on
+  click (the default). An `'options'` filter's own `openOnHover` overrides the panel's choice.
+
 ## permissions 1.6.0, queue 1.9.0, cli 1.8.0 (2026-11-29)
 
 - `@telamonjs/permissions`:
