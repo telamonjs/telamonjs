@@ -320,7 +320,9 @@ export function AdminShell({
   )
 
   return (
-    <div className='flex h-screen overflow-hidden bg-background'>
+    // `relative`: absolutely positioned descendants (e.g. `sr-only` in tables)
+    // need a positioned ancestor, or they escape the overflow and scroll the page
+    <div className='relative flex h-screen overflow-hidden bg-background'>
       {/* Sidebar — manages mobile drawer and desktop compact/expanded state internally */}
       <ModernSidebar
         menuConfig={visibleMenu}

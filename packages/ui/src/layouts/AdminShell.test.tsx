@@ -214,6 +214,16 @@ describe('AdminShell', () => {
       expect(screen.getByTestId('menu-item-cadastro')).toBeInTheDocument()
     })
 
+    it('root is a positioned container, so absolute descendants (sr-only) stay inside its overflow', () => {
+      const { container } = render(React.createElement(AdminShell, defaultProps))
+      expect(container.firstElementChild).toHaveClass(
+        'relative',
+        'flex',
+        'h-screen',
+        'overflow-hidden'
+      )
+    })
+
     it('renders the ResponsiveBreadcrumb', () => {
       render(React.createElement(AdminShell, defaultProps))
       expect(screen.getByTestId('breadcrumb')).toBeInTheDocument()
