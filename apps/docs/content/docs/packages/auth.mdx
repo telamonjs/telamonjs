@@ -293,6 +293,27 @@ the package is linked and that copy is not the host's — see
 It has the same signature as the option of `createPermissionsGuard`, so one
 function serves both guards.
 
+### Translating the 401 messages (`messages`)
+
+The guard's 401 texts are English. `messages` replaces any of them; a key left
+out keeps its default, and `createException` receives the replaced text:
+
+| Key | Default | Thrown when |
+| --- | --- | --- |
+| `invalidToken` | 'Invalid or expired token' | no token was sent, or none decodes |
+| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null`, or `validateUser` rejected |
+| `impersonationInactive` | 'Impersonation session is no longer active' | `isImpersonationActive` returned `false` (or the token has no `impersonationLogId`) |
+
+```ts
+createJwtAuthGuard({
+  messages: {
+    invalidToken: 'Token inválido ou expirado',
+    sessionInvalid: 'Sessão não é mais válida',
+    impersonationInactive: 'Personificação encerrada',
+  },
+})
+```
+
 Downstream, pair it with the permissions guard from
 [@telamonjs/permissions](/docs/packages/permissions), which reads
 `request.user.permissions`.

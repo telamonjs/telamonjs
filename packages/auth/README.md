@@ -100,6 +100,19 @@ const createException = (status: 401 | 403, message: string) =>
 createJwtAuthGuard({ createException })
 ```
 
+The 401 texts are English. Replace any of them with `messages` (a key left out
+keeps its default; `createException` receives the replaced text):
+
+```ts
+createJwtAuthGuard({
+  messages: {
+    invalidToken: 'Token inválido ou expirado',         // 'Invalid or expired token'
+    sessionInvalid: 'Sessão não é mais válida',          // 'Session is no longer valid'
+    impersonationInactive: 'Personificação encerrada',   // 'Impersonation session is no longer active'
+  },
+})
+```
+
 ## Impersonation
 
 ```ts

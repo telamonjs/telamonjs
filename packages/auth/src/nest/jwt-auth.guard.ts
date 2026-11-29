@@ -30,6 +30,15 @@ export interface RequestLike {
   url?: string
 }
 
+/** The 401s `createJwtAuthGuard` emits; keys of its `messages` option. */
+export type JwtAuthGuardMessage = 'invalidToken' | 'sessionInvalid' | 'impersonationInactive'
+
+const DEFAULT_MESSAGES: Record<JwtAuthGuardMessage, string> = {
+  invalidToken: 'Invalid or expired token',
+  sessionInvalid: 'Session is no longer valid',
+  impersonationInactive: 'Impersonation session is no longer active',
+}
+
 export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
   /**
    * The JWE secret, or a function resolved on every request (sync or async).
@@ -63,6 +72,17 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * serves both guards (this guard only ever passes 401).
    */
   createException?: (status: 401 | 403, message: string) => Error
+  /**
+   * Replaces the English text of the guard's 401s (also what
+   * `createException` receives). A key left out keeps its default:
+   *
+   * - `invalidToken`: 'Invalid or expired token' (no token decodes)
+   * - `sessionInvalid`: 'Session is no longer valid' (`resolveUser` returned
+   *   `null`, or `validateUser` rejected)
+   * - `impersonationInactive`: 'Impersonation session is no longer active'
+   *   (`isImpersonationActive` said no)
+   */
+  messages?: Partial<Record<JwtAuthGuardMessage, string>>
   /**
    * Cookie names to look for the session token in, in priority order.
    * Default: [`__Secure-${salt}`, salt]. The `__Secure-` cookie, which only a
@@ -349,9 +369,13 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   const cookieNames = options?.cookieNames ?? [`__Secure-${salt}`, salt]
   // Bearer/query arrive without a cookie name — we try every possible salt
   const headerSalts = [...new Set([salt, ...cookieNames])]
-  const unauthorized = (message: string): Error =>
-    options?.createException?.(401, message) ??
-    new UnauthorizedException(message)
+  const unauthorized = (key: JwtAuthGuardMessage): Error => {
+    const message = options?.messages?.[key] ?? DEFAULT_MESSAGES[key]
+    return (
+      options?.createException?.(401, message) ??
+      new UnauthorizedException(message)
+    )
+  }
   // Once per guard class: a warning per request would flood the logs
   let warnedIrrevocable = false
   let warnedQueryToken = false
@@ -439,12 +463,12 @@ export function createJwtAuthGuard<TUser = AuthUser>(
                   context
                 ))
               if (!active) {
-                throw unauthorized('Impersonation session is no longer active')
+                throw unauthorized('impersonationInactive')
               }
             }
             const user = await this.resolveUser(payload, context)
             if (user == null) {
-              throw unauthorized('Session is no longer valid')
+              throw unauthorized('sessionInvalid')
             }
             // A thrown error propagates (5xx), like resolveUser's: an outage
             // must not look like an expired session and sign every user out
@@ -458,7 +482,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
               logger.warn(
                 `validateUser rejected user ${payload.id}: ${verdict || 'returned false'}`
               )
-              throw unauthorized('Session is no longer valid')
+              throw unauthorized('sessionInvalid')
             }
             if (
               payload.impersonatedUserId &&
@@ -492,7 +516,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
         }
       }
 
-      throw unauthorized('Invalid or expired token')
+      throw unauthorized('invalidToken')
     }
 
     protected override allowQueryToken(request: RequestLike): boolean {

@@ -3,6 +3,7 @@ export {
   JwtAuthGuardBase,
   sseOnlyQueryToken,
   type JwtAuthGuardClass,
+  type JwtAuthGuardMessage,
   type JwtAuthGuardOptions,
   type RequestLike,
   type ValidateUserCacheStore,

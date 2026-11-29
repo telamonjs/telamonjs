@@ -736,6 +736,65 @@ describe('createJwtAuthGuard — createException (linked package)', () => {
   })
 })
 
+describe('createJwtAuthGuard — messages', () => {
+  const reflector = { getAllAndOverride: () => false } as unknown as Reflector
+  const messages = {
+    invalidToken: 'Token inválido ou expirado',
+    sessionInvalid: 'Sessão não é mais válida',
+    impersonationInactive: 'Personificação encerrada',
+  }
+
+  it('replaces the text of every 401, also through createException', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    await expect(
+      guard({ secret: SECRET, messages }).canActivate(ctx({ headers: {} }))
+    ).rejects.toThrowError(new UnauthorizedException(messages.invalidToken))
+
+    class Rejecting extends createJwtAuthGuard({ secret: SECRET, messages }) {
+      protected override resolveUser(p: MfJwtPayload): AuthUser | null {
+        return p.id === 'gone' ? null : payloadToAuthUser(p)
+      }
+      protected override validateUser(): string {
+        return 'suspended'
+      }
+    }
+    for (const id of ['gone', 'u1']) {
+      const token = await encodeSessionToken({ ...payload, id }, { secret: SECRET })
+      await expect(
+        new Rejecting(reflector).canActivate(
+          ctx({ headers: { authorization: `Bearer ${token}` } })
+        )
+      ).rejects.toThrowError(new UnauthorizedException(messages.sessionInvalid))
+    }
+
+    const impersonation = await encodeSessionToken(
+      { ...payload, impersonatedUserId: 'u1', originalUserId: 'admin-1' },
+      { secret: SECRET }
+    )
+    const seen: string[] = []
+    await expect(
+      guard({
+        secret: SECRET,
+        messages,
+        isImpersonationActive: () => true,
+        createException: (_status, message) => {
+          seen.push(message)
+          return new Error(message)
+        },
+      }).canActivate(ctx({ headers: { authorization: `Bearer ${impersonation}` } }))
+    ).rejects.toThrow(messages.impersonationInactive)
+    expect(seen).toEqual([messages.impersonationInactive])
+  })
+
+  it('a key left out keeps the English default', async () => {
+    await expect(
+      guard({ secret: SECRET, messages: { sessionInvalid: 'x' } }).canActivate(
+        ctx({ headers: {} })
+      )
+    ).rejects.toThrowError(new UnauthorizedException('Invalid or expired token'))
+  })
+})
+
 describe('createJwtAuthGuard — validateUser', () => {
   const reflector = { getAllAndOverride: () => false } as unknown as Reflector
   type Verdict = boolean | string | Promise<boolean | string>
