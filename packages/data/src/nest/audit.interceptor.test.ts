@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { request as rawRequest } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import {
   BadRequestException,
   Body,
@@ -116,8 +116,8 @@ class FakeStoreModule {}
 
 let app: INestApplication | undefined
 
-async function boot(
-  options: AuditInterceptorOptions,
+async function boot<Anonymous extends boolean = false>(
+  options: AuditInterceptorOptions<Anonymous>,
   controllers: Type[] = [OrdersController, WebhooksController]
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -240,6 +240,28 @@ describe('createAuditInterceptor', () => {
       const res = await request((await boot(options)).getHttpServer()).post('/v1/orders').send({})
       expect(res.status).toBe(201)
       expect(entries).toEqual([])
+    })
+
+    it('anonymous: true records anonymous writes without a userId (@Public forgot-password)', async () => {
+      const entries: AuditEntry<true>[] = []
+      const server = (await boot({ await: true, anonymous: true, write: (entry) => void entries.push(entry) })).getHttpServer()
+      const res = await request(server).post('/v1/orders').send({ email: 'a@b.c' })
+      expect(res.status).toBe(201)
+      expect(entries).toEqual([
+        expect.objectContaining({ action: 'CREATE', entityType: 'orders', changes: { email: 'a@b.c' } }),
+      ])
+      expect(entries[0]).not.toHaveProperty('userId')
+      await request(server).post('/v1/orders').set('x-user', USER)
+      expect(entries[1]).toMatchObject({ userId: 'u-1' })
+    })
+
+    it('userId is optional only on AuditEntry<true>, so typed writes keep compiling', () => {
+      expectTypeOf<AuditEntry['userId']>().toEqualTypeOf<string>()
+      expectTypeOf<AuditEntry<true>['userId']>().toEqualTypeOf<string | undefined>()
+      const strict = (entry: AuditEntry): string => entry.userId
+      createAuditInterceptor({ write: strict })
+      // @ts-expect-error a write that needs a userId cannot take anonymous entries
+      createAuditInterceptor({ anonymous: true, write: strict })
     })
 
     it('writes nothing when the handler fails', async () => {

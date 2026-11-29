@@ -279,6 +279,19 @@ createAuditInterceptor({
 
 `@SkipAudit()` on a handler or a controller skips it, the same as `ignore`.
 
+`anonymous: true` audits requests nobody signed too (`@Public()` forgot-password, accepting an
+invite). Their entry has no `userId`, so the column must be nullable (`userId String?`), and
+`write` is typed with `AuditEntry<true>`, where `userId` is `string | undefined`. Plain
+`AuditEntry` keeps `userId: string`, so a `write` typed against it still compiles without the
+option and fails to compile with it:
+
+```ts
+createAuditInterceptor({
+  anonymous: true,
+  write: (entry) => prisma.auditLog.create({ data: entry }), // entry: AuditEntry<true>
+})
+```
+
 ### Audit helpers (`@telamonjs/data`)
 
 The root entry has the two pure helpers the interceptor and hand-written audit calls share.

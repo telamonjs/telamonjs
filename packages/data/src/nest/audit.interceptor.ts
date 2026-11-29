@@ -13,9 +13,14 @@ import {
 import { concatMap, tap, type Observable } from 'rxjs'
 import { DEFAULT_REDACT_KEYS, redactPayload } from '../audit.js'
 
-/** One audit row, ready for the app to persist. */
-export interface AuditEntry {
-  userId: string
+/**
+ * One audit row, ready for the app to persist. `AuditEntry<true>` is what an
+ * interceptor built with `anonymous: true` writes: `userId` may be missing
+ * there. Plain `AuditEntry` keeps it required.
+ */
+export interface AuditEntry<Anonymous extends boolean = false> {
+  /** Absent only with `anonymous: true`, on a request nobody signed. */
+  userId: Anonymous extends true ? string | undefined : string
   /** `request.user.originalUser.id` while impersonating. */
   impersonatedBy?: string
   /** `CREATE` (POST), `UPDATE` (PUT, PATCH), `DELETE`, or the HTTP method for anything else. */
@@ -33,7 +38,7 @@ export interface AuditEntry {
   statusCode: number
 }
 
-export interface AuditInterceptorOptions {
+export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
   /**
    * Persists one entry. The `inject` tokens follow `context`, in order:
    *
@@ -42,7 +47,7 @@ export interface AuditInterceptorOptions {
    * write: (entry, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
    * ```
    */
-  write: (entry: AuditEntry, context: ExecutionContext, ...deps: never[]) => unknown
+  write: (entry: AuditEntry<Anonymous>, context: ExecutionContext, ...deps: never[]) => unknown
   /** Tokens passed to `write`. */
   inject?: InjectionToken[]
   /** Audited HTTP methods. Default `['POST', 'PUT', 'PATCH', 'DELETE']`. */
@@ -60,7 +65,13 @@ export interface AuditInterceptorOptions {
   /** Key fragments masked in `changes`, on top of `DEFAULT_REDACT_KEYS`. */
   redact?: string[]
   /**
-   * Who acts; no `id` skips the request (anonymous writes are not audited).
+   * Also audit requests nobody signed (`@Public()` forgot-password, accept an
+   * invite): the entry has no `userId`, so `write` gets `AuditEntry<true>`.
+   * Default `false`: anonymous requests are skipped.
+   */
+  anonymous?: Anonymous
+  /**
+   * Who acts; no `id` skips the request, unless `anonymous` is set.
    * Default: `request.user.id` and `request.user.originalUser.id`, the
    * `@telamonjs/auth` user; without a user, an API-key caller's
    * `request.servicePrincipal` as `service:<id or name>` (`service:unknown`
@@ -70,7 +81,7 @@ export interface AuditInterceptorOptions {
   /** Wait for `write` before answering. Default `false`: the response never waits on the audit. */
   await?: boolean
   /** A `write` that throws or rejects. Default: logged with Nest's `Logger`. The request never fails. */
-  onError?: (error: unknown, entry: AuditEntry) => void
+  onError?: (error: unknown, entry: AuditEntry<Anonymous>) => void
 }
 
 interface RequestLike {
@@ -149,7 +160,9 @@ const isEmpty = (body: unknown): boolean =>
  *
  * Outside HTTP (RPC, WebSocket) requests pass through untouched.
  */
-export function createAuditInterceptor(options: AuditInterceptorOptions): Type<NestInterceptor> {
+export function createAuditInterceptor<Anonymous extends boolean = false>(
+  options: AuditInterceptorOptions<Anonymous>
+): Type<NestInterceptor> {
   const methods = options.methods ?? ['POST', 'PUT', 'PATCH', 'DELETE']
   const keys = [...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])]
   const resolveUser = options.user ?? defaultUser
@@ -176,16 +189,18 @@ export function createAuditInterceptor(options: AuditInterceptorOptions): Type<N
         return next.handle()
       }
       const user = resolveUser(req)
-      if (!user?.id) return next.handle()
-      const { id: userId, impersonatedBy } = user
+      if (!user?.id && !options.anonymous) return next.handle()
+      const userId = user?.id
+      const impersonatedBy = userId ? user?.impersonatedBy : undefined
 
       const record = async (body: unknown): Promise<void> => {
         const path = pathOf(String(req.originalUrl ?? req.url ?? ''))
         const entity = options.resolveEntity ? options.resolveEntity(context, body) : defaultEntity(req, path, body)
         if (!entity) return
         const userAgent = req.headers['user-agent']
-        const entry: AuditEntry = {
-          userId,
+        // userId is missing only when `anonymous` let the request through
+        const entry = {
+          ...(userId && { userId }),
           ...(impersonatedBy && { impersonatedBy }),
           action: ACTIONS[method] ?? method,
           entityType: entity.type,
@@ -196,7 +211,7 @@ export function createAuditInterceptor(options: AuditInterceptorOptions): Type<N
           method,
           path,
           statusCode: context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
-        }
+        } as AuditEntry<Anonymous>
         try {
           await options.write(entry, context, ...(this.deps as never[]))
         } catch (error) {
