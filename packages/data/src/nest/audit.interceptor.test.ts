@@ -566,3 +566,103 @@ describe('createAuditInterceptor', () => {
     })
   })
 })
+
+describe('createAuditInterceptor — before, diff and ip', () => {
+  const calls: string[] = []
+
+  @Controller('v1/items')
+  class ItemsController {
+    @Patch(':id')
+    update(@Param('id') id: string, @Body() body: Record<string, unknown>): Record<string, unknown> {
+      calls.push('handler')
+      return { id, ...body }
+    }
+
+    @Delete(':id')
+    remove(): void {
+      calls.push('handler')
+    }
+  }
+
+  const OLD = { id: 'i-1', name: 'Ann', status: 'OPEN', passwordHash: 'h' }
+
+  afterEach(() => {
+    calls.length = 0
+  })
+
+  it('runs before ahead of the handler with the context and the inject tokens; its result is entry.before, redacted', async () => {
+    const before = vi.fn((context: ExecutionContext, store: FakeStore) => {
+      calls.push('before')
+      expect(store).toBeInstanceOf(FakeStore)
+      expect(context.switchToHttp().getRequest<{ params: { id: string } }>().params.id).toBe('i-1')
+      return OLD
+    })
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, inject: [FakeStore], before }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(calls).toEqual(['before', 'handler'])
+    expect(entries[0]).toMatchObject({
+      before: { id: 'i-1', name: 'Ann', status: 'OPEN', passwordHash: '[REDACTED]' },
+      changes: { name: 'Bea' },
+    })
+  })
+
+  it('awaits an async before', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: async () => OLD }, [ItemsController])).getHttpServer())
+      .delete('/v1/items/i-1')
+      .set('x-user', USER)
+    expect(entries[0]).toMatchObject({ action: 'DELETE', before: expect.objectContaining({ name: 'Ann' }) })
+    expect(entries[0]).not.toHaveProperty('changes')
+  })
+
+  it('diff: true turns changes into { field: { old, new } } against before, redacted', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: () => OLD, diff: true }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea', status: 'OPEN', passwordHash: 'h2' })
+    expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: 'Bea' }, passwordHash: '[REDACTED]' })
+  })
+
+  it('diff: true keeps the plain body when before resolves nothing', async () => {
+    const { entries, options } = recorder()
+    await request((await boot({ ...options, before: () => null, diff: true }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(entries[0].changes).toEqual({ name: 'Bea' })
+    expect(entries[0]).not.toHaveProperty('before')
+  })
+
+  it('a before that throws does not block the request: onError gets it with the entry, which is still written', async () => {
+    const failure = new Error('db down')
+    const onError = vi.fn()
+    const { entries, options } = recorder()
+    const before = (): never => {
+      throw failure
+    }
+    const res = await request((await boot({ ...options, onError, before }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea' })
+    expect(res.status).toBe(200)
+    expect(calls).toEqual(['handler'])
+    expect(entries).toEqual([expect.objectContaining({ entityId: 'i-1', changes: { name: 'Bea' } })])
+    expect(entries[0]).not.toHaveProperty('before')
+    expect(onError).toHaveBeenCalledWith(failure, entries[0])
+  })
+
+  it('ip resolves ipAddress from the request; undefined leaves it out', async () => {
+    const { entries, options } = recorder()
+    const ip = (req: unknown): string | undefined =>
+      (req as { headers: Record<string, string | undefined> }).headers['cf-connecting-ip']
+    const server = (await boot({ ...options, ip }, [ItemsController])).getHttpServer()
+    await request(server).delete('/v1/items/i-1').set('x-user', USER).set('cf-connecting-ip', '203.0.113.7')
+    await request(server).delete('/v1/items/i-2').set('x-user', USER)
+    expect(entries[0].ipAddress).toBe('203.0.113.7')
+    expect(entries[1]).not.toHaveProperty('ipAddress')
+  })
+})

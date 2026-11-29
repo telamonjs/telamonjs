@@ -305,13 +305,14 @@ model AuditLog {
 | `userId`, `impersonatedBy` | `request.user.id` and `request.user.originalUser.id`, the `@telamonjs/auth` user; without one, an API-key caller's `request.servicePrincipal` as `service:<id or name>` (`user` option to read another shape) |
 | `action` | `POST` → `CREATE`, `PUT`/`PATCH` → `UPDATE`, `DELETE` → `DELETE`; any other audited method as is |
 | `entityType`, `entityId` | The first static segment of the matched route that is not `api` or a version (`/v1/orders/:id` → `orders`, however the client spelled the URL), and the `:id` param as sent or the response body's `id`; a numeric pipe's `42` for `/v1/orders/042` is used only when the handler returns the record, so numeric-id mutations should return it (`resolveEntity` option to change both) |
-| `changes` | The request body through `redactPayload`; absent when the body is empty |
-| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy) and the `User-Agent` header |
+| `changes` | The request body through `redactPayload`; absent when the body is empty. With `diff`, the changed fields against `before` |
+| `before` | What the `before` option resolved, through `redactPayload`; absent without it |
+| `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy; `ip` option to read another source) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
 
 Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
 nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
-`write` that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
+`write` (or `before`) that throws or rejects goes to `onError` (default: Nest's `Logger`) and never fails the
 request.
 
 ```ts
@@ -345,6 +346,35 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 (`resolveEntity` gets `undefined`), and `statusCode` is the error's: an `HttpException`'s
 `getStatus()`, anything else 500. The client still gets the error unchanged. It combines with
 `anonymous`: a failed anonymous attempt (a wrong reset token) is recorded without a `userId`.
+
+`before` runs ahead of the handler, on audited requests only, and resolves the record as it was
+(an `UPDATE`'s or `DELETE`'s old row). It gets the context and the `inject` tokens, like `write`;
+its result, redacted, is the entry's `before`. With `diff: true`, `changes` becomes
+`computeDiff(before, body)` instead of the body: only the fields that changed, as
+`{ field: { old, new } }` (the body stays when `before` resolved nothing or the body is empty, as
+on a `DELETE`). A `before` that throws or rejects never blocks the request: the error goes to
+`onError` with the entry, which is still written, without `before`.
+
+```ts
+createAuditInterceptor({
+  inject: [PrismaService],
+  before: (context, prisma: PrismaService) => {
+    const { params } = context.switchToHttp().getRequest()
+    return params.id ? prisma.order.findUnique({ where: { id: params.id } }) : null
+  },
+  diff: true,
+  // `before` is on the entry: drop it, or map it to a column, when the table has none
+  write: ({ before, ...entry }, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
+})
+```
+
+`ip: (request) => string | undefined` replaces `request.ip` as the source of `ipAddress`, e.g.
+`(req) => req.headers['cf-connecting-ip']` behind Cloudflare.
+
+An API-key caller is audited as `service:<id or name>`. When `userId` is a foreign key to your
+users table, that id does not fit it. Either read only the session user and set `anonymous: true`,
+so a key's entry has no `userId` (`user: (req) => ({ id: req.user?.id, impersonatedBy: req.user?.originalUser?.id })`),
+or keep the default and remap the entry in `write` (e.g. move a `service:` id to its own column).
 
 > Interceptors run inside exception filters: the interceptor sees the error the handler threw,
 > before any filter turns it into a response. An error a filter maps, such as a Prisma `P2025`
