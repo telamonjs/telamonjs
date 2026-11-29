@@ -519,7 +519,7 @@ Source: apps/docs/content/docs/packages/cli.mdx
 | `create-telamonjs-app` | `telamonjs create` with the same arguments; with no arguments, the wizard |
 | `telamonjs` | Every command on this page; with no arguments, the wizard |
 
-It requires Node 22 or later.
+It requires Node 22.12 or later.
 
 ---
 
