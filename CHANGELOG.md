@@ -1,5 +1,52 @@
 # Changelog
 
+## ui 1.17.0, data 1.5.0, auth 1.6.0, permissions 1.4.0, queue 1.6.0, cli 1.7.0 (2026-11-29)
+
+Gaps found by the apps that adopted the previous releases. No breaking changes, apart from one type: see
+`@telamonjs/ui`.
+
+`@telamonjs/ui`:
+- `activeFilter` takes `labels`, `allValue` and `options`.
+- `AuditChangesViewer` takes `fieldLabels`, and a per-entry `label`.
+- `ThemeToggle` has `mode: 'menu'` (Light / Dark / System).
+- The dialog header has an `actions` slot.
+- `ContentTabs`/`AdminTabs` expose `tab`/`tablist`/`tabpanel` roles and arrow-key navigation (a11y
+  fix).
+- The Filters panel's selectors no longer open on hover.
+- `CardLink` uses theme tokens and takes `description`.
+- `AvatarImage loading="lazy"` really loads lazily.
+- `SignInForm` takes `initialError`. `ForgotPasswordForm` takes `description` and `errorMessage`.
+- `PermissionMatrix` takes `onRoleChange(roleId, ids[])`, serialized per role with rollback.
+  `PermissionMatrixProps` became a type alias, so an `interface … extends PermissionMatrixProps` no
+  longer compiles.
+
+`@telamonjs/data`:
+- Real CommonJS output for every entry, so Jest with ts-jest loads it without transforms.
+- `paginationArgs` and `PaginationInput`. The paginated service no longer requires `page`/`pageSize`.
+- `resolveOrderBy(params, { sortableFields, defaultSortBy, defaultOrder })`.
+- `buildPrismaOrderBy` no longer throws on a missing `sortBy`, and takes defaults.
+- `PrismaExceptionFilter` maps P2023 to 400.
+- `createAuditInterceptor` takes `anonymous` and `auditErrors`.
+
+`@telamonjs/auth`:
+- The `validateUser` cache store is pluggable (Redis), and `invalidateUser(userId)` invalidates a user
+  across replicas.
+- `messages` on the JWT and API-key guards.
+
+`@telamonjs/permissions`:
+- Roles may be plain strings everywhere: checks, `bypassRoles`, `rolePermissions`.
+- `can` no longer requires `id`.
+- New `@Authenticated()` and `@RequireAllPermissions()`. The OR/AND semantics are documented.
+
+`@telamonjs/queue`:
+- `QueueHttpModule` takes `decorators` (controller/read/write) and an optional `jobConfigStore`, whose
+  config routes answer 501 without it. `redisMetrics` adds `GET /admin/metrics/redis`.
+- Fix: wrapped routes keep their names, so Swagger operationIds are unique again.
+
+`@telamonjs/cli`:
+- `telamonjs link`/`unlink` work across a workspace (pnpm, npm or yarn): every `@telamonjs/*` dependency
+  in every package is linked. `--package` narrows the scope.
+
 ## cli 1.6.0 (2026-11-29)
 
 - `@telamonjs/cli`: generated apps run on Prisma 7.10.1. The connection moves to `prisma.config.ts`, the
