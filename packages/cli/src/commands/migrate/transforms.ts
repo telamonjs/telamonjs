@@ -18,6 +18,28 @@ export const DEPRECATED: Readonly<Record<string, string>> = (
   JSON.parse(readFileSync(new URL('./deprecations.json', import.meta.url), 'utf-8')) as { names: Record<string, string> }
 ).names
 
+/**
+ * A `/server` name's home in a `'use client'` file: the server entry must not land in a
+ * client bundle, so the data-contract names the zero-dep `@telamonjs/data` root also
+ * exports (the same declaration, re-exported by `@telamonjs/ui/server`) go there.
+ * The other `/server` names (the Prisma helpers) have no client-safe home and keep theirs.
+ */
+export const CLIENT_HOME: Readonly<Record<string, string>> = { createPaginatedResponse: '@telamonjs/data' }
+
+/** True when the file opens with the `'use client'` directive. */
+export function isClientModule(sf: ts.SourceFile): boolean {
+  for (const st of sf.statements) {
+    if (!ts.isExpressionStatement(st) || !ts.isStringLiteral(st.expression)) return false
+    if (st.expression.text === 'use client') return true
+  }
+  return false
+}
+
+/** Where a deprecated root name should be imported from in this file (undefined = not deprecated). */
+export function subpathOf(name: string, sf: ts.SourceFile): string | undefined {
+  return (isClientModule(sf) && CLIENT_HOME[name]) || DEPRECATED[name]
+}
+
 export interface TransformResult {
   text: string
   /** Edits made (imports moved, params renamed, calls unwrapped). 0 = file unchanged. */
@@ -108,7 +130,8 @@ function statementRange(sf: ts.SourceFile, st: ts.Statement): { start: number; e
  * `import { ListPage } from '@telamonjs/ui'` + `import { LineChart } from '@telamonjs/ui/charts'`
  * + `import { type DetailCardProps as P } from '@telamonjs/ui/detail'`. Specifiers keep their
  * text (aliases, `type`); a declaration-level `import type` stays type-only; names join an
- * existing import from the subpath when there is one.
+ * existing import from the subpath when there is one. In a `'use client'` file a name of
+ * `CLIENT_HOME` goes to its client-safe home instead of `@telamonjs/ui/server`.
  */
 export const subpathImports: Transform = (text, fileName) => {
   const sf = parseSource(text, fileName)
@@ -119,18 +142,19 @@ export const subpathImports: Transform = (text, fileName) => {
   const existing = (spec: string, typeOnly: boolean) =>
     namedImports(sf, spec).find((d) => d.importClause.isTypeOnly === typeOnly)
 
+  const home = (el: ts.ImportSpecifier) => subpathOf(importedName(el), sf)
   for (const decl of namedImports(sf, UI)) {
     const elements = decl.importClause.namedBindings.elements
-    const moved = elements.filter((el) => DEPRECATED[importedName(el)])
+    const moved = elements.filter(home)
     if (!moved.length) continue
     changes += moved.length
     const typeOnly = decl.importClause.isTypeOnly
     const style = styleOf(sf, decl)
-    const kept = elements.filter((el) => !DEPRECATED[importedName(el)])
+    const kept = elements.filter((el) => !home(el))
 
     const bySpec = new Map<string, string[]>()
     for (const el of moved) {
-      const spec = DEPRECATED[importedName(el)]
+      const spec = home(el)!
       bySpec.set(spec, [...(bySpec.get(spec) ?? []), el.getText(sf)])
     }
     const added: string[] = []

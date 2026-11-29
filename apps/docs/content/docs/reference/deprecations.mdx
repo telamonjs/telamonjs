@@ -53,7 +53,8 @@ import { type DetailCardProps as CardProps } from '@telamonjs/ui/detail'
 ```
 
 The default transforms are `subpath-imports` (the rewrite above: aliases and `type`
-modifiers stay, names join an existing subpath import) and `query-params`
+modifiers stay, names join an existing subpath import; a `'use client'` file gets
+`createPaginatedResponse` from `@telamonjs/data`, not from the server entry) and `query-params`
 (`PaginationParams` → `ListQueryParams` where it types a `queryFn` parameter, only when
 that is unambiguous). `--transform unwrap-asqueryfn` also replaces `asQueryFn(fn)` with
 `fn`; run the type-check right after it. Files the codemod cannot rewrite safely are

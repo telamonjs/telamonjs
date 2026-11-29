@@ -130,7 +130,9 @@ telamonjs migrate --transform unwrap-asqueryfn
 ```
 
 Rewrites the app's `@telamonjs/ui` imports: deprecated root names move to their
-subpath (`LineChart` → `@telamonjs/ui/charts`), and `PaginationParams` typing a
+subpath (`LineChart` → `@telamonjs/ui/charts`; in a `'use client'` file
+`createPaginatedResponse` goes to `@telamonjs/data`, never to the server entry, with a
+note when the app does not depend on `@telamonjs/data` yet), and `PaginationParams` typing a
 `queryFn` param becomes `ListQueryParams` when that is unambiguous. `unwrap-asqueryfn`
 (opt-in) replaces `asQueryFn(fn)` with `fn`. The report lists the changed files and the
 files that need a human; a second run changes nothing. Run the app's type-check

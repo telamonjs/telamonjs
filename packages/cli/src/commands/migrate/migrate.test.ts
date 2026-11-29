@@ -1,10 +1,10 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { migrate } from './index.js'
-import { DEPRECATED, queryParams, subpathImports, unwrapAsQueryFn } from './transforms.js'
+import { CLIENT_HOME, DEPRECATED, queryParams, subpathImports, unwrapAsQueryFn } from './transforms.js'
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__')
 const tmps: string[] = []
@@ -40,8 +40,8 @@ describe('telamonjs migrate', () => {
       }
       expect(report.changed).toEqual({
         'subpath-imports': {
-          files: ['src/admin/i18n-only.tsx', 'src/admin/usuarios/config.tsx', 'src/lib/users-service.ts', 'src/lib/with-external-filters.ts'],
-          changes: 2 + 4 + 2 + 1,
+          files: ['src/admin/i18n-only.tsx', 'src/admin/paged-client.tsx', 'src/admin/usuarios/config.tsx', 'src/lib/users-service.ts', 'src/lib/with-external-filters.ts'],
+          changes: 2 + 1 + 4 + 2 + 1,
         },
         'query-params': { files: ['src/admin/usuarios/config.tsx', 'src/lib/with-external-filters.ts'], changes: 2 },
         'unwrap-asqueryfn': { files: ['src/admin/usuarios/config.tsx'], changes: 1 },
@@ -69,7 +69,7 @@ describe('telamonjs migrate', () => {
       const dry = migrate({ cwd: dir, dryRun: true })
       expect(files(dir)).toEqual(before)
       expect(dry.dryRun).toBe(true)
-      expect(dry.changed['subpath-imports'].files).toHaveLength(4)
+      expect(dry.changed['subpath-imports'].files).toHaveLength(5)
       expect(migrate({ cwd: copyApp() }).changed).toEqual(dry.changed)
     })
 
@@ -80,8 +80,19 @@ describe('telamonjs migrate', () => {
       expect(readFileSync(join(dir, 'src/admin/usuarios/config.tsx'), 'utf-8')).toContain('asQueryFn<User>(legacyApi.list)')
     })
 
+    it('notes a missing @telamonjs/data dependency when a client file was pointed at it', () => {
+      const dir = copyApp()
+      expect(migrate({ cwd: dir }).notes).toEqual([expect.stringContaining('add @telamonjs/data')])
+      const app = copyApp()
+      writeFileSync(join(app, 'package.json'), JSON.stringify({ dependencies: { '@telamonjs/ui': '^1.0.0', '@telamonjs/data': '^1.0.0' } }))
+      expect(migrate({ cwd: app }).notes).toEqual([])
+      const noClient = copyApp()
+      rmSync(join(noClient, 'src/admin/paged-client.tsx'))
+      expect(migrate({ cwd: noClient }).notes).toEqual([])
+    })
+
     it('scans only files that import @telamonjs/ui', () => {
-      expect(migrate({ cwd: copyApp(), dryRun: true }).files).toBe(6)
+      expect(migrate({ cwd: copyApp(), dryRun: true }).files).toBe(7)
     })
   })
 
@@ -115,6 +126,22 @@ describe('telamonjs migrate', () => {
       expect(run(text).text).toBe(
         `import { ListPage } from "@telamonjs/ui";\nimport {\n    DetailLayout,\n    DetailCard,\n    DetailField,\n    DetailActions,\n    DetailStatsGrid,\n} from "@telamonjs/ui/detail";\n`
       )
+    })
+
+    it("'use client' file: a data-contract name goes to @telamonjs/data, never to the server entry", () => {
+      const out = run(`'use client'\nimport { createPaginatedResponse, buildPrismaOrderBy, ListPage } from '@telamonjs/ui'\n`)
+      // buildPrismaOrderBy is not in @telamonjs/data's root: it keeps its /server home
+      expect(out.text).toBe(
+        `'use client'\nimport { ListPage } from '@telamonjs/ui'\nimport { createPaginatedResponse } from '@telamonjs/data'\nimport { buildPrismaOrderBy } from '@telamonjs/ui/server'\n`
+      )
+      const server = `import { createPaginatedResponse } from '@telamonjs/ui'\n`
+      expect(run(server).text).toBe(`import { createPaginatedResponse } from '@telamonjs/ui/server'\n`)
+    })
+
+    it('the client redirect covers every /server name the @telamonjs/data root exports', async () => {
+      const data = await import('../../../../data/src/index.js')
+      const serverNames = Object.keys(DEPRECATED).filter((n) => DEPRECATED[n] === '@telamonjs/ui/server')
+      expect(Object.keys(CLIENT_HOME).sort()).toEqual(serverNames.filter((n) => n in data).sort())
     })
 
     it('leaves a file without deprecated names untouched', () => {

@@ -346,7 +346,7 @@ what it can prove:
 
 | Transform | Default | What it does |
 | --- | --- | --- |
-| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written |
+| `subpath-imports` | on | Moves each [deprecated root name](/docs/reference/deprecations) to its subpath import, splitting or merging import declarations. Aliases (`A as X`), `type` modifiers and the other names stay as written. In a file that starts with `'use client'`, `createPaginatedResponse` goes to `@telamonjs/data` (the same function, client-safe) instead of the `@telamonjs/ui/server` entry, and the report notes when that `package.json` lacks `@telamonjs/data` |
 | `query-params` | on | Renames `PaginationParams` to `ListQueryParams` where it types the parameter of a `queryFn`, or of a function that forwards to `config.query.queryFn` (the `withExternalFilters` pattern), and only when every use in the file is such a parameter. Otherwise the file is listed for manual review |
 | `unwrap-asqueryfn` | off | `asQueryFn(fn)` → `fn`. `asQueryFn` is an unchecked cast, so run the type-check afterwards: a client that does not resolve `PaginatedResponse<T>` fails to compile without it |
 

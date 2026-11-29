@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import ts from 'typescript'
 import { findAncestorDir, hasI18n } from '../generate/messages-writer.js'
-import { DEPRECATED, UI } from '../migrate/transforms.js'
+import { UI, subpathOf } from '../migrate/transforms.js'
 import {
   type Parsed,
   type Resolved,
@@ -440,7 +440,7 @@ const preferSubpathImport: PageRule = (ctx) => {
     if (!nb || !ts.isNamedImports(nb)) continue
     for (const el of nb.elements) {
       const name = (el.propertyName ?? el.name).text
-      const home = DEPRECATED[name]
+      const home = subpathOf(name, ctx.sf)
       if (home) out.push(at(ctx, el, 'prefer-subpath-import', 'warning', `\`${name}\` from '${UI}' is deprecated — import it from '${home}' (\`telamonjs migrate\` rewrites it)`))
     }
   }

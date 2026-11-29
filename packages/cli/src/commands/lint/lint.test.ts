@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { lintProject } from './lint.js'
@@ -59,6 +61,18 @@ describe('telamonjs lint', () => {
     expect(found[1].message).toContain("`DetailCardProps` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/detail'")
     // `Button` (same import) has no subpath: not reported
     expect(found.some((f) => f.message.includes('`Button`'))).toBe(false)
+  })
+
+  it("prefer-subpath-import names @telamonjs/data, not the server entry, in a 'use client' file", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'telamonjs-lint-'))
+    try {
+      mkdirSync(join(dir, 'admin', 'x'), { recursive: true })
+      writeFileSync(join(dir, 'admin', 'x', 'Paged.tsx'), `'use client'\nimport { createPaginatedResponse } from '@telamonjs/ui'\nexport const p = createPaginatedResponse\n`)
+      const found = lintProject(join(dir, 'admin')).findings.filter((f) => f.rule === 'prefer-subpath-import')
+      expect(found.map((f) => f.message)).toEqual([expect.stringContaining("import it from '@telamonjs/data'")])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('`// telamonjs-lint-disable-file <regra>` silencia só aquela regra naquele arquivo', () => {

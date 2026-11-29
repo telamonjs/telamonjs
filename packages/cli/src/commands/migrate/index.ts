@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { Command, Option } from 'commander'
 import chalk from 'chalk'
 import execa from 'execa'
@@ -22,6 +22,8 @@ export interface MigrateReport {
   changed: Record<string, { files: string[]; changes: number }>
   /** Files a human should check, with the reason. */
   manual: Array<{ file: string; reason: string }>
+  /** Things to do by hand outside the source files (a dependency to add). */
+  notes: string[]
   /** Prettier warning, when formatting the touched files failed. */
   prettier?: string
 }
@@ -58,6 +60,7 @@ export function migrate(options: { cwd: string; dryRun?: boolean; transforms?: T
     files: 0,
     changed: Object.fromEntries(transforms.map((t) => [t, { files: [], changes: 0 }])),
     manual: [],
+    notes: [],
   }
   const touched: Array<{ file: string; text: string }> = []
   for (const file of sourceFiles(cwd)) {
@@ -76,6 +79,11 @@ export function migrate(options: { cwd: string; dryRun?: boolean; transforms?: T
       for (const reason of result.manual) report.manual.push({ file: rel, reason })
     }
     if (text !== original) touched.push({ file, text })
+    if (IMPORTS_DATA.test(text) && !IMPORTS_DATA.test(original)) {
+      const pkg = findAncestorDir(dirname(file), (d) => existsSync(join(d, 'package.json')))
+      const note = `${pkg ? relative(cwd, join(pkg, 'package.json')) || 'package.json' : 'the app'}: add @telamonjs/data to the dependencies (client files now import createPaginatedResponse from it)`
+      if (!dependsOnData(pkg) && !report.notes.includes(note)) report.notes.push(note)
+    }
   }
   if (report.dryRun || !touched.length) return report
   // Prettier only re-formats files that were Prettier-clean before: a file the app keeps
@@ -84,6 +92,18 @@ export function migrate(options: { cwd: string; dryRun?: boolean; transforms?: T
   for (const { file, text } of touched) writeFileSync(file, text)
   if (clean.length) report.prettier = formatWithPrettier(clean, cwd)
   return report
+}
+
+const IMPORTS_DATA = /from\s+['"]@telamonjs\/data['"]/
+
+function dependsOnData(dir: string | undefined): boolean {
+  if (!dir) return false
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8')) as Record<string, Record<string, string> | undefined>
+    return !!(pkg.dependencies?.['@telamonjs/data'] ?? pkg.devDependencies?.['@telamonjs/data'])
+  } catch {
+    return false
+  }
 }
 
 /** The files of `paths` that Prettier would leave as they are (none when Prettier is missing). */
@@ -112,6 +132,7 @@ export function printReport(report: MigrateReport): void {
     console.log(chalk.yellow(`\nManual review (${report.manual.length}):`))
     for (const m of report.manual) console.log(`  ${m.file} — ${m.reason}`)
   }
+  for (const note of report.notes) console.log(chalk.yellow(`\nNote: ${note}`))
   if (report.prettier) console.log(chalk.yellow(`\n${report.prettier}`))
   const changed = Object.values(report.changed).some((c) => c.files.length)
   console.log()
