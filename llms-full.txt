@@ -21160,7 +21160,8 @@ Source: apps/docs/content/docs/packages/data.mdx
 [`ListPage`](/docs/patterns/listpage-pattern) sends: page, page size, search, sort and filters.
 It has no dependencies and imports neither React, Next nor Prisma, so a NestJS or plain Node API
 installs it alone. A NestJS API also gets the [Prisma exception filter, health
-endpoint and audit interceptor](#nestjs) every API repeats.
+endpoint and audit interceptor](#nestjs) every API repeats. Every entry ships both ESM and
+CommonJS, so a CommonJS Nest build or Jest with ts-jest loads it as is.
 
 ```bash
 pnpm add @telamonjs/data
