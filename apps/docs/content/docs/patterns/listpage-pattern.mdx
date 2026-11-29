@@ -414,6 +414,23 @@ toolbar: {
 },
 ```
 
+Three more overrides cover the wording, a legacy "all" value and per-option decorations:
+
+- `labels: { all?, active?, inactive? }` (each an `I18nText`, falling back to the library
+  message) for a feminine or plural noun.
+- `allValue` (default `'all'`) renames the "All" option's value, e.g. `'todos'` when your API
+  or old links already use it. It is still dropped from the query.
+- `options`: an array replaces the generated options; a function receives them and returns the
+  list to use, e.g. to add the `dot` color a toolbar option supports.
+
+```tsx
+activeFilter('ativa', {
+  labels: { all: 'Todas', active: 'Ativas', inactive: 'Inativas' },
+  allValue: 'todos',
+  options: opts => opts.map(o => (o.value === 'true' ? { ...o, dot: 'bg-green-500' } : o)),
+})
+```
+
 ### Filters in the URL
 
 With `urlSync`, a toolbar filter whose `key` is also in `urlFilters` round-trips with the URL:
