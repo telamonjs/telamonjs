@@ -590,6 +590,24 @@ columns: [
 ]
 ```
 
+### Export values and widths
+
+The export writes each column's raw value, never what `cell` renders. `meta.exportFormat`
+turns the raw value (and the row) into the cell written to the CSV, Excel and PDF files;
+`null`/`undefined` leave it empty. `meta.exportWidth` fixes the Excel column width, in
+characters (default: fitted to the content, 10–50); CSV and PDF ignore it.
+
+```tsx
+columns: [
+  {
+    accessorKey: 'odometer',
+    header: 'Odometer',
+    cell: ({ row }) => <Odometer meters={row.original.odometer} />,
+    meta: { exportFormat: meters => `${Number(meters) / 1000} km`, exportWidth: 14 },
+  },
+]
+```
+
 ---
 
 ## Lists Scoped to a Parent
