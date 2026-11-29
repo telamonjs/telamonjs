@@ -21392,7 +21392,7 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
 | `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |
 | `P1000`–`P1003` connection | 503 |
-| any other code | 500, logged with Nest's `Logger` |
+| any other code | 500, logged with Nest's `Logger` (or the `logger` option) |
 
 The body is `{ statusCode, message, error, field?, timestamp, path }`, written with Express's
 `res.status().json()`. Outside HTTP (RPC, WebSocket, GraphQL) the error is rethrown. Messages are
@@ -21420,6 +21420,10 @@ new PrismaExceptionFilter({
   },
 })
 ```
+
+`logger` takes any object with `error(message, ...meta)` (an `ILogger` from
+`@telamonjs/logger`, winston) in place of Nest's `Logger` for unmapped codes; it receives
+`(message, { error })` with the Prisma error.
 
 To change one case by request (say, `P2003` on a `DELETE` as 409), subclass it, handle that case in `catch`
 and call `super.catch(exception, host)` for the rest.

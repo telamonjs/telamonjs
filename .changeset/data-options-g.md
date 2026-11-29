@@ -7,3 +7,7 @@
 instead of answering them with the logged 500. `messages` keeps working as the text-only shorthand;
 `rules[key].message` wins over it. The body's `error` now follows any status (`410` → `'Gone'`).
 New type `PrismaErrorRule`.
+
+`PrismaExceptionFilter({ logger })`: any object with `error(message, ...meta)` (an `ILogger` from
+`@telamonjs/logger`, winston) logs the unmapped errors instead of Nest's `Logger`, as
+`error(message, { error })`. Structural, no import needed.

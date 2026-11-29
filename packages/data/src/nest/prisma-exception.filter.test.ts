@@ -229,6 +229,21 @@ describe('PrismaExceptionFilter', () => {
       expect(run(filter, known('P2014')).body.message).toBe('in use')
     })
 
+    it('logger replaces Nest Logger for unmapped errors', () => {
+      const nest = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
+      const logger = { error: vi.fn() }
+      const filter = new PrismaExceptionFilter({ logger })
+      expect(run(filter, known('P2034')).status).toBe(500)
+      const error = known('P2034')
+      run(filter, error)
+      expect(logger.error).toHaveBeenLastCalledWith(expect.stringContaining('P2034'), { error })
+      // Mapped codes are answers, not errors: never logged
+      run(filter, known('P2025'))
+      expect(logger.error).toHaveBeenCalledTimes(2)
+      expect(nest).not.toHaveBeenCalled()
+      nest.mockRestore()
+    })
+
     it('rules cover validation and default too', () => {
       vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
       const filter = new PrismaExceptionFilter({

@@ -74,6 +74,14 @@ export interface PrismaExceptionFilterOptions {
    * ```
    */
   rules?: Partial<Record<string, PrismaErrorRule>>
+  /**
+   * Where an unmapped error (the `default` case) is logged, as
+   * `error(message, { error })` with the Prisma error. Default: Nest's
+   * `Logger` ('PrismaExceptionFilter'), with the stack. Structural, so an
+   * `ILogger` from `@telamonjs/logger` (or winston) fits without this package
+   * importing it.
+   */
+  logger?: { error(message: string, ...meta: unknown[]): void }
 }
 
 /** Matches a Prisma error by shape: Nest picks a filter with `instanceof`, which calls this. */
@@ -159,7 +167,9 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       ? exception.code in RULES || custom[exception.code] ? exception.code : 'default'
       : 'validation'
     if (known && key === 'default') {
-      this.logger.error(`Unmapped Prisma error ${exception.code}: ${exception.message}`, (exception as Error).stack)
+      const message = `Unmapped Prisma error ${exception.code}: ${exception.message}`
+      if (this.options.logger) this.options.logger.error(message, { error: exception })
+      else this.logger.error(message, (exception as Error).stack)
     }
 
     const fields = known ? fieldsOf(exception.meta) : []
