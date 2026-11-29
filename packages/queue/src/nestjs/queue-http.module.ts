@@ -27,6 +27,9 @@ import type { ActorRequest, GetActorFn, QueueAuthorizeFn } from './types.js'
  */
 type QueueRoutePermission = string | Array<string | string[]>
 
+/** A route handler's name: `QueueControllerBase`'s public members, plus the `redisMetrics` route. */
+type QueueRouteName = keyof QueueControllerBase | 'getRedisMetrics'
+
 export interface QueueHttpModuleOptions {
   /**
    * Builds the deps the handlers run against — usually returns your app's
@@ -80,11 +83,21 @@ export interface QueueHttpModuleOptions {
    * read/write split as `readPermission`/`writePermission`, applied on top of
    * them and of `guards`; each `forRoot()` call gets its own copy, so they
    * never leak onto `QueueControllerBase`.
+   *
+   * `routes` targets single routes by handler name (`events` is the SSE
+   * stream, `getRedisMetrics` the `redisMetrics` route), applied after
+   * `read`/`write`. `forRoot()` throws on a name that is not a mounted route.
+   *
+   * @example
+   * ```ts
+   * decorators: { routes: { events: [SkipThrottle()] } } // a long-lived stream, not a burst
+   * ```
    */
   decorators?: {
     controller?: ClassDecorator[]
     read?: MethodDecorator[]
     write?: MethodDecorator[]
+    routes?: Partial<Record<QueueRouteName, MethodDecorator[]>>
   }
   /**
    * Mounts `GET /admin/metrics/redis`, the route the ui dashboard's Redis
@@ -121,20 +134,24 @@ export interface QueueHttpModuleOptions {
  * metadata off the method function, and the inherited ones are shared by
  * every `forRoot()` call — so each bound controller gets a wrapper carrying
  * the route metadata of the original plus its own permissions/decorators.
+ * Returns the names of the routes it found.
  */
-function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModuleOptions): void {
+function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModuleOptions): string[] {
   const { readPermission: read, writePermission: write, decorators = {} } = options
+  const perRoute: Partial<Record<string, MethodDecorator[]>> = decorators.routes ?? {}
   const source = routes as Record<string, unknown>
+  const found: string[] = []
 
   for (const name of Object.getOwnPropertyNames(source)) {
     const handler = source[name]
     if (name === 'constructor' || typeof handler !== 'function') continue
     const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler)
     if (method === undefined) continue // not a route
+    found.push(name)
 
     const isRead = method === RequestMethod.GET
     const permission = isRead ? read : write
-    const extra = (isRead ? decorators.read : decorators.write) ?? []
+    const extra = [...((isRead ? decorators.read : decorators.write) ?? []), ...(perRoute[name] ?? [])]
     if (permission === undefined && extra.length === 0) continue
 
     const wrapper = function (this: unknown, ...args: unknown[]): unknown {
@@ -154,6 +171,7 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
     for (const decorate of extra) descriptor = decorate(target.prototype, name, descriptor) ?? descriptor
     Object.defineProperty(target.prototype, name, descriptor)
   }
+  return found
 }
 
 /** The guard behind `authorize`: the route's HTTP method picks the access kind. */
@@ -204,7 +222,7 @@ export class QueueHttpModule {
     class BoundQueueController extends QueueControllerBase {
       protected override readonly sseMaxAgeMs = sseMaxAgeMs
     }
-    bindRoutes(BoundQueueController, QueueControllerBase.prototype, options)
+    const routeNames = bindRoutes(BoundQueueController, QueueControllerBase.prototype, options)
     const controllers: Array<Type<object>> = [BoundQueueController]
 
     if (options.redisMetrics) {
@@ -224,8 +242,13 @@ export class QueueHttpModule {
           }
         }
       }
-      bindRoutes(BoundRedisMetricsController, BoundRedisMetricsController.prototype, options)
+      routeNames.push(...bindRoutes(BoundRedisMetricsController, BoundRedisMetricsController.prototype, options))
       controllers.push(BoundRedisMetricsController)
+    }
+    for (const name of Object.keys(options.decorators?.routes ?? {})) {
+      if (!routeNames.includes(name)) {
+        throw new Error(`QueueHttpModule.forRoot(): decorators.routes.${name} is not a mounted route`)
+      }
     }
 
     for (const controller of controllers) {

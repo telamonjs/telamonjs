@@ -153,6 +153,73 @@ describe('QueueHttpModule.forRoot', () => {
     expect(Reflect.getMetadata('route-mark', base.dispatch)).toBeUndefined()
   })
 
+  describe('decorators.routes', () => {
+    const proto = (c: AnyController) => c.prototype as Record<string, object>
+    // Records the order decorators run in, per route
+    const mark = (label: string, calls: string[]): MethodDecorator => (_target, key) => {
+      calls.push(`${String(key)}:${label}`)
+    }
+
+    it('applies a route decorator to that route only, keeping its name', () => {
+      const dynamicModule = QueueHttpModule.forRoot({
+        depsFactory: vi.fn(),
+        getActor: vi.fn(),
+        decorators: { routes: { events: [SetMetadata('skip-throttle', true)] } },
+      })
+      const [controller] = dynamicModule.controllers as AnyController[]
+
+      expect(Reflect.getMetadata('skip-throttle', proto(controller).events)).toBe(true)
+      expect((proto(controller).events as { name: string }).name).toBe('events')
+      expect(Reflect.getMetadata(METHOD_METADATA, proto(controller).events)).toBe(RequestMethod.GET)
+      expect(Reflect.getMetadata('skip-throttle', proto(controller).getStats)).toBeUndefined()
+      expect(
+        Reflect.getMetadata('skip-throttle', proto(QueueControllerBase as never).events)
+      ).toBeUndefined()
+    })
+
+    it('runs after the read/write decorators and keeps the permission', () => {
+      const calls: string[] = []
+      const dynamicModule = QueueHttpModule.forRoot({
+        depsFactory: vi.fn(),
+        getActor: vi.fn(),
+        readPermission: 'queue.read',
+        decorators: { read: [mark('read', calls)], routes: { events: [mark('route', calls)] } },
+      })
+      const [controller] = dynamicModule.controllers as AnyController[]
+
+      expect(calls.filter(c => c.startsWith('events:'))).toEqual(['events:read', 'events:route'])
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, proto(controller).events)).toEqual(['queue.read'])
+    })
+
+    it('reaches the Redis metrics route when it is mounted', () => {
+      const dynamicModule = QueueHttpModule.forRoot({
+        depsFactory: vi.fn(),
+        getActor: vi.fn(),
+        redisMetrics: true,
+        decorators: { routes: { getRedisMetrics: [SetMetadata('route-mark', 'm')] } },
+      })
+      const [, metrics] = dynamicModule.controllers as AnyController[]
+      expect(Reflect.getMetadata('route-mark', proto(metrics).getRedisMetrics)).toBe('m')
+    })
+
+    // A typo would leave e.g. a Roles() decorator off its route without a word
+    it('throws at boot for a name that is not a mounted route', () => {
+      const base = { depsFactory: vi.fn(), getActor: vi.fn() }
+      expect(() =>
+        QueueHttpModule.forRoot({
+          ...base,
+          decorators: { routes: { evnts: [SetMetadata('x', 1)] } as never },
+        })
+      ).toThrow(/decorators\.routes\.evnts/)
+      expect(() =>
+        QueueHttpModule.forRoot({
+          ...base,
+          decorators: { routes: { getRedisMetrics: [SetMetadata('x', 1)] } },
+        })
+      ).toThrow(/getRedisMetrics/)
+    })
+  })
+
   describe('readPermission / writePermission', () => {
     const routeNames = Object.getOwnPropertyNames(QueueControllerBase.prototype).filter(
       name =>

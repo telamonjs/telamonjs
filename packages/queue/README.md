@@ -260,7 +260,9 @@ QueueHttpModule.forRoot({
 **An app with its own guard stack** passes its decorators instead of writing
 its own controller. `controller` goes on every controller the module mounts,
 `read` on every `GET` route and `write` on every `POST`/`PATCH` route, on top
-of `guards` and the permissions:
+of `guards` and the permissions. `routes` targets single routes by handler name
+(`events` is the SSE stream, `getRedisMetrics` the `redisMetrics` route), after
+`read`/`write`; `forRoot()` throws on a name that is not a mounted route:
 
 ```ts
 QueueHttpModule.forRoot({
@@ -271,6 +273,7 @@ QueueHttpModule.forRoot({
     controller: [UseGuards(HostGuard), SkipTenant()],
     read: [DenyRoles('GUEST')],
     write: [Roles('ADMIN')],
+    routes: { events: [SkipThrottle()] }, // the SSE stream only
   },
   redisMetrics: true, // GET /admin/metrics/redis for the dashboard's Redis panel
 })

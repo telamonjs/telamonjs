@@ -291,7 +291,12 @@ QueueHttpModule.forRoot({
 An app with its own guards and decorators passes them through `decorators`
 instead of writing its own controller. `controller` goes on every controller the
 module mounts, `read` on every `GET` route (the SSE stream included) and `write`
-on every `POST`/`PATCH` route, on top of `guards` and the permissions:
+on every `POST`/`PATCH` route, on top of `guards` and the permissions. `routes`
+targets single routes by handler name, after `read`/`write`: `events` is the SSE
+stream, `getRedisMetrics` the `redisMetrics` route, and the rest are the
+`QueueControllerBase` method names (`getStats`, `dispatch`, ...). A name that is
+not a mounted route makes `forRoot()` throw, so a typo can't leave a decorator
+off its route:
 
 ```ts
 QueueHttpModule.forRoot({
@@ -302,6 +307,7 @@ QueueHttpModule.forRoot({
     controller: [UseGuards(HostGuard), SkipTenant()],
     read: [DenyRoles('GUEST')],
     write: [Roles('ADMIN')],
+    routes: { events: [SkipThrottle()] }, // one long-lived stream, not a burst of requests
   },
   redisMetrics: true,
 })

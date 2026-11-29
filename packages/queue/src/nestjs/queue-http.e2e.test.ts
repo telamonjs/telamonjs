@@ -385,6 +385,7 @@ describe('QueueHttpModule e2e (decorators)', () => {
             controller: [SetMetadata('tenant-skip', true), UseGuards(tenantGuard)],
             read: [UseGuards(denyViewer)],
             write: [Roles('ADMIN')],
+            routes: { getHealth: [Roles('OPS')] },
           },
         }),
       ],
@@ -420,6 +421,12 @@ describe('QueueHttpModule e2e (decorators)', () => {
   it('applies the read decorators to GET routes only: a deny guard blocks them', async () => {
     await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'VIEWER').expect(403)
     await request(app.getHttpServer()).get('/admin/metrics/redis').set('x-role', 'VIEWER').expect(403)
+    await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'USER').expect(200)
+  })
+
+  it('applies a route decorator to that route only', async () => {
+    await request(app.getHttpServer()).get('/queue/health').set('x-role', 'USER').expect(403)
+    await request(app.getHttpServer()).get('/queue/health').set('x-role', 'OPS').expect(200)
     await request(app.getHttpServer()).get('/queue/stats').set('x-role', 'USER').expect(200)
   })
 })
