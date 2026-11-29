@@ -283,6 +283,19 @@ Unmarked routes never read the key.
 Keys stored in the database: `generateApiKey(prefix?)` (32 random bytes,
 base64url) and `await hashApiKey(key)` (hex sha256) from the core entry. Store
 the hash, show the key once, look it up by `hashApiKey(key)` in `verify`.
+`inject` hands Nest providers to `verify`, after `request` (the guard is then
+built by DI):
+
+```ts
+export const IntegrationKeyGuard = createApiKeyGuard({
+  inject: [PrismaService],
+  verify: async (key, _request, prisma: PrismaService) =>
+    prisma.integration.findUnique({ where: { keyHash: await hashApiKey(key) } }),
+})
+```
+
+A principal with a `permissions` array is checked by `@telamonjs/permissions`'
+guard on routes marked `@AllowServiceToken()`.
 Scopes, rotation and audit logging stay in your app.
 
 ## Core (isomorphic)

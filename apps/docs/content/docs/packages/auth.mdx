@@ -721,10 +721,12 @@ The option lives on the session guard rather than in a second guard because a
 global guard is the one that has to let the key through: a second guard after
 it would never run for a request without a session.
 
-A service request has no `request.user`, so a `PermissionsGuard` after the
-session guard answers 401 on a route with `@Permissions`. When a route takes
-both, decide in your own guard what a service may do (e.g. skip the
-permission check when `request.servicePrincipal` is set).
+A service request has no `request.user`. The `PermissionsGuard` of
+[@telamonjs/permissions](/docs/packages/permissions#api-key-callers--allowservicetoken)
+reads `@AllowServiceToken()` too: on a marked route it checks a principal that
+carries a `permissions` array and lets one without it through; unmarked
+routes keep answering 401. Mark the routes of a `createApiKeyGuard` with
+`@AllowServiceToken()` as well when a `PermissionsGuard` runs on them.
 
 ### Keys stored in the database
 
@@ -740,16 +742,30 @@ await prisma.integration.create({
 // show `key` once; it cannot be recovered
 ```
 
+The guard class has no constructor of its own, so `verify` reaches Nest
+providers through `inject`: the tokens are resolved by DI and passed to
+`verify` after `request`, in order (as `createAuditInterceptor`'s `inject` in
+[@telamonjs/data](/docs/packages/data)):
+
 ```ts
+import { hashApiKey } from '@telamonjs/auth'
+import { createApiKeyGuard } from '@telamonjs/auth/nest'
+
 export const IntegrationKeyGuard = createApiKeyGuard({
-  verify: async key => {
+  inject: [PrismaService],
+  verify: async (key, _request, prisma: PrismaService) => {
     const row = await prisma.integration.findUnique({
       where: { keyHash: await hashApiKey(key) },
     })
-    return row?.active ? { clientId: row.clientId } : null
+    return row?.active ? { clientId: row.clientId, permissions: row.scopes } : null
   },
 })
 ```
+
+With `inject`, Nest builds the guard: list it in `@UseGuards` of a module that
+can see those providers, or register it as `APP_GUARD`. Without `inject`,
+`new IntegrationKeyGuard()` keeps working. The `permissions` array on the
+principal is optional; the permissions guard checks it when present.
 
 `hashApiKey` is the hex sha256 of the key, the same digest as
 `createHash('sha256').update(key).digest('hex')`, so hashes stored that way
