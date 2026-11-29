@@ -118,6 +118,8 @@ function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModu
     const wrapper = function (this: unknown, ...args: unknown[]): unknown {
       return (handler as (...a: unknown[]) => unknown).apply(this, args)
     }
+    // Swagger names operations `${Controller}_${fn.name}`: keep the route's name
+    Object.defineProperty(wrapper, 'name', { value: name })
     for (const key of Reflect.getOwnMetadataKeys(handler)) {
       Reflect.defineMetadata(key, Reflect.getOwnMetadata(key, handler), wrapper)
     }

@@ -147,6 +147,21 @@ describe('QueueHttpModule.forRoot', () => {
       Reflect.getMetadata(METHOD_METADATA, handlerOf(QueueControllerBase as never, name)) ===
       RequestMethod.GET
 
+    // Swagger builds operationId from the handler's function name: a shared
+    // "wrapper" name made every route's id collide (invalid OpenAPI)
+    it('keeps each wrapped handler named after its route', () => {
+      const dynamicModule = QueueHttpModule.forRoot({
+        depsFactory: vi.fn(),
+        getActor: vi.fn(),
+        readPermission: 'queue.read',
+        writePermission: 'queue.write',
+      })
+      const [controller] = dynamicModule.controllers as AnyController[]
+      for (const name of routeNames) {
+        expect((handlerOf(controller, name) as { name: string }).name).toBe(name)
+      }
+    })
+
     it('uses the exact metadata key @telamonjs/permissions reads', () => {
       expect(PERMISSIONS_METADATA_KEY).toBe(PERMISSIONS_KEY)
     })
