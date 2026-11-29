@@ -86,6 +86,11 @@ describe('ConfirmActionDialog', () => {
       expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument()
     })
 
+    it("variant 'success' paints the confirm button green", () => {
+      setup({ variant: 'success' })
+      expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-green-600')
+    })
+
     it('falls back to the localized title and buttons', () => {
       setup()
       expect(screen.getByRole('alertdialog')).toHaveTextContent('Confirmar ação')
@@ -391,6 +396,49 @@ describe('ConfirmActionDialog', () => {
   })
 
   describe('Edge Cases', () => {
+    it('keeps the last texts while closing, when the caller already cleared them', () => {
+      // An exit animation keeps the content mounted: Radix Presence sees the
+      // animation name change on close and waits for animationend, which jsdom
+      // never fires. jsdom computes no animations, so fake the name.
+      const real = window.getComputedStyle.bind(window)
+      const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const styles = real(el, pseudo)
+        if (el.getAttribute('role') !== 'alertdialog') return styles
+        return new Proxy(styles, {
+          get: (target, key) => {
+            if (key === 'animationName')
+              return el.getAttribute('data-state') === 'closed' ? 'exit' : 'enter'
+            const value: unknown = Reflect.get(target, key, target)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      })
+      try {
+        const props = { onConfirm: vi.fn(), onOpenChange: vi.fn() }
+        const { rerender } = render(
+          <ConfirmActionDialog
+            {...props}
+            open
+            title='Archive item?'
+            description='It leaves the list.'
+            confirmText='Archive'
+            cancelText='Keep'
+          />
+        )
+        rerender(<ConfirmActionDialog {...props} open={false} />)
+
+        const dialog = screen.getByRole('alertdialog', { hidden: true })
+        expect(dialog).toHaveAttribute('data-state', 'closed')
+        expect(dialog).toHaveTextContent('Archive item?')
+        expect(dialog).not.toHaveTextContent('Confirmar ação')
+        expect(dialog).toHaveTextContent('It leaves the list.')
+        expect(screen.getByTestId('modal-confirm')).toHaveTextContent('Archive')
+        expect(screen.getByTestId('modal-cancel')).toHaveTextContent('Keep')
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
     it('blocks the confirm while a required input is empty (whitespace counts as empty)', async () => {
       const onConfirm = vi.fn()
       const { user } = setup({

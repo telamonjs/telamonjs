@@ -45,8 +45,8 @@ export interface ConfirmActionDialogProps {
   pendingText?: I18nText
   /** Default: localized "Cancel" */
   cancelText?: I18nText
-  /** `'destructive'` paints the confirm button red */
-  variant?: 'default' | 'destructive'
+  /** `'destructive'` paints the confirm button red, `'success'` green */
+  variant?: 'default' | 'destructive' | 'success'
   /** Disables only the confirm button, e.g. until a confirmation word is typed */
   confirmDisabled?: boolean
   /**
@@ -181,6 +181,16 @@ export function ConfirmActionDialog({
     }
   }
 
+  // While closing, the exit animation still shows the texts, and a caller that
+  // already cleared its state (title undefined) would flash the defaults: keep
+  // the last ones seen open. ponytail: a JSX/msg() text is a new object on every
+  // parent render, so an open dialog re-renders once more each time; harmless.
+  const live = { title, description, confirmText, pendingText, cancelText }
+  const [kept, setKept] = useState(live)
+  if (open && (Object.keys(live) as (keyof typeof live)[]).some(k => kept[k] !== live[k]))
+    setKept(live)
+  const shown = open ? live : kept
+
   const node = (value: I18nText | ReactNode): ReactNode =>
     isMessageRef(value) ? text(value) : value
 
@@ -266,10 +276,10 @@ export function ConfirmActionDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {node(title) || t('dialog.confirmActionTitle')}
+            {node(shown.title) || t('dialog.confirmActionTitle')}
           </AlertDialogTitle>
-          {description && (
-            <AlertDialogDescription>{node(description)}</AlertDialogDescription>
+          {shown.description && (
+            <AlertDialogDescription>{node(shown.description)}</AlertDialogDescription>
           )}
         </AlertDialogHeader>
 
@@ -404,7 +414,7 @@ export function ConfirmActionDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel data-testid='modal-cancel' disabled={pending}>
-            {text(cancelText) || t('common.cancel')}
+            {text(shown.cancelText) || t('common.cancel')}
           </AlertDialogCancel>
           <AlertDialogAction
             data-testid='modal-confirm'
@@ -413,15 +423,17 @@ export function ConfirmActionDialog({
             className={
               variant === 'destructive'
                 ? 'bg-red-500 text-white hover:bg-red-600'
-                : ''
+                : variant === 'success'
+                  ? 'bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600'
+                  : ''
             }
             onClick={handleConfirm}
           >
             {pending && (
               <Loader2 className='mr-2 h-4 w-4 animate-spin' aria-hidden='true' />
             )}
-            {(pending && text(pendingText)) ||
-              text(confirmText) ||
+            {(pending && text(shown.pendingText)) ||
+              text(shown.confirmText) ||
               t('common.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
