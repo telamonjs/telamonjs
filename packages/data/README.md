@@ -129,6 +129,7 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 | `P2003` foreign key | 400, `field` = constraint |
 | `P2025` not found | 404 |
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
+| `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |
 | `P1000`–`P1003` connection | 503 |
 | any other code | 500, logged with Nest's `Logger` |
 

@@ -83,6 +83,8 @@ const RULES: Record<string, { status: number; message: PrismaErrorMessage }> = {
   P2011: { status: 400, message: 'Invalid data: a required value is missing' },
   P2012: { status: 400, message: 'Invalid data: a required value is missing' },
   P2014: { status: 400, message: 'Cannot delete: the record is referenced by other records' },
+  // Inconsistent column data: typically a malformed id/uuid in a `where`
+  P2023: { status: 400, message: 'Invalid identifier or value' },
   P1000: CONNECTION,
   P1001: CONNECTION,
   P1002: CONNECTION,
@@ -114,6 +116,7 @@ interface ResponseLike {
  * | `P2003` foreign key | 400, `field` = constraint |
  * | `P2025` not found | 404 |
  * | `P2011`, `P2012`, `P2014`, validation error | 400 |
+ * | `P2023` inconsistent column data (malformed id/uuid) | 400 |
  * | `P1000`–`P1003` connection | 503 |
  * | any other code | 500, logged |
  *

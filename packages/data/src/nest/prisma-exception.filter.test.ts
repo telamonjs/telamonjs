@@ -113,6 +113,16 @@ describe('PrismaExceptionFilter', () => {
       })
     })
 
+    it('P2023 (malformed id/uuid in a where) → 400 instead of 500', () => {
+      const error = known('P2023', {
+        message: 'Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `x` at 1',
+      })
+      const { status, body } = run(filter, error)
+      expect(status).toBe(400)
+      expect(body).toMatchObject({ statusCode: 400, error: 'Bad Request', message: 'Invalid identifier or value' })
+      expect(body).not.toHaveProperty('field')
+    })
+
     it.each([
       ['P2025', 404, 'Not Found'],
       ['P2011', 400, 'Bad Request'],
@@ -150,12 +160,14 @@ describe('PrismaExceptionFilter', () => {
       const filter = new PrismaExceptionFilter({
         messages: {
           P2025: 'Nothing here',
+          P2023: 'Bad id',
           P2002: (fields) => `Taken: ${fields.join(' + ')}`,
           validation: 'Bad input',
           default: 'Oops',
         },
       })
       expect(run(filter, known('P2025')).body.message).toBe('Nothing here')
+      expect(run(filter, known('P2023')).body.message).toBe('Bad id')
       expect(run(filter, known('P2002', { target: ['a', 'b'] })).body.message).toBe('Taken: a + b')
       expect(run(filter, validation()).body.message).toBe('Bad input')
       vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined)
