@@ -1,0 +1,492 @@
+/**
+ * The NestJS side of a module in a monorepo (`apps/api/src/modules/<name>/`):
+ * generated DTOs, controller, service base and `generated/index.ts`, plus the
+ * owned service subclass and Nest module created once (design §3.3).
+ */
+import type { NormalizedField, NormalizedModule } from '../load.js'
+import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
+import { domainImport, enums } from '../domain.js'
+import { classPrefix, delegate, enumConst } from './names.js'
+
+type RefField = Extract<NormalizedField, { type: 'ref' }>
+
+export const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+
+/** Names shared by every file of a module. */
+export function nestNames(mod: NormalizedModule) {
+  const prefix = classPrefix(mod.name)
+  return {
+    prefix,
+    controller: `${prefix}Controller`,
+    service: `${prefix}Service`,
+    base: `${prefix}ServiceBase`,
+    module: `${prefix}Module`,
+    create: `Create${mod.model}Dto`,
+    update: `Update${mod.model}Dto`,
+    query: `${prefix}ListQuery`,
+    delegate: delegate(mod.model),
+  }
+}
+
+/** A parent with a definition has a generated uuid id; a hand-written one may not (cuid). */
+const uuidRef = (f: RefField) => f.ref.generated
+
+/** The largest absolute value of `Decimal(p, s)`, as a literal: `(5, 2)` → `999.99`. */
+const decimalMax = (p: number, s: number) => '9'.repeat(p - s) + (s ? `.${'9'.repeat(s)}` : '')
+
+// ---------------------------------------------------------------------------
+// DTOs
+// ---------------------------------------------------------------------------
+
+function tsType(f: NormalizedField, mod: NormalizedModule): string {
+  switch (f.type) {
+    case 'text':
+    case 'date':
+    case 'ref':
+      return 'string'
+    case 'boolean':
+      return 'boolean'
+    case 'enum':
+      return `(typeof ${enumConst(mod.model, f.name)})[number]`
+    default:
+      return 'number'
+  }
+}
+
+/** The decorators of one DTO property; `imports` collects what they use. */
+function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<string>): string[] {
+  const use = (name: string, call: string) => (imports.add(name), call)
+  const out: string[] = []
+  switch (f.type) {
+    case 'text': {
+      const steps = ['value.trim()']
+      if (f.transform === 'upper') steps.push('.toUpperCase()')
+      if (f.transform === 'lower') steps.push('.toLowerCase()')
+      const text = steps.join('')
+      out.push(
+        use('Transform', `@Transform(({ value }) => (typeof value === 'string' ? ${f.optional ? `${text} || null` : text} : value))`),
+        use('IsString', '@IsString()')
+      )
+      if (!f.optional) out.push(use('IsNotEmpty', '@IsNotEmpty()'))
+      if (f.maxLength !== undefined) out.push(use('MaxLength', `@MaxLength(${f.maxLength})`))
+      if (f.pattern !== undefined) out.push(use('Matches', `@Matches(new RegExp(${q(f.pattern)}))`))
+      break
+    }
+    case 'date':
+      // the shape first, then a date that exists in the calendar (2026-02-30 is refused)
+      out.push(
+        use('Matches', `@Matches(/^\\d{4}-\\d{2}-\\d{2}$/, { message: '${f.name} must be a date (YYYY-MM-DD)' })`),
+        use('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date that exists' })`)
+      )
+      break
+    case 'boolean':
+      out.push(use('IsBoolean', '@IsBoolean()'))
+      break
+    case 'int':
+      out.push(use('IsInt', '@IsInt()'), use('Min', '@Min(-2147483648)'), use('Max', '@Max(2147483647)'))
+      break
+    case 'decimal': {
+      const max = decimalMax(f.precision, f.scale)
+      out.push(use('IsNumber', `@IsNumber({ maxDecimalPlaces: ${f.scale} })`), use('Min', `@Min(-${max})`), use('Max', `@Max(${max})`))
+      break
+    }
+    case 'coordinate': {
+      const max = f.axis === 'lat' ? 90 : 180
+      out.push(use('IsNumber', '@IsNumber({ maxDecimalPlaces: 6 })'), use('Min', `@Min(-${max})`), use('Max', `@Max(${max})`))
+      break
+    }
+    case 'enum':
+      out.push(use('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
+      break
+    case 'ref':
+      out.push(uuidRef(f) ? use('IsUUID', '@IsUUID()') : use('IsString', '@IsString()'))
+      if (!uuidRef(f)) out.push(use('IsNotEmpty', '@IsNotEmpty()'))
+      break
+  }
+  // a preset field kind's own check, after the base type's
+  if (f.validator) out.push(f.validator.decorator)
+  // an optional field accepts null, and an empty string means null (text already maps it)
+  if (f.optional && f.type !== 'text') out.unshift(use('Transform', "@Transform(({ value }) => (value === '' ? null : value))"))
+  return out
+}
+
+/** Required on create unless optional or defaulted (the database fills the default). */
+export const requiredOnCreate = (f: NormalizedField) => !f.optional && !('default' in f && f.default !== undefined)
+
+function dtoProperty(f: NormalizedField, mod: NormalizedModule, mode: 'create' | 'update', imports: Set<string>): string {
+  const lines = validators(f, mod, imports)
+  const type = tsType(f, mod) + (f.optional ? ' | null' : '')
+  let declaration: string
+  if (mode === 'create' && requiredOnCreate(f)) declaration = `${f.column}!: ${type}`
+  else {
+    declaration = `${f.column}?: ${type}`
+    if (f.optional) {
+      imports.add('IsOptional')
+      lines.unshift('@IsOptional()')
+    } else {
+      // absent is fine, null is not: the column is required
+      imports.add('ValidateIf')
+      lines.unshift('@ValidateIf((_, value) => value !== undefined)')
+    }
+  }
+  return [...lines, declaration].map((l) => `  ${l}`).join('\n')
+}
+
+/** Import lines of `slot` plus `extra`, each once, in order. */
+const importLines = (preset: ComposedPreset, name: 'dto.imports' | 'controller.imports' | 'service.imports', mod: NormalizedModule, extra: string[] = []) =>
+  [...new Set([...extra, ...preset.fragments(name, mod).flatMap((t) => t.split('\n'))])].map((l) => `${l}\n`).join('')
+
+export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
+  const n = nestNames(mod)
+  const validatorImports = new Set<string>()
+  const create = mod.fields.map((f) => dtoProperty(f, mod, 'create', validatorImports)).join('\n\n')
+  const update = mod.fields.map((f) => dtoProperty(f, mod, 'update', validatorImports)).join('\n\n')
+  const transform = validatorImports.delete('Transform')
+  const extraImports = importLines(preset, 'dto.imports', mod, mod.fields.flatMap((f) => (f.validator ? [f.validator.import] : [])))
+  const createExtra = slot(preset, 'dto.createFields', mod, '  ')
+
+  // the value lists live in the client-safe domain file (design §5)
+  const lists = enums(mod.fields).map((f) => enumConst(mod.model, f.name))
+  const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
+  const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
+
+  return `${transform ? "import { Transform } from 'class-transformer'\n" : ''}import { ${[...validatorImports].sort().join(', ')} } from 'class-validator'
+${domain}${extraImports}
+export class ${n.create} {
+${create}
+${createExtra ? `\n${createExtra}` : ''}}
+
+/** Every field optional; a required field may be left out but not set to null. */
+export class ${n.update} {
+${update}
+}
+
+/** Query string of the list (not validated by the pipe: unknown keys are ignored). */
+export interface ${n.query} {
+  page?: string
+  pageSize?: string
+  search?: string
+  sortBy?: string
+  sortOrder?: string
+${filters.join('')}}
+`
+}
+
+// ---------------------------------------------------------------------------
+// Controller
+// ---------------------------------------------------------------------------
+
+export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = NO_PRESET): string {
+  const n = nestNames(mod)
+  const { read, write } = mod.permissions
+  return `import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common'
+import { Permissions } from '@telamonjs/permissions/nest'
+${importLines(preset, 'controller.imports', mod)}import { ${n.service} } from '../${mod.name}.service'
+import { ${n.create}, type ${n.query}, ${n.update} } from './${mod.name}.dto'
+
+${slot(preset, 'controller.decorators', mod)}@Controller(${q(mod.name)})
+export class ${n.controller} {
+  constructor(private readonly service: ${n.service}) {}
+
+  @Permissions(${q(read)})
+  @Get()
+  list(@Query() query: ${n.query}) {
+    return this.service.list(query)
+  }
+
+  @Permissions(${q(read)})
+  @Get(':id')
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.getById(id)
+  }
+
+  @Permissions(${q(write)})
+  @Post()
+  @HttpCode(201)
+  create(@Body() dto: ${n.create}) {
+    return this.service.create(dto)
+  }
+
+  @Permissions(${q(write)})
+  @Patch(':id')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ${n.update}) {
+    return this.service.update(id, dto)
+  }
+
+  @Permissions(${q(write)})
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.service.remove(id)
+  }
+}
+`
+}
+
+// ---------------------------------------------------------------------------
+// Service base
+// ---------------------------------------------------------------------------
+
+export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
+  const n = nestNames(mod)
+  const M = mod.model
+  const refs = mod.fields.filter((f): f is RefField => f.type === 'ref')
+  const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!)
+  const refFilters = filters.filter((f): f is RefField => f.type === 'ref')
+  const enumFilters = filters.filter((f) => f.type === 'enum')
+  const dates = mod.fields.filter((f) => f.type === 'date')
+  const decimals = mod.fields.filter((f) => f.type === 'decimal' || f.type === 'coordinate')
+
+  const sortable = [...mod.fields.filter((f) => f.type !== 'ref').map((f) => f.column), 'createdAt', 'updatedAt']
+  const include = refs.length
+    ? `export const ${n.delegate}Include = {\n${refs
+        .map((f) => `  ${f.name}: { select: { id: true, ${f.ref.display}: true } },`)
+        .join('\n')}\n} satisfies Prisma.${M}Include\n\nexport type ${M}Row = Prisma.${M}GetPayload<{ include: typeof ${n.delegate}Include }>`
+    : `export type ${M}Row = ${M}`
+  const includeArg = refs.length ? `, include: ${n.delegate}Include` : ''
+
+  const uniques = mod.unique.length
+    ? `[\n${mod.unique.map((u) => `  { columns: [${u.columns.map(q).join(', ')}], message: ${q(u.message)} },`).join('\n')}\n]`
+    : '[]'
+
+  const listWhere = [
+    ...refFilters.map(
+      (f) => `    if (query.${f.column}) {
+      await this.assertParentVisible(${q(f.name)}, query.${f.column})
+      where.${f.column} = query.${f.column}
+    }`
+    ),
+    ...enumFilters.map(
+      (f) => `    if (query.${f.column}) {
+      if (!(${enumConst(M, f.name)} as readonly string[]).includes(query.${f.column})) {
+        throw new BadRequestException(\`${f.column} must be one of: \${${enumConst(M, f.name)}.join(', ')}\`)
+      }
+      where.${f.column} = query.${f.column}
+    }`
+    ),
+  ]
+  if (mod.list.search.length) {
+    const columns = mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column)
+    listWhere.push(`    if (query.search) {
+      where.OR = [
+${columns.map((c) => `        { ${c}: { contains: query.search, mode: 'insensitive' } },`).join('\n')}
+      ]
+    }`)
+  }
+
+  // dates travel as 'YYYY-MM-DD' strings, decimals as numbers
+  const toDate = dates.map((f) =>
+    f.optional
+      ? `    if (dto.${f.column} !== undefined) data.${f.column} = dto.${f.column} === null ? null : new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
+      : `    if (dto.${f.column} !== undefined) data.${f.column} = new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
+  )
+  const outputs = [
+    ...dates.map((f) =>
+      f.optional
+        ? `      ${f.column}: row.${f.column} === null ? null : row.${f.column}.toISOString().slice(0, 10),`
+        : `      ${f.column}: row.${f.column}.toISOString().slice(0, 10),`
+    ),
+    ...decimals.map((f) =>
+      f.optional ? `      ${f.column}: row.${f.column} === null ? null : row.${f.column}.toNumber(),` : `      ${f.column}: row.${f.column}.toNumber(),`
+    ),
+  ]
+
+  const parentCheck = refFilters.length
+    ? `
+  /**
+   * A parent the caller cannot see answers 404, never an empty list. The
+   * lookup goes through the app's Prisma client, so its scoping applies;
+   * override it for a stricter rule.
+   */
+  protected async assertParentVisible(field: ${refFilters.map((f) => q(f.name)).join(' | ')}, id: string): Promise<void> {
+    const lookups = {
+${refFilters.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.model)}.findUnique({ where: { id }, select: { id: true } }),`).join('\n')}
+    }
+    if (!(await lookups[field]())) throw new NotFoundException(\`\${field} \${id} not found\`)
+  }
+`
+    : ''
+
+  const enumImports = enumFilters.map((f) => enumConst(M, f.name))
+  const nestImports = ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
+  const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
+  const extraData = slot(preset, 'service.createData', mod, '      ')
+  const createData = extraData
+    ? `{\n      ...(this.toData(dto) as Prisma.${M}UncheckedCreateInput),\n${extraData}    }`
+    : `this.toData(dto) as Prisma.${M}UncheckedCreateInput`
+  const hooks = slot(preset, 'service.hooks', mod, '  ')
+  const sortColumn = mod.fields.find((f) => f.name === sortBy)?.column ?? sortBy
+
+  return `import { ${nestImports.join(', ')} } from '@nestjs/common'
+import { Prisma${refs.length ? '' : `, type ${M}`} } from '@prisma/client'
+import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
+import { isPrismaKnownRequestError } from '@telamonjs/data/nest'
+${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
+${importLines(preset, 'service.imports', mod)}import { ${[n.create, `type ${n.query}`, n.update].join(', ')} } from './${mod.name}.dto'
+
+const SORTABLE = new Set([${sortable.map(q).join(', ')}])
+
+/** Unique constraints of the definition: a violation answers 409 with its message. */
+const UNIQUES: Array<{ columns: string[]; message: string }> = ${uniques}
+
+${include}
+
+/**
+ * List, read, create, update and delete of ${mod.name}. Business rules go in
+ * the owned subclass (../${mod.name}.service.ts): override a hook or any
+ * public method there, never edit this file.
+ */
+@Injectable()
+export class ${n.base} {
+  constructor(protected readonly prisma: PrismaService) {}
+
+  async list(query: ${n.query}) {
+    const { page, pageSize } = sanitizePaginationParams({
+      page: Number(query.page) || undefined,
+      pageSize: Number(query.pageSize) || undefined,
+    })
+    const sortBy = query.sortBy && SORTABLE.has(query.sortBy) ? query.sortBy : ${q(sortColumn)}
+    const sortOrder = query.sortOrder === 'asc' || query.sortOrder === 'desc' ? query.sortOrder : ${q(sortOrder)}
+
+    const where: Prisma.${M}WhereInput = {}
+${listWhere.join('\n')}
+${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await Promise.all([
+      this.prisma.client.${n.delegate}.findMany({
+        where,${refs.length ? `\n        include: ${n.delegate}Include,` : ''}
+        orderBy: { [sortBy]: sortOrder },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.client.${n.delegate}.count({ where }),
+    ])
+    return createPaginatedResponse(rows.map((row) => this.toOutput(row)), total, page, pageSize)
+  }
+
+  async getById(id: string) {
+    return this.toOutput(await this.find(id))
+  }
+
+  async create(dto: ${n.create}) {
+    const data = await this.beforeCreate(${createData})
+    try {
+      return this.toOutput(await this.prisma.client.${n.delegate}.create({ data${includeArg} }))
+    } catch (error) {
+      this.rethrow(error)
+    }
+  }
+
+  async update(id: string, dto: ${n.update}) {
+    await this.find(id)
+    const data = await this.beforeUpdate(id, this.toData(dto))
+    try {
+      return this.toOutput(await this.prisma.client.${n.delegate}.update({ where: { id }, data${includeArg} }))
+    } catch (error) {
+      this.rethrow(error)
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.find(id)
+    await this.beforeDelete(id)
+    try {
+      await this.prisma.client.${n.delegate}.delete({ where: { id } })
+    } catch (error) {
+      // onDelete: Restrict — children still point at the row
+      if (isPrismaKnownRequestError(error) && error.code === 'P2003') {
+        throw new BadRequestException('${mod.name}: the row has dependent records and cannot be deleted')
+      }
+      throw error
+    }
+  }
+
+  /** Hook: the data of a new row, after the DTO was mapped to columns. */
+  protected async beforeCreate(data: Prisma.${M}UncheckedCreateInput): Promise<Prisma.${M}UncheckedCreateInput> {
+    return data
+  }
+
+  /** Hook: the changes to an existing row, after the DTO was mapped to columns. */
+  protected async beforeUpdate(_id: string, data: Prisma.${M}UncheckedUpdateInput): Promise<Prisma.${M}UncheckedUpdateInput> {
+    return data
+  }
+
+  /** Hook: runs before a row is deleted; throw to refuse. */
+  protected async beforeDelete(_id: string): Promise<void> {}
+
+  /** Hook: what the API answers for a row. */
+  protected toOutput(row: ${M}Row) {
+    return {
+      ...row,
+${outputs.join('\n')}
+    }
+  }
+
+  /** The row, or 404. */
+  protected async find(id: string): Promise<${M}Row> {
+    const row = await this.prisma.client.${n.delegate}.findUnique({ where: { id }${includeArg} })
+    if (!row) throw new NotFoundException(\`${mod.name} \${id} not found\`)
+    return row
+  }
+
+  /** DTO → columns: dates become \`Date\`s at midnight UTC, the rest passes as is. */
+  protected toData(dto: ${n.create} | ${n.update}): Prisma.${M}UncheckedUpdateInput {
+    const data: Prisma.${M}UncheckedUpdateInput = { ...dto }
+${toDate.map((l) => `${l}\n`).join('')}    return data
+  }
+
+  /** A unique of the definition → 409 with its message; anything else is left to the app's exception filter. */
+  protected rethrow(error: unknown): never {
+    if (isPrismaKnownRequestError(error) && error.code === 'P2002') {
+      const target = error.meta?.target
+      const hit = UNIQUES.find((u) =>
+        Array.isArray(target)
+          ? target.length === u.columns.length && u.columns.every((c) => target.includes(c))
+          : typeof target === 'string' && u.columns.every((c) => target.includes(c))
+      )
+      if (hit) throw new ConflictException(hit.message)
+    }
+    throw error
+  }
+${parentCheck}${hooks ? `\n${hooks}` : ''}}
+`
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+
+export function indexFile(mod: NormalizedModule): string {
+  const n = nestNames(mod)
+  return `import { ${n.service} } from '../${mod.name}.service'
+import { ${n.controller} } from './${mod.name}.controller'
+
+export const CONTROLLERS = [${n.controller}]
+export const PROVIDERS = [${n.service}]
+`
+}
+
+export function ownedServiceFile(mod: NormalizedModule): string {
+  const n = nestNames(mod)
+  return `import { Injectable } from '@nestjs/common'
+import { ${n.base} } from './generated/${mod.name}.service.base'
+
+/**
+ * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
+ * and never rewritten: override the hooks of ${n.base} (beforeCreate,
+ * beforeUpdate, beforeDelete, toOutput, assertParentVisible) or any public method.
+ */
+@Injectable()
+export class ${n.service} extends ${n.base} {}
+`
+}
+
+export function ownedModuleFile(mod: NormalizedModule): string {
+  const n = nestNames(mod)
+  return `import { Module } from '@nestjs/common'
+import { CONTROLLERS, PROVIDERS } from './generated'
+import { ${n.service} } from './${mod.name}.service'
+
+/** Created once by \`telamonjs generate module\`: add hand-written controllers and providers here. */
+@Module({ controllers: [...CONTROLLERS], providers: [...PROVIDERS], exports: [${n.service}] })
+export class ${n.module} {}
+`
+}

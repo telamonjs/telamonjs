@@ -1,0 +1,230 @@
+/**
+ * Loads `telamonjs.config.ts` and the module definitions in `modulesDir` with
+ * jiti, validates each one and normalizes them into the model the templates
+ * read: every default applied, refs resolved to their parent, inverse
+ * relations computed. Errors name the file (relative to the app root) and the key.
+ */
+import { existsSync, readdirSync } from 'node:fs'
+import { basename, extname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createJiti } from 'jiti'
+import type { ModuleDefinition, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
+import { camelCase, capitalize } from '../utils/formatters.js'
+import { assertValidPreset, composePresets, type ComposedPreset } from './presets.js'
+import { assertValidModule } from './validate.js'
+
+export interface ResolvedModuleConfig {
+  modulesDir: string
+  i18n: { source: string }
+  presets: ModulePreset[]
+  /** `presets` composed in order (design §4.3). */
+  preset: ComposedPreset
+}
+
+export type { InverseRelation, NormalizedField, NormalizedModule, ResolvedRef } from '../../../module/index.js'
+
+export interface LoadedModules {
+  config: ResolvedModuleConfig
+  /** Sorted by name. */
+  modules: NormalizedModule[]
+}
+
+export const CONFIG_FILES = ['telamonjs.config.ts', 'telamonjs.config.mts', 'telamonjs.config.js', 'telamonjs.config.mjs']
+const DEFINITION_EXT = new Set(['.ts', '.mts', '.js', '.mjs'])
+const DEFAULT_MODULES_DIR = 'telamonjs/modules'
+
+// A definition runs against the CLI that reads it, not the app's installed copy
+// (no version skew in link mode, nothing to install). `.js` once built, `.ts` under vitest.
+function selfModulePath(): string {
+  const js = fileURLToPath(new URL('../../../module/index.js', import.meta.url))
+  return existsSync(js) ? js : js.replace(/\.js$/, '.ts')
+}
+
+export async function loadModules(appRoot: string, opts: { modulesDir?: string } = {}): Promise<LoadedModules> {
+  const root = resolve(appRoot)
+  // ponytail: no fs/module cache -- a CLI run loads each file once, and tests reuse paths.
+  const jiti = createJiti(import.meta.url, {
+    alias: { '@telamonjs/cli/module': selfModulePath() },
+    fsCache: false,
+    moduleCache: false,
+  })
+  const load = async (file: string, what: string): Promise<unknown> => {
+    let mod: Record<string, unknown>
+    try {
+      mod = await jiti.import<Record<string, unknown>>(file)
+    } catch (error) {
+      throw new Error(`${relative(root, file)}: could not load: ${(error as Error).message}`)
+    }
+    if (!('default' in mod)) throw new Error(`${relative(root, file)}: export default ${what}({ … }) is missing`)
+    return mod.default
+  }
+
+  const configFile = CONFIG_FILES.map(f => join(root, f)).find(existsSync)
+  const config = resolveConfig(configFile ? await load(configFile, 'defineConfig') : {}, configFile ? relative(root, configFile) : '')
+  if (opts.modulesDir) config.modulesDir = opts.modulesDir
+
+  const dir = join(root, config.modulesDir)
+  const files = existsSync(dir)
+    ? readdirSync(dir)
+        .filter(f => DEFINITION_EXT.has(extname(f)) && !f.endsWith('.d.ts'))
+        .sort()
+        .map(f => join(dir, f))
+    : []
+
+  const raw: Array<{ file: string; value: unknown }> = []
+  for (const file of files) {
+    raw.push({ file: relative(root, file), value: await load(file, 'defineModule') })
+  }
+
+  const known = raw.map(r => (r.value as { name?: unknown }).name).filter((n): n is string => typeof n === 'string')
+  const reserved = config.presets.flatMap(p => p.reserved ?? [])
+  const validators = new Map<string, NonNullable<NormalizedField['validator']>>()
+  const defs = raw.map(({ file, value }) => {
+    const definition = assertValidModule(expandKinds(value, config.preset.kinds, validators), { file, modules: known, reserved })
+    const stem = basename(file, extname(file))
+    if (definition.name !== stem) throw new Error(`${file}: name: "${definition.name}" must match the file name (${stem})`)
+    for (const p of config.presets) {
+      const error = p.meta?.(definition.meta ?? {}, definition)
+      if (error) throw new Error(`${file}: meta: ${error} (preset ${p.name})`)
+    }
+    return { file, definition }
+  })
+
+  const modules = normalize(defs)
+  for (const m of modules) {
+    for (const f of m.fields) {
+      const validator = validators.get(`${m.name}.${f.name}`)
+      if (validator) f.validator = validator
+    }
+  }
+  return { config, modules }
+}
+
+function resolveConfig(value: unknown, file: string): ResolvedModuleConfig {
+  const fail = (key: string, message: string) => new Error(`${file}: ${key}: ${message}`)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw fail('(config)', 'export default defineConfig({ … })')
+  const c = value as Record<string, unknown>
+  if (c.modulesDir !== undefined && (typeof c.modulesDir !== 'string' || c.modulesDir.trim() === '')) throw fail('modulesDir', 'must be a non-empty string')
+  const i18n = c.i18n as { source?: unknown } | undefined
+  if (i18n !== undefined && (typeof i18n !== 'object' || i18n === null)) throw fail('i18n', 'must be { source? }')
+  if (i18n?.source !== undefined && typeof i18n.source !== 'string') throw fail('i18n.source', 'must be a locale, e.g. "pt-BR"')
+  if (c.presets !== undefined && !Array.isArray(c.presets)) throw fail('presets', 'must be an array of definePreset({ … })')
+  const presets = (c.presets ?? []) as unknown[]
+  presets.forEach((p, i) => assertValidPreset(p, (key, message) => fail(`presets[${i}]${key}`, message)))
+  return {
+    modulesDir: (c.modulesDir as string | undefined) ?? DEFAULT_MODULES_DIR,
+    i18n: { source: (i18n?.source as string | undefined) ?? 'pt-BR' },
+    presets: presets as ModulePreset[],
+    preset: composePresets(presets as ModulePreset[]),
+  }
+}
+
+function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>): NormalizedModule[] {
+  // Pass 1: displays, which refs need from their parent.
+  const byName = new Map<string, { file: string; definition: ModuleDefinition; display: string }>()
+  for (const { file, definition: d } of defs) {
+    const display = d.display ?? Object.entries(d.fields).find(([, f]) => f.type === 'text')?.[0]
+    if (!display) throw new Error(`${file}: display: no text field to name a row; set display to one of the fields`)
+    byName.set(d.name, { file, definition: d, display })
+  }
+
+  // Pass 2: fields and module defaults.
+  const modules = [...byName.values()].map(({ file, definition: d, display }): NormalizedModule => {
+    const refModels = Object.values(d.fields).map(f => (f.type === 'ref' ? resolveRef(f, byName).model : undefined))
+    const fields = Object.entries(d.fields).map(([name, f]): NormalizedField => {
+      const common = { name, column: name, optional: f.optional ?? false, hidden: f.hidden ?? [] }
+      if (f.type === 'decimal') return { ...f, ...common, precision: f.precision ?? 14, scale: f.scale ?? 2 }
+      if (f.type !== 'ref') return { ...f, ...common }
+      const ref = resolveRef(f, byName)
+      // Two refs to one model need a name on both sides of each relation.
+      if (refModels.filter(m => m === ref.model).length > 1) ref.relationName = `${d.model}${capitalize(name)}`
+      // `ref` is the one source of the parent; drop the raw hand-written-parent keys.
+      const { model: _m, client: _c, display: _d, ...rest } = f
+      return { ...rest, ...common, column: `${name}Id`, ref }
+    })
+    const columnOf = (n: string) => fields.find(f => f.name === n)?.column ?? n
+    const list = d.list ?? {}
+    return {
+      file,
+      name: d.name,
+      model: d.model,
+      label: d.label,
+      display,
+      fields,
+      unique: (d.unique ?? []).map(u => ({ fields: u.fields, columns: u.fields.map(columnOf), message: u.message })),
+      list: {
+        columns: list.columns ?? fields.filter(f => !f.hidden.includes('list')).map(f => f.name),
+        search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
+        sort: list.sort ?? { by: 'createdAt', order: 'desc' },
+        filters: list.filters ?? [],
+      },
+      ...(d.detail ? { detail: d.detail } : {}),
+      ...(d.parent
+        ? {
+            parent: {
+              field: d.parent.field,
+              module: (d.fields[d.parent.field] as RefField).module,
+              ...(d.parent.tab ? { tab: d.parent.tab } : {}),
+              standalone: d.parent.standalone ?? true,
+            },
+          }
+        : {}),
+      permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
+      menu: d.menu ?? {},
+      own: d.own ?? [],
+      meta: d.meta ?? {},
+      inverse: [],
+    }
+  })
+
+  // Pass 3: inverse relations on generated parents.
+  const index = new Map(modules.map(m => [m.name, m]))
+  for (const child of modules) {
+    for (const f of child.fields) {
+      if (f.type !== 'ref' || !f.ref.generated) continue
+      const parent = index.get(f.ref.module)
+      if (!parent) continue
+      const tab = child.parent?.field === f.name ? child.parent.tab : undefined
+      if (tab && !parent.detail) {
+        throw new Error(`${child.file}: parent.tab: ${parent.name} has no detail page; add detail: { tabs: [{ id: 'data', label: '…', order: 10 }] } to ${parent.file}`)
+      }
+      parent.inverse.push({
+        name: camelCase(child.name) + (f.ref.relationName ? capitalize(f.name) : ''),
+        module: child.name,
+        model: child.model,
+        field: f.name,
+        ...(f.ref.relationName ? { relationName: f.ref.relationName } : {}),
+        ...(tab ? { tab } : {}),
+      })
+    }
+  }
+  for (const m of modules) m.inverse.sort((a, b) => a.name.localeCompare(b.name))
+  return modules.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * `value` with each field of a preset kind turned into its base type (the
+ * kind's keys as defaults), so validation and templates see a built-in type;
+ * the kind's DTO validator goes to `validators` (`<module>.<field>`).
+ */
+function expandKinds(value: unknown, kinds: ComposedPreset['kinds'], validators: Map<string, NonNullable<NormalizedField['validator']>>): unknown {
+  const d = value as { name?: unknown; fields?: unknown }
+  if (!kinds.size || typeof d !== 'object' || d === null || typeof d.fields !== 'object' || d.fields === null) return value
+  const fields = Object.fromEntries(
+    Object.entries(d.fields as Record<string, unknown>).map(([name, f]) => {
+      const kind = typeof f === 'object' && f !== null ? kinds.get((f as { type?: string }).type ?? '') : undefined
+      if (!kind) return [name, f]
+      const { base, validator, ...defaults } = kind
+      if (validator) validators.set(`${String(d.name)}.${name}`, validator)
+      return [name, { ...defaults, ...(f as object), type: base }]
+    })
+  )
+  return { ...d, fields }
+}
+
+function resolveRef(f: RefField, byName: Map<string, { definition: ModuleDefinition; display: string }>): ResolvedRef {
+  const parent = byName.get(f.module)
+  if (parent) return { module: f.module, model: parent.definition.model, client: `${camelCase(f.module)}Api`, display: parent.display, generated: true }
+  // validateModule guarantees all three when the module has no definition.
+  return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }
+}

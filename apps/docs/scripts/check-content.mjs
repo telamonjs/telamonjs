@@ -24,7 +24,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { LIBRARY_PACKAGES, PACKAGES, ROOT, entryPoints, readJson } from '../../../scripts/docs/exports-lib.mjs'
+import { PACKAGES, ROOT, entryPoints, readJson } from '../../../scripts/docs/exports-lib.mjs'
 import { checkFacts } from '../../../scripts/docs/check-facts.mjs'
 
 const DOCS_PREFIX = 'apps/docs/content/docs/'
@@ -56,7 +56,7 @@ const DEPRECATED = readJson(join(ROOT, 'packages/cli/src/commands/migrate/deprec
 
 // ── export maps: '@telamonjs/ui/charts' -> Set(names) | null (non-module entry) ─
 const ENTRY_EXPORTS = new Map()
-for (const p of LIBRARY_PACKAGES) for (const e of entryPoints(p)) ENTRY_EXPORTS.set(e.spec, e.exports)
+for (const p of PACKAGES) for (const e of entryPoints(p)) ENTRY_EXPORTS.set(e.spec, e.exports)
 if ((ENTRY_EXPORTS.get('@telamonjs/ui')?.size ?? 0) < 100) {
   console.error('check-content: the ui root export set looks empty -- the export parser needs updating')
   process.exit(1)

@@ -188,6 +188,25 @@ describe('addAdmin', () => {
       expect(result.nextSteps.at(-1)).toContain('src/lib/mail.ts')
     })
 
+    it('per-namespace messages (messages/<locale>/<ns>.json): merges into existing namespaces, new ones get a file', () => {
+      for (const locale of ['pt-BR', 'en', 'es']) {
+        const file = join(app, 'messages', `${locale}.json`)
+        const data = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
+        mkdirSync(join(app, 'messages', locale))
+        for (const [ns, block] of Object.entries(data)) {
+          writeFileSync(join(app, 'messages', locale, `${ns}.json`), `${JSON.stringify(block, null, 2)}\n`)
+        }
+        rmSync(file)
+      }
+
+      addAdmin('audit', { cwd: app })
+
+      expect(JSON.parse(read(app, 'messages/pt-BR/nav.json'))).toMatchObject({ users: 'Usuários', audit: 'Auditoria' })
+      expect(JSON.parse(read(app, 'messages/en/auditoria.json')).title).toBe('Audit log')
+      expect(JSON.parse(read(app, 'messages/es/auditoria.json')).columns.who).toBe('Quién')
+      expect(existsSync(join(app, 'messages', 'pt-BR.json'))).toBe(false)
+    })
+
     it('is idempotent: a second run changes nothing and duplicates nothing', () => {
       addAdmin('audit', { cwd: app })
       addAdmin('parameters', { cwd: app })

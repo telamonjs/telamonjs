@@ -1476,4 +1476,57 @@ Types:
 
 ## @telamonjs/cli
 
-No library entry points: the package only ships bins. Bins: `create-telamonjs-app` · `telamonjs`.
+Bins: `create-telamonjs-app` · `telamonjs`. Library entry points (types and helpers for definition files):
+
+### `@telamonjs/cli/module`
+
+Runtime:
+
+- `MODULE_SLOTS`
+- `MODULE_TEMPLATES`
+- `defineConfig`
+- `defineModule`
+- `definePreset`
+
+Types:
+
+- `AfterGenerateContext` (type)
+- `BooleanField` (type)
+- `CoordinateField` (type)
+- `DateField` (type)
+- `DecimalField` (type)
+- `EnumField` (type)
+- `FieldBase` (type)
+- `FieldKind` (type)
+- `FieldKindValidator` (type)
+- `IntField` (type)
+- `InverseRelation` (type)
+- `KindField` (type)
+- `ModelField` (type)
+- `ModuleConfig` (type)
+- `ModuleDefinition` (type)
+- `ModuleField` (type)
+- `ModuleFieldKinds` (type)
+- `ModuleFieldType` (type)
+- `ModuleFields` (type)
+- `ModuleFragment` (type)
+- `ModuleList` (type)
+- `ModuleMeta` (type)
+- `ModuleParent` (type)
+- `ModulePreset` (type)
+- `ModuleSlot` (type)
+- `ModuleTab` (type)
+- `ModuleTemplateId` (type)
+- `ModuleUnique` (type)
+- `NormalizedField` (type)
+- `NormalizedModule` (type)
+- `NormalizedRefField` (type)
+- `PresetFile` (type)
+- `RefField` (type)
+- `ResolvedRef` (type)
+- `SharedLine` (type)
+- `TextField` (type)
+
+### `@telamonjs/cli/package.json`
+
+File `./package.json`, no named exports.

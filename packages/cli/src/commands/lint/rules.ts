@@ -30,6 +30,7 @@ import {
   lineOf,
   maxTabCount,
   numberValue,
+  parse,
   prop,
   resolveComponent,
   stringValue,
@@ -229,13 +230,30 @@ const noFetchInConfig: ConfigRule = (ctx) =>
   )
 
 const CRUD_PAGES = ['adicionar/page.tsx', 'new/page.tsx', '[id]/page.tsx', '[id]/editar/page.tsx', '[id]/edit/page.tsx']
+const DETAIL_PAGE = '[id]/page.tsx'
+
+/**
+ * A detail hub (`telamonjs generate module`, `detail.tabs`): renders
+ * `<AdminTabs>`, calls `useTabUrlSync`, and has no form (no `<form>`, no
+ * `*Form` component, no react-hook-form). Records are still created and
+ * edited in the list's dialogs; the hub only reads.
+ */
+function isDetailHub(file: string): boolean {
+  const { sf } = parse(file)
+  const tags = jsxTags(sf).map(jsxTagName)
+  const hasForm = tags.some((t) => t === 'form' || /Form$/.test(t)) || [...imports(sf).values()].includes('react-hook-form')
+  return tags.includes('AdminTabs') && callsTo(sf, 'useTabUrlSync').length > 0 && !hasForm
+}
 
 const noCrudPages: ConfigRule = (ctx) => {
   const dir = dirname(ctx.file)
-  return CRUD_PAGES.filter((p) => existsSync(join(dir, p))).map((p) => ({
+  return CRUD_PAGES.filter((p) => existsSync(join(dir, p)) && !(p === DETAIL_PAGE && isDetailHub(join(dir, p)))).map((p) => ({
     rule: 'no-crud-pages',
     severity: 'error' as const,
-    message: `route \`${p}\` is not allowed — CRUD happens in the ListPage dialogs (\`dialogs.create/edit/view\`)`,
+    message:
+      p === DETAIL_PAGE
+        ? `route \`${p}\` is only allowed as a detail hub (AdminTabs + useTabUrlSync, no form) — CRUD happens in the ListPage dialogs (\`dialogs.create/edit/view\`)`
+        : `route \`${p}\` is not allowed — CRUD happens in the ListPage dialogs (\`dialogs.create/edit/view\`)`,
     file: join(dir, p),
     line: 1,
   }))

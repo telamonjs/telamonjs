@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest'
+import { assertValidModule, validateModule, type ModuleIssue } from './validate.js'
+
+/** A valid definition exercising every field type; each test breaks one thing. */
+function base(): Record<string, unknown> {
+  return {
+    name: 'communities',
+    model: 'Community',
+    label: { one: 'Comunidade', other: 'Comunidades' },
+    display: 'name',
+    fields: {
+      territory: { type: 'ref', module: 'territories', label: 'Território' },
+      name: { type: 'text', label: 'Nome', maxLength: 120 },
+      kind: { type: 'enum', label: 'Tipo', values: { settlement: 'Assentamento', other: 'Outro' }, default: 'other' },
+      state: { type: 'text', label: 'UF', pattern: '^[A-Z]{2}$', transform: 'upper' },
+      foundedOn: { type: 'date', label: 'Fundação', optional: true, default: '2024-02-29' },
+      active: { type: 'boolean', label: 'Ativa', default: true },
+      families: { type: 'int', label: 'Famílias', default: 0 },
+      area: { type: 'decimal', label: 'Área', precision: 10, scale: 4 },
+      latitude: { type: 'coordinate', axis: 'lat', optional: true, label: 'Latitude' },
+      longitude: { type: 'coordinate', axis: 'lng', optional: true, label: 'Longitude', hidden: ['list'] },
+    },
+    unique: [{ fields: ['territory', 'name'], message: 'Já existe' }],
+    list: {
+      columns: ['name', 'territory', 'kind'],
+      search: ['name', 'state'],
+      sort: { by: 'name', order: 'asc' },
+      filters: ['territory', 'kind'],
+    },
+    detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }] },
+    permissions: { read: 'communities.read', write: 'communities.write' },
+    menu: { icon: 'Home', group: 'registry', order: 20 },
+    own: ['page.tsx'],
+    meta: { scope: 'tenant' },
+  }
+}
+
+const opts = { modules: ['communities', 'territories', 'projects'] }
+
+/** Applies `edit` to a fresh valid definition and returns the issues. */
+function issuesOf(edit: (d: Record<string, any>) => void, options: Parameters<typeof validateModule>[1] = opts): ModuleIssue[] {
+  const d = base()
+  edit(d)
+  return validateModule(d, options)
+}
+
+function expectIssue(edit: (d: Record<string, any>) => void, path: string, message: RegExp, options?: Parameters<typeof validateModule>[1]) {
+  const issues = issuesOf(edit, options)
+  expect(issues, JSON.stringify(issues)).toContainEqual({ path, message: expect.stringMatching(message) })
+}
+
+describe('validateModule', () => {
+  describe('valid definitions', () => {
+    it('accepts a definition using every field type and every section', () => {
+      expect(validateModule(base(), opts)).toEqual([])
+    })
+
+    it('accepts the minimal shape (name, model, label, fields)', () => {
+      expect(
+        validateModule({ name: 'tags', model: 'Tag', label: { one: 'Tag', other: 'Tags' }, fields: { name: { type: 'text', label: 'Nome' } } }),
+      ).toEqual([])
+    })
+
+    it('accepts a ref to a hand-written parent that names model, client and display', () => {
+      expect(
+        issuesOf(d => {
+          d.fields.owner = { type: 'ref', module: 'users', label: 'Dono', model: 'User', client: 'usersClient', display: 'name' }
+        }),
+      ).toEqual([])
+    })
+
+    it('skips the unknown-ref check when no module list is given', () => {
+      expect(issuesOf(d => (d.fields.territory.module = 'elsewhere'), {})).toEqual([])
+    })
+
+    it('accepts a sub-resource whose parent field is a filter', () => {
+      expect(
+        issuesOf(d => {
+          d.parent = { field: 'territory', tab: { label: 'Comunidades', order: 30 }, standalone: false }
+        }),
+      ).toEqual([])
+    })
+  })
+
+  describe('top level', () => {
+    it('refuses a non-object definition', () => {
+      expect(validateModule(null)).toEqual([{ path: '', message: expect.stringMatching(/must be an object/) }])
+    })
+
+    it('refuses an unknown key (typo guard)', () => {
+      expectIssue(d => (d.filds = {}), 'filds', /unknown key "filds"/)
+    })
+
+    it('requires a kebab-case name', () => {
+      expectIssue(d => (d.name = 'Communities'), 'name', /kebab-case/)
+      expectIssue(d => delete d.name, 'name', /required/)
+    })
+
+    it('requires a PascalCase model', () => {
+      expectIssue(d => (d.model = 'community'), 'model', /PascalCase/)
+    })
+
+    it('requires label.one and label.other', () => {
+      expectIssue(d => (d.label = 'Comunidade'), 'label', /\{ one, other \}/)
+      expectIssue(d => (d.label = { one: 'Comunidade' }), 'label.other', /non-empty string/)
+    })
+
+    it('requires display to name a non-ref field', () => {
+      expectIssue(d => (d.display = 'title'), 'display', /"title" is not a field/)
+      expectIssue(d => (d.display = 'territory'), 'display', /cannot be a ref/)
+    })
+  })
+
+  describe('fields', () => {
+    it('requires at least one field', () => {
+      expectIssue(d => (d.fields = {}), 'fields', /at least one field/)
+    })
+
+    it('refuses an unknown type and lists the valid ones', () => {
+      expectIssue(d => (d.fields.name.type = 'select'), 'fields.name.type', /unknown type "select".*text, date, boolean, int, decimal, coordinate, enum, ref/)
+    })
+
+    it('refuses reserved names, including the ones a preset adds', () => {
+      expectIssue(d => (d.fields.id = { type: 'text', label: 'Id' }), 'fields.id', /reserved/)
+      expectIssue(d => (d.fields.createdAt = { type: 'date', label: 'Criado' }), 'fields.createdAt', /reserved/)
+      expectIssue(d => (d.fields.tenantId = { type: 'text', label: 'T' }), 'fields.tenantId', /reserved/, { ...opts, reserved: ['tenantId'] })
+    })
+
+    it('refuses a name that is not a camelCase identifier', () => {
+      expectIssue(d => (d.fields['first-name'] = { type: 'text', label: 'Nome' }), 'fields.first-name', /camelCase/)
+    })
+
+    it('refuses a field that duplicates the column of a ref', () => {
+      expectIssue(d => (d.fields.territoryId = { type: 'text', label: 'X' }), 'fields.territoryId', /duplicates the column of ref "territory"/)
+    })
+
+    it('refuses a ref whose column would be reserved', () => {
+      expectIssue(d => (d.fields.tenant = { type: 'ref', module: 'territories', label: 'T' }), 'fields.tenant', /column "tenantId" is reserved/, { ...opts, reserved: ['tenantId'] })
+    })
+
+    it('requires a label', () => {
+      expectIssue(d => delete d.fields.name.label, 'fields.name.label', /non-empty string/)
+    })
+
+    it('refuses a key that does not belong to the type', () => {
+      expectIssue(d => (d.fields.name.axis = 'lat'), 'fields.name', /unknown key "axis" for a text field/)
+    })
+
+    it('checks the common keys', () => {
+      expectIssue(d => (d.fields.name.optional = 'yes'), 'fields.name.optional', /boolean/)
+      expectIssue(d => (d.fields.name.hidden = ['detail']), 'fields.name.hidden', /'list' \| 'form'/)
+    })
+
+    it('text: pattern must compile, transform upper|lower, maxLength positive', () => {
+      expectIssue(d => (d.fields.state.pattern = '[A-Z'), 'fields.state.pattern', /not a valid regular expression/)
+      expectIssue(d => (d.fields.state.transform = 'title'), 'fields.state.transform', /'upper' \| 'lower'/)
+      expectIssue(d => (d.fields.name.maxLength = 0), 'fields.name.maxLength', /positive integer/)
+    })
+
+    it('date: default must be a real YYYY-MM-DD day', () => {
+      expectIssue(d => (d.fields.foundedOn.default = '2026-02-30'), 'fields.foundedOn.default', /YYYY-MM-DD/)
+    })
+
+    it('boolean and int: default of the right type', () => {
+      expectIssue(d => (d.fields.active.default = 'true'), 'fields.active.default', /boolean/)
+      expectIssue(d => (d.fields.families.default = 1.5), 'fields.families.default', /int4/)
+      expectIssue(d => (d.fields.families.default = 2 ** 31), 'fields.families.default', /int4/)
+    })
+
+    it('decimal: scale between 0 and precision', () => {
+      expectIssue(d => (d.fields.area.scale = 12), 'fields.area.scale', /between 0 and precision \(10\)/)
+      expectIssue(d => (d.fields.area.precision = 0), 'fields.area.precision', /positive integer/)
+    })
+
+    it('coordinate: axis is required and lat|lng', () => {
+      expectIssue(d => delete d.fields.latitude.axis, 'fields.latitude.axis', /'lat' \| 'lng'/)
+    })
+
+    it('enum: non-empty values, safe keys, labels, default among the values', () => {
+      expectIssue(d => (d.fields.kind.values = {}), 'fields.kind.values', /at least one value/)
+      expectIssue(d => (d.fields.kind.values = ['a', 'b']), 'fields.kind.values', /object of value → label/)
+      expectIssue(d => (d.fields.kind.values = { 'a.b': 'A' }), 'fields.kind.values.a.b', /letters, digits/)
+      expectIssue(d => (d.fields.kind.values = { a: '' }), 'fields.kind.values.a', /non-empty string/)
+      expectIssue(d => (d.fields.kind.default = 'village'), 'fields.kind.default', /one of: settlement, other/)
+    })
+
+    it('ref: module required, no self ref, unknown module refused', () => {
+      expectIssue(d => delete d.fields.territory.module, 'fields.territory.module', /kebab-case/)
+      expectIssue(d => (d.fields.territory.module = 'communities'), 'fields.territory.module', /refers to the module itself/)
+      expectIssue(d => (d.fields.territory.module = 'regions'), 'fields.territory.module', /unknown module "regions".*model, client and display/)
+    })
+
+    it('ref: a hand-written parent needs model, client and display together', () => {
+      expectIssue(d => (d.fields.territory = { type: 'ref', module: 'regions', label: 'R', model: 'Region' }), 'fields.territory', /all three of model, client and display/)
+    })
+  })
+
+  describe('unique', () => {
+    it('refuses unknown fields, empty and repeated entries, missing message', () => {
+      expectIssue(d => (d.unique = [{ fields: ['code'], message: 'x' }]), 'unique[0].fields', /"code" is not a field/)
+      expectIssue(d => (d.unique = [{ fields: [], message: 'x' }]), 'unique[0].fields', /non-empty array/)
+      expectIssue(d => (d.unique = [{ fields: ['name', 'name'], message: 'x' }]), 'unique[0].fields', /repeats "name"/)
+      expectIssue(d => (d.unique = [{ fields: ['name'] }]), 'unique[0].message', /non-empty string/)
+    })
+  })
+
+  describe('list', () => {
+    it('columns must be fields', () => {
+      expectIssue(d => (d.list.columns = ['nope']), 'list.columns', /"nope" is not a field/)
+    })
+
+    it('search accepts text fields only', () => {
+      expectIssue(d => (d.list.search = ['kind']), 'list.search', /"kind" is a enum field; search accepts text fields only/)
+    })
+
+    it('filters accept ref and enum fields only', () => {
+      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref or enum fields only/)
+    })
+
+    it('sort: a scalar field or a timestamp, asc|desc', () => {
+      expectIssue(d => (d.list.sort = { by: 'territory', order: 'asc' }), 'list.sort.by', /not sortable/)
+      expectIssue(d => (d.list.sort = { by: 'name', order: 'up' }), 'list.sort.order', /'asc' \| 'desc'/)
+      expect(issuesOf(d => (d.list.sort = { by: 'createdAt', order: 'desc' }))).toEqual([])
+    })
+  })
+
+  describe('detail, parent, permissions, menu, own, meta', () => {
+    it('detail tabs need unique ids, a label and a numeric order', () => {
+      expectIssue(d => d.detail.tabs.push({ id: 'data', label: 'Outra', order: 20 }), 'detail.tabs[1].id', /repeats "data"/)
+      expectIssue(d => (d.detail.tabs = [{ id: 'data', order: 10 }]), 'detail.tabs[0].label', /non-empty string/)
+      expectIssue(d => (d.detail.tabs = [{ id: 'data', label: 'D', order: '10' }]), 'detail.tabs[0].order', /number/)
+      expectIssue(d => (d.detail.tabs = []), 'detail.tabs', /at least one tab/)
+    })
+
+    it('parent.field must be a ref field', () => {
+      expectIssue(d => (d.parent = { field: 'name' }), 'parent.field', /must name a ref field/)
+    })
+
+    it('parent.field must be one of list.filters (the flat API filters by it)', () => {
+      expectIssue(d => {
+        d.parent = { field: 'territory' }
+        d.list.filters = ['kind']
+      }, 'parent.field', /add "territory" to list.filters/)
+    })
+
+    it('permissions are non-empty strings', () => {
+      expectIssue(d => (d.permissions = { read: '' }), 'permissions.read', /non-empty string/)
+    })
+
+    it('menu keys are typed', () => {
+      expectIssue(d => (d.menu = { icon: 3 }), 'menu.icon', /non-empty string/)
+      expectIssue(d => (d.menu = { order: 'first' }), 'menu.order', /number/)
+    })
+
+    it('own is a list of file names', () => {
+      expectIssue(d => (d.own = 'page.tsx'), 'own', /array of file names/)
+    })
+
+    it('meta is an object (its keys are the presets’ to validate)', () => {
+      expectIssue(d => (d.meta = 'tenant'), 'meta', /must be an object/)
+    })
+  })
+
+  it('reports every issue at once, not only the first', () => {
+    const issues = issuesOf(d => {
+      d.name = 'Bad Name'
+      d.fields.name.type = 'nope'
+      d.list.filters = ['name']
+    })
+    expect(issues.map(i => i.path)).toEqual(expect.arrayContaining(['name', 'fields.name.type', 'list.filters']))
+  })
+})
+
+describe('assertValidModule', () => {
+  it('returns the definition when it is valid', () => {
+    const d = base()
+    expect(assertValidModule(d, { ...opts, file: 'telamonjs/modules/communities.ts' })).toBe(d)
+  })
+
+  it('throws one error naming the file and every key', () => {
+    const d = base()
+    d.model = 'community'
+    ;(d.fields as Record<string, unknown>).id = { type: 'text', label: 'Id' }
+    expect(() => assertValidModule(d, { ...opts, file: 'telamonjs/modules/communities.ts' })).toThrow(
+      /telamonjs\/modules\/communities\.ts: invalid module definition \(2 issues\)\n {2}- model: .*PascalCase.*\n {2}- fields\.id: .*reserved/,
+    )
+  })
+})

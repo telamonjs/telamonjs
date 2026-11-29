@@ -20,6 +20,7 @@
     "patterns/theming",
     "patterns/i18n",
     "---Guides---",
+    "guides/generate-module",
     "patterns/nested-data",
     "patterns/crud-field",
     "patterns/dashboard",

@@ -1,0 +1,150 @@
+/**
+ * Plans the API slice of one module in a monorepo: the Prisma model, the Nest
+ * module under `apps/api/src/modules/<name>/`, the permission catalog lines
+ * and the `AppModule` registration.
+ */
+import { existsSync, readdirSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { schemaFolder } from '../../../_shared/layout.js'
+import type { Layout } from '../../../_shared/layout.js'
+import { inverseRegion, withInverseRegion, type GenerationPlan } from '../engine.js'
+import type { Formatter } from '../format.js'
+import type { SharedLine } from '../../../../module/index.js'
+import type { NormalizedModule } from '../load.js'
+import { NO_PRESET, type ComposedPreset } from '../presets.js'
+import { controllerFile, dtoFile, indexFile, nestNames, ownedModuleFile, ownedServiceFile, serviceBaseFile } from './nest.js'
+import { inverseLineFor, prismaModel } from './prisma.js'
+import { harnessFile, ownedSpecFile, specFile } from './spec.js'
+
+export interface ApiContext {
+  root: string
+  layout: Layout
+  format: Formatter
+  /** The app's presets, composed (`loadModules(root).config.preset`). */
+  preset?: ComposedPreset
+  /** The shared package's name (`@acme/shared`): the DTOs import `<name>/domain/<module>`. */
+  sharedPackage: string
+  /** Every definition of the app: the spec creates parents and children through their bodies. */
+  modules?: NormalizedModule[]
+}
+
+const PERMISSION_ITEM = /^\s*\{ code: '([^']+)'/
+const MODULE_IMPORT = /^import \{ (\w+Module) \} from '\.\/modules\//
+const MODULE_ENTRY = /^\s*(\w+Module),\s*$/
+
+export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: ApiContext): Promise<void> {
+  const { root, layout, format } = ctx
+  const preset = ctx.preset ?? NO_PRESET
+  const header = { source: mod.file }
+  planPrisma(plan, mod, layout, root, preset)
+
+  // Nest module: generated files, then the owned seams
+  const dir = join(root, 'apps/api/src/modules', mod.name)
+  const render = (id: Parameters<ComposedPreset['render']>[0], builtin: () => string) => preset.render(id, mod, builtin)
+  const generated: Array<[string, string]> = [
+    [`generated/${mod.name}.dto.ts`, render('api.dto', () => dtoFile(mod, ctx.sharedPackage, preset))],
+    [`generated/${mod.name}.controller.ts`, render('api.controller', () => controllerFile(mod, preset))],
+    [`generated/${mod.name}.service.base.ts`, render('api.service.base', () => serviceBaseFile(mod, ctx.sharedPackage, preset))],
+    ['generated/index.ts', render('api.index', () => indexFile(mod))],
+    [`generated/${mod.name}.int.spec.ts`, render('api.spec', () => specFile(mod, ctx.modules ?? [mod], ctx.sharedPackage, preset))],
+  ]
+  for (const [file, body] of generated) {
+    const path = join(dir, file)
+    const owner = file.includes('service.base') ? `${mod.name}.service.ts` : file.endsWith('.int.spec.ts') ? `${mod.name}.spec.ts` : `${mod.name}.module.ts`
+    plan.generated(path, await format(path, body), { ...header, seam: owner })
+  }
+  for (const [file, body] of [
+    [`${mod.name}.service.ts`, render('api.service', () => ownedServiceFile(mod))],
+    [`${mod.name}.module.ts`, render('api.module', () => ownedModuleFile(mod))],
+    [`${mod.name}.spec.ts`, ownedSpecFile(mod)],
+  ] as const) {
+    const path = join(dir, file)
+    plan.owned(path, await format(path, body))
+  }
+  // the harness of every spec, once per app
+  const harness = join(root, 'apps/api/test/int-harness.ts')
+  if (!plan.files.has(harness) && !plan.kept.includes(relative(root, harness))) plan.owned(harness, await format(harness, harnessFile()))
+
+  // Shared files: one sorted line each, an existing key left alone; presets may replace them
+  for (const { path, manual, id: _id, ...options } of preset.sharedLines(mod, builtinSharedLines(mod, layout, root))) {
+    plan.insertLine(resolve(root, path), options, manual ?? `add ${options.line}`)
+  }
+}
+
+/** The built-in shared lines of a module: the catalog (`permissions`) and `AppModule`. */
+function builtinSharedLines(mod: NormalizedModule, layout: Layout, root: string): SharedLine[] {
+  const category = mod.label.other.replace(/'/g, "\\'")
+  const words = mod.name.replace(/-/g, ' ')
+  const permissions = [
+    { code: mod.permissions.read, description: `View ${words}` },
+    { code: mod.permissions.write, description: `Create, edit and delete ${words}` },
+  ]
+  const appModule = join(root, 'apps/api/src/app.module.ts')
+  const { module: className } = nestNames(mod)
+  return [
+    ...permissions.map((p): SharedLine => {
+      const line = `{ code: '${p.code}', category: '${category}', description: '${p.description}' },`
+      return { id: 'permissions', path: layout.rbac, start: /export const PERMISSIONS[^=]*=\s*\[/, end: /^\s*\]/, item: PERMISSION_ITEM, line, manual: `add to PERMISSIONS: ${line}` }
+    }),
+    {
+      id: 'app-module.import',
+      path: appModule,
+      item: MODULE_IMPORT,
+      line: `import { ${className} } from './modules/${mod.name}/${mod.name}.module'`,
+      manual: `import ${className} from './modules/${mod.name}/${mod.name}.module'`,
+    },
+    {
+      id: 'app-module.entry',
+      path: appModule,
+      start: /^\s*imports:\s*\[/,
+      end: /^ {0,2}\],?\s*$/,
+      item: MODULE_ENTRY,
+      line: `${className},`,
+      manual: `add ${className} to the imports of AppModule`,
+    },
+  ]
+}
+
+/** The model: its own file in a schema folder, or a marked block in schema.prisma. */
+function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout, root: string, preset: ComposedPreset): void {
+  const header = { source: mod.file }
+  const folder = schemaFolder(layout.prismaDir)
+  const schemaPath = join(layout.prismaDir, 'schema.prisma')
+  const ownPath = folder ? join(folder, `${mod.name}.prisma`) : schemaPath
+  const own = plan.read(ownPath)
+  const ownText = folder ? own : blockOf(own, mod.name)
+
+  // Every schema source but this module's own model, to find a hand-written one in the way
+  const others = folder
+    ? readdirSync(folder)
+        .filter((f) => f.endsWith('.prisma') && f !== `${mod.name}.prisma`)
+        .map((f) => [join(folder, f), plan.read(join(folder, f)) ?? ''] as const)
+    : [[schemaPath, ownText === undefined ? (own ?? '') : (own ?? '').replace(ownText, '')] as const]
+  const clash = others.find(([, text]) => new RegExp(`^model\\s+${mod.model}\\s*\\{`, 'm').test(text))
+  if (clash) plan.refused.push({ path: relative(root, clash[0]), reason: 'foreign' })
+
+  const body = withInverseRegion(preset.render('prisma.model', mod, () => prismaModel(mod, preset)), inverseRegion(ownText))
+  if (folder) plan.generated(ownPath, body, header)
+  else if (existsSync(schemaPath) || own !== undefined) plan.generatedBlock(schemaPath, mod.name, body, header)
+  else plan.warnings.push(`${relative(root, layout.prismaDir)} has no schema.prisma nor schema/ folder: model ${mod.model} was not written`)
+
+  // A hand-written parent needs the inverse side of each ref by hand
+  const allSchema = folder ? readdirSync(folder).map((f) => plan.read(join(folder, f)) ?? '').join('\n') : (plan.read(schemaPath) ?? '')
+  for (const f of mod.fields) {
+    if (f.type !== 'ref' || f.ref.generated) continue
+    const { name, line } = inverseLineFor(mod, f)
+    const parent = allSchema.match(new RegExp(`^model\\s+${f.ref.model}\\s*\\{[\\s\\S]*?^\\}`, 'm'))?.[0] ?? ''
+    if (!new RegExp(`^\\s*${name}\\s+${mod.model}\\[\\]`, 'm').test(parent)) {
+      plan.warnings.push(`model ${f.ref.model} needs the other side of ${mod.model}.${f.name}; add: ${line}`)
+    }
+  }
+}
+
+/** The text between `// telamonjs:module:<id>` and its end marker, or undefined. */
+function blockOf(text: string | undefined, id: string): string | undefined {
+  if (text === undefined) return undefined
+  const begin = `// telamonjs:module:${id}\n`
+  const start = text.indexOf(begin)
+  const stop = text.indexOf(`// telamonjs:module:${id}:end`, start)
+  return start === -1 || stop === -1 ? undefined : text.slice(start, stop)
+}
