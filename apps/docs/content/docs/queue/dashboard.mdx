@@ -199,7 +199,7 @@ The reference NestJS backend exposes this REST surface (all under `/v1`):
 | Method   | Endpoint                                  | Purpose                                        |
 | -------- | ----------------------------------------- | ---------------------------------------------- |
 | `GET`    | `/v1/queue/stats`                         | `DashboardStats` — totals + per-queue stats    |
-| `GET`    | `/v1/admin/metrics/redis`                 | Redis connection metrics                       |
+| `GET`    | `/v1/admin/metrics/redis`                 | Redis connection metrics (`QueueHttpModule` with `redisMetrics: true`) |
 | `GET`    | `/v1/queue/jobs?queue&state&limit`        | Jobs of one queue/state                        |
 | `GET`    | `/v1/queue/jobs/all?status&queue&search&limit&offset` | Jobs across all queues, filtered   |
 | `GET`    | `/v1/queue/history?queue&limit`           | History of one queue                           |
@@ -264,6 +264,36 @@ a revoked session or a removed `readPermission` stops the feed within that time.
 The stream's last frame is `event: reconnect`, so the dashboard reconnects at
 once and keeps showing `connected`. A client that stops reading is dropped
 sooner: once 1 MiB of frames is waiting for it, the route closes the stream.
+
+### Your own guard stack
+
+An app with its own guards and decorators passes them through `decorators`
+instead of writing its own controller. `controller` goes on every controller the
+module mounts, `read` on every `GET` route (the SSE stream included) and `write`
+on every `POST`/`PATCH` route, on top of `guards` and the permissions:
+
+```ts
+QueueHttpModule.forRoot({
+  depsFactory: (redis: Redis) => ({ queues, contracts, redis }), // no jobConfigStore
+  inject: [REDIS_CLIENT],
+  getActor: req => req.user.email,
+  decorators: {
+    controller: [UseGuards(HostGuard), SkipTenant()],
+    read: [DenyRoles('GUEST')],
+    write: [Roles('ADMIN')],
+  },
+  redisMetrics: true,
+})
+```
+
+- **`jobConfigStore` is optional** in the deps. Without it the job config routes
+  (`config`, `config/:jobName`, its PATCH, the toggles and the config history)
+  answer 501, and every other route works.
+- **`redisMetrics: true`** mounts `GET /v1/admin/metrics/redis`, the route the
+  dashboard's Redis panel reads, answering `getRedisConnectionMetrics(deps.redis)`
+  (501 without `redis` in the deps). It is a read route: `guards`,
+  `readPermission` and the `controller`/`read` decorators apply. It is off by
+  default, so it can't shadow a route the app already serves at that path.
 
 ## Real-time updates (SSE)
 

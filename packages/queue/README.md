@@ -233,6 +233,34 @@ Each option takes what `@Permissions(...)` takes: a string, or a list of clauses
 permissions guard enforces them, so it must run on these routes. Omit both and
 the behaviour is unchanged.
 
+**An app with its own guard stack** passes its decorators instead of writing
+its own controller. `controller` goes on every controller the module mounts,
+`read` on every `GET` route and `write` on every `POST`/`PATCH` route, on top
+of `guards` and the permissions:
+
+```ts
+QueueHttpModule.forRoot({
+  depsFactory: (redis: Redis) => ({ queues, contracts, redis }), // no jobConfigStore
+  inject: [REDIS_CLIENT],
+  getActor: req => (req as AuthedRequest).user.email,
+  decorators: {
+    controller: [UseGuards(HostGuard), SkipTenant()],
+    read: [DenyRoles('GUEST')],
+    write: [Roles('ADMIN')],
+  },
+  redisMetrics: true, // GET /admin/metrics/redis for the dashboard's Redis panel
+})
+```
+
+`jobConfigStore` is optional in the deps: without it the job config routes
+(`config`, `config/:jobName`, its PATCH, the toggles and the config history)
+answer 501 and every other route works. `redisMetrics: true` mounts
+`GET /admin/metrics/redis`, the path the ui adapter reads, which answers
+`getRedisConnectionMetrics(deps.redis)` (501 without `redis` in the deps). It is
+a read route: `guards`, `readPermission` and the `controller`/`read` decorators
+apply. It is off by default so it can't shadow a route the app already serves
+at that path.
+
 The SSE route sets `X-Accel-Buffering: no`, which only disables buffering on
 nginx; other reverse proxies need their own config.
 

@@ -10,6 +10,7 @@
  * shared-type import.
  */
 import type { Queue as BullQueue } from 'bullmq'
+import type { Redis } from 'ioredis'
 import type { ILogger } from '@telamonjs/logger'
 import type { QueueStats } from '../core/types.js'
 import type { JobConfigStore } from '../job-config/JobConfigStore.js'
@@ -38,7 +39,12 @@ export interface QueueHttpDeps {
    * that already owns a `QueueManager` can pass `queueSourceFromManager(qm)`.
    */
   queues: QueueSource
-  jobConfigStore: JobConfigStore
+  /**
+   * Optional. Backs the job config routes (`config`, `config/:jobName`, its
+   * PATCH, toggles and history); without it those answer 501 and every other
+   * route works. The `SchedulerReconciler` takes its own store, not this one.
+   */
+  jobConfigStore?: JobConfigStore
   contracts: JobContractRegistry
   eventBroadcaster?: SSEBroadcaster
   /**
@@ -47,6 +53,12 @@ export interface QueueHttpDeps {
    * during a `'*'` action are logged here. Silently dropped otherwise.
    */
   logger?: ILogger
+  /**
+   * Optional. The connection `handleGetRedisMetrics` runs `INFO` on (any
+   * connection to the same server: the figures are server-wide). Without it
+   * that handler answers 501.
+   */
+  redis?: Redis
 }
 
 /**
@@ -57,7 +69,8 @@ export interface QueueHttpDeps {
 export class QueueHttpError extends Error {
   constructor(
     message: string,
-    public readonly status: 400 | 404 | 409 | 422 = 400
+    /** 501: the route needs an optional dep (`jobConfigStore`, `redis`) that wasn't passed. */
+    public readonly status: 400 | 404 | 409 | 422 | 501 = 400
   ) {
     super(message)
     this.name = 'QueueHttpError'

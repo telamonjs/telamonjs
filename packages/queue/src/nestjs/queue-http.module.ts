@@ -1,4 +1,4 @@
-import { Controller, Module, RequestMethod, SetMetadata, UseGuards } from '@nestjs/common'
+import { Controller, Get, Inject, Module, RequestMethod, SetMetadata, UseGuards } from '@nestjs/common'
 // `.js`: @nestjs/common has no `exports` map, so Node16 resolution needs the file name.
 import { METHOD_METADATA } from '@nestjs/common/constants.js'
 import type {
@@ -9,13 +9,14 @@ import type {
   Type,
 } from '@nestjs/common'
 import { QueueControllerBase } from './queue-controller-base.js'
+import { mapQueueHttpError } from './errors.js'
 import {
   DEFAULT_SSE_MAX_AGE_MS,
   PERMISSIONS_METADATA_KEY,
   QUEUE_HTTP_DEPS,
   QUEUE_HTTP_GET_ACTOR,
 } from './constants.js'
-import type { QueueHttpDeps } from '../http/index.js'
+import { handleGetRedisMetrics, type QueueHttpDeps } from '../http/index.js'
 import type { GetActorFn } from './types.js'
 
 /**
@@ -56,6 +57,29 @@ export interface QueueHttpModuleOptions {
    * guards can write.
    */
   writePermission?: QueueRoutePermission
+  /**
+   * Your own decorators, for an app with its own guard stack: `controller`
+   * goes on every controller this module mounts (a host guard, a tenant-skip
+   * marker, `@SkipThrottle()`), `read` on every `GET` route (SSE included)
+   * and `write` on every `POST`/`PATCH` route (e.g. `Roles('ADMIN')`). Same
+   * read/write split as `readPermission`/`writePermission`, applied on top of
+   * them and of `guards`; each `forRoot()` call gets its own copy, so they
+   * never leak onto `QueueControllerBase`.
+   */
+  decorators?: {
+    controller?: ClassDecorator[]
+    read?: MethodDecorator[]
+    write?: MethodDecorator[]
+  }
+  /**
+   * Mounts `GET /admin/metrics/redis`, the route the ui dashboard's Redis
+   * panel reads, answering `getRedisConnectionMetrics(deps.redis)` (501 when
+   * the deps carry no `redis`). A read route: `guards`, `readPermission` and
+   * the `controller`/`read` decorators apply. Off by default, so it can't
+   * shadow a route of the same path the app already serves.
+   * @default false
+   */
+  redisMetrics?: boolean
   /** Populates `triggeredBy`/`updatedBy` from the request — this package never assumes an auth/user shape. */
   getActor: GetActorFn
   /**
@@ -70,51 +94,41 @@ export interface QueueHttpModuleOptions {
 }
 
 /**
- * Gives `target` its own copy of every route handler that needs a
- * permission and declares it there. Nest reads handler metadata off the
- * method function, and the inherited ones are shared by every `forRoot()`
- * call — so each bound controller gets a wrapper carrying the route
- * metadata of the original plus its own permissions.
+ * Gives `target` its own copy of every route handler of `routes` that needs a
+ * permission or a decorator, and declares them there. Nest reads handler
+ * metadata off the method function, and the inherited ones are shared by
+ * every `forRoot()` call — so each bound controller gets a wrapper carrying
+ * the route metadata of the original plus its own permissions/decorators.
  */
-function applyRoutePermissions(
-  target: Type<QueueControllerBase>,
-  read: QueueRoutePermission | undefined,
-  write: QueueRoutePermission | undefined
-): void {
-  // An empty list would declare `[]`, which leaves the routes open: fail at boot
-  const options = { readPermission: read, writePermission: write }
-  for (const [option, value] of Object.entries(options)) {
-    const empty = (v: unknown): boolean => Array.isArray(v) && v.length === 0
-    if (empty(value) || (Array.isArray(value) && value.some(empty))) {
-      throw new Error(`QueueHttpModule.forRoot(): ${option} must not be an empty list`)
-    }
-  }
+function bindRoutes(target: Type<object>, routes: object, options: QueueHttpModuleOptions): void {
+  const { readPermission: read, writePermission: write, decorators = {} } = options
+  const source = routes as Record<string, unknown>
 
-  const base = QueueControllerBase.prototype as unknown as Record<string, unknown>
-
-  for (const name of Object.getOwnPropertyNames(base)) {
-    const handler = base[name]
+  for (const name of Object.getOwnPropertyNames(source)) {
+    const handler = source[name]
     if (name === 'constructor' || typeof handler !== 'function') continue
     const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler)
     if (method === undefined) continue // not a route
 
-    const permission = method === RequestMethod.GET ? read : write
-    if (permission === undefined) continue
+    const isRead = method === RequestMethod.GET
+    const permission = isRead ? read : write
+    const extra = (isRead ? decorators.read : decorators.write) ?? []
+    if (permission === undefined && extra.length === 0) continue
 
-    const wrapper = function (this: QueueControllerBase, ...args: unknown[]): unknown {
+    const wrapper = function (this: unknown, ...args: unknown[]): unknown {
       return (handler as (...a: unknown[]) => unknown).apply(this, args)
     }
     for (const key of Reflect.getOwnMetadataKeys(handler)) {
       Reflect.defineMetadata(key, Reflect.getOwnMetadata(key, handler), wrapper)
     }
-    SetMetadata(PERMISSIONS_METADATA_KEY, typeof permission === 'string' ? [permission] : permission)(
-      wrapper
-    )
-    Object.defineProperty(target.prototype, name, {
-      value: wrapper,
-      writable: true,
-      configurable: true,
-    })
+    if (permission !== undefined) {
+      SetMetadata(PERMISSIONS_METADATA_KEY, typeof permission === 'string' ? [permission] : permission)(
+        wrapper
+      )
+    }
+    let descriptor: PropertyDescriptor = { value: wrapper, writable: true, configurable: true }
+    for (const decorate of extra) descriptor = decorate(target.prototype, name, descriptor) ?? descriptor
+    Object.defineProperty(target.prototype, name, descriptor)
   }
 }
 
@@ -133,17 +147,51 @@ export class QueueHttpModule {
       throw new Error('QueueHttpModule.forRoot(): sseMaxAgeMs must be from 1 to 2147483647 (ms)')
     }
 
+    // An empty list would declare `[]`, which leaves the routes open: fail at boot
+    const permissions = { readPermission: options.readPermission, writePermission: options.writePermission }
+    for (const [option, value] of Object.entries(permissions)) {
+      const empty = (v: unknown): boolean => Array.isArray(v) && v.length === 0
+      if (empty(value) || (Array.isArray(value) && value.some(empty))) {
+        throw new Error(`QueueHttpModule.forRoot(): ${option} must not be an empty list`)
+      }
+    }
+
     @UseGuards(...guards)
     @Controller('queue')
     class BoundQueueController extends QueueControllerBase {
       protected override readonly sseMaxAgeMs = sseMaxAgeMs
     }
+    bindRoutes(BoundQueueController, QueueControllerBase.prototype, options)
+    const controllers: Array<Type<object>> = [BoundQueueController]
 
-    applyRoutePermissions(BoundQueueController, options.readPermission, options.writePermission)
+    if (options.redisMetrics) {
+      // Outside `queue`: this is the path the ui adapter reads
+      @UseGuards(...guards)
+      @Controller('admin/metrics')
+      class BoundRedisMetricsController {
+        @Inject(QUEUE_HTTP_DEPS)
+        private readonly deps!: QueueHttpDeps
+
+        @Get('redis')
+        async getRedisMetrics() {
+          try {
+            return await handleGetRedisMetrics(this.deps)
+          } catch (err) {
+            mapQueueHttpError(err)
+          }
+        }
+      }
+      bindRoutes(BoundRedisMetricsController, BoundRedisMetricsController.prototype, options)
+      controllers.push(BoundRedisMetricsController)
+    }
+
+    for (const controller of controllers) {
+      for (const decorate of options.decorators?.controller ?? []) decorate(controller)
+    }
 
     return {
       module: QueueHttpModule,
-      controllers: [BoundQueueController],
+      controllers,
       providers: [
         { provide: QUEUE_HTTP_DEPS, useFactory: depsFactory, inject },
         { provide: QUEUE_HTTP_GET_ACTOR, useValue: getActor },

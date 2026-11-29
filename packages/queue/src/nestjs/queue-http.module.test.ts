@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
-import { RequestMethod } from '@nestjs/common'
+import { RequestMethod, SetMetadata } from '@nestjs/common'
 import type { CanActivate } from '@nestjs/common'
 import { PERMISSIONS_KEY } from '@telamonjs/permissions/nest'
 import { QueueHttpModule } from './queue-http.module.js'
@@ -96,6 +96,40 @@ describe('QueueHttpModule.forRoot', () => {
         ).toThrow(/sseMaxAgeMs/)
       }
     )
+  })
+
+  it('mounts a second controller at "admin/metrics" (the ui adapter path) only with redisMetrics', () => {
+    const withMetrics = QueueHttpModule.forRoot({
+      depsFactory: vi.fn(),
+      getActor: vi.fn(),
+      redisMetrics: true,
+    })
+    const paths = (withMetrics.controllers as AnyController[]).map(c =>
+      Reflect.getMetadata(PATH_METADATA, c)
+    )
+    expect(paths).toEqual(['queue', 'admin/metrics'])
+  })
+
+  it('applies decorators to the bound controller only, never to the base class', () => {
+    const dynamicModule = QueueHttpModule.forRoot({
+      depsFactory: vi.fn(),
+      getActor: vi.fn(),
+      decorators: {
+        controller: [SetMetadata('class-mark', 'c')],
+        read: [SetMetadata('route-mark', 'r')],
+        write: [SetMetadata('route-mark', 'w')],
+      },
+    })
+    const [controller] = dynamicModule.controllers as AnyController[]
+    const proto = (c: AnyController) => c.prototype as Record<string, object>
+
+    expect(Reflect.getMetadata('class-mark', controller)).toBe('c')
+    expect(Reflect.getMetadata('route-mark', proto(controller).getStats)).toBe('r')
+    expect(Reflect.getMetadata('route-mark', proto(controller).dispatch)).toBe('w')
+    expect(Reflect.getMetadata('class-mark', QueueControllerBase)).toBeUndefined()
+    const base = proto(QueueControllerBase as never)
+    expect(Reflect.getMetadata('route-mark', base.getStats)).toBeUndefined()
+    expect(Reflect.getMetadata('route-mark', base.dispatch)).toBeUndefined()
   })
 
   describe('readPermission / writePermission', () => {

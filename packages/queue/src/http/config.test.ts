@@ -222,3 +222,20 @@ describe('handleGetJobConfigHistory', () => {
     ])
   })
 })
+
+describe('without a jobConfigStore', () => {
+  it('every config handler answers 501, so the deps can omit the store', async () => {
+    const deps = makeDeps({ jobConfigStore: undefined })
+    const calls = [
+      handleGetJobConfigs(deps),
+      handleGetJobConfig(deps, 'send-email'),
+      handleUpdateJobConfig(deps, 'send-email', { priority: 3 }, 'qa'),
+      handleToggleJobConfig(deps, 'send-email', true, 'qa'),
+      handleToggleModuleJobConfigs(deps, 'notifications', true, 'qa'),
+      handleGetJobConfigHistory(deps, 'send-email'),
+    ]
+    for (const call of calls) {
+      await expect(call).rejects.toMatchObject({ status: 501, message: /jobConfigStore/ })
+    }
+  })
+})

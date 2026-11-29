@@ -1387,6 +1387,7 @@ Runtime:
 - `handleGetJobConfigs`
 - `handleGetJobs`
 - `handleGetJobsAll`
+- `handleGetRedisMetrics`
 - `handleGetStats`
 - `handlePerformAction`
 - `handlePromoteJob`
