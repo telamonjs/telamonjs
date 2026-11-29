@@ -6,7 +6,10 @@ export type { ProvidersConfig } from '../providers/AppProviders'
 // The session's permission checker, once for every CrudConfig and the AdminShell menu
 export { PermissionsProvider } from '../providers/PermissionsProvider'
 export type { PermissionsProviderProps } from '../providers/PermissionsProvider'
-export { SystemConfigProvider, useSystemConfig } from '../providers/ConfigProvider'
+export {
+  SystemConfigProvider,
+  useSystemConfig,
+} from '../providers/ConfigProvider'
 // NOTE: ConfigProvider (alias of SystemConfigProvider) lives in deprecated-aliases.ts
 
 // App Store Provider (Zustand)
@@ -22,7 +25,60 @@ export type { AppStoreProviderProps } from '../providers/AppStoreProvider'
 // '@tanstack/react-query'.
 export { QueryClientProvider } from '../providers/QueryClientProvider'
 // i18n: msg/MessageRef, hooks, LocaleSwitcher, messages. Never re-exports next-intl itself.
-export * from '../i18n'
+// Named, not `export *`: each root name carries its own @deprecated (the home is
+// '@telamonjs/ui/i18n'), and new i18n names land on the subpath only.
+export {
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  TELAMONJS_LOCALES,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  DEFAULT_LOCALE,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  DEFAULT_TIME_ZONE,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  DEFAULT_CURRENCY,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  isTelamonjsLocale,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type TelamonjsLocale,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  msg,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  isMessageRef,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type MessageRef,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type I18nText,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  TelamonjsI18nProvider,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useTelamonjsI18n,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type TelamonjsI18nConfig,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useTelamonjsT,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useText,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useFormat,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useTickingNow,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  useDateFnsLocale,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  setupZodLocale,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  Msg,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  telamonjsMessages,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type TelamonjsMessages,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  LocaleSwitcher,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  type LocaleSwitcherProps,
+  /** @deprecated Import from '@telamonjs/ui/i18n' instead. */
+  setLocaleCookie,
+} from '../i18n'
 
 // Note: LayoutProvider (Context API version) was removed in
 // Use AppStoreProvider + hooks (useLayout, useSidebar) instead

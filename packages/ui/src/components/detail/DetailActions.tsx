@@ -125,7 +125,7 @@ export interface DetailActionsProps {
  * @example
  * Basic usage (vertical layout in sidebar):
  * ```tsx
- * import { DetailActions } from '@telamonjs/ui'
+ * import { DetailActions } from '@telamonjs/ui/detail'
  * import { Edit, Trash2, Eye, FileText } from 'lucide-react'
  *
  * export default function UserDetailPage({ user }: { user: User }) {

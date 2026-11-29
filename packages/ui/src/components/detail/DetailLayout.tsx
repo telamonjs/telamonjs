@@ -147,7 +147,7 @@ export interface DetailLayoutProps {
  * @example
  * 2-column layout (default - equal width columns):
  * ```tsx
- * import { DetailLayout, DetailCard, DetailField } from '@telamonjs/ui'
+ * import { DetailLayout, DetailCard, DetailField } from '@telamonjs/ui/detail'
  *
  * export default function UserDetailPage({ user }: { user: User }) {
  *   return (

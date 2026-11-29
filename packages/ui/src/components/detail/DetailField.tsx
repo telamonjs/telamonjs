@@ -98,7 +98,7 @@ export interface DetailFieldProps {
  * @example
  * Basic field (no icon):
  * ```tsx
- * import { DetailField } from '@telamonjs/ui'
+ * import { DetailField } from '@telamonjs/ui/detail'
  *
  * export default function UserDetailPage({ user }: { user: User }) {
  *   return (

@@ -4,7 +4,9 @@
 
 // Prisma Utilities
 export {
+  /** @deprecated Import from '@telamonjs/ui/server': server code must not import the 'use client' root. */
   buildPrismaOrderBy,
+  /** @deprecated Import from '@telamonjs/ui/server': server code must not import the 'use client' root. */
   buildPrismaOrderByMulti,
 } from '@telamonjs/data/prisma'
 

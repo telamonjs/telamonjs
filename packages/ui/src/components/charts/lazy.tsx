@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { LineChartLazy, BarChartLazy } from '@telamonjs/ui'
+ * import { LineChartLazy, BarChartLazy } from '@telamonjs/ui/charts'
  *
  * <LineChartLazy data={data} dataKeys={['value']} />
  * ```

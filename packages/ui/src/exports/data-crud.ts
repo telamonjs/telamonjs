@@ -3,7 +3,10 @@
 // ============================================================================
 
 export { DataTable } from '../data/DataTable'
-export type { DataTableProps, DataTableExportMenuProps } from '../data/DataTable'
+export type {
+  DataTableProps,
+  DataTableExportMenuProps,
+} from '../data/DataTable'
 export { InfiniteList } from '../data/InfiniteList'
 export type { InfiniteListProps } from '../data/InfiniteList'
 export { useInfiniteListQuery } from '../hooks/useInfiniteListQuery'
@@ -108,19 +111,33 @@ export type {
 
 // Pickers (use sub-path `@telamonjs/ui/pickers` for DateRange type)
 export {
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateRangePickerDialog,
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateTimePickerDialog,
 } from '../components/pickers'
 export type {
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateRangePickerDialogProps,
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateRangeLabels,
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateTimePickerDialogProps,
+  /** @deprecated Import from '@telamonjs/ui/pickers' instead. */
   DateTimeLabels,
 } from '../components/pickers'
 
 // Filters
-export { StatusFilter } from '../components/filters'
-export type { StatusFilterProps, StatusOption } from '../components/filters'
+export {
+  /** @deprecated Import from '@telamonjs/ui/filters' instead. */
+  StatusFilter,
+} from '../components/filters'
+export type {
+  /** @deprecated Import from '@telamonjs/ui/filters' instead. */
+  StatusFilterProps,
+  /** @deprecated Import from '@telamonjs/ui/filters' instead. */
+  StatusOption,
+} from '../components/filters'
 
 // Export Components
 export {

@@ -12,7 +12,11 @@ export type {
   SortField,
   ListQueryParams,
 } from '../types/pagination'
-export { createPaginatedResponse, asQueryFn } from '../types/pagination'
+export {
+  /** @deprecated Import from '@telamonjs/ui/server': server code must not import the 'use client' root. */
+  createPaginatedResponse,
+  asQueryFn,
+} from '../types/pagination'
 export { arrayQueryFn } from '../data/array-query-fn'
 export type { ArrayQueryFnOptions } from '../data/array-query-fn'
 

@@ -71,6 +71,7 @@
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0 && node scripts/check-i18n-literals.mjs",
     "format": "prettier --write src",
     "type-check": "tsc --noEmit && tsc -p tsconfig.typetest.json",
+    "deprecations": "node scripts/deprecations.mjs",
     "verify": "pnpm lint && pnpm type-check && vitest run && pnpm build",
     "test:watch": "vitest"
   },

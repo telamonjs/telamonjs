@@ -25,7 +25,7 @@ Componente para exibir linha do tempo de eventos com suporte a variantes visuais
 ## Quick Start
 
 \`\`\`typescript
-import { Timeline } from '@telamonjs/ui'
+import { Timeline } from '@telamonjs/ui/business'
 import { CheckCircle } from 'lucide-react'
 
 <Timeline

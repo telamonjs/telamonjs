@@ -126,7 +126,7 @@ const variantConfig = {
  * @example
  * Basic usage (different variants):
  * ```tsx
- * import { DetailAlert } from '@telamonjs/ui'
+ * import { DetailAlert } from '@telamonjs/ui/detail'
  *
  * export default function UserDetailPage({ user }: { user: User }) {
  *   return (
@@ -170,7 +170,7 @@ const variantConfig = {
  * 'use client'
  *
  * import { useState } from 'react'
- * import { DetailAlert } from '@telamonjs/ui'
+ * import { DetailAlert } from '@telamonjs/ui/detail'
  *
  * export default function OrderDetailPage({ order }: { order: Order }) {
  *   const [showTip, setShowTip] = useState(true)

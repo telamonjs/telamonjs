@@ -83,7 +83,7 @@ export interface DetailStatusProps {
  * @example
  * Basic usage with status config:
  * ```tsx
- * import { DetailStatus } from '@telamonjs/ui'
+ * import { DetailStatus } from '@telamonjs/ui/detail'
  * import { CheckCircle, Clock, XCircle } from 'lucide-react'
  *
  * const orderStatusConfig = {
@@ -140,7 +140,7 @@ export interface DetailStatusProps {
  * Centralized status configs (recommended pattern):
  * ```tsx
  * // lib/status-configs.ts
- * import { StatusConfig } from '@telamonjs/ui'
+ * import { StatusConfig } from '@telamonjs/ui/detail'
  * import { CheckCircle, Clock, XCircle, AlertTriangle } from 'lucide-react'
  *
  * export const userStatusConfig: Record<string, StatusConfig> = {
@@ -168,7 +168,7 @@ export interface DetailStatusProps {
  * }
  *
  * // components/users/[id]/page.tsx
- * import { DetailStatus } from '@telamonjs/ui'
+ * import { DetailStatus } from '@telamonjs/ui/detail'
  * import { userStatusConfig } from '@/lib/status-configs'
  *
  * export default function UserDetailPage({ user }: { user: User }) {

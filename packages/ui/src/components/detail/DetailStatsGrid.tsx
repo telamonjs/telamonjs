@@ -151,7 +151,7 @@ StatCard.displayName = 'StatCard'
  * @example
  * Basic usage (2 columns):
  * ```tsx
- * import { DetailStatsGrid } from '@telamonjs/ui'
+ * import { DetailStatsGrid } from '@telamonjs/ui/detail'
  * import { Users, ShoppingCart, DollarSign, TrendingUp } from 'lucide-react'
  *
  * export default function DashboardPage() {
