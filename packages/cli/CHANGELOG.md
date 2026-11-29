@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.0
+
+### Minor Changes
+
+- 7388917: New entry point `@telamonjs/cli/module`: the types of a module definition file (`defineModule`, `defineConfig`, `definePreset`, and `ModuleMeta`, augmentable for preset keys), read by `telamonjs generate module`. This adds the package's first `exports` map: the bins are unchanged, but deep `@telamonjs/cli/dist/*` imports are no longer reachable.
+- 7388917: Add `telamonjs generate module [name...]`: generate, and regenerate, whole CRUD modules of a monorepo app from one declarative definition each (`telamonjs/modules/<name>.ts`, typed with `defineModule` from `@telamonjs/cli/module`). Field types: `text`, `date`, `boolean`, `int`, `decimal`, `coordinate`, `enum` and `ref`, plus uniques, list columns, search, sort and filters, a detail page with tabs, sub-resources, permissions, menu and `meta`. Definitions are validated up front, with errors naming the file and the key.
+
+  - **What a run writes.** The Prisma model; a client-safe domain file with no imports (`packages/shared/src/domain/<name>.ts`: enum value lists, wire type, limits), exposed through the shared package's `./domain/*` export, which the run adds to an existing app (new monorepos ship it, with a test that fails when a domain file imports anything); the NestJS module (class-validator DTOs, a controller guarded by `@Permissions`, a generated service base with search, sort, pagination, parent filters and uniques answered with 409); the permission codes and the `AppModule` import; the web REST client, `config.tsx`, the list page with a select per filter, the menu entry and the messages of every locale, in either messages layout.
+  - **Detail hub and sub-resources.** `detail.tabs` adds `/admin/<name>/<id>` (`[id]/page.tsx` with `ShellPage`, `AdminHeader`, `AdminTabs` and `useTabUrlSync`), a `[id]/tabs.ts` registry, a data tab and an "open" row action. A sub-resource (`parent: { field, tab }`) gets a `<name>ConfigFor(parentId)` factory and an embedded list tab registered with one line in the parent's `tabs.ts`, gated by its read permission.
+  - **Generated and owned files.** Generated files carry a hashed `@generated` header and are rewritten on every run; a hand edit stops the run unless `--force`. Owned files are created once and never touched again: the service subclass (hooks `beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `assertParentVisible`), `config.custom.tsx` (`customize()`), `tabs.ts` and tab stubs, the business spec. `--dry-run` and `--diff` preview a run; `--check` fails CI on stale or hand-edited output.
+  - **Integration specs.** Each module gets a generated Jest spec (`generated/<name>.int.spec.ts`: CRUD, validation, uniques, permissions, parent filters, children, list), an owned `<name>.spec.ts` and, once per app, an owned `apps/api/test/int-harness.ts`. They run only with `TEST_INTEGRATION=1`.
+  - **Presets.** `definePreset` in `telamonjs.config.ts` adapts the output to an app without forking: extra model fields, attributes and doc comments, custom ref relations, field kinds, text at the fixed template slots (`MODULE_SLOTS`, including `spec.setup` and `spec.cases`), extra files and shared-file lines per module, templates replaced by id (`MODULE_TEMPLATES`), `meta` validation and `afterGenerate` steps.
+
+  `telamonjs lint`: `no-crud-pages` now accepts an `[id]/page.tsx` that is a detail hub (renders `AdminTabs`, calls `useTabUrlSync`, and has no form: no `<form>`, no `*Form` component, no `react-hook-form` import), so generated hubs pass without a disable comment. `adicionar/`, `new/`, `[id]/editar/` and `[id]/edit/` pages stay errors.
+
+  `generate crud` remains the generator for single-package apps. The docs gain a walkthrough (parent and child definitions, customization, a sub-resource tab, a preset, the specs, CI), a definition reference in the CLI README, and agent rules in the generated apps' `AGENTS.md` and CRUD skill: prefer `generate module` in a monorepo, never edit generated files, run `--check`.
+
+- 7388917: `telamonjs lint`, `generate crud` and `add admin` read `messages/<locale>/<namespace>.json`: when `messages/pt-BR/` is a directory, `i18n-untranslated` checks every namespace file, a new module's messages get their own file, and keys added to an existing namespace are merged into its file. The single `messages/<locale>.json` layout is unchanged and stays the template default.
+
 ## 1.8.0
 
 ### Minor Changes

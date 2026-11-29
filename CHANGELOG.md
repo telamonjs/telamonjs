@@ -1,5 +1,16 @@
 # Changelog
 
+## cli 1.9.0 (2026-11-29)
+
+- `telamonjs generate module` builds a module in a monorepo app (API and web) from a definition: the
+  NestJS module, the web client, `CrudConfig`, page, menu entry and messages per locale.
+  - It writes a detail hub with sub-resource tabs.
+  - It writes an integration spec per module, with `spec.*` preset slots.
+  - Generated files are regenerated, and the files the app owns are left alone.
+- The `@telamonjs/cli/module` entry point exports the definition types and validation.
+- `telamonjs lint`, `generate crud` and `add admin` check and write messages per namespace.
+- New apps pin ui 1.20.
+
 ## ui 1.20.0 (2026-11-29)
 
 - `useUrlFilters(defs, { openOnHover: true })` opens the Filters panel's selectors on hover instead of on
