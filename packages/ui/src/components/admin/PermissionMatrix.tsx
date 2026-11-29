@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
@@ -31,7 +31,7 @@ export interface PermissionMatrixPermission {
   badge?: I18nText
 }
 
-export interface PermissionMatrixProps {
+interface PermissionMatrixBaseProps {
   /** Columns. */
   roles: readonly PermissionMatrixRole[]
   /** Rows, grouped by `group`. */
@@ -43,16 +43,8 @@ export interface PermissionMatrixProps {
    */
   granted: (roleId: string, permissionId: string) => boolean
   /**
-   * Called per changed cell (a group "select all" calls it once per cell that differs).
-   * Returning a promise shows the cell optimistically and busy until it settles;
-   * a rejection rolls it back and toasts the error. Resolve after `granted`
-   * reflects the change (await the refetch), or the cell flickers back.
-   * Without it the matrix is read-only.
-   */
-  onToggle?: (roleId: string, permissionId: string, next: boolean) => void | Promise<unknown>
-  /**
    * `true` locks every cell; a function decides per role and replaces the
-   * default, which locks roles flagged `system`.
+   * default, which locks roles flagged `system` (return `false` to edit one).
    */
   readOnly?: boolean | ((roleId: string) => boolean)
   /** Display names for `group` values. Default: the raw group. */
@@ -64,6 +56,37 @@ export interface PermissionMatrixProps {
   /** Classes of the scroll container (default height `min(70vh, 720px)`). */
   className?: string
 }
+
+/**
+ * Write mode: `onToggle` (per cell) or `onRoleChange` (a role's whole set), never
+ * both. Without either the matrix is read-only.
+ */
+export type PermissionMatrixProps = PermissionMatrixBaseProps &
+  (
+    | {
+        /**
+         * Called per changed cell (a group "select all" calls it once per cell that differs).
+         * Returning a promise shows the cell optimistically and busy until it settles;
+         * a rejection rolls it back and toasts the error. Resolve after `granted`
+         * reflects the change (await the refetch), or the cell flickers back.
+         */
+        onToggle?: (roleId: string, permissionId: string, next: boolean) => void | Promise<unknown>
+        onRoleChange?: never
+      }
+    | {
+        onToggle?: never
+        /**
+         * For an API that replaces a role's set (`sync(roleId, permissionIds)`): receives
+         * every permission the role holds after the click, computed from `granted` over
+         * `permissions` (so list them all). Calls are serialized per role: while one is
+         * in flight, further clicks update the cells (marked busy, still clickable) and
+         * the latest set is sent when it settles. A rejection rolls the role back to
+         * `granted`, drops what was queued and toasts the error. Resolve after
+         * `granted` reflects the change.
+         */
+        onRoleChange: (roleId: string, grantedPermissionIds: string[]) => Promise<unknown>
+      }
+  )
 
 const cellKey = (roleId: string, permissionId: string) => `${roleId}\u0000${permissionId}`
 
@@ -88,6 +111,7 @@ export function PermissionMatrix({
   permissions,
   granted,
   onToggle,
+  onRoleChange,
   readOnly,
   groupLabels,
   selectAllInGroup = true,
@@ -99,6 +123,10 @@ export function PermissionMatrix({
   const [search, setSearch] = useState('')
   // Optimistic values of cells whose async onToggle is in flight.
   const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // onRoleChange: optimistic set per role while a sync is in flight or queued (ref = latest, state = render).
+  const desiredRef = useRef(new Map<string, ReadonlySet<string>>())
+  const [desired, setDesired] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
+  const inFlight = useRef(new Set<string>())
 
   const groupName = (group: string) => text(groupLabels?.[group]) ?? group
   const permName = (p: PermissionMatrixPermission) => text(p.label) ?? p.code
@@ -115,14 +143,59 @@ export function PermissionMatrix({
   }, [permissions, search, text, groupLabels])
 
   const isLocked = (role: PermissionMatrixRole) =>
-    !onToggle ||
+    (!onToggle && !onRoleChange) ||
     readOnly === true ||
     (typeof readOnly === 'function' ? readOnly(role.id) : role.system === true)
   const value = (roleId: string, permissionId: string) =>
-    pending.get(cellKey(roleId, permissionId)) ?? granted(roleId, permissionId)
+    desired.get(roleId)?.has(permissionId) ??
+    pending.get(cellKey(roleId, permissionId)) ??
+    granted(roleId, permissionId)
+  /** Cell waiting on its write: an onToggle in flight, or an onRoleChange set that differs from `granted`. */
+  const isBusy = (roleId: string, permissionId: string) =>
+    pending.has(cellKey(roleId, permissionId)) ||
+    (desired.get(roleId)?.has(permissionId) ?? granted(roleId, permissionId)) !== granted(roleId, permissionId)
+
+  const setRoleSet = (roleId: string, set: ReadonlySet<string> | undefined) => {
+    if (set) desiredRef.current.set(roleId, set)
+    else desiredRef.current.delete(roleId)
+    setDesired(new Map(desiredRef.current))
+  }
+
+  const toastError = (err: unknown) => {
+    if (!wasToasted(err)) toast.error(getErrorMessage(err) ?? t('admin.permissionMatrix.toggleError'))
+  }
+
+  // ponytail: one call in flight per role, the latest set coalesced behind it
+  const flush = async (roleId: string) => {
+    const sent = desiredRef.current.get(roleId)
+    if (!onRoleChange || !sent || inFlight.current.has(roleId)) return
+    inFlight.current.add(roleId)
+    try {
+      await onRoleChange(roleId, permissions.filter(p => sent.has(p.id)).map(p => p.id))
+    } catch (err) {
+      inFlight.current.delete(roleId)
+      setRoleSet(roleId, undefined)
+      toastError(err)
+      return
+    }
+    inFlight.current.delete(roleId)
+    if (desiredRef.current.get(roleId) === sent) setRoleSet(roleId, undefined)
+    else void flush(roleId)
+  }
+
+  const changeRole = (roleId: string, ids: readonly string[], next: boolean) => {
+    const set = new Set(
+      desiredRef.current.get(roleId) ?? permissions.filter(p => granted(roleId, p.id)).map(p => p.id)
+    )
+    ids.forEach(id => (next ? set.add(id) : set.delete(id)))
+    setRoleSet(roleId, set)
+    void flush(roleId)
+  }
 
   const run = async (roleId: string, ids: readonly string[], next: boolean) => {
-    if (!onToggle || ids.length === 0) return
+    if (ids.length === 0) return
+    if (onRoleChange) return changeRole(roleId, ids, next)
+    if (!onToggle) return
     const keys = ids.map(id => cellKey(roleId, id))
     const update = (fn: (m: Map<string, boolean>, k: string) => void) =>
       setPending(prev => {
@@ -134,7 +207,7 @@ export function PermissionMatrix({
     try {
       await Promise.all(ids.map(id => onToggle(roleId, id, next)))
     } catch (err) {
-      if (!wasToasted(err)) toast.error(getErrorMessage(err) ?? t('admin.permissionMatrix.toggleError'))
+      toastError(err)
     } finally {
       update((m, k) => m.delete(k))
     }
@@ -231,7 +304,7 @@ export function PermissionMatrix({
                     )}
                   </th>
                   {roles.map(role => {
-                    const busy = pending.has(cellKey(role.id, p.id))
+                    const busy = isBusy(role.id, p.id)
                     return (
                       <td
                         key={role.id}
@@ -240,7 +313,8 @@ export function PermissionMatrix({
                       >
                         <Checkbox
                           checked={value(role.id, p.id)}
-                          disabled={isLocked(role) || busy}
+                          // onRoleChange keeps cells clickable: the matrix queues the latest set
+                          disabled={isLocked(role) || (busy && !onRoleChange)}
                           onCheckedChange={next => void run(role.id, [p.id], next === true)}
                           aria-label={t('admin.permissionMatrix.cellLabel', {
                             permission: permName(p),
