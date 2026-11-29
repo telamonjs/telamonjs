@@ -1,4 +1,4 @@
-import { roleCodes } from './role-helpers'
+import { roleCodes, type RoleCodeFn } from './role-helpers'
 import type { PermissionSubject } from './types'
 
 export interface PermissionCheckerConfig {
@@ -22,6 +22,15 @@ export interface PermissionCheckerConfig {
    * requirement list still denies.
    */
   wildcard?: string
+  /**
+   * Reads the code of one role, for apps whose roles are not a string or a
+   * `{ code }` object — e.g. `(role) => (role as Papel).codigo` for roles
+   * shaped `{ id, codigo, nome }`. Applied to every entry of `roles[]` (or to
+   * the singular `role`) before `bypassRoles` and `rolePermissions` match;
+   * never called for a missing role, and an empty or undefined result counts
+   * as no role. Default: the string itself, or the object's `code`.
+   */
+  roleCode?: RoleCodeFn
 }
 
 export interface PermissionChecker {
@@ -38,7 +47,8 @@ export interface PermissionChecker {
 /**
  * Creates the app's client-safe permission checker.
  *
- * The user is any object with `role`/`roles[]` (strings or `{ code }`) and/or
+ * The user is any object with `role`/`roles[]` (strings, `{ code }`, or any
+ * shape `roleCode` reads) and/or
  * `permissions[]`; `id` is not read. Only null/undefined counts as "no user".
  *
  * Usage (once per app, re-export the functions):
@@ -50,11 +60,11 @@ export interface PermissionChecker {
 export function createPermissionChecker(
   config: PermissionCheckerConfig
 ): PermissionChecker {
-  const { bypassRoles: bypass, rolePermissions, wildcard } = config
+  const { bypassRoles: bypass, rolePermissions, wildcard, roleCode } = config
 
   function hasBypassRole(user: PermissionSubject | null | undefined): boolean {
     if (!user) return false
-    return roleCodes(user.role, user.roles).some((code) => bypass.includes(code))
+    return roleCodes(user.role, user.roles, roleCode).some((code) => bypass.includes(code))
   }
 
   /** The user's permission test: JWT array + role map, wildcard aware. */
@@ -62,7 +72,7 @@ export function createPermissionChecker(
     const granted = rolePermissions
       ? [
           ...(user.permissions ?? []),
-          ...roleCodes(user.role, user.roles).flatMap((code) => rolePermissions[code] ?? [])
+          ...roleCodes(user.role, user.roles, roleCode).flatMap((code) => rolePermissions[code] ?? [])
         ]
       : (user.permissions ?? [])
     if (wildcard !== undefined && granted.includes(wildcard)) return () => true

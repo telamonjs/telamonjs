@@ -19,7 +19,8 @@ export {
   isAdminRole,
   isSuperAdminRole,
   hasGlobalDataVisibility,
-  getPrimaryRole
+  getPrimaryRole,
+  type RoleCodeFn
 } from './role-helpers'
 
 export {

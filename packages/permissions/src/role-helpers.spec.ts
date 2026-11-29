@@ -51,4 +51,14 @@ describe('role-helpers', () => {
     expect(isSuperAdminRole(null, ['admin', { code: 'superadmin' }])).toBe(true)
     expect(hasGlobalDataVisibility('agente')).toBe(false)
   })
+
+  it('reads a custom role shape through roleCode', () => {
+    const roleCode = (role: unknown) => (role as { codigo: string }).codigo
+    const admin = { id: '1', codigo: 'admin', nome: 'Admin' }
+    const root = { id: '2', codigo: 'superadmin', nome: 'Root' }
+    expect(isAdminRole(admin, undefined, roleCode)).toBe(true)
+    expect(isAdminRole(admin)).toBe(false)
+    expect(isSuperAdminRole(null, [admin, root], roleCode)).toBe(true)
+    expect(hasGlobalDataVisibility(null, [root], roleCode)).toBe(true)
+  })
 })

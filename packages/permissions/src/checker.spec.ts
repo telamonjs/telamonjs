@@ -111,6 +111,48 @@ describe('createPermissionChecker', () => {
     expect(checker.can(admin, 'x.read')).toBe(false)
   })
 
+  describe('roleCode (custom role shape)', () => {
+    interface Papel {
+      id: string
+      codigo: string
+      nome: string
+    }
+    const admin: Papel = { id: 'r1', codigo: 'ADMIN', nome: 'Administrador' }
+    const teacher: Papel = { id: 'r2', codigo: 'TEACHER', nome: 'Professor' }
+    const c = createPermissionChecker({
+      bypassRoles: ['ADMIN'],
+      rolePermissions: { TEACHER: ['grades.write'] },
+      roleCode: (role) => (role as Papel).codigo
+    })
+
+    it('reads bypassRoles and rolePermissions through roleCode', () => {
+      expect(c.hasBypassRole({ role: admin })).toBe(true)
+      expect(c.can({ roles: [teacher, admin] }, 'any.thing')).toBe(true)
+      expect(c.can({ role: teacher }, 'grades.write')).toBe(true)
+      expect(c.canAll({ roles: [teacher] }, ['grades.write'])).toBe(true)
+      expect(c.canAny({ role: teacher }, ['any.thing'])).toBe(false)
+    })
+
+    it('is not called for a missing role, and an empty code is no role', () => {
+      const seen: unknown[] = []
+      const spy = createPermissionChecker({
+        bypassRoles: [''],
+        roleCode: (role) => {
+          seen.push(role)
+          return ''
+        }
+      })
+      expect(spy.hasBypassRole({ permissions: [] })).toBe(false)
+      expect(spy.hasBypassRole({ role: admin })).toBe(false)
+      expect(seen).toEqual([admin])
+    })
+
+    it('without it, the { codigo } shape matches nothing', () => {
+      const plain = createPermissionChecker({ bypassRoles: ['ADMIN'] })
+      expect(plain.hasBypassRole({ role: admin })).toBe(false)
+    })
+  })
+
   describe('rolePermissions (static role map)', () => {
     const c = createPermissionChecker({
       bypassRoles: ['superadmin'],

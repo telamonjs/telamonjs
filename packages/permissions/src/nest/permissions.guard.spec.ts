@@ -367,6 +367,30 @@ describe('createPermissionsGuard', () => {
     })
   })
 
+  describe('roleCode (custom role shape)', () => {
+    const roleCode = (role: unknown) => (role as { codigo: string }).codigo
+    const user = {
+      id: 'u9',
+      role: { id: 'r9', codigo: 'GESTOR', nome: 'Gestor' },
+      permissions: []
+    }
+
+    it('bypassRoles and rolePermissions read the code through it', () => {
+      expect(
+        guardWith(['x.write'], { bypassRoles: ['GESTOR'], roleCode }).canActivate(ctx(user))
+      ).toBe(true)
+      expect(
+        guardWith(['x.write'], {
+          rolePermissions: { GESTOR: ['x.write'] },
+          roleCode
+        }).canActivate(ctx(user))
+      ).toBe(true)
+      expect(() =>
+        guardWith(['x.write'], { bypassRoles: ['GESTOR'] }).canActivate(ctx(user))
+      ).toThrow(ForbiddenException)
+    })
+  })
+
   describe('@Authenticated()', () => {
     const authenticated = { [AUTHENTICATED_KEY]: true }
 

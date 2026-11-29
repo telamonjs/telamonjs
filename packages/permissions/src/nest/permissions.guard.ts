@@ -31,7 +31,7 @@ export interface PermissionDeniedContext {
 }
 
 export interface PermissionsGuardOptions
-  extends Pick<PermissionCheckerConfig, 'rolePermissions' | 'wildcard'> {
+  extends Pick<PermissionCheckerConfig, 'rolePermissions' | 'wildcard' | 'roleCode'> {
   /** Roles with full bypass. Default: ['superadmin'] */
   bypassRoles?: readonly string[]
   /**
@@ -69,7 +69,8 @@ export interface PermissionsGuardOptions
 /**
  * Creates the app's permissions guard (use after the JwtAuthGuard, which
  * attaches `request.user` with the `permissions` array materialized in the JWT).
- * `request.user.role`/`roles[]` may be plain strings or `{ code }` objects.
+ * `request.user.role`/`roles[]` may be plain strings or `{ code }` objects
+ * (another shape: pass `roleCode`).
  *
  * An API-key caller (`request.servicePrincipal` from `@telamonjs/auth`, no
  * `request.user`) passes only on a route or controller marked
@@ -87,7 +88,8 @@ export function createPermissionsGuard(
   const checker = createPermissionChecker({
     bypassRoles: options?.bypassRoles ?? ['superadmin'],
     rolePermissions: options?.rolePermissions,
-    wildcard: options?.wildcard
+    wildcard: options?.wildcard,
+    roleCode: options?.roleCode
   })
   const exception = (status: 401 | 403, message: string): Error =>
     options?.createException?.(status, message) ??

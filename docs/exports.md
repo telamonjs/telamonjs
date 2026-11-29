@@ -1102,6 +1102,7 @@ Types:
 - `PermissionRow` (type)
 - `PermissionSubject` (type)
 - `ResolvedPermission` (type)
+- `RoleCodeFn` (type)
 - `RoleInfo` (type)
 - `RoleRef` (type)
 - `UserWithPermissions` (type)

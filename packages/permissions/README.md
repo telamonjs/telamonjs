@@ -67,6 +67,17 @@ can({ role: { code: 'ADMIN' } }, 'x')                // RoleInfo-like object
 can({ roles: ['USER', { code: 'ADMIN' }] }, 'x')     // roles[] may mix both
 ```
 
+Roles of another shape (`{ id, codigo, nome }`) match nothing until you say
+where the code is, with `roleCode`. `createPermissionsGuard` takes it too, and
+the role helpers take it as a third argument:
+
+```ts
+createPermissionChecker({
+  bypassRoles: ['ADMIN'],
+  roleCode: (role) => (role as { codigo: string }).codigo,
+})
+```
+
 `id` is not read: only `null`/`undefined` counts as "no user" (denied). A
 `{ role, permissions }` object without an `id` is checked like any other.
 `UserWithPermissions` (`{ id, role?, roles?, permissions? }` with `RoleInfo`
@@ -189,7 +200,9 @@ getPrimaryRole(role, roles)
 ```
 
 Multi-role first: `roles[]` wins everywhere, and the singular `role` is the fallback.
-Each role may be a plain string (`'admin'`) or an object with a `code`.
+Each role may be a plain string (`'admin'`) or an object with a `code`; for
+another shape, pass the same `roleCode` as the checker's:
+`isAdminRole(role, roles, roleCode)`.
 
 ## Prisma schema: the RBAC tables
 

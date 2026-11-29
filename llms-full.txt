@@ -22791,6 +22791,20 @@ can({ roles: ['USER', { code: 'TEACHER' }] }, 'grades.write') // true: roles[] m
 can({ role: 'USER', permissions: ['x.read'] }, 'x.read') // true: no id needed
 ```
 
+Roles of the app's own shape (`{ id, codigo, nome }`) match nothing by default: `roleCode`
+says where the code is. It runs on every role before `bypassRoles` and `rolePermissions`
+match, is never called for a missing role, and an empty or undefined result counts as no role:
+
+```ts
+createPermissionChecker({
+  bypassRoles: ['ADMIN'],
+  roleCode: (role) => (role as { codigo: string }).codigo,
+})
+```
+
+Give `createPermissionsGuard` the same `roleCode`; the role helpers below take it as a third
+argument.
+
 `id` is not read: only `null`/`undefined` counts as "no user". Whether a session is
 authenticated is the auth layer's question; the checker answers from the role codes and
 `permissions[]` it is given.
@@ -22847,7 +22861,8 @@ import {
 
 All helpers check `roles[]` first (multi-role) and fall back to the singular
 `role`. `isAdminRole`, `isSuperAdminRole` and `hasGlobalDataVisibility` accept
-roles as plain strings or `{ code }` objects.
+roles as plain strings or `{ code }` objects; any other shape is read by a third
+argument, the checker's `roleCode`: `isAdminRole(role, roles, roleCode)`.
 
 ---
 
@@ -22906,7 +22921,7 @@ import { createPermissionsGuard } from '@telamonjs/permissions/nest'
 export const PermissionsGuard = createPermissionsGuard()
 // options: createPermissionsGuard({ bypassRoles: ['superadmin', 'admin'], failClosed: true })
 // defaults: bypassRoles ['superadmin'], failClosed false
-// rolePermissions / wildcard: as in createPermissionChecker
+// rolePermissions / wildcard / roleCode: as in createPermissionChecker
 ```
 
 ```ts
