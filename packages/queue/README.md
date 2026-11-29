@@ -44,6 +44,11 @@ actually loads at runtime:
 
 The Nest peers are only needed for `@telamonjs/queue/nestjs`.
 
+Every entry ships both ESM and CommonJS (`.js` and `.cjs`, with `.d.ts` and `.d.cts`), so a
+CommonJS Nest build or Jest with ts-jest loads it without transforming `node_modules`, and
+`typesVersions` lets TypeScript with `moduleResolution: node` resolve the subpaths
+(`@telamonjs/queue/http`, `/nestjs`, ...) without `paths` aliases.
+
 ## Define a job and run a worker
 
 ```ts
