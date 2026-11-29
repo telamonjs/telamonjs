@@ -1,14 +1,15 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { useTelamonjsT } from '../../i18n/use-t'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
+import type { I18nText } from '../../i18n/msg'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 
 export interface AuditChangesViewerProps {
   /**
    * The entry's payload: a `{ field: { old, new } }` (or `{ field: { from, to } }`, or `{ field: { before, after } }`,
-   * as `@telamonjs/logger` `audit()` writes) diff, a `{ before, after }`
+   * as `@telamonjs/logger` `audit()` writes) diff, each entry optionally carrying a display `label`; a `{ before, after }`
    * pair, or any object (request body, metadata) shown as key/value. A JSON
    * string is parsed first.
    */
@@ -22,6 +23,12 @@ export interface AuditChangesViewerProps {
    * Matched case-insensitively as a substring, ignoring `_` and `-`, at any depth.
    */
   redactKeys?: readonly string[]
+  /**
+   * Display names for the fields: a map or a function of the raw key (`undefined`
+   * falls back to the key). A `label` carried in a diff entry wins over it. A
+   * renamed field keeps its raw key as the row header's `title`.
+   */
+  fieldLabels?: Record<string, I18nText> | ((key: string) => I18nText | undefined)
   className?: string
 }
 
@@ -42,14 +49,18 @@ function parse(v: unknown): unknown {
   }
 }
 
-/** Per-field diff entry: `{ old, new }` (common API shape), `{ before, after }` (@telamonjs/logger `audit()`) or `{ from, to }`. */
-function diffEntry(v: unknown): [unknown, unknown] | undefined {
+/**
+ * Per-field diff entry: `{ old, new }` (common API shape), `{ before, after }` (@telamonjs/logger `audit()`)
+ * or `{ from, to }`, each with an optional display `label`. Returns [before, after, label].
+ */
+function diffEntry(v: unknown): [unknown, unknown, I18nText | undefined] | undefined {
   if (!isObj(v)) return undefined
-  const keys = Object.keys(v)
+  const keys = Object.keys(v).filter(k => k !== 'label')
   if (keys.length === 0) return undefined
-  if (keys.every(k => k === 'old' || k === 'new')) return [v.old, v.new]
-  if (keys.every(k => k === 'before' || k === 'after')) return [v.before, v.after]
-  if (keys.every(k => k === 'from' || k === 'to')) return [v.from, v.to]
+  const label = typeof v.label === 'string' || isObj(v.label) ? (v.label as I18nText) : undefined
+  if (keys.every(k => k === 'old' || k === 'new')) return [v.old, v.new, label]
+  if (keys.every(k => k === 'before' || k === 'after')) return [v.before, v.after, label]
+  if (keys.every(k => k === 'from' || k === 'to')) return [v.from, v.to, label]
   return undefined
 }
 
@@ -65,6 +76,7 @@ function isEqual(a: unknown, b: unknown): boolean {
 
 interface Row {
   key: string
+  label?: I18nText
   before?: unknown
   after?: unknown
   changed?: boolean
@@ -84,8 +96,18 @@ interface Row {
  * <AuditChangesViewer before={log.before} after={log.after} redactKeys={['taxId']} />
  * ```
  */
-export function AuditChangesViewer({ changes, before, after, redactKeys = [], className }: AuditChangesViewerProps) {
+export function AuditChangesViewer({
+  changes,
+  before,
+  after,
+  redactKeys = [],
+  fieldLabels,
+  className,
+}: AuditChangesViewerProps) {
   const t = useTelamonjsT()
+  const text = useText()
+  const fieldName = (r: Row) =>
+    text(r.label ?? (typeof fieldLabels === 'function' ? fieldLabels(r.key) : fieldLabels?.[r.key])) || r.key
   const [showAll, setShowAll] = useState(false)
 
   const patterns = [...DEFAULT_REDACT, ...redactKeys.map(normalize)]
@@ -133,7 +155,7 @@ export function AuditChangesViewer({ changes, before, after, redactKeys = [], cl
     diff = diffs.every(d => d !== undefined)
     rows = entries.map(([key, v], i) => {
       const d = diffs[i]
-      return diff && d ? { key, before: d[0], after: d[1] } : { key, after: v }
+      return diff && d ? { key, before: d[0], after: d[1], label: d[2] } : { key, after: v }
     })
   }
 
@@ -193,7 +215,13 @@ export function AuditChangesViewer({ changes, before, after, redactKeys = [], cl
             <tbody>
               {visible.map(r => (
                 <tr key={r.key} className={cn('border-t', computed && !r.changed && 'text-muted-foreground')}>
-                  <th scope='row' className='px-3 py-2 text-left align-top font-medium'>{r.key}</th>
+                  <th
+                    scope='row'
+                    title={fieldName(r) === r.key ? undefined : r.key}
+                    className='px-3 py-2 text-left align-top font-medium'
+                  >
+                    {fieldName(r)}
+                  </th>
                   {diff ? (
                     <>
                       <td className={cn(td, r.changed !== false && 'text-red-700 dark:text-red-400')}>{renderValue(r.key, r.before)}</td>

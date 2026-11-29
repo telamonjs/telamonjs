@@ -9,6 +9,7 @@ import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 
 import { AuditChangesViewer } from './AuditChangesViewer'
+import { msg } from '../../i18n/msg'
 
 expect.extend(axeMatchers)
 
@@ -60,6 +61,39 @@ describe('AuditChangesViewer', () => {
     it('renders null and missing values distinctly', () => {
       render(<AuditChangesViewer changes={{ nickname: { old: null, new: 'Al' }, note: { new: 'x' } }} />)
       expect(rows()).toEqual(['nickname | null | Al', 'note | — | x'])
+    })
+
+    it('fieldLabels (a map) names the fields; the raw key stays as the title', () => {
+      render(
+        <AuditChangesViewer
+          changes={{ nome: { old: 'Ann', new: 'Anna' }, idade: { old: 30, new: 31 } }}
+          fieldLabels={{ nome: 'Name', idade: msg('telamonjs.admin.auditChanges.field') }}
+        />
+      )
+      expect(rows()).toEqual(['Name | Ann | Anna', 'Campo | 30 | 31'])
+      expect(screen.getByRole('rowheader', { name: 'Name' })).toHaveAttribute('title', 'nome')
+    })
+
+    it('fieldLabels (a function) falls back to the raw key when it returns undefined', () => {
+      render(
+        <AuditChangesViewer
+          before={{ a: 1, b: 1 }}
+          after={{ a: 2, b: 2 }}
+          fieldLabels={k => (k === 'a' ? 'Alpha' : undefined)}
+        />
+      )
+      expect(rows()).toEqual(['Alpha | 1 | 2', 'b | 1 | 2'])
+      expect(screen.getByRole('rowheader', { name: 'b' })).not.toHaveAttribute('title')
+    })
+
+    it('a label carried in the diff entry names the field (and wins over fieldLabels)', () => {
+      render(
+        <AuditChangesViewer
+          changes={{ ativo: { old: false, new: true, label: 'Active' }, email: { before: 'a', after: 'b', label: 'E-mail' } }}
+          fieldLabels={{ ativo: 'Ignored' }}
+        />
+      )
+      expect(rows()).toEqual(['Active | false | true', 'E-mail | a | b'])
     })
   })
 
