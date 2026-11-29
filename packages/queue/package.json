@@ -90,8 +90,8 @@
   "author": "Marcos Tullyo (https://github.com/mtullyoc)",
   "license": "MIT",
   "dependencies": {
-    "@bull-board/api": "^6.2.0",
-    "@bull-board/express": "^6.2.0",
+    "@bull-board/api": "^9.14.0",
+    "@bull-board/express": "^9.14.0",
     "@telamonjs/logger": "workspace:^",
     "@types/express": "^4.17.21 || ^5.0.0",
     "bullmq": "~5.81.4",
