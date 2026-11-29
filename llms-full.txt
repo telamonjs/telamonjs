@@ -2870,6 +2870,23 @@ toolbar: {
 },
 ```
 
+Three more overrides cover the wording, a legacy "all" value and per-option decorations:
+
+- `labels: { all?, active?, inactive? }` (each an `I18nText`, falling back to the library
+  message) for a feminine or plural noun.
+- `allValue` (default `'all'`) renames the "All" option's value, e.g. `'todos'` when your API
+  or old links already use it. It is still dropped from the query.
+- `options`: an array replaces the generated options; a function receives them and returns the
+  list to use, e.g. to add the `dot` color a toolbar option supports.
+
+```tsx
+activeFilter('ativa', {
+  labels: { all: 'Todas', active: 'Ativas', inactive: 'Inativas' },
+  allValue: 'todos',
+  options: opts => opts.map(o => (o.value === 'true' ? { ...o, dot: 'bg-green-500' } : o)),
+})
+```
+
 ### Filters in the URL
 
 With `urlSync`, a toolbar filter whose `key` is also in `urlFilters` round-trips with the URL:
@@ -3344,6 +3361,23 @@ headerConfig: {
 `iconColor` and `gradient` may also be functions of the record (`c => (c.active ? 'green' : 'gray')`);
 without a record (the create dialog) they fall back to `gray` and the default gradient.
 A stat can be hidden with `hidden` or turned into a link with `href`.
+
+`actions` puts your own controls at the right of the header, in all three dialogs: a help
+button, a link to the audit log. Pass a node, or a function of the record, which gets `null` in
+the create dialog:
+
+```tsx
+headerConfig: {
+  icon: 'Building2',
+  iconColor: 'blue',
+  title: c => c.name,
+  actions: c => (
+    <Button variant='ghost' size='icon' aria-label='Help' onClick={() => openHelp(c?.id)}>
+      <CircleHelp className='h-4 w-4' />
+    </Button>
+  ),
+}
+```
 
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
@@ -4921,6 +4955,10 @@ import { iconRegistry } from '@/lib/icons'
 setIconResolver(name => iconRegistry[name])
 ```
 
+The resolver is client-side state, and `getIcon()` comes from the `'use client'` root, so it
+cannot be called from a Server Component; there, read `iconRegistry` directly (see
+[Troubleshooting](/docs/troubleshooting#calling-geticon-or-another-root-helper-from-a-server-component)).
+
 The same strings work everywhere an icon is accepted — menu items, `TabItem.icon`,
 `AdminHeader.icon` and dashboard items all take `string | IconComponent`:
 
@@ -5105,9 +5143,20 @@ import { ThemeToggle } from '@telamonjs/ui'
 | Prop | Type | Description |
 | --- | --- | --- |
 | `className` | `string` | Extra classes, merged into the ghost icon button |
+| `mode` | `'toggle' \| 'menu'` | `'toggle'` (default) flips light/dark; `'menu'` opens Light / Dark / System |
 
 Its label (`aria-label` and tooltip) is the `shell.toggleTheme` message (see [i18n](/docs/patterns/i18n)).
-For a light / dark / system menu instead of a button, build it on `useTheme()`.
+
+`mode='menu'` turns the button into a dropdown with Light, Dark and System (labels from
+`shell.theme.*`), the current choice checked. System calls `setTheme('system')`, which follows
+`prefers-color-scheme` when the provider has `enableSystem` (the `AppProviders` default). In the
+shell, pass `themeToggle='menu'`:
+
+```tsx
+<AdminShell menuConfig={menuConfig} themeToggle='menu'>
+  {children}
+</AdminShell>
+```
 
 ## Following the OS preference
 
@@ -7116,7 +7165,7 @@ interface AdminShellProps {
   localeSwitcher?: boolean // default true
   profileHref?: string
   headerActions?: React.ReactNode
-  themeToggle?: boolean // default false
+  themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
   breadcrumbProps?: AdminShellBreadcrumbProps
   className?: string
@@ -8277,6 +8326,9 @@ Now tabs persist through page reloads and can be bookmarked/shared. `useTabUrlSy
 - `Home/End` - First/last tab
 - `Enter/Space` - Activate focused tab (with `activationMode='manual'`; otherwise focus activates)
 
+`ContentTabs` (and `AdminTabs`) follow the same roles and keys in every variant, including the
+default one, which renders its own buttons rather than Radix triggers.
+
 ---
 
 ## Performance
@@ -8557,6 +8609,16 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visibleDefs.map((d) => d.val
 
 <AdminTabs tabs={tabs} value={activeTab} onValueChange={setTab} />
 ```
+
+---
+
+## Accessibility
+
+The default variant renders its own buttons with the WAI-ARIA tabs pattern, like the Radix
+variants: a `tablist` of `tab`s (`aria-selected`, `aria-controls` once the panel is mounted)
+and `tabpanel`s labelled by their tab. Only the selected tab is in the Tab order; Arrow
+Left/Right (wrapping), Home and End move focus and select. Tests can use
+`getByRole('tab', { name })`.
 
 ---
 
@@ -9103,6 +9165,22 @@ const columns: ColumnDef<User>[] = [
 ```
 
 Use `cell` function to customize rendering.
+
+**Avatars in cells:** pass `loading='lazy'` to `AvatarImage`. Without it, the Radix primitive
+preloads every row's image with `new Image()` as soon as the row mounts, whatever `loading`
+says; with it, the image is a native lazy `<img>` drawn over the fallback, which shows while it
+loads and stays if it fails.
+
+```tsx
+import { Avatar, AvatarFallback, AvatarImage } from '@telamonjs/ui'
+
+cell: ({ row }) => (
+  <Avatar className='h-8 w-8'>
+    <AvatarImage src={row.original.photoUrl} alt='' loading='lazy' />
+    <AvatarFallback>{row.original.initials}</AvatarFallback>
+  </Avatar>
+),
+```
 
 ### Global Search
 
@@ -11039,6 +11117,18 @@ class LockedError extends CredentialsSignin {
 <SignInForm errorMessages={{ locked: msg('auth.locked') }} />
 ```
 
+- **Initial error**: `initialError` shows a message before any attempt, in the same alert (and
+  with the same `errorClassName`, called with `undefined`), e.g. from a query param the page read.
+  The next submit clears it, so a failed attempt never leaves a stale second alert:
+
+```tsx
+// src/app/(auth)/sign-in/page.tsx
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams
+  return <SignInForm initialError={error === 'ticket' ? 'Your session ticket expired. Sign in again.' : undefined} />
+}
+```
+
 - **Password toggle**: an icon button that switches the field between hidden and visible, with a
   localized `aria-label`.
 
@@ -11086,6 +11176,7 @@ above), or anything else to continue to `onSuccess` / navigation.
 | `callbackUrl` | `string`, used when the URL has no same-origin `?callbackUrl` | `'/'` |
 | `forgotPasswordHref` | `string`, renders the "Forgot your password?" link | no link |
 | `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error `code`, then `error`; a node can carry an action link | — |
+| `initialError` | `I18nText \| ReactNode`, shown before any attempt, cleared by the next submit | — |
 | `onSubmit` | `(values: SignInFormValues) => Promise<SignInFormResult>` | next-auth `signIn` |
 | `onSuccess` | `(url: string) => void \| Promise<void>` | `router.push` + `router.refresh` |
 | `className` | `string`, on the `<form>` | — |
@@ -11104,12 +11195,23 @@ above), or anything else to continue to `onSuccess` / navigation.
 - On success it replaces the form with a neutral message ("If that email is registered...") in a
   `role="status"` region. Resolve `onSubmit` whether or not the account exists.
 - A rejection shows a generic localized error and keeps the form. The rejection's message is never
-  shown, so it cannot leak whether an account exists.
+  shown, so it cannot leak whether an account exists. To surface a safe backend message (a
+  throttle, say), map it with `errorMessage`; returning `undefined` keeps the generic text:
+
+```tsx
+<ForgotPasswordForm
+  onSubmit={(email) => authApi.requestPasswordReset(email)}
+  description='The link is valid for 1 hour.'
+  errorMessage={(e) => (e instanceof ApiError && e.status === 429 ? 'Too many requests. Try again in a minute.' : undefined)}
+/>
+```
 
 | Prop | Type | Default |
 | --- | --- | --- |
 | `onSubmit` | `(email: string) => Promise<unknown>`, the resolved value is ignored | — |
 | `emailPlaceholder` | `I18nText` | — |
+| `description` | `I18nText`, helper text under the field (linked with `aria-describedby`) | — |
+| `errorMessage` | `(error: unknown) => I18nText \| undefined`, the message for a rejection | generic error |
 | `autoFocus` | `boolean` | `false` |
 | `submitClassName` | `string`, on the submit button | — |
 | `errorClassName` | `string`, merged over the alert style | — |
@@ -11797,7 +11899,7 @@ With `multiple`, the value is an array and the panel stays open between picks. T
 
 ## Behavior
 
-- **Hover**: `RichSelector` opens on hover, like the other `@telamonjs/ui` selectors. The click that follows keeps it open. On touch devices, a tap toggles it. It stays open while the search has text, and a hover doesn't move the caret out of a field being typed in.
+- **Hover**: `RichSelector` opens on hover, like the other `@telamonjs/ui` selectors (`RichSelectorField` and the [`useUrlFilters`](/docs/hooks/use-url-filters) panel turn it off). The click that follows keeps it open. On touch devices, a tap toggles it. It stays open while the search has text, and a hover doesn't move the caret out of a field being typed in.
 - **Keyboard**: the arrow keys open the panel and move through the options, skipping disabled ones. Enter picks the highlighted option: without a highlight, the current value, then the first enabled option. It waits for a running search to finish, so it never picks from an old list. Enter never submits the surrounding form. Esc closes. With `searchable={false}`, Space also picks.
 - **Failures**: a failed load shows the error and a retry button.
 - **Reopening**: closing clears the search and the highlight, so the next opening starts with the full list.
@@ -14991,9 +15093,31 @@ export function RolesMatrix() {
 - **Group "select all"**: the group row has a checkbox per role, checked, unchecked or mixed. It
   calls `onToggle` once for each cell that differs, and only for the permissions the search left
   visible. A failing batch shows a single toast. Hide it with `selectAllInGroup={false}`.
+- **Replacing a role's set**: for an API shaped `sync(roleId, permissionIds)`, pass
+  `onRoleChange` instead of `onToggle` (the two are exclusive, by type). Each click, or a group
+  "select all", computes the role's whole new set from `granted` over `permissions` (so list every
+  permission, not a filtered page) and sends it. Calls are serialized per role: while one is in
+  flight, further clicks update the cells right away (marked `aria-busy`, still clickable) and the
+  latest set goes out once it settles, so rapid clicks never race or overwrite each other. Roles
+  sync independently. A rejection rolls the role back to `granted`, drops the queued set and
+  toasts the error. As with `onToggle`, resolve after `granted` reflects the change.
+
+```tsx
+<PermissionMatrix
+  roles={roles}
+  permissions={permissions}
+  granted={(roleId, permissionId) => byRole.get(roleId)?.has(permissionId) ?? false}
+  onRoleChange={async (roleId, permissionIds) => {
+    await rolesApi.sync(roleId, permissionIds)
+    await qc.invalidateQueries({ queryKey: ['roles-matrix'] })
+  }}
+/>
+```
+
 - **Read-only**: roles flagged `system` are locked by default. `readOnly={true}` locks every cell.
-  `readOnly={roleId => …}` decides per role and replaces the `system` default. Without `onToggle`
-  the whole matrix is read-only.
+  `readOnly={roleId => …}` decides per role and **replaces** the `system` default, so an app whose
+  system roles are editable passes `readOnly={() => false}` (or locks only the ones it means to).
+  Without `onToggle` or `onRoleChange` the whole matrix is read-only.
 - **Search** filters by code, label, description and group (case-insensitive). Hide it with
   `searchable={false}`.
 - **Accessibility**: a real `<table>` with a caption, column headers per role and row headers per
@@ -15011,7 +15135,8 @@ export function RolesMatrix() {
 | `permissions` | `PermissionMatrixPermission[]`: `{ id, code, label?: I18nText, group, description?: I18nText, badge?: I18nText }` (`badge`: a short tag next to the name, e.g. the action) | required |
 | `granted` | `(roleId, permissionId) => boolean` | required |
 | `onToggle` | `(roleId, permissionId, next) => void \| Promise<unknown>` | read-only |
-| `readOnly` | `boolean \| ((roleId) => boolean)` | `system` roles locked |
+| `onRoleChange` | `(roleId, grantedPermissionIds: string[]) => Promise<unknown>`, exclusive with `onToggle` | read-only |
+| `readOnly` | `boolean \| ((roleId) => boolean)`; the function replaces the `system` lock | `system` roles locked |
 | `groupLabels` | `Record<string, I18nText>`, display names of `group` values | the raw group |
 | `selectAllInGroup` | `boolean` | `true` |
 | `searchable` | `boolean` | `true` |
@@ -15075,6 +15200,26 @@ export function AuditEntryChanges({ log }: { log: AuditLogRow }) {
   toggle still shows every field. Unchanged fields render muted.
 - `null` shows as `null` and a missing value as `—`, so "cleared" and "not recorded" stay distinct.
 
+## Field names
+
+Rows are headed by the raw key unless you name them. `fieldLabels` takes a map or a function of
+the key (`undefined` falls back to the key); either may return a `msg()`. A diff entry can also
+carry its own name, `{ field: { old, new, label } }` (same for `{ before, after }` and
+`{ from, to }`), which wins over `fieldLabels`. A renamed row keeps the raw key as its header's
+`title`, so it is still one hover away.
+
+```tsx
+import { AuditChangesViewer } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+
+<AuditChangesViewer
+  before={log.before}
+  after={log.after}
+  fieldLabels={{ nome: 'Name', ativo: msg('users.fields.active') }}
+/>
+<AuditChangesViewer changes={{ ativo: { old: false, new: true, label: 'Active' } }} />
+```
+
 ## Redaction
 
 Keys containing `password`, `passwd`, `senha`, `secret`, `token`, `apikey`, `authorization`, `cookie` or
@@ -15096,6 +15241,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |
 
 Labels come from the library messages (`telamonjs.admin.auditChanges.*`).
@@ -15103,8 +15249,8 @@ Labels come from the library messages (`telamonjs.admin.auditChanges.*`).
 ## What stays in your app
 
 The rest of the audit detail: who, when, IP, user agent, action badges and entity names (compose
-them with [DetailCard](/docs/components/detail-card) and [Tabs](/docs/components/tabs)), field
-display names, and adapting other shapes. A list of changes, for example, becomes a diff in one line:
+them with [DetailCard](/docs/components/detail-card) and [Tabs](/docs/components/tabs)), and
+adapting other shapes. A list of changes, for example, becomes a diff in one line:
 `Object.fromEntries(list.map(c => [c.field, { from: c.from, to: c.to }]))`.
 
 ## Related
@@ -19122,6 +19268,33 @@ export default function DashboardQuickActions() {
 
 ---
 
+## CardLink
+
+A bigger, centered module tile for a home page: icon circle, title and one line of text, the
+whole card a link. The circle paints with the theme (`bg-primary text-primary-foreground`), so
+it follows your palette and dark mode; `iconClassName` recolors one card and `className` is
+merged into the card. `description` (an `I18nText`) replaces the default "Access module" line;
+a `disabled` card renders muted, not a link, and still says "Unavailable".
+
+```tsx
+import { CardLink } from '@telamonjs/ui'
+
+<CardLink href='/admin/tickets' iconName='ticket' title='Tickets' description='Issue and track tickets' />
+<CardLink href='/admin/finance' iconName='dollar-sign' title='Finance' iconClassName='bg-emerald-600 text-white' />
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `href` | `string` | Link target |
+| `title` | `string` | Card title |
+| `icon` / `iconName` | component, element or SVG string / icon name | `iconName` for Server Components |
+| `description` | `I18nText` | Line under the title (default: "Access module") |
+| `disabled` | `boolean` | Muted, not a link |
+| `className` | `string` | Merged into the card |
+| `iconClassName` | `string` | Merged into the icon circle |
+
+---
+
 ## Related Components
 
 - [DashboardGrid](/docs/components/dashboard-grid) - Dashboard layout
@@ -20820,6 +20993,8 @@ every key, which would refetch the list on every key.
   option truncates inside its selector, with the full text on hover.
 - **The popover stays open while you work in it**: typing in a field, or a selector or calendar
   opened from it with the focus inside. A plain hover and leave still closes it.
+- **Selectors open on click**, not on hover: inside the panel, the cursor crosses one selector on
+  the way to the next, and hover-open would pop each one up.
 
 ## Lists inside a scope (`omit` / `fixed`)
 
@@ -23549,7 +23724,7 @@ See [ChartWidget](/docs/components/chart-widget) and [Dashboards](/docs/patterns
 
 # Troubleshooting
 
-> Two copies of a peer dependency, "No QueryClient set", consuming the packages via link:, NestJS guard exceptions across package instances, and the Zustand getSnapshot loop
+> Two copies of a peer dependency, "No QueryClient set", consuming the packages via link:, NestJS guard exceptions across package instances, the Zustand getSnapshot loop, and calling a root helper from a Server Component
 
 Source: apps/docs/content/docs/troubleshooting.mdx
 
@@ -23744,6 +23919,29 @@ const data = formState.forms[formId]
 
 Static selectors (`state => state.items`) are fine. The full explanation, the trade-offs and when
 to reach for `useShallow` are in [Zustand Selector Pattern](/docs/patterns/zustand-selector).
+
+---
+
+## Calling `getIcon()` (or another root helper) from a Server Component
+
+**Symptom:** the page type-checks and builds, then fails at request time with
+`Attempted to call getIcon() from the server but getIcon is on the client`.
+
+**Cause:** the `@telamonjs/ui` root entry is `'use client'`. In a Server Component, everything
+imported from it is a client reference: components can be rendered and passed as props, but
+functions cannot be called. `getIcon()` is client-side on purpose: it consults the resolver that
+`setIconResolver()` registers in the browser, which a server render would not see anyway.
+
+**Fix:** keep server code on server-safe modules.
+
+- **Icons:** look the name up in your own registry (the `src/lib/icons.ts` of
+  [Icon Resolver](/docs/patterns/provider-setup#icon-resolver-seticonresolver), which has no
+  `'use client'`), import the Lucide component directly, or pass the icon **name** to a client
+  component and let it resolve it.
+- **`cn()`:** the library does not export one; use your app's own (`src/lib/utils.ts` in a
+  generated app), which is safe on both sides.
+- **Pagination, Prisma and cache helpers:** import them from
+  [`@telamonjs/ui/server`](/docs/reference/exports), never from the root.
 
 ---
 
