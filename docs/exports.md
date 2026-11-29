@@ -1094,18 +1094,23 @@ Types:
 - `PermissionClause` (type)
 - `PermissionDefinition` (type)
 - `PermissionRow` (type)
+- `PermissionSubject` (type)
 - `ResolvedPermission` (type)
 - `RoleInfo` (type)
+- `RoleRef` (type)
 - `UserWithPermissions` (type)
 
 ### `@telamonjs/permissions/nest`
 
 Runtime:
 
+- `AUTHENTICATED_KEY`
+- `Authenticated`
 - `IS_PUBLIC_KEY`
 - `PERMISSIONS_KEY`
 - `Permissions`
 - `Public`
+- `RequireAllPermissions`
 - `RequirePermission`
 - `createPermissionsGuard`
 
@@ -1113,7 +1118,9 @@ Types:
 
 - `PermissionClause` (type)
 - `PermissionDeniedContext` (type)
+- `PermissionSubject` (type)
 - `PermissionsGuardOptions` (type)
+- `RoleRef` (type)
 - `UserWithPermissions` (type)
 
 ### `@telamonjs/permissions/prisma/schema.prisma`

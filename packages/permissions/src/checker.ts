@@ -1,9 +1,12 @@
-import type { UserWithPermissions } from './types'
+import { roleCodes } from './role-helpers'
+import type { PermissionSubject } from './types'
 
 export interface PermissionCheckerConfig {
   /**
    * Roles with full bypass (all permissions granted automatically).
    * App-specific domain — e.g. ['superadmin'] or ['superadmin','admin'].
+   * Matched against every role code of the user, whether the role is a plain
+   * string (`role: 'ADMIN'`) or an object (`role: { code: 'ADMIN' }`).
    */
   bypassRoles: readonly string[]
   /**
@@ -23,25 +26,20 @@ export interface PermissionCheckerConfig {
 
 export interface PermissionChecker {
   /** true if the user has any bypass role (roles[] first, singular role fallback) */
-  hasBypassRole(user: UserWithPermissions | null | undefined): boolean
+  hasBypassRole(user: PermissionSubject | null | undefined): boolean
   /** Checks a single permission against the JWT array (no query) */
-  can(user: UserWithPermissions | null | undefined, permission: string): boolean
+  can(user: PermissionSubject | null | undefined, permission: string): boolean
   /** ANY of the permissions (OR). An empty list denies, bypass roles included. */
-  canAny(user: UserWithPermissions | null | undefined, permissions: string[]): boolean
+  canAny(user: PermissionSubject | null | undefined, permissions: string[]): boolean
   /** ALL of the permissions (AND). An empty list denies, bypass roles included. */
-  canAll(user: UserWithPermissions | null | undefined, permissions: string[]): boolean
-}
-
-/** Role codes of the user: roles[] when present, else the singular role. */
-function roleCodes(user: UserWithPermissions): string[] {
-  if (user.roles?.length) {
-    return user.roles.flatMap((r) => (r.code != null ? [r.code] : []))
-  }
-  return user.role?.code ? [user.role.code] : []
+  canAll(user: PermissionSubject | null | undefined, permissions: string[]): boolean
 }
 
 /**
  * Creates the app's client-safe permission checker.
+ *
+ * The user is any object with `role`/`roles[]` (strings or `{ code }`) and/or
+ * `permissions[]`; `id` is not read. Only null/undefined counts as "no user".
  *
  * Usage (once per app, re-export the functions):
  * ```ts
@@ -54,17 +52,17 @@ export function createPermissionChecker(
 ): PermissionChecker {
   const { bypassRoles: bypass, rolePermissions, wildcard } = config
 
-  function hasBypassRole(user: UserWithPermissions | null | undefined): boolean {
+  function hasBypassRole(user: PermissionSubject | null | undefined): boolean {
     if (!user) return false
-    return roleCodes(user).some((code) => bypass.includes(code))
+    return roleCodes(user.role, user.roles).some((code) => bypass.includes(code))
   }
 
   /** The user's permission test: JWT array + role map, wildcard aware. */
-  function holder(user: UserWithPermissions): (permission: string) => boolean {
+  function holder(user: PermissionSubject): (permission: string) => boolean {
     const granted = rolePermissions
       ? [
           ...(user.permissions ?? []),
-          ...roleCodes(user).flatMap((code) => rolePermissions[code] ?? [])
+          ...roleCodes(user.role, user.roles).flatMap((code) => rolePermissions[code] ?? [])
         ]
       : (user.permissions ?? [])
     if (wildcard !== undefined && granted.includes(wildcard)) return () => true
@@ -72,30 +70,30 @@ export function createPermissionChecker(
   }
 
   function can(
-    user: UserWithPermissions | null | undefined,
+    user: PermissionSubject | null | undefined,
     permission: string
   ): boolean {
-    if (!user?.id) return false
+    if (!user) return false
     if (hasBypassRole(user)) return true
     return holder(user)(permission)
   }
 
   function canAny(
-    user: UserWithPermissions | null | undefined,
+    user: PermissionSubject | null | undefined,
     permissions: string[]
   ): boolean {
     // An empty requirement is a bug, not "nothing required": deny it for
     // everyone, so testing as a bypass role cannot hide it
-    if (permissions.length === 0 || !user?.id) return false
+    if (permissions.length === 0 || !user) return false
     if (hasBypassRole(user)) return true
     return permissions.some(holder(user))
   }
 
   function canAll(
-    user: UserWithPermissions | null | undefined,
+    user: PermissionSubject | null | undefined,
     permissions: string[]
   ): boolean {
-    if (permissions.length === 0 || !user?.id) return false
+    if (permissions.length === 0 || !user) return false
     if (hasBypassRole(user)) return true
     return permissions.every(holder(user))
   }

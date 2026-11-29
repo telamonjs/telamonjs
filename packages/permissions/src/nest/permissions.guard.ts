@@ -8,13 +8,17 @@ import {
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { createPermissionChecker, type PermissionCheckerConfig } from '../checker'
-import type { PermissionClause, UserWithPermissions } from '../types'
-import { IS_PUBLIC_KEY, PERMISSIONS_KEY } from './permissions.decorator'
+import type { PermissionClause, PermissionSubject } from '../types'
+import {
+  AUTHENTICATED_KEY,
+  IS_PUBLIC_KEY,
+  PERMISSIONS_KEY
+} from './permissions.decorator'
 
 /** What `onDenied` receives. */
 export interface PermissionDeniedContext {
   /** `request.user`; undefined only on a `failClosed` denial without a user. */
-  user: UserWithPermissions | undefined
+  user: PermissionSubject | undefined
   /** The route's `@Permissions` clauses; `[]` on a `failClosed` denial. */
   required: PermissionClause[]
   /** The raw HTTP request (Express/Fastify). */
@@ -27,7 +31,8 @@ export interface PermissionsGuardOptions
   bypassRoles?: readonly string[]
   /**
    * Deny routes that carry no `@Permissions` unless they are marked `@Public()`
-   * (this package's or `@telamonjs/auth/nest`'s — same metadata key).
+   * (this package's or `@telamonjs/auth/nest`'s — same metadata key) or
+   * `@Authenticated()` (any logged-in user).
    * Default: false (a route without the decorator is open).
    */
   failClosed?: boolean
@@ -59,6 +64,7 @@ export interface PermissionsGuardOptions
 /**
  * Creates the app's permissions guard (use after the JwtAuthGuard, which
  * attaches `request.user` with the `permissions` array materialized in the JWT).
+ * `request.user.role`/`roles[]` may be plain strings or `{ code }` objects.
  *
  * ```ts
  * export const PermissionsGuard = createPermissionsGuard()
@@ -100,7 +106,7 @@ export function createPermissionsGuard(
 
       const request = context
         .switchToHttp()
-        .getRequest<{ user?: UserWithPermissions }>()
+        .getRequest<{ user?: PermissionSubject }>()
       const user = request.user
 
       // Empty metadata (hand-made SetMetadata; the decorator rejects it) is a
@@ -112,8 +118,13 @@ export function createPermissionsGuard(
         throw deny({ user, required: clauses, request })
       }
 
-      // No decorator = open route, unless failClosed (then only @Public() passes)
+      // No decorator = open route, unless failClosed (then only @Public() passes).
+      // @Authenticated() = any user, failClosed or not
       if (!clauses) {
+        if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_KEY, targets)) {
+          if (!user) throw exception(401, 'User not authenticated')
+          return true
+        }
         if (!options?.failClosed) return true
         if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets)) {
           return true

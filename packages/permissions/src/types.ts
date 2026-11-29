@@ -12,6 +12,24 @@ export interface RoleInfo {
   name?: string
 }
 
+/**
+ * A role as apps carry it: the code itself (`'ADMIN'`) or an object with a
+ * `code` (`{ code: 'ADMIN' }`, or a full `RoleInfo`).
+ */
+export type RoleRef = string | RoleInfo | { code: string }
+
+/**
+ * What the checker and the guard read from a user. Wider than
+ * `UserWithPermissions`: `role`/`roles[]` may be plain strings, and `id` is
+ * optional — the check only needs an object (null/undefined = no user, denied).
+ */
+export interface PermissionSubject {
+  id?: string
+  role?: RoleRef | null
+  roles?: readonly RoleRef[]
+  permissions?: readonly string[]
+}
+
 export interface UserWithPermissions {
   id: string
   role?: RoleInfo | null

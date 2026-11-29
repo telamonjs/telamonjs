@@ -56,8 +56,22 @@ createPermissionChecker({
 `rolePermissions` reads every role in `roles[]`, with the singular `role` as the
 fallback. `createPermissionsGuard` takes the same two options.
 
-`user` is anything shaped like `UserWithPermissions`
-(`{ id, role?, roles?, permissions? }`). The `AuthUser` from
+`user` is anything shaped like `PermissionSubject`
+(`{ id?, role?, roles?, permissions? }`). A role is either the code itself or an
+object with a `code`, so `bypassRoles`, `rolePermissions` and the role helpers
+match all of these the same way:
+
+```ts
+can({ role: 'ADMIN' }, 'x')                          // plain string
+can({ role: { code: 'ADMIN' } }, 'x')                // RoleInfo-like object
+can({ roles: ['USER', { code: 'ADMIN' }] }, 'x')     // roles[] may mix both
+```
+
+`id` is not read: only `null`/`undefined` counts as "no user" (denied). A
+`{ role, permissions }` object without an `id` is checked like any other.
+`UserWithPermissions` (`{ id, role?, roles?, permissions? }` with `RoleInfo`
+objects) is the narrower shape the token carries, and satisfies
+`PermissionSubject`. The `AuthUser` from
 [`@telamonjs/auth`](https://www.npmjs.com/package/@telamonjs/auth) satisfies it
 by design: a duck-typed contract pinned by a test, with no dependency between
 the packages.
@@ -75,7 +89,25 @@ export const PermissionsGuard = createPermissionsGuard() // bypassRoles defaults
 getAdminData() {}
 
 @Permissions(['admin.read', 'admin.write'])  // an inner array is AND
+@RequireAllPermissions('admin.read', 'admin.write') // the same AND, spelled out
 ```
+
+The arguments of `@Permissions` are OR; the codes inside one array argument are
+AND. `@RequirePermission` is an alias with the **same** OR semantics.
+
+### Migrating from a local guard
+
+| Local decorator you had | Meaning | Use |
+| --- | --- | --- |
+| `@RequirePermission('a', 'b')` that required **all** codes | AND | `@RequireAllPermissions('a', 'b')` (or `@Permissions(['a', 'b'])`) |
+| `@RequirePermission('a', 'b')` that required **any** code | OR | `@RequirePermission('a', 'b')` or `@Permissions('a', 'b')` |
+| `@RequirePermission('a')` | one code | either: with one code, OR and AND agree |
+| `@Roles('ADMIN')` / a role check | role | a permission code, or `bypassRoles: ['ADMIN']` for full access |
+| "logged in, no permission" (no decorator behind a JWT guard) | authenticated | `@Authenticated()` |
+| no auth at all | public | `@Public()` |
+
+Swapping a local `@RequirePermission` for this package's is the trap: its name
+reads as "requires all", but here several arguments mean OR.
 
 The guard delegates to the same checker, so client and server checks can't drift.
 A request with no `request.user` gets a 401; a user without the permission gets a
@@ -87,17 +119,26 @@ decorator is applied, and the guard denies (403) any route whose permission
 metadata is an empty list — it is never read as "no decorator".
 
 By default a route without `@Permissions` is open. Opt into deny-by-default with
-`failClosed`; then only routes marked `@Public()` skip the decorator:
+`failClosed`; then only routes marked `@Public()` or `@Authenticated()` skip the
+decorator:
 
 ```ts
-import { createPermissionsGuard, Public } from '@telamonjs/permissions/nest'
+import { Authenticated, createPermissionsGuard, Public } from '@telamonjs/permissions/nest'
 
 export const PermissionsGuard = createPermissionsGuard({ failClosed: true })
 
 @Public()          // same metadata key as Public() from @telamonjs/auth/nest
 @Get('health')
 health() {}
+
+@Authenticated()   // any logged-in user, no specific permission
+@Get('me')
+me() {}
 ```
+
+`@Authenticated()` passes any `request.user` and answers 401 without one, with
+or without `failClosed`. It grants no permission: a `@Permissions` on the same
+route still applies. `request.user.role`/`roles[]` may be plain strings.
 
 Two more options:
 
@@ -128,6 +169,7 @@ getPrimaryRole(role, roles)
 ```
 
 Multi-role first: `roles[]` wins everywhere, and the singular `role` is the fallback.
+Each role may be a plain string (`'admin'`) or an object with a `code`.
 
 ## Prisma schema: the RBAC tables
 

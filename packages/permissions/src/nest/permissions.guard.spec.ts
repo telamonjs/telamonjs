@@ -12,16 +12,23 @@ import {
 } from './permissions.guard'
 import { Reflector as RealReflector } from '@nestjs/core'
 import {
+  AUTHENTICATED_KEY,
+  Authenticated,
   IS_PUBLIC_KEY,
   PERMISSIONS_KEY,
   Permissions,
   Public,
+  RequireAllPermissions,
   RequirePermission
 } from './permissions.decorator'
-import type { PermissionClause, UserWithPermissions } from '../types'
+import type {
+  PermissionClause,
+  PermissionSubject,
+  UserWithPermissions
+} from '../types'
 
 function ctx(
-  user?: UserWithPermissions,
+  user?: PermissionSubject,
   request: Record<string, unknown> = { user }
 ): ExecutionContext {
   return {
@@ -34,12 +41,14 @@ function ctx(
 function guardWith(
   clauses: PermissionClause[] | undefined,
   options?: PermissionsGuardOptions,
-  isPublic?: boolean
+  isPublic?: boolean,
+  extra: Record<string, unknown> = {}
 ) {
   const Guard = createPermissionsGuard(options)
   const metadata: Record<string, unknown> = {
     [PERMISSIONS_KEY]: clauses,
-    [IS_PUBLIC_KEY]: isPublic
+    [IS_PUBLIC_KEY]: isPublic,
+    ...extra
   }
   const reflector = {
     getAllAndOverride: (key: string) => metadata[key]
@@ -235,15 +244,16 @@ describe('createPermissionsGuard', () => {
 
   it('class metadata is considered (getAllAndOverride receives handler and class)', () => {
     const Guard = createPermissionsGuard()
-    const calls: unknown[] = []
+    const calls: unknown[][] = []
     const reflector = {
       getAllAndOverride: (_key: string, targets: unknown[]) => {
-        calls.push(...targets)
+        calls.push(targets)
         return undefined
       }
     } as unknown as Reflector
     new Guard(reflector).canActivate(ctx())
-    expect(calls).toHaveLength(2)
+    expect(calls.length).toBeGreaterThan(0)
+    for (const targets of calls) expect(targets).toHaveLength(2)
   })
 
   describe('createException (linked package)', () => {
@@ -332,6 +342,94 @@ describe('createPermissionsGuard', () => {
         guardWith(['x'], { onDenied }).canActivate(ctx())
       ).toThrow(UnauthorizedException)
       expect(calls).toHaveLength(0)
+    })
+  })
+
+  describe('role as a plain string on request.user', () => {
+    it('bypassRoles match `role: "ADMIN"`', () => {
+      const g = guardWith(['x.write'], { bypassRoles: ['ADMIN'] })
+      expect(g.canActivate(ctx({ role: 'ADMIN' }))).toBe(true)
+      expect(() => g.canActivate(ctx({ role: 'USER' }))).toThrow(ForbiddenException)
+    })
+
+    it('rolePermissions match string roles[]', () => {
+      const g = guardWith(['grades.write'], {
+        rolePermissions: { TEACHER: ['grades.write'] }
+      })
+      expect(g.canActivate(ctx({ roles: ['TEACHER'] }))).toBe(true)
+    })
+
+    it('a user without `id` is checked by role/permissions', () => {
+      expect(
+        guardWith(['processos.read']).canActivate(ctx({ permissions: ['processos.read'] }))
+      ).toBe(true)
+    })
+  })
+
+  describe('@Authenticated()', () => {
+    const authenticated = { [AUTHENTICATED_KEY]: true }
+
+    it('sets its metadata key', () => {
+      class Controller {
+        @Authenticated()
+        handler() {}
+      }
+      expect(
+        new RealReflector().get(AUTHENTICATED_KEY, Controller.prototype.handler)
+      ).toBe(true)
+    })
+
+    it('failClosed: lets any logged-in user through, with no permission', () => {
+      const g = guardWith(undefined, { failClosed: true }, undefined, authenticated)
+      expect(g.canActivate(ctx(semPermissao))).toBe(true)
+      expect(g.canActivate(ctx({ role: 'USER' }))).toBe(true)
+    })
+
+    it('failClosed: 401 without a user', () => {
+      const g = guardWith(undefined, { failClosed: true }, undefined, authenticated)
+      expect(() => g.canActivate(ctx())).toThrow(UnauthorizedException)
+    })
+
+    it('without failClosed: still requires a user (401), passes any user', () => {
+      const g = guardWith(undefined, undefined, undefined, authenticated)
+      expect(g.canActivate(ctx(semPermissao))).toBe(true)
+      expect(() => g.canActivate(ctx())).toThrow(UnauthorizedException)
+    })
+
+    it('does not grant permissions: @Permissions on the same route still applies', () => {
+      const g = guardWith(['usuarios.write'], { failClosed: true }, undefined, authenticated)
+      expect(() => g.canActivate(ctx(semPermissao))).toThrow(ForbiddenException)
+      expect(g.canActivate(ctx(superadmin))).toBe(true)
+    })
+  })
+
+  describe('RequirePermission vs RequireAllPermissions', () => {
+    const declared = (decorator: MethodDecorator): unknown => {
+      class Controller {
+        handler() {}
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(Controller.prototype, 'handler')!
+      decorator(Controller.prototype, 'handler', descriptor)
+      return new RealReflector().get(PERMISSIONS_KEY, Controller.prototype.handler)
+    }
+    const onlyA: UserWithPermissions = { id: 'u20', permissions: ['a'] }
+    const both: UserWithPermissions = { id: 'u21', permissions: ['a', 'b'] }
+
+    it('RequirePermission(a, b) is OR: one of them is enough', () => {
+      const clauses = declared(RequirePermission('a', 'b')) as PermissionClause[]
+      expect(clauses).toEqual(['a', 'b'])
+      expect(guardWith(clauses).canActivate(ctx(onlyA))).toBe(true)
+    })
+
+    it('RequireAllPermissions(a, b) is AND: needs both', () => {
+      const clauses = declared(RequireAllPermissions('a', 'b')) as PermissionClause[]
+      expect(clauses).toEqual([['a', 'b']])
+      expect(() => guardWith(clauses).canActivate(ctx(onlyA))).toThrow(ForbiddenException)
+      expect(guardWith(clauses).canActivate(ctx(both))).toBe(true)
+    })
+
+    it('RequireAllPermissions() throws at decoration time without codes', () => {
+      expect(() => RequireAllPermissions()).toThrow(/at least one permission/)
     })
   })
 })
