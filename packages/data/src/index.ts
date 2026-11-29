@@ -2,7 +2,7 @@
  * `@telamonjs/data` — the server half of a TelamonJS list, ORM-agnostic:
  * the wire contract a `ListPage` sends and expects, and the sort/paging
  * sanitizers an endpoint runs on it, plus the audit helpers (`computeDiff`,
- * `redactPayload`). ORM adapters live in subpaths (`@telamonjs/data/prisma`).
+ * `computeChanges`, `redactPayload`). ORM adapters live in subpaths (`@telamonjs/data/prisma`).
  *
  * @module data
  */
@@ -19,4 +19,4 @@ export type {
   FilterValue,
 } from './types.js'
 export type { FieldChange, ComputeDiffOptions } from './audit.js'
-export { computeDiff, redactPayload, DEFAULT_REDACT_KEYS } from './audit.js'
+export { computeChanges, computeDiff, redactPayload, DEFAULT_REDACT_KEYS } from './audit.js'

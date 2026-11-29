@@ -18,7 +18,7 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `computeChanges`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
 | `@telamonjs/data/prisma` | `buildPrismaOrderBy`, `buildPrismaOrderByMulti`, `resolveOrderBy`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
@@ -357,7 +357,7 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 
 ### Audit helpers
 
-The root entry has the two pure helpers the interceptor and hand-written audit calls share.
+The root entry has the pure helpers the interceptor and hand-written audit calls share.
 `redactPayload(value, keys = DEFAULT_REDACT_KEYS)` returns a deep copy with the value of every
 secret key replaced by `'[REDACTED]'`. A key is secret when, lowercased and without `-`/`_`, it
 contains one of `keys`: `password` catches `newPassword`, `senha` catches `novaSenha`, `token` catches
@@ -375,4 +375,15 @@ import { computeDiff } from '@telamonjs/data'
 const before = await prisma.order.findUniqueOrThrow({ where: { id } })
 await prisma.order.update({ where: { id }, data: dto })
 const changes = computeDiff(before, dto)   // { status: { old: 'OPEN', new: 'PAID' } }; {} when nothing changed
+```
+
+`{ strict: true }` makes a value of another type a change (`'1'` vs `1`), for columns where the type
+itself matters; a Decimal still compares as a number and dates by instant. For an audit row with
+`before`/`after` columns, `computeChanges` takes the same arguments and returns the changed fields as
+two records:
+
+```ts
+import { computeChanges } from '@telamonjs/data'
+
+computeChanges(before, dto)   // { before: { status: 'OPEN' }, after: { status: 'PAID' } }
 ```

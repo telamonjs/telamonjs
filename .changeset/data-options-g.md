@@ -11,3 +11,8 @@ New type `PrismaErrorRule`.
 `PrismaExceptionFilter({ logger })`: any object with `error(message, ...meta)` (an `ILogger` from
 `@telamonjs/logger`, winston) logs the unmapped errors instead of Nest's `Logger`, as
 `error(message, { error })`. Structural, no import needed.
+
+`computeDiff(before, after, { strict: true })`: a value of another type is a change (`'1'` vs `1`,
+`1n` vs `1`); the default still compares numeric strings as numbers. New `computeChanges(before,
+after, options?)` returns the same diff as `{ before: {...changed}, after: {...changed} }` for audit
+rows with before/after columns.

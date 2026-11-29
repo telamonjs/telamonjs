@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_REDACT_KEYS, computeDiff, redactPayload } from './audit.js'
+import { DEFAULT_REDACT_KEYS, computeChanges, computeDiff, redactPayload } from './audit.js'
 
 describe('computeDiff', () => {
   describe('Rendering', () => {
@@ -92,6 +92,48 @@ describe('computeDiff', () => {
       computeDiff(before, after)
       expect(before).toEqual({ name: 'Ann' })
       expect(after).toEqual({ name: 'Bea' })
+    })
+
+    it('strict: a value of another type is a change ("1" vs 1, 1n vs 1)', () => {
+      expect(computeDiff({ code: 1 }, { code: '1' }, { strict: true })).toEqual({ code: { old: 1, new: '1' } })
+      expect(computeDiff({ code: '1' }, { code: 1 }, { strict: true })).toEqual({ code: { old: '1', new: 1 } })
+      expect(computeDiff({ n: 1n }, { n: 1 }, { strict: true })).toEqual({ n: { old: 1n, new: 1 } })
+      // The default still compares them as numbers
+      expect(computeDiff({ code: 1 }, { code: '1' })).toEqual({})
+    })
+
+    it('strict keeps the rest: same-type numbers, Decimal-like vs number, dates, null vs undefined', () => {
+      const decimal = { toNumber: () => 12.5 }
+      const at = new Date('2026-01-02T03:04:05.000Z')
+      expect(
+        computeDiff(
+          { n: 2, price: decimal, at, note: undefined },
+          { n: 2, price: 12.5, at: at.toISOString(), note: null },
+          { strict: true }
+        )
+      ).toEqual({})
+      expect(computeDiff({ n: 2 }, { n: 3 }, { strict: true })).toEqual({ n: { old: 2, new: 3 } })
+    })
+  })
+})
+
+describe('computeChanges', () => {
+  it('returns the changed fields as { before, after }', () => {
+    expect(computeChanges({ name: 'Ann', age: 30, city: 'X' }, { name: 'Bea', age: 31, city: 'X' })).toEqual({
+      before: { name: 'Ann', age: 30 },
+      after: { name: 'Bea', age: 31 },
+    })
+  })
+
+  it('nothing changed → empty before and after; a missing old value is null', () => {
+    expect(computeChanges({ name: 'Ann' }, { name: 'Ann' })).toEqual({ before: {}, after: {} })
+    expect(computeChanges({}, { tag: 'x' })).toEqual({ before: { tag: null }, after: { tag: 'x' } })
+  })
+
+  it('takes the computeDiff options (ignore, strict)', () => {
+    expect(computeChanges({ code: 1, version: 1 }, { code: '1', version: 2 }, { strict: true, ignore: ['version'] })).toEqual({
+      before: { code: 1 },
+      after: { code: '1' },
     })
   })
 })

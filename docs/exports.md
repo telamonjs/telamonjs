@@ -917,6 +917,7 @@ Types:
 Runtime:
 
 - `DEFAULT_REDACT_KEYS`
+- `computeChanges`
 - `computeDiff`
 - `createPaginatedResponse`
 - `paginationArgs`
