@@ -6,12 +6,18 @@
 // Your app owns the `User` model. Add the back-relation to it:
 //
 //   model User {
-//     id    String     @id @default(cuid())
+//     id              String           @id @default(cuid())
 //     ...
-//     roles UserRole[]
+//     roles           UserRole[]
+//     roleAssignments RoleAssignment[] // scoped roles (createAccessControl)
 //   }
 //
-// and keep `UserRole.userId` the same type as `User.id`.
+// and keep `UserRole.userId` / `RoleAssignment.userId` the same type as `User.id`.
+//
+// Scoped roles (createAccessControl) add `RolePermission.level` and the
+// `RoleAssignment` table. Both are additive: an existing `RolePermission` row
+// has no level, which reads as the widest level (today's unscoped grant), and
+// `UserRole` keeps feeding the JWT `permissions[]` claim.
 
 model Role {
   id          String  @id @default(cuid())
@@ -22,6 +28,7 @@ model Role {
 
   permissions RolePermission[]
   users       UserRole[]
+  assignments RoleAssignment[]
 }
 
 // The catalog. Defined in code and reconciled with diffPermissionCatalog().
@@ -43,6 +50,9 @@ model Permission {
 model RolePermission {
   roleId       String
   permissionId String
+  // The scope level of this permission in this role, one of the app's levels
+  // ("own", "team", "branch", ...). Null = the widest level.
+  level        String?
 
   role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
@@ -60,4 +70,27 @@ model UserRole {
 
   @@unique([userId, roleId])
   @@index([roleId])
+}
+
+// A role held by a user, optionally scoped to one target and to a validity
+// window. Read by the app's createAccessControl loader, not carried in the JWT,
+// so a revocation applies within the loader's cache TTL.
+model RoleAssignment {
+  id         String    @id @default(cuid())
+  userId     String
+  roleId     String
+  // The target: both set (e.g. "branch" + the branch id), or both null (unscoped)
+  scopeLevel String?
+  scopeId    String?
+  validFrom  DateTime?
+  validUntil DateTime? // exclusive
+  grantedBy  String? // the granter's user id (checked with canGrant)
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roleId])
+  @@index([scopeLevel, scopeId])
 }
