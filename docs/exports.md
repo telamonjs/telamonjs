@@ -1092,15 +1092,22 @@ Types:
 
 Runtime:
 
+- `AccessDeniedError`
+- `createAccessControl`
 - `createPermissionChecker`
 - `diffPermissionCatalog`
 - `getPrimaryRole`
 - `hasGlobalDataVisibility`
 - `isAdminRole`
 - `isSuperAdminRole`
+- `prismaScopeWhere`
 
 Types:
 
+- `AccessControl` (type)
+- `AccessControlConfig` (type)
+- `AccessSubject` (type)
+- `AssignmentTarget` (type)
 - `PermissionCatalogDiff` (type)
 - `PermissionChecker` (type)
 - `PermissionCheckerConfig` (type)
@@ -1112,6 +1119,12 @@ Types:
 - `RoleCodeFn` (type)
 - `RoleInfo` (type)
 - `RoleRef` (type)
+- `ScopeEntry` (type)
+- `ScopeFilter` (type)
+- `ScopeTarget` (type)
+- `ScopedAssignment` (type)
+- `ScopedRole` (type)
+- `ScopedRolePermission` (type)
 - `UserWithPermissions` (type)
 
 ### `@telamonjs/permissions/nest`

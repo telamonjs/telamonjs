@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   ForbiddenException,
   UnauthorizedException,
@@ -22,6 +22,7 @@ import {
   RequireAllPermissions,
   RequirePermission
 } from './permissions.decorator'
+import { createAccessControl, type ScopedAssignment } from '../access'
 import type {
   PermissionClause,
   PermissionSubject,
@@ -653,6 +654,60 @@ describe('createPermissionsGuard', () => {
 
     it('RequireAllPermissions() throws at decoration time without codes', () => {
       expect(() => RequireAllPermissions()).toThrow(/at least one permission/)
+    })
+  })
+  describe('access: scoped assignments instead of the token array', () => {
+    const assignments: Record<string, ScopedAssignment[]> = {
+      u2: [
+        {
+          role: { permissions: [{ code: 'orders.read', level: 'branch' }, { code: 'orders.write', level: 'own' }] },
+          scopeLevel: 'branch',
+          scopeId: 'B1'
+        }
+      ]
+    }
+    const access = createAccessControl({
+      levels: ['own', 'branch', 'organization'],
+      load: async (userId) => assignments[userId] ?? []
+    })
+    // the token says nothing: the assignments decide
+    const user: UserWithPermissions = { id: 'u2', permissions: [] }
+
+    it('passes when the user holds the permission at any scope', async () => {
+      await expect(guardWith(['orders.read'], { access }).canActivate(ctx(user))).resolves.toBe(true)
+      await expect(guardWith([['orders.read', 'orders.write']], { access }).canActivate(ctx(user))).resolves.toBe(true)
+    })
+
+    it('403 when no assignment grants it, whatever the token carries', async () => {
+      const stale: UserWithPermissions = { id: 'u2', permissions: ['orders.delete'] }
+      await expect(guardWith(['orders.delete'], { access }).canActivate(ctx(stale))).rejects.toThrow(ForbiddenException)
+      await expect(
+        guardWith([['orders.read', 'orders.delete']], { access }).canActivate(ctx(user))
+      ).rejects.toThrow(ForbiddenException)
+    })
+
+    it('403 for a user without an id (nothing to load)', async () => {
+      await expect(
+        guardWith(['orders.read'], { access }).canActivate(ctx({ permissions: ['orders.read'] }))
+      ).rejects.toThrow(ForbiddenException)
+    })
+
+    it('keeps bypass roles and API-key principals on the token path', () => {
+      expect(guardWith(['orders.delete'], { access }).canActivate(ctx(superadmin))).toBe(true)
+      const request = { servicePrincipal: { permissions: ['orders.delete'] } }
+      expect(
+        guardWith(['orders.delete'], { access }, false, { [ALLOW_SERVICE_TOKEN_KEY]: true }).canActivate(
+          ctx(undefined, request)
+        )
+      ).toBe(true)
+    })
+
+    it('calls onDenied before the 403', async () => {
+      const onDenied = vi.fn()
+      await expect(guardWith(['orders.delete'], { access, onDenied }).canActivate(ctx(user))).rejects.toThrow(
+        ForbiddenException
+      )
+      expect(onDenied).toHaveBeenCalledWith(expect.objectContaining({ user, required: ['orders.delete'] }))
     })
   })
 })

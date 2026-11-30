@@ -7,6 +7,7 @@ import {
   type Type
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
+import type { AccessControl } from '../access'
 import { createPermissionChecker, type PermissionCheckerConfig } from '../checker'
 import type { PermissionClause, PermissionSubject } from '../types'
 import {
@@ -90,6 +91,16 @@ export interface PermissionsGuardOptions
    * promise is not awaited, and an error thrown here replaces the 403.
    */
   onDenied?: (context: PermissionDeniedContext) => void
+  /**
+   * Checks a user's `@Permissions` through scoped assignments
+   * (`createAccessControl`) instead of the token's `permissions[]`: a code
+   * passes when the user holds it at any scope, and a revoked assignment stops
+   * passing within the access control's `ttlMs`. Narrow to a record in the
+   * service (`access.where`/`assert`). `bypassRoles` and API-key principals
+   * still read the token; pass `bypassRoles: []` to let only assignments
+   * decide. A user without an `id` is denied.
+   */
+  access?: Pick<AccessControl, 'can'>
 }
 
 /**
@@ -156,7 +167,7 @@ export function createPermissionsGuard(
       this.reflector = reflector ?? new Reflector()
     }
 
-    canActivate(context: ExecutionContext): boolean {
+    canActivate(context: ExecutionContext): boolean | Promise<boolean> {
       const targets = [context.getHandler(), context.getClass()]
       const clauses = this.reflector.getAllAndOverride<
         PermissionClause[] | undefined
@@ -206,6 +217,23 @@ export function createPermissionsGuard(
       if (!subject) throw unauthenticated(clauses, request)
 
       if (checker.hasBypassRole(subject)) return true
+
+      const access = options?.access
+      if (access && user) {
+        const id = user.id
+        const holds = (code: string): Promise<boolean> =>
+          typeof id === 'string' ? access.can({ id }, code) : Promise.resolve(false)
+        return Promise.all(
+          clauses.map(async (clause) =>
+            Array.isArray(clause)
+              ? (await Promise.all(clause.map(holds))).every(Boolean)
+              : holds(clause)
+          )
+        ).then((results) => {
+          if (!results.some(Boolean)) throw deny({ user, required: clauses, request })
+          return true
+        })
+      }
 
       // Clauses are OR; clause-array = AND — always via the canonical checker
       // (an inline copy here has already drifted from it once)

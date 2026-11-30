@@ -18,6 +18,9 @@ invalidate, client-safe by construction**.
 - **Core (isomorphic)** — `createPermissionChecker` (`can` / `canAny` /
   `canAll` / `hasBypassRole`) and role helpers
 - **`/nest` subpath** — `@Permissions()` decorator + `createPermissionsGuard()`
+- **Scoped role assignments** — `createAccessControl` (`can` / `assert` /
+  `where` / `canGrant`) resolves roles held per scope target from your
+  database, cached for a short TTL, when the flat claim is not enough
 - **Prisma RBAC tables** — `Role`, `Permission`, `RolePermission`,
   `UserRole` to copy into your app, plus `diffPermissionCatalog` to keep the
   `Permission` table in step with the catalog defined in code
@@ -309,6 +312,208 @@ and the `AdminShell` menu, wrap the shell in `<PermissionsProvider can={…}>`.
 
 ---
 
+## Scoped Role Assignments
+
+The token's `permissions[]` is flat and changes only when the token is
+refreshed. When a user is "manager **of branch B1**", or a grant must stop
+working within a minute of being revoked, resolve access on the server with
+`createAccessControl` instead. The JWT path above keeps working unchanged; the
+two can live side by side.
+
+- A user holds a role through an **assignment**: the role, an optional scope
+  target (`scopeLevel` + `scopeId`, e.g. `branch` + the branch id) and an
+  optional validity window (`validFrom` inclusive, `validUntil` exclusive).
+- Every permission inside a role carries a **scope level** from the app's own
+  ordered list, narrowest first. No level means the widest one.
+- An app-provided **loader** reads a user's assignments; the result is cached
+  per user for `ttlMs` (default `60_000`), the longest a revoked assignment
+  keeps granting. `invalidate(userId)` drops a user at once.
+
+### Tables
+
+Two additive changes to the fragment: a nullable `RolePermission.level` (an
+existing row has none, which reads as the widest level: today's unscoped
+grant) and a `RoleAssignment` table. `UserRole` stays and keeps feeding the
+token's `permissions[]`.
+
+```prisma title="prisma/schema.prisma"
+model RolePermission {
+  roleId       String
+  permissionId String
+  level        String? // one of the app's levels; null = the widest
+  // ...relations and indexes unchanged
+}
+
+model RoleAssignment {
+  id         String    @id @default(cuid())
+  userId     String
+  roleId     String
+  scopeLevel String?   // both set, or both null (unscoped)
+  scopeId    String?
+  validFrom  DateTime?
+  validUntil DateTime? // exclusive
+  grantedBy  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roleId])
+  @@index([scopeLevel, scopeId])
+}
+```
+
+Add `roleAssignments RoleAssignment[]` to your `User` and
+`assignments RoleAssignment[]` to `Role` (the fragment has both).
+
+### The access control, once per API
+
+```ts title="src/access.ts"
+import { ForbiddenException } from '@nestjs/common'
+import { createAccessControl, type ScopedAssignment } from '@telamonjs/permissions'
+import { prisma } from './prisma'
+
+export const access = createAccessControl({
+  levels: ['own', 'team', 'branch', 'organization'],
+  load: async (userId): Promise<ScopedAssignment[]> => {
+    const rows = await prisma.roleAssignment.findMany({
+      where: { userId },
+      select: {
+        scopeLevel: true,
+        scopeId: true,
+        validFrom: true,
+        validUntil: true,
+        role: { select: { permissions: { select: { level: true, permission: { select: { code: true } } } } } },
+      },
+    })
+    return rows.map(({ role, ...assignment }) => ({
+      ...assignment,
+      role: { permissions: role.permissions.map((p) => ({ code: p.permission.code, level: p.level })) },
+    }))
+  },
+  // assert() throws AccessDeniedError (status 403) by default; in Nest, throw the host's 403
+  createError: () => new ForbiddenException('Insufficient permissions'),
+})
+```
+
+Rows outside their window, with only half a target, or with a level not in
+`levels` grant nothing. A loader error propagates and is never cached.
+
+### What a permission reaches
+
+For a role permission at level `L` in an assignment targeted at level `T`:
+
+| Case | Reach |
+| --- | --- |
+| `L` at or above `T` | the target itself: `{ level: T, ids: [scopeId] }`. An assignment never reaches past its target. |
+| unscoped assignment, `L` the widest level | everything: `all` |
+| `L` the narrowest level (`own`) | the user: `{ level: 'own', ids: [user.id] }` |
+| `L` a middle level below `T` | the user's own targets at `L`, i.e. the `scopeId`s of their assignments at that level (no hierarchy is known) |
+
+A user's assignments are merged: `all` wins, otherwise one entry per level with
+the ids unioned, narrow to wide.
+
+<Callout type="warn">
+In a multi-tenant app, scope every assignment, including organization-wide
+ones (`scopeLevel: 'organization'`, `scopeId: orgId`): an unscoped assignment
+at the widest level is `all`, every row the query can see.
+</Callout>
+
+### `where`, `can`, `assert`
+
+```ts title="orders.service.ts"
+import { prismaScopeWhere } from '@telamonjs/permissions'
+import { access } from '../access'
+
+const columns = { own: 'createdById', team: 'teamId', branch: 'branchId', organization: 'organizationId' }
+
+async list(user: AuthUser) {
+  // { kind: 'all' } | { kind: 'none' } | { kind: 'scoped', scopes: [{ level: 'branch', ids: ['B1'] }] }
+  const scope = await access.where(user, 'orders.read')
+  return prisma.order.findMany({ where: prismaScopeWhere(scope, columns) })
+}
+
+async update(user: AuthUser, id: string, data: UpdateOrder) {
+  const order = await prisma.order.findUniqueOrThrow({ where: { id } })
+  // the record's anchor at each level
+  await access.assert(user, 'orders.write', {
+    own: order.createdById,
+    team: order.teamId,
+    branch: order.branchId,
+    organization: order.organizationId,
+  })
+  return prisma.order.update({ where: { id }, data })
+}
+```
+
+- `where(user, permission)` returns the scope descriptor. Not on Prisma? Map
+  it yourself: `all` → no filter, `none` → match nothing, `scoped` → OR of
+  "column at `level` in `ids`".
+- `prismaScopeWhere(scope, columns)` is that mapping in Prisma's shape
+  (`{}`, `{ OR: [] }`, `{ OR: [{ branchId: { in: [...] } }] }`); AND it with
+  the rest of the query. A level the descriptor uses without a column throws,
+  so a missing mapping never widens a query.
+- `can(user, permission)` without a target: holds it at any scope (a menu
+  item, a route). With a target: one of the record's anchors is within reach.
+- `assert` is `can` that throws `createError(permission, target)`.
+
+### In the Nest guard
+
+Pass the access control to the guard and `@Permissions` checks the user's
+assignments instead of the token array: a code passes when the user holds it
+at any scope; the service narrows to records with `where`/`assert`.
+
+```ts
+export const PermissionsGuard = createPermissionsGuard({ access, bypassRoles: [] })
+
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@Permissions('orders.read')
+@Get('orders')
+list(@CurrentUser() user: AuthUser) {
+  return this.orders.list(user)
+}
+```
+
+Clause semantics (OR between arguments, AND inside an array), `onDenied`,
+`createException` and `messages` are unchanged. Bypass roles and API-key
+principals still read the token: `bypassRoles: []` lets only assignments
+decide (the default is `['superadmin']`). A user without an `id` is denied.
+
+### Granting: `canGrant`
+
+Nobody grants a permission at a scope wider than their own.
+`canGrant(granter, role, target?)` is true when, for every permission of the
+role, the granter holds it at a level at least as wide as the one the
+assignment would give, and reaches the target. Pass the target's ancestors in
+`within`, so a granter who holds a branch reaches a team inside it:
+
+```ts
+const role = await loadRole(roleId) // { permissions: [{ code, level }] }
+const target = { level: 'team', id: team.id, within: { branch: team.branchId, organization: team.organizationId } }
+if (!(await access.canGrant(actor, role, target))) throw new ForbiddenException()
+await prisma.roleAssignment.create({
+  data: { userId, roleId, scopeLevel: 'team', scopeId: team.id, grantedBy: actor.id },
+})
+access.invalidate(userId)
+```
+
+Without a target the assignment is unscoped: a widest-level permission then
+needs a granter who reaches everything. `canGrant` is only the ceiling;
+whether the actor may manage assignments at all is a permission the app checks
+on top.
+
+### Revocation
+
+Deleting a `RoleAssignment` (or a `RolePermission`) takes effect when the
+user's cache entry expires, within `ttlMs`; call `access.invalidate(userId)`
+(or `invalidate()` after a role change) to apply it at once. The cache is in
+memory, per process, bounded to 1000 users: on several replicas `invalidate`
+reaches only the one that runs it, and the TTL is the bound everywhere.
+`ttlMs: 0` loads on every call.
+
+---
+
 ## Role Helpers
 
 Two distinct questions, two distinct helpers — do not mix them:
@@ -564,6 +769,13 @@ user log out/in, or implement token refresh. Verify by logging
 They hold a bypass role. `bypassRoles` is configured per app in
 `createPermissionChecker` / `createPermissionsGuard` — make sure the list is
 what you intend (default for the guard: `['superadmin']`).
+
+### A revoked assignment still grants
+
+The user's assignments are cached for `ttlMs` (default one minute) per
+process. Call `access.invalidate(userId)` where the assignment changes, and
+check `bypassRoles`: a bypass role read from the token passes the guard until
+the token is refreshed.
 
 ### `permissions` is empty in the token
 
