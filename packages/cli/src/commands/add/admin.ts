@@ -8,7 +8,7 @@
  * that already carries them. Migrations and the seed are left to the user.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import chalk from 'chalk'
 import { addMenuItem } from '../generate/utils/menu-updater.js'
@@ -25,6 +25,10 @@ export type AdminModule = (typeof ADMIN_MODULES)[number]
 export interface AddAdminOptions {
   dryRun?: boolean
   cwd?: string
+  /** audit: a `tenantId` column filled by the app's tenant resolver; every audit query is confined by it. */
+  tenant?: boolean
+  /** audit: subject columns (`customerId`...), one indexed column each, filters of the list. */
+  subjects?: string[]
 }
 
 /** What a run did (or, with `dryRun`, would do). Paths are relative to the app root. */
@@ -55,7 +59,10 @@ const MODULES: Record<AdminModule, ModuleSpec> = {
     model: 'AuditLog',
     route: 'auditoria',
     menu: { titleCode: "msg('nav.audit')", icon: 'History', permission: 'audit.read' },
-    permissions: [{ code: 'audit.read', category: 'Audit', description: 'View the audit log' }],
+    permissions: [
+      { code: 'audit.read', category: 'Audit', description: 'View the audit log' },
+      { code: 'audit.export', category: 'Audit', description: 'Export the audit log' },
+    ],
     migration: 'add-audit',
     nestModule: 'AuditModule',
   },
@@ -109,6 +116,47 @@ function walk(dir: string): string[] {
   })
 }
 
+/** The AuditLog columns a subject cannot take. */
+const AUDIT_COLUMNS = [
+  'id', 'tenantId', 'userId', 'impersonatedBy', 'action', 'entityType', 'entityId', 'changes', 'metadata',
+  'ipAddress', 'userAgent', 'method', 'path', 'statusCode', 'createdAt', 'user',
+]
+
+/**
+ * Fills the audit template's options in: a line ending in `// @tenant`
+ * (`// @no-tenant`) is kept, without the marker, only with (without) a
+ * tenant, as is every line between `// @tenant:begin` and `// @tenant:end`;
+ * the `{{subject…}}` tokens (in comments, so the templates stay valid
+ * TypeScript) become the subject columns.
+ */
+function renderTemplate(text: string, options: { tenant: boolean; subjects: string[] }): string {
+  const { tenant, subjects } = options
+  const quoted = subjects.map((name) => `'${name}'`)
+  const lines: string[] = []
+  let block: boolean | undefined
+  for (const line of text.split('\n')) {
+    const marker = line.match(/^\s*\/\/ @tenant:(begin|end)\s*$/)
+    if (marker) {
+      block = marker[1] === 'begin' ? tenant : undefined
+      continue
+    }
+    if (block === false) continue
+    const only = line.match(/ \/\/ @(no-)?tenant\s*$/)
+    if (only && Boolean(only[1]) === tenant) continue
+    lines.push(only ? line.slice(0, only.index) : line)
+  }
+  return lines
+    .join('\n')
+    .replace(/^ *\/\/ \{\{subjectColumns\}\}\n/m, subjects.map((name) => `  ${name.padEnd(14)} String?\n`).join(''))
+    .replace(
+      /^ *\/\/ \{\{subjectIndexes\}\}\n/m,
+      subjects.map((name) => `  @@index([${tenant ? 'tenantId, ' : ''}${name}])\n`).join('')
+    )
+    .replace(/^ *\/\/ \{\{subjectFields\}\}\n/m, subjects.map((name) => `  ${name}: string | null\n`).join(''))
+    .replace(/ \/\* \{\{subjectKeys\}\} \*\//g, quoted.map((name) => `, ${name}`).join(''))
+    .replace(/never \/\* \{\{subjectUnion\}\} \*\//g, quoted.join(' | ') || 'never')
+}
+
 const before = (anchor: string, text: string): [string, string] => [anchor, text + anchor]
 const after = (anchor: string, text: string): [string, string] => [anchor, anchor + text]
 
@@ -118,6 +166,19 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
   }
   const name = module as AdminModule
   const spec = MODULES[name]
+  const tenant = options.tenant ?? false
+  const subjects = options.subjects ?? []
+  if ((tenant || subjects.length) && name !== 'audit') {
+    throw new AdminKitError('--tenant and --subjects only apply to audit.')
+  }
+  subjects.forEach((subject, index) => {
+    if (!/^[a-z][A-Za-z0-9]*$/.test(subject) || AUDIT_COLUMNS.includes(subject) || subjects.indexOf(subject) !== index) {
+      throw new AdminKitError(
+        `Invalid subject "${subject}": a camelCase column name, once, other than the AuditLog columns (${AUDIT_COLUMNS.join(', ')}).`
+      )
+    }
+  })
+  const render = (text: string) => renderTemplate(text, { tenant, subjects })
   const root = options.cwd ?? process.cwd()
   const layout = detectLayout(root)
   const plan = new Plan(root)
@@ -129,14 +190,16 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
   const scope = (shared.name ?? '').replace(/\/shared$/, '')
   const copy = (from: string, to: string) => {
     for (const file of walk(from)) {
-      plan.create(join(to, relative(from, file)), readFileSync(file, 'utf-8').replace(/\{\{scope\}\}/g, scope))
+      plan.create(join(to, relative(from, file)), render(readFileSync(file, 'utf-8').replace(/\{\{scope\}\}/g, scope)))
     }
   }
   copy(join(templates, 'web'), layout.web)
   copy(join(templates, layout.kind), root)
+  // audit --tenant: the resolver the app wires (src/lib/audit-tenant.ts, apps/api/.../audit.tenant.ts)
+  if (tenant) copy(join(templates, 'tenant', layout.kind), root)
 
   // 2. Prisma model: a marked block in schema.prisma, or its own file in a multi-file schema
-  const block = readFileSync(join(templates, 'schema.prisma'), 'utf-8')
+  const block = render(readFileSync(join(templates, 'schema.prisma'), 'utf-8'))
   const modelRegex = new RegExp(`model\\s+${spec.model}\\s*\\{`)
   const folder = schemaFolder(layout.prismaDir)
   const sources = schemaSources(layout.prismaDir).join('\n')
@@ -144,6 +207,12 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
     // A previous run left it, or the app has its own model of that name: left alone
     const ours = sources.includes(`// telamonjs:admin:${name}`) || (folder && existsSync(join(folder, `${name}.prisma`)))
     if (!ours) plan.warnings.push(`The schema already has a model ${spec.model}: kept as is. Check it has the fields the module uses.`)
+    const columns = [...(tenant ? ['tenantId'] : []), ...subjects]
+    if (ours && columns.length) {
+      plan.warnings.push(
+        `${spec.model} already exists: kept as is. Add the columns ${columns.join(', ')} (String?, indexed) by hand, then migrate.`
+      )
+    }
   } else if (folder) {
     plan.create(join(folder, `${name}.prisma`), block)
   } else {
@@ -228,6 +297,18 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
     }
   }
 
+  // 9. Audit: the append-only trigger (Postgres), for the app to add to its migration
+  let immutable: string | undefined
+  if (name === 'audit') {
+    if (/provider\s*=\s*"postgresql"/.test(sources)) {
+      const path = join(layout.prismaDir, 'audit-log-immutable.sql')
+      plan.create(path, readFileSync(join(templates, 'audit-log-immutable.sql'), 'utf-8'))
+      immutable = relative(root, path)
+    } else {
+      plan.warnings.push('The append-only trigger for audit_logs is Postgres only: none was written for this database.')
+    }
+  }
+
   const { created, modified } = plan.split()
   if (!options.dryRun) plan.apply()
 
@@ -237,17 +318,35 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
     modified,
     kept: plan.kept.sort(),
     warnings: plan.warnings,
-    nextSteps: nextSteps(layout, name, spec),
+    nextSteps: nextSteps(layout, name, spec, { immutable, tenant }),
   }
 }
 
-function nextSteps(layout: Layout, name: AdminModule, spec: ModuleSpec): string[] {
+function nextSteps(
+  layout: Layout,
+  name: AdminModule,
+  spec: ModuleSpec,
+  audit: { immutable?: string; tenant: boolean }
+): string[] {
+  const monorepo = layout.kind === 'monorepo'
+  const migrate = audit.immutable
+    ? [
+        `pnpm db:migrate --name ${spec.migration} --create-only`,
+        `Append ${audit.immutable} to the end of ${join(dirname(audit.immutable), 'migrations', `<timestamp>_${spec.migration}`, 'migration.sql')} (the append-only trigger; db:push cannot apply it)`,
+        'pnpm db:migrate',
+      ]
+    : [`pnpm db:migrate --name ${spec.migration}${monorepo ? '   # or pnpm db:push' : ''}`]
   const steps = [
     'pnpm install',
-    `pnpm db:migrate --name ${spec.migration}${layout.kind === 'monorepo' ? '   # or pnpm db:push' : ''}`,
+    ...migrate,
     'pnpm db:seed   # syncs the permission catalog; the admin role gets the new permissions',
     'Sign in again (or wait for the token refresh) to see the new menu entry',
   ]
+  if (audit.tenant) {
+    steps.push(
+      `Wire auditTenantId() in ${monorepo ? 'apps/api/src/modules/audit/audit.tenant.ts' : 'src/lib/audit-tenant.ts'} to your tenant resolver (until then audit queries fail)`
+    )
+  }
   if (name === 'invitations') {
     steps.push(
       layout.kind === 'monorepo'

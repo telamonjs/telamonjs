@@ -673,7 +673,12 @@ model, `invitations.read`/`invitations.write`, `/admin/convites`, the public
 `/convite/<token>` accept page). Invitation emails go through `sendMail()` in
 `src/lib/mail.ts`, which only logs until you plug in a provider; the link is
 built from `NEXTAUTH_URL`. All are idempotent and never migrate: run
-`pnpm db:migrate --name <name>` and `pnpm db:seed` afterwards. New mutating Route Handlers should call `audit()` too.
+`pnpm db:migrate --name <name>` and `pnpm db:seed` afterwards. New mutating Route Handlers should call `audit()` too;
+a read of sensitive data or a domain action calls `await recordAudit({ actor, action, entityType, entityId, metadata })`
+from `src/lib/audit.ts` (reads are deduplicated per user and record for 10 minutes; it rejects when the row
+cannot be written). `--tenant` adds a `tenantId` column that confines every audit query (wire `auditTenantId()`
+in `src/lib/audit-tenant.ts`), `--subjects a,b` adds indexed subject columns, and the audit run writes
+`prisma/audit-log-immutable.sql` (append-only trigger and `audit_logs_purge(cutoff)`) to append to its migration.
 
 ---
 

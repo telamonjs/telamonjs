@@ -24,7 +24,8 @@
       "request": "Solicitud",
       "status": "Estado",
       "changes": "Cambios",
-      "noChanges": "Sin contenido registrado"
+      "noChanges": "Sin contenido registrado",
+      "metadata": "Detalles"
     },
     "dialogs": {
       "view": {

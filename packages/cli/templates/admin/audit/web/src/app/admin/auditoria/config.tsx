@@ -13,7 +13,7 @@ import { formatDate } from '@/lib/utils'
 import AuditDetail from './_components/AuditDetail'
 
 // Action codes are data (what the API stores), shown as they are.
-const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'GRANT', 'REVOKE']
+const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'ACTIVATE', 'DEACTIVATE', 'GRANT', 'REVOKE', 'READ', 'REVEAL', 'EXPORT']
 
 function actionVariant(action: string): 'default' | 'secondary' | 'destructive' | 'outline' {
   if (action === 'DELETE' || action === 'DEACTIVATE' || action === 'REVOKE') return 'destructive'
@@ -90,7 +90,7 @@ export const auditoriaConfig: CrudConfig<AuditLog> = {
     route: '/admin/auditoria',
   },
 
-  permissions: { view: 'audit.read' },
+  permissions: { view: 'audit.read', export: 'audit.export' },
 
   list: {
     title: '',
@@ -102,6 +102,9 @@ export const auditoriaConfig: CrudConfig<AuditLog> = {
     serverSidePagination: true,
     infiniteScroll: true,
     defaultPageSize: 50,
+    // The API builds the file and records the export (EXPORT) before answering
+    exportFormats: ['csv'],
+    onExport: (state) => auditApi.exportCsv(state.params),
     toolbar: {
       counterLabel: msg('auditoria.counter'),
       filters: [

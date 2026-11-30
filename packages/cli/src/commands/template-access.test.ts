@@ -33,7 +33,7 @@ const state = vi.hoisted(() => {
     userRole: { findMany: vi.fn() },
     user: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     invitation: { findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() },
-    auditLog: { create: vi.fn() },
+    auditLog: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   }
   const reset = () => {
@@ -64,10 +64,15 @@ const state = vi.hoisted(() => {
     prisma.invitation.findFirst.mockResolvedValue(null)
     prisma.invitation.create.mockImplementation(({ data }) => Promise.resolve({ id: 'i1', ...data }))
     prisma.auditLog.create.mockResolvedValue({})
+    prisma.auditLog.findFirst.mockResolvedValue(null)
+    prisma.auditLog.findMany.mockResolvedValue([])
+    tenant.mockResolvedValue('t-1')
     prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma))
   }
   return { prisma, reset, actor: undefined as unknown as Actor, authConfig: undefined as unknown as AuthConfig }
 })
+// The audit templates are the --tenant flavour as written (the lines `add admin` drops without it included)
+const tenant = vi.hoisted(() => vi.fn<() => Promise<string>>())
 
 type JwtCallback = (args: { token: Record<string, unknown>; user?: object }) => Promise<Record<string, unknown> | null>
 type AuthConfig = { callbacks: { jwt: JwtCallback } }
@@ -76,10 +81,13 @@ vi.mock('@/lib/prisma', () => ({ prisma: state.prisma }))
 vi.mock('@/lib/auth', () => ({ requirePermission: vi.fn(async () => state.actor) }))
 vi.mock('@/rbac', async () => await import('../../templates/app/src/rbac'))
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(async () => 'hashed') } }))
-vi.mock('@telamonjs/data', () => ({
+vi.mock('@telamonjs/data', async () => ({
   computeDiff: (_before: object, changes: object) => changes,
   redactPayload: (payload: object) => payload,
+  createAuditRecorder: (await import('../../../data/src/audit')).createAuditRecorder,
 }))
+vi.mock('@/lib/audit-tenant', () => ({ auditTenantId: tenant }))
+vi.mock('@/lib/audit', async () => await import('../../templates/admin/audit/app/src/lib/audit'))
 vi.mock('@/lib/invitations', () => ({
   newToken: vi.fn(async () => ({ token: 't', tokenHash: 'h', expiresAt: new Date() })),
   sendInvitation: vi.fn(async () => undefined),
@@ -106,7 +114,9 @@ const usuario = await import('../../templates/app/src/app/api/usuarios/[id]/rout
 const role = await import('../../templates/app/src/app/api/roles/[id]/route')
 const rolePermission = await import('../../templates/app/src/app/api/roles/[id]/permissions/[permissionId]/route')
 const invitations = await import('../../templates/admin/invitations/app/src/app/api/invitations/route')
-const { audit } = await import('../../templates/admin/audit/app/src/lib/audit')
+const { audit, recordAudit } = await import('../../templates/admin/audit/app/src/lib/audit')
+const auditExport = await import('../../templates/admin/audit/app/src/app/api/audit/export/route')
+const auth = await import('@/lib/auth')
 
 const { prisma } = state
 const json = (method: string, body?: unknown, headers?: Record<string, string>) =>
@@ -272,5 +282,71 @@ describe('audit() ipAddress (admin kit)', () => {
     expect(await ipFor('10.0.0.2')).toBeNull()
     process.env.TRUSTED_PROXY_HOPS = '0'
     expect(await ipFor('198.51.100.23')).toBeNull()
+  })
+})
+
+describe('audit tenant, explicit records and export (admin kit, --tenant)', () => {
+  const admin = { ...operator, permissions: ['audit.read', 'audit.export'] }
+
+  it('audit() writes the tenant; a failing resolver writes the row without one', async () => {
+    await audit(json('POST'), { id: 'u1' }, { action: 'CREATE', entityType: 'usuarios' })
+    expect(prisma.auditLog.create.mock.calls[0][0].data.tenantId).toBe('t-1')
+    tenant.mockRejectedValueOnce(new Error('no tenant'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await audit(json('POST'), { id: 'u1' }, { action: 'CREATE', entityType: 'usuarios' })
+    expect(prisma.auditLog.create.mock.calls[1][0].data.tenantId).toBeNull()
+  })
+
+  it("recordAudit: a read already in the table within the window (same tenant) is not written again", async () => {
+    const read = { actor: { id: 'u1' }, action: 'READ', entityType: 'customers', entityId: 'c-1' }
+    expect(await recordAudit(read)).toBe(true)
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ tenantId: 't-1', userId: 'u1', action: 'READ' })
+    prisma.auditLog.findFirst.mockResolvedValueOnce({ id: 'a-1' })
+    expect(await recordAudit(read)).toBe(false)
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1)
+    expect(prisma.auditLog.findFirst.mock.calls[1][0].where).toMatchObject({
+      tenantId: 't-1',
+      userId: 'u1',
+      action: 'READ',
+      entityType: 'customers',
+      entityId: 'c-1',
+      createdAt: { gte: expect.any(Date) },
+    })
+  })
+
+  it("export: audit.export, the tenant's rows only, recorded before the CSV goes out, formulas neutralised", async () => {
+    state.actor = admin
+    prisma.auditLog.findMany.mockResolvedValue([
+      { createdAt: new Date('2026-01-01T00:00:00Z'), userId: 'u1', action: 'UPDATE', entityType: 'orders', entityId: '=HYPERLINK("x")', changes: { note: 'a, b' } },
+    ])
+    const res = await auditExport.GET(new NextRequest('http://app.test/api/audit/export?action=UPDATE'))
+
+    expect(auth.requirePermission).toHaveBeenCalledWith('audit.export')
+    expect(prisma.auditLog.findMany.mock.calls[0][0].where).toMatchObject({ tenantId: 't-1', action: 'UPDATE' })
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+      tenantId: 't-1',
+      userId: 'u-op',
+      action: 'EXPORT',
+      entityType: 'audit',
+      metadata: { format: 'csv', filters: { action: 'UPDATE' }, rows: 1 },
+    })
+    expect(res.headers.get('content-type')).toContain('text/csv')
+    const [header, row] = (await res.text()).split('\r\n')
+    expect(header.startsWith('createdAt,userId,impersonatedBy,action,entityType,entityId')).toBe(true)
+    expect(row).toContain(`"'=HYPERLINK(""x"")"`)
+    expect(row).toContain('"{""note"":""a, b""}"')
+  })
+
+  it('export: no record, no file — a failed write fails the export', async () => {
+    state.actor = admin
+    prisma.auditLog.create.mockRejectedValueOnce(new Error('db down'))
+    await expect(auditExport.GET(new NextRequest('http://app.test/api/audit/export'))).rejects.toThrow('db down')
+  })
+
+  it('export: an unwired tenant resolver fails closed instead of exporting every tenant', async () => {
+    state.actor = admin
+    tenant.mockRejectedValueOnce(new Error('not wired'))
+    await expect(auditExport.GET(new NextRequest('http://app.test/api/audit/export'))).rejects.toThrow('not wired')
+    expect(prisma.auditLog.findMany).not.toHaveBeenCalled()
   })
 })

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { createAuditInterceptor } from '@telamonjs/data/nest'
 import { PrismaService } from '../../common/prisma/prisma.service'
+import { auditTenantId } from './audit.tenant' // @tenant
 
 /**
  * Global (APP_INTERCEPTOR in AppModule): every successful, authenticated
@@ -12,6 +13,8 @@ import { PrismaService } from '../../common/prisma/prisma.service'
  */
 export const AuditInterceptor = createAuditInterceptor({
   inject: [PrismaService],
+  // the row's tenant; a failing resolver is logged and the row written without one // @tenant
+  tenant: () => auditTenantId(), // @tenant
   write: (entry, _context, prisma: PrismaService) =>
     prisma.client.auditLog.create({
       data: { ...entry, changes: entry.changes as Prisma.InputJsonValue | undefined },

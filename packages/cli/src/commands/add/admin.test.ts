@@ -13,6 +13,9 @@ import { AdminKitError, addAdmin } from './admin.js'
 
 const count = (text: string, needle: string) => text.split(needle).length - 1
 
+/** Template directives and tokens never reach the app. */
+const LEFTOVERS = /\{\{|@(no-)?tenant\b/
+
 function snapshot(dir: string): Map<string, string> {
   const files = new Map<string, string>()
   const walk = (d: string) => {
@@ -83,15 +86,39 @@ describe('addAdmin', () => {
           'src/app/admin/auditoria/config.tsx',
           'src/app/admin/auditoria/page.tsx',
           'src/app/admin/auditoria/_components/AuditDetail.tsx',
+          'src/app/api/audit/export/route.ts',
+          'prisma/audit-log-immutable.sql',
         ])
       )
+      // no tenant: no resolver to wire, nothing confined
+      expect(result.created).not.toContain('src/lib/audit-tenant.ts')
+      for (const file of result.created) expect(read(app, file), file).not.toMatch(LEFTOVERS)
 
       const schema = read(app, 'prisma/schema.prisma')
       expect(schema).toContain('// telamonjs:admin:audit — added by')
       expect(schema).toMatch(/model AuditLog \{[\s\S]*@@index\(\[entityType, entityId\]\)/)
+      expect(schema).toMatch(/metadata\s+Json\?/)
+      expect(schema).not.toContain('tenantId')
       expect(schema).toContain('// telamonjs:admin:audit:end')
 
       expect(read(app, 'src/rbac.ts')).toContain("{ code: 'audit.read', category: 'Audit', description: 'View the audit log' },")
+      expect(read(app, 'src/rbac.ts')).toContain("{ code: 'audit.export', category: 'Audit', description: 'Export the audit log' },")
+
+      // explicit records, and an export that records itself
+      const lib = read(app, 'src/lib/audit.ts')
+      expect(lib).toContain('export const recordAudit = recorder.record')
+      expect(lib).toContain('export type AuditSubject = never')
+      expect(lib).not.toContain('auditTenantId')
+      const exportRoute = read(app, 'src/app/api/audit/export/route.ts')
+      expect(exportRoute).toContain("requirePermission('audit.export')")
+      expect(exportRoute).toContain("action: 'EXPORT'")
+      expect(read(app, 'src/app/admin/auditoria/config.tsx')).toContain('onExport: (state) => auditApi.exportCsv(state.params)')
+
+      // append-only: the trigger and the one purge path, for the migration
+      const sql = read(app, 'prisma/audit-log-immutable.sql')
+      expect(sql).toContain('BEFORE UPDATE OR DELETE ON audit_logs')
+      expect(sql).toContain('BEFORE TRUNCATE ON audit_logs')
+      expect(sql).toContain('CREATE OR REPLACE FUNCTION audit_logs_purge(cutoff timestamptz)')
 
       const menu = read(app, 'src/config/menu.ts')
       const children = menu.slice(menu.indexOf("id: 'admin-group'"))
@@ -122,6 +149,64 @@ describe('addAdmin', () => {
       expect(read(app, 'src/app/api/usuarios/[id]/route.ts')).toContain("active === false ? 'DEACTIVATE'")
       expect(read(app, 'src/app/api/roles/[id]/permissions/[permissionId]/route.ts')).toContain('return toggle(request, ctx, false)')
 
+      expect(result.nextSteps).toEqual(
+        expect.arrayContaining([
+          'pnpm db:migrate --name add-audit --create-only',
+          expect.stringContaining('prisma/audit-log-immutable.sql'),
+          'pnpm db:migrate',
+        ])
+      )
+    })
+
+    it('audit --tenant --subjects: tenant and subject columns, every query confined, a resolver to wire', () => {
+      const result = addAdmin('audit', { cwd: app, tenant: true, subjects: ['customerId', 'orderId'] })
+
+      expect(result.warnings).toEqual([])
+      expect(result.created).toContain('src/lib/audit-tenant.ts')
+      for (const file of result.created) expect(read(app, file), file).not.toMatch(LEFTOVERS)
+
+      const schema = read(app, 'prisma/schema.prisma')
+      expect(schema).toMatch(/tenantId\s+String\?/)
+      expect(schema).toContain('@@index([tenantId, createdAt])')
+      expect(schema).toMatch(/customerId\s+String\?/)
+      expect(schema).toMatch(/orderId\s+String\?/)
+      expect(schema).toContain('@@index([tenantId, customerId])')
+      expect(schema).toContain('@@index([tenantId, orderId])')
+
+      const lib = read(app, 'src/lib/audit.ts')
+      expect(lib).toContain("import { auditTenantId } from '@/lib/audit-tenant'")
+      expect(lib).toContain("export type AuditSubject = 'customerId' | 'orderId'")
+      expect(lib).toContain("'action', 'customerId', 'orderId'] as const")
+      expect(lib).toContain('tenant: auditTenantId,')
+      // list, detail and export all go through these two
+      expect(count(lib, 'where.tenantId = await auditTenantId()')).toBe(2)
+      expect(read(app, 'src/app/api/audit/[id]/route.ts')).toContain('findAuditEntry(')
+      expect(read(app, 'src/app/api/audit/route.ts')).toContain('auditWhere(')
+      expect(read(app, 'src/app/api/audit/export/route.ts')).toContain('auditWhere(')
+      expect(read(app, 'src/lib/audit-tenant.ts')).toContain('export async function auditTenantId(): Promise<string>')
+
+      const client = read(app, 'src/lib/api/audit-client.ts')
+      expect(client).toContain('  customerId: string | null\n  orderId: string | null\n')
+      expect(client).toContain("'to', 'customerId', 'orderId']")
+      // /admin/auditoria?customerId=X lists everything that touched X
+      expect(read(app, 'src/app/admin/auditoria/page.tsx')).toContain("'userId', 'customerId', 'orderId']")
+
+      expect(result.nextSteps.at(-1)).toContain('src/lib/audit-tenant.ts')
+    })
+
+    it('--tenant and --subjects on an AuditLog that already exists: kept, with a warning naming the columns', () => {
+      addAdmin('audit', { cwd: app })
+      const result = addAdmin('audit', { cwd: app, tenant: true, subjects: ['customerId'] })
+      expect(result.warnings).toEqual([expect.stringContaining('tenantId, customerId')])
+      expect(read(app, 'prisma/schema.prisma')).not.toContain('tenantId')
+    })
+
+    it('no append-only trigger outside Postgres, with a warning', () => {
+      const path = join(app, 'prisma/schema.prisma')
+      writeFileSync(path, read(app, 'prisma/schema.prisma').replace('provider = "postgresql"', 'provider = "mysql"'))
+      const result = addAdmin('audit', { cwd: app })
+      expect(result.created).not.toContain('prisma/audit-log-immutable.sql')
+      expect(result.warnings).toEqual([expect.stringContaining('Postgres')])
       expect(result.nextSteps).toContain('pnpm db:migrate --name add-audit')
     })
 
@@ -332,7 +417,35 @@ describe('addAdmin', () => {
       )
       expect(appModule).toMatch(/RolesModule,\n {4}AuditModule,\n {4}ParametersModule,\n {2}\]/)
       expect(appModule).toContain('{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor },\n  ],')
-      expect(audit.nextSteps[1]).toContain('pnpm db:push')
+      expect(audit.nextSteps[1]).toContain('pnpm db:migrate --name add-audit --create-only')
+      expect(audit.nextSteps[2]).toContain('packages/shared/prisma/audit-log-immutable.sql')
+      expect(existsSync(join(mono, 'packages/shared/prisma/audit-log-immutable.sql'))).toBe(true)
+      expect(existsSync(join(mono, 'apps/api/src/modules/audit/audit.tenant.ts'))).toBe(false)
+      // other modules inject AuditService to record reads and domain actions
+      const module = read(mono, 'apps/api/src/modules/audit/audit.module.ts')
+      expect(module).toContain('@Global()')
+      expect(module).toContain('exports: [AuditService]')
+      const controller = read(mono, 'apps/api/src/modules/audit/audit.controller.ts')
+      expect(controller).toContain("@Permissions('audit.export')")
+      // export is declared before :id, or Express would route it there
+      expect(controller.indexOf("@Get('export')")).toBeLessThan(controller.indexOf("@Get(':id')"))
+      expect(read(mono, 'apps/api/src/modules/audit/audit.interceptor.ts')).not.toContain('tenant')
+    })
+
+    it('audit --tenant --subjects: the interceptor and every query take the tenant; subjects filter the list', () => {
+      const result = addAdmin('audit', { cwd: mono, tenant: true, subjects: ['customerId'] })
+
+      expect(result.warnings).toEqual([])
+      for (const file of result.created) expect(read(mono, file), file).not.toMatch(LEFTOVERS)
+      expect(read(mono, 'packages/shared/prisma/schema.prisma')).toContain('@@index([tenantId, customerId])')
+      expect(read(mono, 'apps/api/src/modules/audit/audit.tenant.ts')).toContain('export async function auditTenantId()')
+      expect(read(mono, 'apps/api/src/modules/audit/audit.interceptor.ts')).toContain('tenant: () => auditTenantId(),')
+      const service = read(mono, 'apps/api/src/modules/audit/audit.service.ts')
+      expect(count(service, 'where.tenantId = await auditTenantId()')).toBe(2)
+      expect(service).toContain("'action', 'customerId'] as const")
+      expect(service).toContain("type AuditSubject = 'customerId'")
+      expect(read(mono, 'apps/web/src/lib/api/audit-client.ts')).toContain('  customerId: string | null\n')
+      expect(result.nextSteps.at(-1)).toContain('apps/api/src/modules/audit/audit.tenant.ts')
     })
 
     it('invitations: API module with its mail port, wired into AppModule; web client and pages', () => {
@@ -395,6 +508,13 @@ describe('addAdmin', () => {
       expect(() => addAdmin('audit', { cwd: plain })).toThrow(/src\/rbac\.ts[\s\S]*createAuditInterceptor/)
       expect(() => addAdmin('invitations', { cwd: plain })).toThrow(AdminKitError)
       expect(snapshot(plain).size).toBe(2)
+    })
+
+    it('--tenant and --subjects belong to audit; subjects must be new column names', () => {
+      expect(() => addAdmin('parameters', { cwd: app, tenant: true })).toThrow(/--tenant and --subjects only apply to audit/)
+      expect(() => addAdmin('audit', { cwd: app, subjects: ['customer-id'] })).toThrow(/Invalid subject "customer-id"/)
+      expect(() => addAdmin('audit', { cwd: app, subjects: ['entityId'] })).toThrow(/Invalid subject "entityId"/)
+      expect(() => addAdmin('audit', { cwd: app, subjects: ['customerId', 'customerId'] })).toThrow(/Invalid subject "customerId"/)
     })
 
     it('rejects an unknown module', () => {

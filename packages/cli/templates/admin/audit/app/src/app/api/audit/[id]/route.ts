@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
-import { withUsers } from '@/lib/audit'
+import { findAuditEntry, withUsers } from '@/lib/audit'
 
 export async function GET(
   _request: NextRequest,
@@ -10,7 +9,7 @@ export async function GET(
   const currentUser = await requirePermission('audit.read')
   if (currentUser instanceof NextResponse) return currentUser
 
-  const entry = await prisma.auditLog.findUnique({ where: { id: (await params).id } })
+  const entry = await findAuditEntry((await params).id)
   if (!entry) {
     return NextResponse.json({ message: 'Audit entry not found' }, { status: 404 })
   }

@@ -15,9 +15,12 @@ addCommand
   .argument('<module>', `Module to add: ${ADMIN_MODULES.join(' | ')}`)
   .option('--dry-run', 'List the files it would create or modify, write nothing')
   .option('--cwd <dir>', 'App root (default: the current directory)')
-  .action((module: string, options: { dryRun?: boolean; cwd?: string }) => {
+  .option('--tenant', 'audit: a tenantId column filled by your tenant resolver; every audit query is confined by it')
+  .option('--subjects <names>', 'audit: comma-separated subject columns (e.g. customerId,orderId), indexed, filters of the list')
+  .action((module: string, options: { dryRun?: boolean; cwd?: string; tenant?: boolean; subjects?: string }) => {
+    const subjects = options.subjects?.split(',').map((name) => name.trim()).filter(Boolean)
     try {
-      printAddAdminResult(module, addAdmin(module, options), Boolean(options.dryRun))
+      printAddAdminResult(module, addAdmin(module, { ...options, subjects }), Boolean(options.dryRun))
     } catch (error) {
       if (!(error instanceof AdminKitError)) throw error
       console.error(chalk.red(`\n${error.message}\n`))

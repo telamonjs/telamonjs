@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { Prisma } from '@prisma/client'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
-import { withUsers } from '@/lib/audit'
+import { auditWhere, withUsers } from '@/lib/audit'
 
 const SORTABLE_FIELDS = new Set(['createdAt', 'action', 'entityType', 'entityId'])
-const EXACT_FILTERS = ['entityType', 'entityId', 'userId', 'action'] as const
 
 /**
- * GET /api/audit — read-only: entries are written by `audit()` (src/lib/audit.ts).
- * Filters: entityType, entityId, userId, action (exact), from/to (ISO dates,
- * inclusive), search (entity, record id or path).
+ * GET /api/audit — read-only: entries are written by `audit()` and
+ * `recordAudit()` (src/lib/audit.ts). Filters: see `auditWhere`.
  */
 export async function GET(request: NextRequest) {
   const currentUser = await requirePermission('audit.read')
@@ -28,29 +25,8 @@ export async function GET(request: NextRequest) {
   const sortBy = sortByParam && SORTABLE_FIELDS.has(sortByParam) ? sortByParam : 'createdAt'
   const sortOrder = params.get('sortOrder') === 'asc' ? 'asc' : 'desc'
 
-  const where: Prisma.AuditLogWhereInput = {}
-  for (const key of EXACT_FILTERS) {
-    const value = params.get(key)
-    if (value) where[key] = value
-  }
-  const from = params.get('from')
-  const to = params.get('to')
-  if (from || to) {
-    const gte = from ? new Date(from) : undefined
-    const lte = to ? new Date(to) : undefined
-    if ([gte, lte].some((date) => date && Number.isNaN(date.getTime()))) {
-      return NextResponse.json({ message: 'from/to must be ISO dates' }, { status: 400 })
-    }
-    where.createdAt = { gte, lte }
-  }
-  const search = params.get('search')
-  if (search) {
-    where.OR = [
-      { entityType: { contains: search, mode: 'insensitive' } },
-      { entityId: { contains: search } },
-      { path: { contains: search, mode: 'insensitive' } },
-    ]
-  }
+  const where = await auditWhere(params)
+  if (!where) return NextResponse.json({ message: 'from/to must be ISO dates' }, { status: 400 })
 
   const [data, total] = await Promise.all([
     prisma.auditLog.findMany({
