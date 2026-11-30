@@ -203,6 +203,7 @@ Runtime:
 - `PopoverTrigger`
 - `Progress`
 - `ProgressTracker` — deprecated here, import from `@telamonjs/ui/charts`
+- `QueryBuilder`
 - `QueryClientProvider`
 - `QueryErrorState`
 - `QueryProvider`
@@ -558,6 +559,11 @@ Types:
 - `ProvidersConfig` (type)
 - `QueryBuilderField` (type)
 - `QueryBuilderFieldType` (type)
+- `QueryBuilderGroup` (type)
+- `QueryBuilderOperator` (type)
+- `QueryBuilderProps` (type)
+- `QueryBuilderRule` (type)
+- `QueryBuilderValue` (type)
 - `QueryConfig` (type)
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`

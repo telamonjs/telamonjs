@@ -36,6 +36,28 @@ export interface QueryGroup {
   conditions: QueryCondition[]
 }
 
+/** A rule's value. Dates are `YYYY-MM-DD` strings, so the whole tree stays JSON-serializable. */
+export type QueryBuilderValue = string | number | boolean | string[] | null
+
+/** One condition of a `QueryBuilder` tree: `field operator value`. */
+export interface QueryBuilderRule {
+  type: 'rule'
+  /** Stable key for rendering; the builder sets it on the rules it creates. */
+  id?: string
+  field: string
+  operator: Operator
+  value: QueryBuilderValue
+}
+
+/** A group of a `QueryBuilder` tree: its children combined by `and` / `or`. */
+export interface QueryBuilderGroup {
+  type: 'group'
+  /** Stable key for rendering; the builder sets it on the groups it creates. */
+  id?: string
+  combinator: 'and' | 'or'
+  rules: Array<QueryBuilderRule | QueryBuilderGroup>
+}
+
 /**
  * Get available operators for a field type
  */
@@ -226,7 +248,10 @@ function buildConditionClause(
 /**
  * Validate query condition
  */
-export function validateCondition(condition: QueryCondition, t: Translator): string | null {
+export function validateCondition(
+  condition: Pick<QueryCondition, 'field' | 'operator' | 'value'>,
+  t: Translator
+): string | null {
   if (!condition.field) {
     return t('data.fieldRequired')
   }
@@ -256,4 +281,46 @@ export function validateCondition(condition: QueryCondition, t: Translator): str
  */
 export function generateConditionId(): string {
   return `condition_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+}
+
+/** Flat toolbar group → builder tree (one level). */
+export function groupToTree(group: QueryGroup): QueryBuilderGroup {
+  return {
+    type: 'group',
+    combinator: group.logic === 'OR' ? 'or' : 'and',
+    rules: group.conditions.map(({ id, field, operator, value }) => ({
+      type: 'rule',
+      id,
+      field,
+      operator,
+      value: value instanceof Date ? value.toISOString().split('T')[0] : value,
+    })),
+  }
+}
+
+/**
+ * Builder tree → flat toolbar group. Date fields get a `Date` back, as the flat
+ * builder produced. ponytail: only the root's rules are kept — the toolbar
+ * renders the builder with `maxDepth={1}`, so there are no subgroups to lose.
+ */
+export function treeToGroup(
+  tree: QueryBuilderGroup,
+  fields: ReadonlyArray<{ name: string; type: FieldType }>
+): QueryGroup {
+  const conditions: QueryCondition[] = []
+  for (const node of tree.rules) {
+    if (node.type !== 'rule') continue
+    const fieldType = fields.find(f => f.name === node.field)?.type
+    conditions.push({
+      id: node.id ?? generateConditionId(),
+      field: node.field,
+      operator: node.operator,
+      value:
+        fieldType === 'date' && typeof node.value === 'string' && node.value
+          ? new Date(node.value)
+          : node.value,
+      fieldType,
+    })
+  }
+  return { logic: tree.combinator === 'or' ? 'OR' : 'AND', conditions }
 }

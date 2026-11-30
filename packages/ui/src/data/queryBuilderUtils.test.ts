@@ -4,8 +4,11 @@ import {
   generateConditionId,
   getOperatorsForFieldType,
   validateCondition,
+  groupToTree,
+  treeToGroup,
   type Operator,
   type QueryCondition,
+  type QueryGroup,
 } from './queryBuilderUtils'
 
 type Translator = Parameters<typeof getOperatorsForFieldType>[1]
@@ -184,5 +187,52 @@ describe('generateConditionId', () => {
     const ids = new Set(Array.from({ length: 50 }, generateConditionId))
     expect(ids.size).toBe(50)
     for (const id of ids) expect(id).toMatch(/^condition_\d+_[a-z0-9]+$/)
+  })
+})
+
+describe('groupToTree / treeToGroup (the toolbar keeps its flat group)', () => {
+  const fields = [
+    { name: 'name', type: 'string' as const },
+    { name: 'bornAt', type: 'date' as const },
+  ]
+  const flat: QueryGroup = {
+    logic: 'OR',
+    conditions: [
+      { id: 'a', field: 'name', operator: 'contains', value: 'an', fieldType: 'string' },
+      { id: 'b', field: 'bornAt', operator: 'gte', value: new Date('2020-05-01'), fieldType: 'date' },
+    ],
+  }
+
+  it('round-trips a flat group, so the Prisma where is unchanged', () => {
+    const tree = groupToTree(flat)
+    expect(tree).toEqual({
+      type: 'group',
+      combinator: 'or',
+      rules: [
+        { type: 'rule', id: 'a', field: 'name', operator: 'contains', value: 'an' },
+        { type: 'rule', id: 'b', field: 'bornAt', operator: 'gte', value: '2020-05-01' },
+      ],
+    })
+    const back = treeToGroup(tree, fields)
+    expect(back).toEqual(flat)
+    expect(buildPrismaWhere(back)).toEqual(buildPrismaWhere(flat))
+  })
+
+  it('keeps an empty date value empty and ignores subgroups', () => {
+    const back = treeToGroup(
+      {
+        type: 'group',
+        combinator: 'and',
+        rules: [
+          { type: 'rule', id: 'x', field: 'bornAt', operator: 'equals', value: '' },
+          { type: 'group', combinator: 'or', rules: [] },
+        ],
+      },
+      fields
+    )
+    expect(back).toEqual({
+      logic: 'AND',
+      conditions: [{ id: 'x', field: 'bornAt', operator: 'equals', value: '', fieldType: 'date' }],
+    })
   })
 })
