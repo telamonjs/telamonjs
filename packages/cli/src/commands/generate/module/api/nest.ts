@@ -6,7 +6,7 @@
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { domainImport, enums } from '../domain.js'
-import { classPrefix, delegate, enumConst } from './names.js'
+import { classPrefix, delegate, enumConst, snakeTable } from './names.js'
 
 type RefField = Extract<NormalizedField, { type: 'ref' }>
 
@@ -246,7 +246,10 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
   const includeArg = refs.length ? `, include: ${n.delegate}Include` : ''
 
   const uniques = mod.unique.length
-    ? `[\n${mod.unique.map((u) => `  { columns: [${u.columns.map(q).join(', ')}], message: ${q(u.message)} },`).join('\n')}\n]`
+    ? `[\n${mod.unique
+        // `index`: the name Prisma gives the constraint, what a driver adapter reports
+        .map((u) => `  { columns: [${u.columns.map(q).join(', ')}], index: ${q(`${snakeTable(mod.name)}_${u.columns.join('_')}_key`)}, message: ${q(u.message)} },`)
+        .join('\n')}\n]`
     : '[]'
 
   const listWhere = [
@@ -328,7 +331,7 @@ ${importLines(preset, 'service.imports', mod)}import { ${[n.create, `type ${n.qu
 const SORTABLE = new Set([${sortable.map(q).join(', ')}])
 
 /** Unique constraints of the definition: a violation answers 409 with its message. */
-const UNIQUES: Array<{ columns: string[]; message: string }> = ${uniques}
+const UNIQUES: Array<{ columns: string[]; index: string; message: string }> = ${uniques}
 
 ${include}
 
@@ -442,12 +445,16 @@ ${toDate.map((l) => `${l}\n`).join('')}    return data
   /** A unique of the definition → 409 with its message; anything else is left to the app's exception filter. */
   protected rethrow(error: unknown): never {
     if (isPrismaKnownRequestError(error) && error.code === 'P2002') {
-      const target = error.meta?.target
-      const hit = UNIQUES.find((u) =>
-        Array.isArray(target)
-          ? target.length === u.columns.length && u.columns.every((c) => target.includes(c))
-          : typeof target === 'string' && u.columns.every((c) => target.includes(c))
-      )
+      // a driver adapter (@prisma/adapter-pg) sets no meta.target: the constraint is in its cause
+      const adapter = error.meta?.driverAdapterError as { cause?: { constraint?: { fields?: unknown; index?: unknown } } } | undefined
+      const target = error.meta?.target ?? adapter?.cause?.constraint?.fields ?? adapter?.cause?.constraint?.index
+      const hit =
+        UNIQUES.find((u) => u.index === target) ??
+        UNIQUES.find((u) =>
+          Array.isArray(target)
+            ? target.length === u.columns.length && u.columns.every((c) => target.includes(c))
+            : typeof target === 'string' && u.columns.every((c) => target.includes(c))
+        )
       if (hit) throw new ConflictException(hit.message)
     }
     throw error

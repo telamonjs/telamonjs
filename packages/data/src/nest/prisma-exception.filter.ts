@@ -43,7 +43,8 @@ export function isPrismaValidationError(value: unknown): value is PrismaValidati
 
 /**
  * Text of a response: a literal, or built from the fields Prisma reports
- * (`meta.target` for `P2002`, `meta.field_name` for `P2003`, empty otherwise).
+ * (`meta.target` for `P2002`, `meta.field_name` for `P2003`, or the constraint
+ * of a driver adapter error; empty otherwise).
  */
 export type PrismaErrorMessage =
   | string
@@ -112,11 +113,29 @@ const RULES: Record<string, { status: number; message: PrismaErrorMessage }> = {
   default: { status: 500, message: 'Internal server error' },
 }
 
-/** The fields a Prisma error names: the unique `target` (P2002) or the foreign key (P2003). */
+interface AdapterCause {
+  constraint?: { fields?: unknown; index?: unknown }
+  table?: unknown
+}
+
+/**
+ * The fields a Prisma error names: the unique `target` (P2002) or the foreign
+ * key (P2003). Through a driver adapter (`@prisma/adapter-pg`) neither is set:
+ * the constraint is in `driverAdapterError.cause`, as `fields` or as an
+ * `index` like `tags_organizationId_name_key`, split into its columns when the
+ * table is known.
+ */
 function fieldsOf(meta: Record<string, unknown> | undefined): string[] {
-  const raw = meta?.target ?? meta?.field_name
+  const cause = (meta?.driverAdapterError as { cause?: AdapterCause } | undefined)?.cause
+  const raw = meta?.target ?? meta?.field_name ?? cause?.constraint?.fields ?? cause?.constraint?.index
   if (Array.isArray(raw)) return raw.map(String)
-  return typeof raw === 'string' ? [raw] : []
+  if (typeof raw !== 'string') return []
+  const table = cause?.table
+  // ponytail: Prisma's default name is <table>_<columns joined by _>_key; a snake_case column splits wrong
+  if (raw === cause?.constraint?.index && typeof table === 'string' && raw.startsWith(`${table}_`) && raw.endsWith('_key')) {
+    return raw.slice(table.length + 1, -'_key'.length).split('_')
+  }
+  return [raw]
 }
 
 interface ResponseLike {

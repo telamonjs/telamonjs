@@ -97,6 +97,31 @@ describe('PrismaExceptionFilter', () => {
       expect(body).toMatchObject({ field: 'User_email_key' })
     })
 
+    /** The `meta` of a driver adapter error (`@prisma/adapter-pg`): no `target`, the constraint in `driverAdapterError.cause`. */
+    const adapterMeta = (cause: Record<string, unknown>) => ({
+      modelName: 'Tag',
+      driverAdapterError: Object.assign(new Error('UniqueConstraintViolation'), { name: 'DriverAdapterError', cause }),
+    })
+
+    it('P2002 from a driver adapter: the fields come from the constraint index', () => {
+      const cause = { originalCode: '23505', kind: 'UniqueConstraintViolation', constraint: { index: 'tags_organizationId_name_key' }, table: 'tags' }
+      const { status, body } = run(filter, known('P2002', adapterMeta(cause)))
+      expect(status).toBe(409)
+      expect(body).toMatchObject({ message: 'Duplicate record: organizationId, name already exists', field: 'organizationId' })
+    })
+
+    it('P2002 from a driver adapter: a field list, or the bare index without a table', () => {
+      const fields = { kind: 'UniqueConstraintViolation', constraint: { fields: ['email'] } }
+      expect(run(filter, known('P2002', adapterMeta(fields))).body).toMatchObject({ field: 'email' })
+      const index = { kind: 'UniqueConstraintViolation', constraint: { index: 'tags_name_key' } }
+      expect(run(filter, known('P2002', adapterMeta(index))).body).toMatchObject({ field: 'tags_name_key' })
+    })
+
+    it('P2003 from a driver adapter names the column', () => {
+      const cause = { kind: 'ForeignKeyConstraintViolation', constraint: { fields: ['territoryId'] } }
+      expect(run(filter, known('P2003', adapterMeta(cause))).body).toMatchObject({ field: 'territoryId' })
+    })
+
     it('P2002 without target', () => {
       const { body } = run(filter, known('P2002'))
       expect(body.message).toBe('Duplicate record')
