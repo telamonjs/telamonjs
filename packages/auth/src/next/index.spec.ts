@@ -307,3 +307,95 @@ describe('session callback typing', () => {
     expect(out.user).toMatchObject({ name: 'Ana', id: 'u1', permissions: ['a'] })
   })
 })
+
+describe('createAuthCallbacks — extra claims', () => {
+  const user = {
+    id: 'admin-1',
+    email: 'admin@b.c',
+    role: actorRole,
+    permissions: ['admin.impersonate'],
+    tenantId: 't-admin',
+  }
+
+  async function claimsToken(targetTenant?: string) {
+    return createImpersonationToken(
+      {
+        target: { ...target, claims: { tenantId: targetTenant } },
+        actor: { id: 'admin-1', email: 'admin@b.c', role: actorRole },
+        logId: 'log-1',
+      },
+      tokenConfig
+    )
+  }
+
+  function claimsSetup(jar: ImpersonationCookies) {
+    return createAuthCallbacks({
+      tokenConfig,
+      claims: ['tenantId'],
+      getImpersonationCookies: async () => jar,
+    })
+  }
+
+  it('copies a declared claim user → token → session', async () => {
+    const base = createAuthCallbacks({ claims: ['tenantId'] })
+    const token = await base.jwt({ token: {}, user })
+    expect(token.tenantId).toBe('t-admin')
+    const s = base.session({ session: { user: {} }, token })
+    expect(s.user.tenantId).toBe('t-admin')
+  })
+
+  it('an undeclared claim is not copied (no option, same behavior)', async () => {
+    const base = createAuthCallbacks()
+    const token = await base.jwt({ token: {}, user })
+    expect(token).not.toHaveProperty('tenantId')
+    const s = base.session({ session: { user: {} }, token })
+    expect(s.user).not.toHaveProperty('tenantId')
+  })
+
+  it("impersonation swaps the claim for the target's and restores it on stop", async () => {
+    const jar: ImpersonationCookies = {
+      token: await claimsToken('t-target'),
+      logId: 'log-1',
+    }
+    const base = claimsSetup(jar)
+    const login = await base.jwt({ token: {}, user })
+
+    const impersonated = await base.jwt({ token: login })
+    expect(impersonated.tenantId).toBe('t-target')
+    const s = base.session({ session: { user: {} }, token: impersonated })
+    expect(s.user.tenantId).toBe('t-target')
+
+    delete jar.token
+    const restored = await base.jwt({ token: impersonated })
+    expect(restored.tenantId).toBe('t-admin')
+    expect(restored).not.toHaveProperty('originalClaims')
+  })
+
+  it("a target without the claim does not keep the actor's value", async () => {
+    const jar: ImpersonationCookies = {
+      token: await claimsToken(),
+      logId: 'log-1',
+    }
+    const base = claimsSetup(jar)
+    const login = await base.jwt({ token: {}, user })
+    const impersonated = await base.jwt({ token: login })
+    expect(impersonated.tenantId).toBeUndefined()
+  })
+
+  it("an actor without the claim gets none back after the target's", async () => {
+    const jar: ImpersonationCookies = {
+      token: await claimsToken('t-target'),
+      logId: 'log-1',
+    }
+    const base = claimsSetup(jar)
+    const { tenantId: _omit, ...noTenant } = user
+    const login = await base.jwt({ token: {}, user: noTenant })
+    // round-trip through JSON, as the cookie does (undefined is dropped)
+    const impersonated = JSON.parse(
+      JSON.stringify(await base.jwt({ token: login }))
+    ) as Record<string, unknown>
+    delete jar.token
+    const restored = await base.jwt({ token: impersonated })
+    expect(restored.tenantId).toBeUndefined()
+  })
+})

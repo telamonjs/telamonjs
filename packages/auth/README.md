@@ -49,6 +49,28 @@ export const { handlers, auth } = NextAuth({
 The session carries `SessionClaims`: `id`, `email`, `role`, `roles[]`,
 `permissions[]` and `accessToken`, the same claims the Nest guard reads.
 
+### Your own claims
+
+Name them in `claims` and `authorize()` returns them on the user: they are
+copied user → token → `session.user`, and swapped on impersonation like the
+built-in ones (the target's value while it lasts, the actor's back on
+stop/expiry), with no wrapper of your own:
+
+```ts
+const base = createAuthCallbacks({ claims: ['tenantId'] })
+
+// the impersonation token carries the target's value
+await createImpersonationToken({
+  target: { ...target, claims: { tenantId: target.tenantId } },
+  actor,
+  logId: log.id,
+})
+```
+
+A target with no value for a claim gets none: the actor's never leaks into
+the impersonation. Type the claim on the session with the usual
+`declare module 'next-auth' { interface Session { user: { tenantId?: string } } }`.
+
 ## Nest side: one line
 
 ```ts

@@ -20,8 +20,16 @@ export interface ImpersonationParty {
 }
 
 export interface CreateImpersonationTokenInput {
-  /** User being impersonated — becomes the subject of the token. */
-  target: ImpersonationParty & { permissions: string[] }
+  /**
+   * User being impersonated — becomes the subject of the token. `claims`
+   * carries the target's values for the app's own claims (the names passed
+   * to `createAuthCallbacks({ claims })`); the contract claims written here
+   * (`id`, `role`, `impersonatedUserId`, `original*`…) win over a same-named entry.
+   */
+  target: ImpersonationParty & {
+    permissions: string[]
+    claims?: Record<string, unknown>
+  }
   /** Admin who started it (becomes the `original*` block). */
   actor: ImpersonationParty
   /** Id of the app's audit record (used by the revocation check in the guard). */
@@ -63,6 +71,8 @@ export async function createImpersonationToken(
   config?: TokenConfig
 ): Promise<string> {
   const payload: MfJwtPayload = {
+    // first, so every contract claim below wins over a same-named app claim
+    ...target.claims,
     sub: target.id,
     id: target.id,
     pessoaId: target.pessoaId,

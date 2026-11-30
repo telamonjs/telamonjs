@@ -174,6 +174,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 - **`session`** projects the token back into `session.user` and exposes
   `isImpersonating` / `originalUser` at the session root.
 
+The app's own claims (a tenant id read at sign-in, say) ride the same path
+when named in `claims`: copied user → token → `session.user`, and swapped on
+impersonation like the built-in ones, the target's value coming from
+`createImpersonationToken({ target: { ...target, claims } })` and the
+actor's coming back on stop/expiry. A target without the claim gets none.
+Type it with the usual `declare module 'next-auth'` augmentation:
+
+```ts
+const base = createAuthCallbacks({ claims: ['tenantId'] })
+```
+
 Apps with extra token logic (sliding window, impersonation cookies) compose on
 top instead of replacing:
 
@@ -354,7 +365,10 @@ original user's identity preserved in dedicated claims
 
 - `createImpersonationToken({ target, actor, logId })` mints that token
   server-side: `target` becomes the subject, `actor` fills the `original*`
-  claims, and `logId` is the id of the app's audit record. It expires after
+  claims, and `logId` is the id of the app's audit record. `target.claims`
+  carries the target's values for the app's own claims (the `claims` option
+  of `createAuthCallbacks`, above); the contract claims always win over a
+  same-named entry. It expires after
   1h by default (`DEFAULT_IMPERSONATION_MAX_AGE`). `encodeSessionToken`
   remains the lower-level primitive.
 - `payloadToAuthUser` surfaces it as `user.isImpersonating = true` and

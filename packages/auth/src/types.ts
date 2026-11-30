@@ -74,6 +74,8 @@ export interface MfJwtPayload {
   originalPessoaId?: string
   /** The actor's accessToken, kept while impersonation is active */
   originalAccessToken?: string
+  /** The actor's values of the app's own claims (`createAuthCallbacks({ claims })`) */
+  originalClaims?: Record<string, unknown>
 
   [claim: string]: unknown
 }
