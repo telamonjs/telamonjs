@@ -42,8 +42,8 @@ function load(path: string, stubs: Record<string, unknown> = {}): Record<string,
 type Service = Record<string, (...args: unknown[]) => Promise<unknown>>
 
 /** The generated base class of `name`, built over `client` (the fake `PrismaService.client`). */
-function service(name: string, client: Record<string, unknown>): Service {
-  const exports = load(join(root, `apps/api/src/modules/${name}/generated/${name}.service.base.ts`), { '@prisma/client': { Prisma: {} } })
+function service(name: string, client: Record<string, unknown>, stubs: Record<string, unknown> = {}): Service {
+  const exports = load(join(root, `apps/api/src/modules/${name}/generated/${name}.service.base.ts`), { '@prisma/client': { Prisma: {} }, ...stubs })
   const Base = Object.values(exports).find((v) => typeof v === 'function') as new (prisma: unknown) => Service
   return new Base({ client })
 }
@@ -89,5 +89,69 @@ export default defineConfig({ presets: [definePreset({ name: 't', model: { uniqu
     expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
     const error = Object.assign(new Error('Unique constraint failed'), { name: 'PrismaClientKnownRequestError', code: 'P2002', clientVersion: '7.10.1', meta: { target: ['code'] } })
     await expect(service('territories', rejecting(error)).create({})).rejects.toMatchObject({ status: 409 })
+  })
+})
+
+describe('generated service base — parents', () => {
+  /** A fake client: `territory.findFirst` finds the ids in `visible`, every call recorded. */
+  function fake(visible: string[]) {
+    const lookups: unknown[] = []
+    const created: unknown[] = []
+    const row = { id: 'c1', area: null, latitude: null, longitude: null, territory: { id: 't1', name: 'T' }, origin: null }
+    const client = {
+      territory: {
+        findFirst: async (args: { where: { id: string } }) => (lookups.push(args), visible.includes(args.where.id) ? { id: args.where.id } : null),
+      },
+      community: {
+        create: async (args: unknown) => (created.push(args), row),
+        findUnique: async () => row,
+        update: async () => row,
+        findMany: async () => [],
+        count: async () => 0,
+      },
+    }
+    return { lookups, created, client }
+  }
+
+  it('create and update refuse a parent the caller cannot see (400), before writing', async () => {
+    makeMonorepo(root)
+    expect((await generateModule(['communities'], { cwd: root })).exitCode).toBe(0)
+    const { client, created } = fake(['t1'])
+    const communities = service('communities', client)
+    await expect(communities.create({ territoryId: 't2', name: 'x', kind: 'other' })).rejects.toMatchObject({ status: 400, message: 'territoryId: unknown Territory' })
+    await expect(communities.create({ territoryId: 't1', originId: 't9', name: 'x', kind: 'other' })).rejects.toMatchObject({ message: 'originId: unknown Territory' })
+    expect(created).toEqual([])
+    await expect(communities.update('c1', { originId: 't9' })).rejects.toMatchObject({ status: 400 })
+    // a visible parent, and an optional ref set to null, pass
+    await communities.create({ territoryId: 't1', originId: null, name: 'x', kind: 'other' })
+    expect(created).toHaveLength(1)
+    // the list filter answers 404 through the same lookup
+    await expect(communities.list({ territoryId: 't2' })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('parentWhere confines every parent lookup: list filters, create and update', async () => {
+    makeMonorepo(root)
+    writeFileSync(
+      join(root, 'telamonjs.config.ts'),
+      `import { defineConfig, definePreset } from '@telamonjs/cli/module'
+export default defineConfig({
+  presets: [
+    definePreset({
+      name: 't',
+      fragments: { 'service.imports': "import { requireTenant } from '../../../common/tenant'" },
+      parentWhere: (field) => (field.ref.generated ? 'tenantId: requireTenant(),' : undefined),
+    }),
+  ],
+})
+`
+    )
+    expect((await generateModule(['communities'], { cwd: root })).exitCode).toBe(0)
+    const { client, lookups } = fake(['t1'])
+    const communities = service('communities', client, { '../../../common/tenant': { requireTenant: () => 'tenant-a' } })
+    await communities.create({ territoryId: 't1', name: 'x', kind: 'other' })
+    await communities.update('c1', { territoryId: 't1' })
+    await communities.list({ territoryId: 't1' })
+    const scoped = { where: { id: 't1', tenantId: 'tenant-a' }, select: { id: true } }
+    expect(lookups).toEqual([scoped, scoped, scoped])
   })
 })

@@ -20,7 +20,7 @@ import {
 } from '../../../module/index.js'
 import { FIELD_TYPES } from './validate.js'
 
-const PRESET_KEYS = ['name', 'reserved', 'model', 'fieldKinds', 'fragments', 'files', 'sharedLines', 'templates', 'meta', 'afterGenerate']
+const PRESET_KEYS = ['name', 'reserved', 'model', 'fieldKinds', 'fragments', 'parentWhere', 'files', 'sharedLines', 'templates', 'meta', 'afterGenerate']
 const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation', 'unique']
 const KIND_BASES = ['text', 'int', 'decimal', 'date', 'boolean']
 const KIND_KEYS = ['base', 'pattern', 'maxLength', 'transform', 'precision', 'scale', 'validator']
@@ -46,7 +46,7 @@ export function assertValidPreset(p: unknown, fail: (key: string, message: strin
     unknown('.model', p.model, MODEL_KEYS, 'key')
     for (const k of MODEL_KEYS) fn(`.model.${k}`, p.model[k])
   }
-  for (const k of ['files', 'sharedLines', 'meta', 'afterGenerate']) fn(`.${k}`, p[k])
+  for (const k of ['parentWhere', 'files', 'sharedLines', 'meta', 'afterGenerate']) fn(`.${k}`, p[k])
   if (p.fragments !== undefined) {
     if (!isObj(p.fragments)) throw fail('.fragments', 'must be { [slot]: string | (mod) => string }')
     unknown('.fragments', p.fragments, MODULE_SLOTS, 'slot')
@@ -82,6 +82,8 @@ export interface ComposedPreset {
   docComments(mod: NormalizedModule): string[]
   /** The `@relation(...)` of a ref, or undefined for the default. */
   relation(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+  /** The properties every preset adds to the parent lookup of `field`, in order. */
+  parentWhere(field: NormalizedRefField, mod: NormalizedModule): string[]
   /** The columns of a unique, passed through every preset's `model.unique`. */
   uniqueColumns(columns: string[], mod: NormalizedModule): string[]
   /** `builtin()` passed through every preset's replacement of `id`. */
@@ -106,6 +108,10 @@ export function composePresets(presets: ModulePreset[]): ComposedPreset {
     modelAttributes: mod => all(p => p.model?.attributes?.(mod)),
     docComments: mod => all(p => p.model?.docComments?.(mod)),
     relation: (field, mod) => presets.reduce<string | undefined>((found, p) => p.model?.relation?.(field, mod) ?? found, undefined),
+    parentWhere: (field, mod) => all(p => {
+      const text = p.parentWhere?.(field, mod)
+      return text ? [text] : []
+    }),
     uniqueColumns: (columns, mod) => presets.reduce((acc, p) => p.model?.unique?.(acc, mod) ?? acc, columns),
     render: (id, mod, builtin) =>
       presets.reduce((render, p) => {

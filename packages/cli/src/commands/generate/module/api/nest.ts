@@ -294,18 +294,39 @@ ${columns.map((c) => `        { ${c}: { contains: query.search, mode: 'insensiti
     ),
   ]
 
-  const parentCheck = refFilters.length
+  // every ref's parent is looked up through findParent: the list filter (404), create and update (400)
+  const parentWhere = (f: RefField) =>
+    preset
+      .parentWhere(f, mod)
+      .map((t) => `, ${t.trim().replace(/,$/, '')}`)
+      .join('')
+  const visibleCheck = refFilters.length
     ? `
-  /**
-   * A parent the caller cannot see answers 404, never an empty list. The
-   * lookup goes through the app's Prisma client, so its scoping applies;
-   * override it for a stricter rule.
-   */
+  /** A parent the caller cannot see answers 404, never an empty list. */
   protected async assertParentVisible(field: ${refFilters.map((f) => q(f.name)).join(' | ')}, id: string): Promise<void> {
+    if (!(await this.findParent(field, id))) throw new NotFoundException(\`\${field} \${id} not found\`)
+  }
+`
+    : ''
+  const parentCheck = refs.length
+    ? `${visibleCheck}
+  /** The parents a create or update points at must be visible to the caller: 400 otherwise. */
+  protected async assertParents(dto: ${n.create} | ${n.update}): Promise<void> {
+${refs
+  .map((f) => `    if (dto.${f.column} && !(await this.findParent(${q(f.name)}, dto.${f.column}))) throw new BadRequestException(${q(`${f.column}: unknown ${f.ref.model}`)})`)
+  .join('\n')}
+  }
+
+  /**
+   * The parent row of a ref, when the caller can see it. The lookup goes
+   * through the app's Prisma client, so its scoping applies; override it
+   * for a stricter rule.
+   */
+  protected findParent(field: ${refs.map((f) => q(f.name)).join(' | ')}, id: string): Promise<{ id: string } | null> {
     const lookups = {
-${refFilters.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.model)}.findUnique({ where: { id }, select: { id: true } }),`).join('\n')}
+${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.model)}.findFirst({ where: { id${parentWhere(f)} }, select: { id: true } }),`).join('\n')}
     }
-    if (!(await lookups[field]())) throw new NotFoundException(\`\${field} \${id} not found\`)
+    return lookups[field]()
   }
 `
     : ''
@@ -371,7 +392,7 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
   }
 
   async create(dto: ${n.create}) {
-    const data = await this.beforeCreate(${createData})
+${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeCreate(${createData})
     try {
       return this.toOutput(await this.prisma.client.${n.delegate}.create({ data${includeArg} }))
     } catch (error) {
@@ -381,7 +402,7 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
 
   async update(id: string, dto: ${n.update}) {
     await this.find(id)
-    const data = await this.beforeUpdate(id, this.toData(dto))
+${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeUpdate(id, this.toData(dto))
     try {
       return this.toOutput(await this.prisma.client.${n.delegate}.update({ where: { id, AND: this.scope() }, data${includeArg} }))
     } catch (error) {
@@ -485,7 +506,7 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * beforeUpdate, beforeDelete, scope, toOutput, assertParentVisible) or any public method.
+ * beforeUpdate, beforeDelete, scope, toOutput, findParent) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}

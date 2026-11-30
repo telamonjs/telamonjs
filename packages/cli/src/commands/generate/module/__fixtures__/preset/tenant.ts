@@ -32,8 +32,10 @@ export const tenantPreset = definePreset({
         ? `@relation(${field.ref.relationName ? `"${field.ref.relationName}", ` : ''}fields: [${field.column}, tenantId], references: [id, tenantId], onDelete: Restrict)`
         : undefined,
   },
+  // a parent of another tenant is not found (a hand-written parent has no tenant column)
+  parentWhere: (field) => (field.ref.meta?.scope === 'tenant' ? 'tenantId: requireTenant(),' : undefined),
   fragments: {
-    'service.imports': "import { requireTenant } from '../../../common/tenant'",
+    'service.imports':"import { requireTenant } from '../../../common/tenant'",
     'service.createData': 'tenantId: requireTenant(),',
     'service.where': 'tenantId: requireTenant(),',
     'controller.imports': "import { TenantScoped } from '../../../common/tenant'",

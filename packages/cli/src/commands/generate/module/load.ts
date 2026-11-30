@@ -225,7 +225,10 @@ function expandKinds(value: unknown, kinds: ComposedPreset['kinds'], validators:
 
 function resolveRef(f: RefField, byName: Map<string, { definition: ModuleDefinition; display: string }>): ResolvedRef {
   const parent = byName.get(f.module)
-  if (parent) return { module: f.module, model: parent.definition.model, client: `${camelCase(f.module)}Api`, display: parent.display, generated: true }
+  if (parent) {
+    const { model, meta } = parent.definition
+    return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, generated: true, meta: meta ?? {} }
+  }
   // validateModule guarantees all three when the module has no definition.
   return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }
 }

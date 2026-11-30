@@ -174,6 +174,8 @@ export interface ResolvedRef {
   generated: boolean
   /** Prisma relation name, set when the module has more than one ref to the same model. */
   relationName?: string
+  /** The parent definition's `meta`, when `generated` (to tell a tenant parent from a global one, say). */
+  meta?: ModuleMeta
 }
 
 type Normalized<F> = F & {
@@ -434,6 +436,12 @@ export interface ModulePreset {
   fieldKinds?: Record<string, FieldKind>
   /** Text injected at the slots of the built-in templates (`MODULE_SLOTS`). */
   fragments?: Partial<Record<ModuleSlot, ModuleFragment>>
+  /**
+   * Properties added to the `where` of the lookup of a ref's parent, e.g.
+   * `tenantId: requireTenant(),`: the list filter (404) and the parents a
+   * create or update points at (400) are then confined. `undefined` adds nothing.
+   */
+  parentWhere?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
   /** Extra files per module. */
   files?(mod: NormalizedModule): PresetFile[]
   /** The module's shared-file lines: return `lines` changed (drop a built-in id to replace it). */

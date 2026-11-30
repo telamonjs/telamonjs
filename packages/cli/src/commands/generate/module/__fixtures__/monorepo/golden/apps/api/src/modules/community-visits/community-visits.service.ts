@@ -4,7 +4,7 @@ import { CommunityVisitsServiceBase } from './generated/community-visits.service
 /**
  * Business rules of community-visits. Created once by `telamonjs generate module`
  * and never rewritten: override the hooks of CommunityVisitsServiceBase (beforeCreate,
- * beforeUpdate, beforeDelete, scope, toOutput, assertParentVisible) or any public method.
+ * beforeUpdate, beforeDelete, scope, toOutput, findParent) or any public method.
  */
 @Injectable()
 export class CommunityVisitsService extends CommunityVisitsServiceBase {}
