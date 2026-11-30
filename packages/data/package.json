@@ -1,6 +1,6 @@
 {
   "name": "@telamonjs/data",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "The server half of a TelamonJS list: the ListPage wire contract, sort and paging sanitizers, a Prisma adapter (orderBy, scope-safe where, paginated services) and NestJS plumbing (Prisma exception filter, health module, audit interceptor) and audit helpers. Zero dependencies",
   "main": "dist/index.cjs",
   "module": "dist/index.js",

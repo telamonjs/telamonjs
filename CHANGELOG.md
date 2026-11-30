@@ -1,5 +1,25 @@
 # Changelog
 
+## permissions 1.7.0, data 1.9.0, cli 1.12.0 (2026-11-30)
+
+- `@telamonjs/permissions`: scoped role assignments resolved on the server.
+  - `createAccessControl({ levels, load, ttlMs })` gives `can`, `assert`, `where`, `canGrant` and `invalidate`.
+  - Assignments are (user, role, optional scope target, optional validity), and each role permission carries an app-defined scope level.
+  - Revocation takes effect within the cache TTL (one minute by default).
+  - `prismaScopeWhere` turns a scope into a Prisma filter. `createPermissionsGuard({ access })` checks through it.
+  - The Prisma fragment gains `RoleAssignment` and a nullable `RolePermission.level`.
+  - Without `access`, the token's `permissions[]` path is unchanged.
+- `@telamonjs/data`: `createAuditRecorder` records reads and domain actions (`record()`).
+  - A dedup window applies to repeated reads, and subject references are supported.
+  - A failed tenant resolution or write rejects, so a reveal is never handed out unaudited.
+  - `createAuditInterceptor({ tenant })` fills the tenant of every HTTP mutation.
+- `@telamonjs/cli`: `add admin audit --tenant --subjects <names>`.
+  - **Tenant:** a tenant column, and every audit query confined by it.
+  - **Subjects:** an indexed column and list filter per subject.
+  - **Records and export:** explicit records, and an audited CSV export (`audit.export`).
+  - **Postgres:** a trigger SQL file that makes the table append-only, with a purge function that records itself.
+  - **Every audit table:** a `metadata` column.
+
 ## ui 1.23.0, auth 1.10.0, cli 1.11.0 (2026-11-30)
 
 - `@telamonjs/cli` (`generate module`), new field types: `datetime` (`Timestamptz`, ISO 8601 with an offset),
