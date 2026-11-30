@@ -121,4 +121,22 @@ describe('createImpersonationToken', () => {
     )
     expect(await decodeSessionToken(token, { secret: SECRET })).toBeNull()
   })
+
+  it("carries the target's extra claims without overriding the reserved ones", async () => {
+    const token = await createImpersonationToken(
+      {
+        target: {
+          ...target,
+          claims: { tenantId: 't1', id: 'forged', originalUserId: 'forged' },
+        },
+        actor,
+        logId: 'log-1',
+      },
+      { secret: SECRET }
+    )
+    const payload = await decodeSessionToken(token, { secret: SECRET })
+    expect(payload?.tenantId).toBe('t1')
+    expect(payload?.id).toBe('u1')
+    expect(payload?.originalUserId).toBe('admin-1')
+  })
 })
