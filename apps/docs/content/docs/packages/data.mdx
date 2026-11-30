@@ -18,7 +18,7 @@ pnpm add @telamonjs/data
 
 | Entry | What it has | Needs an ORM? |
 | --- | --- | --- |
-| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `computeChanges`, `redactPayload`, `DEFAULT_REDACT_KEYS` | No |
+| `@telamonjs/data` | The wire contract (`PaginationParams`, `PaginationInput`, `PaginatedResponse`, `SortField`, `createPaginatedResponse`), `sanitizePaginationParams`, `paginationArgs`, `resolveSort`, `resolveSortPath`; the audit helpers `computeDiff`, `computeChanges`, `redactPayload`, `DEFAULT_REDACT_KEYS`, `createAuditRecorder` | No |
 | `@telamonjs/data/prisma` | `buildPrismaOrderBy`, `buildPrismaOrderByMulti`, `resolveOrderBy`, `buildSearchConditions`, `buildFilterConditions`, `buildWhereClause`, `createPaginationContext` | Builds Prisma's object shape; never imports `@prisma/client` |
 | `@telamonjs/data/nest` | `PrismaExceptionFilter`, `HealthModule`, `createAuditInterceptor`, `SkipAudit`, `isPrismaKnownRequestError`, `isPrismaValidationError` | Needs `@nestjs/common` and `rxjs` (optional peers); never imports `@prisma/client` |
 
@@ -311,6 +311,7 @@ model AuditLog {
 | `before` | What the `before` option resolved, through `redactPayload`; absent without it |
 | `ipAddress`, `userAgent` | `request.ip` (set Express's `trust proxy` behind a proxy; `ip` option to read another source) and the `User-Agent` header |
 | `method`, `path`, `statusCode` | The request, without the query string or an absolute-form `scheme://host`, and the status Nest answered with |
+| `tenantId` | What the `tenant` option resolved; absent without it |
 
 Nothing is written when the handler throws (unless `auditErrors`), when there is neither a user
 nor an API-key principal (logins, public sign-ups; unless `anonymous`) or outside HTTP. The response does not wait for `write` (`await: true` makes it wait), and a
@@ -373,6 +374,19 @@ createAuditInterceptor({
 `ip: (request) => string | undefined` replaces `request.ip` as the source of `ipAddress`, e.g.
 `(req) => req.headers['cf-connecting-ip']` behind Cloudflare.
 
+`tenant` gives a multi-tenant table its tenant column: the app's tenant resolver, called once the
+handler answered (in the request's context) with the context and the `inject` tokens. Its result
+is the entry's `tenantId`; `null` or `undefined` leaves it out. A resolver that throws never loses
+the entry: the error goes to `onError` and the entry is written without `tenantId`.
+
+```ts
+createAuditInterceptor({
+  inject: [PrismaService],
+  tenant: () => requireTenant(),   // your resolver, e.g. AsyncLocalStorage-backed
+  write: (entry, _context, prisma: PrismaService) => prisma.auditLog.create({ data: entry }),
+})
+```
+
 An API-key caller is audited as `service:<id or name>`. When `userId` is a foreign key to your
 users table, that id does not fit it. Either read only the session user and set `anonymous: true`,
 so a key's entry has no `userId` (`user: (req) => ({ id: req.user?.id, impersonatedBy: req.user?.originalUser?.id })`),
@@ -424,3 +438,53 @@ import { computeChanges } from '@telamonjs/data'
 
 computeChanges(before, dto)   // { before: { status: 'OPEN' }, after: { status: 'PAID' } }
 ```
+
+### Explicit records: reads and domain actions
+
+The interceptor sees HTTP mutations only. `createAuditRecorder` records the rest on purpose: a
+read of sensitive data (revealing a masked value), a domain action (exporting a list). It is
+ORM-agnostic and lives in the root entry, so a Route Handler, a Nest service and a job use the
+same one. `record()` takes an actor, an action, an entity type and id, and optional metadata
+(redacted like `changes`); it resolves `true` once written.
+
+```ts
+import { createAuditRecorder } from '@telamonjs/data'
+
+export const audit = createAuditRecorder<'customerId'>({
+  tenant: () => requireTenant(),                  // optional: fills tenantId
+  dedup: { minutes: 10, actions: ['READ', 'REVEAL'] },
+  write: ({ subjects, metadata, ...record }) =>
+    prisma.auditLog.create({ data: { ...record, ...subjects, metadata } }),
+})
+
+await audit.record({
+  actor: { id: user.id, impersonatedBy: user.originalUser?.id },
+  action: 'REVEAL',
+  entityType: 'customers',
+  entityId: customer.id,
+  metadata: { field: 'taxId' },
+  subjects: { customerId: customer.id },
+})
+```
+
+- **Tenant**: `tenant` is the app's resolver (sync or async); the input's `tenantId` wins over it,
+  for a job with no request context. `null` leaves `tenantId` out.
+- **Subjects**: the type parameter names the domain subjects a record can link to, one indexed
+  column each in your table, so "everything that touched customer X" is one query. Empty values are
+  dropped; with none left the record has no `subjects`.
+- **Dedup**: with `dedup`, the same actor, action, entity type, id and tenant within `minutes` is
+  written once (`record()` resolves `false` for the swallowed ones). Only `dedup.actions` are
+  deduplicated (default `['READ']`): every other action is always written. The window is in memory,
+  per process; `dedup.recent(key, since)` looks it up in your store instead, so every instance
+  shares it. The key's missing values are `null`, ready for a Prisma `where`:
+
+  ```ts
+  dedup: {
+    minutes: 10,
+    recent: (key, since) =>
+      prisma.auditLog.findFirst({ where: { ...key, createdAt: { gte: since } }, select: { id: true } }).then(Boolean),
+  },
+  ```
+
+- **Failures**: unlike the interceptor, `record()` rejects when the tenant resolver or `write` fails.
+  Await it before handing out what it audits: a reveal whose record could not be written fails too.

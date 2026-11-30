@@ -1,13 +1,17 @@
-// Audit trail: one row per successful, authenticated mutation. `userId` is a
-// plain column, not a relation, so entries outlive the users they name.
+// Audit trail: one row per successful, authenticated mutation, plus the reads
+// and domain actions recorded on purpose (`recordAudit`). `userId` is a plain
+// column, not a relation, so entries outlive the users they name.
 model AuditLog {
   id             String   @id @default(cuid())
+  tenantId       String? // the tenant the row belongs to: every audit query is confined by it // @tenant
   userId         String?
   impersonatedBy String?
-  action         String // CREATE, UPDATE, DELETE, ACTIVATE, GRANT...
+  action         String // CREATE, UPDATE, DELETE, ACTIVATE, GRANT, READ, EXPORT...
   entityType     String // the resource, as its route names it: "usuarios", "roles"...
   entityId       String?
   changes        Json? // the request body or the field diff, secrets redacted
+  metadata       Json? // what an explicit record carries: the field revealed, the filters of an export
+  // {{subjectColumns}}
   ipAddress      String?
   userAgent      String?
   method         String?
@@ -18,5 +22,7 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([userId])
   @@index([createdAt])
+  @@index([tenantId, createdAt]) // @tenant
+  // {{subjectIndexes}}
   @@map("audit_logs")
 }

@@ -13,6 +13,9 @@ export interface AuditLog {
   entityId: string | null
   /** Request body or `{ field: { old, new } }` diff, secrets redacted */
   changes: unknown
+  /** What an explicit record (`recordAudit`) carries, secrets redacted */
+  metadata: unknown
+  // {{subjectFields}}
   ipAddress: string | null
   userAgent: string | null
   method: string | null
@@ -33,20 +36,24 @@ async function parse<T>(res: Response, errorMessage: string): Promise<T> {
   return res.json()
 }
 
+/** Search, sort and every filter the API takes (toolbar filters, URL filters). */
+function filterQuery(params: PaginationParams): URLSearchParams {
+  const query = new URLSearchParams()
+  if (params.search) query.set('search', params.search)
+  if (typeof params.sortBy === 'string' && params.sortBy) query.set('sortBy', params.sortBy)
+  if (params.sortOrder) query.set('sortOrder', params.sortOrder)
+  for (const key of ['action', 'entityType', 'entityId', 'userId', 'from', 'to' /* {{subjectKeys}} */]) {
+    const value = params.filters?.[key]
+    if (typeof value === 'string' && value) query.set(key, value)
+  }
+  return query
+}
+
 export const auditApi = {
   list: (params: PaginationParams): Promise<PaginatedResponse<AuditLog>> => {
-    const query = new URLSearchParams({
-      page: String(params.page),
-      pageSize: String(params.pageSize),
-    })
-    if (params.search) query.set('search', params.search)
-    if (typeof params.sortBy === 'string' && params.sortBy) query.set('sortBy', params.sortBy)
-    if (params.sortOrder) query.set('sortOrder', params.sortOrder)
-    // Toolbar filters (config.tsx) and any filter the API takes
-    for (const key of ['action', 'entityType', 'entityId', 'userId', 'from', 'to']) {
-      const value = params.filters?.[key]
-      if (typeof value === 'string' && value) query.set(key, value)
-    }
+    const query = filterQuery(params)
+    query.set('page', String(params.page))
+    query.set('pageSize', String(params.pageSize))
 
     return fetch(`${BASE_URL}?${query}`, { credentials: 'include' }).then((res) =>
       parse(res, 'Failed to load the audit log')
@@ -56,4 +63,15 @@ export const auditApi = {
     fetch(`${BASE_URL}/${id}`, { credentials: 'include' }).then((res) =>
       parse(res, 'Audit entry not found')
     ),
+  /** Downloads the filtered list as CSV. The API records the export before answering. */
+  exportCsv: async (params: PaginationParams): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/export?${filterQuery(params)}`, { credentials: 'include' })
+    if (!res.ok) await parse(res, 'Failed to export the audit log')
+    const url = URL.createObjectURL(await res.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  },
 }

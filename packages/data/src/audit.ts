@@ -152,3 +152,140 @@ export function redactPayload(
   }
   return walk(value)
 }
+
+/**
+ * One explicit audit row (a read of sensitive data, a domain action), ready
+ * for the app to persist. Keys that were not given are absent.
+ */
+export interface AuditRecord<Subject extends string = string> {
+  /** From the `tenant` resolver, or the input's `tenantId`. */
+  tenantId?: string
+  userId: string
+  impersonatedBy?: string
+  action: string
+  entityType: string
+  entityId?: string
+  /** The input's metadata, redacted. */
+  metadata?: unknown
+  /** The subjects the record concerns, without empty values; absent when none is left. */
+  subjects?: Partial<Record<Subject, string>>
+}
+
+export interface AuditRecordInput<Subject extends string = string> {
+  /** Who acts. */
+  actor: { id: string; impersonatedBy?: string }
+  /** `READ`, `REVEAL`, `EXPORT`, or any domain action. */
+  action: string
+  entityType: string
+  entityId?: string
+  /** What else matters (the field revealed, the filters of an export); secrets are redacted. */
+  metadata?: object
+  /** Domain subjects the record concerns, e.g. `{ customerId }`: one indexed column each in the table. */
+  subjects?: Partial<Record<Subject, string | null | undefined>>
+  /** Wins over the `tenant` resolver: a job with no request context passes it. */
+  tenantId?: string
+}
+
+export interface AuditRecorderOptions<Subject extends string = string> {
+  /** Persists one record. A rejection rejects `record()`. */
+  write: (record: AuditRecord<Subject>) => unknown
+  /** The app's tenant resolver; `null`/`undefined` leaves `tenantId` out. A throw rejects `record()`. */
+  tenant?: () => string | null | undefined | Promise<string | null | undefined>
+  /**
+   * Reads recorded once per window: the same actor, action, entity type, id
+   * and tenant within `minutes` is written once. Only `actions` are
+   * deduplicated (default `['READ']`); every other action is always written.
+   */
+  dedup?: {
+    minutes: number
+    actions?: readonly string[]
+    /**
+     * Whether an equal record exists since `since`, looked up in the store, so
+     * every instance shares the window. The key's missing values are `null`,
+     * ready for a Prisma `where`. Default: an in-memory window per process.
+     */
+    recent?: (
+      key: { tenantId: string | null; userId: string; action: string; entityType: string; entityId: string | null },
+      since: Date
+    ) => boolean | Promise<boolean>
+  }
+  /** Key fragments masked in `metadata`, on top of `DEFAULT_REDACT_KEYS`. */
+  redact?: string[]
+}
+
+export interface AuditRecorder<Subject extends string = string> {
+  /**
+   * Records one action; resolves `false` when the dedup window swallowed it.
+   * Rejects when the tenant resolver or `write` fails: await it before
+   * handing out what it audits.
+   */
+  record: (input: AuditRecordInput<Subject>) => Promise<boolean>
+}
+
+/**
+ * Explicit audit records, beside the HTTP mutations `createAuditInterceptor`
+ * writes: reads of sensitive data and domain actions. ORM-agnostic: `write`
+ * persists. `Subject` names the subject columns of the table.
+ *
+ * ```ts
+ * const audit = createAuditRecorder<'customerId'>({
+ *   tenant: () => requireTenant(),
+ *   dedup: { minutes: 10, actions: ['READ', 'REVEAL'] },
+ *   write: ({ subjects, ...record }) => prisma.auditLog.create({ data: { ...record, ...subjects } }),
+ * })
+ * await audit.record({ actor: user, action: 'REVEAL', entityType: 'customers', entityId: id,
+ *   metadata: { field: 'taxId' }, subjects: { customerId: id } })
+ * ```
+ */
+export function createAuditRecorder<Subject extends string = string>(
+  options: AuditRecorderOptions<Subject>
+): AuditRecorder<Subject> {
+  const keys = [...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])]
+  const { dedup } = options
+  const deduplicated = dedup?.actions ?? ['READ']
+  // ponytail: per-process window, pruned past 10k keys; `dedup.recent` shares it across instances.
+  const windows = new Map<string, number>()
+
+  const record = async (input: AuditRecordInput<Subject>): Promise<boolean> => {
+    const tenantId = input.tenantId ?? (await options.tenant?.()) ?? undefined
+    const { actor, action, entityType, entityId } = input
+    const subjects = Object.fromEntries(
+      Object.entries(input.subjects ?? {}).filter(([, value]) => value != null)
+    ) as Partial<Record<Subject, string>>
+    const entry: AuditRecord<Subject> = {
+      ...(tenantId != null && { tenantId }),
+      userId: actor.id,
+      ...(actor.impersonatedBy && { impersonatedBy: actor.impersonatedBy }),
+      action,
+      entityType,
+      ...(entityId !== undefined && { entityId }),
+      ...(input.metadata !== undefined && { metadata: redactPayload(input.metadata, keys) }),
+      ...(Object.keys(subjects).length > 0 && { subjects }),
+    }
+    if (!dedup || !deduplicated.includes(action)) {
+      await options.write(entry)
+      return true
+    }
+
+    const now = Date.now()
+    const key = { tenantId: tenantId ?? null, userId: actor.id, action, entityType, entityId: entityId ?? null }
+    if (dedup.recent) {
+      if (await dedup.recent(key, new Date(now - dedup.minutes * 60_000))) return false
+      await options.write(entry)
+      return true
+    }
+    const id = JSON.stringify(Object.values(key))
+    if ((windows.get(id) ?? 0) > now) return false
+    // Opened before the write, so a concurrent read waits for nothing; a failed write closes it again.
+    windows.set(id, now + dedup.minutes * 60_000)
+    try {
+      await options.write(entry)
+    } catch (error) {
+      windows.delete(id)
+      throw error
+    }
+    if (windows.size > 10_000) for (const [stale, until] of windows) if (until <= now) windows.delete(stale)
+    return true
+  }
+  return { record }
+}

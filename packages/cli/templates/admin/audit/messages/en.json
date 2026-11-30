@@ -24,7 +24,8 @@
       "request": "Request",
       "status": "Status",
       "changes": "Changes",
-      "noChanges": "No payload recorded"
+      "noChanges": "No payload recorded",
+      "metadata": "Details"
     },
     "dialogs": {
       "view": {

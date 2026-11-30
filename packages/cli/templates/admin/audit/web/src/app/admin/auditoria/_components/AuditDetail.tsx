@@ -46,6 +46,11 @@ function AuditDetail({ entry }: AuditDetailProps) {
           <p className='text-sm text-muted-foreground'>{t('detail.noChanges')}</p>
         )}
       </SemanticCard>
+      {entry.metadata ? (
+        <SemanticCard title={t('detail.metadata')} icon={ActivityIcon} color='blue'>
+          <AuditChangesViewer changes={entry.metadata} />
+        </SemanticCard>
+      ) : null}
     </div>
   )
 }
