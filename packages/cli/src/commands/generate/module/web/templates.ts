@@ -82,7 +82,7 @@ export function renderClient(mod: NormalizedModule, sharedPackage: string, prese
  * a hand-written file next to this one.
  */
 import type { ListQueryParams, PaginatedResponse } from '@telamonjs/ui'
-import { apiDelete, apiGet, apiPatch, apiPost } from './client'
+import { ${mod.insertOnly ? 'apiGet, apiPost' : 'apiDelete, apiGet, apiPatch, apiPost'} } from './client'
 import type { ${formDataType(mod)} } from '@/app/admin/${mod.name}/config'
 ${entity}
 const BASE_URL = '/${mod.name}'
@@ -103,10 +103,14 @@ export const ${apiVar(mod)} = {
     return apiGet(\`\${BASE_URL}?\${query}\`)
   },
   getById: (id: string): Promise<${mod.model}> => apiGet(\`\${BASE_URL}/\${id}\`),
-  create: (data: ${formDataType(mod)}): Promise<${mod.model}> => apiPost(BASE_URL, data),
+  create: (data: ${formDataType(mod)}): Promise<${mod.model}> => apiPost(BASE_URL, data),${
+    mod.insertOnly
+      ? ''
+      : `
   update: (id: string, data: Partial<${formDataType(mod)}>): Promise<${mod.model}> =>
     apiPatch(\`\${BASE_URL}/\${id}\`, data),
-  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),
+  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),`
+  }
 }
 `
 }
@@ -238,8 +242,7 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 import { z } from 'zod'
 import type { CrudColumnDef, CrudConfig, FormSection } from '@telamonjs/ui'
 import { msg${usesMsgComponent ? ', Msg' : ''} } from '@telamonjs/ui/i18n'
-import { getIcon } from '@/lib/icons'
-import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
+${mod.insertOnly && !mod.detail ? '' : "import { getIcon } from '@/lib/icons'\n"}import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
 
 // ============================================================================
@@ -294,9 +297,13 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
   // Checked with the PermissionsProvider's \`can\`; the API enforces the same codes.
   permissions: {
     view: ${q(mod.permissions.read)},
-    create: ${q(mod.permissions.write)},
+    create: ${q(mod.permissions.write)},${
+      mod.insertOnly
+        ? ''
+        : `
     edit: ${q(mod.permissions.write)},
-    delete: ${q(mod.permissions.write)},
+    delete: ${q(mod.permissions.write)},`
+    }
   },
 
   list: {
@@ -321,7 +328,11 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
     create: {
       mutationFn: async (data) => ({ success: true, data: await ${api}.create(data) }),
       invalidates: [[${q(mod.name)}]],
-    },
+    },${
+      mod.insertOnly
+        ? `
+    // Insert-only: rows are never updated nor deleted`
+        : `
     update: {
       mutationFn: async ({ id, data }) => ({ success: true, data: await ${api}.update(id, data) }),
       invalidates: [[${q(mod.name)}]],
@@ -334,7 +345,8 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
       invalidates: [[${q(mod.name)}]],
     },
     // The entity's columns are the form's field names
-    getForEdit: ${api}.getById,
+    getForEdit: ${api}.getById,`
+    }
   },
 
   actionsConfig: {${mod.detail ? `
@@ -349,7 +361,12 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
       },
     ],` : ''}
     standard: {
-      view: false,
+      view: false,${
+        mod.insertOnly
+          ? `
+      edit: false,
+      delete: false,`
+          : `
       edit: { icon: getIcon('Pencil'), tooltip: msg('telamonjs.common.edit') },
       delete: {
         icon: getIcon('Trash2'),
@@ -361,12 +378,13 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
           cancelText: msg('telamonjs.common.cancel'),
           variant: 'destructive',
         },
-      },
+      },`
+      }
     },
   },
 
-  dialogs: {
-    edit: { urlParam: 'edit', title: (item) => ${title('item')} },
+  dialogs: {${mod.insertOnly ? '' : `
+    edit: { urlParam: 'edit', title: (item) => ${title('item')} },`}
     create: {
       urlParam: 'create',
       title: msg(${q(`${mod.name}.one`)}),${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}

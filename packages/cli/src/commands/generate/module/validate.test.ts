@@ -256,6 +256,15 @@ describe('validateModule', () => {
       expectIssue(d => (d.own = 'page.tsx'), 'own', /array of file names/)
     })
 
+    it('insertOnly is a boolean; spec is { body?, change? } of expression sources', () => {
+      expect(issuesOf(d => Object.assign(d, { insertOnly: true, spec: { body: '{ day: 3 }', change: '{ name: `n-${uniq()}` }' } }))).toEqual([])
+      expectIssue(d => (d.insertOnly = 'yes'), 'insertOnly', /boolean/)
+      expectIssue(d => (d.spec = '{}'), 'spec', /\{ body\?, change\? \}/)
+      expectIssue(d => (d.spec = { bodies: '{}' }), 'spec', /unknown key "bodies"/)
+      expectIssue(d => (d.spec = { body: ' ' }), 'spec.body', /JS expression/)
+      expectIssue(d => (d.spec = { change: 1 }), 'spec.change', /JS expression/)
+    })
+
     it('meta is an object (its keys are the presets’ to validate)', () => {
       expectIssue(d => (d.meta = 'tenant'), 'meta', /must be an object/)
     })

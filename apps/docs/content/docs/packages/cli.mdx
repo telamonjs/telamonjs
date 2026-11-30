@@ -235,8 +235,11 @@ sub-resource, customizes them, adds a preset and runs the specs.
 Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
 `unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
 `detail: { tabs }`, `parent: { field, tab, standalone }`, `permissions`, `menu`,
-`own` (generated files the app takes over) and `meta` (preset keys, typed by
-augmenting `ModuleMeta`).
+`insertOnly` (rows are created and read, never updated or deleted: no update or
+delete in the service base, controller, REST client and list; PATCH and DELETE
+answer 404), `spec: { body, change }` (example values for the generated spec),
+`own` (generated files the app takes over, the spec `<name>.int.spec.ts`
+included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
 Generated files start with a `@generated` header holding a hash of their
 content and are rewritten on every run; a generated file edited by hand stops
@@ -281,7 +284,13 @@ parent only). Business tests go in the owned `<name>.spec.ts`. Both use
 `AppModule` on a random port and signs session tokens for throwaway users. The
 specs are skipped unless `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only;
 presets extend them through the `spec.imports`, `spec.setup` and `spec.cases`
-slots (template id `api.spec`).
+slots (template id `api.spec`). The bodies use random values (dates, decimals
+and coordinates vary per call, so a unique holds for siblings); a business rule
+that needs specific values gets them from the definition's `spec.body`, an
+object expression merged over the generated body (`api`, `b`, `uniq()` and
+`parent(module)` in scope), and `spec.change` replaces the PATCH body of the
+CRUD case. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
+refused and the row survives.
 
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
@@ -289,7 +298,8 @@ block attributes and `///` doc lines to every model, render refs differently
 (`model.relation`, a composite key), rewrite the columns of every unique
 (`model.unique`, e.g. a tenant column first: the `@@unique` and the 409 mapping
 follow), insert the other side of a preset relation into a hand-written model
-(`model.inverse`), confine parent lookups (`parentWhere`), define field kinds,
+(`model.inverse`), confine parent lookups (`parentWhere`) and the hand-written
+parent row the spec picks (`specParentWhere`), define field kinds,
 inject text at the fixed template slots (`MODULE_SLOTS`: service, controller,
 DTO, client, config, page and spec; `service.where` adds properties to the
 `where` of every query), add files and shared-file lines per module, replace a

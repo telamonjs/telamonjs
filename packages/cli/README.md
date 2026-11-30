@@ -163,7 +163,9 @@ validator); a definition uses the kind's name as `type`.
 | `parent` | `{ field, tab?, standalone? }`: a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
-| `own` | generated files the app takes over, e.g. `['page.tsx']`: created once, never rewritten |
+| `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
+| `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
+| `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
 
 `telamonjs.config.ts` (optional, `defineConfig`): `modulesDir` (default
@@ -223,6 +225,22 @@ port and signs tokens for throwaway users; `describeIntegration` skips unless
 `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only). Against a migrated test
 database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 
+The bodies use random values (dates, decimals and coordinates vary per call, so
+a unique holds for siblings). When a business rule needs specific values, give
+them in the definition:
+
+```ts
+insertOnly: true,
+spec: { body: '{ weekday: 3, endsOn: b.startsOn }', change: '{ notes: `n-${uniq()}` }' },
+```
+
+`body` runs where `api`, `b` (the generated body), `uniq()` and `parent(module)`
+are in scope; `change` where `api`, `body` (the created body), `row` (the created
+row) and `uniq()` are; both inside an async function (`await` works). An
+`insertOnly` module's CRUD case asserts that PATCH and DELETE answer 404 and the
+row survives; its rows are removed through Prisma after the suite. To own the
+whole file instead: `own: ['<name>.int.spec.ts']`.
+
 ### Presets
 
 `presets` in `telamonjs.config.ts` takes `definePreset({ … })` objects that adapt
@@ -241,6 +259,7 @@ previous result).
 | `model.unique(columns, mod)` | the columns of each `unique` of a definition, e.g. a tenant column first: feeds the `@@unique` and the 409 mapping |
 | `model.inverse(mod)` | `{ model, name?, relationName? }[]`: the other side of a relation `model.fields` adds to a hand-written model, inserted into that model as `<name> <Model>[]` (`name` defaults to the module name in camelCase) |
 | `parentWhere(field, mod)` | properties added to the `where` of the lookup of a ref's parent (`findParent`): the list filter (404), create and update (400) |
+| `specParentWhere(field, mod)` | properties added to the `where` with which the generated spec picks a row of a hand-written parent, in spec scope, e.g. `tenantId: api.tenantId,` |
 | `fieldKinds` | named field types on a base type, with an extra DTO validator |
 | `fragments` | text at the fixed template slots (`MODULE_SLOTS`), a string or `(mod) => string \| undefined` |
 | `files(mod)` | extra files per module (generated, or `owner: 'scaffold'`) |
