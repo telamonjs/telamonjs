@@ -929,6 +929,7 @@ Runtime:
 - `DEFAULT_REDACT_KEYS`
 - `computeChanges`
 - `computeDiff`
+- `createAuditRecorder`
 - `createPaginatedResponse`
 - `paginationArgs`
 - `redactPayload`
@@ -938,6 +939,10 @@ Runtime:
 
 Types:
 
+- `AuditRecord` (type)
+- `AuditRecordInput` (type)
+- `AuditRecorder` (type)
+- `AuditRecorderOptions` (type)
 - `AuthUser` (type)
 - `ComputeDiffOptions` (type)
 - `FieldChange` (type)
