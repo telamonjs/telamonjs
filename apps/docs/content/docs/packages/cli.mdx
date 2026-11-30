@@ -225,15 +225,19 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | --- | --- | --- |
 | `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
 | `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
+| `datetime` | `DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire (answered in UTC) | none |
 | `boolean` | `Boolean` | `default` |
-| `int` | `Int` | `default` |
-| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
+| `int` | `Int` | `min`, `max`, `default` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` |
+| `money` | `Int` of cents, a number of cents on the wire; the form edits units in a `currency` field | `currency` (ISO 4217, default the app's), `min`, `max`, `default` (cents) |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
-| `enum` | `String` checked against `values` | `values` (value → label), `default` |
+| `enum` | `String` checked against `values`; with `multiple: true` a `String[]` (never null, may be empty when `optional`) and a multiselect | `values` (value → label), `multiple`, `default` (an array when `multiple`) |
+| `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` |
 
 Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
-`unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
+`unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`
+(a `json` field or a `multiple` enum is never the `display`, in a `unique` or the `sort`),
 `detail: { tabs }`, `parent: { field, tab, standalone }`, `permissions`, `menu`,
 `own` (generated files the app takes over) and `meta` (preset keys, typed by
 augmenting `ModuleMeta`).

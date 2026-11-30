@@ -145,12 +145,18 @@ reserved.
 | --- | --- | --- | --- |
 | `text` | `String`, trimmed; an optional empty value is `null` | `pattern` (checked after `transform`), `maxLength`, `transform: 'upper' \| 'lower'`, `default` | `{ type: 'text', label: 'Code', transform: 'upper', pattern: '^[A-Z]{2,4}$' }` |
 | `date` | `DateTime @db.Date`, a `'YYYY-MM-DD'` string on the wire | `default` (`'YYYY-MM-DD'`) | `{ type: 'date', label: 'Due', optional: true }` |
+| `datetime` | `DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire (answered in UTC); a date-time field in the form | none | `{ type: 'datetime', label: 'Starts at' }` |
 | `boolean` | `Boolean` | `default` | `{ type: 'boolean', label: 'Active', default: true }` |
-| `int` | `Int` (int4) | `default` | `{ type: 'int', label: 'People', default: 1 }` |
-| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3 }` |
+| `int` | `Int` (int4) | `min`, `max`, `default` | `{ type: 'int', label: 'People', min: 1, default: 1 }` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3, min: 0 }` |
+| `money` | `Int` of cents (up to 21,474,836.47), a number of cents on the wire; the form edits units in a `currency` field, the list and detail show the currency | `currency` (ISO 4217; default the app's, from `TelamonjsI18nProvider`), `min`, `max`, `default` (all in cents) | `{ type: 'money', label: 'Price', min: 0 }` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
-| `enum` | `String` checked against `values` (a new value needs no migration) | `values` (value → label), `default` | `{ type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } }` |
+| `enum` | `String` checked against `values` (a new value needs no migration). `multiple: true`: `String[]`, an array on the wire that is never null (`optional` allows it empty), a multiselect in the form, the labels joined in the list | `values` (value → label), `multiple`, `default` (an array when `multiple`) | `{ type: 'enum', label: 'Tags', multiple: true, values: { a: 'A', b: 'B' } }` |
+| `json` | `Json`, any JSON value (`unknown` on the wire); a textarea of JSON text in the form, not a list column unless `list.columns` names it | none | `{ type: 'json', label: 'Settings', optional: true }` |
 | `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
+
+A `json` field or a `multiple` enum cannot be the `display`, part of a `unique`
+or the list's `sort`: neither has an order.
 
 A preset can add field kinds (a named type built on one of these, with an extra
 validator); a definition uses the kind's name as `type`.
@@ -158,7 +164,7 @@ validator); a definition uses the kind's name as `type`.
 | Key | Meaning |
 | --- | --- |
 | `unique` | `{ fields, message }[]`: a `ref` expands to its column; a violation answers 409 with `message` |
-| `list` | `columns` (default: every field), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
 | `parent` | `{ field, tab?, standalone? }`: a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
