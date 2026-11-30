@@ -666,3 +666,41 @@ describe('createAuditInterceptor — before, diff and ip', () => {
     expect(entries[1]).not.toHaveProperty('ipAddress')
   })
 })
+
+describe('createAuditInterceptor — tenant', () => {
+  it('tenant fills tenantId from the resolver, sync or async, with the context and the inject tokens', async () => {
+    const { entries, options } = recorder()
+    const tenant = vi.fn(async (context: ExecutionContext, store: FakeStore) => {
+      expect(store).toBeInstanceOf(FakeStore)
+      return context.switchToHttp().getRequest<{ headers: Record<string, string> }>().headers['x-tenant']
+    })
+    await request((await boot({ ...options, inject: [FakeStore], tenant })).getHttpServer())
+      .post('/v1/orders')
+      .set('x-user', USER)
+      .set('x-tenant', 't-1')
+    expect(entries).toEqual([expect.objectContaining({ tenantId: 't-1', action: 'CREATE' })])
+  })
+
+  it('a resolver that answers nothing leaves tenantId out; without the option there is no tenantId key', async () => {
+    const { entries, options } = recorder()
+    const server = (await boot({ ...options, tenant: () => undefined })).getHttpServer()
+    await request(server).post('/v1/orders').set('x-user', USER)
+    expect(entries[0]).not.toHaveProperty('tenantId')
+  })
+
+  it('a resolver that throws never loses the entry: it is written without tenantId and onError gets the error', async () => {
+    const failure = new Error('no tenant')
+    const onError = vi.fn()
+    const { entries, options } = recorder()
+    const tenant = (): never => {
+      throw failure
+    }
+    const res = await request((await boot({ ...options, onError, tenant })).getHttpServer())
+      .post('/v1/orders')
+      .set('x-user', USER)
+    expect(res.status).toBe(201)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).not.toHaveProperty('tenantId')
+    expect(onError).toHaveBeenCalledWith(failure, entries[0])
+  })
+})

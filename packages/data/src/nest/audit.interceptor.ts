@@ -19,6 +19,8 @@ import { DEFAULT_REDACT_KEYS, computeDiff, redactPayload } from '../audit.js'
  * there. Plain `AuditEntry` keeps it required.
  */
 export interface AuditEntry<Anonymous extends boolean = false> {
+  /** What the `tenant` option resolved; absent without it, or when it resolved nothing. */
+  tenantId?: string
   /** Absent only with `anonymous: true`, on a request nobody signed. */
   userId: Anonymous extends true ? string | undefined : string
   /** `request.user.originalUser.id` while impersonating. */
@@ -56,7 +58,7 @@ export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
    * ```
    */
   write: (entry: AuditEntry<Anonymous>, context: ExecutionContext, ...deps: never[]) => unknown
-  /** Tokens passed to `write` and `before`. */
+  /** Tokens passed to `write`, `before` and `tenant`. */
   inject?: InjectionToken[]
   /**
    * Runs before the handler, on audited requests only, and resolves the
@@ -73,6 +75,19 @@ export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
    * `onError` with the entry, which is written without `before`.
    */
   before?: (context: ExecutionContext, ...deps: never[]) => unknown
+  /**
+   * The app's tenant resolver: its result is the entry's `tenantId`
+   * (`null`/`undefined` leaves it out). Runs once the handler answered, in
+   * the request's context; the `inject` tokens follow `context`:
+   *
+   * ```ts
+   * tenant: () => requireTenant(),
+   * ```
+   *
+   * One that throws or rejects never loses the entry: the error goes to
+   * `onError` with the entry, which is written without `tenantId`.
+   */
+  tenant?: (context: ExecutionContext, ...deps: never[]) => string | null | undefined | Promise<string | null | undefined>
   /**
    * With `before`: `changes` becomes `computeDiff(before, body)`, only the
    * fields that changed as `{ field: { old, new } }`, redacted. Used when
@@ -126,7 +141,7 @@ export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
   /** Wait for `write` before answering. Default `false`: the response never waits on the audit. */
   await?: boolean
   /**
-   * A `write` or `before` that throws or rejects. Default: logged with Nest's
+   * A `write`, `before` or `tenant` that throws or rejects. Default: logged with Nest's
    * `Logger`. The request never fails.
    */
   onError?: (error: unknown, entry: AuditEntry<Anonymous>) => void
@@ -263,10 +278,18 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
         if (!entity) return
         const userAgent = req.headers['user-agent']
         const ipAddress = options.ip ? options.ip(req) : req.ip
+        let tenantId: string | null | undefined
+        let tenantFailure: { error: unknown } | undefined
+        try {
+          tenantId = await options.tenant?.(context, ...(this.deps as never[]))
+        } catch (error) {
+          tenantFailure = { error }
+        }
         const changes =
           options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body) : req.body
         // userId is missing only when `anonymous` let the request through
         const entry = {
+          ...(tenantId != null && { tenantId }),
           ...(userId && { userId }),
           ...(impersonatedBy && { impersonatedBy }),
           action: ACTIONS[method] ?? method,
@@ -281,6 +304,7 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
           statusCode: failedStatus ?? context.switchToHttp().getResponse<{ statusCode: number }>().statusCode,
         } as AuditEntry<Anonymous>
         if (beforeFailure) report(beforeFailure.error, entry, 'before')
+        if (tenantFailure) report(tenantFailure.error, entry, 'tenant')
         try {
           await options.write(entry, context, ...(this.deps as never[]))
         } catch (error) {
