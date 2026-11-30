@@ -172,6 +172,8 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         : {}),
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
       menu: d.menu ?? {},
+      insertOnly: d.insertOnly ?? false,
+      ...(d.spec ? { spec: d.spec } : {}),
       own: d.own ?? [],
       meta: d.meta ?? {},
       inverse: [],

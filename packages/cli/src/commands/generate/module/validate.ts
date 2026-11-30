@@ -32,7 +32,7 @@ const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   enum: ['values', 'default'],
   ref: ['module', 'model', 'client', 'display'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'unique', 'list', 'detail', 'parent', 'permissions', 'menu', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'unique', 'list', 'detail', 'parent', 'permissions', 'menu', 'insertOnly', 'spec', 'own', 'meta']
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/
@@ -223,6 +223,15 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       for (const k of ['icon', 'group']) if (d.menu[k] !== undefined && !isText(d.menu[k])) add(`menu.${k}`, 'must be a non-empty string')
       if (d.menu.order !== undefined && typeof d.menu.order !== 'number') add('menu.order', 'must be a number')
     }
+  }
+  if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')
+  if (d.spec !== undefined) {
+    if (!isObj(d.spec)) add('spec', 'must be { body?, change? }: JS expression sources for the generated spec')
+    else
+      for (const [k, v] of Object.entries(d.spec)) {
+        if (k !== 'body' && k !== 'change') add('spec', `unknown key "${k}" (expected one of: body, change)`)
+        else if (!isText(v)) add(`spec.${k}`, 'must be the source of a JS expression, e.g. "{ weekday: 3 }"')
+      }
   }
   if (d.own !== undefined && !(Array.isArray(d.own) && d.own.every(isText))) add('own', "must be an array of file names, e.g. ['page.tsx']")
   if (d.meta !== undefined && !isObj(d.meta)) add('meta', 'must be an object')

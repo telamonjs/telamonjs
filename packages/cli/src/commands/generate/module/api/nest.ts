@@ -179,10 +179,28 @@ ${filters.join('')}}
 export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = NO_PRESET): string {
   const n = nestNames(mod)
   const { read, write } = mod.permissions
-  return `import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common'
+  // insert-only: no PATCH nor DELETE route, so Nest answers 404
+  const changes = mod.insertOnly
+    ? ''
+    : `
+  @Permissions(${q(write)})
+  @Patch(':id')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ${n.update}) {
+    return this.service.update(id, dto)
+  }
+
+  @Permissions(${q(write)})
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.service.remove(id)
+  }
+`
+  const nest = mod.insertOnly ? 'Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query' : 'Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query'
+  return `import { ${nest} } from '@nestjs/common'
 import { Permissions } from '@telamonjs/permissions/nest'
 ${importLines(preset, 'controller.imports', mod)}import { ${n.service} } from '../${mod.name}.service'
-import { ${n.create}, type ${n.query}, ${n.update} } from './${mod.name}.dto'
+import { ${n.create}, type ${n.query}${mod.insertOnly ? '' : `, ${n.update}`} } from './${mod.name}.dto'
 
 ${slot(preset, 'controller.decorators', mod)}@Controller(${q(mod.name)})
 export class ${n.controller} {
@@ -206,20 +224,7 @@ export class ${n.controller} {
   create(@Body() dto: ${n.create}) {
     return this.service.create(dto)
   }
-
-  @Permissions(${q(write)})
-  @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ${n.update}) {
-    return this.service.update(id, dto)
-  }
-
-  @Permissions(${q(write)})
-  @Delete(':id')
-  @HttpCode(204)
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.service.remove(id)
-  }
-}
+${changes}}
 `
 }
 
@@ -399,7 +404,7 @@ ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = awai
       this.rethrow(error)
     }
   }
-
+${mod.insertOnly ? '' : `
   async update(id: string, dto: ${n.update}) {
     await this.find(id)
 ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeUpdate(id, this.toData(dto))
@@ -423,12 +428,12 @@ ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = awai
       throw error
     }
   }
-
+`}
   /** Hook: the data of a new row, after the DTO was mapped to columns. */
   protected async beforeCreate(data: Prisma.${M}UncheckedCreateInput): Promise<Prisma.${M}UncheckedCreateInput> {
     return data
   }
-
+${mod.insertOnly ? '' : `
   /** Hook: the changes to an existing row, after the DTO was mapped to columns. */
   protected async beforeUpdate(_id: string, data: Prisma.${M}UncheckedUpdateInput): Promise<Prisma.${M}UncheckedUpdateInput> {
     return data
@@ -436,7 +441,7 @@ ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = awai
 
   /** Hook: runs before a row is deleted; throw to refuse. */
   protected async beforeDelete(_id: string): Promise<void> {}
-
+`}
   /** Hook: conditions every query adds to its \`where\` (list, read, update, delete), e.g. a tenant column. */
   protected scope(): Prisma.${M}WhereInput {
     return {${scope ? `\n${scope}    ` : ''}}
@@ -507,7 +512,7 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * beforeUpdate, beforeDelete, scope, toOutput${findParent}) or any public method.
+ * ${mod.insertOnly ? '' : 'beforeUpdate, beforeDelete, '}scope, toOutput${findParent}) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}

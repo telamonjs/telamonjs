@@ -153,7 +153,26 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields> {
   permissions?: { read?: string; write?: string }
   /** `icon` is a name from the app's icon registry. */
   menu?: { icon?: string; group?: string; order?: number }
-  /** Generated files the app takes over (created once, never rewritten), e.g. `'page.tsx'`. */
+  /**
+   * Rows are created and read, never updated or deleted: no update or delete in
+   * the service base, controller (PATCH and DELETE answer 404: no route), REST
+   * client and list. Default `false`.
+   */
+  insertOnly?: boolean
+  /**
+   * Example values for the generated spec, as JS expression source. `body`, an
+   * object expression, is merged over the generated create body wherever this
+   * module's body is built (its own spec and every spec that creates it as a
+   * parent or child); `change` replaces the PATCH body of its CRUD case. In
+   * scope for `body`: `api`, `b` (the generated body), `uniq()`, `parent(module)`;
+   * for `change`: `api`, `body` (the created body), `row` (the created row),
+   * `uniq()`. Both run inside an async function: `await` works.
+   */
+  spec?: { body?: string; change?: string }
+  /**
+   * Generated files the app takes over (created once, never rewritten, ignored
+   * by `--check`), e.g. `'page.tsx'` or `'<name>.int.spec.ts'`.
+   */
   own?: string[]
   meta?: ModuleMeta
 }
@@ -230,6 +249,8 @@ export interface NormalizedModule {
   parent?: { field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }
   permissions: { read: string; write: string }
   menu: { icon?: string; group?: string; order?: number }
+  insertOnly: boolean
+  spec?: { body?: string; change?: string }
   own: string[]
   meta: ModuleMeta
   /** Sorted by name. */
@@ -458,6 +479,13 @@ export interface ModulePreset {
    * create or update points at (400) are then confined. `undefined` adds nothing.
    */
   parentWhere?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+  /**
+   * Properties added to the `where` with which the generated spec picks an
+   * existing row of a hand-written parent, written in spec scope, e.g.
+   * `tenantId: api.tenantId,`: with a `parentWhere`, a row the API would refuse
+   * is never picked. `undefined` adds nothing.
+   */
+  specParentWhere?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
   /** Extra files per module. */
   files?(mod: NormalizedModule): PresetFile[]
   /** The module's shared-file lines: return `lines` changed (drop a built-in id to replace it). */

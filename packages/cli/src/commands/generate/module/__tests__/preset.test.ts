@@ -273,6 +273,15 @@ describe('generate module — the tenant preset output compiles', () => {
 
   beforeAll(async () => {
     makeApp(cwd, tenantConfig)
+    // an insert-only module with example values: its API, web and the specs that build its body compile too
+    const visits = join(cwd, 'telamonjs/modules/community-visits.ts')
+    writeFileSync(
+      visits,
+      readFileSync(visits, 'utf-8').replace(
+        'defineModule({\n',
+        "defineModule({\n  insertOnly: true,\n  spec: { body: '{ people: 3, followUpOn: b.visitedOn, notes: `n-${uniq()}` }', change: '{ people: (body.people as number) + 1 }' },\n"
+      )
+    )
     const result = await generateModule([], { cwd })
     if (result.exitCode !== 0 || result.warnings.length) throw new Error(JSON.stringify(result, null, 2))
   }, 60_000)
