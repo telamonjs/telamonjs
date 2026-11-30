@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react'
 import { Command, defaultFilter } from 'cmdk'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Search } from 'lucide-react'
@@ -8,6 +8,13 @@ import { cn } from '../utils'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
+
+// Shortcuts are written once as `Ctrl+…`; a Mac shows them with ⌘. The server snapshot is
+// "not a Mac", so the first client render matches the HTML before switching.
+const noSubscribe = () => () => undefined
+const isMacPlatform = () => /Mac|iPhone|iPad/.test(navigator.platform)
+const useIsMac = () => useSyncExternalStore(noSubscribe, isMacPlatform, () => false)
+const displayShortcut = (shortcut: string, isMac: boolean) => (isMac ? shortcut.replace(/Ctrl\+/g, '⌘') : shortcut)
 
 export interface CommandPaletteItem {
   /**
@@ -158,6 +165,7 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const t = useTelamonjsT()
   const text = useText()
+  const isMac = useIsMac()
   const effectivePlaceholder = text(placeholder) ?? t('shell.searchPlaceholder')
   const [internalOpen, setInternalOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -287,7 +295,7 @@ export function CommandPalette({
                       <span className='flex-1'>{label}</span>
                       {item.shortcut && (
                         <kbd className='pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100'>
-                          {item.shortcut}
+                          {displayShortcut(item.shortcut, isMac)}
                         </kbd>
                       )}
                     </Command.Item>

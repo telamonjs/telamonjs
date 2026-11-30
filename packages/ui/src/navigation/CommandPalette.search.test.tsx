@@ -35,4 +35,16 @@ describe('CommandPalette (consumer QA 7.3.1)', () => {
     expect(input).toHaveFocus()
     expect(screen.getByText('Manutenção')).toBeInTheDocument()
   })
+
+  it('shows Ctrl+ shortcuts as ⌘ on a Mac, and as written elsewhere', () => {
+    const withShortcut: CommandPaletteItem[] = [{ id: 'save', label: 'Salvar', type: 'action', shortcut: 'Ctrl+S', onSelect: vi.fn() }]
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    const { unmount } = render(<CommandPalette items={withShortcut} open onOpenChange={() => undefined} />)
+    expect(screen.getByText('⌘S')).toBeInTheDocument()
+    unmount()
+    platform.mockReturnValue('Win32')
+    render(<CommandPalette items={withShortcut} open onOpenChange={() => undefined} />)
+    expect(screen.getByText('Ctrl+S')).toBeInTheDocument()
+    platform.mockRestore()
+  })
 })
