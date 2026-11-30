@@ -1504,6 +1504,7 @@ Types:
 - `InverseRelation` (type)
 - `KindField` (type)
 - `ModelField` (type)
+- `ModelInverse` (type)
 - `ModuleConfig` (type)
 - `ModuleDefinition` (type)
 - `ModuleField` (type)

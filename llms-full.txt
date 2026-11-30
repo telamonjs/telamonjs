@@ -737,7 +737,7 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
 | `enum` | `String` checked against `values` | `values` (value → label), `default` |
-| `ref` | `<field>Id` + relation, `onDelete: Restrict` | `module`; a hand-written parent also `model`, `client`, `display` |
+| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` |
 
 Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
 `unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
@@ -751,7 +751,9 @@ the run before anything is written. Owned files (`<name>.service.ts`,
 `<name>.module.ts`, `<name>.spec.ts`, `config.custom.tsx`, `[id]/tabs.ts`, tab
 stubs) are created once and never rewritten: business rules override the
 generated service's hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`,
-`toOutput`, `assertParentVisible`), and `customize()` in `config.custom.tsx`
+`toOutput`, `scope` for the `where` of every query, `findParent` for the lookup
+of a ref's parent: 404 as a list filter, 400 on create and update), and
+`customize()` in `config.custom.tsx`
 adjusts the generated `CrudConfig`. The module's messages go to every locale in
 either messages layout; the source locale (`i18n.source`, default `pt-BR`)
 follows the definition, the others only get missing keys. Run `--check` in CI.
@@ -791,11 +793,17 @@ slots (template id `api.spec`).
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
 block attributes and `///` doc lines to every model, render refs differently
-(a composite key), define field kinds, inject text at the fixed template slots
-(`MODULE_SLOTS`: service, controller, DTO, client, config, page and spec), add files
-and shared-file lines per module, replace a template by id (`MODULE_TEMPLATES`),
-validate `meta` and run `afterGenerate` steps (migrations, `prisma generate`)
-after a run that wrote files. Several presets apply in order.
+(`model.relation`, a composite key), rewrite the columns of every unique
+(`model.unique`, e.g. a tenant column first: the `@@unique` and the 409 mapping
+follow), insert the other side of a preset relation into a hand-written model
+(`model.inverse`), confine parent lookups (`parentWhere`), define field kinds,
+inject text at the fixed template slots (`MODULE_SLOTS`: service, controller,
+DTO, client, config, page and spec; `service.where` adds properties to the
+`where` of every query), add files and shared-file lines per module, replace a
+template by id (`MODULE_TEMPLATES`), validate `meta` and run `afterGenerate`
+steps (migrations, `prisma generate`) after a run that wrote files. Several
+presets apply in order. The CLI README holds the option table and a full tenant
+preset.
 
 | Option | Effect |
 | --- | --- |
@@ -5724,8 +5732,10 @@ file edited by hand stops the next run before anything is written, and the messa
 to edit instead. Each layer has an owned seam, created once and never rewritten:
 
 **Business rules: the service subclass.** `<name>.service.ts` extends the generated base. Override
-its hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `assertParentVisible`) or
-any public method:
+its hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `scope`, `findParent`) or
+any public method. `scope()` returns conditions added to the `where` of every query (list, read,
+update, delete); `findParent(field, id)` looks up a ref's parent, so a list filter answers 404 and a
+create or update 400 for a parent the caller cannot see:
 
 ```ts title="apps/api/src/modules/projects/projects.service.ts"
 import { BadRequestException, Injectable } from '@nestjs/common'
@@ -5805,11 +5815,12 @@ stays. The parent needs `detail.tabs`; without it the run refuses the child and 
 ## 6. Adapt the output to your app with a preset
 
 Conventions that repeat in every module (a tenant column, an audit field, a custom decorator)
-belong in a preset rather than in each subclass. A preset adds model fields, injects text at the
-fixed template slots (`MODULE_SLOTS` in `@telamonjs/cli/module`), adds files and shared-file lines,
-replaces a template by id (`MODULE_TEMPLATES`), validates `meta` and runs steps after a run that
-wrote files. A tenant example, where `requireTenant()` is your app's helper returning the current
-tenant id:
+belong in a preset rather than in each subclass. A preset adds model fields, rewrites the columns
+of every unique (`model.unique`), inserts the other side of a relation into a hand-written model
+(`model.inverse`), confines parent lookups (`parentWhere`), injects text at the fixed template slots
+(`MODULE_SLOTS` in `@telamonjs/cli/module`), adds files and shared-file lines, replaces a template by
+id (`MODULE_TEMPLATES`), validates `meta` and runs steps after a run that wrote files. A tenant
+example, where `requireTenant()` is your app's helper returning the current tenant id:
 
 ```ts title="telamonjs.config.ts"
 import { defineConfig, definePreset } from '@telamonjs/cli/module'
@@ -5820,10 +5831,15 @@ const tenant = definePreset({
   model: {
     fields: () => [{ name: 'tenantId', type: 'String' }],
     attributes: () => ['@@index([tenantId])'],
+    // a unique holds per tenant
+    unique: (columns) => ['tenantId', ...columns],
   },
+  // a parent of another tenant is not found (a hand-written parent has no tenantId)
+  parentWhere: (field) => (field.ref.generated ? 'tenantId: requireTenant(),' : undefined),
   fragments: {
     'service.imports': "import { requireTenant } from '../../../common/tenant'",
     'service.createData': 'tenantId: requireTenant(),',
+    'service.where': 'tenantId: requireTenant(),',
     'spec.cases': `it('stores the tenant on create', async () => {
   const row = await create(MODULE, await bodies[MODULE]())
   expect(row.tenantId).toBeTruthy()
@@ -5835,8 +5851,11 @@ const tenant = definePreset({
 export default defineConfig({ i18n: { source: 'en' }, presets: [tenant] })
 ```
 
-Every model now gets `tenantId`, every create stores it, every module's spec checks it, and the
-schema is pushed after each run that changed files (never with `--check` or `--dry-run`). A
+Every model now gets `tenantId`, every create stores it, every query and parent lookup is confined
+to it, every unique holds per tenant, every module's spec checks it, and the schema is pushed after
+each run that changed files (never with `--check` or `--dry-run`). With a relation to a hand-written
+`Tenant` model in `model.fields` instead, `model.inverse: () => [{ model: 'Tenant' }]` inserts its
+other side into that model. A
 fragment can also be a function of the normalized module (`(mod) => …`, `undefined` adds nothing);
 several presets apply in config order. Preset keys in `meta` are typed by augmenting
 `ModuleMeta`:
@@ -21895,8 +21914,8 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 
 | Prisma | HTTP |
 | --- | --- |
-| `P2002` unique | 409, `field` = first `target` field |
-| `P2003` foreign key | 400, `field` = constraint |
+| `P2002` unique | 409, `field` = first `target` field (through a driver adapter such as `@prisma/adapter-pg`, from the constraint it reports) |
+| `P2003` foreign key | 400, `field` = constraint (or the driver adapter's column) |
 | `P2025` not found | 404 |
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
 | `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |
