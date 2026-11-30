@@ -500,13 +500,14 @@ export const PROVIDERS = [${n.service}]
 
 export function ownedServiceFile(mod: NormalizedModule): string {
   const n = nestNames(mod)
+  const findParent = mod.fields.some((f) => f.type === 'ref') ? ', findParent' : ''
   return `import { Injectable } from '@nestjs/common'
 import { ${n.base} } from './generated/${mod.name}.service.base'
 
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * beforeUpdate, beforeDelete, scope, toOutput, findParent) or any public method.
+ * beforeUpdate, beforeDelete, scope, toOutput${findParent}) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}
