@@ -475,7 +475,6 @@ export function harnessFile(): string {
  * Without TEST_INTEGRATION=1 every integration suite is skipped, so the
  * app's \`pnpm test\` stays unit-only.
  */
-import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { ValidationPipe, type INestApplication } from '@nestjs/common'
@@ -483,7 +482,8 @@ import { NestFactory } from '@nestjs/core'
 import { ThrottlerGuard } from '@nestjs/throttler'
 import { encodeSessionToken } from '@telamonjs/auth'
 import { PrismaExceptionFilter } from '@telamonjs/data/nest'
-import { PrismaService } from '../src/common/prisma/prisma.service'
+import { config } from 'dotenv'
+import type { PrismaService } from '../src/common/prisma/prisma.service'
 
 /** A request or response body. */
 export type Body = Record<string, unknown>
@@ -504,8 +504,9 @@ export interface Api {
 /** \`describe\` with TEST_INTEGRATION=1, \`describe.skip\` otherwise. */
 export const describeIntegration = process.env.TEST_INTEGRATION === '1' ? describe : describe.skip
 
-const envFile = resolve(__dirname, '../../../.env')
-if (!process.env.DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile)
+// the root .env, into the process.env Jest gives each test file (process.loadEnvFile
+// writes the real environment, which Jest does not pass on); a variable already set wins
+config({ path: resolve(__dirname, '../../../.env'), quiet: true })
 process.env.NEXTAUTH_SECRET ??= 'integration-test-secret'
 jest.setTimeout(30_000)
 
@@ -513,8 +514,10 @@ jest.setTimeout(30_000)
 export async function startApi(): Promise<Api> {
   // the throttler would answer 429 halfway through a suite
   jest.spyOn(ThrottlerGuard.prototype, 'canActivate').mockResolvedValue(true)
-  // loaded here, not at the top: a skipped suite never boots the app
+  // loaded here, not at the top: a skipped suite never boots the app, and the
+  // Prisma client is built after the env above (imports run before any statement)
   const { AppModule } = await import('../src/app.module')
+  const { PrismaService } = await import('../src/common/prisma/prisma.service')
   const app: INestApplication = await NestFactory.create(AppModule, { logger: false })
   app.useGlobalFilters(new PrismaExceptionFilter())
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
@@ -546,6 +549,8 @@ export async function startApi(): Promise<Api> {
     async close() {
       await prisma.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined)
       await app.close()
+      // the shared package's client, not Nest's: left connected, Jest would not exit
+      await prisma.$disconnect()
     },
   }
 }

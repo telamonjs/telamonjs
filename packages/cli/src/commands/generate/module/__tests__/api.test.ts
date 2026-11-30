@@ -140,6 +140,20 @@ describe('generate module — monorepo API', () => {
     expect(read(harness)).toContain("// the app's harness")
   })
 
+  it('the harness loads .env into Jest, builds the Prisma client after it, and disconnects it on close', async () => {
+    makeMonorepo(root)
+    await generateModule(['territories'], { cwd: root })
+    const harness = read('apps/api/test/int-harness.ts')
+    // process.loadEnvFile writes the real environment, not the process.env Jest gives each test file
+    expect(harness).not.toContain('loadEnvFile(')
+    expect(harness).toContain("import { config } from 'dotenv'\n")
+    expect(harness).toMatch(/\nconfig\(\{ path: resolve\(__dirname, '\.\.\/\.\.\/\.\.\/\.env'\), quiet: true \}\)\n/)
+    // a value import at the top would build the client before the env is loaded (imports run first)
+    expect(harness).toContain("import type { PrismaService } from '../src/common/prisma/prisma.service'\n")
+    expect(harness).toContain("const { PrismaService } = await import('../src/common/prisma/prisma.service')\n")
+    expect(harness).toMatch(/await app\.close\(\)\n(\s+\/\/.*\n)?\s+await prisma\.\$disconnect\(\)\n/)
+  })
+
   it('refuses a hand-written model of the same name, and warns about a missing inverse side', async () => {
     makeMonorepo(root)
     const schema = 'packages/shared/prisma/schema.prisma'
