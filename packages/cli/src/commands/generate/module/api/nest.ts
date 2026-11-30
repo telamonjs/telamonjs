@@ -5,7 +5,7 @@
  */
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
-import { domainImport, enums } from '../domain.js'
+import { domainImport, enums, nullable } from '../domain.js'
 import { classPrefix, delegate, enumConst, snakeTable } from './names.js'
 
 type RefField = Extract<NormalizedField, { type: 'ref' }>
@@ -34,6 +34,16 @@ const uuidRef = (f: RefField) => f.ref.generated
 /** The largest absolute value of `Decimal(p, s)`, as a literal: `(5, 2)` → `999.99`. */
 const decimalMax = (p: number, s: number) => '9'.repeat(p - s) + (s ? `.${'9'.repeat(s)}` : '')
 
+/** The int4 range of `Int` columns (int and money). */
+export const INT4_MIN = -2147483648
+export const INT4_MAX = 2147483647
+
+/** A multiple enum: a `String[]` column, an array on the wire. */
+export const isList = (f: NormalizedField) => f.type === 'enum' && f.multiple === true
+
+/** An ISO 8601 date-time with an offset (`Z` or `±hh:mm`): without one the server's time zone would decide the instant. */
+export const DATETIME = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$'
+
 // ---------------------------------------------------------------------------
 // DTOs
 // ---------------------------------------------------------------------------
@@ -42,12 +52,15 @@ function tsType(f: NormalizedField, mod: NormalizedModule): string {
   switch (f.type) {
     case 'text':
     case 'date':
+    case 'datetime':
     case 'ref':
       return 'string'
     case 'boolean':
       return 'boolean'
     case 'enum':
-      return `(typeof ${enumConst(mod.model, f.name)})[number]`
+      return `(typeof ${enumConst(mod.model, f.name)})[number]${f.multiple ? '[]' : ''}`
+    case 'json':
+      return 'Prisma.InputJsonValue'
     default:
       return 'number'
   }
@@ -79,15 +92,27 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
         use('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date that exists' })`)
       )
       break
+    case 'datetime':
+      // the shape with an offset first, then an instant that exists in the calendar
+      out.push(
+        use('Matches', `@Matches(/${DATETIME}/, { message: '${f.name} must be an ISO 8601 date-time with an offset' })`),
+        use('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date-time that exists' })`)
+      )
+      break
     case 'boolean':
       out.push(use('IsBoolean', '@IsBoolean()'))
       break
     case 'int':
-      out.push(use('IsInt', '@IsInt()'), use('Min', '@Min(-2147483648)'), use('Max', '@Max(2147483647)'))
+    case 'money':
+      out.push(use('IsInt', '@IsInt()'), use('Min', `@Min(${f.min ?? INT4_MIN})`), use('Max', `@Max(${f.max ?? INT4_MAX})`))
       break
     case 'decimal': {
       const max = decimalMax(f.precision, f.scale)
-      out.push(use('IsNumber', `@IsNumber({ maxDecimalPlaces: ${f.scale} })`), use('Min', `@Min(-${max})`), use('Max', `@Max(${max})`))
+      out.push(
+        use('IsNumber', `@IsNumber({ maxDecimalPlaces: ${f.scale} })`),
+        use('Min', `@Min(${f.min ?? `-${max}`})`),
+        use('Max', `@Max(${f.max ?? max})`)
+      )
       break
     }
     case 'coordinate': {
@@ -96,7 +121,16 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
       break
     }
     case 'enum':
-      out.push(use('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
+      if (!f.multiple) {
+        out.push(use('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
+        break
+      }
+      out.push(use('IsArray', '@IsArray()'), use('IsIn', `@IsIn(${enumConst(mod.model, f.name)}, { each: true })`), use('ArrayUnique', '@ArrayUnique()'))
+      if (!f.optional) out.push(use('ArrayMinSize', '@ArrayMinSize(1)'))
+      break
+    case 'json':
+      // any JSON value the body parsed; null only where optional (a required one is refused)
+      out.push(use('IsDefined', '@IsDefined()'))
       break
     case 'ref':
       out.push(uuidRef(f) ? use('IsUUID', '@IsUUID()') : use('IsString', '@IsString()'))
@@ -105,8 +139,9 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
   }
   // a preset field kind's own check, after the base type's
   if (f.validator) out.push(f.validator.decorator)
-  // an optional field accepts null, and an empty string means null (text already maps it)
-  if (f.optional && f.type !== 'text') out.unshift(use('Transform', "@Transform(({ value }) => (value === '' ? null : value))"))
+  // an optional field accepts null, and an empty string means null (text already maps it); a list is empty instead
+  if (isList(f) && f.optional) out.unshift(use('Transform', "@Transform(({ value }) => (value === '' || value === null ? [] : value))"))
+  else if (f.optional && f.type !== 'text') out.unshift(use('Transform', "@Transform(({ value }) => (value === '' ? null : value))"))
   return out
 }
 
@@ -115,16 +150,16 @@ export const requiredOnCreate = (f: NormalizedField) => !f.optional && !('defaul
 
 function dtoProperty(f: NormalizedField, mod: NormalizedModule, mode: 'create' | 'update', imports: Set<string>): string {
   const lines = validators(f, mod, imports)
-  const type = tsType(f, mod) + (f.optional ? ' | null' : '')
+  const type = tsType(f, mod) + (f.optional && !isList(f) ? ' | null' : '')
   let declaration: string
   if (mode === 'create' && requiredOnCreate(f)) declaration = `${f.column}!: ${type}`
   else {
     declaration = `${f.column}?: ${type}`
-    if (f.optional) {
+    if (f.optional && !isList(f)) {
       imports.add('IsOptional')
       lines.unshift('@IsOptional()')
     } else {
-      // absent is fine, null is not: the column is required
+      // absent is fine, null is not: the column is required (a list is never null, its Transform maps null to [])
       imports.add('ValidateIf')
       lines.unshift('@ValidateIf((_, value) => value !== undefined)')
     }
@@ -142,6 +177,7 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const create = mod.fields.map((f) => dtoProperty(f, mod, 'create', validatorImports)).join('\n\n')
   const update = mod.fields.map((f) => dtoProperty(f, mod, 'update', validatorImports)).join('\n\n')
   const transform = validatorImports.delete('Transform')
+  const json = mod.fields.some((f) => f.type === 'json')
   const extraImports = importLines(preset, 'dto.imports', mod, mod.fields.flatMap((f) => (f.validator ? [f.validator.import] : [])))
   const createExtra = slot(preset, 'dto.createFields', mod, '  ')
 
@@ -150,7 +186,7 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
 
-  return `${transform ? "import { Transform } from 'class-transformer'\n" : ''}import { ${[...validatorImports].sort().join(', ')} } from 'class-validator'
+  return `${json ? "import type { Prisma } from '@prisma/client'\n" : ''}${transform ? "import { Transform } from 'class-transformer'\n" : ''}import { ${[...validatorImports].sort().join(', ')} } from 'class-validator'
 ${domain}${extraImports}
 export class ${n.create} {
 ${create}
@@ -240,9 +276,13 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
   const refFilters = filters.filter((f): f is RefField => f.type === 'ref')
   const enumFilters = filters.filter((f) => f.type === 'enum')
   const dates = mod.fields.filter((f) => f.type === 'date')
+  const datetimes = mod.fields.filter((f) => f.type === 'datetime')
   const decimals = mod.fields.filter((f) => f.type === 'decimal' || f.type === 'coordinate')
+  // Prisma writes a JSON null as Prisma.DbNull, never null
+  const jsonNulls = mod.fields.filter((f) => f.type === 'json' && f.optional)
 
-  const sortable = [...mod.fields.filter((f) => f.type !== 'ref').map((f) => f.column), 'createdAt', 'updatedAt']
+  // a JSON value or a list has no order
+  const sortable = [...mod.fields.filter((f) => f.type !== 'ref' && f.type !== 'json' && !isList(f)).map((f) => f.column), 'createdAt', 'updatedAt']
   const include = refs.length
     ? `export const ${n.delegate}Include = {\n${refs
         .map((f) => `  ${f.name}: { select: { id: true, ${f.ref.display}: true } },`)
@@ -269,7 +309,7 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
       if (!(${enumConst(M, f.name)} as readonly string[]).includes(query.${f.column})) {
         throw new BadRequestException(\`${f.column} must be one of: \${${enumConst(M, f.name)}.join(', ')}\`)
       }
-      where.${f.column} = query.${f.column}
+      where.${f.column} = ${isList(f) ? `{ has: query.${f.column} }` : `query.${f.column}`}
     }`
     ),
   ]
@@ -282,17 +322,27 @@ ${columns.map((c) => `        { ${c}: { contains: query.search, mode: 'insensiti
     }`)
   }
 
-  // dates travel as 'YYYY-MM-DD' strings, decimals as numbers
-  const toDate = dates.map((f) =>
-    f.optional
-      ? `    if (dto.${f.column} !== undefined) data.${f.column} = dto.${f.column} === null ? null : new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
-      : `    if (dto.${f.column} !== undefined) data.${f.column} = new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
-  )
+  // dates travel as 'YYYY-MM-DD' strings, date-times as ISO strings, decimals as numbers
+  const toDate = [
+    ...dates.map((f) =>
+      f.optional
+        ? `    if (dto.${f.column} !== undefined) data.${f.column} = dto.${f.column} === null ? null : new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
+        : `    if (dto.${f.column} !== undefined) data.${f.column} = new Date(\`\${dto.${f.column}}T00:00:00.000Z\`)`
+    ),
+    ...datetimes.map((f) =>
+      f.optional
+        ? `    if (dto.${f.column} !== undefined) data.${f.column} = dto.${f.column} === null ? null : new Date(dto.${f.column})`
+        : `    if (dto.${f.column} !== undefined) data.${f.column} = new Date(dto.${f.column})`
+    ),
+  ]
   const outputs = [
     ...dates.map((f) =>
       f.optional
         ? `      ${f.column}: row.${f.column} === null ? null : row.${f.column}.toISOString().slice(0, 10),`
         : `      ${f.column}: row.${f.column}.toISOString().slice(0, 10),`
+    ),
+    ...datetimes.map((f) =>
+      f.optional ? `      ${f.column}: row.${f.column} === null ? null : row.${f.column}.toISOString(),` : `      ${f.column}: row.${f.column}.toISOString(),`
     ),
     ...decimals.map((f) =>
       f.optional ? `      ${f.column}: row.${f.column} === null ? null : row.${f.column}.toNumber(),` : `      ${f.column}: row.${f.column}.toNumber(),`
@@ -462,9 +512,9 @@ ${outputs.join('\n')}
     return row
   }
 
-  /** DTO → columns: dates become \`Date\`s at midnight UTC, the rest passes as is. */
+  /** DTO → columns: dates become \`Date\`s at midnight UTC${datetimes.length ? ', date-times `Date`s' : ''}${jsonNulls.length ? ', a JSON null `Prisma.DbNull`' : ''}, the rest passes as is. */
   protected toData(dto: ${n.create} | ${n.update}): Prisma.${M}UncheckedUpdateInput {
-    const data: Prisma.${M}UncheckedUpdateInput = { ...dto }
+    const data: Prisma.${M}UncheckedUpdateInput = { ...dto${jsonNulls.map((f) => `, ${f.column}: dto.${f.column} === null ? Prisma.DbNull : dto.${f.column}`).join('')} }
 ${toDate.map((l) => `${l}\n`).join('')}    return data
   }
 

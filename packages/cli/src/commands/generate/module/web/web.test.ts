@@ -7,6 +7,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, 
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import ts from 'typescript'
 import { z } from 'zod'
 import { detectLayout } from '../../../_shared/layout.js'
 import { lintProject } from '../../../lint/lint.js'
@@ -83,6 +84,9 @@ describe('planWeb — single-file messages and menu', () => {
       'apps/web/src/app/admin/community-visits/_components/CommunityVisitsTab.tsx',
       'apps/web/src/app/admin/community-visits/config.custom.tsx',
       'apps/web/src/app/admin/community-visits/config.tsx',
+      'apps/web/src/app/admin/plots/[id]/page.tsx',
+      'apps/web/src/app/admin/plots/[id]/tabs.ts',
+      'apps/web/src/app/admin/plots/_components/DataTab.tsx',
       'apps/web/src/app/admin/plots/config.custom.tsx',
       'apps/web/src/app/admin/plots/config.tsx',
       'apps/web/src/app/admin/plots/page.tsx',
@@ -146,7 +150,7 @@ describe('planWeb — single-file messages and menu', () => {
 
   it('passes telamonjs lint: no findings beyond the untranslated copies in en/es', () => {
     const report = lintProject(join(root, 'apps/web/src/app/admin'))
-    expect(report.files).toBe(16)
+    expect(report.files).toBe(18)
     expect(report.findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
     // Every new key of en/es is a copy of the source text until someone translates it.
     expect(report.findings.every(f => /messages\/(en|es)\.json$/.test(f.file))).toBe(true)
@@ -207,17 +211,17 @@ export const menuConfig = ITEMS
 
 describe('generated validation schema (runtime)', () => {
   // The preprocessors config.tsx emits, evaluated as written there.
-  it('sends dates as YYYY-MM-DD, empties as null, numbers as numbers, upper-cases codes', async () => {
+  it('sends dates as YYYY-MM-DD, empties as null, numbers as numbers, money as cents, JSON parsed, upper-cases codes', async () => {
     const root = copyFixture()
     const p = await plan(root)
     const config = [...p.files].find(([path]) => relative(root, path) === 'apps/web/src/app/admin/plots/config.tsx')?.[1] ?? ''
     const banner = '// 1. VALIDATION SCHEMA\n// ' + '='.repeat(76) + '\n'
     const src = config.slice(config.indexOf(banner) + banner.length, config.indexOf('export type'))
-    const js = src
-      .replace(/\(v: unknown\)/g, '(v)')
-      .replace('export const validationSchema =', 'return')
-    // the value list config.tsx imports from the domain file
-    const schema = new Function('z', 'PLOT_STATUS', js)(z, ['open', 'closed']) as z.ZodTypeAny
+    const js = ts
+      .transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022 } })
+      .outputText.replace('export const validationSchema =', 'return')
+    // the value lists config.tsx imports from the domain file
+    const schema = new Function('z', 'PLOT_STATUS', 'PLOT_CROPS', js)(z, ['open', 'closed'], ['corn', 'beans']) as z.ZodTypeAny
     const parsed = schema.parse({
       communityId: '',
       code: ' ab-1 ',
@@ -225,11 +229,43 @@ describe('generated validation schema (runtime)', () => {
       status: 'open',
       registeredOn: '2026-02-01T15:00:00.000Z',
       price: '12.5',
+      visitAt: '2026-02-01T15:30:00.000Z',
+      crops: ['corn'],
+      fee: '12.50',
+      deposit: '',
+      features: ' {"rows": 3} ',
     })
-    expect(parsed).toEqual({ communityId: null, code: 'AB-1', households: null, status: 'open', registeredOn: '2026-02-01', price: 12.5 })
-    expect(schema.safeParse({ ...parsed, code: 'a b' }).success).toBe(false)
-    expect(schema.safeParse({ ...parsed, status: 'other' }).success).toBe(false)
-    expect(schema.safeParse({ ...parsed, price: '1e9' }).success).toBe(false)
-    expect(schema.parse({ ...parsed, registeredOn: '2026-02-01' }).registeredOn).toBe('2026-02-01')
+    expect(parsed).toEqual({
+      communityId: null,
+      code: 'AB-1',
+      households: null,
+      status: 'open',
+      registeredOn: '2026-02-01',
+      price: 12.5,
+      visitAt: '2026-02-01T15:30:00.000Z',
+      crops: ['corn'],
+      fee: 1250,
+      deposit: null,
+      features: { rows: 3 },
+    })
+    // the form's own values: the currency field edits units, the JSON textarea text
+    const input = { ...parsed, fee: '12.50', features: '{}' }
+    expect(schema.safeParse({ ...input, code: 'a b' }).success).toBe(false)
+    expect(schema.safeParse({ ...input, status: 'other' }).success).toBe(false)
+    expect(schema.safeParse({ ...input, price: '1e9' }).success).toBe(false)
+    expect(schema.parse({ ...input, registeredOn: '2026-02-01' }).registeredOn).toBe('2026-02-01')
+    // min/max of the definition (money in units, as the field shows it)
+    expect(schema.safeParse({ ...input, households: '501' }).success).toBe(false)
+    expect(schema.safeParse({ ...input, fee: '-0.01' }).success).toBe(false)
+    expect(schema.parse({ ...input, fee: 0.1 }).fee).toBe(10)
+    // an empty datetime is null, one without an offset is refused
+    expect(schema.parse({ ...input, visitAt: '' }).visitAt).toBeNull()
+    expect(schema.safeParse({ ...input, visitAt: '2026-02-01T15:30' }).success).toBe(false)
+    // a required multiple enum needs at least one value of the list
+    expect(schema.safeParse({ ...input, crops: [] }).success).toBe(false)
+    expect(schema.safeParse({ ...input, crops: ['rice'] }).success).toBe(false)
+    // JSON text that does not parse is refused; empty is null
+    expect(schema.safeParse({ ...input, features: '{rows: 3}' }).success).toBe(false)
+    expect(schema.parse({ ...input, features: '' }).features).toBeNull()
   })
 })

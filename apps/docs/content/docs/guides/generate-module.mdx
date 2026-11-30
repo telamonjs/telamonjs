@@ -53,6 +53,12 @@ export default defineModule({
 })
 ```
 
+Besides the types above, a field can be a `boolean`, an `int`, a `coordinate`, a `datetime` (an
+instant, ISO 8601 on the wire), `money` (integer cents, edited as currency), `json` (any JSON
+value, edited as JSON text) or an `enum` with `multiple: true` (a list of its values, a
+multiselect); `int`, `decimal` and `money` take `min` and `max`. The
+[definition reference](/docs/packages/cli#generate-module) gives each one's column and keys.
+
 Labels are written in the app's source locale. It defaults to `pt-BR`; this example writes English,
 so the config says so (step 5 adds the rest of the config):
 

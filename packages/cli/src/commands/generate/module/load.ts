@@ -154,7 +154,8 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       fields,
       unique: (d.unique ?? []).map(u => ({ fields: u.fields, columns: u.fields.map(columnOf), message: u.message })),
       list: {
-        columns: list.columns ?? fields.filter(f => !f.hidden.includes('list')).map(f => f.name),
+        // a JSON value has no cell of its own: a column only when list.columns names it
+        columns: list.columns ?? fields.filter(f => !f.hidden.includes('list') && f.type !== 'json').map(f => f.name),
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
         sort: list.sort ?? { by: 'createdAt', order: 'desc' },
         filters: list.filters ?? [],
