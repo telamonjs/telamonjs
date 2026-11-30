@@ -14,6 +14,7 @@ import { camelCase, capitalize, kebabCase, lowerFirst } from '../../utils/format
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { domainImport, enums } from '../domain.js'
 import { enumConst } from '../api/names.js'
+import { INT4_MAX, INT4_MIN, isList } from '../api/nest.js'
 
 type RefNormalizedField = Extract<NormalizedField, { type: 'ref' }>
 
@@ -125,6 +126,17 @@ const PREPROCESS = {
   // The date field sends an ISO instant (local noon), the API a 'YYYY-MM-DD' day
   day: `const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) || null : v)`,
   option: `const option = (v: unknown) => (v === '' ? null : v)`,
+  list: `const list = (v: unknown) => (v === '' || v === null || v === undefined ? [] : v)`,
+  // not a preprocessor: the transform of a JSON field's text
+  json: `// JSON text → its value; text that does not parse fails the field
+const parseJson = (v: string, ctx: z.RefinementCtx): unknown => {
+  try {
+    return JSON.parse(v)
+  } catch {
+    ctx.addIssue({ code: 'custom' })
+    return z.NEVER
+  }
+}`,
 } as const
 type Preprocess = keyof typeof PREPROCESS
 
@@ -138,19 +150,31 @@ function zodFor(f: NormalizedField, mod: NormalizedModule): { pre: Preprocess; s
     }
     case 'date':
       return { pre: 'day', schema: `z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/)` }
+    case 'datetime':
+      // the datetime field sends an ISO instant (UTC), '' when cleared
+      return { pre: 'option', schema: 'z.string().datetime({ offset: true })' }
     case 'boolean':
       return { pre: 'bool', schema: 'z.boolean()' }
     case 'int':
-      return { pre: 'num', schema: 'z.number().int().min(-2147483648).max(2147483647)' }
+      return { pre: 'num', schema: `z.number().int().min(${f.min ?? INT4_MIN}).max(${f.max ?? INT4_MAX})` }
     case 'decimal': {
       const limit = 10 ** (f.precision - f.scale)
-      return { pre: 'num', schema: `z.number().gt(-${limit}).lt(${limit})` }
+      return { pre: 'num', schema: `z.number()${f.min === undefined ? `.gt(-${limit})` : `.min(${f.min})`}${f.max === undefined ? `.lt(${limit})` : `.max(${f.max})`}` }
     }
+    case 'money':
+      // the currency field edits units ('12.50'); the bounds read in units, the API gets cents
+      return {
+        pre: 'num',
+        schema: `z.number().min(${(f.min ?? INT4_MIN) / 100}).max(${(f.max ?? INT4_MAX) / 100}).transform((v) => Math.round(v * 100))`,
+      }
+    case 'json':
+      return { pre: 'text', schema: 'z.string().transform(parseJson)' }
     case 'coordinate': {
       const limit = f.axis === 'lat' ? 90 : 180
       return { pre: 'num', schema: `z.number().min(-${limit}).max(${limit})` }
     }
     case 'enum':
+      if (f.multiple) return { pre: 'list', schema: `z.array(z.enum(${enumConst(mod.model, f.name)}))${f.optional ? '' : '.min(1)'}` }
       return { pre: 'option', schema: `z.enum(${enumConst(mod.model, f.name)})` }
     case 'ref':
       return { pre: 'option', schema: 'z.string().min(1)' }
@@ -164,7 +188,12 @@ function formType(f: NormalizedField): string {
     case 'decimal':
     case 'coordinate':
       return 'float'
+    case 'money':
+      return 'currency'
+    case 'json':
+      return 'textarea'
     case 'enum':
+      return f.multiple ? 'multiselect' : 'relationship'
     case 'ref':
       return 'relationship'
     default:
@@ -177,6 +206,7 @@ function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): s
   if (!f.optional) lines.push('required: true')
   if (first) lines.push('focus: true')
   if (f.description) lines.push(`description: msg(${q(`${mod.name}.descriptions.${f.name}`)})`)
+  if (f.type === 'json') lines.push(`span: '2'`)
   if (f.type === 'enum') lines.push(`loadField: async () => ${enumOptions(mod, f)}`)
   if (f.type === 'ref') lines.push(`loadField: ${optionsVar(f.ref)}`)
   return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
@@ -190,7 +220,15 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
     case 'ref':
       return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
     case 'enum':
+      // the labels of a list, comma separated; a list has no order to sort by
+      if (f.multiple) return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    enableSorting: false,\n    cell: ({ row }) => ${listLabels(mod, f, v)},\n  },`
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)},\n  },`
+    case 'datetime':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(`<DateTimeCell value={${v}} />`)},\n  },`
+    case 'money':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(`<MoneyCell cents={${v}}${f.currency ? ` currency=${q(f.currency)}` : ''} />`)},\n  },`
+    case 'json':
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    enableSorting: false,\n    cell: ({ row }) => JSON.stringify(${v}),\n  },`
     case 'boolean':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => <Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />,\n  },`
     case 'date':
@@ -202,16 +240,34 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
   }
 }
 
+/** The labels of a multiple enum's values, comma separated (JSX). */
+const listLabels = (mod: NormalizedModule, f: NormalizedField, v: string) =>
+  `${v}.map((value, i) => (\n      <span key={value}>\n        {i > 0 && ', '}\n        <Msg k={\`${mod.name}.options.${f.name}.\${value}\`} />\n      </span>\n    ))`
+
+/** Value → form value of the fields the form edits in another shape: money in units, JSON as text. */
+function editValue(f: NormalizedField): string | undefined {
+  const v = `row.${f.column}`
+  if (f.type === 'money') return f.optional ? `${v} === null ? null : ${v} / 100` : `${v} / 100`
+  if (f.type === 'json') return f.optional ? `${v} === null ? '' : JSON.stringify(${v}, null, 2)` : `JSON.stringify(${v}, null, 2)`
+  return undefined
+}
+
 export function renderConfig(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const Entity = mod.model
   const api = apiVar(mod)
   const formFields = mod.fields.filter(f => !f.hidden.includes('form'))
   const columns = mod.list.columns.map(name => field(mod, name))
   const zod = formFields.map(f => ({ f, ...zodFor(f, mod) }))
-  const used = new Set(zod.map(z => z.pre))
+  const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
   const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
   const usesMsgComponent = columns.some(f => f.type === 'enum' || f.type === 'boolean')
   const formatDay = columns.some(f => f.type === 'date')
+  const dateTimeCell = columns.some(f => f.type === 'datetime')
+  const moneyCell = columns.some(f => f.type === 'money')
+  const edits = formFields.flatMap(f => {
+    const value = editValue(f)
+    return value ? [`${f.column}: ${value}`] : []
+  })
 
   const parentImports = parents(formFields)
     .map(ref => `import { ${ref.client} } from '@/lib/api/${clientFile(ref.client)}'`)
@@ -226,7 +282,14 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
   const defaults = formFields.flatMap(f => {
     const value = 'default' in f && f.default !== undefined ? f.default : f.type === 'boolean' ? false : undefined
-    return value === undefined ? [] : [`${f.column}: ${typeof value === 'string' ? q(value) : String(value)}`]
+    if (value === undefined) return []
+    // money: the form edits units
+    const literal = Array.isArray(value)
+      ? `[${value.map(q).join(', ')}]`
+      : typeof value === 'string'
+        ? q(value)
+        : String(f.type === 'money' ? (value as number) / 100 : value)
+    return [`${f.column}: ${literal}`]
   })
   const sort = mod.list.sort
   const sortBy = sort.by === 'createdAt' || sort.by === 'updatedAt' ? sort.by : field(mod, sort.by).column
@@ -237,7 +300,7 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
 import { z } from 'zod'
 import type { CrudColumnDef, CrudConfig, FormSection } from '@telamonjs/ui'
-import { msg${usesMsgComponent ? ', Msg' : ''} } from '@telamonjs/ui/i18n'
+import { msg${usesMsgComponent ? ', Msg' : ''}${dateTimeCell || moneyCell ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
@@ -248,7 +311,7 @@ ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).
 ${helpers.join('\n')}
 
 export const validationSchema = z.object({
-${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}${f.optional ? '.nullish()' : ''}),`).join('\n')}
+${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}${f.optional && !isList(f) ? '.nullish()' : ''}),`).join('\n')}
 })
 
 export type ${formDataType(mod)} = z.infer<typeof validationSchema>
@@ -257,6 +320,24 @@ ${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
       ? `
 // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
 const formatDay = (value: string | null) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '')
+`
+      : ''
+  }${
+    dateTimeCell
+      ? `
+/** An instant in the app's locale and time zone. */
+function DateTimeCell({ value }: { value: string }) {
+  return <>{useFormat().dateTime(value)}</>
+}
+`
+      : ''
+  }${
+    moneyCell
+      ? `
+/** Cents in the field's currency, or the app's (TelamonjsI18nProvider). */
+function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
+  return <>{useFormat().currency(cents / 100, currency)}</>
+}
 `
       : ''
   }
@@ -333,8 +414,16 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
       },
       invalidates: [[${q(mod.name)}]],
     },
-    // The entity's columns are the form's field names
-    getForEdit: ${api}.getById,
+    // The entity's columns are the form's field names${
+      edits.length
+        ? `; money is edited in units, JSON as text
+    getForEdit: async (id) => {
+      const row = await ${api}.getById(id)
+      return { ...row, ${edits.join(', ')} }
+    },`
+        : `
+    getForEdit: ${api}.getById,`
+    }
   },
 
   actionsConfig: {${mod.detail ? `
@@ -684,7 +773,14 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
     case 'ref':
       return `row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? ' ?? null' : ''}`
     case 'enum':
+      if (f.multiple) return listLabels(mod, f, v)
       return guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)
+    case 'datetime':
+      return guard(`format.dateTime(${v})`)
+    case 'money':
+      return guard(`format.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`)
+    case 'json':
+      return `JSON.stringify(${v})`
     case 'boolean':
       return `<Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />`
     case 'date':
@@ -701,19 +797,21 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
 export function renderDataTab(mod: NormalizedModule): string {
   const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')))
   const usesMsg = shown.some(f => f.type === 'enum' || f.type === 'boolean')
+  // instants and money in the app's locale, time zone and currency
+  const usesFormat = shown.some(f => f.type === 'datetime' || f.type === 'money')
   const fields = shown.map(f => `        { name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`)
   return `'use client'
 
 import { useQuery } from '@tanstack/react-query'
 import { LoadingSkeleton, QueryErrorState } from '@telamonjs/ui'
 import { DetailCard } from '@telamonjs/ui/detail'
-import { msg${usesMsg ? ', Msg' : ''} } from '@telamonjs/ui/i18n'
+import { msg${usesMsg ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
 
 /** The fields of a ${mod.name} record, read-only: editing stays in the list's dialog. */
 export function DataTab({ id }: { id: string }) {
   const { data: row, error, refetch } = useQuery(${detailQuery(mod)})
-  if (error) return <QueryErrorState error={error} onRetry={refetch} />
+${usesFormat ? '  const format = useFormat()\n' : ''}  if (error) return <QueryErrorState error={error} onRetry={refetch} />
   if (!row) return <LoadingSkeleton shape='card' />
 
   return (

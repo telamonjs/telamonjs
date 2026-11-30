@@ -23,8 +23,8 @@ import { FIELD_TYPES } from './validate.js'
 
 const PRESET_KEYS = ['name', 'reserved', 'model', 'fieldKinds', 'fragments', 'parentWhere', 'files', 'sharedLines', 'templates', 'meta', 'afterGenerate']
 const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation', 'unique', 'inverse']
-const KIND_BASES = ['text', 'int', 'decimal', 'date', 'boolean']
-const KIND_KEYS = ['base', 'pattern', 'maxLength', 'transform', 'precision', 'scale', 'validator']
+const KIND_BASES = ['text', 'int', 'decimal', 'money', 'date', 'datetime', 'boolean', 'json']
+const KIND_KEYS = ['base', 'pattern', 'maxLength', 'transform', 'precision', 'scale', 'min', 'max', 'currency', 'validator']
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)

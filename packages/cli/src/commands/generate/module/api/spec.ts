@@ -12,7 +12,7 @@ import { domainImport } from '../domain.js'
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { delegate, enumConst } from './names.js'
-import { nestNames, q, requiredOnCreate } from './nest.js'
+import { INT4_MAX, INT4_MIN, isList, nestNames, q, requiredOnCreate } from './nest.js'
 
 const DIGITS = '0123456789'
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -97,6 +97,9 @@ function patternMiss(f: TextField): string | undefined {
   return ['!', '#%&', '~', '0', 'a', 'Z', 'a-0', '00000000000000000000'].find((v) => !re.test(transformed(f, v.trim())))
 }
 
+/** `value` moved inside the `min`/`max` of the definition. */
+const clamp = (value: number, f: { min?: number; max?: number }) => Math.min(Math.max(value, f.min ?? value), f.max ?? value)
+
 /** A JS expression for a valid value of `f` (not for refs). */
 function valueOf(f: NormalizedField, mod: NormalizedModule): string {
   switch (f.type) {
@@ -109,17 +112,27 @@ function valueOf(f: NormalizedField, mod: NormalizedModule): string {
     }
     case 'date':
       return "'2026-01-15'"
+    case 'datetime':
+      return "'2026-01-15T12:00:00.000Z'"
     case 'boolean':
       return 'true'
-    case 'int':
-      return 'Math.floor(Math.random() * 1000)'
+    case 'int': {
+      if (f.min === undefined && f.max === undefined) return 'Math.floor(Math.random() * 1000)'
+      // up to 1000 distinct values from min (or from 0, or below max)
+      const low = f.min ?? Math.min(0, f.max ?? 0)
+      return `${low} + Math.floor(Math.random() * ${Math.min(1000, (f.max ?? low + 999) - low + 1)})`
+    }
     case 'decimal':
-      return f.scale ? '1.5' : '1'
+      return String(clamp(f.scale ? 1.5 : 1, f))
+    case 'money':
+      return String(clamp(1250, f))
     case 'coordinate':
       return f.axis === 'lat' ? '-5.5' : '-37.5'
     case 'enum':
       // the list lives in the module's domain file (design §5)
-      return `${enumConst(mod.model, f.name)}[0]`
+      return f.multiple ? `[${enumConst(mod.model, f.name)}[0]]` : `${enumConst(mod.model, f.name)}[0]`
+    case 'json':
+      return "{ key: 'value' }"
     case 'ref':
       throw new Error('refs are resolved by the body builder')
   }
@@ -187,20 +200,35 @@ export function specFile(
       case 'date':
         cases.push([`${c}: a day that does not exist`, `{ ${c}: '2026-02-30' }`], [`${c}: not YYYY-MM-DD`, `{ ${c}: '15/01/2026' }`])
         break
+      case 'datetime':
+        cases.push([`${c}: without an offset`, `{ ${c}: '2026-01-15T12:00:00' }`], [`${c}: a day that does not exist`, `{ ${c}: '2026-02-30T12:00:00Z' }`])
+        break
       case 'boolean':
         cases.push([`${c}: not a boolean`, `{ ${c}: 'yes' }`])
         break
       case 'int':
-        cases.push([`${c}: not an integer`, `{ ${c}: 1.5 }`])
+      case 'money':
+        cases.push(f.type === 'int' ? [`${c}: not an integer`, `{ ${c}: 1.5 }`] : [`${c}: not integer cents`, `{ ${c}: 1.5 }`])
+        if (f.min !== undefined && f.min > INT4_MIN) cases.push([`${c}: below ${f.min}`, `{ ${c}: ${f.min - 1} }`])
+        if (f.max !== undefined && f.max < INT4_MAX) cases.push([`${c}: above ${f.max}`, `{ ${c}: ${f.max + 1} }`])
         break
-      case 'decimal':
+      case 'decimal': {
         cases.push([`${c}: more than ${f.scale} decimal places`, `{ ${c}: 1.${'0'.repeat(f.scale)}1 }`])
+        // one step of the scale outside the bound
+        const step = (value: number, sign: number) => Number((value + sign / 10 ** f.scale).toFixed(f.scale))
+        if (f.min !== undefined) cases.push([`${c}: below ${f.min}`, `{ ${c}: ${step(f.min, -1)} }`])
+        if (f.max !== undefined) cases.push([`${c}: above ${f.max}`, `{ ${c}: ${step(f.max, 1)} }`])
         break
+      }
       case 'coordinate':
         cases.push([`${c}: out of range`, `{ ${c}: ${f.axis === 'lat' ? 91 : 181} }`])
         break
       case 'enum':
-        cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+        if (!f.multiple) cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+        else {
+          if (!f.optional) cases.push([`${c}: empty`, `{ ${c}: [] }`])
+          cases.push([`${c}: outside the list`, `{ ${c}: ['not-an-option'] }`], [`${c}: not a list`, `{ ${c}: ${enumConst(mod.model, f.name)}[0] }`])
+        }
         break
       case 'ref':
         if (f.ref.generated) cases.push([`${c}: not a uuid`, `{ ${c}: 'not-a-uuid' }`])
@@ -246,11 +274,14 @@ export function specFile(
     const f = field(name)
     const c = f.column
     const bad = f.type === 'ref' ? [`a ${c} the caller cannot see answers 404`, UNKNOWN_UUID, 404] : [`a ${c} outside the list answers 400`, 'not-an-option', 400]
+    // a multiple enum: the rows that have the first value of the first row
+    const value = isList(f) ? `rows[0].${c}[0]` : `rows[0].${c}`
+    const match = isList(f) ? `r.${c}.includes(${value})` : `r.${c} === ${value}`
     return `
     it(${q(`filters by ${c}`)}, async () => {
-      const res = await list(\`${c}=\${encodeURIComponent(rows[0].${c})}&${NEWEST}\`)
+      const res = await list(\`${c}=\${encodeURIComponent(${value})}&${NEWEST}\`)
       expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
-      expect(res.body.data.every((r: Row) => r.${c} === rows[0].${c})).toBe(true)
+      expect(res.body.data.every((r: Row) => ${match})).toBe(true)
     })
 
     it(${q(bad[0] as string)}, async () => {
