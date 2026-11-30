@@ -31,6 +31,7 @@ import { cn } from '../../utils'
 import { SortField } from '../../types/pagination'
 import { ToolbarActionsMenu } from '../../components/toolbar/ToolbarActionsMenu'
 import { QueryBuilder, QueryBuilderField } from '../QueryBuilder'
+import { groupToTree, treeToGroup } from '../queryBuilderUtils'
 import { BulkActionsToolbar, BulkAction } from '../BulkActionsToolbar'
 import { ExportMenu, type ExportMenuProps } from '../ExportMenu'
 import { ViewsMenu } from '../ViewsMenu'
@@ -330,10 +331,14 @@ export function TableToolbar<TData, TValue>({
                     {t('list.advancedFiltersDescription')}
                   </DialogDescription>
                 </DialogHeader>
+                {/* The flat group stays the toolbar's (and saved views') format */}
                 <QueryBuilder
                   fields={queryBuilderFields}
-                  value={queryGroup}
-                  onChange={setQueryGroup}
+                  value={groupToTree(queryGroup)}
+                  onChange={tree =>
+                    setQueryGroup(treeToGroup(tree, queryBuilderFields))
+                  }
+                  maxDepth={1}
                 />
                 <DialogFooter>
                   <Button

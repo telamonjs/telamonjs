@@ -1,0 +1,129 @@
+---
+title: QueryBuilder
+description: Rule editor with nested AND/OR groups, controlled by a plain serializable tree
+---
+
+import { TypeTable } from 'fumadocs-ui/components/type-table'
+
+A visual editor for conditions such as *species = dog AND (age > 7 OR vaccine overdue)*:
+groups combine their children — rules or subgroups — by AND or OR. The component is fully
+controlled: it renders the tree you pass in `value` and hands every edit to `onChange` as a
+new tree, a plain object you can store as JSON. Turning the tree into a query (a Prisma
+`where`, an API filter, an in-memory predicate) is up to your app.
+
+The list toolbar's advanced filter ([DataTable](/docs/components/data-table)
+`enableQueryBuilder`) uses the same component as one flat group.
+
+---
+
+## Basic Usage
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { QueryBuilder } from '@telamonjs/ui'
+import type { QueryBuilderField, QueryBuilderGroup } from '@telamonjs/ui'
+
+const fields: QueryBuilderField[] = [
+  {
+    name: 'species',
+    label: 'Species',
+    type: 'enum',
+    options: [
+      { value: 'dog', label: 'Dog' },
+      { value: 'cat', label: 'Cat' },
+    ],
+  },
+  { name: 'age', label: 'Age', type: 'number' },
+  { name: 'vaccineOverdue', label: 'Vaccine overdue', type: 'boolean' },
+]
+
+export function AudienceRules() {
+  const [rules, setRules] = useState<QueryBuilderGroup>({
+    type: 'group',
+    combinator: 'and',
+    rules: [],
+  })
+  return <QueryBuilder fields={fields} value={rules} onChange={setRules} />
+}
+```
+
+---
+
+## The Value
+
+```ts
+interface QueryBuilderGroup {
+  type: 'group'
+  id?: string
+  combinator: 'and' | 'or'
+  rules: Array<QueryBuilderRule | QueryBuilderGroup>
+}
+
+interface QueryBuilderRule {
+  type: 'rule'
+  id?: string
+  field: string                  // a QueryBuilderField name
+  operator: QueryBuilderOperator // 'equals' | 'gt' | 'contains' | 'isNull' | …
+  value: QueryBuilderValue       // string | number | boolean | string[] | null
+}
+```
+
+The rule above, as the builder produces it:
+
+```json
+{
+  "type": "group",
+  "combinator": "and",
+  "rules": [
+    { "type": "rule", "id": "…", "field": "species", "operator": "equals", "value": "dog" },
+    {
+      "type": "group",
+      "id": "…",
+      "combinator": "or",
+      "rules": [
+        { "type": "rule", "id": "…", "field": "age", "operator": "gt", "value": 7 },
+        { "type": "rule", "id": "…", "field": "vaccineOverdue", "operator": "equals", "value": true }
+      ]
+    }
+  ]
+}
+```
+
+- `id` is a rendering key. The builder sets it on what it creates; a tree you write by
+  hand can omit it.
+- Number fields store numbers, boolean fields `true`/`false`, date fields `YYYY-MM-DD`
+  strings. An empty value is `''`; `isNull`/`isNotNull` take no value.
+- The operators offered depend on the field `type`: `string` adds `contains`,
+  `startsWith`…; `number` and `date` add `gt`, `gte`, `lt`, `lte`; `enum` adds `in`/`notIn`.
+- Changing a rule's field resets its operator and value.
+
+---
+
+## Props
+
+<TypeTable
+  type={{
+    fields: { description: 'Fields a rule can test: `name`, `label`, `type` (`string`, `number`, `date`, `boolean`, `enum`) and, for `enum`, `options`. The first one is the default of a new rule', type: 'QueryBuilderField[]', required: true },
+    value: { description: 'The rule tree (root group)', type: 'QueryBuilderGroup', required: true },
+    onChange: { description: 'Receives the whole new tree on every edit', type: '(value: QueryBuilderGroup) => void', required: true },
+    maxDepth: { description: 'Group levels allowed, the root included. `1` is one flat group: "Add group" is not offered', type: 'number', default: '3' },
+    className: { description: 'Additional classes on the wrapper', type: 'string' },
+  }}
+/>
+
+---
+
+## Accessibility
+
+Every control is a labelled button, input or select (field, operator, value, and the
+group's combinator), so the whole tree is operable from the keyboard. Each group is a
+`role="group"`. Texts come from the library messages (pt-BR, en, es).
+
+---
+
+## Related Components
+
+- [DataTable](/docs/components/data-table) - `enableQueryBuilder` puts a one-level builder in the toolbar
+- [ListPage](/docs/components/list-page) - The list of a module, with its filters

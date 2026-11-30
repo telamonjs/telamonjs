@@ -17,7 +17,15 @@ export { MobileCard } from '../data/MobileCard'
 
 export type { BulkAction } from '../data/BulkActionsToolbar'
 
-export type { QueryBuilderField } from '../data/QueryBuilder'
+export { QueryBuilder } from '../data/QueryBuilder'
+export type {
+  QueryBuilderField,
+  QueryBuilderProps,
+  QueryBuilderGroup,
+  QueryBuilderRule,
+  QueryBuilderValue,
+} from '../data/QueryBuilder'
+export type { Operator as QueryBuilderOperator } from '../data/queryBuilderUtils'
 
 export type { FieldType as QueryBuilderFieldType } from '../data/queryBuilderUtils'
 
