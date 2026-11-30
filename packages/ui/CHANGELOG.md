@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.1
+
+### Patch Changes
+
+- 6274879: The command palette shows `Ctrl+` shortcuts as `⌘` on a Mac, so a menu writes each shortcut once.
+
 ## 1.21.0
 
 ### Minor Changes

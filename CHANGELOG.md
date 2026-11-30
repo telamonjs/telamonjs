@@ -1,5 +1,12 @@
 # Changelog
 
+## ui 1.21.1, cli 1.9.1 (2026-11-29)
+
+- `@telamonjs/cli`: fix: the monorepo template's husky hooks no longer fail every commit of an app with
+  nothing linked. Existing apps: add `|| true` at the end of the `linked=$(...)` line of `.husky/pre-commit`
+  and of the `installed=$(...)` line of `.husky/post-commit`.
+- `@telamonjs/ui`: the command palette shows `Ctrl+` shortcuts as `⌘` on a Mac.
+
 ## ui 1.21.0 (2026-11-29)
 
 - `AdminShell`:
