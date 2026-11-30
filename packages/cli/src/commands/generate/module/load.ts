@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createJiti } from 'jiti'
-import type { ModuleDefinition, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
+import type { ModuleDefinition, ModuleParent, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
 import { camelCase, capitalize } from '../utils/formatters.js'
 import { assertValidPreset, composePresets, type ComposedPreset } from './presets.js'
 import { assertValidModule } from './validate.js'
@@ -120,13 +120,25 @@ function resolveConfig(value: unknown, file: string): ResolvedModuleConfig {
   }
 }
 
+type Displayed = { file: string; definition: ModuleDefinition; display: string; displayField?: string }
+
 function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>): NormalizedModule[] {
   // Pass 1: displays, which refs need from their parent.
-  const byName = new Map<string, { file: string; definition: ModuleDefinition; display: string }>()
+  const byName = new Map<string, Displayed>()
   for (const { file, definition: d } of defs) {
     const display = d.display ?? Object.entries(d.fields).find(([, f]) => f.type === 'text')?.[0]
     if (!display) throw new Error(`${file}: display: no text field to name a row; set display to one of the fields`)
     byName.set(d.name, { file, definition: d, display })
+  }
+  // A ref display names the row with its parent's display, which must be a field of its own.
+  for (const entry of byName.values()) {
+    const f = entry.definition.fields[entry.display]
+    if (f.type !== 'ref') continue
+    const parent = byName.get(f.module)
+    if (parent && parent.definition.fields[parent.display].type === 'ref') {
+      throw new Error(`${entry.file}: display: "${entry.display}" points at ${f.module}, whose display is a ref too; name the row with another field`)
+    }
+    entry.displayField = parent ? parent.display : (f.display as string)
   }
 
   // Pass 2: fields and module defaults.
@@ -137,14 +149,20 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       if (f.type === 'decimal') return { ...f, ...common, precision: f.precision ?? 14, scale: f.scale ?? 2 }
       if (f.type !== 'ref') return { ...f, ...common }
       const ref = resolveRef(f, byName)
-      // Two refs to one model need a name on both sides of each relation.
-      if (refModels.filter(m => m === ref.model).length > 1) ref.relationName = `${d.model}${capitalize(name)}`
+      // Two refs to one model, or a ref to the model itself, need a name on both sides of each relation.
+      if (refModels.filter(m => m === ref.model).length > 1 || f.module === d.name) ref.relationName = `${d.model}${capitalize(name)}`
       // `ref` is the one source of the parent; drop the raw hand-written-parent keys.
       const { model: _m, client: _c, display: _d, ...rest } = f
       return { ...rest, ...common, column: `${name}Id`, ref }
     })
     const columnOf = (n: string) => fields.find(f => f.name === n)?.column ?? n
     const list = d.list ?? {}
+    const parents = (d.parent === undefined ? [] : Array.isArray(d.parent) ? d.parent : [d.parent]).map((p: ModuleParent) => ({
+      field: p.field,
+      module: (d.fields[p.field] as RefField).module,
+      ...(p.tab ? { tab: p.tab } : {}),
+      standalone: p.standalone ?? true,
+    }))
     return {
       file,
       name: d.name,
@@ -152,7 +170,14 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       label: d.label,
       display,
       fields,
-      unique: (d.unique ?? []).map(u => ({ fields: u.fields, columns: u.fields.map(columnOf), message: u.message })),
+      server: { fields: d.server?.fields ?? [] },
+      unique: (d.unique ?? []).map(u => ({
+        fields: u.fields,
+        columns: u.fields.map(columnOf),
+        message: u.message,
+        ...(u.where ? { where: Object.fromEntries(Object.entries(u.where).map(([k, v]) => [columnOf(k), v as string | number | boolean | null])) } : {}),
+      })),
+      index: (d.index ?? []).map(cols => cols.map(columnOf)),
       list: {
         columns: list.columns ?? fields.filter(f => !f.hidden.includes('list')).map(f => f.name),
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
@@ -160,16 +185,8 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         filters: list.filters ?? [],
       },
       ...(d.detail ? { detail: d.detail } : {}),
-      ...(d.parent
-        ? {
-            parent: {
-              field: d.parent.field,
-              module: (d.fields[d.parent.field] as RefField).module,
-              ...(d.parent.tab ? { tab: d.parent.tab } : {}),
-              standalone: d.parent.standalone ?? true,
-            },
-          }
-        : {}),
+      ...(parents.length ? { parent: parents[0] } : {}),
+      parents,
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
       menu: d.menu ?? {},
       own: d.own ?? [],
@@ -185,7 +202,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       if (f.type !== 'ref' || !f.ref.generated) continue
       const parent = index.get(f.ref.module)
       if (!parent) continue
-      const tab = child.parent?.field === f.name ? child.parent.tab : undefined
+      const tab = child.parents.find(p => p.field === f.name)?.tab
       if (tab && !parent.detail) {
         throw new Error(`${child.file}: parent.tab: ${parent.name} has no detail page; add detail: { tabs: [{ id: 'data', label: '…', order: 10 }] } to ${parent.file}`)
       }
@@ -223,11 +240,12 @@ function expandKinds(value: unknown, kinds: ComposedPreset['kinds'], validators:
   return { ...d, fields }
 }
 
-function resolveRef(f: RefField, byName: Map<string, { definition: ModuleDefinition; display: string }>): ResolvedRef {
+function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
   const parent = byName.get(f.module)
   if (parent) {
     const { model, meta } = parent.definition
-    return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, generated: true, meta: meta ?? {} }
+    const through = parent.displayField ? { displayField: parent.displayField } : {}
+    return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, ...through, generated: true, meta: meta ?? {} }
   }
   // validateModule guarantees all three when the module has no definition.
   return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }

@@ -105,9 +105,8 @@ describe('validateModule', () => {
       expectIssue(d => (d.label = { one: 'Comunidade' }), 'label.other', /non-empty string/)
     })
 
-    it('requires display to name a non-ref field', () => {
+    it('requires display to name a field', () => {
       expectIssue(d => (d.display = 'title'), 'display', /"title" is not a field/)
-      expectIssue(d => (d.display = 'territory'), 'display', /cannot be a ref/)
     })
   })
 
@@ -184,9 +183,10 @@ describe('validateModule', () => {
       expectIssue(d => (d.fields.kind.default = 'village'), 'fields.kind.default', /one of: settlement, other/)
     })
 
-    it('ref: module required, no self ref, unknown module refused', () => {
+    it('ref: module required, a self ref optional, unknown module refused', () => {
       expectIssue(d => delete d.fields.territory.module, 'fields.territory.module', /kebab-case/)
-      expectIssue(d => (d.fields.territory.module = 'communities'), 'fields.territory.module', /refers to the module itself/)
+      expectIssue(d => (d.fields.territory.module = 'communities'), 'fields.territory.optional', /refers to the module itself: it must be optional/)
+      expect(issuesOf(d => (d.fields.parent = { type: 'ref', module: 'communities', label: 'P', optional: true }))).toEqual([])
       expectIssue(d => (d.fields.territory.module = 'regions'), 'fields.territory.module', /unknown module "regions".*model, client and display/)
     })
 
@@ -258,6 +258,68 @@ describe('validateModule', () => {
 
     it('meta is an object (its keys are the presets’ to validate)', () => {
       expectIssue(d => (d.meta = 'tenant'), 'meta', /must be an object/)
+    })
+  })
+
+  describe('server, index, unique.where, several parents, a ref as display', () => {
+    it('server.fields: Prisma rows the API never exposes, names free of the fields and their columns', () => {
+      expect(issuesOf(d => (d.server = { fields: [{ name: 'nameHash', type: 'String', attributes: '@db.Char(64)' }] }))).toEqual([])
+      expectIssue(d => (d.server = [{ name: 'x', type: 'String' }]), 'server', /\{ fields: \[\{ name, type, attributes\? \}\] \}/)
+      expectIssue(d => (d.server = { fields: [{ name: 'name', type: 'String' }] }), 'server.fields[0].name', /"name" is already a field/)
+      expectIssue(d => (d.server = { fields: [{ name: 'territoryId', type: 'String' }] }), 'server.fields[0].name', /column of ref "territory"/)
+      expectIssue(d => (d.server = { fields: [{ name: 'createdAt', type: 'DateTime' }] }), 'server.fields[0].name', /reserved/)
+      expectIssue(d => (d.server = { fields: [{ name: 'Hash', type: 'String' }] }), 'server.fields[0].name', /camelCase/)
+      expectIssue(d => (d.server = { fields: [{ name: 'hash', type: '' }] }), 'server.fields[0].type', /Prisma type/)
+      expectIssue(d => (d.server = { fields: [{ name: 'hash', type: 'String', label: 'x' }] }), 'server.fields[0]', /unknown key "label"/)
+    })
+
+    it('index: lists of fields, server columns or timestamps', () => {
+      expect(issuesOf(d => {
+        d.server = { fields: [{ name: 'nameHash', type: 'String' }] }
+        d.index = [['kind', 'createdAt'], ['nameHash'], ['territory', 'kind']]
+      })).toEqual([])
+      expectIssue(d => (d.index = ['kind']), 'index[0]', /array of field names/)
+      expectIssue(d => (d.index = [[]]), 'index[0]', /non-empty/)
+      expectIssue(d => (d.index = [['nope']]), 'index[0]', /"nope" is not a field/)
+    })
+
+    it('unique: server columns allowed; where maps fields to values', () => {
+      expect(issuesOf(d => {
+        d.server = { fields: [{ name: 'nameHash', type: 'String' }] }
+        d.unique = [{ fields: ['territory', 'nameHash'], message: 'x', where: { kind: 'other', active: true, foundedOn: null } }]
+      })).toEqual([])
+      expectIssue(d => (d.unique[0].where = { nope: 1 }), 'unique[0].where', /"nope" is not a field/)
+      expectIssue(d => (d.unique[0].where = { kind: 'village' }), 'unique[0].where.kind', /one of: settlement, other/)
+      expectIssue(d => (d.unique[0].where = { kind: ['a'] }), 'unique[0].where.kind', /string, number, boolean or null/)
+      expectIssue(d => (d.unique[0].where = {}), 'unique[0].where', /at least one/)
+    })
+
+    it('parent: an array of parents, each a ref in list.filters, no field twice', () => {
+      const two = (d: Record<string, any>) => {
+        d.fields.origin = { type: 'ref', module: 'territories', label: 'O' }
+        d.list.filters = ['territory', 'origin']
+      }
+      expect(issuesOf(d => {
+        two(d)
+        d.parent = [{ field: 'territory', tab: { label: 'A', order: 1 } }, { field: 'origin', standalone: false }]
+      })).toEqual([])
+      expectIssue(d => {
+        two(d)
+        d.parent = [{ field: 'territory' }, { field: 'name' }]
+      }, 'parent[1].field', /must name a ref field/)
+      expectIssue(d => {
+        two(d)
+        d.parent = [{ field: 'territory' }, { field: 'territory' }]
+      }, 'parent[1].field', /repeats "territory"/)
+      expectIssue(d => (d.parent = []), 'parent', /at least one/)
+    })
+
+    it('display: a required ref names the row with its parent', () => {
+      expect(issuesOf(d => (d.display = 'territory'))).toEqual([])
+      expectIssue(d => {
+        d.display = 'territory'
+        d.fields.territory.optional = true
+      }, 'display', /must be required/)
     })
   })
 

@@ -56,6 +56,7 @@ export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_P
     ['id', 'String', '@id @default(uuid())'],
     ...preset.modelFields(mod).map((f) => [f.name, f.type, f.attributes ?? '']),
     ...fieldRows(mod, preset),
+    ...mod.server.fields.map((f) => [f.name, f.type, f.attributes ?? '']),
     ['createdAt', 'DateTime', '@default(now())'],
     ['updatedAt', 'DateTime', '@updatedAt'],
   ])
@@ -65,9 +66,12 @@ export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_P
 
   const refColumns = mod.fields.filter((f) => f.type === 'ref').map((f) => f.column)
   const blockAttrs = [
-    ...mod.unique.map((u) => `@@unique([${u.columns.join(', ')}])`),
-    // a unique that starts with the column already indexes it
-    ...refColumns.filter((c) => !mod.unique.some((u) => u.columns[0] === c)).map((c) => `@@index([${c}])`),
+    ...mod.unique.map((u) => `@@unique([${u.columns.join(', ')}]${u.where ? `, where: ${whereLiteral(u.where)}` : ''})`),
+    // a unique or an index that starts with the column already indexes it (a partial unique only some rows)
+    ...refColumns
+      .filter((c) => !mod.unique.some((u) => !u.where && u.columns[0] === c) && !mod.index.some((cols) => cols[0] === c))
+      .map((c) => `@@index([${c}])`),
+    ...mod.index.map((cols) => `@@index([${cols.join(', ')}])`),
     ...preset.modelAttributes(mod),
     `@@map(${JSON.stringify(snakeTable(mod.name))})`,
   ]
@@ -81,6 +85,12 @@ export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_P
   const docs = preset.docComments(mod).map((line) => `/// ${line}\n`).join('')
   return `${docs}model ${mod.model} {\n${sections.map((s) => s.join('\n')).join('\n\n')}\n}\n`
 }
+
+/** `{ status: "active", deletedAt: null }`: the object form of a partial index's `where`. */
+const whereLiteral = (where: Record<string, string | number | boolean | null>) =>
+  `{ ${Object.entries(where)
+    .map(([column, value]) => `${column}: ${JSON.stringify(value)}`)
+    .join(', ')} }`
 
 /** The line a hand-written parent model needs for a generated child's ref (its inverse side). */
 export function inverseLineFor(mod: NormalizedModule, f: Extract<NormalizedField, { type: 'ref' }>): string {

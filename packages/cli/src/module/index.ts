@@ -84,7 +84,8 @@ export interface EnumField extends FieldBase {
 /**
  * Many-to-one to a parent: a `<field>Id` column plus the relation. `module` names
  * the parent's definition; a parent without one (a hand-written model) also
- * needs `model`, `client` and `display`.
+ * needs `model`, `client` and `display`. A ref to the module itself (a tree)
+ * must be `optional`: the first row has no parent.
  */
 export interface RefField extends FieldBase {
   type: 'ref'
@@ -99,10 +100,16 @@ export type ModuleField = TextField | DateField | BooleanField | IntField | Deci
 export type ModuleFields = Record<string, ModuleField>
 
 export interface ModuleUnique<K extends string = string> {
-  /** Definition field names; a `ref` expands to its `<field>Id` column. */
+  /** Definition field names or server columns; a `ref` expands to its `<field>Id` column. */
   fields: K[]
   /** Answered with 409 when the constraint is violated. */
   message: string
+  /**
+   * A partial unique: it holds only for the rows with these values, e.g.
+   * `{ status: 'active' }` (a field or server column → a value, `null` for IS NULL).
+   * Needs `previewFeatures = ["partialIndexes"]` in the schema's generator block.
+   */
+  where?: Partial<Record<K, string | number | boolean | null>>
 }
 
 export interface ModuleList<K extends string = string> {
@@ -131,16 +138,27 @@ export interface ModuleParent<K extends string = string> {
   standalone?: boolean
 }
 
-export interface ModuleDefinition<F extends ModuleFields = ModuleFields> {
+export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S extends string = string> {
   /** kebab-case: route, folder, permission prefix, i18n namespace. */
   name: string
   /** PascalCase Prisma model. */
   model: string
   label: { one: string; other: string }
-  /** The field that names a row (dialog title, parent selects, tab header). */
+  /**
+   * The field that names a row (dialog title, parent selects, tab header). A
+   * required `ref` names it with the parent's display (a join module).
+   */
   display?: Extract<keyof F, string>
   fields: F
-  unique?: Array<ModuleUnique<Extract<keyof F, string>>>
+  /**
+   * Columns only the server writes (a hash, a counter): omitted from every
+   * query of the service base, absent from the DTOs, the form and the wire
+   * type; the owned service sets them in `beforeCreate` / `beforeUpdate`.
+   */
+  server?: { fields?: Array<ModelField & { name: S }> }
+  unique?: Array<ModuleUnique<Extract<keyof F, string> | NoInfer<S>>>
+  /** Non-unique indexes (`@@index`): field names (a `ref` is its `<field>Id`), server columns or timestamps. */
+  index?: Array<Array<Extract<keyof F, string> | NoInfer<S> | 'createdAt' | 'updatedAt'>>
   list?: ModuleList<Extract<keyof F, string>>
   /**
    * A detail hub at `/admin/<name>/<id>`: one tab per entry (at least one).
@@ -148,7 +166,8 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields> {
    * owned `_components/<Id>Tab.tsx` to fill. Sub-resources add their own tab.
    */
   detail?: { tabs: ModuleTab[] }
-  parent?: ModuleParent<Extract<keyof F, string>>
+  /** One parent, or several (a join module listed in a tab of each). */
+  parent?: ModuleParent<Extract<keyof F, string>> | Array<ModuleParent<Extract<keyof F, string>>>
   /** Default `<name>.read` / `<name>.write`. */
   permissions?: { read?: string; write?: string }
   /** `icon` is a name from the app's icon registry. */
@@ -170,9 +189,11 @@ export interface ResolvedRef {
   client: string
   /** The parent's field shown in selects and list cells. */
   display: string
+  /** Set when the parent's `display` is a ref: the field of that ref's parent shown through it. */
+  displayField?: string
   /** `true` when the parent has a definition (its model is generated too). */
   generated: boolean
-  /** Prisma relation name, set when the module has more than one ref to the same model. */
+  /** Prisma relation name, set when the module has more than one ref to the same model, or refers to itself. */
   relationName?: string
   /** The parent definition's `meta`, when `generated` (to tell a tenant parent from a global one, say). */
   meta?: ModuleMeta
@@ -218,8 +239,12 @@ export interface NormalizedModule {
   display: string
   /** In definition order. */
   fields: NormalizedField[]
-  /** `columns`: the definition's fields as columns, then passed through the presets' `model.unique`. */
-  unique: Array<{ fields: string[]; columns: string[]; message: string }>
+  /** Columns only the server writes (`server.fields`). */
+  server: { fields: ModelField[] }
+  /** `columns`: the definition's fields as columns, then passed through the presets' `model.unique`; `where` keyed by column. */
+  unique: Array<{ fields: string[]; columns: string[]; message: string; where?: Record<string, string | number | boolean | null> }>
+  /** Non-unique indexes, as columns. */
+  index: string[][]
   list: {
     columns: string[]
     search: string[]
@@ -227,7 +252,10 @@ export interface NormalizedModule {
     filters: string[]
   }
   detail?: { tabs: ModuleTab[] }
-  parent?: { field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }
+  /** The first of `parents`. */
+  parent?: NormalizedModule['parents'][number]
+  /** Every parent, in definition order (`[]` without one). */
+  parents: Array<{ field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }>
   permissions: { read: string; write: string }
   menu: { icon?: string; group?: string; order?: number }
   own: string[]
@@ -480,12 +508,12 @@ export interface ModuleConfig {
 }
 
 /**
- * Field names are checked against `fields` (in `display`, `unique`, `list`,
- * `parent`). Returns the plain `ModuleDefinition`: `keyof F` makes
+ * Field names are checked against `fields` (in `display`, `unique`, `index`,
+ * `list`, `parent`), and against the `server` columns where they are allowed. Returns the plain `ModuleDefinition`: `keyof F` makes
  * `ModuleDefinition<F>` invariant, so the narrow type would not fit lists of
  * definitions.
  */
-export function defineModule<F extends ModuleFields>(definition: ModuleDefinition<F>): ModuleDefinition {
+export function defineModule<F extends ModuleFields, S extends string = never>(definition: ModuleDefinition<F, S>): ModuleDefinition {
   return definition as unknown as ModuleDefinition
 }
 

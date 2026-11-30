@@ -136,6 +136,14 @@ function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout,
     ...preset.inverse(mod).map((i) => ({ model: i.model, line: inverseLine(mod, i.name ?? camelCase(mod.name), i.relationName), of: `a relation of ${mod.model}` })),
   ]
   const schemaFiles = folder ? readdirSync(folder).filter((f) => f.endsWith('.prisma')).map((f) => join(folder, f)) : [schemaPath]
+  // a partial unique (`where:`) is a preview feature of Prisma 7: the app enables it once
+  if (mod.unique.some((u) => u.where)) {
+    const texts = schemaFiles.map((p) => [p, plan.read(p) ?? ''] as const)
+    if (!texts.some(([, t]) => /previewFeatures\s*=\s*\[[^\]]*"partialIndexes"/.test(t))) {
+      const generator = texts.find(([, t]) => /^generator\s+\w+\s*\{/m.test(t))?.[0] ?? schemaPath
+      plan.warnings.push(`${relative(root, generator)}: add "partialIndexes" to previewFeatures of the generator block: unique.where of ${mod.name} needs it (prisma validate refuses where: without it)`)
+    }
+  }
   for (const { model, line, of } of inverse) {
     const start = new RegExp(`^model\\s+${model}\\s*\\{`)
     const path = schemaFiles.find((p) => (plan.read(p) ?? '').split('\n').some((l) => start.test(l)))

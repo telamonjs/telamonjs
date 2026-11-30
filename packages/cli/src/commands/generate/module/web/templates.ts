@@ -28,6 +28,9 @@ export const clientFile = (client: string) => `${kebabCase(client.replace(/Api$/
 /** The options loader exported by config.tsx for a parent: `territoriesOptions`. */
 const optionsVar = (ref: RefNormalizedField['ref']) => `${lowerFirst(ref.client.replace(/Api$/, ''))}Options`
 
+/** The parent's display as a property path: `name`, or `task.title` when the parent is named by a ref. */
+const displayPath = (ref: RefNormalizedField['ref']) => (ref.displayField ? `${ref.display}.${ref.displayField}` : ref.display)
+
 const fieldMsg = (mod: NormalizedModule, f: NormalizedField) => `msg(${q(`${mod.name}.fields.${f.name}`)})`
 const refs = (fields: NormalizedField[]) => fields.filter((f): f is RefNormalizedField => f.type === 'ref')
 /** One entry per parent client, in first-use order. */
@@ -60,8 +63,15 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
-    ...(mod.parent?.tab ? { tab: mod.parent.tab.label } : {}),
+    ...tabMessages(mod),
   }
+}
+
+/** `tab` of a sub-resource, or `tabFor.<field>` per parent with a tab when it has several. */
+function tabMessages(mod: NormalizedModule): Record<string, unknown> {
+  const tabbed = mod.parents.filter(p => p.tab)
+  if (mod.parents.length > 1) return tabbed.length ? { tabFor: Object.fromEntries(tabbed.map(p => [p.field, p.tab?.label])) } : {}
+  return tabbed.length ? { tab: tabbed[0].tab?.label } : {}
 }
 
 // ---------------------------------------------------------------------------
@@ -188,7 +198,7 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string, empty = 'null') => (f.optional ? `${v} === null ? ${empty} : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
+      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
     case 'enum':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)},\n  },`
     case 'boolean':
@@ -213,14 +223,16 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const usesMsgComponent = columns.some(f => f.type === 'enum' || f.type === 'boolean')
   const formatDay = columns.some(f => f.type === 'date')
 
+  // a ref to the module itself reads its own client, already imported
   const parentImports = parents(formFields)
+    .filter(ref => ref.module !== mod.name)
     .map(ref => `import { ${ref.client} } from '@/lib/api/${clientFile(ref.client)}'`)
   const optionLoaders = parents(formFields).map(
-    ref => `/** Options of the ${ref.module} selects and filters (value: id, label: ${ref.display}). */
-// ponytail: first 100 parents by ${ref.display}; a search-as-you-type select when a parent list outgrows it
+    ref => `/** Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}). */
+// ponytail: first 100 parents${ref.displayField ? '' : ` by ${ref.display}`}; a search-as-you-type select when a parent list outgrows it
 export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label: string }>> => {
-  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, sortBy: ${q(ref.display)}, sortOrder: 'asc' })
-  return data.map((row) => ({ value: row.id, label: String(row.${ref.display}) }))
+  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
+  return data.map((row) => ({ value: row.id, label: String(row.${displayPath(ref)}) }))
 }`
   )
 
@@ -230,8 +242,7 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
   })
   const sort = mod.list.sort
   const sortBy = sort.by === 'createdAt' || sort.by === 'updatedAt' ? sort.by : field(mod, sort.by).column
-  const display = field(mod, mod.display)
-  const title = (v: string) => `String(${v}.${display.column}${display.optional ? " ?? ''" : ''})`
+  const title = (v: string) => displayValue(mod, v)
 
   return `'use client'
 
@@ -375,26 +386,47 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
 }
 
 export const ${configVar(mod)} = customize(baseConfig)
-${mod.parent ? subresourceFactory(mod) : ''}`
+${mod.parents.map(p => subresourceFactory(mod, p.field)).join('')}`
 }
 
-/** `communityVisitsConfigFor`: the sub-resource's config scoped to one parent row. */
-export const factoryVar = (mod: NormalizedModule) => `${configVar(mod)}For`
+type Parent = NormalizedModule['parents'][number]
+
+/**
+ * The names of a sub-resource's view under one parent. With one parent:
+ * `communityVisitsConfigFor`, `CommunityVisitsTab`, `<module>.tab`; with
+ * several, each carries the field: `projectTasksConfigForProject`,
+ * `ProjectTasksForProjectTab`, `<module>.tabFor.project`.
+ */
+export function parentView(mod: NormalizedModule, fieldName: string = (mod.parent as Parent).field) {
+  const multi = mod.parents.length > 1
+  const p = mod.parents.find(x => x.field === fieldName) as Parent
+  return {
+    parent: p,
+    factory: `${configVar(mod)}For${multi ? capitalize(fieldName) : ''}`,
+    component: tabComponent(multi ? `${mod.name}-for-${kebabCase(fieldName)}` : mod.name),
+    message: multi ? `${mod.name}.tabFor.${fieldName}` : `${mod.name}.tab`,
+    hide: multi ? `hide${capitalize(fieldName)}` : 'hideParent',
+    // two parents in one module would collide in its tabs.ts: the field tells them apart
+    tabId: mod.parents.filter(x => x.module === p.module).length > 1 ? `${mod.name}-${kebabCase(fieldName)}` : mod.name,
+  }
+}
 
 /**
  * A sub-resource's list inside its parent's tab: rows of that parent only
  * (`?<parent>Id=`), the parent field hidden from the dialogs (`visibleWhen`
  * drops it from the submitted values) and sent by the create mutation.
  */
-function subresourceFactory(mod: NormalizedModule): string {
+function subresourceFactory(mod: NormalizedModule, fieldName: string): string {
   const config = configVar(mod)
-  const parent = field(mod, (mod.parent as NonNullable<NormalizedModule['parent']>).field)
+  const view = parentView(mod, fieldName)
+  const parent = field(mod, fieldName)
   const id = parent.column
+  const hide = view.hide
   return `
-const hideParent = <F extends { name: string }>(f: F) => (f.name === ${q(id)} ? { ...f, visibleWhen: () => false } : f)
+const ${hide} = <F extends { name: string }>(f: F) => (f.name === ${q(id)} ? { ...f, visibleWhen: () => false } : f)
 
 /** This list inside a ${parent.name} detail tab: its rows only; the dialogs hide the ${parent.name} and create under it. */
-export const ${factoryVar(mod)} = (${id}: string): typeof ${config} => ({
+export const ${view.factory} = (${id}: string): typeof ${config} => ({
   ...${config},
   query: {
     ...${config}.query,
@@ -405,7 +437,7 @@ export const ${factoryVar(mod)} = (${id}: string): typeof ${config} => ({
     ...${config}.form,
     sections: [${config}.form?.sections ?? formSections].flat().map((section) => ({
       ...section,
-      fields: section.fields.map((f) => (Array.isArray(f) ? f.map(hideParent) : hideParent(f))) as FormSection['fields'],
+      fields: section.fields.map((f) => (Array.isArray(f) ? f.map(${hide}) : ${hide}(f))) as FormSection['fields'],
     })),
   },
   mutations: {
@@ -592,13 +624,14 @@ export function ownTabLines(mod: NormalizedModule): TabLine[] {
   }))
 }
 
-/** The line a sub-resource adds to its parent's `tabs.ts`, gated by the child's read permission. */
-export function childTabLine(mod: NormalizedModule): TabLine {
-  const Tab = tabComponent(mod.name)
-  const order = mod.parent?.tab?.order ?? 0
+/** The line a sub-resource adds to a parent's `tabs.ts` (the parent of `fieldName`), gated by the child's read permission. */
+export function childTabLine(mod: NormalizedModule, fieldName?: string): TabLine {
+  const view = parentView(mod, fieldName)
+  const Tab = view.component
+  const order = view.parent.tab?.order ?? 0
   return {
     import: `import { ${Tab} } from '@/app/admin/${mod.name}/_components/${Tab}'`,
-    entry: `{ id: ${q(mod.name)}, label: msg(${q(`${mod.name}.tab`)}), order: ${order}, permission: ${q(mod.permissions.read)}, component: ${Tab} },`,
+    entry: `{ id: ${q(view.tabId)}, label: msg(${q(view.message)}), order: ${order}, permission: ${q(mod.permissions.read)}, component: ${Tab} },`,
   }
 }
 
@@ -638,9 +671,15 @@ ${entries.map(e => `  ${e}`).join('\n')}
 `
 }
 
-export function renderDetailPage(mod: NormalizedModule): string {
+/** The text that names a row \`v\`: its display field, or the parent's display for a ref display. */
+function displayValue(mod: NormalizedModule, v: string): string {
   const display = field(mod, mod.display)
-  const title = `String(data.${display.column}${display.optional ? " ?? ''" : ''})`
+  if (display.type === 'ref') return `String(${v}.${display.name}.${displayPath(display.ref)})`
+  return `String(${v}.${display.column}${display.optional ? " ?? ''" : ''})`
+}
+
+export function renderDetailPage(mod: NormalizedModule): string {
+  const title = displayValue(mod, 'data')
   const Page = `${mod.model}DetailPage`
   return `'use client'
 
@@ -682,7 +721,7 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return `row.${f.name}${f.optional ? '?.' : '.'}${f.ref.display}${f.optional ? ' ?? null' : ''}`
+      return `row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? ' ?? null' : ''}`
     case 'enum':
       return guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)
     case 'boolean':
@@ -742,14 +781,15 @@ export function ${tabComponent(tab.id)}(_props: { id: string }) {
 `
 }
 
-/** \`_components/<Name>Tab.tsx\` of a sub-resource: its list, embedded in the parent's tab. */
-export function renderChildTab(mod: NormalizedModule): string {
-  const parent = field(mod, (mod.parent as NonNullable<NormalizedModule['parent']>).field)
+/** \`_components/<Name>Tab.tsx\` of a sub-resource: its list, embedded in the tab of the parent of \`fieldName\`. */
+export function renderChildTab(mod: NormalizedModule, fieldName?: string): string {
+  const view = parentView(mod, fieldName)
+  const parent = field(mod, view.parent.field)
   return `'use client'
 
 import { useMemo } from 'react'
 import { ListPage } from '@telamonjs/ui'
-import { ${factoryVar(mod)} } from '../config'
+import { ${view.factory} } from '../config'
 
 /**
  * The ${mod.name} of one ${parent.name}, in a tab of its detail page
@@ -760,8 +800,8 @@ import { ${factoryVar(mod)} } from '../config'
  * per mounted list (inactive tabs are hidden, so role queries see only the
  * active one; text and test-id queries see them all).
  */
-export function ${tabComponent(mod.name)}({ id }: { id: string }) {
-  const config = useMemo(() => ${factoryVar(mod)}(id), [id])
+export function ${view.component}({ id }: { id: string }) {
+  const config = useMemo(() => ${view.factory}(id), [id])
   return <ListPage config={config} embedded dialogUrlSync={false} />
 }
 `

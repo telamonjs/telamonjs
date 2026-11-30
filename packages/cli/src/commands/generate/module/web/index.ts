@@ -18,6 +18,7 @@ import {
   childTabLine,
   menuItemLine,
   ownTabLines,
+  parentView,
   tabComponent,
   messagesBlock,
   renderClient,
@@ -60,7 +61,7 @@ export async function planWeb(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   }
   const web = ctx.layout.web
   const dir = join(web, 'src/app/admin', mod.name)
-  const standalone = mod.parent?.standalone !== false
+  const standalone = mod.parents.every(p => p.standalone)
 
   const emit = async (path: string, body: string, seam?: string, owned = false) => {
     const formatted = ctx.format ? await ctx.format(path, body) : body
@@ -78,7 +79,7 @@ export async function planWeb(plan: GenerationPlan, mod: NormalizedModule, ctx: 
     await planMenu(plan, mod, ctx, emit)
   }
   if (mod.detail) await planDetail(plan, mod, ctx, emit)
-  if (mod.parent?.tab) await planChildTab(plan, mod, ctx, emit)
+  for (const p of mod.parents) if (p.tab) await planChildTab(plan, mod, p.field, ctx, emit)
   planMessages(plan, mod, ctx)
 }
 
@@ -106,8 +107,8 @@ async function planDetail(plan: GenerationPlan, mod: NormalizedModule, ctx: WebC
     if (tab.id === 'data') await emit(path, preset.render('web.tab.data', mod, () => renderDataTab(mod)))
     else await emit(path, renderOwnedTab(mod, tab), undefined, true)
   }
-  const children = mod.inverse.filter(i => i.tab).map(i => ctx.modules.find(m => m.name === i.module) as NormalizedModule)
-  const lines = [...ownTabLines(mod), ...children.map(childTabLine)]
+  const children = mod.inverse.filter(i => i.tab).map(i => ({ child: ctx.modules.find(m => m.name === i.module) as NormalizedModule, field: i.field }))
+  const lines = [...ownTabLines(mod), ...children.map(({ child, field }) => childTabLine(child, field))]
   const path = tabsFile(ctx, mod.name)
   await emit(path, preset.render('web.tabs', mod, () => renderTabs(mod, lines)), undefined, true)
   const rel = relative(ctx.root, path)
@@ -115,20 +116,21 @@ async function planDetail(plan: GenerationPlan, mod: NormalizedModule, ctx: WebC
 }
 
 /**
- * A sub-resource's tab component, plus its line in the parent's `tabs.ts`
- * when that file exists. A generated parent writes the line itself (it knows
- * its children), so a missing file only warns for a hand-written parent.
+ * A sub-resource's tab component under the parent of `field`, plus its line in
+ * that parent's `tabs.ts` when the file exists. A generated parent writes the
+ * line itself (it knows its children), so a missing file only warns for a
+ * hand-written parent.
  */
-async function planChildTab(plan: GenerationPlan, mod: NormalizedModule, ctx: WebContext, emit: Emit): Promise<void> {
-  const parent = mod.parent as NonNullable<NormalizedModule['parent']>
+async function planChildTab(plan: GenerationPlan, mod: NormalizedModule, field: string, ctx: WebContext, emit: Emit): Promise<void> {
+  const { parent, component } = parentView(mod, field)
   await emit(
-    join(ctx.layout.web, 'src/app/admin', mod.name, '_components', `${tabComponent(mod.name)}.tsx`),
-    ctx.config.preset.render('web.tab.child', mod, () => renderChildTab(mod))
+    join(ctx.layout.web, 'src/app/admin', mod.name, '_components', `${component}.tsx`),
+    ctx.config.preset.render('web.tab.child', mod, () => renderChildTab(mod, field))
   )
   const path = tabsFile(ctx, parent.module)
   const generatedParent = ctx.modules.some(m => m.name === parent.module)
   if (generatedParent && plan.read(path) === undefined) return
-  const line = childTabLine(mod)
+  const line = childTabLine(mod, field)
   insertTab(plan, path, line, `add \`${line.import}\` and \`${line.entry}\` to the ${parent.module} detail tabs by hand`)
 }
 

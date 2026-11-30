@@ -32,7 +32,7 @@ const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   enum: ['values', 'default'],
   ref: ['module', 'model', 'client', 'display'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'unique', 'list', 'detail', 'parent', 'permissions', 'menu', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'own', 'meta']
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/
@@ -117,15 +117,39 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   const known = Object.keys(fields)
   const typeOf = (name: string) => fields[name]?.type as ModuleFieldType | undefined
 
-  /** Checks a list of field names; `accept` returns an error message for a field it refuses. */
-  const fieldList = (path: string, value: unknown, accept?: (name: string, type: ModuleFieldType) => string | undefined) => {
+  // ── server ────────────────────────────────────────────────────────────────
+  const server: string[] = []
+  if (d.server !== undefined) {
+    if (!isObj(d.server) || (d.server.fields !== undefined && !Array.isArray(d.server.fields))) {
+      add('server', 'must be { fields: [{ name, type, attributes? }] }: Prisma columns only the server writes')
+    } else {
+      const columns = new Map(known.filter(n => typeOf(n) === 'ref').map(n => [`${n}Id`, n]))
+      ;((d.server.fields ?? []) as unknown[]).forEach((f, i) => {
+        const at = `server.fields[${i}]`
+        if (!isObj(f)) return add(at, 'must be { name, type, attributes? }')
+        for (const key of Object.keys(f)) if (!['name', 'type', 'attributes'].includes(key)) add(at, `unknown key "${key}" (expected one of: name, type, attributes)`)
+        const name = f.name
+        if (typeof name !== 'string' || !CAMEL.test(name)) add(`${at}.name`, `must be a camelCase column name (got ${JSON.stringify(name)})`)
+        else if (known.includes(name)) add(`${at}.name`, `"${name}" is already a field`)
+        else if (columns.has(name)) add(`${at}.name`, `"${name}" is the column of ref "${columns.get(name)}"`)
+        else if (reserved.has(name)) add(`${at}.name`, `"${name}" is reserved (${[...reserved].join(', ')})`)
+        else if (server.includes(name)) add(`${at}.name`, `repeats "${name}"`)
+        else server.push(name)
+        if (!isText(f.type)) add(`${at}.type`, 'must be a Prisma type, e.g. "String" or "String?"')
+        if (f.attributes !== undefined && typeof f.attributes !== 'string') add(`${at}.attributes`, 'must be a string, e.g. "@db.Char(64)"')
+      })
+    }
+  }
+
+  /** Checks a list of field names; `accept` returns an error message for a field it refuses. `extra`: other accepted names. */
+  const fieldList = (path: string, value: unknown, accept?: (name: string, type: ModuleFieldType) => string | undefined, extra: string[] = []) => {
     if (!Array.isArray(value)) return add(path, 'must be an array of field names')
     const seen = new Set<unknown>()
     for (const name of value) {
       if (seen.has(name)) add(path, `repeats ${JSON.stringify(name)}`)
       seen.add(name)
-      if (typeof name !== 'string' || !known.includes(name)) {
-        add(path, `${JSON.stringify(name)} is not a field (fields: ${known.join(', ')})`)
+      if (typeof name !== 'string' || !(known.includes(name) || extra.includes(name))) {
+        add(path, `${JSON.stringify(name)} is not a field (fields: ${[...known, ...extra].join(', ')})`)
         continue
       }
       const type = typeOf(name)
@@ -136,7 +160,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
 
   if (d.display !== undefined) {
     if (typeof d.display !== 'string' || !known.includes(d.display)) add('display', `${JSON.stringify(d.display)} is not a field`)
-    else if (typeOf(d.display) === 'ref') add('display', `"${d.display}" cannot be a ref: display names a row with one of its own fields`)
+    else if (typeOf(d.display) === 'ref' && fields[d.display].optional === true) add('display', `"${d.display}" must be required: a ref names the row with its parent`)
   }
 
   // ── unique ────────────────────────────────────────────────────────────────
@@ -147,8 +171,29 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         const at = `unique[${i}]`
         if (!isObj(u)) return add(at, 'must be { fields, message }')
         if (!Array.isArray(u.fields) || u.fields.length === 0) add(`${at}.fields`, 'must be a non-empty array of field names')
-        else fieldList(`${at}.fields`, u.fields)
+        else fieldList(`${at}.fields`, u.fields, undefined, server)
         if (!isText(u.message)) add(`${at}.message`, 'must be a non-empty string (answered with 409 Conflict)')
+        if (u.where !== undefined) {
+          if (!isObj(u.where) || Object.keys(u.where).length === 0) add(`${at}.where`, 'must map at least one field to a value, e.g. { status: "active" }')
+          else
+            for (const [name, value] of Object.entries(u.where)) {
+              if (!known.includes(name) && !server.includes(name)) add(`${at}.where`, `"${name}" is not a field (fields: ${[...known, ...server].join(', ')})`)
+              else if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) add(`${at}.where.${name}`, 'must be a string, number, boolean or null')
+              else if (typeOf(name) === 'enum' && isObj(fields[name].values) && !Object.keys(fields[name].values as Obj).includes(value as string)) {
+                add(`${at}.where.${name}`, `must be one of: ${Object.keys(fields[name].values as Obj).join(', ')}`)
+              }
+            }
+        }
+      })
+  }
+
+  // ── index ─────────────────────────────────────────────────────────────────
+  if (d.index !== undefined) {
+    if (!Array.isArray(d.index)) add('index', 'must be an array of field-name lists, e.g. [["status", "createdAt"]]')
+    else
+      d.index.forEach((cols: unknown, i) => {
+        if (Array.isArray(cols) && cols.length === 0) add(`index[${i}]`, 'must be a non-empty array of field names')
+        else fieldList(`index[${i}]`, cols, undefined, [...server, 'createdAt', 'updatedAt'])
       })
   }
 
@@ -196,20 +241,25 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
 
   // ── parent ────────────────────────────────────────────────────────────────
   if (d.parent !== undefined) {
-    if (!isObj(d.parent)) add('parent', 'must be { field, tab?, standalone? }')
-    else {
-      const p = d.parent
-      if (typeof p.field !== 'string' || typeOf(p.field) !== 'ref') add('parent.field', `must name a ref field (got ${JSON.stringify(p.field)})`)
-      else if (!filters.includes(p.field)) add('parent.field', `add "${p.field}" to list.filters: a sub-resource is listed through ?${p.field}Id=`)
+    const many = Array.isArray(d.parent)
+    if (many && (d.parent as unknown[]).length === 0) add('parent', 'must list at least one parent')
+    const seen = new Set<unknown>()
+    ;(many ? (d.parent as unknown[]) : [d.parent]).forEach((p, i) => {
+      const at = many ? `parent[${i}]` : 'parent'
+      if (!isObj(p)) return add(at, 'must be { field, tab?, standalone? }')
+      if (typeof p.field !== 'string' || typeOf(p.field) !== 'ref') add(`${at}.field`, `must name a ref field (got ${JSON.stringify(p.field)})`)
+      else if (seen.has(p.field)) add(`${at}.field`, `repeats "${p.field}"`)
+      else if (!filters.includes(p.field)) add(`${at}.field`, `add "${p.field}" to list.filters: a sub-resource is listed through ?${p.field}Id=`)
+      seen.add(p.field)
       if (p.tab !== undefined) {
-        if (!isObj(p.tab)) add('parent.tab', 'must be { label, order }')
+        if (!isObj(p.tab)) add(`${at}.tab`, 'must be { label, order }')
         else {
-          if (!isText(p.tab.label)) add('parent.tab.label', 'must be a non-empty string')
-          if (typeof p.tab.order !== 'number') add('parent.tab.order', 'must be a number')
+          if (!isText(p.tab.label)) add(`${at}.tab.label`, 'must be a non-empty string')
+          if (typeof p.tab.order !== 'number') add(`${at}.tab.order`, 'must be a number')
         }
       }
-      if (p.standalone !== undefined && typeof p.standalone !== 'boolean') add('parent.standalone', 'must be a boolean')
-    }
+      if (p.standalone !== undefined && typeof p.standalone !== 'boolean') add(`${at}.standalone`, 'must be a boolean')
+    })
   }
 
   // ── permissions, menu, own, meta ──────────────────────────────────────────
@@ -289,8 +339,9 @@ function checkField(
       const explicit = ['model', 'client', 'display'].filter(k => f[k] !== undefined)
       if (explicit.length > 0 && explicit.length < 3) add(at, 'a hand-written parent needs all three of model, client and display')
       if (typeof f.module !== 'string' || !KEBAB.test(f.module)) add(`${at}.module`, 'must be the parent module name in kebab-case')
-      else if (f.module === moduleName) add(`${at}.module`, `"${f.module}" refers to the module itself: self relations stay hand-written`)
-      else if (options.modules && !options.modules.includes(f.module) && explicit.length === 0) {
+      else if (f.module === moduleName) {
+        if (f.optional !== true) add(`${at}.optional`, `"${f.module}" refers to the module itself: it must be optional (the first row has no parent)`)
+      } else if (options.modules && !options.modules.includes(f.module) && explicit.length === 0) {
         add(`${at}.module`, `unknown module "${f.module}": add its definition, or name the hand-written parent's model, client and display`)
       }
       break

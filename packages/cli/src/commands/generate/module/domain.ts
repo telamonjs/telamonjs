@@ -77,7 +77,10 @@ export type ${enumType(mod, f.name)} = (typeof ${enumConst(mod.model, f.name)})[
   const props = mod.fields.flatMap((f) => {
     const own = `  ${f.column}: ${wireType(f, mod)}${nullable(f)}`
     // List and detail rows carry the parent's display field (design §2.3).
-    return f.type === 'ref' ? [own, `  ${f.name}: { ${key(f.ref.display)}: string }${nullable(f)}`] : [own]
+    if (f.type !== 'ref') return [own]
+    // a parent named by a ref (a join module) shows that ref's parent
+    const shown = f.ref.displayField ? `{ ${key(f.ref.displayField)}: string }` : 'string'
+    return [own, `  ${f.name}: { ${key(f.ref.display)}: ${shown} }${nullable(f)}`]
   })
   const limited = mod.fields.flatMap((f) => {
     const l = limits(f)

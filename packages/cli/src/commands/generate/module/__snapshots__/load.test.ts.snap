@@ -107,6 +107,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/communities.ts",
+      "index": [],
       "inverse": [
         {
           "field": "community",
@@ -149,9 +150,13 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       "model": "Community",
       "name": "communities",
       "own": [],
+      "parents": [],
       "permissions": {
         "read": "communities.read",
         "write": "communities.write",
+      },
+      "server": {
+        "fields": [],
       },
       "unique": [
         {
@@ -221,6 +226,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/community-visits.ts",
+      "index": [],
       "inverse": [],
       "label": {
         "one": "Visita",
@@ -256,9 +262,23 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
           "order": 30,
         },
       },
+      "parents": [
+        {
+          "field": "community",
+          "module": "communities",
+          "standalone": false,
+          "tab": {
+            "label": "Visitas",
+            "order": 30,
+          },
+        },
+      ],
       "permissions": {
         "read": "communities.read",
         "write": "communities.write",
+      },
+      "server": {
+        "fields": [],
       },
       "unique": [],
     },
@@ -304,6 +324,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/territories.ts",
+      "index": [],
       "inverse": [
         {
           "field": "origin",
@@ -348,9 +369,13 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       "model": "Territory",
       "name": "territories",
       "own": [],
+      "parents": [],
       "permissions": {
         "read": "territories.read",
         "write": "territories.write",
+      },
+      "server": {
+        "fields": [],
       },
       "unique": [],
     },

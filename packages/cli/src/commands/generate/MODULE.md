@@ -151,3 +151,57 @@ well); after a child-only run, `--check` says what is stale:
   would modify apps/api/src/modules/projects/generated/projects.int.spec.ts
   would modify packages/shared/prisma/schema.prisma
 ```
+
+## Trees, join modules and server columns
+
+Output of the definitions in
+[`module/__fixtures__/options`](./module/__fixtures__/options) (a `categories`
+tree, `projects`, `tasks` with a server column, partial uniques and indexes, the
+`project-tasks` join module with two parents and `display: 'task'`), in a
+schema folder with `previewFeatures = ["partialIndexes"]`.
+
+`packages/shared/prisma/schema/tasks.prisma`, the block attributes:
+
+```prisma
+  @@unique([codeHash], where: { status: "active" })
+  @@unique([categoryId, title], where: { status: "active" })
+  @@index([categoryId])
+  @@index([status, createdAt])
+  @@index([codeHash, status])
+```
+
+`packages/shared/prisma/schema/categories.prisma`, the self reference:
+
+```prisma
+  parent    Category? @relation("CategoryParent", fields: [parentId], references: [id], onDelete: Restrict)
+  parentId  String?
+  ...
+  categoriesParent Category[] @relation("CategoryParent")
+```
+
+`apps/api/src/modules/tasks/generated/tasks.service.base.ts`, the server column
+left out of every query:
+
+```ts
+export const taskOmit = {
+  codeHash: true,
+} satisfies Prisma.TaskOmit
+
+export type TaskRow = Prisma.TaskGetPayload<{ include: typeof taskInclude; omit: typeof taskOmit }>
+```
+
+`apps/web/src/app/admin/tasks/[id]/tabs.ts`, the join module's tab on one of
+its two parents:
+
+```ts
+export const tabs: DetailTab[] = [
+  { id: 'data', label: msg('tasks.tabs.data'), order: 10, component: DataTab },
+  { id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForTaskTab },
+]
+```
+
+Without the preview feature, the run warns:
+
+```
+packages/shared/prisma/schema/schema.prisma: add "partialIndexes" to previewFeatures of the generator block: unique.where of tasks needs it (prisma validate refuses where: without it)
+```

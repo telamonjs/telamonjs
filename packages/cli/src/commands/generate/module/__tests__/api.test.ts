@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { patternSample } from '../api/spec.js'
 import { generateModule } from '../command.js'
@@ -183,6 +184,84 @@ describe('generate module — monorepo API', () => {
     await expect(generateModule(['nope'], { cwd: root })).rejects.toThrow(/Unknown module nope/)
     rmSync(at('apps'), { recursive: true })
     await expect(generateModule([], { cwd: root })).rejects.toThrow(/monorepo layout/)
+  })
+})
+
+describe('generate module — definition options (server columns, indexes, partial uniques, self refs, several parents, a ref display)', () => {
+  const OPTIONS = join(dirname(fileURLToPath(import.meta.url)), '../__fixtures__/options')
+  const model = (name: string) => read(`packages/shared/prisma/schema/${name}.prisma`)
+  const base = (name: string) => read(`apps/api/src/modules/${name}/generated/${name}.service.base.ts`)
+  const spec = (name: string) => read(`apps/api/src/modules/${name}/generated/${name}.int.spec.ts`)
+
+  beforeEach(() => {
+    makeMonorepo(root, { schemaFolder: true })
+    cpSync(OPTIONS, at('telamonjs/modules'), { recursive: true })
+  })
+
+  it('server columns: in the model, omitted from every query, out of the DTOs and the domain type', async () => {
+    const run = await generateModule([], { cwd: root })
+    expect(run.exitCode).toBe(0)
+    expect(model('tasks')).toMatch(/\n {2}codeHash +String\?\n/)
+    const service = base('tasks')
+    expect(service).toContain('export const taskOmit = {\n  codeHash: true,\n} satisfies Prisma.TaskOmit\n')
+    expect(service).toContain('export type TaskRow = Prisma.TaskGetPayload<{ include: typeof taskInclude; omit: typeof taskOmit }>')
+    // findMany, findUnique, create and update all omit it
+    expect(service.match(/omit: taskOmit/g)).toHaveLength(4)
+    expect(read('apps/api/src/modules/tasks/generated/tasks.dto.ts')).not.toContain('codeHash')
+    expect(read('packages/shared/src/domain/tasks.ts')).not.toContain('codeHash')
+    // a module without server columns is unchanged
+    expect(base('projects')).not.toContain('omit')
+  })
+
+  it('index and partial uniques: block attributes, the 409 mapping, and the preview feature they need', async () => {
+    const run = await generateModule([], { cwd: root })
+    expect(model('tasks')).toContain(
+      [
+        '  @@unique([codeHash], where: { status: "active" })',
+        '  @@unique([categoryId, title], where: { status: "active" })',
+        // a partial unique covers only some rows: the ref keeps its own index
+        '  @@index([categoryId])',
+        '  @@index([status, createdAt])',
+        '  @@index([codeHash, status])',
+      ].join('\n')
+    )
+    expect(base('tasks')).toContain("{ columns: ['codeHash'], index: 'tasks_codeHash_key', message: 'An active task already has this code' },")
+    expect(run.warnings).toEqual([
+      'packages/shared/prisma/schema/schema.prisma: add "partialIndexes" to previewFeatures of the generator block: unique.where of tasks needs it (prisma validate refuses where: without it)',
+    ])
+    const schema = 'packages/shared/prisma/schema/schema.prisma'
+    writeFileSync(at(schema), read(schema).replace('generator client {\n', 'generator client {\n  previewFeatures = ["partialIndexes"]\n'))
+    expect((await generateModule([], { cwd: root, check: true })).warnings).toEqual([])
+    // the spec meets the where on both rows; a unique on a server column is the owned service's to test
+    const tasks = spec('tasks')
+    expect(tasks).toContain("it.todo('answers 409 with the message of unique [codeHash] (a server column: test it in ../tasks.spec.ts)')")
+    expect(tasks).toContain("const first = await create(MODULE, { ...(await bodies[MODULE]()), status: 'active' })")
+    expect(tasks).toContain("body: { ...(await bodies[MODULE]()), status: 'active', categoryId: first.categoryId, title: first.title },")
+  })
+
+  it('a self ref: a named, optional relation with its other side on the same model; the spec never recurses', async () => {
+    expect((await generateModule(['categories'], { cwd: root })).exitCode).toBe(0)
+    const categories = model('categories')
+    expect(categories).toMatch(/\n {2}parent +Category\? +@relation\("CategoryParent", fields: \[parentId\], references: \[id\], onDelete: Restrict\)\n/)
+    expect(categories).toMatch(/\n {2}categoriesParent Category\[\] @relation\("CategoryParent"\)\n/)
+    const categoriesSpec = spec('categories')
+    // the body leaves the self ref out (bodies would call themselves forever)
+    expect(categoriesSpec).toContain("    'categories': async () => ({\n      name: `name-${uniq()}`,\n    }),")
+    // the filter test points a new child at a row of the list
+    expect(categoriesSpec).toContain('const child = await create(MODULE, { ...(await bodies[MODULE]()), parentId: rows[0].id })')
+    // a row cannot be its own parent
+    expect(base('categories')).toContain("if (dto.parentId === id) throw new BadRequestException('parentId: a row cannot be its own parent')")
+  })
+
+  it('several parents: the join module is listed through each one; a ref display reads through the parent', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const join = spec('project-tasks')
+    expect(join).toContain('lists only the rows of one project (its tab in projects)')
+    expect(join).toContain('lists only the rows of one task (its tab in tasks)')
+    // the join module's own rows name the task; a ref to it selects the task's title through it
+    expect(base('project-tasks')).toContain('  task: { select: { id: true, title: true } },')
+    expect(base('task-reviews')).toContain('  projectTask: { select: { id: true, task: { select: { title: true } } } },')
+    expect(read('packages/shared/src/domain/task-reviews.ts')).toContain('  projectTask: { task: { title: string } }')
   })
 })
 

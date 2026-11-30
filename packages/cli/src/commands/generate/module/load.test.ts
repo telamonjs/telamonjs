@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,6 +57,44 @@ describe('loadModules', () => {
     expect((await loadModules(tempApp({}))).modules).toEqual([])
   })
 
+  it('normalizes server columns, indexes, partial uniques, self refs, several parents and a ref display', async () => {
+    const options = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'options')
+    const files = Object.fromEntries(
+      ['categories', 'projects', 'tasks', 'project-tasks', 'task-reviews'].map(n => [`telamonjs/modules/${n}.ts`, readFileSync(join(options, `${n}.ts`), 'utf-8')])
+    )
+    const { modules } = await loadModules(tempApp(files))
+    const byName = Object.fromEntries(modules.map(m => [m.name, m]))
+    const tasks = byName.tasks
+    expect(tasks.server).toEqual({ fields: [{ name: 'codeHash', type: 'String?' }] })
+    expect(tasks.index).toEqual([['status', 'createdAt'], ['codeHash', 'status']])
+    expect(tasks.unique).toEqual([
+      { fields: ['codeHash'], columns: ['codeHash'], message: 'An active task already has this code', where: { status: 'active' } },
+      { fields: ['category', 'title'], columns: ['categoryId', 'title'], message: 'This category already has an active task with this title', where: { status: 'active' } },
+    ])
+    // a self ref: always a named relation, its other side on the same model
+    const categories = byName.categories
+    expect(categories.fields.find(f => f.name === 'parent')).toMatchObject({ column: 'parentId', ref: { module: 'categories', model: 'Category', relationName: 'CategoryParent', generated: true } })
+    expect(categories.inverse).toEqual([
+      { name: 'categoriesParent', module: 'categories', model: 'Category', field: 'parent', relationName: 'CategoryParent' },
+      { name: 'tasks', module: 'tasks', model: 'Task', field: 'category' },
+    ])
+    // several parents: each gets its tab; the first is still \`parent\`
+    const joined = byName['project-tasks']
+    expect(joined.parents).toEqual([
+      { field: 'project', module: 'projects', tab: { label: 'Tasks', order: 20 }, standalone: false },
+      { field: 'task', module: 'tasks', tab: { label: 'Projects', order: 20 }, standalone: true },
+    ])
+    expect(joined.parent).toEqual(joined.parents[0])
+    expect(byName.projects.inverse).toEqual([{ name: 'projectTasks', module: 'project-tasks', model: 'ProjectTask', field: 'project', tab: { label: 'Tasks', order: 20 } }])
+    expect(tasks.inverse).toEqual([{ name: 'projectTasks', module: 'project-tasks', model: 'ProjectTask', field: 'task', tab: { label: 'Projects', order: 20 } }])
+    // a ref display: the module names its rows with the parent's display, and refs to it read through it
+    expect(joined.display).toBe('task')
+    expect(byName['task-reviews'].fields[0]).toMatchObject({ ref: { module: 'project-tasks', display: 'task', displayField: 'title' } })
+    // the single-object parent and the plain modules keep their shape
+    expect(byName.projects).toMatchObject({ server: { fields: [] }, index: [], parents: [] })
+    expect(byName.projects.parent).toBeUndefined()
+  })
+
   describe('errors name the file and the key', () => {
     it('an invalid definition', async () => {
       const root = tempApp({ 'telamonjs/modules/territories.ts': def(`{ name: 'territories', model: 'territory', label: { one: 'T', other: 'Ts' }, fields: { name: { type: 'text', label: 'Nome' } } }`) })
@@ -106,6 +144,15 @@ describe('loadModules', () => {
     it('no display and no text field', async () => {
       const root = tempApp({ 'telamonjs/modules/counters.ts': def(`{ name: 'counters', model: 'Counter', label: { one: 'C', other: 'Cs' }, fields: { value: { type: 'int', label: 'V' } } }`) })
       await expect(loadModules(root)).rejects.toThrow(/counters\.ts: display: no text field to name a row/)
+    })
+
+    it('a ref display whose parent is named by a ref too', async () => {
+      const root = tempApp({
+        'telamonjs/modules/territories.ts': territories,
+        'telamonjs/modules/plots.ts': def(`{ name: 'plots', model: 'Plot', label: { one: 'P', other: 'Ps' }, display: 'territory', fields: { territory: { type: 'ref', module: 'territories', label: 'T' } } }`),
+        'telamonjs/modules/lots.ts': def(`{ name: 'lots', model: 'Lot', label: { one: 'L', other: 'Ls' }, display: 'plot', fields: { plot: { type: 'ref', module: 'plots', label: 'P' } } }`),
+      })
+      await expect(loadModules(root)).rejects.toThrow(/lots\.ts: display: "plot" points at plots, whose display is a ref too/)
     })
 
     it('an invalid config', async () => {

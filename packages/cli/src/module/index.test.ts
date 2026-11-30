@@ -41,6 +41,25 @@ const ok = defineModule({
   meta: { scope: 'tenant' },
 })
 const _m: ModuleDefinition = ok
+// server-only columns, indexes, partial uniques, a ref as display, several parents
+const join = defineModule({
+  name: 'project-tasks', model: 'ProjectTask', label: { one: 'P', other: 'Ps' }, display: 'task',
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'P' },
+    task: { type: 'ref', module: 'tasks', label: 'T' },
+    status: { type: 'enum', label: 'S', values: { active: 'A' } },
+  },
+  server: { fields: [{ name: 'keyHash', type: 'String?' }] },
+  unique: [{ fields: ['project', 'keyHash'], message: 'dup', where: { status: 'active' } }],
+  index: [['status', 'createdAt'], ['keyHash']],
+  list: { filters: ['project', 'task'] },
+  parent: [{ field: 'project', tab: { label: 'T', order: 1 } }, { field: 'task' }],
+})
+const _j: ModuleDefinition = join
+// @ts-expect-error index entries are field names, server columns or timestamps
+defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, index: [['nope']], fields: { name: { type: 'text', label: 'N' } } })
+// @ts-expect-error where keys are field names or server columns
+defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, unique: [{ fields: ['name'], message: 'm', where: { nope: 1 } }], fields: { name: { type: 'text', label: 'N' } } })
 // @ts-expect-error display must be a field name
 defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, display: 'nope', fields: { name: { type: 'text', label: 'N' } } })
 // @ts-expect-error list columns must be field names

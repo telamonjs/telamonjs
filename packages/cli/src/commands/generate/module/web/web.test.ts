@@ -205,6 +205,66 @@ export const menuConfig = ITEMS
   })
 })
 
+describe('planWeb — self refs, a join module with two parents, a ref display', () => {
+  let root: string
+  let generated: GenerationPlan
+  let created: string[]
+  const web = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8')
+
+  beforeAll(async () => {
+    root = copyFixture()
+    cpSync(join(here, '../__fixtures__/options'), join(root, 'telamonjs/modules'), { recursive: true })
+    generated = await plan(root)
+    created = generated.split().created
+    generated.apply()
+  })
+
+  it('a join module gets a factory, a tab component and a tab line per parent', () => {
+    expect(created).toEqual(
+      expect.arrayContaining([
+        'apps/web/src/app/admin/project-tasks/_components/ProjectTasksForProjectTab.tsx',
+        'apps/web/src/app/admin/project-tasks/_components/ProjectTasksForTaskTab.tsx',
+      ])
+    )
+    // standalone: false on one parent: no list page of its own
+    expect(created).not.toContain('apps/web/src/app/admin/project-tasks/page.tsx')
+    expect(generated.warnings).toEqual([])
+    const config = web('app/admin/project-tasks/config.tsx')
+    expect(config).toMatch(/export const projectTasksConfigForProject = \(\s*projectId: string\s*\)/)
+    expect(config).toMatch(/export const projectTasksConfigForTask = \(\s*taskId: string\s*\)/)
+    expect(web('app/admin/projects/[id]/tabs.ts')).toContain(
+      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.project'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForProjectTab },"
+    )
+    expect(web('app/admin/tasks/[id]/tabs.ts')).toContain(
+      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForTaskTab },"
+    )
+    const messages = JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))
+    expect(messages['project-tasks'].tabFor).toEqual({ project: 'Tasks', task: 'Projects' })
+  })
+
+  it('a ref display: dialog titles show the parent, and selects of a ref to the module read through it', () => {
+    expect(web('app/admin/project-tasks/config.tsx')).toContain('title: (item) => String(item.task.title)')
+    const reviews = web('app/admin/task-reviews/config.tsx')
+    expect(reviews).toContain('label: String(row.task.title)')
+    expect(reviews).toContain('accessorFn: (row) => row.projectTask.task.title,')
+  })
+
+  it('a self ref: its options come from the module itself, imported once', () => {
+    const config = web('app/admin/categories/config.tsx')
+    expect(config.match(/from '@\/lib\/api\/categories-client'/g)).toHaveLength(1)
+    expect(config).toContain('export const categoriesOptions = async ()')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit)', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+  })
+
+  it('passes telamonjs lint', () => {
+    const report = lintProject(join(root, 'apps/web/src/app/admin'))
+    expect(report.findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('generated validation schema (runtime)', () => {
   // The preprocessors config.tsx emits, evaluated as written there.
   it('sends dates as YYYY-MM-DD, empties as null, numbers as numbers, upper-cases codes', async () => {

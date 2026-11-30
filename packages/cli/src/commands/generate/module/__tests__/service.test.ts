@@ -5,7 +5,7 @@
  * behavior of the output is checked, not only its text.
  */
 import 'reflect-metadata'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -153,5 +153,70 @@ export default defineConfig({
     await communities.list({ territoryId: 't1' })
     const scoped = { where: { id: 't1', tenantId: 'tenant-a' }, select: { id: true } }
     expect(lookups).toEqual([scoped, scoped, scoped])
+  })
+})
+
+describe('generated service base — list hook, server columns, self refs', () => {
+  const OPTIONS = join(__dirname, '../__fixtures__/options')
+
+  /** A fake delegate recording the args of every call. */
+  function recorder(row: Record<string, unknown>) {
+    const calls: Record<string, unknown[]> = {}
+    const record = (name: string, result: unknown) => async (args: unknown) => ((calls[name] ??= []).push(args), result)
+    return {
+      calls,
+      delegate: {
+        findMany: record('findMany', [row]),
+        count: record('count', 1),
+        findUnique: record('findUnique', row),
+        findFirst: record('findFirst', { id: 'c0' }),
+        create: record('create', row),
+        update: record('update', row),
+      },
+    }
+  }
+
+  it('listWhere: the owned service adds conditions from its own query parameter, ANDed with scope', async () => {
+    makeMonorepo(root)
+    expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
+    const { calls, delegate } = recorder({ id: 't1' })
+    const Base = service('territories', { territory: delegate }).constructor as new (prisma: unknown) => Service
+    class Territories extends Base {
+      protected async listWhere(query: { mine?: string }) {
+        return query.mine === '1' ? { active: true } : {}
+      }
+    }
+    await new Territories({ client: { territory: delegate } }).list({ mine: '1' })
+    expect((calls.findMany[0] as { where: unknown }).where).toEqual({ AND: [{}, { active: true }] })
+    // the default adds nothing
+    await service('territories', { territory: delegate }).list({ mine: '1' })
+    expect((calls.findMany[1] as { where: unknown }).where).toEqual({ AND: [{}, {}] })
+  })
+
+  it('server columns: every read and write omits them, so toOutput never sees them', async () => {
+    makeMonorepo(root)
+    cpSync(OPTIONS, join(root, 'telamonjs/modules'), { recursive: true })
+    expect((await generateModule(['tasks'], { cwd: root })).exitCode).toBe(0)
+    const { calls, delegate } = recorder({ id: 'k1', title: 'x', category: null })
+    const tasks = service('tasks', { task: delegate, category: delegate })
+    await tasks.list({})
+    await tasks.getById('k1')
+    await tasks.create({ title: 'x', code: 'c' })
+    await tasks.update('k1', { title: 'y' })
+    for (const name of ['findMany', 'findUnique', 'create', 'update']) {
+      expect((calls[name][0] as { omit: unknown }).omit, name).toEqual({ codeHash: true })
+    }
+  })
+
+  it('a self ref: update refuses the row as its own parent (400)', async () => {
+    makeMonorepo(root)
+    cpSync(OPTIONS, join(root, 'telamonjs/modules'), { recursive: true })
+    expect((await generateModule(['categories'], { cwd: root })).exitCode).toBe(0)
+    const { calls, delegate } = recorder({ id: 'c1', name: 'x', parent: null })
+    const categories = service('categories', { category: delegate })
+    await expect(categories.update('c1', { parentId: 'c1' })).rejects.toMatchObject({ status: 400, message: 'parentId: a row cannot be its own parent' })
+    expect(calls.update).toBeUndefined()
+    await categories.update('c1', { parentId: 'c0' })
+    expect(calls.update).toHaveLength(1)
   })
 })

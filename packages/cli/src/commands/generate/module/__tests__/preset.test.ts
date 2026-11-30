@@ -169,7 +169,7 @@ export default defineConfig({ presets: [definePreset({ name: 'w', fragments: { '
     expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
     const service = read('apps/api/src/modules/territories/generated/territories.service.base.ts')
     expect(service).toContain('  protected scope(): Prisma.TerritoryWhereInput {\n    return {\n      tenantId: requireTenant(),\n    }\n  }\n')
-    expect(service).toContain('const where: Prisma.TerritoryWhereInput = { AND: this.scope() }\n')
+    expect(service).toContain('const where: Prisma.TerritoryWhereInput = { AND: [this.scope(), await this.listWhere(query)] }\n')
     expect(service).toContain('findUnique({ where: { id, AND: this.scope() } })')
     expect(service).toContain('update({ where: { id, AND: this.scope() }, data })')
     expect(service).toContain('delete({ where: { id, AND: this.scope() } })')

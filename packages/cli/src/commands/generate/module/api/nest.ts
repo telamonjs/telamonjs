@@ -231,6 +231,7 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
   const n = nestNames(mod)
   const M = mod.model
   const refs = mod.fields.filter((f): f is RefField => f.type === 'ref')
+  const selfRefs = refs.filter((f) => f.ref.module === mod.name)
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!)
   const refFilters = filters.filter((f): f is RefField => f.type === 'ref')
   const enumFilters = filters.filter((f) => f.type === 'enum')
@@ -238,12 +239,21 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
   const decimals = mod.fields.filter((f) => f.type === 'decimal' || f.type === 'coordinate')
 
   const sortable = [...mod.fields.filter((f) => f.type !== 'ref').map((f) => f.column), 'createdAt', 'updatedAt']
-  const include = refs.length
-    ? `export const ${n.delegate}Include = {\n${refs
-        .map((f) => `  ${f.name}: { select: { id: true, ${f.ref.display}: true } },`)
-        .join('\n')}\n} satisfies Prisma.${M}Include\n\nexport type ${M}Row = Prisma.${M}GetPayload<{ include: typeof ${n.delegate}Include }>`
-    : `export type ${M}Row = ${M}`
-  const includeArg = refs.length ? `, include: ${n.delegate}Include` : ''
+  // a parent named by a ref (a join module) is shown through that ref
+  const shown = (f: RefField) => (f.ref.displayField ? `{ select: { ${f.ref.displayField}: true } }` : 'true')
+  // server columns never leave the database through the generated queries
+  const omit = mod.server.fields.length
+    ? `export const ${n.delegate}Omit = {\n${mod.server.fields.map((f) => `  ${f.name}: true,`).join('\n')}\n} satisfies Prisma.${M}Omit\n\n`
+    : ''
+  const payload = [...(refs.length ? [`include: typeof ${n.delegate}Include`] : []), ...(omit ? [`omit: typeof ${n.delegate}Omit`] : [])]
+  const include = `${
+    refs.length
+      ? `export const ${n.delegate}Include = {\n${refs
+          .map((f) => `  ${f.name}: { select: { id: true, ${f.ref.display}: ${shown(f)} } },`)
+          .join('\n')}\n} satisfies Prisma.${M}Include\n\n`
+      : ''
+  }${omit}export type ${M}Row = ${payload.length ? `Prisma.${M}GetPayload<{ ${payload.join('; ')} }>` : M}`
+  const includeArg = `${refs.length ? `, include: ${n.delegate}Include` : ''}${omit ? `, omit: ${n.delegate}Omit` : ''}`
 
   const uniques = mod.unique.length
     ? `[\n${mod.unique
@@ -343,7 +353,7 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
   const sortColumn = mod.fields.find((f) => f.name === sortBy)?.column ?? sortBy
 
   return `import { ${nestImports.join(', ')} } from '@nestjs/common'
-import { Prisma${refs.length ? '' : `, type ${M}`} } from '@prisma/client'
+import { Prisma${refs.length || omit ? '' : `, type ${M}`} } from '@prisma/client'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
 import { isPrismaKnownRequestError } from '@telamonjs/data/nest'
 ${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
@@ -373,11 +383,11 @@ export class ${n.base} {
     const sortBy = query.sortBy && SORTABLE.has(query.sortBy) ? query.sortBy : ${q(sortColumn)}
     const sortOrder = query.sortOrder === 'asc' || query.sortOrder === 'desc' ? query.sortOrder : ${q(sortOrder)}
 
-    const where: Prisma.${M}WhereInput = { AND: this.scope() }
+    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await this.listWhere(query)] }
 ${listWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await Promise.all([
       this.prisma.client.${n.delegate}.findMany({
-        where,${refs.length ? `\n        include: ${n.delegate}Include,` : ''}
+        where,${refs.length ? `\n        include: ${n.delegate}Include,` : ''}${omit ? `\n        omit: ${n.delegate}Omit,` : ''}
         orderBy: { [sortBy]: sortOrder },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -402,7 +412,7 @@ ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = awai
 
   async update(id: string, dto: ${n.update}) {
     await this.find(id)
-${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeUpdate(id, this.toData(dto))
+${selfRefs.map((f) => `    if (dto.${f.column} === id) throw new BadRequestException(${q(`${f.column}: a row cannot be its own parent`)})\n`).join('')}${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeUpdate(id, this.toData(dto))
     try {
       return this.toOutput(await this.prisma.client.${n.delegate}.update({ where: { id, AND: this.scope() }, data${includeArg} }))
     } catch (error) {
@@ -436,6 +446,16 @@ ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = awai
 
   /** Hook: runs before a row is deleted; throw to refuse. */
   protected async beforeDelete(_id: string): Promise<void> {}
+
+  /**
+   * Hook: conditions of the list only, from its query string, ANDed with
+   * \`scope()\` and the filters. A query parameter the definition cannot declare
+   * arrives here (the query is not whitelisted): type it in the subclass as
+   * \`${n.query} & { overdue?: string }\`.
+   */
+  protected async listWhere(_query: ${n.query}): Promise<Prisma.${M}WhereInput> {
+    return {}
+  }
 
   /** Hook: conditions every query adds to its \`where\` (list, read, update, delete), e.g. a tenant column. */
   protected scope(): Prisma.${M}WhereInput {
@@ -507,7 +527,7 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * beforeUpdate, beforeDelete, scope, toOutput${findParent}) or any public method.
+ * beforeUpdate, beforeDelete, scope, listWhere, toOutput${findParent}) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}

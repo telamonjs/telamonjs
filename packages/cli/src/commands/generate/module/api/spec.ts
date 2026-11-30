@@ -128,7 +128,8 @@ function valueOf(f: NormalizedField, mod: NormalizedModule): string {
 /** The `bodies` entry of a module: its parents first, then the body. */
 function bodyBuilder(mod: NormalizedModule): string {
   const lines: string[] = []
-  const props = mod.fields.map((f) => {
+  // a ref to the module itself is optional: left out, or each body would create its own parent forever
+  const props = mod.fields.filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).map((f) => {
     if (f.type !== 'ref') return `${f.column}: ${valueOf(f, mod)},`
     if (f.ref.generated) lines.push(`const ${f.column} = await parent(${q(f.ref.module)})`)
     else {
@@ -214,19 +215,27 @@ export function specFile(
   const editable = mod.fields.find((f) => f.name === mod.display && f.type !== 'ref') ?? mod.fields.find((f) => f.type !== 'ref')
   const change = editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}'
 
-  const uniques = mod.unique.map(
-    (u) => `
-  it(${q(`answers 409 with the message of unique [${u.fields.join(', ')}]`)}, async () => {
-    const first = await create(MODULE, await bodies[MODULE]())
+  const uniques = mod.unique.map((u) => {
+    const name = `answers 409 with the message of unique [${u.fields.join(', ')}]`
+    // a server column is not in the API's answer: the owned service that writes it tests it
+    if (u.fields.some((f) => !mod.fields.some((x) => x.name === f))) return `\n  it.todo(${q(`${name} (a server column: test it in ../${mod.name}.spec.ts)`)})\n`
+    // a partial unique holds for the rows its where selects: both rows meet it
+    const where = Object.entries(u.where ?? {})
+      .filter(([column]) => mod.fields.some((f) => f.column === column))
+      .map(([column, value]) => `${column}: ${typeof value === 'string' ? q(value) : String(value)}`)
+    const meet = where.map((w) => `, ${w}`).join('')
+    return `
+  it(${q(name)}, async () => {
+    const first = await create(MODULE, ${meet ? `{ ...(await bodies[MODULE]())${meet} }` : 'await bodies[MODULE]()'})
     const res = await api.request('POST', \`/\${MODULE}\`, {
       token: tokens.writer,
-      body: { ...(await bodies[MODULE]()), ${u.fields.map((name) => `${field(name).column}: first.${field(name).column}`).join(', ')} },
+      body: { ...(await bodies[MODULE]())${meet}, ${u.fields.map((name) => `${field(name).column}: first.${field(name).column}`).join(', ')} },
     })
     expect(res.status).toBe(409)
     expect(res.body.message).toBe(${q(u.message)})
   })
 `
-  )
+  })
 
   const byName = new Map(modules.map((m) => [m.name, m]))
   const children = mod.inverse
@@ -246,6 +255,20 @@ export function specFile(
     const f = field(name)
     const c = f.column
     const bad = f.type === 'ref' ? [`a ${c} the caller cannot see answers 404`, UNKNOWN_UUID, 404] : [`a ${c} outside the list answers 400`, 'not-an-option', 400]
+    // a ref to the module itself: the bodies leave it out, so a child of a listed row is created
+    if (f.type === 'ref' && f.ref.module === mod.name) {
+      return `
+    it(${q(`filters by ${c}`)}, async () => {
+      const child = await create(MODULE, { ...(await bodies[MODULE]()), ${c}: rows[0].id })
+      const res = await list(\`${c}=\${rows[0].id}&${NEWEST}\`)
+      expect(res.body.data.map((r: Row) => r.id)).toEqual([child.id])
+    })
+
+    it(${q(bad[0] as string)}, async () => {
+      expect((await list('${c}=${bad[1]}')).status).toBe(${bad[2]})
+    })
+`
+    }
     return `
     it(${q(`filters by ${c}`)}, async () => {
       const res = await list(\`${c}=\${encodeURIComponent(rows[0].${c})}&${NEWEST}\`)
@@ -259,10 +282,11 @@ export function specFile(
 `
   })
   // a sub-resource's tab lists the rows of one parent through ?<parent>Id= (design §2.5)
-  const parentField = mod.parent ? field(mod.parent.field) : undefined
-  const subResource =
-    parentField?.type === 'ref' && parentField.ref.generated
-      ? `
+  const subResource = mod.parents
+    .map((p) => field(p.field))
+    .filter((f): f is Extract<NormalizedField, { type: 'ref' }> => f.type === 'ref' && f.ref.generated && f.ref.module !== mod.name)
+    .map(
+      (parentField) => `
     it(${q(`lists only the rows of one ${parentField.name} (its tab in ${parentField.ref.module})`)}, async () => {
       const sibling = await create(MODULE, { ...(await bodies[MODULE]()), ${parentField.column}: rows[0].${parentField.column} })
       const res = await list(\`${parentField.column}=\${rows[0].${parentField.column}}&${NEWEST}\`)
@@ -271,7 +295,8 @@ export function specFile(
       expect(ids).not.toContain(rows[1].id)
     })
 `
-      : ''
+    )
+    .join('')
   const searchColumns = mod.list.search.map((name) => field(name).column)
   const search = searchColumns.length
     ? `
