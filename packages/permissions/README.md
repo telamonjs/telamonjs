@@ -8,7 +8,9 @@ RBAC **materialized into the JWT**. Permissions are resolved once at login and
 carried in the token, so every check is a pure array lookup on the claims:
 **no database query per request**. The core is client-safe (fine inside a
 React component); `@telamonjs/permissions/nest` adds a `@Permissions(...)`
-decorator and a guard that reads the same array off `request.user`.
+decorator and a guard that reads the same array off `request.user`. Need
+roles scoped to a branch or team, revoked within a minute? See
+[scoped role assignments](#scoped-role-assignments-resolved-on-the-server).
 
 Zero runtime dependencies · dual ESM/CJS · `sideEffects: false`.
 
@@ -201,6 +203,70 @@ export const PermissionsGuard = createPermissionsGuard({
 })
 ```
 
+## Scoped role assignments, resolved on the server
+
+The flat claim can't say "manager **of branch B1**", and it only changes when
+the token is refreshed. `createAccessControl` resolves access from the
+database instead, through a loader you write, cached per user for `ttlMs`
+(default one minute: the longest a revoked assignment keeps granting). The
+token path above is untouched.
+
+A user holds a role through an **assignment** (`RoleAssignment`): an optional
+target (`scopeLevel` + `scopeId`) and an optional validity window. Each
+permission in a role carries a **level** (`RolePermission.level`) from your
+ordered list, narrowest first; none means the widest.
+
+```ts
+import { createAccessControl, prismaScopeWhere } from '@telamonjs/permissions'
+
+export const access = createAccessControl({
+  levels: ['own', 'team', 'branch', 'organization'],
+  load: async (userId) =>
+    (await prisma.roleAssignment.findMany({
+      where: { userId },
+      select: {
+        scopeLevel: true, scopeId: true, validFrom: true, validUntil: true,
+        role: { select: { permissions: { select: { level: true, permission: { select: { code: true } } } } } },
+      },
+    })).map(({ role, ...a }) => ({
+      ...a,
+      role: { permissions: role.permissions.map((p) => ({ code: p.permission.code, level: p.level })) },
+    })),
+  createError: () => new ForbiddenException(), // assert's error; default AccessDeniedError (status 403)
+})
+
+const scope = await access.where(user, 'orders.read')
+// { kind: 'all' } | { kind: 'none' } | { kind: 'scoped', scopes: [{ level: 'branch', ids: ['B1'] }] }
+await prisma.order.findMany({
+  where: prismaScopeWhere(scope, { own: 'createdById', team: 'teamId', branch: 'branchId', organization: 'organizationId' }),
+})
+
+await access.can(user, 'orders.read')                              // at any scope
+await access.assert(user, 'orders.write', { own: order.createdById, branch: order.branchId })
+await access.canGrant(actor, role, { level: 'team', id: 'T1', within: { branch: 'B1' } })
+access.invalidate(userId)                                          // after changing the user's assignments
+```
+
+What a role permission at level `L` reaches, in an assignment targeted at `T`:
+
+- `L` at or above `T`: the target (`{ level: T, ids: [scopeId] }`); an
+  assignment never reaches past it. Unscoped and `L` the widest: `all`.
+- `L` the narrowest level: the user (`ids: [user.id]`).
+- A middle `L` below `T`: the user's own targets at `L` (their assignments there).
+
+`canGrant(granter, role, target?)` is the privilege ceiling: the granter must
+hold every permission of the role at a level at least as wide as the one the
+assignment gives, and reach the target (its ancestors go in `within`).
+Unscoped widest-level grants need a granter who reaches everything.
+
+In Nest, `createPermissionsGuard({ access })` checks `@Permissions` against the
+assignments (held at any scope) instead of the token array; services narrow
+with `where`/`assert`. Bypass roles and API-key principals still read the
+token (`bypassRoles: []` lets only assignments decide). The cache is in
+memory per process: `invalidate` reaches one replica, the TTL bounds them all.
+In a multi-tenant app, scope every assignment (an organization-wide role is
+`scopeLevel: 'organization'`), since an unscoped widest grant is `all`.
+
 ## Role helpers
 
 ```ts
@@ -229,8 +295,12 @@ cat node_modules/@telamonjs/permissions/src/prisma/schema.prisma
 | --- | --- |
 | `Role` | `id`, `name`, unique `code` (`superadmin`, `admin`, …), `description?`, `system` (built-in, not deletable) |
 | `Permission` | `id`, unique `code` (`module.action`), `module`, `action`, `category?`, `description?` |
-| `RolePermission` | `roleId` + `permissionId`, unique together |
+| `RolePermission` | `roleId` + `permissionId`, unique together; `level?` (scoped roles; null = the widest level) |
 | `UserRole` | `userId` + `roleId`, unique together (multi-role) |
+| `RoleAssignment` | scoped roles: `userId`, `roleId`, `scopeLevel?` + `scopeId?`, `validFrom?`, `validUntil?` (exclusive), `grantedBy?` |
+
+`RolePermission.level` and `RoleAssignment` are additive: apps on the token
+path ignore them.
 
 `action` is a `String` holding the suffix of the code (`read`, `write`,
 `execute`, `approve`), not an enum: a new action needs no migration, and the
