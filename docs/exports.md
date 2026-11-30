@@ -203,6 +203,7 @@ Runtime:
 - `PopoverTrigger`
 - `Progress`
 - `ProgressTracker` — deprecated here, import from `@telamonjs/ui/charts`
+- `QueryBuilder`
 - `QueryClientProvider`
 - `QueryErrorState`
 - `QueryProvider`
@@ -558,6 +559,11 @@ Types:
 - `ProvidersConfig` (type)
 - `QueryBuilderField` (type)
 - `QueryBuilderFieldType` (type)
+- `QueryBuilderGroup` (type)
+- `QueryBuilderOperator` (type)
+- `QueryBuilderProps` (type)
+- `QueryBuilderRule` (type)
+- `QueryBuilderValue` (type)
 - `QueryConfig` (type)
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
@@ -1495,6 +1501,7 @@ Types:
 - `BooleanField` (type)
 - `CoordinateField` (type)
 - `DateField` (type)
+- `DateTimeField` (type)
 - `DecimalField` (type)
 - `EnumField` (type)
 - `FieldBase` (type)
@@ -1502,6 +1509,7 @@ Types:
 - `FieldKindValidator` (type)
 - `IntField` (type)
 - `InverseRelation` (type)
+- `JsonField` (type)
 - `KindField` (type)
 - `ModelField` (type)
 - `ModelInverse` (type)
@@ -1520,6 +1528,8 @@ Types:
 - `ModuleTab` (type)
 - `ModuleTemplateId` (type)
 - `ModuleUnique` (type)
+- `MoneyField` (type)
+- `MultiEnumField` (type)
 - `NormalizedField` (type)
 - `NormalizedModule` (type)
 - `NormalizedRefField` (type)

@@ -145,12 +145,19 @@ reserved.
 | --- | --- | --- | --- |
 | `text` | `String`, trimmed; an optional empty value is `null` | `pattern` (checked after `transform`), `maxLength`, `transform: 'upper' \| 'lower'`, `default` | `{ type: 'text', label: 'Code', transform: 'upper', pattern: '^[A-Z]{2,4}$' }` |
 | `date` | `DateTime @db.Date`, a `'YYYY-MM-DD'` string on the wire | `default` (`'YYYY-MM-DD'`) | `{ type: 'date', label: 'Due', optional: true }` |
+| `datetime` | `DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire (answered in UTC); a date-time field in the form | none | `{ type: 'datetime', label: 'Starts at' }` |
 | `boolean` | `Boolean` | `default` | `{ type: 'boolean', label: 'Active', default: true }` |
-| `int` | `Int` (int4) | `default` | `{ type: 'int', label: 'People', default: 1 }` |
-| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3 }` |
+| `int` | `Int` (int4) | `min`, `max`, `default` | `{ type: 'int', label: 'People', min: 1, default: 1 }` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3, min: 0 }` |
+| `money` | `Int` of cents (up to 21,474,836.47), a number of cents on the wire; the form edits units in a `currency` field, the list and detail show the currency | `currency` (ISO 4217; default the app's, from `TelamonjsI18nProvider`), `min`, `max`, `default` (all in cents) | `{ type: 'money', label: 'Price', min: 0 }` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
-| `enum` | `String` checked against `values` (a new value needs no migration) | `values` (value → label), `default` | `{ type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } }` |
+| `enum` | `String` checked against `values` (a new value needs no migration). `multiple: true`: `String[]`, an array on the wire that is never null (`optional` allows it empty), a multiselect in the form, the labels joined in the list | `values` (value → label), `multiple`, `default` (an array when `multiple`) | `{ type: 'enum', label: 'Tags', multiple: true, values: { a: 'A', b: 'B' } }` |
+| `json` | `Json`, any JSON value (`unknown` on the wire); a textarea of JSON text in the form, not a list column unless `list.columns` names it | none | `{ type: 'json', label: 'Settings', optional: true }` |
 | `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model. A ref to the module itself (a tree) is a named relation with its other side on the same model, and must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
+
+A `json` field or a `multiple` enum cannot be the `display`, part of a `unique`,
+an `index` or a `unique.where`,
+or the list's `sort`: neither has an order.
 
 A preset can add field kinds (a named type built on one of these, with an extra
 validator); a definition uses the kind's name as `type`.
@@ -161,12 +168,14 @@ validator); a definition uses the kind's name as `type`.
 | `server` | `{ fields: [{ name, type, attributes? }] }`: Prisma columns only the server writes (a hash, a counter). In the model; omitted (`omit`) from every query of the service base, so absent from the API output; never in the DTOs, the form or the domain type. The owned service sets them in `beforeCreate` / `beforeUpdate` |
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
-| `list` | `columns` (default: every field), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
-| `own` | generated files the app takes over, e.g. `['page.tsx']`: created once, never rewritten |
+| `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
+| `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
+| `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
 
 `telamonjs.config.ts` (optional, `defineConfig`): `modulesDir` (default
@@ -233,6 +242,22 @@ port and signs tokens for throwaway users; `describeIntegration` skips unless
 `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only). Against a migrated test
 database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 
+The bodies use random values (dates, decimals and coordinates vary per call, so
+a unique holds for siblings). When a business rule needs specific values, give
+them in the definition:
+
+```ts
+insertOnly: true,
+spec: { body: '{ weekday: 3, endsOn: b.startsOn }', change: '{ notes: `n-${uniq()}` }' },
+```
+
+`body` runs where `api`, `b` (the generated body), `uniq()` and `parent(module)`
+are in scope; `change` where `api`, `body` (the created body), `row` (the created
+row) and `uniq()` are; both inside an async function (`await` works). An
+`insertOnly` module's CRUD case asserts that PATCH and DELETE answer 404 and the
+row survives; its rows are removed through Prisma after the suite. To own the
+whole file instead: `own: ['<name>.int.spec.ts']`.
+
 ### Presets
 
 `presets` in `telamonjs.config.ts` takes `definePreset({ … })` objects that adapt
@@ -251,6 +276,7 @@ previous result).
 | `model.unique(columns, mod)` | the columns of each `unique` of a definition, e.g. a tenant column first: feeds the `@@unique` and the 409 mapping |
 | `model.inverse(mod)` | `{ model, name?, relationName? }[]`: the other side of a relation `model.fields` adds to a hand-written model, inserted into that model as `<name> <Model>[]` (`name` defaults to the module name in camelCase) |
 | `parentWhere(field, mod)` | properties added to the `where` of the lookup of a ref's parent (`findParent`): the list filter (404), create and update (400) |
+| `specParentWhere(field, mod)` | properties added to the `where` with which the generated spec picks a row of a hand-written parent, in spec scope, e.g. `tenantId: api.tenantId,` |
 | `fieldKinds` | named field types on a base type, with an extra DTO validator |
 | `fragments` | text at the fixed template slots (`MODULE_SLOTS`), a string or `(mod) => string \| undefined` |
 | `files(mod)` | extra files per module (generated, or `owner: 'scaffold'`) |

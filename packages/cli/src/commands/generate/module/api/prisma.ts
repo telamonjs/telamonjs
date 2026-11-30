@@ -8,14 +8,24 @@ import { camelCase, capitalize } from '../../utils/formatters.js'
 import { NO_PRESET, type ComposedPreset } from '../presets.js'
 import { snakeTable } from './names.js'
 
+/** A multiple enum: a scalar list, which Prisma never makes optional. */
+const isList = (f: NormalizedField) => f.type === 'enum' && f.multiple === true
+
 function attrs(f: NormalizedField): string {
   const out: string[] = []
   if ('default' in f && f.default !== undefined) {
     const value =
-      f.type === 'date' ? JSON.stringify(`${f.default}T00:00:00.000Z`) : typeof f.default === 'string' ? JSON.stringify(f.default) : String(f.default)
+      f.type === 'date'
+        ? JSON.stringify(`${f.default}T00:00:00.000Z`)
+        : Array.isArray(f.default)
+          ? `[${f.default.map((v) => JSON.stringify(v)).join(', ')}]`
+          : typeof f.default === 'string'
+            ? JSON.stringify(f.default)
+            : String(f.default)
     out.push(`@default(${value})`)
-  }
+  } else if (isList(f) && f.optional) out.push('@default([])')
   if (f.type === 'date') out.push('@db.Date')
+  if (f.type === 'datetime') out.push('@db.Timestamptz(3)')
   if (f.type === 'decimal') out.push(`@db.Decimal(${f.precision}, ${f.scale})`)
   if (f.type === 'coordinate') out.push('@db.Decimal(9, 6)')
   return out.join(' ')
@@ -25,17 +35,20 @@ const SCALAR: Record<string, string> = {
   text: 'String',
   enum: 'String',
   date: 'DateTime',
+  datetime: 'DateTime',
   boolean: 'Boolean',
   int: 'Int',
   decimal: 'Decimal',
+  money: 'Int',
   coordinate: 'Decimal',
+  json: 'Json',
 }
 
 /** `[name, type, attributes]` rows of the model's fields, in definition order. */
 function fieldRows(mod: NormalizedModule, preset: ComposedPreset): string[][] {
   const opt = (f: NormalizedField) => (f.optional ? '?' : '')
   return mod.fields.flatMap((f): string[][] => {
-    if (f.type !== 'ref') return [[f.name, SCALAR[f.type] + opt(f), attrs(f)]]
+    if (f.type !== 'ref') return [[f.name, isList(f) ? 'String[]' : SCALAR[f.type] + opt(f), attrs(f)]]
     const name = f.ref.relationName ? `${JSON.stringify(f.ref.relationName)}, ` : ''
     const relation = preset.relation(f, mod) ?? `@relation(${name}fields: [${f.column}], references: [id], onDelete: Restrict)`
     return [

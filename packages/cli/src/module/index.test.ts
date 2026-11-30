@@ -34,6 +34,11 @@ const ok = defineModule({
     name: { type: 'text', label: 'N', transform: 'upper' },
     kind: { type: 'enum', label: 'K', values: { a: 'A' } },
     lat: { type: 'coordinate', axis: 'lat', label: 'L', optional: true },
+    at: { type: 'datetime', label: 'A' },
+    fee: { type: 'money', label: 'F', currency: 'EUR', min: 0, default: 100 },
+    tags: { type: 'enum', label: 'T', multiple: true, values: { a: 'A' }, default: ['a'] },
+    data: { type: 'json', label: 'D', optional: true },
+    n: { type: 'int', label: 'N', min: 0, max: 9 },
   },
   unique: [{ fields: ['territory', 'name'], message: 'dup' }],
   list: { columns: ['name'], search: ['name'], filters: ['kind'], sort: { by: 'createdAt', order: 'desc' } },
@@ -66,6 +71,8 @@ defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, display: 
 defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, list: { columns: ['nope'] }, fields: { name: { type: 'text', label: 'N' } } })
 // @ts-expect-error coordinate needs an axis
 defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, fields: { lat: { type: 'coordinate', label: 'L' } } })
+// @ts-expect-error a multiple enum's default is an array
+defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, fields: { t: { type: 'enum', label: 'T', multiple: true, values: { a: 'A' }, default: 'a' } } })
 // @ts-expect-error unknown field type
 defineModule({ name: 'a', model: 'A', label: { one: 'a', other: 'a' }, fields: { x: { type: 'select', label: 'X' } } })
 // @ts-expect-error meta keys come from the ModuleMeta augmentation

@@ -63,6 +63,18 @@ export interface AuthCallbacksOptions {
   clearImpersonationCookies?: () => Promise<void> | void
   /** secret/salt to decode the impersonation token. Default: env + v5 salt. */
   tokenConfig?: TokenConfig
+  /**
+   * The app's own claims, copied like the built-in ones: user → token at
+   * login, token → `session.user`, and swapped for the target's on
+   * impersonation (from `createImpersonationToken({ target: { claims } })`),
+   * the actor's value coming back on stop/expiry. Type them on the session
+   * with the usual `declare module 'next-auth'` augmentation.
+   *
+   * ```ts
+   * createAuthCallbacks({ claims: ['tenantId'] })
+   * ```
+   */
+  claims?: readonly string[]
 }
 
 /**
@@ -87,13 +99,18 @@ const IMPERSONATION_SWAP = {
 type MutableToken = Record<string, unknown>
 
 /** Ends the impersonation: restores the actor's values and clears the claims. */
-function restoreActor(token: MutableToken): void {
+function restoreActor(token: MutableToken, claims: readonly string[]): void {
   if (token.originalUserId) {
     for (const [field, claim] of Object.entries(IMPERSONATION_SWAP)) {
       token[field] = token[claim]
     }
+    // by the declared names, not the stored keys: an actor value that was
+    // undefined is not in the cookie, and the target's must not survive
+    const kept = (token.originalClaims ?? {}) as MutableToken
+    for (const claim of claims) token[claim] = kept[claim]
   }
   for (const claim of Object.values(IMPERSONATION_SWAP)) delete token[claim]
+  delete token.originalClaims
   delete token.impersonatedUserId
   delete token.impersonationLogId
   delete token.isImpersonating
@@ -107,13 +124,14 @@ async function applyImpersonation(
   // read by `session` in the same pass, deleted here on the next pass.
   delete token.impersonationExpired
 
+  const claims = options.claims ?? []
   const cookies = await options.getImpersonationCookies?.()
   const impersonationToken = cookies?.token
   const logId = cookies?.logId
 
   if (!impersonationToken || !logId) {
     // Cookie is gone (stop-impersonate) → back to the actor, silently.
-    if (token.impersonatedUserId) restoreActor(token)
+    if (token.impersonatedUserId) restoreActor(token, claims)
     return
   }
 
@@ -135,7 +153,7 @@ async function applyImpersonation(
   if (!payload) {
     // Expired/invalid/not ours. Orphan cookie with no active impersonation: ignore.
     if (!token.impersonatedUserId) return
-    restoreActor(token)
+    restoreActor(token, claims)
     token.impersonationExpired = true
     await options.clearImpersonationCookies?.()
     return
@@ -145,8 +163,15 @@ async function applyImpersonation(
     for (const [field, claim] of Object.entries(IMPERSONATION_SWAP)) {
       token[claim] = token[field]
     }
+    if (claims.length) {
+      token.originalClaims = Object.fromEntries(
+        claims.map((claim) => [claim, token[claim]])
+      )
+    }
   }
 
+  // the target's value, or none: the actor's never leaks into the impersonation
+  for (const claim of claims) token[claim] = payload[claim]
   token.id = payload.id
   token.pessoaId = payload.pessoaId
   token.name = payload.name
@@ -194,7 +219,8 @@ export interface SessionExtras {
 
 /**
  * jwt/session callbacks with the canonical claim-copy of the session
- * contract (id, role, roles[], permissions, impersonation).
+ * contract (id, role, roles[], permissions, impersonation), plus the app's
+ * own claims named in `claims`.
  *
  * When `getImpersonationCookies` is passed, `jwt` also applies/ends
  * impersonation (swaps id/role/permissions **and accessToken** for the
@@ -226,6 +252,9 @@ export function createAuthCallbacks(options: AuthCallbacksOptions = {}) {
         token.refreshToken = u.refreshToken
         // stable across renewals (NextAuth rotates jti on every encode)
         if (u.sid) token.sid = u.sid
+        for (const claim of options.claims ?? []) {
+          token[claim] = (user as Record<string, unknown>)[claim]
+        }
         // only at a real login — renewals and impersonation swaps keep the times
         stampSessionTimes(token)
       }
@@ -245,6 +274,9 @@ export function createAuthCallbacks(options: AuthCallbacksOptions = {}) {
       const extras: SessionExtras = {
         user: {
           ...(session.user as Record<string, unknown> | null | undefined),
+          ...Object.fromEntries(
+            (options.claims ?? []).map((claim) => [claim, t[claim]])
+          ),
           id: t.id,
           pessoaId: t.pessoaId,
           role: t.role,

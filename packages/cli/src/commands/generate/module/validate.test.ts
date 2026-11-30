@@ -15,8 +15,12 @@ function base(): Record<string, unknown> {
       state: { type: 'text', label: 'UF', pattern: '^[A-Z]{2}$', transform: 'upper' },
       foundedOn: { type: 'date', label: 'Fundação', optional: true, default: '2024-02-29' },
       active: { type: 'boolean', label: 'Ativa', default: true },
-      families: { type: 'int', label: 'Famílias', default: 0 },
-      area: { type: 'decimal', label: 'Área', precision: 10, scale: 4 },
+      families: { type: 'int', label: 'Famílias', default: 0, min: 0, max: 5000 },
+      area: { type: 'decimal', label: 'Área', precision: 10, scale: 4, min: 0 },
+      startsAt: { type: 'datetime', label: 'Início', optional: true },
+      settings: { type: 'json', label: 'Configurações', optional: true },
+      tags: { type: 'enum', label: 'Marcadores', multiple: true, values: { river: 'Rio', road: 'Estrada' }, default: ['river'] },
+      budget: { type: 'money', label: 'Orçamento', currency: 'EUR', min: 0, max: 100000000, default: 0 },
       latitude: { type: 'coordinate', axis: 'lat', optional: true, label: 'Latitude' },
       longitude: { type: 'coordinate', axis: 'lng', optional: true, label: 'Longitude', hidden: ['list'] },
     },
@@ -116,7 +120,7 @@ describe('validateModule', () => {
     })
 
     it('refuses an unknown type and lists the valid ones', () => {
-      expectIssue(d => (d.fields.name.type = 'select'), 'fields.name.type', /unknown type "select".*text, date, boolean, int, decimal, coordinate, enum, ref/)
+      expectIssue(d => (d.fields.name.type = 'select'), 'fields.name.type', /unknown type "select".*text, date, datetime, boolean, int, decimal, money, coordinate, enum, json, ref/)
     })
 
     it('refuses reserved names, including the ones a preset adds', () => {
@@ -164,6 +168,44 @@ describe('validateModule', () => {
       expectIssue(d => (d.fields.active.default = 'true'), 'fields.active.default', /boolean/)
       expectIssue(d => (d.fields.families.default = 1.5), 'fields.families.default', /int4/)
       expectIssue(d => (d.fields.families.default = 2 ** 31), 'fields.families.default', /int4/)
+    })
+
+    it('int, decimal and money: min and max of the type, min ≤ max, default inside', () => {
+      expectIssue(d => (d.fields.families.min = 0.5), 'fields.families.min', /int4/)
+      expectIssue(d => (d.fields.families.max = 2 ** 31), 'fields.families.max', /int4/)
+      expectIssue(d => (d.fields.families.min = 6000), 'fields.families.min', /greater than max/)
+      expectIssue(d => (d.fields.families.default = 6000), 'fields.families.default', /between min and max/)
+      expectIssue(d => (d.fields.area.min = '0'), 'fields.area.min', /number/)
+      expectIssue(d => (d.fields.area.default = -1), 'fields.area.default', /between min and max/)
+      expectIssue(d => (d.fields.budget.min = 1.5), 'fields.budget.min', /int4/)
+      expectIssue(d => (d.fields.budget.default = -1), 'fields.budget.default', /between min and max/)
+    })
+
+    it('money: an ISO 4217 currency code, integer cents', () => {
+      expectIssue(d => (d.fields.budget.currency = 'eur'), 'fields.budget.currency', /ISO 4217/)
+      expectIssue(d => (d.fields.budget.default = 10.5), 'fields.budget.default', /int4/)
+      expectIssue(d => (d.fields.budget.scale = 2), 'fields.budget', /unknown key "scale" for a money field/)
+    })
+
+    it('datetime and json take no type keys', () => {
+      expectIssue(d => (d.fields.startsAt.default = 'now'), 'fields.startsAt', /unknown key "default" for a datetime field/)
+      expectIssue(d => (d.fields.settings.default = {}), 'fields.settings', /unknown key "default" for a json field/)
+    })
+
+    it('enum multiple: a boolean, its default an array of the values', () => {
+      expectIssue(d => (d.fields.tags.multiple = 'yes'), 'fields.tags.multiple', /boolean/)
+      expectIssue(d => (d.fields.tags.default = 'river'), 'fields.tags.default', /array of: river, road/)
+      expectIssue(d => (d.fields.tags.default = ['lake']), 'fields.tags.default', /array of: river, road/)
+      expectIssue(d => (d.fields.kind.default = ['other']), 'fields.kind.default', /one of: settlement, other/)
+    })
+
+    it('json and multiple enum fields cannot be display, unique or the sort', () => {
+      expectIssue(d => (d.display = 'settings'), 'display', /"settings" is a json field/)
+      expectIssue(d => (d.display = 'tags'), 'display', /"tags" is a multiple enum/)
+      expectIssue(d => (d.unique = [{ fields: ['tags'], message: 'x' }]), 'unique[0].fields', /"tags" is a multiple enum/)
+      expectIssue(d => (d.unique = [{ fields: ['settings'], message: 'x' }]), 'unique[0].fields', /"settings" is a json field/)
+      expectIssue(d => (d.list.sort = { by: 'settings', order: 'asc' }), 'list.sort.by', /not sortable/)
+      expectIssue(d => (d.list.sort = { by: 'tags', order: 'asc' }), 'list.sort.by', /not sortable/)
     })
 
     it('decimal: scale between 0 and precision', () => {
@@ -256,6 +298,15 @@ describe('validateModule', () => {
       expectIssue(d => (d.own = 'page.tsx'), 'own', /array of file names/)
     })
 
+    it('insertOnly is a boolean; spec is { body?, change? } of expression sources', () => {
+      expect(issuesOf(d => Object.assign(d, { insertOnly: true, spec: { body: '{ day: 3 }', change: '{ name: `n-${uniq()}` }' } }))).toEqual([])
+      expectIssue(d => (d.insertOnly = 'yes'), 'insertOnly', /boolean/)
+      expectIssue(d => (d.spec = '{}'), 'spec', /\{ body\?, change\? \}/)
+      expectIssue(d => (d.spec = { bodies: '{}' }), 'spec', /unknown key "bodies"/)
+      expectIssue(d => (d.spec = { body: ' ' }), 'spec.body', /JS expression/)
+      expectIssue(d => (d.spec = { change: 1 }), 'spec.change', /JS expression/)
+    })
+
     it('meta is an object (its keys are the presets’ to validate)', () => {
       expectIssue(d => (d.meta = 'tenant'), 'meta', /must be an object/)
     })
@@ -312,6 +363,12 @@ describe('validateModule', () => {
         d.parent = [{ field: 'territory' }, { field: 'territory' }]
       }, 'parent[1].field', /repeats "territory"/)
       expectIssue(d => (d.parent = []), 'parent', /at least one/)
+    })
+
+    it('a json field or a multiple enum is never in an index or a where', () => {
+      expectIssue(d => (d.index = [['tags']]), 'index[0]', /"tags" is a multiple enum/)
+      expectIssue(d => (d.index = [['settings', 'kind']]), 'index[0]', /"settings" is a json field/)
+      expectIssue(d => (d.unique[0].where = { tags: 'river' }), 'unique[0].where', /"tags" is a multiple enum/)
     })
 
     it('display: a required ref names the row with its parent', () => {

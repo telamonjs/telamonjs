@@ -12,7 +12,7 @@ import { domainImport } from '../domain.js'
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { delegate, enumConst } from './names.js'
-import { nestNames, q, requiredOnCreate } from './nest.js'
+import { INT4_MAX, INT4_MIN, isList, nestNames, q, requiredOnCreate } from './nest.js'
 
 const DIGITS = '0123456789'
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -97,6 +97,9 @@ function patternMiss(f: TextField): string | undefined {
   return ['!', '#%&', '~', '0', 'a', 'Z', 'a-0', '00000000000000000000'].find((v) => !re.test(transformed(f, v.trim())))
 }
 
+/** `value` moved inside the `min`/`max` of the definition. */
+const clamp = (value: number, f: { min?: number; max?: number }) => Math.min(Math.max(value, f.min ?? value), f.max ?? value)
+
 /** A JS expression for a valid value of `f` (not for refs). */
 function valueOf(f: NormalizedField, mod: NormalizedModule): string {
   switch (f.type) {
@@ -108,25 +111,40 @@ function valueOf(f: NormalizedField, mod: NormalizedModule): string {
       return expr
     }
     case 'date':
-      return "'2026-01-15'"
+      // a fixed day would collide under a unique with it when a case adds a sibling
+      return 'day()'
+    case 'datetime':
+      return '`${day()}T12:00:00.000Z`'
     case 'boolean':
       return 'true'
-    case 'int':
-      return 'Math.floor(Math.random() * 1000)'
-    case 'decimal':
-      return f.scale ? '1.5' : '1'
+    case 'int': {
+      if (f.min === undefined && f.max === undefined) return 'Math.floor(Math.random() * 1000)'
+      // up to 1000 distinct values from min (or from 0, or below max)
+      const low = f.min ?? Math.min(0, f.max ?? 0)
+      return `${low} + Math.floor(Math.random() * ${Math.min(1000, (f.max ?? low + 999) - low + 1)})`
+    }
+    case 'decimal': {
+      if (f.min !== undefined || f.max !== undefined) return String(clamp(f.scale ? 1.5 : 1, f))
+      // below 10^(precision - scale), at most `scale` places; ponytail: capped at 10^6 steps, plenty to stay distinct
+      const n = `Math.floor(Math.random() * ${Math.min(10 ** f.precision, 1e6)})`
+      return f.scale ? `${n} / ${10 ** f.scale}` : n
+    }
+    case 'money':
+      return String(clamp(1250, f))
     case 'coordinate':
-      return f.axis === 'lat' ? '-5.5' : '-37.5'
+      return f.axis === 'lat' ? 'Math.round(Math.random() * 180e6 - 90e6) / 1e6' : 'Math.round(Math.random() * 360e6 - 180e6) / 1e6'
     case 'enum':
       // the list lives in the module's domain file (design §5)
-      return `${enumConst(mod.model, f.name)}[0]`
+      return f.multiple ? `[${enumConst(mod.model, f.name)}[0]]` : `${enumConst(mod.model, f.name)}[0]`
+    case 'json':
+      return "{ key: 'value' }"
     case 'ref':
       throw new Error('refs are resolved by the body builder')
   }
 }
 
-/** The `bodies` entry of a module: its parents first, then the body. */
-function bodyBuilder(mod: NormalizedModule): string {
+/** The `bodies` entry of a module: its parents first, then the body, then the definition's `spec.body` over it. */
+function bodyBuilder(mod: NormalizedModule, preset: ComposedPreset): string {
   const lines: string[] = []
   // a ref to the module itself is optional: left out, or each body would create its own parent forever
   const props = mod.fields.filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).map((f) => {
@@ -134,11 +152,17 @@ function bodyBuilder(mod: NormalizedModule): string {
     if (f.ref.generated) lines.push(`const ${f.column} = await parent(${q(f.ref.module)})`)
     else {
       const what = `${mod.name}.${f.name}: no ${f.ref.model} row to point at; seed one, or replace bodies[${q(mod.name)}] in spec.setup`
-      lines.push(`const ${f.column} = (await api.prisma.${delegate(f.ref.model)}.findFirst({ select: { id: true } }))?.id ?? fail(${q(what)})`)
+      const conditions = preset.specParentWhere(f, mod).map((t) => t.trim().replace(/,$/, ''))
+      const where = conditions.length ? `where: { ${conditions.join(', ')} }, ` : ''
+      lines.push(`const ${f.column} = (await api.prisma.${delegate(f.ref.model)}.findFirst({ ${where}select: { id: true } }))?.id ?? fail(${q(what)})`)
     }
     return `${f.column},`
   })
   const name = q(mod.name)
+  if (mod.spec?.body) {
+    const body = `const b: Body = {\n${props.map((p) => `        ${p}\n`).join('')}      }\n      return { ...b, ...(${mod.spec.body}) }`
+    return `    ${name}: async () => {\n${lines.map((l) => `      ${l}\n`).join('')}      ${body}\n    },`
+  }
   if (!lines.length) return `    ${name}: async () => ({\n${props.map((p) => `      ${p}\n`).join('')}    }),`
   return `    ${name}: async () => {\n${lines.map((l) => `      ${l}\n`).join('')}      return {\n${props.map((p) => `        ${p}\n`).join('')}      }\n    },`
 }
@@ -167,9 +191,7 @@ export function specFile(
   const { read, write } = mod.permissions
   const involved = closure(mod, modules.some((m) => m.name === mod.name) ? modules : [...modules, mod])
   const all = [...new Set(involved.flatMap((m) => [m.permissions.read, m.permissions.write]))].sort()
-  const bodies = involved.map(bodyBuilder).join('\n')
-  const usesFail = bodies.includes('fail(')
-  const usesPick = bodies.includes('pick(')
+  const bodies = involved.map((m) => bodyBuilder(m, preset)).join('\n')
   const field = (name: string) => mod.fields.find((f) => f.name === name)!
 
   // validation: one bad value per rule of the DTO, each on top of a valid body
@@ -188,20 +210,35 @@ export function specFile(
       case 'date':
         cases.push([`${c}: a day that does not exist`, `{ ${c}: '2026-02-30' }`], [`${c}: not YYYY-MM-DD`, `{ ${c}: '15/01/2026' }`])
         break
+      case 'datetime':
+        cases.push([`${c}: without an offset`, `{ ${c}: '2026-01-15T12:00:00' }`], [`${c}: a day that does not exist`, `{ ${c}: '2026-02-30T12:00:00Z' }`])
+        break
       case 'boolean':
         cases.push([`${c}: not a boolean`, `{ ${c}: 'yes' }`])
         break
       case 'int':
-        cases.push([`${c}: not an integer`, `{ ${c}: 1.5 }`])
+      case 'money':
+        cases.push(f.type === 'int' ? [`${c}: not an integer`, `{ ${c}: 1.5 }`] : [`${c}: not integer cents`, `{ ${c}: 1.5 }`])
+        if (f.min !== undefined && f.min > INT4_MIN) cases.push([`${c}: below ${f.min}`, `{ ${c}: ${f.min - 1} }`])
+        if (f.max !== undefined && f.max < INT4_MAX) cases.push([`${c}: above ${f.max}`, `{ ${c}: ${f.max + 1} }`])
         break
-      case 'decimal':
+      case 'decimal': {
         cases.push([`${c}: more than ${f.scale} decimal places`, `{ ${c}: 1.${'0'.repeat(f.scale)}1 }`])
+        // one step of the scale outside the bound
+        const step = (value: number, sign: number) => Number((value + sign / 10 ** f.scale).toFixed(f.scale))
+        if (f.min !== undefined) cases.push([`${c}: below ${f.min}`, `{ ${c}: ${step(f.min, -1)} }`])
+        if (f.max !== undefined) cases.push([`${c}: above ${f.max}`, `{ ${c}: ${step(f.max, 1)} }`])
         break
+      }
       case 'coordinate':
         cases.push([`${c}: out of range`, `{ ${c}: ${f.axis === 'lat' ? 91 : 181} }`])
         break
       case 'enum':
-        cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+        if (!f.multiple) cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+        else {
+          if (!f.optional) cases.push([`${c}: empty`, `{ ${c}: [] }`])
+          cases.push([`${c}: outside the list`, `{ ${c}: ['not-an-option'] }`], [`${c}: not a list`, `{ ${c}: ${enumConst(mod.model, f.name)}[0] }`])
+        }
         break
       case 'ref':
         if (f.ref.generated) cases.push([`${c}: not a uuid`, `{ ${c}: 'not-a-uuid' }`])
@@ -210,10 +247,11 @@ export function specFile(
     }
   }
   cases.push(['a property the DTO does not declare', '{ notAField: 1 }'])
-  const required = mod.fields.find((f) => !f.optional)
+  const required = mod.insertOnly ? undefined : mod.fields.find((f) => !f.optional)
 
   const editable = mod.fields.find((f) => f.name === mod.display && f.type !== 'ref') ?? mod.fields.find((f) => f.type !== 'ref')
-  const change = editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}'
+  const change = mod.spec?.change ?? (editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}')
+  const uses = (helper: string) => new RegExp(`\\b${helper}\\(`).test(bodies + change)
 
   const uniques = mod.unique.map((u) => {
     const name = `answers 409 with the message of unique [${u.fields.join(', ')}]`
@@ -238,7 +276,8 @@ export function specFile(
   })
 
   const byName = new Map(modules.map((m) => [m.name, m]))
-  const children = mod.inverse
+  // an insert-only row is never deleted: nothing to refuse
+  const children = (mod.insertOnly ? [] : mod.inverse)
     .map((i) => ({ i, column: byName.get(i.module)?.fields.find((f) => f.name === i.field)?.column }))
     .filter((c): c is { i: (typeof mod.inverse)[number]; column: string } => !!c.column)
     .map(
@@ -269,11 +308,14 @@ export function specFile(
     })
 `
     }
+    // a multiple enum: the rows that have the first value of the first row
+    const value = isList(f) ? `rows[0].${c}[0]` : `rows[0].${c}`
+    const match = isList(f) ? `r.${c}.includes(${value})` : `r.${c} === ${value}`
     return `
     it(${q(`filters by ${c}`)}, async () => {
-      const res = await list(\`${c}=\${encodeURIComponent(rows[0].${c})}&${NEWEST}\`)
+      const res = await list(\`${c}=\${encodeURIComponent(${value})}&${NEWEST}\`)
       expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
-      expect(res.body.data.every((r: Row) => r.${c} === rows[0].${c})).toBe(true)
+      expect(res.body.data.every((r: Row) => ${match})).toBe(true)
     })
 
     it(${q(bad[0] as string)}, async () => {
@@ -313,7 +355,13 @@ export function specFile(
   const readerCase =
     read === write
       ? ''
-      : `
+      : mod.insertOnly
+        ? `
+    it(${q(`with only ${read}: create answers 403`)}, async () => {
+      expect((await api.request('POST', \`/\${MODULE}\`, { token: tokens.reader, body: {} })).status).toBe(403)
+    })
+`
+        : `
     it(${q(`with only ${read}: create, update and delete answer 403`)}, async () => {
       const as = { token: tokens.reader, body: {} }
       expect((await api.request('POST', \`/\${MODULE}\`, as)).status).toBe(403)
@@ -332,6 +380,36 @@ export function specFile(
       return used.length ? `import { ${used.join(', ')} } from ${q(domainImport(sharedPackage, m))}\n` : ''
     })
     .join('')
+  const crudEnd = mod.insertOnly
+    ? `    // no PATCH nor DELETE route: 404, and the row is still there
+    expect((await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })).status).toBe(404)
+    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(404)
+    const after = await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })
+    expect(after.status).toBe(200)
+    expect(after.body).toMatchObject(body)
+  })`
+    : `    const updated = await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })
+    expect(updated.status).toBe(200)
+    expect(updated.body).toMatchObject(change)
+
+    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(204)
+    expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(404)
+  })`
+
+  // an insert-only module has no DELETE route: its rows are removed through Prisma after the suite
+  const viaPrisma = involved.filter((m) => m.insertOnly)
+  const removeViaPrisma = viaPrisma.length
+    ? `  /** Insert-only modules have no DELETE route: their rows are removed through Prisma. */
+  const insertOnly: Record<string, (id: string) => Promise<unknown>> = {
+${viaPrisma.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } }),\n`).join('')}  }
+
+`
+    : ''
+  const httpDelete = "await api.request('DELETE', `/${module}/${id}`, { token: tokens.writer })"
+  const remove = viaPrisma.length
+    ? `{\n      if (module in insertOnly) await insertOnly[module](id).catch(() => undefined)\n      else ${httpDelete}\n    }`
+    : httpDelete
+
   const imports = [...new Set(preset.fragments('spec.imports', mod).flatMap((t) => t.split('\n')))].map((l) => `${l}\n`).join('')
   const setup = slot(preset, 'spec.setup', mod, '  ')
   const extra = slot(preset, 'spec.cases', mod, '  ')
@@ -354,7 +432,7 @@ describeIntegration(${q(`${mod.name} (generated contract)`)}, () => {
   const tokens = { writer: '', reader: '', nobody: '' }
   const created: Array<{ module: string; id: string }> = []
   const uniq = () => Math.random().toString(36).slice(2, 10)
-${usesPick ? '  const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join(\'\')\n' : ''}${usesFail ? '  const fail = (message: string): never => {\n    throw new Error(message)\n  }\n' : ''}
+${uses('day') ? '  const day = () => new Date(Date.UTC(2000, 0, 1) + Math.floor(Math.random() * 36500) * 86_400_000).toISOString().slice(0, 10)\n' : ''}${uses('pick') ? '  const pick = (chars: string, n: number) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join(\'\')\n' : ''}${uses('fail') ? '  const fail = (message: string): never => {\n    throw new Error(message)\n  }\n' : ''}
   /** A valid create body per module, its parents created on the way. */
   const bodies: Record<string, () => Promise<Body>> = {
 ${bodies}
@@ -377,13 +455,13 @@ ${bodies}
     tokens.nobody = await api.token([])
   })
 
-  afterAll(async () => {
+${removeViaPrisma}  afterAll(async () => {
     if (!api) return
-    for (const { module, id } of created.reverse()) await api.request('DELETE', \`/\${module}/\${id}\`, { token: tokens.writer })
+    for (const { module, id } of created.reverse()) ${remove}
     await api.close()
   })
 ${setup ? `\n${setup}` : ''}
-  it('creates, reads, updates and deletes a row', async () => {
+  it(${q(mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : 'creates, reads, updates and deletes a row')}, async () => {
     const body = await bodies[MODULE]()
     const row = await create(MODULE, body)
     expect(row).toMatchObject(body)
@@ -393,13 +471,7 @@ ${setup ? `\n${setup}` : ''}
     expect(read.body).toMatchObject(body)
 
     const change: Body = ${change}
-    const updated = await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })
-    expect(updated.status).toBe(200)
-    expect(updated.body).toMatchObject(change)
-
-    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(204)
-    expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(404)
-  })
+${crudEnd}
 
   it('answers 404 for an unknown id and 400 for an id that is not a uuid', async () => {
     expect((await api.request('GET', \`/\${MODULE}/${UNKNOWN_UUID}\`, { token: tokens.reader })).status).toBe(404)

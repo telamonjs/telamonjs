@@ -4,7 +4,7 @@
  * and the `AppModule` registration.
  */
 import { existsSync, readdirSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { schemaFolder } from '../../../_shared/layout.js'
 import type { Layout } from '../../../_shared/layout.js'
 import { inverseRegion, withInverseRegion, type GenerationPlan } from '../engine.js'
@@ -37,7 +37,7 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   const { root, layout, format } = ctx
   const preset = ctx.preset ?? NO_PRESET
   const header = { source: mod.file }
-  planPrisma(plan, mod, layout, root, preset)
+  const inverse = planPrisma(plan, mod, layout, root, preset)
 
   // Nest module: generated files, then the owned seams
   const dir = join(root, 'apps/api/src/modules', mod.name)
@@ -52,7 +52,9 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   for (const [file, body] of generated) {
     const path = join(dir, file)
     const owner = file.includes('service.base') ? `${mod.name}.service.ts` : file.endsWith('.int.spec.ts') ? `${mod.name}.spec.ts` : `${mod.name}.module.ts`
-    plan.generated(path, await format(path, body), { ...header, seam: owner })
+    // `own: ['<name>.int.spec.ts']`: the app took the file over, created once and left alone
+    if (mod.own.includes(file) || mod.own.includes(basename(file))) plan.owned(path, await format(path, body))
+    else plan.generated(path, await format(path, body), { ...header, seam: owner })
   }
   for (const [file, body] of [
     [`${mod.name}.service.ts`, render('api.service', () => ownedServiceFile(mod))],
@@ -67,9 +69,31 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   if (!plan.files.has(harness) && !plan.kept.includes(relative(root, harness))) plan.owned(harness, await format(harness, harnessFile()))
 
   // Shared files: one sorted line each, an existing key left alone; presets may replace them
-  for (const { path, manual, id: _id, ...options } of preset.sharedLines(mod, builtinSharedLines(mod, layout, root))) {
+  const shared = preset.sharedLines(mod, builtinSharedLines(mod, layout, root))
+  for (const { path, manual, id: _id, ...options } of shared) {
     plan.insertLine(resolve(root, path), options, manual ?? `add ${options.line}`)
   }
+
+  // A hand-written model the schema files do not show: warn only when no schema file
+  // (nested ones included) nor shared-line target has the line, e.g. one a preset inserted
+  if (inverse.length) {
+    const files = [...prismaFiles(layout.prismaDir), ...shared.map((l) => resolve(root, l.path))]
+    for (const { model, line, of } of inverse) {
+      const [name, type] = line.split(' ')
+      const field = new RegExp(`^\\s*${name}\\s+${type.replace(/[[\]]/g, '\\$&')}(\\s|$)`)
+      // the field inside `model <model> { … }`: a generated parent may have one of the same name
+      const has = (text: string) => new RegExp(`^model\\s+${model}\\s*\\{\\n((?:(?!\\}).*\\n)*)`, 'm').exec(text)?.[1].split('\n').some((l) => field.test(l))
+      if (!files.some((p) => has(plan.read(p) ?? ''))) {
+        plan.warnings.push(`model ${model} was not found: add ${line} to it (the other side of ${of})`)
+      }
+    }
+  }
+}
+
+/** Every `.prisma` file under `dir`, nested folders included. */
+function prismaFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return (readdirSync(dir, { recursive: true, encoding: 'utf-8' }) as string[]).filter((f) => f.endsWith('.prisma')).map((f) => join(dir, f))
 }
 
 /** The built-in shared lines of a module: the catalog (`permissions`) and `AppModule`. */
@@ -79,7 +103,7 @@ function builtinSharedLines(mod: NormalizedModule, layout: Layout, root: string)
   const words = mod.name.replace(/-/g, ' ')
   const permissions = [
     { code: mod.permissions.read, description: `View ${words}` },
-    { code: mod.permissions.write, description: `Create, edit and delete ${words}` },
+    { code: mod.permissions.write, description: mod.insertOnly ? `Create ${words}` : `Create, edit and delete ${words}` },
   ]
   const appModule = join(root, 'apps/api/src/app.module.ts')
   const { module: className } = nestNames(mod)
@@ -107,8 +131,11 @@ function builtinSharedLines(mod: NormalizedModule, layout: Layout, root: string)
   ]
 }
 
-/** The model: its own file in a schema folder, or a marked block in schema.prisma. */
-function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout, root: string, preset: ComposedPreset): void {
+/**
+ * The model: its own file in a schema folder, or a marked block in schema.prisma.
+ * Returns the inverse lines whose hand-written model was not found, for the caller to warn.
+ */
+function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout, root: string, preset: ComposedPreset): Array<{ model: string; line: string; of: string }> {
   const header = { source: mod.file }
   const folder = schemaFolder(layout.prismaDir)
   const schemaPath = join(layout.prismaDir, 'schema.prisma')
@@ -144,13 +171,15 @@ function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout,
       plan.warnings.push(`${relative(root, generator)}: add "partialIndexes" to previewFeatures of the generator block: unique.where of ${mod.name} needs it (prisma validate refuses where: without it)`)
     }
   }
-  for (const { model, line, of } of inverse) {
-    const start = new RegExp(`^model\\s+${model}\\s*\\{`)
+  const missing: typeof inverse = []
+  for (const entry of inverse) {
+    const start = new RegExp(`^model\\s+${entry.model}\\s*\\{`)
     const path = schemaFiles.find((p) => (plan.read(p) ?? '').split('\n').some((l) => start.test(l)))
-    if (!path) plan.warnings.push(`model ${model} was not found: add ${line} to it (the other side of ${of})`)
+    if (!path) missing.push(entry)
     // ponytail: placed among the fields by name, left unaligned; prisma format aligns it
-    else plan.insertLine(path, { start, end: /^\}/, item: /^\s*(\w+)\s+\w/, line }, `add to model ${model}: ${line}`)
+    else plan.insertLine(path, { start, end: /^\}/, item: /^\s*(\w+)\s+\w/, line: entry.line }, `add to model ${entry.model}: ${entry.line}`)
   }
+  return missing
 }
 
 /** The text between `// telamonjs:module:<id>` and its end marker, or undefined. */

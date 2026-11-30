@@ -225,11 +225,14 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | --- | --- | --- |
 | `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
 | `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
+| `datetime` | `DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire (answered in UTC) | none |
 | `boolean` | `Boolean` | `default` |
-| `int` | `Int` | `default` |
-| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
+| `int` | `Int` | `min`, `max`, `default` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` |
+| `money` | `Int` of cents, a number of cents on the wire; the form edits units in a `currency` field | `currency` (ISO 4217, default the app's), `min`, `max`, `default` (cents) |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
-| `enum` | `String` checked against `values` | `values` (value → label), `default` |
+| `enum` | `String` checked against `values`; with `multiple: true` a `String[]` (never null, may be empty when `optional`) and a multiselect | `values` (value → label), `multiple`, `default` (an array when `multiple`) |
+| `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
 Module keys: `name`, `model`, `label: { one, other }`, `display` (a field, or a
@@ -239,10 +242,15 @@ server writes: omitted from every generated query, absent from the DTOs, the
 form and the wire type), `unique: [{ fields, message, where? }]` (409; `where`
 makes a partial unique, which needs the `partialIndexes` preview feature in the
 schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
-`list: { columns, search, sort, filters }`, `detail: { tabs }`,
-`parent: { field, tab, standalone }` or an array of them (a join module listed in
-a tab of each parent), `permissions`, `menu`, `own` (generated files the app
-takes over) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
+`list: { columns, search, sort, filters }` (a `json` field or a `multiple` enum
+is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
+`detail: { tabs }`, `parent: { field, tab, standalone }` or an array of them (a
+join module listed in a tab of each parent), `permissions`, `menu`,
+`insertOnly` (rows are created and read, never updated or deleted: no update or
+delete in the service base, controller, REST client and list; PATCH and DELETE
+answer 404), `spec: { body, change }` (example values for the generated spec),
+`own` (generated files the app takes over, the spec `<name>.int.spec.ts`
+included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
 Generated files start with a `@generated` header holding a hash of their
 content and are rewritten on every run; a generated file edited by hand stops
@@ -289,7 +297,13 @@ parent only). Business tests go in the owned `<name>.spec.ts`. Both use
 `AppModule` on a random port and signs session tokens for throwaway users. The
 specs are skipped unless `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only;
 presets extend them through the `spec.imports`, `spec.setup` and `spec.cases`
-slots (template id `api.spec`).
+slots (template id `api.spec`). The bodies use random values (dates, decimals
+and coordinates vary per call, so a unique holds for siblings); a business rule
+that needs specific values gets them from the definition's `spec.body`, an
+object expression merged over the generated body (`api`, `b`, `uniq()` and
+`parent(module)` in scope), and `spec.change` replaces the PATCH body of the
+CRUD case. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
+refused and the row survives.
 
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
@@ -297,7 +311,8 @@ block attributes and `///` doc lines to every model, render refs differently
 (`model.relation`, a composite key), rewrite the columns of every unique
 (`model.unique`, e.g. a tenant column first: the `@@unique` and the 409 mapping
 follow), insert the other side of a preset relation into a hand-written model
-(`model.inverse`), confine parent lookups (`parentWhere`), define field kinds,
+(`model.inverse`), confine parent lookups (`parentWhere`) and the hand-written
+parent row the spec picks (`specParentWhere`), define field kinds,
 inject text at the fixed template slots (`MODULE_SLOTS`: service, controller,
 DTO, client, config, page and spec; `service.where` adds properties to the
 `where` of every query), add files and shared-file lines per module, replace a

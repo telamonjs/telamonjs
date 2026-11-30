@@ -732,18 +732,32 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | --- | --- | --- |
 | `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
 | `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
+| `datetime` | `DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire (answered in UTC) | none |
 | `boolean` | `Boolean` | `default` |
-| `int` | `Int` | `default` |
-| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
+| `int` | `Int` | `min`, `max`, `default` |
+| `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` |
+| `money` | `Int` of cents, a number of cents on the wire; the form edits units in a `currency` field | `currency` (ISO 4217, default the app's), `min`, `max`, `default` (cents) |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
-| `enum` | `String` checked against `values` | `values` (value → label), `default` |
-| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` |
+| `enum` | `String` checked against `values`; with `multiple: true` a `String[]` (never null, may be empty when `optional`) and a multiselect | `values` (value → label), `multiple`, `default` (an array when `multiple`) |
+| `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
+| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
-Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
-`unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
-`detail: { tabs }`, `parent: { field, tab, standalone }`, `permissions`, `menu`,
-`own` (generated files the app takes over) and `meta` (preset keys, typed by
-augmenting `ModuleMeta`).
+Module keys: `name`, `model`, `label: { one, other }`, `display` (a field, or a
+required `ref` that names the row with its parent's display), `fields`,
+`server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
+server writes: omitted from every generated query, absent from the DTOs, the
+form and the wire type), `unique: [{ fields, message, where? }]` (409; `where`
+makes a partial unique, which needs the `partialIndexes` preview feature in the
+schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
+`list: { columns, search, sort, filters }` (a `json` field or a `multiple` enum
+is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
+`detail: { tabs }`, `parent: { field, tab, standalone }` or an array of them (a
+join module listed in a tab of each parent), `permissions`, `menu`,
+`insertOnly` (rows are created and read, never updated or deleted: no update or
+delete in the service base, controller, REST client and list; PATCH and DELETE
+answer 404), `spec: { body, change }` (example values for the generated spec),
+`own` (generated files the app takes over, the spec `<name>.int.spec.ts`
+included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
 Generated files start with a `@generated` header holding a hash of their
 content and are rewritten on every run; a generated file edited by hand stops
@@ -751,8 +765,10 @@ the run before anything is written. Owned files (`<name>.service.ts`,
 `<name>.module.ts`, `<name>.spec.ts`, `config.custom.tsx`, `[id]/tabs.ts`, tab
 stubs) are created once and never rewritten: business rules override the
 generated service's hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`,
-`toOutput`, `scope` for the `where` of every query, `findParent` for the lookup
-of a ref's parent: 404 as a list filter, 400 on create and update), and
+`toOutput`, `scope` for the `where` of every query, `listWhere` for the list's
+own query parameters (the list query is not whitelisted, so `?overdue=1` reaches
+it), `findParent` for the lookup of a ref's parent: 404 as a list filter, 400 on
+create and update), and
 `customize()` in `config.custom.tsx`
 adjusts the generated `CrudConfig`. The module's messages go to every locale in
 either messages layout; the source locale (`i18n.source`, default `pt-BR`)
@@ -788,7 +804,13 @@ parent only). Business tests go in the owned `<name>.spec.ts`. Both use
 `AppModule` on a random port and signs session tokens for throwaway users. The
 specs are skipped unless `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only;
 presets extend them through the `spec.imports`, `spec.setup` and `spec.cases`
-slots (template id `api.spec`).
+slots (template id `api.spec`). The bodies use random values (dates, decimals
+and coordinates vary per call, so a unique holds for siblings); a business rule
+that needs specific values gets them from the definition's `spec.body`, an
+object expression merged over the generated body (`api`, `b`, `uniq()` and
+`parent(module)` in scope), and `spec.change` replaces the PATCH body of the
+CRUD case. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
+refused and the row survives.
 
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
@@ -796,7 +818,8 @@ block attributes and `///` doc lines to every model, render refs differently
 (`model.relation`, a composite key), rewrite the columns of every unique
 (`model.unique`, e.g. a tenant column first: the `@@unique` and the 409 mapping
 follow), insert the other side of a preset relation into a hand-written model
-(`model.inverse`), confine parent lookups (`parentWhere`), define field kinds,
+(`model.inverse`), confine parent lookups (`parentWhere`) and the hand-written
+parent row the spec picks (`specParentWhere`), define field kinds,
 inject text at the fixed template slots (`MODULE_SLOTS`: service, controller,
 DTO, client, config, page and spec; `service.where` adds properties to the
 `where` of every query), add files and shared-file lines per module, replace a
@@ -5663,6 +5686,12 @@ export default defineModule({
 })
 ```
 
+Besides the types above, a field can be a `boolean`, an `int`, a `coordinate`, a `datetime` (an
+instant, ISO 8601 on the wire), `money` (integer cents, edited as currency), `json` (any JSON
+value, edited as JSON text) or an `enum` with `multiple: true` (a list of its values, a
+multiselect); `int`, `decimal` and `money` take `min` and `max`. The
+[definition reference](/docs/packages/cli#generate-module) gives each one's column and keys.
+
 Labels are written in the app's source locale. It defaults to `pt-BR`; this example writes English,
 so the config says so (step 5 adds the rest of the config):
 
@@ -5772,7 +5801,12 @@ export const customize = (config: CrudConfig<Project, ProjectFormData>): CrudCon
 `id`; fill it in. Only the tab with id `data` is generated.
 
 **Taking a file over.** `own: ['page.tsx']` in a definition turns that generated file into an owned
-one: created when missing, never rewritten. Use it for the rare screen that outgrows the seams.
+one: created when missing, never rewritten, ignored by `--check`. Use it for the rare screen that
+outgrows the seams; `own: ['projects.int.spec.ts']` does the same for the generated spec.
+
+**Insert-only modules.** `insertOnly: true` is for rows that are created and read, never changed (a
+log, a ledger entry): the service base, controller, REST client and list get no update or delete,
+so PATCH and DELETE answer 404, and the spec asserts it.
 
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the
@@ -5817,7 +5851,8 @@ stays. The parent needs `detail.tabs`; without it the run refuses the child and 
 Conventions that repeat in every module (a tenant column, an audit field, a custom decorator)
 belong in a preset rather than in each subclass. A preset adds model fields, rewrites the columns
 of every unique (`model.unique`), inserts the other side of a relation into a hand-written model
-(`model.inverse`), confines parent lookups (`parentWhere`), injects text at the fixed template slots
+(`model.inverse`), confines parent lookups (`parentWhere`) and the hand-written parent row the
+generated spec picks (`specParentWhere`, e.g. `tenantId: api.tenantId,`), injects text at the fixed template slots
 (`MODULE_SLOTS` in `@telamonjs/cli/module`), adds files and shared-file lines, replaces a template by
 id (`MODULE_TEMPLATES`), validates `meta` and runs steps after a run that wrote files. A tenant
 example, where `requireTenant()` is your app's helper returning the current tenant id:
@@ -5878,6 +5913,22 @@ validation rule, the uniques' 409 messages, 401/403 per route, 404 for an unknow
 when deleting a row that still has children, pagination, search and sort, and for a sub-resource
 the rows of one parent only. Business tests go in the owned `<name>.spec.ts`.
 
+The bodies use random values: dates, decimals and coordinates vary per call, so a unique holds
+when a case adds a sibling. When a business rule needs specific values (an interval whose end
+follows its start, a checksummed number), give them in the definition:
+
+```ts title="telamonjs/modules/tasks.ts"
+spec: {
+  // merged over the generated body wherever a task is built (its spec and its parent's)
+  body: '{ hours: 4, dueOn: b.startsOn }',
+  // the PATCH body of the CRUD case
+  change: '{ title: `renamed-${uniq()}` }',
+},
+```
+
+`body` runs where `api`, `b` (the generated body), `uniq()` and `parent(module)` are in scope;
+`change` where `api`, `body` (the created body), `row` (the created row) and `uniq()` are.
+
 Both run through `apps/api/test/int-harness.ts`, created once per app and then yours (extra
 middleware, token claims, a database per worker): `startApi()` boots `AppModule` on a random port
 and `describeIntegration` skips the suite unless `TEST_INTEGRATION=1`, so the regular test run stays
@@ -5917,6 +5968,84 @@ pnpm telamonjs generate module --check
 CLI changed and nobody regenerated) or was edited by hand. Add it to CI next to `telamonjs lint`.
 Locally, `--diff` prints what a run would change, and `--force` overwrites hand edits in generated
 files (move them to a seam first).
+
+## 9. Trees, join modules and server-only columns
+
+A few definition keys cover models that go beyond a list and a form.
+
+**A tree.** A `ref` whose `module` is the module itself gives a category a parent category. It must
+be `optional` (the first row has no parent); the relation gets a name, its other side lands on the
+same model, an update that points a row at itself answers 400, and the spec leaves the ref out of
+its bodies:
+
+```ts title="telamonjs/modules/categories.ts"
+fields: {
+  name: { type: 'text', label: 'Name' },
+  parent: { type: 'ref', module: 'categories', label: 'Parent category', optional: true },
+},
+```
+
+**A join module.** `parent` takes an array: the module is a tab on the detail page of each parent,
+with a `<name>ConfigFor<Field>` factory and a `<Name>For<Field>Tab` component per parent. A join
+module rarely has a text field to name a row, so `display` can name a required `ref`: dialog titles,
+the detail header and the selects of a module that points at it show that parent's display.
+
+```ts title="telamonjs/modules/project-tasks.ts"
+export default defineModule({
+  name: 'project-tasks',
+  model: 'ProjectTask',
+  label: { one: 'Project task', other: 'Project tasks' },
+  display: 'task',
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'Project' },
+    task: { type: 'ref', module: 'tasks', label: 'Task' },
+  },
+  unique: [{ fields: ['project', 'task'], message: 'The task is already in this project' }],
+  list: { filters: ['project', 'task'] },
+  parent: [
+    { field: 'project', tab: { label: 'Tasks', order: 20 }, standalone: false },
+    { field: 'task', tab: { label: 'Projects', order: 20 } },
+  ],
+})
+```
+
+**Columns only the server writes.** `server.fields` adds Prisma rows the API never exposes, such as
+a hash that finds an encrypted value. The service base omits them from every query (`omit`), so the
+row type and `toOutput` never see them; the DTOs, the form and the domain type leave them out. The
+owned service writes them. Say tasks also had a `code` text field:
+
+```ts title="telamonjs/modules/tasks.ts"
+server: { fields: [{ name: 'codeHash', type: 'String?' }] },
+unique: [{ fields: ['codeHash'], message: 'An open task already has this code', where: { done: false } }],
+index: [['done', 'dueOn']],
+```
+
+```ts title="apps/api/src/modules/tasks/tasks.service.ts"
+@Injectable()
+export class TasksService extends TasksServiceBase {
+  protected async beforeCreate(data: Prisma.TaskUncheckedCreateInput): Promise<Prisma.TaskUncheckedCreateInput> {
+    return { ...data, codeHash: hash(data.code) }
+  }
+}
+```
+
+`index` adds `@@index`es (fields, `server` columns, `createdAt`, `updatedAt`). A unique with
+`where` is partial: it holds only for the rows that match, so two done tasks may share a code while
+an insert racing an open one still answers 409. It needs Prisma's `partialIndexes` preview
+feature: add `previewFeatures = ["partialIndexes"]` to the generator block of the schema (the run
+warns until you do).
+
+**A query parameter of your own.** The list's query string is not whitelisted, so a parameter the
+definition cannot declare reaches the `listWhere(query)` hook, ANDed with `scope()` and the filters:
+
+```ts title="apps/api/src/modules/tasks/tasks.service.ts"
+protected async listWhere(query: TasksListQuery & { overdue?: string }): Promise<Prisma.TaskWhereInput> {
+  return query.overdue === '1' ? { dueOn: { lt: new Date() } } : {}
+}
+```
+
+On the web, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
+client sends every filter as a query parameter.
 
 ## Related
 
@@ -7522,6 +7651,7 @@ Not sure which one fits? See the [decision trees](/docs/reference).
 | [ListPage](/docs/components/list-page) | The list of a module, rendered from its `CrudConfig`, with its dialogs |
 | [DataTable](/docs/components/data-table) | Table with sorting, filtering, pagination and row selection |
 | [ReportTable](/docs/components/report-table) | Read-only report table with "load more" pagination |
+| [QueryBuilder](/docs/components/query-builder) | Rule editor: nested AND/OR groups of `field operator value` rules |
 | [MobileCard](/docs/components/mobile-card) | Card rendering of table rows on small screens |
 | [QueryErrorState](/docs/components/query-error-state) | Error state of your own `useQuery`, with a pending "Try again" |
 
@@ -9989,6 +10119,137 @@ const columns = useMemo<ColumnDef<User>[]>(
 ---
 
 **Status:** ✅ Stable
+
+---
+
+# QueryBuilder
+
+> Rule editor with nested AND/OR groups, controlled by a plain serializable tree
+
+Source: apps/docs/content/docs/components/query-builder.mdx
+
+A visual editor for conditions such as *species = dog AND (age > 7 OR vaccine overdue)*:
+groups combine their children — rules or subgroups — by AND or OR. The component is fully
+controlled: it renders the tree you pass in `value` and hands every edit to `onChange` as a
+new tree, a plain object you can store as JSON. Turning the tree into a query (a Prisma
+`where`, an API filter, an in-memory predicate) is up to your app.
+
+The list toolbar's advanced filter ([DataTable](/docs/components/data-table)
+`enableQueryBuilder`) uses the same component as one flat group.
+
+---
+
+## Basic Usage
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { QueryBuilder } from '@telamonjs/ui'
+import type { QueryBuilderField, QueryBuilderGroup } from '@telamonjs/ui'
+
+const fields: QueryBuilderField[] = [
+  {
+    name: 'species',
+    label: 'Species',
+    type: 'enum',
+    options: [
+      { value: 'dog', label: 'Dog' },
+      { value: 'cat', label: 'Cat' },
+    ],
+  },
+  { name: 'age', label: 'Age', type: 'number' },
+  { name: 'vaccineOverdue', label: 'Vaccine overdue', type: 'boolean' },
+]
+
+export function AudienceRules() {
+  const [rules, setRules] = useState<QueryBuilderGroup>({
+    type: 'group',
+    combinator: 'and',
+    rules: [],
+  })
+  return <QueryBuilder fields={fields} value={rules} onChange={setRules} />
+}
+```
+
+---
+
+## The Value
+
+```ts
+interface QueryBuilderGroup {
+  type: 'group'
+  id?: string
+  combinator: 'and' | 'or'
+  rules: Array<QueryBuilderRule | QueryBuilderGroup>
+}
+
+interface QueryBuilderRule {
+  type: 'rule'
+  id?: string
+  field: string                  // a QueryBuilderField name
+  operator: QueryBuilderOperator // 'equals' | 'gt' | 'contains' | 'isNull' | …
+  value: QueryBuilderValue       // string | number | boolean | string[] | null
+}
+```
+
+The rule above, as the builder produces it:
+
+```json
+{
+  "type": "group",
+  "combinator": "and",
+  "rules": [
+    { "type": "rule", "id": "…", "field": "species", "operator": "equals", "value": "dog" },
+    {
+      "type": "group",
+      "id": "…",
+      "combinator": "or",
+      "rules": [
+        { "type": "rule", "id": "…", "field": "age", "operator": "gt", "value": 7 },
+        { "type": "rule", "id": "…", "field": "vaccineOverdue", "operator": "equals", "value": true }
+      ]
+    }
+  ]
+}
+```
+
+- `id` is a rendering key. The builder sets it on what it creates; a tree you write by
+  hand can omit it.
+- Number fields store numbers, boolean fields `true`/`false`, date fields `YYYY-MM-DD`
+  strings. An empty value is `''`; `isNull`/`isNotNull` take no value.
+- The operators offered depend on the field `type`: `string` adds `contains`,
+  `startsWith`…; `number` and `date` add `gt`, `gte`, `lt`, `lte`; `enum` adds `in`/`notIn`.
+- Changing a rule's field resets its operator and value.
+
+---
+
+## Props
+
+<TypeTable
+  type={{
+    fields: { description: 'Fields a rule can test: `name`, `label`, `type` (`string`, `number`, `date`, `boolean`, `enum`) and, for `enum`, `options`. The first one is the default of a new rule', type: 'QueryBuilderField[]', required: true },
+    value: { description: 'The rule tree (root group)', type: 'QueryBuilderGroup', required: true },
+    onChange: { description: 'Receives the whole new tree on every edit', type: '(value: QueryBuilderGroup) => void', required: true },
+    maxDepth: { description: 'Group levels allowed, the root included. `1` is one flat group: "Add group" is not offered', type: 'number', default: '3' },
+    className: { description: 'Additional classes on the wrapper', type: 'string' },
+  }}
+/>
+
+---
+
+## Accessibility
+
+Every control is a labelled button, input or select (field, operator, value, and the
+group's combinator), so the whole tree is operable from the keyboard. Each group is a
+`role="group"`. Texts come from the library messages (pt-BR, en, es).
+
+---
+
+## Related Components
+
+- [DataTable](/docs/components/data-table) - `enableQueryBuilder` puts a one-level builder in the toolbar
+- [ListPage](/docs/components/list-page) - The list of a module, with its filters
 
 ---
 
@@ -22323,6 +22584,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 - **`session`** projects the token back into `session.user` and exposes
   `isImpersonating` / `originalUser` at the session root.
 
+The app's own claims (a tenant id read at sign-in, say) ride the same path
+when named in `claims`: copied user → token → `session.user`, and swapped on
+impersonation like the built-in ones, the target's value coming from
+`createImpersonationToken({ target: { ...target, claims } })` and the
+actor's coming back on stop/expiry. A target without the claim gets none.
+Type it with the usual `declare module 'next-auth'` augmentation:
+
+```ts
+const base = createAuthCallbacks({ claims: ['tenantId'] })
+```
+
 Apps with extra token logic (sliding window, impersonation cookies) compose on
 top instead of replacing:
 
@@ -22503,7 +22775,10 @@ original user's identity preserved in dedicated claims
 
 - `createImpersonationToken({ target, actor, logId })` mints that token
   server-side: `target` becomes the subject, `actor` fills the `original*`
-  claims, and `logId` is the id of the app's audit record. It expires after
+  claims, and `logId` is the id of the app's audit record. `target.claims`
+  carries the target's values for the app's own claims (the `claims` option
+  of `createAuthCallbacks`, above); the contract claims always win over a
+  same-named entry. It expires after
   1h by default (`DEFAULT_IMPERSONATION_MAX_AGE`). `encodeSessionToken`
   remains the lower-level primitive.
 - `payloadToAuthUser` surfaces it as `user.isImpersonating = true` and

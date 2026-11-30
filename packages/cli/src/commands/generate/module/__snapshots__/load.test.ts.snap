@@ -108,6 +108,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       ],
       "file": "definitions/communities.ts",
       "index": [],
+      "insertOnly": false,
       "inverse": [
         {
           "field": "community",
@@ -227,6 +228,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       ],
       "file": "definitions/community-visits.ts",
       "index": [],
+      "insertOnly": false,
       "inverse": [],
       "label": {
         "one": "Visita",
@@ -325,6 +327,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       ],
       "file": "definitions/territories.ts",
       "index": [],
+      "insertOnly": false,
       "inverse": [
         {
           "field": "origin",

@@ -16,6 +16,7 @@
     "---CRUD & Data---",
     "list-page",
     "data-table",
+    "query-builder",
     "report-table",
     "mobile-card",
     "confirm-action-dialog",

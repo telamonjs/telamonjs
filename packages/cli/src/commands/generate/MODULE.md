@@ -121,6 +121,90 @@ keys as copies for `i18n-untranslated` to flag):
 }
 ```
 
+## Other field types
+
+A definition `events` with `title` (text), `startsAt` (datetime), `seats`
+(int, `min: 1, max: 500`), `price` (money, `min: 0`), `topics` (enum,
+`multiple: true`, optional) and `settings` (json, optional); `list.filters:
+['topics']`. The model:
+
+```prisma
+model Event {
+  id        String   @id @default(uuid())
+  title     String
+  startsAt  DateTime @db.Timestamptz(3)
+  seats     Int
+  price     Int
+  topics    String[] @default([])
+  settings  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ...
+}
+```
+
+The wire type and limits in `packages/shared/src/domain/events.ts`:
+
+```ts
+export interface Event {
+  id: string
+  title: string
+  startsAt: string
+  seats: number
+  price: number
+  topics: EventTopics[]
+  settings: unknown
+}
+
+export const EVENT_LIMITS = {
+  seats: { min: 1, max: 500 },
+  price: { min: 0 },
+} as const
+```
+
+The create DTO (excerpt): an instant needs an offset, cents are integers, a
+list is never null:
+
+```ts
+  @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, { message: 'startsAt must be an ISO 8601 date-time with an offset' })
+  @IsISO8601({ strict: true }, { message: 'startsAt must be a date-time that exists' })
+  startsAt!: string
+
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  price!: number
+
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => (value === '' || value === null ? [] : value))
+  @IsArray()
+  @IsIn(EVENT_TOPICS, { each: true })
+  @ArrayUnique()
+  topics?: (typeof EVENT_TOPICS)[number][]
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? null : value))
+  @IsDefined()
+  settings?: Prisma.InputJsonValue | null
+```
+
+In `config.tsx` the form edits money in units and JSON as text; the schema
+turns them back into cents and a value, and `getForEdit` the other way:
+
+```ts
+  startsAt: z.preprocess(option, z.string().datetime({ offset: true })),
+  price: z.preprocess(num, z.number().min(0).max(21474836.47).transform((v) => Math.round(v * 100))),
+  topics: z.preprocess(list, z.array(z.enum(EVENT_TOPICS))),
+  settings: z.preprocess(text, z.string().transform(parseJson).nullish()),
+```
+
+```ts
+    getForEdit: async (id) => {
+      const row = await eventsApi.getById(id)
+      return { ...row, price: row.price / 100, settings: row.settings === null ? '' : JSON.stringify(row.settings, null, 2) }
+    },
+```
+
 ## Second run, hand edit, CI
 
 A second run with nothing changed prints `Up to date: nothing to change.` and
@@ -205,3 +289,17 @@ Without the preview feature, the run warns:
 ```
 packages/shared/prisma/schema/schema.prisma: add "partialIndexes" to previewFeatures of the generator block: unique.where of tasks needs it (prisma validate refuses where: without it)
 ```
+
+## Insert-only modules and spec values
+
+With `insertOnly: true` in a definition, the controller has no `@Patch` nor
+`@Delete` route (PATCH and DELETE answer 404), the service base no `update`,
+`remove`, `beforeUpdate` nor `beforeDelete`, the REST client no `update` nor
+`delete`, and the list no edit or delete action. The spec's CRUD case becomes
+`creates and reads a row; update and delete are refused (insert-only)`, and the
+module's rows are removed through Prisma after the suite.
+
+`spec: { body, change }` gives the spec values a business rule needs: `body`
+(an object expression, `b` is the generated body) is merged over the generated
+body in every spec that builds it, `change` replaces the PATCH body of the CRUD
+case. `own: ['<name>.int.spec.ts']` takes the whole spec over instead.

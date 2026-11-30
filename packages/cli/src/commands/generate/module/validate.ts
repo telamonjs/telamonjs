@@ -18,21 +18,24 @@ export interface ValidateModuleOptions {
   reserved?: string[]
 }
 
-export const FIELD_TYPES: readonly ModuleFieldType[] = ['text', 'date', 'boolean', 'int', 'decimal', 'coordinate', 'enum', 'ref']
+export const FIELD_TYPES: readonly ModuleFieldType[] = ['text', 'date', 'datetime', 'boolean', 'int', 'decimal', 'money', 'coordinate', 'enum', 'json', 'ref']
 export const RESERVED_FIELDS: readonly string[] = ['id', 'createdAt', 'updatedAt']
 
 const COMMON_KEYS = ['type', 'label', 'optional', 'description', 'hidden']
 const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   text: ['pattern', 'maxLength', 'transform', 'default'],
   date: ['default'],
+  datetime: [],
   boolean: ['default'],
-  int: ['default'],
-  decimal: ['precision', 'scale', 'default'],
+  int: ['min', 'max', 'default'],
+  decimal: ['precision', 'scale', 'min', 'max', 'default'],
+  money: ['currency', 'min', 'max', 'default'],
   coordinate: ['axis'],
-  enum: ['values', 'default'],
+  enum: ['values', 'multiple', 'default'],
+  json: [],
   ref: ['module', 'model', 'client', 'display'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'insertOnly', 'spec', 'own', 'meta']
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/
@@ -40,6 +43,8 @@ const CAMEL = /^[a-z][A-Za-z0-9]*$/
 // Enum values become message keys (`<ns>.options.<field>.<value>`): no dots.
 const ENUM_VALUE = /^[A-Za-z0-9_-]+$/
 const INT4 = 2 ** 31
+const isInt4 = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) < INT4
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -116,6 +121,9 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   }
   const known = Object.keys(fields)
   const typeOf = (name: string) => fields[name]?.type as ModuleFieldType | undefined
+  /** Why a field cannot name a row, be part of a unique or sort the list: a JSON value or a list has no order. */
+  const unordered = (name: string): string | undefined =>
+    typeOf(name) === 'json' ? `"${name}" is a json field` : fields[name]?.multiple === true ? `"${name}" is a multiple enum` : undefined
 
   // ── server ────────────────────────────────────────────────────────────────
   const server: string[] = []
@@ -161,6 +169,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   if (d.display !== undefined) {
     if (typeof d.display !== 'string' || !known.includes(d.display)) add('display', `${JSON.stringify(d.display)} is not a field`)
     else if (typeOf(d.display) === 'ref' && fields[d.display].optional === true) add('display', `"${d.display}" must be required: a ref names the row with its parent`)
+    else if (unordered(d.display)) add('display', `${unordered(d.display)}: display names a row with a single value`)
   }
 
   // ── unique ────────────────────────────────────────────────────────────────
@@ -171,13 +180,14 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         const at = `unique[${i}]`
         if (!isObj(u)) return add(at, 'must be { fields, message }')
         if (!Array.isArray(u.fields) || u.fields.length === 0) add(`${at}.fields`, 'must be a non-empty array of field names')
-        else fieldList(`${at}.fields`, u.fields, undefined, server)
+        else fieldList(`${at}.fields`, u.fields, (n) => (unordered(n) ? `${unordered(n)}; a unique compares single values` : undefined), server)
         if (!isText(u.message)) add(`${at}.message`, 'must be a non-empty string (answered with 409 Conflict)')
         if (u.where !== undefined) {
           if (!isObj(u.where) || Object.keys(u.where).length === 0) add(`${at}.where`, 'must map at least one field to a value, e.g. { status: "active" }')
           else
             for (const [name, value] of Object.entries(u.where)) {
               if (!known.includes(name) && !server.includes(name)) add(`${at}.where`, `"${name}" is not a field (fields: ${[...known, ...server].join(', ')})`)
+              else if (unordered(name)) add(`${at}.where`, `${unordered(name)}; a partial unique compares single values`)
               else if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) add(`${at}.where.${name}`, 'must be a string, number, boolean or null')
               else if (typeOf(name) === 'enum' && isObj(fields[name].values) && !Object.keys(fields[name].values as Obj).includes(value as string)) {
                 add(`${at}.where.${name}`, `must be one of: ${Object.keys(fields[name].values as Obj).join(', ')}`)
@@ -193,7 +203,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     else
       d.index.forEach((cols: unknown, i) => {
         if (Array.isArray(cols) && cols.length === 0) add(`index[${i}]`, 'must be a non-empty array of field names')
-        else fieldList(`index[${i}]`, cols, undefined, [...server, 'createdAt', 'updatedAt'])
+        else fieldList(`index[${i}]`, cols, (n) => (unordered(n) ? `${unordered(n)}; an index of the generator orders single values` : undefined), [...server, 'createdAt', 'updatedAt'])
       })
   }
 
@@ -213,8 +223,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         if (!isObj(l.sort)) add('list.sort', "must be { by, order: 'asc' | 'desc' }")
         else {
           const by = l.sort.by
-          const sortable = by === 'createdAt' || by === 'updatedAt' || (typeof by === 'string' && known.includes(by) && typeOf(by) !== 'ref')
-          if (!sortable) add('list.sort.by', `${JSON.stringify(by)} is not sortable (a non-ref field, createdAt or updatedAt)`)
+          const sortable = by === 'createdAt' || by === 'updatedAt' || (typeof by === 'string' && known.includes(by) && typeOf(by) !== 'ref' && !unordered(by))
+          if (!sortable) add('list.sort.by', `${JSON.stringify(by)} is not sortable (a field other than ref, json or multiple enum; createdAt or updatedAt)`)
           if (l.sort.order !== 'asc' && l.sort.order !== 'desc') add('list.sort.order', "must be 'asc' | 'desc'")
         }
       }
@@ -274,6 +284,15 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       if (d.menu.order !== undefined && typeof d.menu.order !== 'number') add('menu.order', 'must be a number')
     }
   }
+  if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')
+  if (d.spec !== undefined) {
+    if (!isObj(d.spec)) add('spec', 'must be { body?, change? }: JS expression sources for the generated spec')
+    else
+      for (const [k, v] of Object.entries(d.spec)) {
+        if (k !== 'body' && k !== 'change') add('spec', `unknown key "${k}" (expected one of: body, change)`)
+        else if (!isText(v)) add(`spec.${k}`, 'must be the source of a JS expression, e.g. "{ weekday: 3 }"')
+      }
+  }
   if (d.own !== undefined && !(Array.isArray(d.own) && d.own.every(isText))) add('own', "must be an array of file names, e.g. ['page.tsx']")
   if (d.meta !== undefined && !isObj(d.meta)) add('meta', 'must be an object')
 
@@ -306,7 +325,11 @@ function checkField(
       if (def !== undefined && typeof def !== 'boolean') add(`${at}.default`, 'must be a boolean')
       break
     case 'int':
-      if (def !== undefined && !(Number.isInteger(def) && Math.abs(def as number) < INT4)) add(`${at}.default`, 'must be an integer in the int4 range')
+    case 'money':
+      if (type === 'money' && f.currency !== undefined && !(typeof f.currency === 'string' && /^[A-Z]{3}$/.test(f.currency))) {
+        add(`${at}.currency`, 'must be an ISO 4217 code, e.g. "EUR"')
+      }
+      checkRange(at, f, isInt4, 'an integer in the int4 range', add)
       break
     case 'decimal': {
       if (f.precision !== undefined && !isPosInt(f.precision)) add(`${at}.precision`, 'must be a positive integer')
@@ -314,13 +337,14 @@ function checkField(
       if (f.scale !== undefined && !(Number.isInteger(f.scale) && (f.scale as number) >= 0 && (f.scale as number) <= precision)) {
         add(`${at}.scale`, `must be an integer between 0 and precision (${precision})`)
       }
-      if (def !== undefined && typeof def !== 'number') add(`${at}.default`, 'must be a number')
+      checkRange(at, f, isNumber, 'a number', add)
       break
     }
     case 'coordinate':
       if (f.axis !== 'lat' && f.axis !== 'lng') add(`${at}.axis`, "is required: 'lat' | 'lng'")
       break
     case 'enum':
+      if (f.multiple !== undefined && typeof f.multiple !== 'boolean') add(`${at}.multiple`, 'must be a boolean')
       if (!isObj(f.values)) add(`${at}.values`, 'must be an object of value → label, e.g. { active: "Ativo" }')
       else if (Object.keys(f.values).length === 0) add(`${at}.values`, 'must declare at least one value')
       else {
@@ -329,7 +353,9 @@ function checkField(
           if (!isText(label)) add(`${at}.values.${value}`, 'the label must be a non-empty string')
         }
         const values = Object.keys(f.values)
-        if (def !== undefined && !values.includes(def as string)) add(`${at}.default`, `must be one of: ${values.join(', ')}`)
+        if (f.multiple === true) {
+          if (def !== undefined && !(Array.isArray(def) && def.every((v) => values.includes(v)))) add(`${at}.default`, `must be an array of: ${values.join(', ')}`)
+        } else if (def !== undefined && !values.includes(def as string)) add(`${at}.default`, `must be one of: ${values.join(', ')}`)
       }
       break
     case 'ref': {
@@ -347,6 +373,14 @@ function checkField(
       break
     }
   }
+}
+
+/** `min`, `max` and `default` of a numeric field: each `is` a value, `min ≤ max`, the default between them. */
+function checkRange(at: string, f: Obj, is: (v: unknown) => v is number, what: string, add: (path: string, message: string) => void): void {
+  for (const key of ['min', 'max', 'default']) if (f[key] !== undefined && !is(f[key])) add(`${at}.${key}`, `must be ${what}`)
+  const [min, max, def] = [f.min, f.max, f.default].map((v) => (is(v) ? v : undefined))
+  if (min !== undefined && max !== undefined && min > max) add(`${at}.min`, `must not be greater than max (${max})`)
+  else if (def !== undefined && ((min !== undefined && def < min) || (max !== undefined && def > max))) add(`${at}.default`, 'must be between min and max')
 }
 
 /** Returns `input` when valid; otherwise throws one error listing every issue, prefixed with `file`. */

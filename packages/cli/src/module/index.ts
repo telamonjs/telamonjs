@@ -19,7 +19,7 @@
 export interface ModuleMeta {}
 
 /** Every field type a definition accepts. */
-export type ModuleFieldType = 'text' | 'date' | 'boolean' | 'int' | 'decimal' | 'coordinate' | 'enum' | 'ref'
+export type ModuleFieldType = 'text' | 'date' | 'datetime' | 'boolean' | 'int' | 'decimal' | 'money' | 'coordinate' | 'enum' | 'json' | 'ref'
 
 /** Keys every field type shares. Labels are in the app's source language. */
 export interface FieldBase {
@@ -48,14 +48,21 @@ export interface DateField extends FieldBase {
   default?: string
 }
 
+/** `DateTime @db.Timestamptz(3)`, on the wire an ISO 8601 string with an offset (answered in UTC, `Z`). */
+export interface DateTimeField extends FieldBase {
+  type: 'datetime'
+}
+
 export interface BooleanField extends FieldBase {
   type: 'boolean'
   default?: boolean
 }
 
-/** `Int` (int4 range). */
+/** `Int` (int4 range, or `min`/`max`). */
 export interface IntField extends FieldBase {
   type: 'int'
+  min?: number
+  max?: number
   default?: number
 }
 
@@ -64,6 +71,22 @@ export interface DecimalField extends FieldBase {
   type: 'decimal'
   precision?: number
   scale?: number
+  /** Default: the largest value the precision holds, negated for `min`. */
+  min?: number
+  max?: number
+  default?: number
+}
+
+/**
+ * Integer cents in an `Int` (int4: up to 21,474,836.47), a `number` of cents on
+ * the wire; the web edits and shows units. `min`, `max` and `default` are cents.
+ */
+export interface MoneyField extends FieldBase {
+  type: 'money'
+  /** ISO 4217 code of the list and detail cells. Default: the app's (`TelamonjsI18nProvider`). */
+  currency?: string
+  min?: number
+  max?: number
   default?: number
 }
 
@@ -78,7 +101,27 @@ export interface EnumField extends FieldBase {
   type: 'enum'
   /** Stored value → label. The single source of the option list and its labels. */
   values: Record<string, string>
+  multiple?: false
   default?: string
+}
+
+/**
+ * Several values of the list: `String[]`, an array on the wire, never null
+ * (`optional` means it may be empty). A multiselect in the form.
+ */
+export interface MultiEnumField extends FieldBase {
+  type: 'enum'
+  values: Record<string, string>
+  multiple: true
+  default?: string[]
+}
+
+/**
+ * `Json`, any JSON value (`unknown` on the wire). Edited as JSON text in a
+ * textarea; left out of the list columns unless `list.columns` names it.
+ */
+export interface JsonField extends FieldBase {
+  type: 'json'
 }
 
 /**
@@ -95,7 +138,20 @@ export interface RefField extends FieldBase {
   display?: string
 }
 
-export type ModuleField = TextField | DateField | BooleanField | IntField | DecimalField | CoordinateField | EnumField | RefField | KindField
+export type ModuleField =
+  | TextField
+  | DateField
+  | DateTimeField
+  | BooleanField
+  | IntField
+  | DecimalField
+  | MoneyField
+  | CoordinateField
+  | EnumField
+  | MultiEnumField
+  | JsonField
+  | RefField
+  | KindField
 
 export type ModuleFields = Record<string, ModuleField>
 
@@ -113,7 +169,7 @@ export interface ModuleUnique<K extends string = string> {
 }
 
 export interface ModuleList<K extends string = string> {
-  /** Default: every field, in order. */
+  /** Default: every field but `json` ones and those hidden from the list, in order. */
   columns?: K[]
   /** Text fields. Default: every text field. */
   search?: K[]
@@ -172,7 +228,26 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   permissions?: { read?: string; write?: string }
   /** `icon` is a name from the app's icon registry. */
   menu?: { icon?: string; group?: string; order?: number }
-  /** Generated files the app takes over (created once, never rewritten), e.g. `'page.tsx'`. */
+  /**
+   * Rows are created and read, never updated or deleted: no update or delete in
+   * the service base, controller (PATCH and DELETE answer 404: no route), REST
+   * client and list. Default `false`.
+   */
+  insertOnly?: boolean
+  /**
+   * Example values for the generated spec, as JS expression source. `body`, an
+   * object expression, is merged over the generated create body wherever this
+   * module's body is built (its own spec and every spec that creates it as a
+   * parent or child); `change` replaces the PATCH body of its CRUD case. In
+   * scope for `body`: `api`, `b` (the generated body), `uniq()`, `parent(module)`;
+   * for `change`: `api`, `body` (the created body), `row` (the created row),
+   * `uniq()`. Both run inside an async function: `await` works.
+   */
+  spec?: { body?: string; change?: string }
+  /**
+   * Generated files the app takes over (created once, never rewritten, ignored
+   * by `--check`), e.g. `'page.tsx'` or `'<name>.int.spec.ts'`.
+   */
   own?: string[]
   meta?: ModuleMeta
 }
@@ -258,6 +333,8 @@ export interface NormalizedModule {
   parents: Array<{ field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }>
   permissions: { read: string; write: string }
   menu: { icon?: string; group?: string; order?: number }
+  insertOnly: boolean
+  spec?: { body?: string; change?: string }
   own: string[]
   meta: ModuleMeta
   /** Sorted by name. */
@@ -367,13 +444,16 @@ export interface FieldKindValidator {
 
 /** A named field type built on a base type; a definition uses its name as `type`. */
 export interface FieldKind {
-  base: 'text' | 'int' | 'decimal' | 'date' | 'boolean'
+  base: 'text' | 'int' | 'decimal' | 'money' | 'date' | 'datetime' | 'boolean' | 'json'
   /** Defaults for the base type's keys (`pattern`, `maxLength`, `transform`…); the definition's own keys win. */
   pattern?: string
   maxLength?: number
   transform?: 'upper' | 'lower'
   precision?: number
   scale?: number
+  min?: number
+  max?: number
+  currency?: string
   validator?: FieldKindValidator
 }
 
@@ -486,6 +566,13 @@ export interface ModulePreset {
    * create or update points at (400) are then confined. `undefined` adds nothing.
    */
   parentWhere?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+  /**
+   * Properties added to the `where` with which the generated spec picks an
+   * existing row of a hand-written parent, written in spec scope, e.g.
+   * `tenantId: api.tenantId,`: with a `parentWhere`, a row the API would refuse
+   * is never picked. `undefined` adds nothing.
+   */
+  specParentWhere?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
   /** Extra files per module. */
   files?(mod: NormalizedModule): PresetFile[]
   /** The module's shared-file lines: return `lines` changed (drop a built-in id to replace it). */

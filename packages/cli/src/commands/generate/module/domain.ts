@@ -44,22 +44,35 @@ function wireType(f: NormalizedField, mod: NormalizedModule): string {
       return 'boolean'
     case 'int':
     case 'decimal':
+    case 'money':
     case 'coordinate':
       return 'number'
     case 'enum':
-      return enumType(mod, f.name)
+      return f.multiple ? `${enumType(mod, f.name)}[]` : enumType(mod, f.name)
+    case 'json':
+      return 'unknown'
     default:
       return 'string'
   }
 }
+
+/** `min: 0, max: 10` of the bounds a definition sets, or ''. */
+const range = (f: { min?: number; max?: number }) =>
+  [f.min === undefined ? '' : `min: ${f.min}`, f.max === undefined ? '' : `max: ${f.max}`].filter(Boolean).join(', ')
+
+/** A field that can be null on the wire: a JSON value is `unknown` already, a list is empty instead. */
+export const nullable = (f: NormalizedField) => f.optional && f.type !== 'json' && !(f.type === 'enum' && f.multiple)
 
 /** The checks a client can show before the API refuses a value. */
 function limits(f: NormalizedField): string | undefined {
   switch (f.type) {
     case 'text':
       return f.maxLength === undefined ? undefined : `{ maxLength: ${f.maxLength} }`
+    case 'int':
+    case 'money':
+      return range(f) ? `{ ${range(f)} }` : undefined
     case 'decimal':
-      return `{ precision: ${f.precision}, scale: ${f.scale} }`
+      return `{ precision: ${f.precision}, scale: ${f.scale}${range(f) ? `, ${range(f)}` : ''} }`
     case 'coordinate':
       return f.axis === 'lat' ? '{ min: -90, max: 90 }' : '{ min: -180, max: 180 }'
     default:
@@ -73,14 +86,14 @@ export function domainFile(mod: NormalizedModule): string {
 export type ${enumType(mod, f.name)} = (typeof ${enumConst(mod.model, f.name)})[number]
 `
   )
-  const nullable = (f: NormalizedField) => (f.optional ? ' | null' : '')
+  const orNull = (f: NormalizedField) => (nullable(f) ? ' | null' : '')
   const props = mod.fields.flatMap((f) => {
-    const own = `  ${f.column}: ${wireType(f, mod)}${nullable(f)}`
+    const own = `  ${f.column}: ${wireType(f, mod)}${orNull(f)}`
     // List and detail rows carry the parent's display field (design §2.3).
     if (f.type !== 'ref') return [own]
     // a parent named by a ref (a join module) shows that ref's parent
     const shown = f.ref.displayField ? `{ ${key(f.ref.displayField)}: string }` : 'string'
-    return [own, `  ${f.name}: { ${key(f.ref.display)}: ${shown} }${nullable(f)}`]
+    return [own, `  ${f.name}: { ${key(f.ref.display)}: ${shown} }${orNull(f)}`]
   })
   const limited = mod.fields.flatMap((f) => {
     const l = limits(f)

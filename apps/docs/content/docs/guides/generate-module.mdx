@@ -53,6 +53,12 @@ export default defineModule({
 })
 ```
 
+Besides the types above, a field can be a `boolean`, an `int`, a `coordinate`, a `datetime` (an
+instant, ISO 8601 on the wire), `money` (integer cents, edited as currency), `json` (any JSON
+value, edited as JSON text) or an `enum` with `multiple: true` (a list of its values, a
+multiselect); `int`, `decimal` and `money` take `min` and `max`. The
+[definition reference](/docs/packages/cli#generate-module) gives each one's column and keys.
+
 Labels are written in the app's source locale. It defaults to `pt-BR`; this example writes English,
 so the config says so (step 5 adds the rest of the config):
 
@@ -162,7 +168,12 @@ export const customize = (config: CrudConfig<Project, ProjectFormData>): CrudCon
 `id`; fill it in. Only the tab with id `data` is generated.
 
 **Taking a file over.** `own: ['page.tsx']` in a definition turns that generated file into an owned
-one: created when missing, never rewritten. Use it for the rare screen that outgrows the seams.
+one: created when missing, never rewritten, ignored by `--check`. Use it for the rare screen that
+outgrows the seams; `own: ['projects.int.spec.ts']` does the same for the generated spec.
+
+**Insert-only modules.** `insertOnly: true` is for rows that are created and read, never changed (a
+log, a ledger entry): the service base, controller, REST client and list get no update or delete,
+so PATCH and DELETE answer 404, and the spec asserts it.
 
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the
@@ -207,7 +218,8 @@ stays. The parent needs `detail.tabs`; without it the run refuses the child and 
 Conventions that repeat in every module (a tenant column, an audit field, a custom decorator)
 belong in a preset rather than in each subclass. A preset adds model fields, rewrites the columns
 of every unique (`model.unique`), inserts the other side of a relation into a hand-written model
-(`model.inverse`), confines parent lookups (`parentWhere`), injects text at the fixed template slots
+(`model.inverse`), confines parent lookups (`parentWhere`) and the hand-written parent row the
+generated spec picks (`specParentWhere`, e.g. `tenantId: api.tenantId,`), injects text at the fixed template slots
 (`MODULE_SLOTS` in `@telamonjs/cli/module`), adds files and shared-file lines, replaces a template by
 id (`MODULE_TEMPLATES`), validates `meta` and runs steps after a run that wrote files. A tenant
 example, where `requireTenant()` is your app's helper returning the current tenant id:
@@ -267,6 +279,22 @@ Each module gets `generated/<name>.int.spec.ts`, derived from the definition: CR
 validation rule, the uniques' 409 messages, 401/403 per route, 404 for an unknown parent filter, 400
 when deleting a row that still has children, pagination, search and sort, and for a sub-resource
 the rows of one parent only. Business tests go in the owned `<name>.spec.ts`.
+
+The bodies use random values: dates, decimals and coordinates vary per call, so a unique holds
+when a case adds a sibling. When a business rule needs specific values (an interval whose end
+follows its start, a checksummed number), give them in the definition:
+
+```ts title="telamonjs/modules/tasks.ts"
+spec: {
+  // merged over the generated body wherever a task is built (its spec and its parent's)
+  body: '{ hours: 4, dueOn: b.startsOn }',
+  // the PATCH body of the CRUD case
+  change: '{ title: `renamed-${uniq()}` }',
+},
+```
+
+`body` runs where `api`, `b` (the generated body), `uniq()` and `parent(module)` are in scope;
+`change` where `api`, `body` (the created body), `row` (the created row) and `uniq()` are.
 
 Both run through `apps/api/test/int-harness.ts`, created once per app and then yours (extra
 middleware, token claims, a database per worker): `startApi()` boots `AppModule` on a random port
