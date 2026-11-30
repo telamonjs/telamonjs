@@ -5,7 +5,7 @@
  */
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
-import { domainImport, enums, nullable } from '../domain.js'
+import { domainImport, enums } from '../domain.js'
 import { classPrefix, delegate, enumConst, snakeTable } from './names.js'
 
 type RefField = Extract<NormalizedField, { type: 'ref' }>
@@ -68,7 +68,7 @@ function tsType(f: NormalizedField, mod: NormalizedModule): string {
 
 /** The decorators of one DTO property; `imports` collects what they use. */
 function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<string>): string[] {
-  const use = (name: string, call: string) => (imports.add(name), call)
+  const need = (name: string, call: string) => (imports.add(name), call)
   const out: string[] = []
   switch (f.type) {
     case 'text': {
@@ -77,71 +77,71 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
       if (f.transform === 'lower') steps.push('.toLowerCase()')
       const text = steps.join('')
       out.push(
-        use('Transform', `@Transform(({ value }) => (typeof value === 'string' ? ${f.optional ? `${text} || null` : text} : value))`),
-        use('IsString', '@IsString()')
+        need('Transform', `@Transform(({ value }) => (typeof value === 'string' ? ${f.optional ? `${text} || null` : text} : value))`),
+        need('IsString', '@IsString()')
       )
-      if (!f.optional) out.push(use('IsNotEmpty', '@IsNotEmpty()'))
-      if (f.maxLength !== undefined) out.push(use('MaxLength', `@MaxLength(${f.maxLength})`))
-      if (f.pattern !== undefined) out.push(use('Matches', `@Matches(new RegExp(${q(f.pattern)}))`))
+      if (!f.optional) out.push(need('IsNotEmpty', '@IsNotEmpty()'))
+      if (f.maxLength !== undefined) out.push(need('MaxLength', `@MaxLength(${f.maxLength})`))
+      if (f.pattern !== undefined) out.push(need('Matches', `@Matches(new RegExp(${q(f.pattern)}))`))
       break
     }
     case 'date':
       // the shape first, then a date that exists in the calendar (2026-02-30 is refused)
       out.push(
-        use('Matches', `@Matches(/^\\d{4}-\\d{2}-\\d{2}$/, { message: '${f.name} must be a date (YYYY-MM-DD)' })`),
-        use('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date that exists' })`)
+        need('Matches', `@Matches(/^\\d{4}-\\d{2}-\\d{2}$/, { message: '${f.name} must be a date (YYYY-MM-DD)' })`),
+        need('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date that exists' })`)
       )
       break
     case 'datetime':
       // the shape with an offset first, then an instant that exists in the calendar
       out.push(
-        use('Matches', `@Matches(/${DATETIME}/, { message: '${f.name} must be an ISO 8601 date-time with an offset' })`),
-        use('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date-time that exists' })`)
+        need('Matches', `@Matches(/${DATETIME}/, { message: '${f.name} must be an ISO 8601 date-time with an offset' })`),
+        need('IsISO8601', `@IsISO8601({ strict: true }, { message: '${f.name} must be a date-time that exists' })`)
       )
       break
     case 'boolean':
-      out.push(use('IsBoolean', '@IsBoolean()'))
+      out.push(need('IsBoolean', '@IsBoolean()'))
       break
     case 'int':
     case 'money':
-      out.push(use('IsInt', '@IsInt()'), use('Min', `@Min(${f.min ?? INT4_MIN})`), use('Max', `@Max(${f.max ?? INT4_MAX})`))
+      out.push(need('IsInt', '@IsInt()'), need('Min', `@Min(${f.min ?? INT4_MIN})`), need('Max', `@Max(${f.max ?? INT4_MAX})`))
       break
     case 'decimal': {
       const max = decimalMax(f.precision, f.scale)
       out.push(
-        use('IsNumber', `@IsNumber({ maxDecimalPlaces: ${f.scale} })`),
-        use('Min', `@Min(${f.min ?? `-${max}`})`),
-        use('Max', `@Max(${f.max ?? max})`)
+        need('IsNumber', `@IsNumber({ maxDecimalPlaces: ${f.scale} })`),
+        need('Min', `@Min(${f.min ?? `-${max}`})`),
+        need('Max', `@Max(${f.max ?? max})`)
       )
       break
     }
     case 'coordinate': {
       const max = f.axis === 'lat' ? 90 : 180
-      out.push(use('IsNumber', '@IsNumber({ maxDecimalPlaces: 6 })'), use('Min', `@Min(-${max})`), use('Max', `@Max(${max})`))
+      out.push(need('IsNumber', '@IsNumber({ maxDecimalPlaces: 6 })'), need('Min', `@Min(-${max})`), need('Max', `@Max(${max})`))
       break
     }
     case 'enum':
       if (!f.multiple) {
-        out.push(use('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
+        out.push(need('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
         break
       }
-      out.push(use('IsArray', '@IsArray()'), use('IsIn', `@IsIn(${enumConst(mod.model, f.name)}, { each: true })`), use('ArrayUnique', '@ArrayUnique()'))
-      if (!f.optional) out.push(use('ArrayMinSize', '@ArrayMinSize(1)'))
+      out.push(need('IsArray', '@IsArray()'), need('IsIn', `@IsIn(${enumConst(mod.model, f.name)}, { each: true })`), need('ArrayUnique', '@ArrayUnique()'))
+      if (!f.optional) out.push(need('ArrayMinSize', '@ArrayMinSize(1)'))
       break
     case 'json':
       // any JSON value the body parsed; null only where optional (a required one is refused)
-      out.push(use('IsDefined', '@IsDefined()'))
+      out.push(need('IsDefined', '@IsDefined()'))
       break
     case 'ref':
-      out.push(uuidRef(f) ? use('IsUUID', '@IsUUID()') : use('IsString', '@IsString()'))
-      if (!uuidRef(f)) out.push(use('IsNotEmpty', '@IsNotEmpty()'))
+      out.push(uuidRef(f) ? need('IsUUID', '@IsUUID()') : need('IsString', '@IsString()'))
+      if (!uuidRef(f)) out.push(need('IsNotEmpty', '@IsNotEmpty()'))
       break
   }
   // a preset field kind's own check, after the base type's
   if (f.validator) out.push(f.validator.decorator)
   // an optional field accepts null, and an empty string means null (text already maps it); a list is empty instead
-  if (isList(f) && f.optional) out.unshift(use('Transform', "@Transform(({ value }) => (value === '' || value === null ? [] : value))"))
-  else if (f.optional && f.type !== 'text') out.unshift(use('Transform', "@Transform(({ value }) => (value === '' ? null : value))"))
+  if (isList(f) && f.optional) out.unshift(need('Transform', "@Transform(({ value }) => (value === '' || value === null ? [] : value))"))
+  else if (f.optional && f.type !== 'text') out.unshift(need('Transform', "@Transform(({ value }) => (value === '' ? null : value))"))
   return out
 }
 

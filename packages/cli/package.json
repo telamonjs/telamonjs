@@ -33,6 +33,7 @@
     "unlink:local": "npm unlink --global && echo '\n✅ CLI unlinked from global\n'",
     "reinstall:local": "npm unlink --global 2>/dev/null || true && pnpm build && npm link && echo '\n✅ CLI reinstalled globally!\n'",
     "type-check": "tsc --noEmit",
+    "lint": "eslint src --ext ts,tsx --ignore-pattern '**/__fixtures__/**' --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest"
   },
