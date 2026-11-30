@@ -192,8 +192,8 @@ app.useGlobalFilters(new PrismaExceptionFilter())
 
 | Prisma | HTTP |
 | --- | --- |
-| `P2002` unique | 409, `field` = first `target` field |
-| `P2003` foreign key | 400, `field` = constraint |
+| `P2002` unique | 409, `field` = first `target` field (through a driver adapter such as `@prisma/adapter-pg`, from the constraint it reports) |
+| `P2003` foreign key | 400, `field` = constraint (or the driver adapter's column) |
 | `P2025` not found | 404 |
 | `P2011`, `P2012`, `P2014`, `PrismaClientValidationError` | 400 |
 | `P2023` inconsistent column data (a malformed id or uuid in a `where`) | 400 |

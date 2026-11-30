@@ -230,7 +230,7 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
 | `enum` | `String` checked against `values` | `values` (value → label), `default` |
-| `ref` | `<field>Id` + relation, `onDelete: Restrict` | `module`; a hand-written parent also `model`, `client`, `display` |
+| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` |
 
 Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
 `unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
@@ -244,7 +244,9 @@ the run before anything is written. Owned files (`<name>.service.ts`,
 `<name>.module.ts`, `<name>.spec.ts`, `config.custom.tsx`, `[id]/tabs.ts`, tab
 stubs) are created once and never rewritten: business rules override the
 generated service's hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`,
-`toOutput`, `assertParentVisible`), and `customize()` in `config.custom.tsx`
+`toOutput`, `scope` for the `where` of every query, `findParent` for the lookup
+of a ref's parent: 404 as a list filter, 400 on create and update), and
+`customize()` in `config.custom.tsx`
 adjusts the generated `CrudConfig`. The module's messages go to every locale in
 either messages layout; the source locale (`i18n.source`, default `pt-BR`)
 follows the definition, the others only get missing keys. Run `--check` in CI.
@@ -284,11 +286,17 @@ slots (template id `api.spec`).
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
 block attributes and `///` doc lines to every model, render refs differently
-(a composite key), define field kinds, inject text at the fixed template slots
-(`MODULE_SLOTS`: service, controller, DTO, client, config, page and spec), add files
-and shared-file lines per module, replace a template by id (`MODULE_TEMPLATES`),
-validate `meta` and run `afterGenerate` steps (migrations, `prisma generate`)
-after a run that wrote files. Several presets apply in order.
+(`model.relation`, a composite key), rewrite the columns of every unique
+(`model.unique`, e.g. a tenant column first: the `@@unique` and the 409 mapping
+follow), insert the other side of a preset relation into a hand-written model
+(`model.inverse`), confine parent lookups (`parentWhere`), define field kinds,
+inject text at the fixed template slots (`MODULE_SLOTS`: service, controller,
+DTO, client, config, page and spec; `service.where` adds properties to the
+`where` of every query), add files and shared-file lines per module, replace a
+template by id (`MODULE_TEMPLATES`), validate `meta` and run `afterGenerate`
+steps (migrations, `prisma generate`) after a run that wrote files. Several
+presets apply in order. The CLI README holds the option table and a full tenant
+preset.
 
 | Option | Effect |
 | --- | --- |

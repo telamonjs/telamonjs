@@ -150,7 +150,7 @@ interface ResponseLike {
  *
  * | Prisma | HTTP |
  * | --- | --- |
- * | `P2002` unique | 409, `field` = first target field |
+ * | `P2002` unique | 409, `field` = first target field (or the driver adapter's constraint) |
  * | `P2003` foreign key | 400, `field` = constraint |
  * | `P2025` not found | 404 |
  * | `P2011`, `P2012`, `P2014`, validation error | 400 |

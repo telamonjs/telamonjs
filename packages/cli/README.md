@@ -105,7 +105,7 @@ a worked example with its output:
 | --- | --- |
 | Prisma | `packages/shared/prisma/schema/<name>.prisma`, or a marked block in a single `schema.prisma` |
 | Domain | `packages/shared/src/domain/<name>.ts`: enum value lists, the wire type and limits, with no imports; the run adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports` (or warns with the line) |
-| API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
+| API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, parents checked on create and update, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
 | Detail hub | with `detail.tabs`: `[id]/page.tsx`, owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "open" row action |
@@ -150,7 +150,7 @@ reserved.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3 }` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
 | `enum` | `String` checked against `values` (a new value needs no migration) | `values` (value → label), `default` | `{ type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } }` |
-| `ref` | `<field>Id` + the relation, `onDelete: Restrict` | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
+| `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
 
 A preset can add field kinds (a named type built on one of these, with an extra
 validator); a definition uses the kind's name as `type`.
@@ -182,7 +182,11 @@ are created when missing and never touched again. The seams:
 
 - **Service subclass** (`<name>.service.ts`): extends the generated
   `<Name>ServiceBase`; override its hooks `beforeCreate`, `beforeUpdate`,
-  `beforeDelete`, `toOutput`, `assertParentVisible`, or any public method.
+  `beforeDelete`, `toOutput`, `scope` (conditions added to the `where` of
+  every query), `findParent` (the lookup of a ref's parent: a list filter
+  answers 404, a create or update 400), or any public method. A unique
+  violation answers its 409 message with or without a driver adapter
+  (`@prisma/adapter-pg`).
 - **`config.custom.tsx`**: `config.tsx` exports `customize(baseConfig)`; the
   owned `customize` receives the whole `CrudConfig` and returns it changed
   (columns, actions, a view dialog).
@@ -222,33 +226,80 @@ database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 ### Presets
 
 `presets` in `telamonjs.config.ts` takes `definePreset({ … })` objects that adapt
-the output without forking the templates: `reserved` field names; `model.fields`,
-`model.attributes`, `model.docComments` and `model.relation` (a composite key,
-for instance); `fieldKinds`; text at the fixed template slots (`fragments`, keys
-from `MODULE_SLOTS`: service, controller, DTO, client, config, page and spec,
-where `spec.setup` / `spec.cases` add fixtures and tests); extra `files` per
-module (generated or `owner: 'scaffold'`); `sharedLines` (drop the built-in
-`permissions`, `app-module.import` or `app-module.entry` line to replace it);
-`templates` replacing a built-in by id (`MODULE_TEMPLATES`, the callback gets the
-built-in output through `render()`); `meta` validation; and `afterGenerate`
-(migrations, `prisma generate`), run after a run that wrote files and never with
-`--check`, `--dry-run` or `--diff`. Several presets apply in config order.
+the output without forking the templates. Several presets apply in config order:
+lists concatenate, `model.relation` and field kinds take the last answer, and
+`model.unique`, `templates` and `sharedLines` chain (each preset gets the
+previous result).
+
+| Key | Effect |
+| --- | --- |
+| `reserved` | extra field names a definition may not use |
+| `model.fields(mod)` | Prisma fields after `id` on every model (`{ name, type, attributes? }`), a relation included |
+| `model.attributes(mod)` | block attributes (`@@index`, `@@unique`) before `@@map` |
+| `model.docComments(mod)` | `///` lines above the model |
+| `model.relation(field, mod)` | the `@relation(...)` of a ref (a composite key); `undefined` keeps the default |
+| `model.unique(columns, mod)` | the columns of each `unique` of a definition, e.g. a tenant column first: feeds the `@@unique` and the 409 mapping |
+| `model.inverse(mod)` | `{ model, name?, relationName? }[]`: the other side of a relation `model.fields` adds to a hand-written model, inserted into that model as `<name> <Model>[]` (`name` defaults to the module name in camelCase) |
+| `parentWhere(field, mod)` | properties added to the `where` of the lookup of a ref's parent (`findParent`): the list filter (404), create and update (400) |
+| `fieldKinds` | named field types on a base type, with an extra DTO validator |
+| `fragments` | text at the fixed template slots (`MODULE_SLOTS`), a string or `(mod) => string \| undefined` |
+| `files(mod)` | extra files per module (generated, or `owner: 'scaffold'`) |
+| `sharedLines(mod, lines)` | the module's shared-file lines; drop `permissions`, `app-module.import` or `app-module.entry` to replace it |
+| `templates` | a built-in template replaced by id (`MODULE_TEMPLATES`); the callback gets the built-in output through `render()` |
+| `meta(meta, definition)` | checks a definition's `meta`; return a message to refuse it |
+| `afterGenerate(ctx)` | runs after a run that wrote files (migrations, `prisma generate`), never with `--check`, `--dry-run` or `--diff` |
+
+The service slots: `service.imports`, `service.createData` (properties of the
+data of `create()`), `service.where` (properties of the `scope()` hook, added to
+the `where` of list, read, update and delete), `service.listWhere` (statements in
+`list()` with `where` in scope) and `service.hooks` (members of the base class).
+The others: `controller.imports`, `controller.decorators`, `dto.imports`,
+`dto.createFields`, `client.imports`, `client.fields`, `config.imports`,
+`config.base`, `page.imports`, `page.props`, and `spec.imports`, `spec.setup`,
+`spec.cases` (fixtures and tests of the generated spec).
+
+A tenant preset with official options only: every generated model belongs to a
+hand-written `Organization`, and `requireOrganization()` is the app's helper that
+returns the caller's organization id.
 
 ```ts
 import { defineConfig, definePreset } from '@telamonjs/cli/module'
 
 const tenant = definePreset({
   name: 'tenant',
-  reserved: ['tenantId'],
-  model: { fields: () => [{ name: 'tenantId', type: 'String' }], attributes: () => ['@@index([tenantId])'] },
+  reserved: ['organization', 'organizationId'],
+  model: {
+    fields: () => [
+      { name: 'organization', type: 'Organization', attributes: '@relation(fields: [organizationId], references: [id], onDelete: Restrict)' },
+      { name: 'organizationId', type: 'String' },
+    ],
+    attributes: () => ['@@index([organizationId])'],
+    // inserts `<module> <Model>[]` into model Organization
+    inverse: () => [{ model: 'Organization' }],
+    // a unique holds per organization, and still answers the definition's 409 message
+    unique: (columns) => ['organizationId', ...columns],
+  },
+  // a parent of another organization is not found; a hand-written parent has no organizationId
+  parentWhere: (field) => (field.ref.generated ? 'organizationId: requireOrganization(),' : undefined),
   fragments: {
-    'service.imports': "import { requireTenant } from '../../../common/tenant'",
-    'service.createData': 'tenantId: requireTenant(),',
+    'service.imports': "import { requireOrganization } from '../../../common/tenant'",
+    'service.createData': 'organizationId: requireOrganization(),',
+    // list, read, update and delete see the caller's organization only
+    'service.where': 'organizationId: requireOrganization(),',
+    // the generated spec's tokens carry an organization (claims are merged into the session)
+    'spec.setup': `beforeAll(async () => {
+  const claims = { organizationId: (await api.prisma.organization.findFirstOrThrow()).id }
+  tokens.writer = await api.token(PERMISSIONS.all, claims)
+  tokens.reader = await api.token([PERMISSIONS.read], claims)
+})`,
   },
 })
 
 export default defineConfig({ presets: [tenant] })
 ```
+
+`field.ref.meta` holds a generated parent's `meta`: with a `scope` key in
+`ModuleMeta`, `parentWhere` can tell a tenant parent from a global one.
 
 ## Admin kit: add admin
 
