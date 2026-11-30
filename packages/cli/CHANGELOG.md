@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.11.0
+
+### Minor Changes
+
+- 1075f63: `generate module`: options for the generated integration spec and insert-only modules.
+
+  - `spec: { body?, change? }` in a definition: JS expression source. `body`, an object, is merged over the generated create body wherever the module's body is built (its own spec and the specs that create it as a parent or child); `change` replaces the PATCH body of its CRUD case.
+  - `insertOnly: true` in a definition: no update or delete in the service base, controller, REST client and web config. PATCH and DELETE answer 404 (no route); the spec asserts it and that the row survives, and removes the module's rows through Prisma after the suite.
+  - `specParentWhere(field, mod)` preset hook: properties added to the `where` with which the spec picks a row of a hand-written parent (e.g. `tenantId: api.tenantId,`). Presets compose.
+  - The spec's sample dates, decimals and coordinates vary per call, so a unique with them holds when a case adds a sibling. A regenerated spec changes accordingly.
+  - `own` also takes API files over, the generated spec included: `own: ['<name>.int.spec.ts']`.
+  - The warning that a hand-written model needs the other side of a relation is printed only when no schema file (nested folders included) nor shared-line target has that line.
+
+- 47b63e3: `generate module` takes more field types: `datetime` (`DateTime @db.Timestamptz(3)`, an ISO 8601 string with an offset on the wire, a date-time field in the form), `money` (integer cents in an `Int`, edited as currency in units, shown in the field's `currency` or the app's), `json` (`Json`, `unknown` on the wire, edited as JSON text, no list column by default) and `enum` with `multiple: true` (`String[]`, a multiselect, the labels joined in the list, filtered with `has`). `int`, `decimal` and `money` take `min` and `max`: DTO `@Min`/`@Max`, the form's schema, the domain limits and integration spec values inside the range. A `json` field or a multiple enum cannot be the `display`, part of a `unique` or the list's sort. Preset field kinds can build on `money`, `datetime` and `json` and set `min`, `max` and `currency`.
+- 77e206b: `generate module` definitions cover richer models without preset workarounds:
+
+  - `server: { fields }`: Prisma columns only the server writes. They are in the model, omitted (`omit`) from every query of the service base, and absent from the DTOs, the form, the domain type and the API output; the owned service sets them in `beforeCreate` / `beforeUpdate`.
+  - `index`: non-unique `@@index`es of fields, server columns or timestamps.
+  - `unique[].where`: a partial unique (`@@unique([...], where: { status: "active" })`), which needs Prisma's `partialIndexes` preview feature; the run warns when the schema does not enable it. `unique` also accepts server columns.
+  - A `ref` to the module itself (a tree): a named, optional relation with its other side on the same model; an update cannot make a row its own parent.
+  - `parent` takes an array: a join module is a tab on each parent's detail page (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`, `tabFor.<field>` messages). The single-object form is unchanged.
+  - `display` can name a required `ref`: dialog titles, the detail header and the selects of a ref to the module show the parent's display.
+  - The service base has a `listWhere(query)` hook, ANDed with `scope()` and the filters, for a list query parameter of the app's own.
+
+  The normalized module presets read gains `server`, `index`, `parents` and `unique[].where`; `ResolvedRef` gains `displayField`.
+
 ## 1.10.0
 
 ### Minor Changes

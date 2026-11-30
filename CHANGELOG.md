@@ -1,5 +1,30 @@
 # Changelog
 
+## ui 1.23.0, auth 1.10.0, cli 1.11.0 (2026-11-30)
+
+- `@telamonjs/cli` (`generate module`), new field types: `datetime` (`Timestamptz`, ISO 8601 with an offset),
+  `json`, `enum` with `multiple: true` (`String[]`), `money` (integer cents, edited as currency), and
+  `min`/`max` on `int`, `decimal` and `money`.
+- `@telamonjs/cli`, new definition keys:
+  - `server.fields`: server-only columns, omitted from the DTOs, the form, the wire type and the output (Prisma `omit`, no cast).
+  - `index`: `@@index` blocks.
+  - `unique[].where`: partial uniques (Prisma `partialIndexes` preview feature; the run warns until the schema enables it).
+  - `parent` as an array, for a join module shown as a tab on each parent.
+  - `display` naming a required ref.
+  - Self-referencing refs.
+  - `insertOnly`: no update or delete routes, client calls or list actions.
+  - `spec.body` / `spec.change`: example values of the generated integration spec.
+- `@telamonjs/cli`, generated code:
+  - The service base has an overridable `listWhere(query)` hook for query params the definition cannot declare.
+  - Spec samples vary per run (dates, decimals, coordinates), so a unique no longer collides.
+  - A preset's `specParentWhere` confines the hand-written parents a spec picks.
+  - `own` covers the generated API files, the spec included.
+  - The "other side" warning is printed only when the line is really missing.
+- `@telamonjs/auth`: `createAuthCallbacks({ claims })` copies the app's own claims user → token → session
+  and swaps them on impersonation; `createImpersonationToken` carries the target's values in `target.claims`.
+- `@telamonjs/ui`: `QueryBuilder` is public, with nested AND/OR groups (`maxDepth`) and a serializable tree value.
+  The list toolbar's advanced filter no longer shows stale conditions after "Clear all".
+
 ## ui 1.22.0, auth 1.9.0, cli 1.10.0, data 1.8.1 (2026-11-29)
 
 - `@telamonjs/cli` (`generate module` presets): a tenant preset now needs only official options.
