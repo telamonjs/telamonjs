@@ -315,6 +315,7 @@ ${refFilters.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.
     ? `{\n      ...(this.toData(dto) as Prisma.${M}UncheckedCreateInput),\n${extraData}    }`
     : `this.toData(dto) as Prisma.${M}UncheckedCreateInput`
   const hooks = slot(preset, 'service.hooks', mod, '  ')
+  const scope = slot(preset, 'service.where', mod, '      ')
   const sortColumn = mod.fields.find((f) => f.name === sortBy)?.column ?? sortBy
 
   return `import { ${nestImports.join(', ')} } from '@nestjs/common'
@@ -348,7 +349,7 @@ export class ${n.base} {
     const sortBy = query.sortBy && SORTABLE.has(query.sortBy) ? query.sortBy : ${q(sortColumn)}
     const sortOrder = query.sortOrder === 'asc' || query.sortOrder === 'desc' ? query.sortOrder : ${q(sortOrder)}
 
-    const where: Prisma.${M}WhereInput = {}
+    const where: Prisma.${M}WhereInput = { AND: this.scope() }
 ${listWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await Promise.all([
       this.prisma.client.${n.delegate}.findMany({
@@ -379,7 +380,7 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
     await this.find(id)
     const data = await this.beforeUpdate(id, this.toData(dto))
     try {
-      return this.toOutput(await this.prisma.client.${n.delegate}.update({ where: { id }, data${includeArg} }))
+      return this.toOutput(await this.prisma.client.${n.delegate}.update({ where: { id, AND: this.scope() }, data${includeArg} }))
     } catch (error) {
       this.rethrow(error)
     }
@@ -389,7 +390,7 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
     await this.find(id)
     await this.beforeDelete(id)
     try {
-      await this.prisma.client.${n.delegate}.delete({ where: { id } })
+      await this.prisma.client.${n.delegate}.delete({ where: { id, AND: this.scope() } })
     } catch (error) {
       // onDelete: Restrict — children still point at the row
       if (isPrismaKnownRequestError(error) && error.code === 'P2003') {
@@ -412,6 +413,11 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
   /** Hook: runs before a row is deleted; throw to refuse. */
   protected async beforeDelete(_id: string): Promise<void> {}
 
+  /** Hook: conditions every query adds to its \`where\` (list, read, update, delete), e.g. a tenant column. */
+  protected scope(): Prisma.${M}WhereInput {
+    return {${scope ? `\n${scope}    ` : ''}}
+  }
+
   /** Hook: what the API answers for a row. */
   protected toOutput(row: ${M}Row) {
     return {
@@ -422,7 +428,7 @@ ${outputs.join('\n')}
 
   /** The row, or 404. */
   protected async find(id: string): Promise<${M}Row> {
-    const row = await this.prisma.client.${n.delegate}.findUnique({ where: { id }${includeArg} })
+    const row = await this.prisma.client.${n.delegate}.findUnique({ where: { id, AND: this.scope() }${includeArg} })
     if (!row) throw new NotFoundException(\`${mod.name} \${id} not found\`)
     return row
   }
@@ -472,7 +478,7 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * beforeUpdate, beforeDelete, toOutput, assertParentVisible) or any public method.
+ * beforeUpdate, beforeDelete, scope, toOutput, assertParentVisible) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}

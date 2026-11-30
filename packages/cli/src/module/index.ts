@@ -247,6 +247,7 @@ export interface NormalizedModule {
  * | `service.imports` | import lines of `generated/<name>.service.base.ts` |
  * | `service.createData` | properties added to the data of `create()`, e.g. `tenantId: requireTenant(),` |
  * | `service.listWhere` | statements in `list()` after the filters, with `where` in scope |
+ * | `service.where` | properties of the `scope()` hook: added to the `where` of every query (list, read, update, delete), e.g. `tenantId: requireTenant(),` |
  * | `service.hooks` | members appended to the service base class |
  * | `controller.imports` | import lines of the controller |
  * | `controller.decorators` | decorators of the controller class, above `@Controller` |
@@ -274,6 +275,7 @@ export const MODULE_SLOTS = [
   'service.imports',
   'service.createData',
   'service.listWhere',
+  'service.where',
   'service.hooks',
   'controller.imports',
   'controller.decorators',

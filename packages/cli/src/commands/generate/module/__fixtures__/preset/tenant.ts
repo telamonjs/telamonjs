@@ -33,6 +33,7 @@ export const tenantPreset = definePreset({
   fragments: {
     'service.imports': "import { requireTenant } from '../../../common/tenant'",
     'service.createData': 'tenantId: requireTenant(),',
+    'service.where': 'tenantId: requireTenant(),',
     'controller.imports': "import { TenantScoped } from '../../../common/tenant'",
     'controller.decorators': '@TenantScoped()',
     // the spec runs as tenant A; tenant B must not see A's rows
