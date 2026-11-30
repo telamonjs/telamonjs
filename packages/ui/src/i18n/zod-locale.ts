@@ -1,6 +1,6 @@
 import type { AbstractIntlMessages } from 'next-intl'
 import type { TelamonjsLocale } from './locales'
-import { telamonjsMessages } from './messages'
+import { mergeTelamonjsMessages } from './merge-messages'
 import { installZodErrorMap } from './zod-error-map'
 
 /**
@@ -16,5 +16,5 @@ export function setupZodLocale(
   locale: TelamonjsLocale,
   appMessages?: AbstractIntlMessages
 ): void {
-  installZodErrorMap(locale, { ...telamonjsMessages[locale], ...appMessages })
+  installZodErrorMap(locale, mergeTelamonjsMessages(locale, appMessages))
 }

@@ -14,6 +14,7 @@ export { useDateFnsLocale } from './use-date-fns-locale'
 export { setupZodLocale } from './zod-locale'
 export { Msg } from './MsgComponent'
 export { telamonjsMessages, type TelamonjsMessages } from './messages'
+export { mergeTelamonjsMessages } from './merge-messages'
 export { LocaleSwitcher, type LocaleSwitcherProps } from './LocaleSwitcher'
 export { setLocaleCookie } from './locale-cookie'
 

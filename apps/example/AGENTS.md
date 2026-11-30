@@ -571,9 +571,10 @@ The files are read from disk, so a `output: 'standalone'` build must trace them
 (`outputFileTracingIncludes: { '/**': ['./messages/**'] }` in `next.config`).
 
 The locale is resolved once per request in `src/i18n/request.ts`
-(`NEXT_LOCALE` cookie → `Accept-Language` → `pt-BR`) and merged with the
-library's own `telamonjs.*` messages (`@telamonjs/ui/i18n`'s
-`telamonjsMessages`). `LocaleSwitcher` (rendered by `AdminShell` by default)
+(`NEXT_LOCALE` cookie → `Accept-Language` → `pt-BR`) and merged key by key with
+the library's own `telamonjs.*` messages (`mergeTelamonjsMessages` from
+`@telamonjs/ui/i18n`), so `messages/<locale>.json` may replace a single library
+text under `telamonjs`. `LocaleSwitcher` (rendered by `AdminShell` by default)
 writes the cookie and calls `router.refresh()`. `app-providers.tsx` mounts the
 library's `AppProviders`, which also makes Zod's error map speak the active
 locale and shows the instant tooltip of icon-only buttons (`tooltip`).

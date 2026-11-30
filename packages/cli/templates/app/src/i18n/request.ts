@@ -1,6 +1,6 @@
 import { getRequestConfig } from 'next-intl/server'
 import { cookies, headers } from 'next/headers'
-import { telamonjsMessages } from '@telamonjs/ui/i18n'
+import { mergeTelamonjsMessages } from '@telamonjs/ui/i18n'
 import { defaultLocale, locales, timeZone, type AppLocale } from './config'
 
 const isLocale = (v: string): v is AppLocale => (locales as readonly string[]).includes(v)
@@ -20,6 +20,6 @@ export function pickLocale(cookie: string | undefined, acceptLanguage: string | 
 export default getRequestConfig(async () => {
   const locale = pickLocale((await cookies()).get('NEXT_LOCALE')?.value, (await headers()).get('accept-language'))
   const app = (await import(`../../messages/${locale}.json`)).default
-  // Namespaces never overlap (lib = `telamonjs`, app = per module) -- a shallow merge is enough.
-  return { locale, timeZone, messages: { ...telamonjsMessages[locale], ...app } }
+  // Key by key: messages/<locale>.json may replace a single `telamonjs.*` text
+  return { locale, timeZone, messages: mergeTelamonjsMessages(locale, app) }
 })

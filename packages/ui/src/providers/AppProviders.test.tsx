@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { z } from 'zod'
 import { useTranslations } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
@@ -123,5 +123,29 @@ describe('AppProviders queryClient (7.13)', () => {
       expect.stringContaining('another @tanstack/react-query copy')
     )
     warn.mockRestore()
+  })
+})
+
+describe('AppProviders instantTooltip', () => {
+  // jsdom has no PointerEvent constructor
+  function hover(target: Element) {
+    const event = new MouseEvent('pointerover', { bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+  }
+
+  it.each([
+    [undefined, true],
+    [false, false],
+  ])('instantTooltip: %s → hint shown: %s', (instantTooltip, shown) => {
+    render(
+      <AppProviders config={{ instantTooltip }}>
+        <button aria-label='Editar' />
+      </AppProviders>
+    )
+    hover(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.queryByRole('tooltip') !== null).toBe(shown)
   })
 })

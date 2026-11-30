@@ -31,9 +31,19 @@ export interface RequestLike {
 }
 
 /** The 401s `createJwtAuthGuard` emits; keys of its `messages` option. */
-export type JwtAuthGuardMessage = 'invalidToken' | 'sessionInvalid' | 'impersonationInactive'
+export type JwtAuthGuardMessage =
+  | 'invalidToken'
+  | 'missingToken'
+  | 'sessionInvalid'
+  | 'userRejected'
+  | 'impersonationInactive'
 
-const DEFAULT_MESSAGES: Record<JwtAuthGuardMessage, string> = {
+// The finer keys default to the text of the key they split from (custom or
+// not), so an app that translated only the older key keeps one language
+const SPLIT_FROM = { missingToken: 'invalidToken', userRejected: 'sessionInvalid' } as const
+type BaseMessage = Exclude<JwtAuthGuardMessage, keyof typeof SPLIT_FROM>
+
+const DEFAULT_MESSAGES: Record<BaseMessage, string> = {
   invalidToken: 'Invalid or expired token',
   sessionInvalid: 'Session is no longer valid',
   impersonationInactive: 'Impersonation session is no longer active',
@@ -81,8 +91,12 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * `createException` receives). A key left out keeps its default:
    *
    * - `invalidToken`: 'Invalid or expired token' (no token decodes)
+   * - `missingToken`: the request carries no token at all. Default: the
+   *   `invalidToken` text
    * - `sessionInvalid`: 'Session is no longer valid' (`resolveUser` returned
-   *   `null`, or `validateUser` rejected)
+   *   `null`)
+   * - `userRejected`: `validateUser` rejected the user (inactive, blocked).
+   *   Default: the `sessionInvalid` text
    * - `impersonationInactive`: 'Impersonation session is no longer active'
    *   (`isImpersonationActive` said no)
    */
@@ -386,8 +400,13 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   const cookieNames = options?.cookieNames ?? [`__Secure-${salt}`, salt]
   // Bearer/query arrive without a cookie name — we try every possible salt
   const headerSalts = [...new Set([salt, ...cookieNames])]
+  const text = (key: JwtAuthGuardMessage): string =>
+    options?.messages?.[key] ??
+    (key === 'missingToken' || key === 'userRejected'
+      ? text(SPLIT_FROM[key])
+      : DEFAULT_MESSAGES[key])
   const unauthorized = (key: JwtAuthGuardMessage): Error => {
-    const message = options?.messages?.[key] ?? DEFAULT_MESSAGES[key]
+    const message = text(key)
     return (
       options?.createException?.(401, message) ??
       new UnauthorizedException(message)
@@ -476,7 +495,9 @@ export function createJwtAuthGuard<TUser = AuthUser>(
         throw new Error(MISSING_SECRET)
       }
 
-      for (const candidate of this.extractTokenCandidates(request)) {
+      const candidates = this.extractTokenCandidates(request)
+      if (candidates.length === 0) throw unauthorized('missingToken')
+      for (const candidate of candidates) {
         for (const candidateSalt of candidate.salts) {
           const payload = await decodeSessionToken(candidate.token, {
             secret,
@@ -511,7 +532,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
               logger.warn(
                 `validateUser rejected user ${payload.id}: ${verdict || 'returned false'}`
               )
-              throw unauthorized('sessionInvalid')
+              throw unauthorized('userRejected')
             }
             if (
               payload.impersonatedUserId &&

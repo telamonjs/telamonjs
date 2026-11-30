@@ -786,6 +786,36 @@ describe('createJwtAuthGuard — messages', () => {
     expect(seen).toEqual([messages.impersonationInactive])
   })
 
+  it('missingToken and userRejected separate their cases from invalidToken and sessionInvalid', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    const split = { ...messages, missingToken: 'Faça login', userRejected: 'Usuário inativo' }
+    await expect(
+      guard({ secret: SECRET, messages: split }).canActivate(ctx({ headers: {} }))
+    ).rejects.toThrowError(new UnauthorizedException('Faça login'))
+    await expect(
+      guard({ secret: SECRET, messages: split }).canActivate(
+        ctx({ headers: { authorization: 'Bearer garbage' } })
+      )
+    ).rejects.toThrowError(new UnauthorizedException(messages.invalidToken))
+
+    class Rejecting extends createJwtAuthGuard({ secret: SECRET, messages: split }) {
+      protected override resolveUser(p: MfJwtPayload): AuthUser | null {
+        return p.id === 'gone' ? null : payloadToAuthUser(p)
+      }
+      protected override validateUser(): string {
+        return 'suspended'
+      }
+    }
+    for (const [id, text] of [['gone', messages.sessionInvalid], ['u1', 'Usuário inativo']]) {
+      const token = await encodeSessionToken({ ...payload, id }, { secret: SECRET })
+      await expect(
+        new Rejecting(reflector).canActivate(
+          ctx({ headers: { authorization: `Bearer ${token}` } })
+        )
+      ).rejects.toThrowError(new UnauthorizedException(text))
+    }
+  })
+
   it('a key left out keeps the English default', async () => {
     await expect(
       guard({ secret: SECRET, messages: { sessionInvalid: 'x' } }).canActivate(

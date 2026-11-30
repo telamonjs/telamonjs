@@ -4845,7 +4845,7 @@ The library's styles come from `@telamonjs/ui/styles` and its Tailwind preset fr
 `AppProviders` mounts i18n, the theme (next-themes), the NextAuth session, the cache-revalidation
 context, Google Maps and a React Query client. Everything it accepts goes through `config`
 (`ProvidersConfig`): `queryClient`, `queryClientConfig`, `themeConfig`, `authConfig`, `session`,
-`googleMapsApiKey`, `revalidateAction` and `i18n` (see [i18n](/docs/patterns/i18n)).
+`googleMapsApiKey`, `revalidateAction`, `instantTooltip` and `i18n` (see [i18n](/docs/patterns/i18n)).
 
 It does **not** mount a toaster. The library's toasts use [sonner](https://sonner.emilkowal.ski)
 (a peer dependency), so render the `Sonner` toaster once yourself (see [AdminShell](#4-adminshell))
@@ -4854,7 +4854,7 @@ and call `toast` from `sonner` in app code.
 It also mounts an instant tooltip: icon-only buttons and links show their `aria-label` or `title`
 immediately on mouse hover. `data-tooltip="off"` opts an element out, and `data-tooltip-text` sets
 explicit text, which also applies to buttons with a visible label. An app with its own global
-tooltip for icon-only buttons must remove it, otherwise both run.
+tooltip for icon-only buttons passes `instantTooltip: false`, otherwise both run.
 
 The root layout stays a Server Component; it only needs `<html suppressHydrationWarning>` and
 `<body>` around the client providers component of the next section:
@@ -5446,7 +5446,7 @@ The locale is resolved per request: `NEXT_LOCALE` cookie → `Accept-Language` �
 ```ts title="src/i18n/request.ts"
 import { getRequestConfig } from 'next-intl/server'
 import { cookies, headers } from 'next/headers'
-import { telamonjsMessages } from '@telamonjs/ui/i18n'
+import { mergeTelamonjsMessages } from '@telamonjs/ui/i18n'
 import { timeZone } from './config'
 
 export default getRequestConfig(async () => {
@@ -5455,10 +5455,19 @@ export default getRequestConfig(async () => {
     (await headers()).get('accept-language')
   )
   const app = (await import(`../../messages/${locale}.json`)).default
-  // Namespaces never collide (library = `telamonjs`, app = per module)
-  return { locale, timeZone, messages: { ...telamonjsMessages[locale], ...app } }
+  return { locale, timeZone, messages: mergeTelamonjsMessages(locale, app) }
 })
 ```
+
+`mergeTelamonjsMessages` merges key by key, so the app's JSON can replace a single library
+text and keep the rest of the `telamonjs` namespace:
+
+```json title="messages/pt-BR.json"
+{ "telamonjs": { "list": { "empty": "Nada por aqui" } }, "users": { "title": "Usuários" } }
+```
+
+A plain spread (`{ ...telamonjsMessages[locale], ...app }`) would replace the whole
+`telamonjs` namespace with those few keys, and every other library text would render as its key.
 
 Apps using the library's `AppProviders` pass everything through `config.i18n`:
 
@@ -22436,19 +22445,27 @@ out keeps its default, and `createException` receives the replaced text:
 
 | Key | Default | Thrown when |
 | --- | --- | --- |
-| `invalidToken` | 'Invalid or expired token' | no token was sent, or none decodes |
-| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null`, or `validateUser` rejected |
+| `invalidToken` | 'Invalid or expired token' | no token decodes |
+| `missingToken` | the `invalidToken` text | the request carries no token at all |
+| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null` |
+| `userRejected` | the `sessionInvalid` text | `validateUser` rejected the user (inactive, blocked) |
 | `impersonationInactive` | 'Impersonation session is no longer active' | `isImpersonationActive` returned `false` (or the token has no `impersonationLogId`) |
 
 ```ts
 createJwtAuthGuard({
   messages: {
     invalidToken: 'Token inválido ou expirado',
+    missingToken: 'Faça login para continuar',
     sessionInvalid: 'Sessão não é mais válida',
+    userRejected: 'Usuário inativo',
     impersonationInactive: 'Personificação encerrada',
   },
 })
 ```
+
+`missingToken` and `userRejected` split cases that used to share a text, so
+until you set them they answer with the text of `invalidToken` and
+`sessionInvalid`, yours or the default.
 
 Downstream, pair it with the permissions guard from
 [@telamonjs/permissions](/docs/packages/permissions), which reads
@@ -23394,7 +23411,26 @@ import { Authenticated } from '@telamonjs/permissions/nest'
 me() {}
 ```
 
-It grants no permission: a `@Permissions` on the same route still applies.
+It grants no permission: a `@Permissions` on the route **or on its controller** still applies.
+`@Authenticated()` and `@Public()` are read only when no `@Permissions` reaches the handler, so
+neither opens a handler inside a controller that carries `@Permissions`. Behind the JWT guard of
+`@telamonjs/auth`, such a `@Public()` handler skips the session check and then gets a 401 here.
+A handler's own `@Permissions` does replace the controller's; a route that must be public or
+open to any user goes in a controller without a class-level `@Permissions`.
+
+```ts
+@Permissions('reports.read')
+@Controller('reports')
+export class ReportsController {
+  @Authenticated() // still requires reports.read: the class clause wins
+  @Get('summary')
+  summary() {}
+
+  @Permissions('reports.export') // replaces reports.read for this handler
+  @Get('export')
+  export() {}
+}
+```
 
 ### API-key callers — `@AllowServiceToken()`
 

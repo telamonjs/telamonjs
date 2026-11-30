@@ -113,7 +113,9 @@ keeps its default; `createException` receives the replaced text):
 createJwtAuthGuard({
   messages: {
     invalidToken: 'Token inválido ou expirado',         // 'Invalid or expired token'
+    missingToken: 'Faça login para continuar',           // no token sent; default: invalidToken's text
     sessionInvalid: 'Sessão não é mais válida',          // 'Session is no longer valid'
+    userRejected: 'Usuário inativo',                     // validateUser said no; default: sessionInvalid's text
     impersonationInactive: 'Personificação encerrada',   // 'Impersonation session is no longer active'
   },
 })
