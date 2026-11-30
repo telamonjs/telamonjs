@@ -169,6 +169,26 @@ export default defineConfig({ presets: [definePreset({ name: 'w', fragments: { '
     expect(service).toContain('delete({ where: { id, AND: this.scope() } })')
   })
 
+  it('model.unique rewrites the columns of every unique: the schema and the 409 mapping follow', async () => {
+    makeApp(
+      root,
+      `import { defineConfig, definePreset } from '@telamonjs/cli/module'
+const a = definePreset({ name: 'a', model: { unique: (columns) => ['tenantId', ...columns] } })
+const b = definePreset({ name: 'b', model: { unique: (columns, mod) => (mod.name === 'territories' ? [...columns, 'active'] : columns) } })
+export default defineConfig({ presets: [a, b] })
+`,
+      { meta: '' }
+    )
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const schema = read('packages/shared/prisma/schema.prisma')
+    // the presets chain in order
+    expect(schema).toContain('  @@unique([tenantId, code, active])\n')
+    expect(schema).toContain('  @@unique([tenantId, territoryId, name])\n')
+    // territoryId no longer starts a unique: it gets its own index
+    expect(schema).toContain('  @@index([territoryId])\n')
+    expect(read('apps/api/src/modules/territories/generated/territories.service.base.ts')).toContain("{ columns: ['tenantId', 'code', 'active'],")
+  })
+
   it('a field kind expands to its base type and adds its validator to the DTO', async () => {
     makeApp(
       root,

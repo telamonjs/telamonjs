@@ -1,7 +1,7 @@
 /**
  * A tenant-style TEST preset (design §4.4, generic names): a tenant column on
  * every model, a composite `[id, tenantId]` unique that children reference
- * with a composite foreign key, a `/// @scope` line from `meta.scope`, the
+ * with a composite foreign key, every unique per tenant, a `/// @scope` line from `meta.scope`, the
  * tenant set on every create, a per-module permissions file with one export
  * line in an index instead of the catalog lines, and an `afterGenerate` step
  * that records it ran, and a spec case: tenant B cannot reach tenant A's row.
@@ -24,6 +24,8 @@ export const tenantPreset = definePreset({
     fields: () => [{ name: 'tenantId', type: 'String' }],
     attributes: () => ['@@unique([id, tenantId])', '@@index([tenantId])'],
     docComments: (mod) => [`@scope ${mod.meta.scope}`],
+    // a unique holds per tenant
+    unique: (columns) => ['tenantId', ...columns],
     // a hand-written parent has no tenant column: keep the default relation
     relation: (field) =>
       field.ref.generated

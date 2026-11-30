@@ -92,6 +92,7 @@ export async function loadModules(appRoot: string, opts: { modulesDir?: string }
 
   const modules = normalize(defs)
   for (const m of modules) {
+    for (const u of m.unique) u.columns = config.preset.uniqueColumns(u.columns, m)
     for (const f of m.fields) {
       const validator = validators.get(`${m.name}.${f.name}`)
       if (validator) f.validator = validator

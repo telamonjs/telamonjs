@@ -220,7 +220,7 @@ export function specFile(
     const first = await create(MODULE, await bodies[MODULE]())
     const res = await api.request('POST', \`/\${MODULE}\`, {
       token: tokens.writer,
-      body: { ...(await bodies[MODULE]()), ${u.columns.map((c) => `${c}: first.${c}`).join(', ')} },
+      body: { ...(await bodies[MODULE]()), ${u.fields.map((name) => `${field(name).column}: first.${field(name).column}`).join(', ')} },
     })
     expect(res.status).toBe(409)
     expect(res.body.message).toBe(${q(u.message)})

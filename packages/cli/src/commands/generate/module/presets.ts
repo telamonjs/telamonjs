@@ -2,8 +2,8 @@
  * The preset engine (design §4.2–4.3): validates the presets of
  * `telamonjs.config.ts` and composes them, in config order, into the one
  * object the templates ask. Lists concatenate; for `model.relation` and field
- * kinds the last preset that answers wins; `templates` and `sharedLines`
- * chain, each preset receiving the previous result.
+ * kinds the last preset that answers wins; `templates`, `sharedLines` and
+ * `model.unique` chain, each preset receiving the previous result.
  */
 import {
   MODULE_SLOTS,
@@ -21,7 +21,7 @@ import {
 import { FIELD_TYPES } from './validate.js'
 
 const PRESET_KEYS = ['name', 'reserved', 'model', 'fieldKinds', 'fragments', 'files', 'sharedLines', 'templates', 'meta', 'afterGenerate']
-const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation']
+const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation', 'unique']
 const KIND_BASES = ['text', 'int', 'decimal', 'date', 'boolean']
 const KIND_KEYS = ['base', 'pattern', 'maxLength', 'transform', 'precision', 'scale', 'validator']
 
@@ -82,6 +82,8 @@ export interface ComposedPreset {
   docComments(mod: NormalizedModule): string[]
   /** The `@relation(...)` of a ref, or undefined for the default. */
   relation(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+  /** The columns of a unique, passed through every preset's `model.unique`. */
+  uniqueColumns(columns: string[], mod: NormalizedModule): string[]
   /** `builtin()` passed through every preset's replacement of `id`. */
   render(id: ModuleTemplateId, mod: NormalizedModule, builtin: () => string): string
   files(mod: NormalizedModule): PresetFile[]
@@ -104,6 +106,7 @@ export function composePresets(presets: ModulePreset[]): ComposedPreset {
     modelAttributes: mod => all(p => p.model?.attributes?.(mod)),
     docComments: mod => all(p => p.model?.docComments?.(mod)),
     relation: (field, mod) => presets.reduce<string | undefined>((found, p) => p.model?.relation?.(field, mod) ?? found, undefined),
+    uniqueColumns: (columns, mod) => presets.reduce((acc, p) => p.model?.unique?.(acc, mod) ?? acc, columns),
     render: (id, mod, builtin) =>
       presets.reduce((render, p) => {
         const replace = p.templates?.[id]

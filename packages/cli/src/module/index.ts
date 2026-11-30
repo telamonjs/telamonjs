@@ -216,6 +216,7 @@ export interface NormalizedModule {
   display: string
   /** In definition order. */
   fields: NormalizedField[]
+  /** `columns`: the definition's fields as columns, then passed through the presets' `model.unique`. */
   unique: Array<{ fields: string[]; columns: string[]; message: string }>
   list: {
     columns: string[]
@@ -407,8 +408,8 @@ export interface AfterGenerateContext {
  * A preset adapts the generator to an app (design §4.2). Several presets
  * compose in config order: lists (model fields, attributes, doc comments,
  * fragments, files) concatenate; for replacements (`model.relation`, field
- * kinds) the last preset that answers wins; `templates` and `sharedLines`
- * chain, each preset getting the previous result.
+ * kinds) the last preset that answers wins; `templates`, `sharedLines` and
+ * `model.unique` chain, each preset getting the previous result.
  */
 export interface ModulePreset {
   name: string
@@ -423,6 +424,11 @@ export interface ModulePreset {
     docComments?(mod: NormalizedModule): string[]
     /** The `@relation(...)` of a ref (e.g. a composite key); `undefined` keeps the default. */
     relation?(field: NormalizedRefField, mod: NormalizedModule): string | undefined
+    /**
+     * The columns of each `unique` of a definition, e.g. `(columns) => ['tenantId', ...columns]`.
+     * Feeds the `@@unique` of the model and the 409 mapping of the service.
+     */
+    unique?(columns: string[], mod: NormalizedModule): string[]
   }
   /** Named field types; a definition uses the name as `type`. */
   fieldKinds?: Record<string, FieldKind>
