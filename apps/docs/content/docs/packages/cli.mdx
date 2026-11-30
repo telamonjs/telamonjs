@@ -230,13 +230,19 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
 | `enum` | `String` checked against `values` | `values` (value → label), `default` |
-| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` |
+| `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
-Module keys: `name`, `model`, `label: { one, other }`, `display`, `fields`,
-`unique: [{ fields, message }]` (409), `list: { columns, search, sort, filters }`,
-`detail: { tabs }`, `parent: { field, tab, standalone }`, `permissions`, `menu`,
-`own` (generated files the app takes over) and `meta` (preset keys, typed by
-augmenting `ModuleMeta`).
+Module keys: `name`, `model`, `label: { one, other }`, `display` (a field, or a
+required `ref` that names the row with its parent's display), `fields`,
+`server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
+server writes: omitted from every generated query, absent from the DTOs, the
+form and the wire type), `unique: [{ fields, message, where? }]` (409; `where`
+makes a partial unique, which needs the `partialIndexes` preview feature in the
+schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
+`list: { columns, search, sort, filters }`, `detail: { tabs }`,
+`parent: { field, tab, standalone }` or an array of them (a join module listed in
+a tab of each parent), `permissions`, `menu`, `own` (generated files the app
+takes over) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
 Generated files start with a `@generated` header holding a hash of their
 content and are rewritten on every run; a generated file edited by hand stops
@@ -244,8 +250,10 @@ the run before anything is written. Owned files (`<name>.service.ts`,
 `<name>.module.ts`, `<name>.spec.ts`, `config.custom.tsx`, `[id]/tabs.ts`, tab
 stubs) are created once and never rewritten: business rules override the
 generated service's hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`,
-`toOutput`, `scope` for the `where` of every query, `findParent` for the lookup
-of a ref's parent: 404 as a list filter, 400 on create and update), and
+`toOutput`, `scope` for the `where` of every query, `listWhere` for the list's
+own query parameters (the list query is not whitelisted, so `?overdue=1` reaches
+it), `findParent` for the lookup of a ref's parent: 404 as a list filter, 400 on
+create and update), and
 `customize()` in `config.custom.tsx`
 adjusts the generated `CrudConfig`. The module's messages go to every locale in
 either messages layout; the source locale (`i18n.source`, default `pt-BR`)

@@ -109,7 +109,7 @@ a worked example with its output:
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
 | Detail hub | with `detail.tabs`: `[id]/page.tsx`, owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "open" row action |
-| Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts` |
+| Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
 | Tests | once per app, owned: `apps/api/test/int-harness.ts` |
 
 ### The definition
@@ -150,17 +150,20 @@ reserved.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3 }` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
 | `enum` | `String` checked against `values` (a new value needs no migration) | `values` (value → label), `default` | `{ type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } }` |
-| `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
+| `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model. A ref to the module itself (a tree) is a named relation with its other side on the same model, and must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
 
 A preset can add field kinds (a named type built on one of these, with an extra
 validator); a definition uses the kind's name as `type`.
 
 | Key | Meaning |
 | --- | --- |
-| `unique` | `{ fields, message }[]`: a `ref` expands to its column; a violation answers 409 with `message` |
+| `display` | the field that names a row (dialog title, detail header, the selects of a ref to this module); default the first text field. A required `ref` names the row with its parent's display (a join module) |
+| `server` | `{ fields: [{ name, type, attributes? }] }`: Prisma columns only the server writes (a hash, a counter). In the model; omitted (`omit`) from every query of the service base, so absent from the API output; never in the DTOs, the form or the domain type. The owned service sets them in `beforeCreate` / `beforeUpdate` |
+| `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
+| `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `list` | `columns` (default: every field), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
-| `parent` | `{ field, tab?, standalone? }`: a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` drops its own page and menu entry |
+| `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
 | `own` | generated files the app takes over, e.g. `['page.tsx']`: created once, never rewritten |
@@ -183,10 +186,16 @@ are created when missing and never touched again. The seams:
 - **Service subclass** (`<name>.service.ts`): extends the generated
   `<Name>ServiceBase`; override its hooks `beforeCreate`, `beforeUpdate`,
   `beforeDelete`, `toOutput`, `scope` (conditions added to the `where` of
-  every query), `findParent` (the lookup of a ref's parent: a list filter
+  every query), `listWhere` (conditions of the list only, from its query
+  string), `findParent` (the lookup of a ref's parent: a list filter
   answers 404, a create or update 400), or any public method. A unique
   violation answers its 409 message with or without a driver adapter
   (`@prisma/adapter-pg`).
+- **A query parameter of your own**: the list query is not whitelisted, so
+  `GET /tasks?overdue=1` reaches `listWhere(query)`. Override it with the
+  parameter typed (`query: TasksListQuery & { overdue?: string }`) and return
+  the condition; on the web, a toolbar filter keyed `overdue` added in
+  `config.custom.tsx` is sent as that parameter by the generated client.
 - **`config.custom.tsx`**: `config.tsx` exports `customize(baseConfig)`; the
   owned `customize` receives the whole `CrudConfig` and returns it changed
   (columns, actions, a view dialog).
@@ -204,7 +213,7 @@ regenerate without names, or name the parent too.
 ### Messages
 
 The module's namespace (`title`, `one`, `counter`, `fields`, `descriptions`,
-`options`, `tabs`, `tab`) is written to every locale in `apps/web/messages`, in
+`options`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
 either layout: `messages/<locale>.json`, or one file per namespace
 (`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
 source locale follows the definition: a changed label is rewritten in place.
@@ -217,7 +226,8 @@ fields are left alone.
 `generated/<name>.int.spec.ts` (Jest) covers CRUD, one 400 per validation rule,
 the uniques' 409 messages, 401/403 per route, 404 for an unknown parent filter,
 400 when deleting a row with children, pagination, search and sort (and, for a
-sub-resource, the rows of one parent only). It and the owned `<name>.spec.ts`
+sub-resource, the rows of one parent only, per parent). A unique on a `server`
+column is an `it.todo` for the owned spec: the API never answers the column. It and the owned `<name>.spec.ts`
 use `apps/api/test/int-harness.ts` (`startApi()` boots `AppModule` on a random
 port and signs tokens for throwaway users; `describeIntegration` skips unless
 `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only). Against a migrated test

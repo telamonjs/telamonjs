@@ -308,6 +308,84 @@ CLI changed and nobody regenerated) or was edited by hand. Add it to CI next to 
 Locally, `--diff` prints what a run would change, and `--force` overwrites hand edits in generated
 files (move them to a seam first).
 
+## 9. Trees, join modules and server-only columns
+
+A few definition keys cover models that go beyond a list and a form.
+
+**A tree.** A `ref` whose `module` is the module itself gives a category a parent category. It must
+be `optional` (the first row has no parent); the relation gets a name, its other side lands on the
+same model, an update that points a row at itself answers 400, and the spec leaves the ref out of
+its bodies:
+
+```ts title="telamonjs/modules/categories.ts"
+fields: {
+  name: { type: 'text', label: 'Name' },
+  parent: { type: 'ref', module: 'categories', label: 'Parent category', optional: true },
+},
+```
+
+**A join module.** `parent` takes an array: the module is a tab on the detail page of each parent,
+with a `<name>ConfigFor<Field>` factory and a `<Name>For<Field>Tab` component per parent. A join
+module rarely has a text field to name a row, so `display` can name a required `ref`: dialog titles,
+the detail header and the selects of a module that points at it show that parent's display.
+
+```ts title="telamonjs/modules/project-tasks.ts"
+export default defineModule({
+  name: 'project-tasks',
+  model: 'ProjectTask',
+  label: { one: 'Project task', other: 'Project tasks' },
+  display: 'task',
+  fields: {
+    project: { type: 'ref', module: 'projects', label: 'Project' },
+    task: { type: 'ref', module: 'tasks', label: 'Task' },
+  },
+  unique: [{ fields: ['project', 'task'], message: 'The task is already in this project' }],
+  list: { filters: ['project', 'task'] },
+  parent: [
+    { field: 'project', tab: { label: 'Tasks', order: 20 }, standalone: false },
+    { field: 'task', tab: { label: 'Projects', order: 20 } },
+  ],
+})
+```
+
+**Columns only the server writes.** `server.fields` adds Prisma rows the API never exposes, such as
+a hash that finds an encrypted value. The service base omits them from every query (`omit`), so the
+row type and `toOutput` never see them; the DTOs, the form and the domain type leave them out. The
+owned service writes them. Say tasks also had a `code` text field:
+
+```ts title="telamonjs/modules/tasks.ts"
+server: { fields: [{ name: 'codeHash', type: 'String?' }] },
+unique: [{ fields: ['codeHash'], message: 'An open task already has this code', where: { done: false } }],
+index: [['done', 'dueOn']],
+```
+
+```ts title="apps/api/src/modules/tasks/tasks.service.ts"
+@Injectable()
+export class TasksService extends TasksServiceBase {
+  protected async beforeCreate(data: Prisma.TaskUncheckedCreateInput): Promise<Prisma.TaskUncheckedCreateInput> {
+    return { ...data, codeHash: hash(data.code) }
+  }
+}
+```
+
+`index` adds `@@index`es (fields, `server` columns, `createdAt`, `updatedAt`). A unique with
+`where` is partial: it holds only for the rows that match, so two done tasks may share a code while
+an insert racing an open one still answers 409. It needs Prisma's `partialIndexes` preview
+feature: add `previewFeatures = ["partialIndexes"]` to the generator block of the schema (the run
+warns until you do).
+
+**A query parameter of your own.** The list's query string is not whitelisted, so a parameter the
+definition cannot declare reaches the `listWhere(query)` hook, ANDed with `scope()` and the filters:
+
+```ts title="apps/api/src/modules/tasks/tasks.service.ts"
+protected async listWhere(query: TasksListQuery & { overdue?: string }): Promise<Prisma.TaskWhereInput> {
+  return query.overdue === '1' ? { dueOn: { lt: new Date() } } : {}
+}
+```
+
+On the web, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
+client sends every filter as a query parameter.
+
 ## Related
 
 - [CLI](/docs/packages/cli#generate-module): flags and the definition reference
