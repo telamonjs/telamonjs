@@ -148,8 +148,11 @@ me() {}
 ```
 
 `@Authenticated()` passes any `request.user` and answers 401 without one, with
-or without `failClosed`. It grants no permission: a `@Permissions` on the same
-route still applies. `request.user.role`/`roles[]` may be plain strings.
+or without `failClosed`. It grants no permission: a `@Permissions` on the route
+or on its controller still applies, so `@Authenticated()` and `@Public()` never
+open a handler inside a controller that carries `@Permissions` (a handler's own
+`@Permissions` does replace the controller's). `request.user.role`/`roles[]` may
+be plain strings.
 
 An API-key caller from `@telamonjs/auth` (`createApiKeyGuard`, or
 `createJwtAuthGuard({ apiKey })`) has `request.servicePrincipal` and no

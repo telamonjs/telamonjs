@@ -893,6 +893,7 @@ Runtime:
 - `TelamonjsI18nProvider`
 - `isMessageRef`
 - `isTelamonjsLocale`
+- `mergeTelamonjsMessages`
 - `msg`
 - `setLocaleCookie`
 - `setupZodLocale`

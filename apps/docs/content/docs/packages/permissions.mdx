@@ -446,7 +446,26 @@ import { Authenticated } from '@telamonjs/permissions/nest'
 me() {}
 ```
 
-It grants no permission: a `@Permissions` on the same route still applies.
+It grants no permission: a `@Permissions` on the route **or on its controller** still applies.
+`@Authenticated()` and `@Public()` are read only when no `@Permissions` reaches the handler, so
+neither opens a handler inside a controller that carries `@Permissions`. Behind the JWT guard of
+`@telamonjs/auth`, such a `@Public()` handler skips the session check and then gets a 401 here.
+A handler's own `@Permissions` does replace the controller's; a route that must be public or
+open to any user goes in a controller without a class-level `@Permissions`.
+
+```ts
+@Permissions('reports.read')
+@Controller('reports')
+export class ReportsController {
+  @Authenticated() // still requires reports.read: the class clause wins
+  @Get('summary')
+  summary() {}
+
+  @Permissions('reports.export') // replaces reports.read for this handler
+  @Get('export')
+  export() {}
+}
+```
 
 ### API-key callers — `@AllowServiceToken()`
 

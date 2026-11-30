@@ -315,19 +315,27 @@ out keeps its default, and `createException` receives the replaced text:
 
 | Key | Default | Thrown when |
 | --- | --- | --- |
-| `invalidToken` | 'Invalid or expired token' | no token was sent, or none decodes |
-| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null`, or `validateUser` rejected |
+| `invalidToken` | 'Invalid or expired token' | no token decodes |
+| `missingToken` | the `invalidToken` text | the request carries no token at all |
+| `sessionInvalid` | 'Session is no longer valid' | `resolveUser` returned `null` |
+| `userRejected` | the `sessionInvalid` text | `validateUser` rejected the user (inactive, blocked) |
 | `impersonationInactive` | 'Impersonation session is no longer active' | `isImpersonationActive` returned `false` (or the token has no `impersonationLogId`) |
 
 ```ts
 createJwtAuthGuard({
   messages: {
     invalidToken: 'Token inválido ou expirado',
+    missingToken: 'Faça login para continuar',
     sessionInvalid: 'Sessão não é mais válida',
+    userRejected: 'Usuário inativo',
     impersonationInactive: 'Personificação encerrada',
   },
 })
 ```
+
+`missingToken` and `userRejected` split cases that used to share a text, so
+until you set them they answer with the text of `invalidToken` and
+`sessionInvalid`, yours or the default.
 
 Downstream, pair it with the permissions guard from
 [@telamonjs/permissions](/docs/packages/permissions), which reads

@@ -41,7 +41,7 @@ The library's styles come from `@telamonjs/ui/styles` and its Tailwind preset fr
 `AppProviders` mounts i18n, the theme (next-themes), the NextAuth session, the cache-revalidation
 context, Google Maps and a React Query client. Everything it accepts goes through `config`
 (`ProvidersConfig`): `queryClient`, `queryClientConfig`, `themeConfig`, `authConfig`, `session`,
-`googleMapsApiKey`, `revalidateAction` and `i18n` (see [i18n](/docs/patterns/i18n)).
+`googleMapsApiKey`, `revalidateAction`, `instantTooltip` and `i18n` (see [i18n](/docs/patterns/i18n)).
 
 It does **not** mount a toaster. The library's toasts use [sonner](https://sonner.emilkowal.ski)
 (a peer dependency), so render the `Sonner` toaster once yourself (see [AdminShell](#4-adminshell))
@@ -50,7 +50,7 @@ and call `toast` from `sonner` in app code.
 It also mounts an instant tooltip: icon-only buttons and links show their `aria-label` or `title`
 immediately on mouse hover. `data-tooltip="off"` opts an element out, and `data-tooltip-text` sets
 explicit text, which also applies to buttons with a visible label. An app with its own global
-tooltip for icon-only buttons must remove it, otherwise both run.
+tooltip for icon-only buttons passes `instantTooltip: false`, otherwise both run.
 
 The root layout stays a Server Component; it only needs `<html suppressHydrationWarning>` and
 `<body>` around the client providers component of the next section:

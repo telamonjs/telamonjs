@@ -80,6 +80,11 @@ export interface ProvidersConfig {
     refetchOnWindowFocus?: boolean
   }
   /**
+   * The instant hover hint on icon-only buttons and links (their `aria-label`
+   * or `title`). `false` for an app with its own global tooltip. Default `true`.
+   */
+  instantTooltip?: boolean
+  /**
    * Server Action to revalidate the Next.js cache, called by ListPage's refresh
    * with the current pathname. Any visitor can call a Server Action that a client
    * component references: pass one the app owns, which checks the session first.
@@ -190,6 +195,7 @@ export function AppProviders({ children, config = {} }: AppProvidersProps) {
     queryClient,
     revalidateAction,
     i18n = {},
+    instantTooltip = true,
   } = config
   const locale = i18n.locale ?? DEFAULT_LOCALE
   const fallbackMessages = useFallbackMessages(locale, !!i18n.messages)
@@ -219,7 +225,7 @@ export function AppProviders({ children, config = {} }: AppProvidersProps) {
         onLocaleChange={i18n.onLocaleChange}
       >
         <ZodLocaleEffect />
-        <InstantTooltip />
+        {instantTooltip && <InstantTooltip />}
         <CacheContextProvider revalidateAction={revalidateAction}>
           <NextThemesProvider
             attribute={themeConfig.attribute as 'class' | 'data-theme'}

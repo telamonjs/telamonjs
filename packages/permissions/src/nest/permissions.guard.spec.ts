@@ -543,6 +543,31 @@ describe('createPermissionsGuard', () => {
       expect(() => g.canActivate(ctx(semPermissao))).toThrow(ForbiddenException)
       expect(g.canActivate(ctx(superadmin))).toBe(true)
     })
+
+    it("neither it nor @Public() opens a handler under the controller's @Permissions; the handler's own does", () => {
+      @Permissions('reports.read')
+      class Reports {
+        @Authenticated()
+        summary() {}
+        @Public()
+        open() {}
+        @Permissions('reports.export')
+        export() {}
+      }
+      const on = (handler: () => void, user?: PermissionSubject): ExecutionContext =>
+        ({
+          getHandler: () => handler,
+          getClass: () => Reports,
+          switchToHttp: () => ({ getRequest: () => ({ user }) })
+        }) as unknown as ExecutionContext
+      const g = new (createPermissionsGuard())(new RealReflector())
+      const reader: UserWithPermissions = { id: 'u4', roles: [], permissions: ['reports.read'] }
+
+      expect(() => g.canActivate(on(Reports.prototype.summary, semPermissao))).toThrow(ForbiddenException)
+      expect(() => g.canActivate(on(Reports.prototype.open))).toThrow(UnauthorizedException)
+      expect(g.canActivate(on(Reports.prototype.summary, reader))).toBe(true)
+      expect(() => g.canActivate(on(Reports.prototype.export, reader))).toThrow(ForbiddenException)
+    })
   })
 
   // A caller authenticated by an API key (`@telamonjs/auth`'s createApiKeyGuard
