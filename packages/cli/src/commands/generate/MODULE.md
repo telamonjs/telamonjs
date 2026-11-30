@@ -151,3 +151,17 @@ well); after a child-only run, `--check` says what is stale:
   would modify apps/api/src/modules/projects/generated/projects.int.spec.ts
   would modify packages/shared/prisma/schema.prisma
 ```
+
+## Insert-only modules and spec values
+
+With `insertOnly: true` in a definition, the controller has no `@Patch` nor
+`@Delete` route (PATCH and DELETE answer 404), the service base no `update`,
+`remove`, `beforeUpdate` nor `beforeDelete`, the REST client no `update` nor
+`delete`, and the list no edit or delete action. The spec's CRUD case becomes
+`creates and reads a row; update and delete are refused (insert-only)`, and the
+module's rows are removed through Prisma after the suite.
+
+`spec: { body, change }` gives the spec values a business rule needs: `body`
+(an object expression, `b` is the generated body) is merged over the generated
+body in every spec that builds it, `change` replaces the PATCH body of the CRUD
+case. `own: ['<name>.int.spec.ts']` takes the whole spec over instead.
