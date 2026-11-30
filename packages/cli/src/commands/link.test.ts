@@ -290,7 +290,8 @@ describe('monorepo template husky hooks', () => {
   const run = (hook: string, env: Record<string, string> = {}) => {
     rmSync(calls, { force: true })
     try {
-      execFileSync('sh', [join(hooks, hook)], { cwd: repo, stdio: 'pipe', env: { ...process.env, ...env, PATH: `${bin}:${process.env.PATH}` } })
+      // husky runs every hook with `sh -e`
+      execFileSync('sh', ['-e', join(hooks, hook)], { cwd: repo, stdio: 'pipe', env: { ...process.env, ...env, PATH: `${bin}:${process.env.PATH}` } })
       return 0
     } catch (error) {
       return (error as { status: number }).status
@@ -308,6 +309,17 @@ describe('monorepo template husky hooks', () => {
     shim('telamonjs', '0')
     shim('pnpm', '${PNPM_EXIT:-0}')
     write(join(repo, 'apps/web/package.json'), { dependencies: { '@telamonjs/ui': '^1.0.1' } })
+  })
+
+  it('pre-commit passes when nothing is linked (grep finding nothing must not abort under sh -e)', () => {
+    write(join(repo, 'apps/web/package.json'), { dependencies: { '@telamonjs/ui': '^1.0.1' } })
+    expect(run('pre-commit')).toBe(0)
+    expect(logged()).toEqual([])
+  })
+
+  it('post-commit passes when the package is not installed', () => {
+    rmSync(installed, { force: true })
+    expect(run('post-commit')).toBe(0)
   })
 
   // pnpm installs every package as a symlink into its store

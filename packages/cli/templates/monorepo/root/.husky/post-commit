@@ -4,7 +4,7 @@
 # With pnpm every installed package is a symlink, so check where it resolves to:
 # an injected file: dependency lives in node_modules/.pnpm/@telamonjs+ui@file+...,
 # a registry install in node_modules/.pnpm/@telamonjs+ui@<version>.
-installed=$(cd -P apps/web/node_modules/@telamonjs/ui 2>/dev/null && pwd -P)
+installed=$(cd -P apps/web/node_modules/@telamonjs/ui 2>/dev/null && pwd -P || true)
 case "$installed" in
   */.pnpm/@telamonjs+ui@file+*)
     grep -Eq '"@telamonjs/ui": "(file|link):' apps/web/package.json || telamonjs link --quiet

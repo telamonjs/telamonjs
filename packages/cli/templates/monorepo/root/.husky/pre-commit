@@ -2,7 +2,7 @@
 # Commits never carry the link to the local telamonjs checkout; post-commit relinks.
 # `telamonjs` is the root devDependency @telamonjs/cli (husky puts node_modules/.bin on the PATH).
 # The manifests are the workspace packages (pnpm-workspace.yaml: apps/*, packages/*).
-linked=$(grep -El '"@telamonjs/[^"]+": "(file|link):' package.json apps/*/package.json packages/*/package.json 2>/dev/null)
+linked=$(grep -El '"@telamonjs/[^"]+": "(file|link):' package.json apps/*/package.json packages/*/package.json 2>/dev/null || true)
 if [ -n "$linked" ]; then
   telamonjs unlink || exit 1
   # A failed lockfile update must abort the commit, not commit a stale lockfile.
