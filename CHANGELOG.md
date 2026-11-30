@@ -1,5 +1,19 @@
 # Changelog
 
+## ui 1.22.0, auth 1.9.0, cli 1.10.0, data 1.8.1 (2026-11-29)
+
+- `@telamonjs/cli` (`generate module` presets): a tenant preset now needs only official options.
+  - The `service.where` slot (a `scope()` hook) scopes every query.
+  - `model.unique` rewrites a unique's columns.
+  - `parentWhere` confines parent lookups, and refs are checked on create and update.
+  - `model.inverse` inserts a relation's other side into a hand-written model.
+  - Generated `rethrow()` maps unique violations to 409 through `@prisma/adapter-pg`.
+  - The integration harness loads `.env` under Jest and lets Jest exit. It is an owned file, so existing apps apply that change by hand.
+  - New apps merge their messages with `mergeTelamonjsMessages`.
+- `@telamonjs/data`: `PrismaExceptionFilter` reads the field of a P2002/P2003 from the `@prisma/adapter-pg` error shape.
+- `@telamonjs/auth`: separate 401 texts for a missing token (`missingToken`) and a rejected user (`userRejected`). Both fall back to the previous text.
+- `@telamonjs/ui`: `mergeTelamonjsMessages(locale, app)` deep-merges the library's messages with the app's, and `AppProviders` takes `instantTooltip: false`.
+
 ## ui 1.21.1, cli 1.9.1 (2026-11-29)
 
 - `@telamonjs/cli`: fix: the monorepo template's husky hooks no longer fail every commit of an app with
