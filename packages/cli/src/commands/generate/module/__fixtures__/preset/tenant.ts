@@ -1,10 +1,12 @@
 /**
- * A tenant-style TEST preset (design §4.4, generic names): a tenant column on
- * every model, a composite `[id, tenantId]` unique that children reference
- * with a composite foreign key, every unique per tenant, a `/// @scope` line from `meta.scope`, the
- * tenant set on every create, a per-module permissions file with one export
- * line in an index instead of the catalog lines, and an `afterGenerate` step
- * that records it ran, and a spec case: tenant B cannot reach tenant A's row.
+ * A tenant-style TEST preset (design §4.4, generic names): a relation to the
+ * hand-written Tenant model on every model (its other side inserted there), a
+ * composite `[id, tenantId]` unique that children reference with a composite
+ * foreign key, every unique per tenant, a `/// @scope` line from `meta.scope`,
+ * the tenant set on every create and scoping every query and parent lookup, a
+ * per-module permissions file with one export line in an index instead of the
+ * catalog lines, an `afterGenerate` step that records it ran, and a spec case:
+ * tenant B cannot reach tenant A's row.
  */
 import { definePreset } from '@telamonjs/cli/module'
 
@@ -18,10 +20,15 @@ const camel = (name: string) => name.replace(/-(\w)/g, (_, c: string) => c.toUpp
 
 export const tenantPreset = definePreset({
   name: 'test-tenant',
-  reserved: ['tenantId'],
+  reserved: ['tenant', 'tenantId'],
   meta: (meta) => (meta.scope === 'tenant' || meta.scope === 'global' ? undefined : "scope is required: 'tenant' or 'global'"),
   model: {
-    fields: () => [{ name: 'tenantId', type: 'String' }],
+    fields: () => [
+      { name: 'tenant', type: 'Tenant', attributes: '@relation(fields: [tenantId], references: [id], onDelete: Restrict)' },
+      { name: 'tenantId', type: 'String' },
+    ],
+    // the hand-written Tenant model gets the other side of that relation
+    inverse: () => [{ model: 'Tenant' }],
     attributes: () => ['@@unique([id, tenantId])', '@@index([tenantId])'],
     docComments: (mod) => [`@scope ${mod.meta.scope}`],
     // a unique holds per tenant

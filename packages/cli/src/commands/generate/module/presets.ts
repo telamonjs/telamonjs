@@ -10,6 +10,7 @@ import {
   MODULE_TEMPLATES,
   type FieldKind,
   type ModelField,
+  type ModelInverse,
   type ModulePreset,
   type ModuleSlot,
   type ModuleTemplateId,
@@ -21,7 +22,7 @@ import {
 import { FIELD_TYPES } from './validate.js'
 
 const PRESET_KEYS = ['name', 'reserved', 'model', 'fieldKinds', 'fragments', 'parentWhere', 'files', 'sharedLines', 'templates', 'meta', 'afterGenerate']
-const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation', 'unique']
+const MODEL_KEYS = ['fields', 'attributes', 'docComments', 'relation', 'unique', 'inverse']
 const KIND_BASES = ['text', 'int', 'decimal', 'date', 'boolean']
 const KIND_KEYS = ['base', 'pattern', 'maxLength', 'transform', 'precision', 'scale', 'validator']
 
@@ -80,6 +81,7 @@ export interface ComposedPreset {
   modelFields(mod: NormalizedModule): ModelField[]
   modelAttributes(mod: NormalizedModule): string[]
   docComments(mod: NormalizedModule): string[]
+  inverse(mod: NormalizedModule): ModelInverse[]
   /** The `@relation(...)` of a ref, or undefined for the default. */
   relation(field: NormalizedRefField, mod: NormalizedModule): string | undefined
   /** The properties every preset adds to the parent lookup of `field`, in order. */
@@ -107,6 +109,7 @@ export function composePresets(presets: ModulePreset[]): ComposedPreset {
     modelFields: mod => all(p => p.model?.fields?.(mod)),
     modelAttributes: mod => all(p => p.model?.attributes?.(mod)),
     docComments: mod => all(p => p.model?.docComments?.(mod)),
+    inverse: mod => all(p => p.model?.inverse?.(mod)),
     relation: (field, mod) => presets.reduce<string | undefined>((found, p) => p.model?.relation?.(field, mod) ?? found, undefined),
     parentWhere: (field, mod) => all(p => {
       const text = p.parentWhere?.(field, mod)

@@ -154,16 +154,28 @@ describe('generate module — monorepo API', () => {
     expect(harness).toMatch(/await app\.close\(\)\n(\s+\/\/.*\n)?\s+await prisma\.\$disconnect\(\)\n/)
   })
 
-  it('refuses a hand-written model of the same name, and warns about a missing inverse side', async () => {
+  it('refuses a hand-written model of the same name', async () => {
     makeMonorepo(root)
     const schema = 'packages/shared/prisma/schema.prisma'
-    writeFileSync(
-      at(schema),
-      read(schema).replace('  communityVisits CommunityVisit[]\n', '') + '\nmodel Territory {\n  id String @id\n}\n'
-    )
+    writeFileSync(at(schema), read(schema) + '\nmodel Territory {\n  id String @id\n}\n')
     const run = await generateModule([], { cwd: root, dryRun: true })
     expect(run.refused).toEqual([{ path: schema, reason: 'foreign' }])
-    expect(run.warnings).toEqual(['model User needs the other side of CommunityVisit.visitedBy; add: communityVisits CommunityVisit[]'])
+  })
+
+  it('inserts the inverse side of a ref into its hand-written parent, once; warns when the model is missing', async () => {
+    makeMonorepo(root)
+    const schema = 'packages/shared/prisma/schema.prisma'
+    const before = read(schema)
+    writeFileSync(at(schema), before.replace('  communityVisits CommunityVisit[]\n', ''))
+    const run = await generateModule([], { cwd: root })
+    expect([run.exitCode, run.warnings]).toEqual([0, []])
+    const user = read(schema).match(/^model User \{[\s\S]*?^\}/m)?.[0] ?? ''
+    expect(user).toContain('\n  communityVisits CommunityVisit[]\n')
+    expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
+
+    writeFileSync(at(schema), read(schema).replace(/^model User \{[\s\S]*?^\}\n/m, ''))
+    const missing = await generateModule([], { cwd: root, dryRun: true })
+    expect(missing.warnings).toEqual(['model User was not found: add communityVisits CommunityVisit[] to it (the other side of CommunityVisit.visitedBy)'])
   })
 
   it('names unknown modules, and refuses the single-app layout', async () => {

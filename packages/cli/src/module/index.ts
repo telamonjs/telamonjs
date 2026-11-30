@@ -365,6 +365,16 @@ export interface ModelField {
   attributes?: string
 }
 
+/** The other side of a relation a preset adds to a hand-written model (`model.inverse`). */
+export interface ModelInverse {
+  /** The hand-written model, e.g. `Tenant`. */
+  model: string
+  /** Default: the module name in camelCase, e.g. `communityVisits`. */
+  name?: string
+  /** The relation's name, when the generated model has more than one relation to `model`. */
+  relationName?: string
+}
+
 /** An extra file per module. */
 export interface PresetFile {
   /** Relative to the app root. */
@@ -431,6 +441,12 @@ export interface ModulePreset {
      * Feeds the `@@unique` of the model and the 409 mapping of the service.
      */
     unique?(columns: string[], mod: NormalizedModule): string[]
+    /**
+     * The other side of each relation `fields` adds to a hand-written model:
+     * the generator inserts `<name> <Model>[]` into that model, as it does for
+     * a ref to a hand-written parent.
+     */
+    inverse?(mod: NormalizedModule): ModelInverse[]
   }
   /** Named field types; a definition uses the name as `type`. */
   fieldKinds?: Record<string, FieldKind>

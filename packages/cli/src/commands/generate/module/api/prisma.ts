@@ -83,8 +83,12 @@ export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_P
 }
 
 /** The line a hand-written parent model needs for a generated child's ref (its inverse side). */
-export function inverseLineFor(mod: NormalizedModule, f: Extract<NormalizedField, { type: 'ref' }>): { name: string; line: string } {
+export function inverseLineFor(mod: NormalizedModule, f: Extract<NormalizedField, { type: 'ref' }>): string {
   // the same name load.ts gives a generated parent's inverse relation
-  const name = camelCase(mod.name) + (f.ref.relationName ? capitalize(f.name) : '')
-  return { name, line: `${name} ${mod.model}[]${f.ref.relationName ? ` @relation(${JSON.stringify(f.ref.relationName)})` : ''}` }
+  return inverseLine(mod, camelCase(mod.name) + (f.ref.relationName ? capitalize(f.name) : ''), f.ref.relationName)
+}
+
+/** `<name> <Model>[]`, with the relation's name when there is one. */
+export function inverseLine(mod: NormalizedModule, name: string, relationName?: string): string {
+  return `${name} ${mod.model}[]${relationName ? ` @relation(${JSON.stringify(relationName)})` : ''}`
 }

@@ -13,7 +13,8 @@ import type { SharedLine } from '../../../../module/index.js'
 import type { NormalizedModule } from '../load.js'
 import { NO_PRESET, type ComposedPreset } from '../presets.js'
 import { controllerFile, dtoFile, indexFile, nestNames, ownedModuleFile, ownedServiceFile, serviceBaseFile } from './nest.js'
-import { inverseLineFor, prismaModel } from './prisma.js'
+import { camelCase } from '../../utils/formatters.js'
+import { inverseLine, inverseLineFor, prismaModel } from './prisma.js'
 import { harnessFile, ownedSpecFile, specFile } from './spec.js'
 
 export interface ApiContext {
@@ -129,15 +130,18 @@ function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout,
   else if (existsSync(schemaPath) || own !== undefined) plan.generatedBlock(schemaPath, mod.name, body, header)
   else plan.warnings.push(`${relative(root, layout.prismaDir)} has no schema.prisma nor schema/ folder: model ${mod.model} was not written`)
 
-  // A hand-written parent needs the inverse side of each ref by hand
-  const allSchema = folder ? readdirSync(folder).map((f) => plan.read(join(folder, f)) ?? '').join('\n') : (plan.read(schemaPath) ?? '')
-  for (const f of mod.fields) {
-    if (f.type !== 'ref' || f.ref.generated) continue
-    const { name, line } = inverseLineFor(mod, f)
-    const parent = allSchema.match(new RegExp(`^model\\s+${f.ref.model}\\s*\\{[\\s\\S]*?^\\}`, 'm'))?.[0] ?? ''
-    if (!new RegExp(`^\\s*${name}\\s+${mod.model}\\[\\]`, 'm').test(parent)) {
-      plan.warnings.push(`model ${f.ref.model} needs the other side of ${mod.model}.${f.name}; add: ${line}`)
-    }
+  // A hand-written model gets the other side of each ref to it, and of each relation a preset adds to it
+  const inverse = [
+    ...mod.fields.flatMap((f) => (f.type === 'ref' && !f.ref.generated ? [{ model: f.ref.model, line: inverseLineFor(mod, f), of: `${mod.model}.${f.name}` }] : [])),
+    ...preset.inverse(mod).map((i) => ({ model: i.model, line: inverseLine(mod, i.name ?? camelCase(mod.name), i.relationName), of: `a relation of ${mod.model}` })),
+  ]
+  const schemaFiles = folder ? readdirSync(folder).filter((f) => f.endsWith('.prisma')).map((f) => join(folder, f)) : [schemaPath]
+  for (const { model, line, of } of inverse) {
+    const start = new RegExp(`^model\\s+${model}\\s*\\{`)
+    const path = schemaFiles.find((p) => (plan.read(p) ?? '').split('\n').some((l) => start.test(l)))
+    if (!path) plan.warnings.push(`model ${model} was not found: add ${line} to it (the other side of ${of})`)
+    // ponytail: placed among the fields by name, left unaligned; prisma format aligns it
+    else plan.insertLine(path, { start, end: /^\}/, item: /^\s*(\w+)\s+\w/, line }, `add to model ${model}: ${line}`)
   }
 }
 

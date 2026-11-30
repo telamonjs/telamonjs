@@ -34,6 +34,9 @@ function makeApp(root: string, config: string, { meta = "{ scope: 'tenant' }", s
   mkdirSync(join(root, 'packages/shared/src/permissions'), { recursive: true })
   writeFileSync(join(root, 'packages/shared/src/permissions/index.ts'), '// one export per module, inserted by telamonjs generate module\n')
   writeFileSync(join(root, 'telamonjs.config.ts'), config)
+  // the hand-written model the tenant preset relates every model to
+  const schema = join(root, schemaFolder ? 'packages/shared/prisma/schema/schema.prisma' : 'packages/shared/prisma/schema.prisma')
+  writeFileSync(schema, `${readFileSync(schema, 'utf-8')}\nmodel Tenant {\n  id String @id\n}\n`)
 }
 
 const tenantConfig = `import { defineConfig } from '@telamonjs/cli/module'
@@ -66,6 +69,9 @@ describe('generate module — presets', () => {
     expect(result.modified).toContain('packages/shared/src/permissions/index.ts')
     expect(result.modified).not.toContain('packages/shared/src/rbac.ts')
     expect(read('after-generate.log')).toBe('ran\n')
+    expect(read('packages/shared/prisma/schema/schema.prisma')).toMatch(
+      /\nmodel Tenant \{\n {2}communities Community\[\]\n {2}communityVisits CommunityVisit\[\]\n {2}id String @id\n {2}territories Territory\[\]\n\}\n/
+    )
 
     const files = [
       ...walk(join(root, 'packages/shared/prisma/schema')).filter((p) => !p.endsWith('/schema.prisma')),
@@ -187,6 +193,37 @@ export default defineConfig({ presets: [a, b] })
     // territoryId no longer starts a unique: it gets its own index
     expect(schema).toContain('  @@index([territoryId])\n')
     expect(read('apps/api/src/modules/territories/generated/territories.service.base.ts')).toContain("{ columns: ['tenantId', 'code', 'active'],")
+  })
+
+  it('model.inverse inserts the other side of a preset relation into a hand-written model, once', async () => {
+    makeApp(
+      root,
+      `import { defineConfig, definePreset } from '@telamonjs/cli/module'
+export default defineConfig({
+  presets: [
+    definePreset({
+      name: 'org',
+      model: {
+        fields: () => [
+          { name: 'org', type: 'Org', attributes: '@relation(fields: [orgId], references: [id])' },
+          { name: 'orgId', type: 'String' },
+        ],
+        inverse: (mod) => [{ model: 'Org' }, ...(mod.name === 'territories' ? [{ model: 'Org', name: 'archivedTerritories', relationName: 'archived' }] : [])],
+      },
+    }),
+  ],
+})
+`,
+      { meta: '', schemaFolder: true }
+    )
+    writeFileSync(join(root, 'packages/shared/prisma/schema/org.prisma'), 'model Org {\n  id   String @id\n  name String\n\n  @@map("orgs")\n}\n')
+    const run = await generateModule([], { cwd: root })
+    expect([run.exitCode, run.warnings]).toEqual([0, []])
+    expect(read('packages/shared/prisma/schema/org.prisma')).toBe(
+      'model Org {\n  archivedTerritories Territory[] @relation("archived")\n  communities Community[]\n  communityVisits CommunityVisit[]\n  id   String @id\n  name String\n  territories Territory[]\n\n  @@map("orgs")\n}\n'
+    )
+    const again = await generateModule([], { cwd: root })
+    expect([again.created, again.modified]).toEqual([[], []])
   })
 
   it('a field kind expands to its base type and adds its validator to the DTO', async () => {
