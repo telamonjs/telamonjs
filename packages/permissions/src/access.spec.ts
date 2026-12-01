@@ -319,7 +319,9 @@ describe('prismaScopeWhere', () => {
 
   it('maps all to no filter and none to a filter that matches nothing', () => {
     expect(prismaScopeWhere({ kind: 'all' }, columns)).toEqual({})
-    expect(prismaScopeWhere({ kind: 'none' }, columns)).toEqual({ OR: [] })
+    // an empty `in` on a mapped column: false at any depth (Prisma drops an empty OR nested in an AND)
+    expect(prismaScopeWhere({ kind: 'none' }, columns)).toEqual({ ownerId: { in: [] } })
+    expect(() => prismaScopeWhere({ kind: 'none' }, {})).toThrow(/column/)
   })
 
   it('ORs one `in` per level', () => {

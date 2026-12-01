@@ -451,7 +451,7 @@ async update(user: AuthUser, id: string, data: UpdateOrder) {
   it yourself: `all` → no filter, `none` → match nothing, `scoped` → OR of
   "column at `level` in `ids`".
 - `prismaScopeWhere(scope, columns)` is that mapping in Prisma's shape
-  (`{}`, `{ OR: [] }`, `{ OR: [{ branchId: { in: [...] } }] }`); AND it with
+  (`{}`, `{ branchId: { in: [] } }`, `{ OR: [{ branchId: { in: [...] } }] }`); AND it with
   the rest of the query. A level the descriptor uses without a column throws,
   so a missing mapping never widens a query.
 - `can(user, permission)` without a target: holds it at any scope (a menu

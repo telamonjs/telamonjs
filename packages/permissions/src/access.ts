@@ -281,8 +281,10 @@ export function createAccessControl(config: AccessControlConfig): AccessControl 
 }
 
 /**
- * A `ScopeFilter` as a Prisma `where`: `{}` for all, `{ OR: [] }` (matches
- * nothing) for none, else one `{ [column]: { in: ids } }` per level, OR'ed.
+ * A `ScopeFilter` as a Prisma `where`: `{}` for all, an empty `in` on a mapped
+ * column for none (false at any depth: Prisma drops an empty `OR` nested in an
+ * `AND`, which would match every row), else one `{ [column]: { in: ids } }`
+ * per level, OR'ed.
  * `columns` maps each level to the model's column; a level the filter uses
  * without a column throws (a missing mapping must not widen the query).
  * AND it with the rest of the query: `{ AND: [prismaScopeWhere(...), filters] }`.
@@ -292,7 +294,11 @@ export function prismaScopeWhere(
   columns: Readonly<Record<string, string>>
 ): Record<string, unknown> {
   if (filter.kind === 'all') return {}
-  if (filter.kind === 'none') return { OR: [] }
+  if (filter.kind === 'none') {
+    const column = Object.values(columns)[0]
+    if (!column) throw new Error('prismaScopeWhere: no column mapped')
+    return { [column]: { in: [] } }
+  }
   return {
     OR: filter.scopes.map(({ level, ids }) => {
       const column = columns[level]
