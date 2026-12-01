@@ -92,7 +92,7 @@ export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_P
   const sections = [
     fields,
     inverse,
-    [`  ${INVERSE_START} — one line per relation of a hand-written child model, kept on regeneration`, `  ${INVERSE_END}`],
+    [`  ${INVERSE_START}: one line per relation of a hand-written child model, kept on regeneration`, `  ${INVERSE_END}`],
     blockAttrs.map((a) => `  ${a}`),
   ].filter((s) => s.length)
   const docs = preset.docComments(mod).map((line) => `/// ${line}\n`).join('')

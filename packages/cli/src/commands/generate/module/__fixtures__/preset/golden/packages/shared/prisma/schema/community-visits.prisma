@@ -16,7 +16,7 @@ model CommunityVisit {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  // telamonjs:inverse — one line per relation of a hand-written child model, kept on regeneration
+  // telamonjs:inverse: one line per relation of a hand-written child model, kept on regeneration
   // telamonjs:inverse:end
 
   @@index([communityId])

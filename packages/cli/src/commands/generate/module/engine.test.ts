@@ -82,8 +82,11 @@ describe('generate module engine', () => {
     it('leaves the inverse region content out of the hash, and carries it over', () => {
       const model = 'model A {\n  id String\n  // telamonjs:inverse note\n  // telamonjs:inverse:end\n}\n'
       const edited = model.replace('note\n', 'note\n  bs B[]\n')
-      expect(inverseRegion(edited)).toBe('  bs B[]\n')
+      expect(inverseRegion(edited)).toBe('  // telamonjs:inverse note\n  bs B[]\n')
       expect(hashBody(edited)).toBe(hashBody(model))
+      // the note after the start marker is not hashed either: an older or a hand-edited one is no edit
+      expect(hashBody(model.replace('inverse note', 'inverse: other note'))).toBe(hashBody(model))
+      expect(withInverseRegion(model, '')).toBe(model)
       expect(hashBody(model.replace('id String', 'id Int'))).not.toBe(hashBody(model))
       expect(withInverseRegion(model, inverseRegion(edited))).toBe(edited)
     })

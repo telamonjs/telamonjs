@@ -522,7 +522,7 @@ ${selfRefs.map((f) => `    if (dto.${f.column} === id) throw new BadRequestExcep
     try {
       await this.prisma.client.${n.delegate}.delete({ where: { id, AND: this.scope() } })
     } catch (error) {
-      // onDelete: Restrict — children still point at the row
+      // onDelete: Restrict (children still point at the row)
       if (isPrismaKnownRequestError(error) && error.code === 'P2003') {
         throw new BadRequestException('${mod.name}: the row has dependent records and cannot be deleted')
       }

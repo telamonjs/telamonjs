@@ -155,7 +155,7 @@ describe('generate module — monorepo API', () => {
     await generateModule([], { cwd: root })
     const path = 'packages/shared/prisma/schema/territories.prisma'
     const hand = '  surveys Survey[]\n'
-    writeFileSync(at(path), read(path).replace(/(\/\/ telamonjs:inverse [^\n]*\n)/, `$1${hand}`))
+    writeFileSync(at(path), read(path).replace(/(\/\/ telamonjs:inverse(?!:end)[^\n]*\n)/, `$1${hand}`))
 
     const check = await generateModule([], { cwd: root, check: true })
     expect([check.exitCode, check.refused]).toEqual([0, []])
@@ -166,6 +166,43 @@ describe('generate module — monorepo API', () => {
     expect(run.modified).toContain(path)
     expect(read(path)).toMatch(/active +Boolean\? +@default\(true\)/)
     expect(read(path)).toContain(hand)
+  })
+
+  it('writes the inverse marker in ASCII, and keeps the older dash form or a hand-edited one as it is', async () => {
+    makeMonorepo(root, { schemaFolder: true })
+    await generateModule([], { cwd: root })
+    const path = 'packages/shared/prisma/schema/territories.prisma'
+    const current = read(path)
+    const marker = '// telamonjs:inverse: one line per relation of a hand-written child model, kept on regeneration'
+    expect(current).toContain(marker)
+    // the form earlier versions wrote (same sha), and one an app rewrote by hand
+    const legacy = current.replace(marker, '// telamonjs:inverse — one line per relation of a hand-written child model, kept on regeneration')
+    const hand = current.replace(marker, '// telamonjs:inverse - relations of hand-written child models')
+    for (const text of [legacy, hand]) {
+      writeFileSync(at(path), text)
+      const check = await generateModule([], { cwd: root, check: true })
+      expect([check.exitCode, check.refused]).toEqual([0, []])
+      const run = await generateModule([], { cwd: root })
+      expect([run.exitCode, run.modified]).toEqual([0, []])
+      expect(read(path)).toBe(text)
+    }
+  })
+
+  it('writes no en or em dash into the app', async () => {
+    makeMonorepo(root, { schemaFolder: true })
+    // refs, parents, a read-only child and list.status
+    cpSync(join(dirname(fileURLToPath(import.meta.url)), '../web/__fixtures__/app/telamonjs/modules'), at('telamonjs/modules'), { recursive: true })
+    const before = new Map(walk(root).map((p) => [p, readFileSync(p, 'utf-8')]))
+    const run = await generateModule([], { cwd: root })
+    expect(run.exitCode).toBe(0)
+    const dashed = [...run.created, ...run.modified].flatMap((rel) => {
+      const old = new Set((before.get(at(rel)) ?? '').split('\n'))
+      return read(rel)
+        .split('\n')
+        .filter((l) => !old.has(l) && /[–—]/.test(l))
+        .map((l) => `${rel}: ${l.trim()}`)
+    })
+    expect(dashed).toEqual([])
   })
 
   it('never rewrites the owned files', async () => {

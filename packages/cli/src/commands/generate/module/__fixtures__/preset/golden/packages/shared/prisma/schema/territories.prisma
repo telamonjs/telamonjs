@@ -14,7 +14,7 @@ model Territory {
   communitiesOrigin    Community[] @relation("CommunityOrigin")
   communitiesTerritory Community[] @relation("CommunityTerritory")
 
-  // telamonjs:inverse — one line per relation of a hand-written child model, kept on regeneration
+  // telamonjs:inverse: one line per relation of a hand-written child model, kept on regeneration
   // telamonjs:inverse:end
 
   @@unique([tenantId, code])
