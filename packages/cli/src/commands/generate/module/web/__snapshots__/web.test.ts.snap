@@ -1,14 +1,18 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`planWeb — per-namespace messages and a per-module menu folder > writes one messages file per namespace and a menu file per standalone module > menu.ts 1`] = `
-"import { communities } from './menu/communities'
+"import { accessEntries } from './menu/access-entries'
+import { communities } from './menu/communities'
 import { home } from './menu/home'
+import { orders } from './menu/orders'
 import { plots } from './menu/plots'
 import { territories } from './menu/territories'
 
 const ITEMS = [
+  ...accessEntries,
   ...communities,
   ...home,
+  ...orders,
   ...plots,
   ...territories,
 ]
@@ -87,6 +91,24 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
     "administration": "Administration",
     "users": "Users"
   },
+  "access-entries": {
+    "title": "Acessos",
+    "one": "Acesso",
+    "counter": "{count, plural, one {# acesso} other {# acessos}}",
+    "fields": {
+      "community": "Comunidade",
+      "visitedOn": "Data",
+      "outcome": "Resultado",
+      "notes": "Observações"
+    },
+    "options": {
+      "outcome": {
+        "granted": "Concedido",
+        "denied": "Negado"
+      }
+    },
+    "tab": "Acessos"
+  },
   "communities": {
     "title": "Comunidades",
     "one": "Comunidade",
@@ -121,6 +143,30 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
       "notes": "Observações"
     },
     "tab": "Visitas"
+  },
+  "orders": {
+    "title": "Pedidos",
+    "one": "Pedido",
+    "description": "Pedidos feitos pelas comunidades",
+    "counter": "{count, plural, one {# pedido} other {# pedidos}}",
+    "fields": {
+      "reference": "Referência",
+      "community": "Comunidade",
+      "status": "Situação",
+      "total": "Total"
+    },
+    "options": {
+      "status": {
+        "draft": "Rascunho",
+        "sent": "Enviado",
+        "opened": "Aberto",
+        "accepted": "Aceito",
+        "void": "Anulado"
+      }
+    },
+    "statusGroups": {
+      "in-progress": "Em andamento"
+    }
   },
   "plots": {
     "title": "Lotes",
@@ -181,6 +227,24 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
     "administration": "Administración",
     "users": "Usuarios"
   },
+  "access-entries": {
+    "title": "Acessos",
+    "one": "Acesso",
+    "counter": "{count, plural, one {# acesso} other {# acessos}}",
+    "fields": {
+      "community": "Comunidade",
+      "visitedOn": "Data",
+      "outcome": "Resultado",
+      "notes": "Observações"
+    },
+    "options": {
+      "outcome": {
+        "granted": "Concedido",
+        "denied": "Negado"
+      }
+    },
+    "tab": "Acessos"
+  },
   "communities": {
     "title": "Comunidades",
     "one": "Comunidade",
@@ -215,6 +279,30 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
       "notes": "Observações"
     },
     "tab": "Visitas"
+  },
+  "orders": {
+    "title": "Pedidos",
+    "one": "Pedido",
+    "description": "Pedidos feitos pelas comunidades",
+    "counter": "{count, plural, one {# pedido} other {# pedidos}}",
+    "fields": {
+      "reference": "Referência",
+      "community": "Comunidade",
+      "status": "Situação",
+      "total": "Total"
+    },
+    "options": {
+      "status": {
+        "draft": "Rascunho",
+        "sent": "Enviado",
+        "opened": "Aberto",
+        "accepted": "Aceito",
+        "void": "Anulado"
+      }
+    },
+    "statusGroups": {
+      "in-progress": "Em andamento"
+    }
   },
   "plots": {
     "title": "Lotes",
@@ -275,6 +363,24 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
     "administration": "Administração",
     "users": "Usuários"
   },
+  "access-entries": {
+    "title": "Acessos",
+    "one": "Acesso",
+    "counter": "{count, plural, one {# acesso} other {# acessos}}",
+    "fields": {
+      "community": "Comunidade",
+      "visitedOn": "Data",
+      "outcome": "Resultado",
+      "notes": "Observações"
+    },
+    "options": {
+      "outcome": {
+        "granted": "Concedido",
+        "denied": "Negado"
+      }
+    },
+    "tab": "Acessos"
+  },
   "communities": {
     "title": "Comunidades",
     "one": "Comunidade",
@@ -309,6 +415,30 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
       "notes": "Observações"
     },
     "tab": "Visitas"
+  },
+  "orders": {
+    "title": "Pedidos",
+    "one": "Pedido",
+    "description": "Pedidos feitos pelas comunidades",
+    "counter": "{count, plural, one {# pedido} other {# pedidos}}",
+    "fields": {
+      "reference": "Referência",
+      "community": "Comunidade",
+      "status": "Situação",
+      "total": "Total"
+    },
+    "options": {
+      "status": {
+        "draft": "Rascunho",
+        "sent": "Enviado",
+        "opened": "Aberto",
+        "accepted": "Aceito",
+        "void": "Anulado"
+      }
+    },
+    "statusGroups": {
+      "in-progress": "Em andamento"
+    }
   },
   "plots": {
     "title": "Lotes",
@@ -358,6 +488,234 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
       "data": "Dados"
     }
   }
+}
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/access-entries/_components/AccessEntriesTab.tsx 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/access-entries.ts
+// Do not edit: change the definition. sha:10c9a92c69d2
+'use client'
+
+import { useMemo } from 'react'
+import { ListPage } from '@telamonjs/ui'
+import { accessEntriesConfigFor } from '../config'
+
+/**
+ * The access-entries of one community, in a tab of its detail page
+ * (registered with one line in that page's tabs.ts).
+ *
+ * AdminTabs keeps every tab mounted: \`dialogUrlSync={false}\` stops two lists
+ * from both opening on one \`?edit=\`, and the toolbar's add button exists once
+ * per mounted list (inactive tabs are hidden, so role queries see only the
+ * active one; text and test-id queries see them all).
+ */
+export function AccessEntriesTab({ id }: { id: string }) {
+  const config = useMemo(() => accessEntriesConfigFor(id), [id])
+  return <ListPage config={config} embedded dialogUrlSync={false} />
+}
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/access-entries/config.custom.tsx 1`] = `
+"import type { CrudConfig } from '@telamonjs/ui'
+import type { AccessEntry } from '@/lib/api/access-entries-client'
+
+/**
+ * Hand-written adjustments to the generated config.tsx: extra columns, custom
+ * actions, a view dialog. Created once by \`telamonjs generate module\`; the
+ * generator never touches this file again.
+ */
+export const customize = (
+  config: CrudConfig<AccessEntry>
+): CrudConfig<AccessEntry> => config
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/access-entries/config.tsx 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/access-entries.ts
+// Do not edit: change the definition, or the owned file config.custom.tsx. sha:21c224ec5998
+'use client'
+
+import type { CrudColumnDef, CrudConfig } from '@telamonjs/ui'
+import { msg, Msg } from '@telamonjs/ui/i18n'
+import {
+  accessEntriesApi,
+  type AccessEntry,
+} from '@/lib/api/access-entries-client'
+import { communitiesApi } from '@/lib/api/communities-client'
+import { customize } from './config.custom'
+
+/** Options of the communities selects and filters (value: id, label: name). */
+// ponytail: first 100 parents by name; a search-as-you-type select when a parent list outgrows it
+export const communitiesOptions = async (): Promise<
+  Array<{ value: string; label: string }>
+> => {
+  const { data } = await communitiesApi.list({
+    page: 1,
+    pageSize: 100,
+    sortBy: 'name',
+    sortOrder: 'asc',
+  })
+  return data.map((row) => ({ value: row.id, label: String(row.name) }))
+}
+
+// 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
+const formatDay = (value: string | null) =>
+  value ? value.slice(0, 10).split('-').reverse().join('/') : ''
+
+// ============================================================================
+// 2. COLUMNS
+// ============================================================================
+export const columns: CrudColumnDef<AccessEntry>[] = [
+  {
+    header: msg('access-entries.fields.visitedOn'),
+    accessorKey: 'visitedOn',
+    cell: ({ row }) => formatDay(row.original.visitedOn),
+  },
+  {
+    header: msg('access-entries.fields.outcome'),
+    accessorKey: 'outcome',
+    cell: ({ row }) => (
+      <Msg k={\`access-entries.options.outcome.\${row.original.outcome}\`} />
+    ),
+  },
+]
+
+// ============================================================================
+// 3. CRUD CONFIG (adjust it in config.custom.tsx, never here)
+// ============================================================================
+const baseConfig: CrudConfig<AccessEntry> = {
+  module: {
+    name: 'access-entries',
+    title: msg('access-entries.title'),
+    description: msg('access-entries.title'),
+    route: '/admin/access-entries',
+  },
+
+  // Checked with the PermissionsProvider's \`can\`; the API enforces the same codes.
+  permissions: {
+    view: 'communities.read',
+  },
+
+  list: {
+    // Empty: the shell breadcrumb already names the page.
+    title: '',
+    description: '',
+    columns,
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
+    serverSidePagination: true,
+    infiniteScroll: true,
+    defaultPageSize: 100,
+    toolbar: { counterLabel: msg('access-entries.counter') },
+  },
+
+  query: {
+    queryKey: ['access-entries'],
+    queryFn: accessEntriesApi.list,
+    staleTime: 30_000,
+  },
+
+  // Read-only: the server writes the rows, the list has no create, update or delete.
+  mutations: {},
+
+  actionsConfig: {
+    standard: {
+      view: false,
+      edit: false,
+      delete: false,
+    },
+  },
+}
+
+export const accessEntriesConfig = customize(baseConfig)
+
+/** This list inside a community detail tab: its rows only. */
+export const accessEntriesConfigFor = (
+  communityId: string
+): typeof accessEntriesConfig => ({
+  ...accessEntriesConfig,
+  query: {
+    ...accessEntriesConfig.query,
+    queryKey: ['access-entries', communityId],
+    queryFn: (params) =>
+      accessEntriesApi.list({
+        ...params,
+        filters: { ...params.filters, communityId },
+      }),
+  },
+})
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/access-entries/page.tsx 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/access-entries.ts
+// Do not edit: change the definition. sha:a2073207d943
+'use client'
+
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { AdminHeader, ListPage } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+import { ACCESS_ENTRY_OUTCOME } from '@acme/shared/domain/access-entries'
+import { accessEntriesConfig, communitiesOptions } from './config'
+
+// Read-only: the server writes the rows, this list only reads them.
+// One toolbar select per list filter, kept in the URL.
+// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.
+const URL_FILTERS = { communityId: 'string', outcome: 'string' } as const
+export default function AccessEntriesPage() {
+  const communities = useQuery({
+    queryKey: ['communities', 'options'],
+    queryFn: communitiesOptions,
+    staleTime: 60_000,
+  })
+  const config = useMemo((): typeof accessEntriesConfig => {
+    return {
+      ...accessEntriesConfig,
+      list: {
+        ...accessEntriesConfig.list,
+        toolbar: {
+          ...accessEntriesConfig.list.toolbar,
+          filters: [
+            {
+              key: 'communityId',
+              label: msg('access-entries.fields.community'),
+              displayMode: 'select',
+              allValue: 'all',
+              options: [
+                { value: 'all', label: msg('telamonjs.common.all') },
+                ...(communities.data ?? []),
+              ],
+            },
+            {
+              key: 'outcome',
+              label: msg('access-entries.fields.outcome'),
+              displayMode: 'select',
+              allValue: 'all',
+              options: [
+                { value: 'all', label: msg('telamonjs.common.all') },
+                ...ACCESS_ENTRY_OUTCOME.map((value) => ({
+                  value,
+                  label: msg(\`access-entries.options.outcome.\${value}\`),
+                })),
+              ],
+            },
+          ],
+        },
+      },
+    }
+  }, [communities.data])
+
+  return (
+    <ListPage
+      config={config}
+      urlSync
+      urlFilters={URL_FILTERS}
+      header={<AdminHeader title={msg('access-entries.title')} />}
+    />
+  )
 }
 "
 `;
@@ -419,6 +777,7 @@ exports[`planWeb — single-file messages and menu > matches the golden files > 
  */
 import type { ComponentType } from 'react'
 import { msg, type I18nText } from '@telamonjs/ui/i18n'
+import { AccessEntriesTab } from '@/app/admin/access-entries/_components/AccessEntriesTab'
 import { CommunityVisitsTab } from '@/app/admin/community-visits/_components/CommunityVisitsTab'
 import { DataTab } from '@/app/admin/communities/_components/DataTab'
 
@@ -435,6 +794,7 @@ export interface DetailTab {
 
 // prettier-ignore
 export const tabs: DetailTab[] = [
+  { id: 'access-entries', label: msg('access-entries.tab'), order: 40, permission: 'communities.read', component: AccessEntriesTab },
   { id: 'community-visits', label: msg('community-visits.tab'), order: 30, permission: 'communities.read', component: CommunityVisitsTab },
   { id: 'data', label: msg('communities.tabs.data'), order: 10, component: DataTab },
 ]
@@ -779,31 +1139,55 @@ export const communitiesConfig = customize(baseConfig)
 
 exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/communities/page.tsx 1`] = `
 "// @generated by telamonjs generate module from telamonjs/modules/communities.ts
-// Do not edit: change the definition. sha:4361b3be202e
+// Do not edit: change the definition. sha:241cb8819e89
 'use client'
 
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ListPage } from '@telamonjs/ui'
-import { msg } from '@telamonjs/ui/i18n'
+import { AdminHeader, Button, ListPage, useUrlSync } from '@telamonjs/ui'
+import { Msg, msg } from '@telamonjs/ui/i18n'
+import { useSession } from '@/hooks/use-session'
+import { can } from '@/lib/permissions'
 import { COMMUNITY_KIND } from '@acme/shared/domain/communities'
 import { communitiesConfig, territoriesOptions } from './config'
 
 // All CRUD happens in dialogs on this list: there are no new/ or edit routes.
-// One toolbar select per list filter; parent options load once (React Query).
+// One toolbar select per list filter, kept in the URL.
+// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.
+const URL_FILTERS = { territoryId: 'string', kind: 'string' } as const
+
+/** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
+function ListHeader() {
+  const { user } = useSession()
+  const { setParams } = useUrlSync()
+  return (
+    <AdminHeader
+      title={msg('communities.title')}
+      actions={
+        can(user, 'communities.write') ? (
+          <Button size="sm" onClick={() => setParams({ create: '1' })}>
+            <Msg k="telamonjs.common.add" />
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}
+
 export default function CommunitiesPage() {
   const territories = useQuery({
     queryKey: ['territories', 'options'],
     queryFn: territoriesOptions,
     staleTime: 60_000,
   })
-  const config = useMemo(
-    (): typeof communitiesConfig => ({
+  const config = useMemo((): typeof communitiesConfig => {
+    return {
       ...communitiesConfig,
       list: {
         ...communitiesConfig.list,
         toolbar: {
           ...communitiesConfig.list.toolbar,
+          showAdd: false,
           filters: [
             {
               key: 'territoryId',
@@ -831,11 +1215,17 @@ export default function CommunitiesPage() {
           ],
         },
       },
-    }),
-    [territories.data]
-  )
+    }
+  }, [territories.data])
 
-  return <ListPage config={config} />
+  return (
+    <ListPage
+      config={config}
+      urlSync
+      urlFilters={URL_FILTERS}
+      header={<ListHeader />}
+    />
+  )
 }
 "
 `;
@@ -1137,6 +1527,421 @@ export const communityVisitsConfigFor = (
     },
   },
 })
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/orders/config.custom.tsx 1`] = `
+"import type { CrudConfig } from '@telamonjs/ui'
+import type { Order } from '@/lib/api/orders-client'
+import type { OrderFormData } from './config'
+
+/**
+ * Hand-written adjustments to the generated config.tsx: extra columns, custom
+ * actions, a view dialog. Created once by \`telamonjs generate module\`; the
+ * generator never touches this file again.
+ */
+export const customize = (
+  config: CrudConfig<Order, OrderFormData>
+): CrudConfig<Order, OrderFormData> => config
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/orders/config.tsx 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/orders.ts
+// Do not edit: change the definition, or the owned file config.custom.tsx. sha:ff00a9d0130a
+'use client'
+
+import { z } from 'zod'
+import type { CrudColumnDef, CrudConfig, FormSection } from '@telamonjs/ui'
+import { msg, Msg, useFormat } from '@telamonjs/ui/i18n'
+import { getIcon } from '@/lib/icons'
+import { ordersApi, type Order } from '@/lib/api/orders-client'
+import { ORDER_STATUS } from '@acme/shared/domain/orders'
+import { communitiesApi } from '@/lib/api/communities-client'
+import { customize } from './config.custom'
+
+// ============================================================================
+// 1. VALIDATION SCHEMA
+// ============================================================================
+const text = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v)
+const num = (v: unknown) =>
+  v === '' || v === null || v === undefined ? null : Number(v)
+const option = (v: unknown) => (v === '' ? null : v)
+
+export const validationSchema = z.object({
+  reference: z.preprocess(text, z.string().max(40)),
+  communityId: z.preprocess(option, z.string().min(1)),
+  status: z.preprocess(option, z.enum(ORDER_STATUS)),
+  total: z.preprocess(
+    num,
+    z
+      .number()
+      .min(0)
+      .max(21474836.47)
+      .transform((v) => Math.round(v * 100))
+  ),
+})
+
+export type OrderFormData = z.infer<typeof validationSchema>
+
+/** Options of the communities selects and filters (value: id, label: name). */
+// ponytail: first 100 parents by name; a search-as-you-type select when a parent list outgrows it
+export const communitiesOptions = async (): Promise<
+  Array<{ value: string; label: string }>
+> => {
+  const { data } = await communitiesApi.list({
+    page: 1,
+    pageSize: 100,
+    sortBy: 'name',
+    sortOrder: 'asc',
+  })
+  return data.map((row) => ({ value: row.id, label: String(row.name) }))
+}
+
+/** Cents in the field's currency, or the app's (TelamonjsI18nProvider). */
+function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
+  return <>{useFormat().currency(cents / 100, currency)}</>
+}
+
+// ============================================================================
+// 2. COLUMNS
+// ============================================================================
+export const columns: CrudColumnDef<Order>[] = [
+  { header: msg('orders.fields.reference'), accessorKey: 'reference' },
+  {
+    id: 'community',
+    header: msg('orders.fields.community'),
+    accessorFn: (row) => row.community.name,
+    enableSorting: false,
+  },
+  {
+    header: msg('orders.fields.status'),
+    accessorKey: 'status',
+    cell: ({ row }) => (
+      <Msg k={\`orders.options.status.\${row.original.status}\`} />
+    ),
+  },
+  {
+    header: msg('orders.fields.total'),
+    accessorKey: 'total',
+    cell: ({ row }) => <MoneyCell cents={row.original.total} />,
+  },
+]
+
+// ============================================================================
+// 3. FORM SECTIONS (rendered inside the create/edit dialogs)
+// ============================================================================
+export const formSections: FormSection[] = [
+  {
+    label: msg('telamonjs.common.details'),
+    grid: '2',
+    fields: [
+      {
+        name: 'reference',
+        label: msg('orders.fields.reference'),
+        type: 'text',
+        required: true,
+        focus: true,
+      },
+      {
+        name: 'communityId',
+        label: msg('orders.fields.community'),
+        type: 'relationship',
+        required: true,
+        loadField: communitiesOptions,
+      },
+      {
+        name: 'status',
+        label: msg('orders.fields.status'),
+        type: 'relationship',
+        required: true,
+        loadField: async () =>
+          ORDER_STATUS.map((value) => ({
+            value,
+            label: msg(\`orders.options.status.\${value}\`),
+          })),
+      },
+      {
+        name: 'total',
+        label: msg('orders.fields.total'),
+        type: 'currency',
+        required: true,
+      },
+    ],
+  },
+]
+
+// ============================================================================
+// 4. CRUD CONFIG (adjust it in config.custom.tsx, never here)
+// ============================================================================
+const baseConfig: CrudConfig<Order, OrderFormData> = {
+  module: {
+    name: 'orders',
+    title: msg('orders.title'),
+    description: msg('orders.title'),
+    route: '/admin/orders',
+  },
+
+  // Checked with the PermissionsProvider's \`can\`; the API enforces the same codes.
+  permissions: {
+    view: 'orders.read',
+    create: 'orders.write',
+    edit: 'orders.write',
+    delete: 'orders.write',
+  },
+
+  list: {
+    // Empty: the shell breadcrumb already names the page.
+    title: '',
+    description: '',
+    columns,
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
+    serverSidePagination: true,
+    infiniteScroll: true,
+    defaultPageSize: 100,
+    toolbar: { counterLabel: msg('orders.counter') },
+  },
+
+  form: { sections: formSections, validation: validationSchema },
+
+  query: { queryKey: ['orders'], queryFn: ordersApi.list, staleTime: 30_000 },
+
+  mutations: {
+    // mutationFn resolves { success, data? }: the client returns the raw entity.
+    create: {
+      mutationFn: async (data) => ({
+        success: true,
+        data: await ordersApi.create(data),
+      }),
+      invalidates: [['orders']],
+    },
+    update: {
+      mutationFn: async ({ id, data }) => ({
+        success: true,
+        data: await ordersApi.update(id, data),
+      }),
+      invalidates: [['orders']],
+    },
+    delete: {
+      mutationFn: async ({ id }) => {
+        await ordersApi.delete(id)
+        return { success: true }
+      },
+      invalidates: [['orders']],
+    },
+    // The entity's columns are the form's field names; money is edited in units, JSON as text
+    getForEdit: async (id) => {
+      const row = await ordersApi.getById(id)
+      return { ...row, total: row.total / 100 }
+    },
+  },
+
+  actionsConfig: {
+    standard: {
+      view: false,
+      edit: { icon: getIcon('Pencil'), tooltip: msg('telamonjs.common.edit') },
+      delete: {
+        icon: getIcon('Trash2'),
+        tooltip: msg('telamonjs.common.delete'),
+        confirmDialog: {
+          title: (row) => String(row.reference),
+          description: msg('telamonjs.dialog.confirmDeleteDescription'),
+          confirmText: msg('telamonjs.common.delete'),
+          cancelText: msg('telamonjs.common.cancel'),
+          variant: 'destructive',
+        },
+      },
+    },
+  },
+
+  dialogs: {
+    edit: { urlParam: 'edit', title: (item) => String(item.reference) },
+    create: {
+      urlParam: 'create',
+      title: msg('orders.one'),
+      defaultValues: { status: 'draft' },
+    },
+  },
+}
+
+export const ordersConfig = customize(baseConfig)
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/orders/page.tsx 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/orders.ts
+// Do not edit: change the definition. sha:809ddad92b1c
+'use client'
+
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  AdminHeader,
+  Button,
+  ListPage,
+  type UrlFilterDef,
+  useUrlFilters,
+  useUrlSync,
+} from '@telamonjs/ui'
+import { Msg, type I18nText, msg } from '@telamonjs/ui/i18n'
+import { useSession } from '@/hooks/use-session'
+import { ordersApi } from '@/lib/api/orders-client'
+import { can } from '@/lib/permissions'
+import { ORDER_STATUS_GROUPS } from '@acme/shared/domain/orders'
+import { ordersConfig, communitiesOptions } from './config'
+
+// All CRUD happens in dialogs on this list: there are no new/ or edit routes.
+// Status buttons with counts, the other filters in the Filters panel; all of it in the URL.
+// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.
+const URL_FILTERS = { status: 'string' } as const
+
+/** The status buttons: a group is the sum of its values. */
+const STATUS_BUTTONS: Array<{
+  value: string
+  label: I18nText
+  values: readonly string[]
+  dot?: string
+}> = [
+  {
+    value: 'in-progress',
+    label: msg('orders.statusGroups.in-progress'),
+    values: ORDER_STATUS_GROUPS['in-progress'],
+    dot: 'bg-blue-500',
+  },
+  {
+    value: 'accepted',
+    label: msg('orders.options.status.accepted'),
+    values: ['accepted'],
+    dot: 'bg-green-500',
+  },
+]
+
+/** Rare values: in the Filters panel, a chip while active. */
+const STATUS_MORE: typeof STATUS_BUTTONS = [
+  {
+    value: 'void',
+    label: msg('orders.options.status.void'),
+    values: ['void'],
+    dot: 'bg-muted-foreground',
+  },
+]
+
+/** Case-insensitive match of a loaded option list, for the panel's search box. */
+const matching = (
+  items: Array<{ value: string; label: string }>,
+  search: string
+) =>
+  items.filter((item) =>
+    item.label.toLowerCase().includes(search.toLowerCase())
+  )
+
+/** The Filters panel: URL-backed, each active filter is a removable chip. */
+const FILTERS: UrlFilterDef[] = [
+  {
+    kind: 'options',
+    param: 'communityId',
+    label: msg('orders.fields.community'),
+    queryKey: ['communities', 'options'],
+    load: async (search) => matching(await communitiesOptions(), search),
+  },
+]
+
+/** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
+function ListHeader() {
+  const { user } = useSession()
+  const { setParams } = useUrlSync()
+  return (
+    <AdminHeader
+      title={msg('orders.title')}
+      description={msg('orders.description')}
+      icon="Grid"
+      actions={
+        can(user, 'orders.write') ? (
+          <Button size="sm" onClick={() => setParams({ create: '1' })}>
+            <Msg k="telamonjs.common.add" />
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}
+
+export default function OrdersPage() {
+  const { values, filtersPanel, activeFilters, onClearFilters } =
+    useUrlFilters(FILTERS)
+  const counts = useQuery({
+    queryKey: ['orders', 'status-counts', values],
+    queryFn: () => ordersApi.statusCounts(values),
+    staleTime: 30_000,
+  })
+  const config = useMemo((): typeof ordersConfig => {
+    const total = counts.data
+      ? Object.values(counts.data).reduce((sum, n) => sum + n, 0)
+      : undefined
+    const count = (vs: readonly string[]) =>
+      counts.data
+        ? vs.reduce((sum, v) => sum + (counts.data[v] ?? 0), 0)
+        : undefined
+    return {
+      ...ordersConfig,
+      query: {
+        ...ordersConfig.query,
+        queryKey: ['orders', 'filters', values],
+        queryFn: (params) =>
+          ordersApi.list({
+            ...params,
+            filters: { ...params.filters, ...values },
+          }),
+      },
+      list: {
+        ...ordersConfig.list,
+        toolbar: {
+          ...ordersConfig.list.toolbar,
+          showAdd: false,
+          filters: [
+            {
+              key: 'status',
+              label: msg('orders.fields.status'),
+              displayMode: 'buttons',
+              allValue: 'all',
+              showAll: true,
+              defaultValue: 'in-progress',
+              options: [
+                ...STATUS_BUTTONS.map(({ values: vs, ...button }) => ({
+                  ...button,
+                  count: count(vs),
+                })),
+                ...STATUS_MORE.map(({ values: vs, ...button }) => ({
+                  ...button,
+                  count: count(vs),
+                  more: true,
+                })),
+                {
+                  value: 'all',
+                  label: msg('telamonjs.common.all'),
+                  count: total,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }
+  }, [counts.data, values])
+
+  return (
+    <ListPage
+      config={config}
+      urlSync
+      urlFilters={URL_FILTERS}
+      header={<ListHeader />}
+      filtersPanel={filtersPanel}
+      activeFilters={activeFilters}
+      onClearFilters={onClearFilters}
+    />
+  )
+}
 "
 `;
 
@@ -1714,56 +2519,91 @@ export const plotsConfig = customize(baseConfig)
 
 exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/plots/page.tsx 1`] = `
 "// @generated by telamonjs generate module from telamonjs/modules/plots.ts
-// Do not edit: change the definition. sha:0ad452f794fc
+// Do not edit: change the definition. sha:25a4bc218085
 'use client'
 
-import { ListPage } from '@telamonjs/ui'
-import { msg } from '@telamonjs/ui/i18n'
+import { useMemo } from 'react'
+import { AdminHeader, Button, ListPage, useUrlSync } from '@telamonjs/ui'
+import { Msg, msg } from '@telamonjs/ui/i18n'
+import { useSession } from '@/hooks/use-session'
+import { can } from '@/lib/permissions'
 import { PLOT_STATUS, PLOT_CROPS } from '@acme/shared/domain/plots'
 import { plotsConfig } from './config'
 
 // All CRUD happens in dialogs on this list: there are no new/ or edit routes.
-// One toolbar select per list filter.
-const config: typeof plotsConfig = {
-  ...plotsConfig,
-  list: {
-    ...plotsConfig.list,
-    toolbar: {
-      ...plotsConfig.list.toolbar,
-      filters: [
-        {
-          key: 'status',
-          label: msg('plots.fields.status'),
-          displayMode: 'select',
-          allValue: 'all',
-          options: [
-            { value: 'all', label: msg('telamonjs.common.all') },
-            ...PLOT_STATUS.map((value) => ({
-              value,
-              label: msg(\`plots.options.status.\${value}\`),
-            })),
-          ],
-        },
-        {
-          key: 'crops',
-          label: msg('plots.fields.crops'),
-          displayMode: 'select',
-          allValue: 'all',
-          options: [
-            { value: 'all', label: msg('telamonjs.common.all') },
-            ...PLOT_CROPS.map((value) => ({
-              value,
-              label: msg(\`plots.options.crops.\${value}\`),
-            })),
-          ],
-        },
-      ],
-    },
-  },
+// One toolbar select per list filter, kept in the URL.
+// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.
+const URL_FILTERS = { status: 'string', crops: 'string' } as const
+
+/** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
+function ListHeader() {
+  const { user } = useSession()
+  const { setParams } = useUrlSync()
+  return (
+    <AdminHeader
+      title={msg('plots.title')}
+      icon="Grid"
+      actions={
+        can(user, 'plots.write') ? (
+          <Button size="sm" onClick={() => setParams({ create: '1' })}>
+            <Msg k="telamonjs.common.add" />
+          </Button>
+        ) : undefined
+      }
+    />
+  )
 }
 
 export default function PlotsPage() {
-  return <ListPage config={config} />
+  const config = useMemo((): typeof plotsConfig => {
+    return {
+      ...plotsConfig,
+      list: {
+        ...plotsConfig.list,
+        toolbar: {
+          ...plotsConfig.list.toolbar,
+          showAdd: false,
+          filters: [
+            {
+              key: 'status',
+              label: msg('plots.fields.status'),
+              displayMode: 'select',
+              allValue: 'all',
+              options: [
+                { value: 'all', label: msg('telamonjs.common.all') },
+                ...PLOT_STATUS.map((value) => ({
+                  value,
+                  label: msg(\`plots.options.status.\${value}\`),
+                })),
+              ],
+            },
+            {
+              key: 'crops',
+              label: msg('plots.fields.crops'),
+              displayMode: 'select',
+              allValue: 'all',
+              options: [
+                { value: 'all', label: msg('telamonjs.common.all') },
+                ...PLOT_CROPS.map((value) => ({
+                  value,
+                  label: msg(\`plots.options.crops.\${value}\`),
+                })),
+              ],
+            },
+          ],
+        },
+      },
+    }
+  }, [])
+
+  return (
+    <ListPage
+      config={config}
+      urlSync
+      urlFilters={URL_FILTERS}
+      header={<ListHeader />}
+    />
+  )
 }
 "
 `;
@@ -2104,15 +2944,46 @@ export const territoriesConfig = customize(baseConfig)
 
 exports[`planWeb — single-file messages and menu > matches the golden files > src/app/admin/territories/page.tsx 1`] = `
 "// @generated by telamonjs generate module from telamonjs/modules/territories.ts
-// Do not edit: change the definition. sha:e03502a51f05
+// Do not edit: change the definition. sha:b3ce8bdc6c7c
 'use client'
 
-import { ListPage } from '@telamonjs/ui'
+import { AdminHeader, Button, ListPage, useUrlSync } from '@telamonjs/ui'
+import { Msg, msg } from '@telamonjs/ui/i18n'
+import { useSession } from '@/hooks/use-session'
+import { can } from '@/lib/permissions'
 import { territoriesConfig } from './config'
 
 // All CRUD happens in dialogs on this list: there are no new/ or edit routes.
+
+/** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
+function ListHeader() {
+  const { user } = useSession()
+  const { setParams } = useUrlSync()
+  return (
+    <AdminHeader
+      title={msg('territories.title')}
+      icon="Map"
+      actions={
+        can(user, 'territories.write') ? (
+          <Button size="sm" onClick={() => setParams({ create: '1' })}>
+            <Msg k="telamonjs.common.add" />
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}
+
+const config: typeof territoriesConfig = {
+  ...territoriesConfig,
+  list: {
+    ...territoriesConfig.list,
+    toolbar: { ...territoriesConfig.list.toolbar, showAdd: false },
+  },
+}
+
 export default function TerritoriesPage() {
-  return <ListPage config={territoriesConfig} />
+  return <ListPage config={config} header={<ListHeader />} />
 }
 "
 `;
@@ -2154,9 +3025,48 @@ export const menuConfig: MenuItem[] = [
       },
     ],
   },
+  { id: 'access-entries', type: 'single', title: msg('access-entries.title'), href: '/admin/access-entries', permission: 'communities.read' },
   { id: 'communities', type: 'single', title: msg('communities.title'), href: '/admin/communities', permission: 'communities.read' },
+  { id: 'orders', type: 'single', title: msg('orders.title'), href: '/admin/orders', icon: 'Grid', permission: 'orders.read' },
   { id: 'plots', type: 'single', title: msg('plots.title'), href: '/admin/plots', icon: 'Grid', permission: 'plots.read' },
 ]
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/lib/api/access-entries-client.ts 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/access-entries.ts
+// Do not edit: change the definition. sha:a8a167ca41c3
+/**
+ * The ONLY file that talks to the access-entries API. config.tsx and components
+ * import from here, never from apiGet/apiPost directly. Extra endpoints go in
+ * a hand-written file next to this one.
+ */
+import type { ListQueryParams, PaginatedResponse } from '@telamonjs/ui'
+import { apiGet } from './client'
+import type { AccessEntry } from '@acme/shared/domain/access-entries'
+
+export type { AccessEntry }
+
+const BASE_URL = '/access-entries'
+
+export const accessEntriesApi = {
+  list: (params: ListQueryParams): Promise<PaginatedResponse<AccessEntry>> => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      pageSize: String(params.pageSize),
+    })
+    if (params.search) query.set('search', params.search)
+    if (params.sortBy) query.set('sortBy', params.sortBy)
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder)
+    // Toolbar filters arrive keyed by column (\`territoryId\`), the API's query params
+    for (const [name, value] of Object.entries(params.filters ?? {})) {
+      if (value !== undefined && value !== null && value !== '')
+        query.set(name, String(value))
+    }
+    return apiGet(\`\${BASE_URL}?\${query}\`)
+  },
+  getById: (id: string): Promise<AccessEntry> => apiGet(\`\${BASE_URL}/\${id}\`),
+}
 "
 `;
 
@@ -2245,6 +3155,59 @@ export const communityVisitsApi = {
     id: string,
     data: Partial<CommunityVisitFormData>
   ): Promise<CommunityVisit> => apiPatch(\`\${BASE_URL}/\${id}\`, data),
+  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),
+}
+"
+`;
+
+exports[`planWeb — single-file messages and menu > matches the golden files > src/lib/api/orders-client.ts 1`] = `
+"// @generated by telamonjs generate module from telamonjs/modules/orders.ts
+// Do not edit: change the definition. sha:a5239a867d58
+/**
+ * The ONLY file that talks to the orders API. config.tsx and components
+ * import from here, never from apiGet/apiPost directly. Extra endpoints go in
+ * a hand-written file next to this one.
+ */
+import type { ListQueryParams, PaginatedResponse } from '@telamonjs/ui'
+import { apiDelete, apiGet, apiPatch, apiPost } from './client'
+import type { OrderFormData } from '@/app/admin/orders/config'
+import type { Order } from '@acme/shared/domain/orders'
+
+export type { Order }
+
+const BASE_URL = '/orders'
+
+export const ordersApi = {
+  list: (params: ListQueryParams): Promise<PaginatedResponse<Order>> => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      pageSize: String(params.pageSize),
+    })
+    if (params.search) query.set('search', params.search)
+    if (params.sortBy) query.set('sortBy', params.sortBy)
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder)
+    // Toolbar filters arrive keyed by column (\`territoryId\`), the API's query params
+    for (const [name, value] of Object.entries(params.filters ?? {})) {
+      if (value !== undefined && value !== null && value !== '')
+        query.set(name, String(value))
+    }
+    return apiGet(\`\${BASE_URL}?\${query}\`)
+  },
+  getById: (id: string): Promise<Order> => apiGet(\`\${BASE_URL}/\${id}\`),
+  /** Rows per status under the other filters (the counts of the status buttons). */
+  statusCounts: (
+    filters: Record<string, unknown> = {}
+  ): Promise<Record<string, number>> => {
+    const query = new URLSearchParams()
+    for (const [name, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '')
+        query.set(name, String(value))
+    }
+    return apiGet(\`\${BASE_URL}/status-counts?\${query}\`)
+  },
+  create: (data: OrderFormData): Promise<Order> => apiPost(BASE_URL, data),
+  update: (id: string, data: Partial<OrderFormData>): Promise<Order> =>
+    apiPatch(\`\${BASE_URL}/\${id}\`, data),
   delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),
 }
 "

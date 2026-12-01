@@ -234,6 +234,7 @@ export function ListPageToolbar<TData>({
                       onChange={value => onFilterChange(filter.key, value)}
                       className={filter.className}
                       allValue={filter.allValue}
+                      showAll={filter.showAll}
                     />
                   )}
                 </Fragment>
@@ -356,7 +357,7 @@ export function ListPageToolbar<TData>({
             />
           )}
 
-          {showAddButton && (
+          {showAddButton && list.toolbar?.showAdd !== false && (
             // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
             <TabToolbar.AddButton
               onClick={onAdd}

@@ -140,6 +140,127 @@ describe('generate module — insertOnly', () => {
   })
 })
 
+describe('generate module — readOnly', () => {
+  beforeEach(() => define('community-visits', '  readOnly: true,'))
+  const dir = 'apps/api/src/modules/community-visits/generated'
+
+  it('the API has only GET list and GET /:id: no DTOs, no write hooks', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const controller = read(`${dir}/community-visits.controller.ts`)
+    expect(controller).toContain('@Get()')
+    expect(controller).toContain("@Get(':id')")
+    expect(controller).not.toMatch(/@Post|@Patch|@Delete|@Body|@HttpCode|Create|Update/)
+    const dto = read(`${dir}/community-visits.dto.ts`)
+    expect(dto).toContain('export interface CommunityVisitsListQuery')
+    expect(dto).not.toMatch(/class |class-validator/)
+    const base = read(`${dir}/community-visits.service.base.ts`)
+    expect(base).toContain('async list(query')
+    expect(base).toContain('async getById(')
+    expect(base).not.toMatch(/async create\(|async update\(|async remove\(|beforeCreate|beforeUpdate|beforeDelete|toData|rethrow|assertParents|UNIQUES|Dto\b/)
+    // the list filter still checks the parent is visible
+    expect(base).toContain('assertParentVisible')
+    expect(read('apps/api/src/modules/community-visits/community-visits.service.ts')).not.toContain('beforeCreate')
+  })
+
+  it('the catalog has no write code of its own', async () => {
+    // an own permission pair, so the write code would be visible in the catalog
+    const path = at('telamonjs/modules/community-visits.ts')
+    writeFileSync(path, readFileSync(path, 'utf-8').replace("permissions: { read: 'communities.read', write: 'communities.write' }", "permissions: { read: 'visits.read', write: 'visits.write' }"))
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const rbac = read('packages/shared/src/rbac.ts')
+    expect(rbac).toContain("code: 'visits.read'")
+    expect(rbac).not.toContain('visits.write')
+  })
+
+  it('the web client only reads; the config has no create, edit, delete, form nor dialogs', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const client = read('apps/web/src/lib/api/community-visits-client.ts')
+    expect(client).toContain("import { apiGet } from './client'")
+    expect(client).not.toMatch(/\bcreate:|\bupdate:|\bdelete:|apiPost\(|apiPatch|apiDelete|FormData/)
+    const config = read('apps/web/src/app/admin/community-visits/config.tsx')
+    expect(config).not.toMatch(/zod|validationSchema|formSections|FormData|dialogs:|create:|mutationFn|getForEdit|urlParam/)
+    expect(config).toMatch(/view: false,\n\s+edit: false,\n\s+delete: false,/)
+    expect(config).toContain('mutations: {},')
+    expect(config).toContain("view: 'communities.read',")
+    // still a child tab of its parent: its rows only
+    expect(config).toMatch(/export const communityVisitsConfigFor = \(\s*communityId: string\s*\)/)
+    expect(config).not.toContain('hideParent')
+    expect(read('apps/web/src/app/admin/community-visits/config.custom.tsx')).toContain('CrudConfig<CommunityVisit>')
+    expect(read('apps/web/src/app/admin/community-visits/_components/CommunityVisitsTab.tsx')).toContain('<ListPage config={config} embedded')
+  })
+
+  it('the spec seeds rows through Prisma, reads them, and asserts POST, PATCH and DELETE answer 404', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const visits = spec('community-visits')
+    expect(visits).toContain("it('lists and reads a seeded row; create, update and delete are refused (read-only)'")
+    expect(visits).toContain('api.prisma.communityVisit.create({ data: { ...body, visitedOn: typeof body.visitedOn')
+    expect(visits).toContain("expect((await api.request('POST', `/${MODULE}`, { token: tokens.writer, body })).status).toBe(404)")
+    expect(visits).toContain("expect((await api.request('PATCH', `/${MODULE}/${row.id}`, { token: tokens.writer, body: {} })).status).toBe(404)")
+    expect(visits).toContain("expect((await api.request('DELETE', `/${MODULE}/${row.id}`, { token: tokens.writer })).status).toBe(404)")
+    // no create bodies are POSTed: no validation cases, no update case, no uniques
+    expect(visits).not.toMatch(/describe\('validation|it\.each|'update: |PERMISSIONS\.write|write:/)
+    expect(visits).toContain("'community-visits': (id) => api.prisma.communityVisit.deleteMany({ where: { id } }),")
+    // the parent is still created through the API
+    expect(visits).toContain("const communityId = await parent('communities')")
+  })
+
+  it('the parent spec seeds a readOnly child through Prisma', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const communities = spec('communities')
+    expect(communities).toContain("const seeds: Record<string, (body: Body) => Promise<Row>> = {\n    'community-visits': (body) =>")
+    expect(communities).toContain("it('refuses to delete a row that has community-visits (400)'")
+    expect(communities).toContain('if (module in seeds)')
+  })
+})
+
+describe('generate module — list.status', () => {
+  const status = "status: { field: 'kind', groups: { rural: { label: 'Rurais', values: ['settlement', 'quilombo'] } }, default: 'rural', more: ['other'], tones: { rural: 'info' } }"
+  beforeEach(() => {
+    const path = at('telamonjs/modules/communities.ts')
+    writeFileSync(path, readFileSync(path, 'utf-8').replace("filters: ['territory', 'kind'] }", `filters: ['territory', 'kind'], ${status} }`))
+  })
+
+  it('the domain file carries the groups; the API expands a group id and counts per value', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(read('packages/shared/src/domain/communities.ts')).toContain("export const COMMUNITY_KIND_GROUPS = {\n  rural: ['settlement', 'quilombo'],\n} as const")
+    const base = read('apps/api/src/modules/communities/generated/communities.service.base.ts')
+    expect(base).toContain('import { COMMUNITY_KIND, COMMUNITY_KIND_GROUPS }')
+    expect(base).toContain('where.kind = { in: values }')
+    expect(base).toContain('async kindCounts(query: CommunitiesListQuery)')
+    expect(base).toContain("groupBy({ by: ['kind'], where, _count: { _all: true } })")
+    // the counts keep the list's other conditions but not the status filter itself
+    const counts = base.slice(base.indexOf('async kindCounts'), base.indexOf('/** Hook: conditions of the list only') === -1 ? undefined : base.indexOf('/**\n   * Hook: conditions of the list only'))
+    expect(counts).toContain('where.territoryId = query.territoryId')
+    expect(counts).toContain('query.search')
+    expect(counts).not.toContain('where.kind =')
+    const controller = read('apps/api/src/modules/communities/generated/communities.controller.ts')
+    // the counts route comes before :id, or ParseUUIDPipe would answer 400
+    expect(controller.indexOf("@Get('kind-counts')")).toBeGreaterThan(0)
+    expect(controller.indexOf("@Get('kind-counts')")).toBeLessThan(controller.indexOf("@Get(':id')"))
+  })
+
+  it('a module without list.status keeps the plain enum filter and no counts route', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const base = read('apps/api/src/modules/territories/generated/territories.service.base.ts')
+    expect(base).not.toContain('Counts(')
+    expect(read('apps/api/src/modules/territories/generated/territories.controller.ts')).not.toContain('counts')
+  })
+
+  it('the web client has the counts call and the page the buttons, panel, header and URL state', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(read('apps/web/src/lib/api/communities-client.ts')).toContain("kindCounts: (filters: Record<string, unknown> = {}): Promise<Record<string, number>>")
+    const page = read('apps/web/src/app/admin/communities/page.tsx')
+    expect(page).toContain('urlSync')
+    expect(page).toContain('showAll: true')
+    expect(page).toContain("defaultValue: 'rural'")
+    expect(page).toContain('more: true')
+    expect(page).toContain('useUrlFilters(FILTERS)')
+    expect(page).toContain('<AdminHeader')
+    expect(page).not.toContain("displayMode: 'select'")
+    expect(read('apps/web/messages/pt-BR.json')).toContain('"statusGroups"')
+  })
+})
+
 describe('generate module — the inverse-side warning', () => {
   const schema = 'packages/shared/prisma/schema.prisma'
   /** Moves the hand-written User model out of schema.prisma into `rel`. */

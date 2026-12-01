@@ -156,6 +156,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         "read": "communities.read",
         "write": "communities.write",
       },
+      "readOnly": false,
       "server": {
         "fields": [],
       },
@@ -279,6 +280,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         "read": "communities.read",
         "write": "communities.write",
       },
+      "readOnly": false,
       "server": {
         "fields": [],
       },
@@ -377,6 +379,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         "read": "territories.read",
         "write": "territories.write",
       },
+      "readOnly": false,
       "server": {
         "fields": [],
       },

@@ -186,6 +186,18 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
 
+  const query = `/** Query string of the list (not validated by the pipe: unknown keys are ignored). */
+export interface ${n.query} {
+  page?: string
+  pageSize?: string
+  search?: string
+  sortBy?: string
+  sortOrder?: string
+${filters.join('')}}
+`
+  // read-only: nothing is written through the API, so there is no body to validate
+  if (mod.readOnly) return query
+
   return `${json ? "import type { Prisma } from '@prisma/client'\n" : ''}${transform ? "import { Transform } from 'class-transformer'\n" : ''}import { ${[...validatorImports].sort().join(', ')} } from 'class-validator'
 ${domain}${extraImports}
 export class ${n.create} {
@@ -197,15 +209,7 @@ export class ${n.update} {
 ${update}
 }
 
-/** Query string of the list (not validated by the pipe: unknown keys are ignored). */
-export interface ${n.query} {
-  page?: string
-  pageSize?: string
-  search?: string
-  sortBy?: string
-  sortOrder?: string
-${filters.join('')}}
-`
+${query}`
 }
 
 // ---------------------------------------------------------------------------
@@ -215,8 +219,8 @@ ${filters.join('')}}
 export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = NO_PRESET): string {
   const n = nestNames(mod)
   const { read, write } = mod.permissions
-  // insert-only: no PATCH nor DELETE route, so Nest answers 404
-  const changes = mod.insertOnly
+  // insert-only (and read-only): no PATCH nor DELETE route, so Nest answers 404
+  const changes = mod.insertOnly || mod.readOnly
     ? ''
     : `
   @Permissions(${q(write)})
@@ -232,11 +236,13 @@ export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = N
     await this.service.remove(id)
   }
 `
-  const nest = mod.insertOnly ? 'Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query' : 'Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query'
+  const nest = mod.readOnly
+    ? 'Controller, Get, Param, ParseUUIDPipe, Query'
+    : mod.insertOnly ? 'Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query' : 'Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query'
   return `import { ${nest} } from '@nestjs/common'
 import { Permissions } from '@telamonjs/permissions/nest'
 ${importLines(preset, 'controller.imports', mod)}import { ${n.service} } from '../${mod.name}.service'
-import { ${n.create}, type ${n.query}${mod.insertOnly ? '' : `, ${n.update}`} } from './${mod.name}.dto'
+import { ${mod.readOnly ? `type ${n.query}` : `${n.create}, type ${n.query}${mod.insertOnly ? '' : `, ${n.update}`}`} } from './${mod.name}.dto'
 
 ${slot(preset, 'controller.decorators', mod)}@Controller(${q(mod.name)})
 export class ${n.controller} {
@@ -248,19 +254,29 @@ export class ${n.controller} {
     return this.service.list(query)
   }
 
-  @Permissions(${q(read)})
+${
+    mod.list.status
+      ? `  @Permissions(${q(read)})
+  @Get(${q(`${mod.list.status.column}-counts`)})
+  ${mod.list.status.column}Counts(@Query() query: ${n.query}) {
+    return this.service.${mod.list.status.column}Counts(query)
+  }
+
+`
+      : ''
+  }  @Permissions(${q(read)})
   @Get(':id')
   getById(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.getById(id)
   }
-
+${mod.readOnly ? '' : `
   @Permissions(${q(write)})
   @Post()
   @HttpCode(201)
   create(@Body() dto: ${n.create}) {
     return this.service.create(dto)
   }
-${changes}}
+`}${changes}}
 `
 }
 
@@ -300,37 +316,46 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
   }${omit}export type ${M}Row = ${payload.length ? `Prisma.${M}GetPayload<{ ${payload.join('; ')} }>` : M}`
   const includeArg = `${refs.length ? `, include: ${n.delegate}Include` : ''}${omit ? `, omit: ${n.delegate}Omit` : ''}`
 
-  const uniques = mod.unique.length
+  const uniques = mod.unique.length && !mod.readOnly
     ? `[\n${mod.unique
         // `index`: the name Prisma gives the constraint, what a driver adapter reports
         .map((u) => `  { columns: [${u.columns.map(q).join(', ')}], index: ${q(`${snakeTable(mod.name)}_${u.columns.join('_')}_key`)}, message: ${q(u.message)} },`)
         .join('\n')}\n]`
     : '[]'
 
-  const listWhere = [
-    ...refFilters.map(
-      (f) => `    if (query.${f.column}) {
+  // status buttons: the status enum also answers its group ids (`?status=active` → `in: [...]`)
+  const status = mod.list.status
+  const groupsConst = status && status.groups.length ? enumConst(M, `${status.field}Groups`) : undefined
+  const refLine = (f: RefField) => `    if (query.${f.column}) {
       await this.assertParentVisible(${q(f.name)}, query.${f.column})
       where.${f.column} = query.${f.column}
     }`
-    ),
-    ...enumFilters.map(
-      (f) => `    if (query.${f.column}) {
+  const enumLine = (f: NormalizedField) =>
+    groupsConst && f.name === status?.field
+      ? `    if (query.${f.column}) {
+      const groups = ${groupsConst} as Record<string, readonly string[]>
+      const values = Object.keys(groups).includes(query.${f.column}) ? [...groups[query.${f.column}]] : [query.${f.column}]
+      if (!values.every((value) => (${enumConst(M, f.name)} as readonly string[]).includes(value))) {
+        throw new BadRequestException(\`${f.column} must be one of: \${[...Object.keys(groups), ...${enumConst(M, f.name)}].join(', ')}\`)
+      }
+      where.${f.column} = { in: values }
+    }`
+      : `    if (query.${f.column}) {
       if (!(${enumConst(M, f.name)} as readonly string[]).includes(query.${f.column})) {
         throw new BadRequestException(\`${f.column} must be one of: \${${enumConst(M, f.name)}.join(', ')}\`)
       }
       where.${f.column} = ${isList(f) ? `{ has: query.${f.column} }` : `query.${f.column}`}
     }`
-    ),
-  ]
-  if (mod.list.search.length) {
-    const columns = mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column)
-    listWhere.push(`    if (query.search) {
+  const searchLine = mod.list.search.length
+    ? `    if (query.search) {
       where.OR = [
-${columns.map((c) => `        { ${c}: { contains: query.search, mode: 'insensitive' } },`).join('\n')}
+${mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column).map((c) => `        { ${c}: { contains: query.search, mode: 'insensitive' } },`).join('\n')}
       ]
-    }`)
-  }
+    }`
+    : undefined
+  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...(searchLine ? [searchLine] : [])]
+  // the counts of the status buttons: the list's conditions but its own status filter
+  const countWhere = [...refFilters.map(refLine), ...enumFilters.filter((f) => f.name !== status?.field).map(enumLine), ...(searchLine ? [searchLine] : [])]
 
   // dates travel as 'YYYY-MM-DD' strings, date-times as ISO strings, decimals as numbers
   const toDate = [
@@ -373,14 +398,17 @@ ${columns.map((c) => `        { ${c}: { contains: query.search, mode: 'insensiti
   }
 `
     : ''
-  const parentCheck = refs.length
-    ? `${visibleCheck}
+  const assertParents = mod.readOnly
+    ? ''
+    : `
   /** The parents a create or update points at must be visible to the caller: 400 otherwise. */
   protected async assertParents(dto: ${n.create} | ${n.update}): Promise<void> {
 ${refs
   .map((f) => `    if (dto.${f.column} && !(await this.findParent(${q(f.name)}, dto.${f.column}))) throw new BadRequestException(${q(`${f.column}: unknown ${f.ref.model}`)})`)
   .join('\n')}
-  }
+  }`
+  const parentCheck = refs.length
+    ? `${visibleCheck}${assertParents}
 
   /**
    * The parent row of a ref, when the caller can see it. The lookup goes
@@ -396,8 +424,10 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 `
     : ''
 
-  const enumImports = enumFilters.map((f) => enumConst(M, f.name))
-  const nestImports = ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
+  const enumImports = [...enumFilters.map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
+  const nestImports = mod.readOnly
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length ? ['BadRequestException'] : [])].sort()
+    : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
   const createData = extraData
@@ -410,19 +440,18 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
   return `import { ${nestImports.join(', ')} } from '@nestjs/common'
 import { Prisma${refs.length || omit ? '' : `, type ${M}`} } from '@prisma/client'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
-import { isPrismaKnownRequestError } from '@telamonjs/data/nest'
-${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
-${importLines(preset, 'service.imports', mod)}import { ${[n.create, `type ${n.query}`, n.update].join(', ')} } from './${mod.name}.dto'
+${mod.readOnly ? '' : "import { isPrismaKnownRequestError } from '@telamonjs/data/nest'\n"}${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
+${importLines(preset, 'service.imports', mod)}import { ${(mod.readOnly ? [`type ${n.query}`] : [n.create, `type ${n.query}`, n.update]).join(', ')} } from './${mod.name}.dto'
 
 const SORTABLE = new Set([${sortable.map(q).join(', ')}])
 
-/** Unique constraints of the definition: a violation answers 409 with its message. */
+${mod.readOnly ? '' : `/** Unique constraints of the definition: a violation answers 409 with its message. */
 const UNIQUES: Array<{ columns: string[]; index: string; message: string }> = ${uniques}
 
-${include}
+`}${include}
 
 /**
- * List, read, create, update and delete of ${mod.name}. Business rules go in
+ * ${mod.readOnly ? 'List and read' : 'List, read, create, update and delete'} of ${mod.name}. Business rules go in
  * the owned subclass (../${mod.name}.service.ts): override a hook or any
  * public method there, never edit this file.
  */
@@ -455,8 +484,20 @@ ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await
   async getById(id: string) {
     return this.toOutput(await this.find(id))
   }
-
-  async create(dto: ${n.create}) {
+${
+  status
+    ? `
+  /** Rows per ${status.column}, under the conditions of the list but its own ${status.column} filter: the counts of the status buttons. */
+  async ${status.column}Counts(query: ${n.query}): Promise<Record<string, number>> {
+    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await this.listWhere(query)] }
+${countWhere.join('\n')}
+${slot(preset, 'service.listWhere', mod, '    ')}    const rows = await this.prisma.client.${n.delegate}.groupBy({ by: [${q(status.column)}], where, _count: { _all: true } })
+    return Object.fromEntries(rows.map((row) => [row.${status.column}, row._count._all]))
+  }
+`
+    : ''
+}
+${mod.readOnly ? '' : `  async create(dto: ${n.create}) {
 ${refs.length ? '    await this.assertParents(dto)\n' : ''}    const data = await this.beforeCreate(${createData})
     try {
       return this.toOutput(await this.prisma.client.${n.delegate}.create({ data${includeArg} }))
@@ -502,7 +543,7 @@ ${mod.insertOnly ? '' : `
   /** Hook: runs before a row is deleted; throw to refuse. */
   protected async beforeDelete(_id: string): Promise<void> {}
 `}
-  /**
+`}  /**
    * Hook: conditions of the list only, from its query string, ANDed with
    * \`scope()\` and the filters. A query parameter the definition cannot declare
    * arrives here (the query is not whitelisted): type it in the subclass as
@@ -532,7 +573,7 @@ ${outputs.join('\n')}
     return row
   }
 
-  /** DTO → columns: dates become \`Date\`s at midnight UTC${datetimes.length ? ', date-times `Date`s' : ''}${jsonNulls.length ? ', a JSON null `Prisma.DbNull`' : ''}, the rest passes as is. */
+${mod.readOnly ? '' : `  /** DTO → columns: dates become \`Date\`s at midnight UTC${datetimes.length ? ', date-times `Date`s' : ''}${jsonNulls.length ? ', a JSON null `Prisma.DbNull`' : ''}, the rest passes as is. */
   protected toData(dto: ${n.create} | ${n.update}): Prisma.${M}UncheckedUpdateInput {
     const data: Prisma.${M}UncheckedUpdateInput = { ...dto${jsonNulls.map((f) => `, ${f.column}: dto.${f.column} === null ? Prisma.DbNull : dto.${f.column}`).join('')} }
 ${toDate.map((l) => `${l}\n`).join('')}    return data
@@ -555,7 +596,7 @@ ${toDate.map((l) => `${l}\n`).join('')}    return data
     }
     throw error
   }
-${parentCheck}${hooks ? `\n${hooks}` : ''}}
+`}${parentCheck}${hooks ? `\n${hooks}` : ''}}
 `
 }
 
@@ -581,8 +622,8 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
 
 /**
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
- * and never rewritten: override the hooks of ${n.base} (beforeCreate,
- * ${mod.insertOnly ? '' : 'beforeUpdate, beforeDelete, '}scope, listWhere, toOutput${findParent}) or any public method.
+ * and never rewritten: override the hooks of ${n.base} (${mod.readOnly ? '' : 'beforeCreate,'}
+ * ${mod.insertOnly || mod.readOnly ? '' : 'beforeUpdate, beforeDelete, '}scope, listWhere, toOutput${findParent}) or any public method.
  */
 @Injectable()
 export class ${n.service} extends ${n.base} {}

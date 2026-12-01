@@ -438,6 +438,8 @@ export interface FilterButtonOption {
   dot?: string
   /** CSS class applied when active */
   activeClass?: string
+  /** Row count, shown after the label */
+  count?: number
 }
 
 function TabToolbarFilterButtons({
@@ -446,6 +448,7 @@ function TabToolbarFilterButtons({
   onChange,
   className,
   allValue,
+  showAll = false,
 }: {
   options: FilterButtonOption[]
   value: string
@@ -456,13 +459,20 @@ function TabToolbarFilterButtons({
    * toggles back to it. Default: the first option's value.
    */
   allValue?: string
+  /**
+   * Render the "all" option as the last button (its label and count) instead of
+   * hiding it. Clicking it selects it; the other buttons still toggle back to it.
+   */
+  showAll?: boolean
 }) {
-  // The "all" reset value (the first option unless `allValue`) is not a button
+  // The "all" reset value (the first option unless `allValue`) is not a toggle button
   const resetValue = allValue ?? options[0]?.value ?? ''
-  const toggleOptions =
+  const resetOption = options.find(o => o.value === resetValue)
+  const rest =
     allValue === undefined
       ? options.slice(1)
       : options.filter(o => o.value !== allValue)
+  const toggleOptions = showAll && resetOption ? [...rest, resetOption] : rest
   if (toggleOptions.length === 0) return null
 
   return (
@@ -495,6 +505,14 @@ function TabToolbarFilterButtons({
               <span className={cn('h-2 w-2 rounded-full shrink-0', opt.dot)} />
             )}
             {opt.label}
+            {opt.count !== undefined && (
+              <span
+                className='tabular-nums text-muted-foreground'
+                data-testid={`filter-count-${opt.value}`}
+              >
+                {opt.count}
+              </span>
+            )}
           </Button>
         )
       })}

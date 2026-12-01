@@ -177,7 +177,8 @@ function closure(mod: NormalizedModule, modules: NormalizedModule[]): Normalized
     for (const f of m.fields) if (f.type === 'ref' && f.ref.generated) visit(byName.get(f.ref.module))
   }
   visit(mod)
-  for (const child of mod.inverse) visit(byName.get(child.module))
+  // a read-only module's spec never creates a child
+  if (!mod.readOnly) for (const child of mod.inverse) visit(byName.get(child.module))
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
@@ -190,7 +191,9 @@ export function specFile(
   const { service } = nestNames(mod)
   const { read, write } = mod.permissions
   const involved = closure(mod, modules.some((m) => m.name === mod.name) ? modules : [...modules, mod])
-  const all = [...new Set(involved.flatMap((m) => [m.permissions.read, m.permissions.write]))].sort()
+  const ro = mod.readOnly
+  // a read-only module has no write code in the catalog
+  const all = [...new Set(involved.flatMap((m) => (m.readOnly ? [m.permissions.read] : [m.permissions.read, m.permissions.write])))].sort()
   const bodies = involved.map((m) => bodyBuilder(m, preset)).join('\n')
   const field = (name: string) => mod.fields.find((f) => f.name === name)!
 
@@ -250,10 +253,10 @@ export function specFile(
   const required = mod.insertOnly ? undefined : mod.fields.find((f) => !f.optional)
 
   const editable = mod.fields.find((f) => f.name === mod.display && f.type !== 'ref') ?? mod.fields.find((f) => f.type !== 'ref')
-  const change = mod.spec?.change ?? (editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}')
+  const change = ro ? '' : mod.spec?.change ?? (editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}')
   const uses = (helper: string) => new RegExp(`\\b${helper}\\(`).test(bodies + change)
 
-  const uniques = mod.unique.map((u) => {
+  const uniques = (ro ? [] : mod.unique).map((u) => {
     const name = `answers 409 with the message of unique [${u.fields.join(', ')}]`
     // a server column is not in the API's answer: the owned service that writes it tests it
     if (u.fields.some((f) => !mod.fields.some((x) => x.name === f))) return `\n  it.todo(${q(`${name} (a server column: test it in ../${mod.name}.spec.ts)`)})\n`
@@ -277,7 +280,7 @@ export function specFile(
 
   const byName = new Map(modules.map((m) => [m.name, m]))
   // an insert-only row is never deleted: nothing to refuse
-  const children = (mod.insertOnly ? [] : mod.inverse)
+  const children = (mod.insertOnly || ro ? [] : mod.inverse)
     .map((i) => ({ i, column: byName.get(i.module)?.fields.find((f) => f.name === i.field)?.column }))
     .filter((c): c is { i: (typeof mod.inverse)[number]; column: string } => !!c.column)
     .map(
@@ -353,7 +356,7 @@ export function specFile(
     : ''
 
   const readerCase =
-    read === write
+    read === write || ro
       ? ''
       : mod.insertOnly
         ? `
@@ -380,6 +383,12 @@ export function specFile(
       return used.length ? `import { ${used.join(', ')} } from ${q(domainImport(sharedPackage, m))}\n` : ''
     })
     .join('')
+  const roEnd = `    // no write route: 404, whatever the token holds
+    expect((await api.request('POST', \`/\${MODULE}\`, { token: tokens.writer, body })).status).toBe(404)
+    expect((await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: {} })).status).toBe(404)
+    expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(404)
+    expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(200)
+  })`
   const crudEnd = mod.insertOnly
     ? `    // no PATCH nor DELETE route: 404, and the row is still there
     expect((await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })).status).toBe(404)
@@ -397,11 +406,29 @@ export function specFile(
   })`
 
   // an insert-only module has no DELETE route: its rows are removed through Prisma after the suite
-  const viaPrisma = involved.filter((m) => m.insertOnly)
+  const viaPrisma = involved.filter((m) => m.insertOnly || m.readOnly)
   const removeViaPrisma = viaPrisma.length
-    ? `  /** Insert-only modules have no DELETE route: their rows are removed through Prisma. */
+    ? `  /** Insert-only and read-only modules have no DELETE route: their rows are removed through Prisma. */
   const insertOnly: Record<string, (id: string) => Promise<unknown>> = {
 ${viaPrisma.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } }),\n`).join('')}  }
+
+`
+    : ''
+  // a read-only module has no POST: its rows are written through Prisma (dates and date-times as `Date`s)
+  const seedable = involved.filter((m) => m.readOnly)
+  const seedEntry = (m: NormalizedModule) => {
+    const dates = m.fields.flatMap((f) =>
+      f.type === 'date' || f.type === 'datetime'
+        ? [`${f.column}: typeof body.${f.column} === 'string' ? new Date(${f.type === 'date' ? `\`\${body.${f.column}}T00:00:00.000Z\`` : `body.${f.column}`}) : body.${f.column}`]
+        : []
+    )
+    const data = dates.length ? `{ ...body, ${dates.join(', ')} }` : 'body'
+    return `    ${q(m.name)}: (body) => api.prisma.${delegate(m.model)}.create({ data: ${data} as never }),\n`
+  }
+  const seed = seedable.length
+    ? `  /** Read-only modules have no POST: their rows are written through Prisma, from the same bodies. */
+  const seeds: Record<string, (body: Body) => Promise<Row>> = {
+${seedable.map(seedEntry).join('')}  }
 
 `
     : ''
@@ -417,16 +444,15 @@ ${viaPrisma.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)
   return `import { describeIntegration, startApi, type Api, type Body, type Row } from '../../../../test/int-harness'
 ${domainImports}${imports}
 /**
- * The HTTP contract of ${mod.name}, derived from its definition: CRUD,
- * validation, uniques (409), permissions (403), parent filters (404),
- * children (400), pagination, search and sort. Runs against a real database
+ * The HTTP contract of ${mod.name}, derived from its definition: ${ro ? 'read, no write routes (404), ' : 'CRUD,\n * validation, uniques (409), '}permissions (403), parent filters (404),
+ * ${ro ? '' : 'children (400), '}pagination, search and sort. Runs against a real database
  * with TEST_INTEGRATION=1 (see test/int-harness.ts). Tests of the business
  * rules of ${service} go in ../${mod.name}.spec.ts, never here.
  */
 describeIntegration(${q(`${mod.name} (generated contract)`)}, () => {
   const MODULE = ${q(mod.name)}
   /** \`all\`: what the writer holds, this module's codes and those of the modules its bodies create. */
-  const PERMISSIONS = { read: ${q(read)}, write: ${q(write)}, all: [${all.map(q).join(', ')}] }
+  const PERMISSIONS = { read: ${q(read)}, ${ro ? '' : `write: ${q(write)}, `}all: [${all.map(q).join(', ')}] }
 
   let api: Api
   const tokens = { writer: '', reader: '', nobody: '' }
@@ -440,7 +466,12 @@ ${bodies}
 
   /** POSTs \`body\` (201 expected) and returns the row; every row is deleted after the suite, newest first. */
   async function create(module: string, body: Body, token = tokens.writer): Promise<Row> {
-    const res = await api.request('POST', \`/\${module}\`, { token, body })
+    ${seedable.length ? `if (module in seeds) {
+      const row = await seeds[module](body)
+      created.push({ module, id: row.id })
+      return row
+    }
+    ` : ''}const res = await api.request('POST', \`/\${module}\`, { token, body })
     if (res.status !== 201) throw new Error(\`POST /\${module} answered \${res.status}: \${JSON.stringify(res.body)}\`)
     created.push({ module, id: res.body.id })
     return res.body
@@ -448,7 +479,7 @@ ${bodies}
 
   const parent = async (module: string): Promise<string> => (await create(module, await bodies[module]())).id
 
-  beforeAll(async () => {
+${seed}  beforeAll(async () => {
     api = await startApi()
     tokens.writer = await api.token(PERMISSIONS.all)
     tokens.reader = await api.token([PERMISSIONS.read])
@@ -461,24 +492,28 @@ ${removeViaPrisma}  afterAll(async () => {
     await api.close()
   })
 ${setup ? `\n${setup}` : ''}
-  it(${q(mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : 'creates, reads, updates and deletes a row')}, async () => {
+  it(${q(ro ? 'lists and reads a seeded row; create, update and delete are refused (read-only)' : mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : 'creates, reads, updates and deletes a row')}, async () => {
     const body = await bodies[MODULE]()
     const row = await create(MODULE, body)
-    expect(row).toMatchObject(body)
-
+${ro ? '' : '    expect(row).toMatchObject(body)\n'}
     const read = await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })
     expect(read.status).toBe(200)
     expect(read.body).toMatchObject(body)
+${ro ? `
+    const listed = await api.request('GET', \`/\${MODULE}?${NEWEST}\`, { token: tokens.reader })
+    expect(listed.status).toBe(200)
+    expect(listed.body.data.map((r: Row) => r.id)).toContain(row.id)
 
+${roEnd}` : `
     const change: Body = ${change}
-${crudEnd}
+${crudEnd}`}
 
   it('answers 404 for an unknown id and 400 for an id that is not a uuid', async () => {
     expect((await api.request('GET', \`/\${MODULE}/${UNKNOWN_UUID}\`, { token: tokens.reader })).status).toBe(404)
     expect((await api.request('GET', \`/\${MODULE}/not-a-uuid\`, { token: tokens.reader })).status).toBe(400)
   })
 
-  describe('validation (400)', () => {
+${ro ? '' : `  describe('validation (400)', () => {
     const cases: Array<[string, Body]> = [
 ${cases.map(([name, patch]) => `      [${q(name)}, ${patch}],`).join('\n')}
     ]
@@ -498,7 +533,7 @@ ${
 `
     : ''
 }  })
-${uniques.join('')}${children.join('')}
+`}${uniques.join('')}${children.join('')}
   describe('permissions', () => {
     let id = ''
     beforeAll(async () => {

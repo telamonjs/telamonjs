@@ -59,10 +59,12 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   return {
     title: mod.label.other,
     one: mod.label.one,
+    ...(mod.description ? { description: mod.description } : {}),
     counter: `{count, plural, one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
     fields,
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
     ...(Object.keys(options).length ? { options } : {}),
+    ...(mod.list.status?.groups.length ? { statusGroups: Object.fromEntries(mod.list.status.groups.map(g => [g.id, g.label])) } : {}),
     ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
     ...tabMessages(mod),
   }
@@ -93,9 +95,8 @@ export function renderClient(mod: NormalizedModule, sharedPackage: string, prese
  * a hand-written file next to this one.
  */
 import type { ListQueryParams, PaginatedResponse } from '@telamonjs/ui'
-import { ${mod.insertOnly ? 'apiGet, apiPost' : 'apiDelete, apiGet, apiPatch, apiPost'} } from './client'
-import type { ${formDataType(mod)} } from '@/app/admin/${mod.name}/config'
-${entity}
+import { ${mod.readOnly ? 'apiGet' : mod.insertOnly ? 'apiGet, apiPost' : 'apiDelete, apiGet, apiPatch, apiPost'} } from './client'
+${mod.readOnly ? '' : `import type { ${formDataType(mod)} } from '@/app/admin/${mod.name}/config'\n`}${entity}
 const BASE_URL = '/${mod.name}'
 
 export const ${apiVar(mod)} = {
@@ -113,9 +114,25 @@ export const ${apiVar(mod)} = {
     }
     return apiGet(\`\${BASE_URL}?\${query}\`)
   },
-  getById: (id: string): Promise<${mod.model}> => apiGet(\`\${BASE_URL}/\${id}\`),
-  create: (data: ${formDataType(mod)}): Promise<${mod.model}> => apiPost(BASE_URL, data),${
-    mod.insertOnly
+  getById: (id: string): Promise<${mod.model}> => apiGet(\`\${BASE_URL}/\${id}\`),${
+    mod.list.status
+      ? `
+  /** Rows per ${mod.list.status.column} under the other filters (the counts of the status buttons). */
+  ${mod.list.status.column}Counts: (filters: Record<string, unknown> = {}): Promise<Record<string, number>> => {
+    const query = new URLSearchParams()
+    for (const [name, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') query.set(name, String(value))
+    }
+    return apiGet(\`\${BASE_URL}/${mod.list.status.column}-counts?\${query}\`)
+  },`
+      : ''
+  }${
+    mod.readOnly
+      ? ''
+      : `
+  create: (data: ${formDataType(mod)}): Promise<${mod.model}> => apiPost(BASE_URL, data),`
+  }${
+    mod.insertOnly || mod.readOnly
       ? ''
       : `
   update: (id: string, data: Partial<${formDataType(mod)}>): Promise<${mod.model}> =>
@@ -269,7 +286,10 @@ function editValue(f: NormalizedField): string | undefined {
 export function renderConfig(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const Entity = mod.model
   const api = apiVar(mod)
-  const formFields = mod.fields.filter(f => !f.hidden.includes('form'))
+  // read-only: no form, no validation, no mutations (the loaders of the ref filters stay)
+  const ro = mod.readOnly
+  const formFields = ro ? [] : mod.fields.filter(f => !f.hidden.includes('form'))
+  const loaderFields = ro ? mod.list.filters.map(name => field(mod, name)) : formFields
   const columns = mod.list.columns.map(name => field(mod, name))
   const zod = formFields.map(f => ({ f, ...zodFor(f, mod) }))
   const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
@@ -284,10 +304,10 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   })
 
   // a ref to the module itself reads its own client, already imported
-  const parentImports = parents(formFields)
+  const parentImports = parents(loaderFields)
     .filter(ref => ref.module !== mod.name)
     .map(ref => `import { ${ref.client} } from '@/lib/api/${clientFile(ref.client)}'`)
-  const optionLoaders = parents(formFields).map(
+  const optionLoaders = parents(loaderFields).map(
     ref => `/** Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}). */
 // ponytail: first 100 parents${ref.displayField ? '' : ` by ${ref.display}`}; a search-as-you-type select when a parent list outgrows it
 export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label: string }>> => {
@@ -313,13 +333,12 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
   return `'use client'
 
-import { z } from 'zod'
-import type { CrudColumnDef, CrudConfig, FormSection } from '@telamonjs/ui'
+${ro ? '' : "import { z } from 'zod'\n"}import type { CrudColumnDef, CrudConfig${ro ? '' : ', FormSection'} } from '@telamonjs/ui'
 import { msg${usesMsgComponent ? ', Msg' : ''}${dateTimeCell || moneyCell ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
-${mod.insertOnly && !mod.detail ? '' : "import { getIcon } from '@/lib/icons'\n"}import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
+${(mod.insertOnly || ro) && !mod.detail ? '' : "import { getIcon } from '@/lib/icons'\n"}import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
 
-// ============================================================================
+${ro ? '' : `// ============================================================================
 // 1. VALIDATION SCHEMA
 // ============================================================================
 ${helpers.join('\n')}
@@ -329,7 +348,7 @@ ${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}
 })
 
 export type ${formDataType(mod)} = z.infer<typeof validationSchema>
-${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
+`}${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
     formatDay
       ? `
 // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
@@ -362,7 +381,7 @@ export const columns: CrudColumnDef<${Entity}>[] = [
 ${columns.map(f => column(mod, f)).join('\n')}
 ]
 
-// ============================================================================
+${ro ? '' : `// ============================================================================
 // 3. FORM SECTIONS (rendered inside the create/edit dialogs)
 // ============================================================================
 export const formSections: FormSection[] = [
@@ -375,10 +394,10 @@ ${formFields.map((f, i) => formField(mod, f, i === 0)).join('\n')}
   },
 ]
 
+`}// ============================================================================
+// ${ro ? 3 : 4}. CRUD CONFIG (adjust it in config.custom.tsx, never here)
 // ============================================================================
-// 4. CRUD CONFIG (adjust it in config.custom.tsx, never here)
-// ============================================================================
-const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
+const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
   module: {
     name: ${q(mod.name)},
     title: msg(${q(`${mod.name}.title`)}),
@@ -388,9 +407,13 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
 
   // Checked with the PermissionsProvider's \`can\`; the API enforces the same codes.
   permissions: {
-    view: ${q(mod.permissions.read)},
-    create: ${q(mod.permissions.write)},${
-      mod.insertOnly
+    view: ${q(mod.permissions.read)},${
+      ro
+        ? ''
+        : `
+    create: ${q(mod.permissions.write)},`
+    }${
+      mod.insertOnly || ro
         ? ''
         : `
     edit: ${q(mod.permissions.write)},
@@ -411,11 +434,9 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
     toolbar: { counterLabel: msg(${q(`${mod.name}.counter`)})${mod.list.search.length ? '' : ', showSearch: false'} },
   },
 
-  form: { sections: formSections, validation: validationSchema },
+${ro ? '' : '  form: { sections: formSections, validation: validationSchema },\n\n'}  query: { queryKey: [${q(mod.name)}], queryFn: ${api}.list, staleTime: 30_000 },
 
-  query: { queryKey: [${q(mod.name)}], queryFn: ${api}.list, staleTime: 30_000 },
-
-  mutations: {
+${ro ? '  // Read-only: the server writes the rows, the list has no create, update or delete.\n  mutations: {},' : `  mutations: {
     // mutationFn resolves { success, data? }: the client returns the raw entity.
     create: {
       mutationFn: async (data) => ({ success: true, data: await ${api}.create(data) }),
@@ -447,7 +468,7 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
     getForEdit: ${api}.getById,`
     }`
     }
-  },
+  },`}
 
   actionsConfig: {${mod.detail ? `
     // The detail hub (/admin/${mod.name}/<id>): tabs with the record and its sub-resources
@@ -462,7 +483,7 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
     ],` : ''}
     standard: {
       view: false,${
-        mod.insertOnly
+        mod.insertOnly || ro
           ? `
       edit: false,
       delete: false,`
@@ -483,14 +504,14 @@ const baseConfig: CrudConfig<${Entity}, ${formDataType(mod)}> = {
     },
   },
 
-  dialogs: {${mod.insertOnly ? '' : `
+${ro ? '' : `  dialogs: {${mod.insertOnly ? '' : `
     edit: { urlParam: 'edit', title: (item) => ${title('item')} },`}
     create: {
       urlParam: 'create',
       title: msg(${q(`${mod.name}.one`)}),${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
     },
   },
-}
+`}}
 
 export const ${configVar(mod)} = customize(baseConfig)
 ${mod.parents.map(p => subresourceFactory(mod, p.field)).join('')}`
@@ -529,6 +550,20 @@ function subresourceFactory(mod: NormalizedModule, fieldName: string): string {
   const parent = field(mod, fieldName)
   const id = parent.column
   const hide = view.hide
+  if (mod.readOnly) {
+    // nothing to hide or create: only the rows of one parent
+    return `
+/** This list inside a ${parent.name} detail tab: its rows only. */
+export const ${view.factory} = (${id}: string): typeof ${config} => ({
+  ...${config},
+  query: {
+    ...${config}.query,
+    queryKey: [${q(mod.name)}, ${id}],
+    queryFn: (params) => ${apiVar(mod)}.list({ ...params, filters: { ...params.filters, ${id} } }),
+  },
+})
+`
+  }
   return `
 const ${hide} = <F extends { name: string }>(f: F) => (f.name === ${q(id)} ? { ...f, visibleWhen: () => false } : f)
 
@@ -561,11 +596,10 @@ export const ${view.factory} = (${id}: string): typeof ${config} => ({
 
 /** The owned seam: created once, never rewritten. */
 export function renderConfigCustom(mod: NormalizedModule): string {
-  const T = `CrudConfig<${mod.model}, ${formDataType(mod)}>`
+  const T = mod.readOnly ? `CrudConfig<${mod.model}>` : `CrudConfig<${mod.model}, ${formDataType(mod)}>`
   return `import type { CrudConfig } from '@telamonjs/ui'
 import type { ${mod.model} } from '@/lib/api/${clientFile(apiVar(mod))}'
-import type { ${formDataType(mod)} } from './config'
-
+${mod.readOnly ? '' : `import type { ${formDataType(mod)} } from './config'\n`}
 /**
  * Hand-written adjustments to the generated config.tsx: extra columns, custom
  * actions, a view dialog. Created once by \`telamonjs generate module\`; the
@@ -581,39 +615,126 @@ export const customize = (
 // page.tsx
 // ---------------------------------------------------------------------------
 
+/** Dot color of a status button, per tone (the badge colors of the same tones). */
+const TONE_DOT = {
+  neutral: 'bg-muted-foreground',
+  info: 'bg-blue-500',
+  success: 'bg-green-500',
+  warning: 'bg-amber-500',
+  danger: 'bg-red-500',
+} as const
+
 export function renderPage(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const imports = slot(preset, 'page.imports', mod)
   const props = preset.fragments('page.props', mod).map(p => ` ${p.trim()}`).join('')
   const Page = `${capitalize(camelCase(mod.name))}Page`
   const config = configVar(mod)
+  const api = apiVar(mod)
   const filters = mod.list.filters.map(name => field(mod, name))
-  if (!filters.length) {
-    return `'use client'
-
-import { ListPage } from '@telamonjs/ui'
-${imports}import { ${config} } from './config'
-
-// All CRUD happens in dialogs on this list: there are no new/ or edit routes.
-export default function ${Page}() {
-  return <ListPage config={${config}}${props} />
-}
-`
-  }
-
+  const status = mod.list.status
+  const canCreate = !mod.readOnly
+  // with status buttons the other filters live in the Filters panel (URL-backed chips); without, each is a toolbar select
+  const panel = status ? filters.filter(f => f.name !== status.field) : []
+  const selects = status ? [] : filters
   const parentRefs = parents(filters)
   const queryVar = (ref: RefNormalizedField['ref']) => optionsVar(ref).replace(/Options$/, '')
-  const queries = parentRefs.map(
-    ref => `  const ${queryVar(ref)} = useQuery({
-    queryKey: [${q(ref.module)}, 'options'],
-    queryFn: ${optionsVar(ref)},
-    staleTime: 60_000,
-  })`
+  const groupsConst = status && status.groups.length ? enumConst(mod.model, `${status.field}Groups`) : undefined
+
+  // ── module-level pieces ────────────────────────────────────────────────────
+  const urlKeys = status ? [status.column] : selects.map(f => f.column)
+  const urlFilters = urlKeys.length ? `// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.\nconst URL_FILTERS = { ${urlKeys.map(k => `${k}: 'string'`).join(', ')} } as const\n` : ''
+
+  const dot = (id: string) => (status?.tones[id] ? `, dot: ${q(TONE_DOT[status.tones[id]])}` : '')
+  const buttonLine = (b: { value: string; label: string; values: string }, id: string) =>
+    `  { value: ${q(b.value)}, label: ${b.label}, values: ${b.values}${dot(id)} },`
+  const optionMsg = (v: string) => `msg(${q(`${mod.name}.options.${status?.field}.${v}`)})`
+  const grouped = new Set(status?.groups.flatMap(g => g.values))
+  const statusButtons = status
+    ? [
+        ...status.groups.map(g => buttonLine({ value: g.id, label: `msg(${q(`${mod.name}.statusGroups.${g.id}`)})`, values: `${groupsConst}[${q(g.id)}]` }, g.id)),
+        ...Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
+          .filter(v => !grouped.has(v) && !status.more.includes(v))
+          .map(v => buttonLine({ value: v, label: optionMsg(v), values: `[${q(v)}]` }, v)),
+      ]
+    : []
+  const statusMore = status ? status.more.map(v => buttonLine({ value: v, label: optionMsg(v), values: `[${q(v)}]` }, v)) : []
+  const statusConsts = status
+    ? `
+/** The status buttons: a group is the sum of its values. */
+const STATUS_BUTTONS: Array<{ value: string; label: I18nText; values: readonly string[]; dot?: string }> = [
+${statusButtons.join('\n')}
+]
+
+/** Rare values: in the Filters panel, a chip while active. */
+const STATUS_MORE: typeof STATUS_BUTTONS = [
+${statusMore.join('\n')}
+]
+`
+    : ''
+
+  const panelDefs = panel.map(f =>
+    f.type === 'ref'
+      ? `  {
+    kind: 'options',
+    param: ${q(f.column)},
+    label: ${fieldMsg(mod, f)},
+    queryKey: [${q(f.ref.module)}, 'options'],
+    load: async (search) => matching(await ${optionsVar(f.ref)}(), search),
+  },`
+      : `  {
+    kind: 'options',
+    param: ${q(f.column)},
+    label: ${fieldMsg(mod, f)},
+    options: ${enumOptions(mod, f)},
+  },`
   )
-  const filterConfig = (f: NormalizedField) => {
-    const options =
-      f.type === 'ref'
-        ? `...(${queryVar(f.ref)}.data ?? [])`
-        : `...${enumOptions(mod, f)}`
+  const panelConsts = panel.length
+    ? `
+/** Case-insensitive match of a loaded option list, for the panel's search box. */
+const matching = (items: Array<{ value: string; label: string }>, search: string) =>
+  items.filter(item => item.label.toLowerCase().includes(search.toLowerCase()))
+
+/** The Filters panel: URL-backed, each active filter is a removable chip. */
+const FILTERS: UrlFilterDef[] = [
+${panelDefs.join('\n')}
+]
+`
+    : ''
+
+  // ── header ─────────────────────────────────────────────────────────────────
+  const headerProps = [
+    `title={msg(${q(`${mod.name}.title`)})}`,
+    ...(mod.description ? [`description={msg(${q(`${mod.name}.description`)})}`] : []),
+    ...(mod.menu.icon ? [`icon=${q(mod.menu.icon)}`] : []),
+  ]
+  const header = canCreate
+    ? `
+/** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
+function ListHeader() {
+  const { user } = useSession()
+  const { setParams } = useUrlSync()
+  return (
+    <AdminHeader
+${headerProps.map(p => `      ${p}`).join('\n')}
+      actions={
+        can(user, ${q(mod.permissions.write)}) ? (
+          <Button size='sm' onClick={() => setParams({ create: '1' })}>
+            <Msg k='telamonjs.common.add' />
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}
+
+`
+    : ''
+  const headerJsx = canCreate ? '<ListHeader />' : `<AdminHeader ${headerProps.join(' ')} />`
+
+  // ── the config the page renders ────────────────────────────────────────────
+  const showAdd = canCreate ? 'showAdd: false, ' : ''
+  const selectConfig = (f: NormalizedField) => {
+    const options = f.type === 'ref' ? `...(${queryVar(f.ref)}.data ?? [])` : `...${enumOptions(mod, f)}`
     return `        {
           key: ${q(f.column)},
           label: ${fieldMsg(mod, f)},
@@ -625,47 +746,141 @@ export default function ${Page}() {
           ],
         },`
   }
-  const filtered = (indent: string) =>
+  const statusFilter = status
+    ? `        {
+          key: ${q(status.column)},
+          label: ${fieldMsg(mod, field(mod, status.field))},
+          displayMode: 'buttons',
+          allValue: 'all',
+          showAll: true,${status.default !== undefined ? `\n          defaultValue: ${q(status.default)},` : ''}
+          options: [
+            ...STATUS_BUTTONS.map(({ values: vs, ...button }) => ({ ...button, count: count(vs) })),
+            ...STATUS_MORE.map(({ values: vs, ...button }) => ({ ...button, count: count(vs), more: true })),
+            { value: 'all', label: msg('telamonjs.common.all'), count: total },
+          ],
+        },`
+    : ''
+  const toolbarFilters = status ? statusFilter : selects.map(selectConfig).join('\n')
+  const toolbar = toolbarFilters
+    ? `toolbar: {
+      ...${config}.list.toolbar,
+      ${showAdd}filters: [
+${toolbarFilters}
+      ],
+    },`
+    : `toolbar: { ...${config}.list.toolbar, showAdd: false },`
+  const rewrites = status || selects.length || canCreate
+  const pageConfig = (indent: string, withQuery: boolean) =>
     `({
-  ...${config},
+  ...${config},${
+    withQuery
+      ? `
+  query: {
+    ...${config}.query,
+    queryKey: [${q(mod.name)}, 'filters', values],
+    queryFn: (params) => ${api}.list({ ...params, filters: { ...params.filters, ...values } }),
+  },`
+      : ''
+  }
   list: {
     ...${config}.list,
-    toolbar: {
-      ...${config}.list.toolbar,
-      filters: [
-${filters.map(filterConfig).join('\n')}
-      ],
-    },
+    ${toolbar}
   },
 })`.replace(/\n/g, `\n${indent}`)
-  const header = (react: boolean) => `'use client'
 
-${react ? `import { useMemo } from 'react'\nimport { useQuery } from '@tanstack/react-query'\n` : ''}import { ListPage } from '@telamonjs/ui'
-import { msg } from '@telamonjs/ui/i18n'
-${enumImport(mod, filters, sharedPackage)}${imports}import { ${[config, ...parentRefs.map(optionsVar)].join(', ')} } from './config'
-
-// All CRUD happens in dialogs on this list: there are no new/ or edit routes.
+  // ── component body ─────────────────────────────────────────────────────────
+  const queries = [
+    ...(status ? [] : parentRefs.map(ref => `  const ${queryVar(ref)} = useQuery({
+    queryKey: [${q(ref.module)}, 'options'],
+    queryFn: ${optionsVar(ref)},
+    staleTime: 60_000,
+  })`)),
+    ...(status
+      ? [`  const counts = useQuery({
+    queryKey: [${q(mod.name)}, 'status-counts'${panel.length ? ', values' : ''}],
+    queryFn: () => ${api}.${status.column}Counts(${panel.length ? 'values' : ''}),
+    staleTime: 30_000,
+  })`]
+      : []),
+  ]
+  const panelHook = panel.length ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''
+  const deps = [
+    ...(status ? ['counts.data', ...(panel.length ? ['values'] : [])] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+  ]
+  const countHelpers = status
+    ? `    const total = counts.data ? Object.values(counts.data).reduce((sum, n) => sum + n, 0) : undefined
+    const count = (vs: readonly string[]) => (counts.data ? vs.reduce((sum, v) => sum + (counts.data[v] ?? 0), 0) : undefined)
 `
-  if (!parentRefs.length) {
-    return `${header(false)}// One toolbar select per list filter.
-const config: typeof ${config} = ${filtered('')}
+    : ''
+  const listProps = [
+    ...(urlKeys.length ? ['urlSync urlFilters={URL_FILTERS}'] : []),
+    `header={${headerJsx}}`,
+    ...(panel.length ? ['filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={onClearFilters}'] : []),
+  ]
+  const needsMemo = status || selects.length > 0
+  const reactImports = needsMemo ? `import { useMemo } from 'react'\n` : ''
+  const queryImport = queries.length ? `import { useQuery } from '@tanstack/react-query'\n` : ''
+  const uiNames = [
+    'AdminHeader',
+    ...(canCreate ? ['Button'] : []),
+    'ListPage',
+    ...(panel.length ? ['useUrlFilters', 'type UrlFilterDef'] : []),
+    ...(canCreate ? ['useUrlSync'] : []),
+  ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
+  const i18nNames = [...(canCreate ? ['Msg'] : []), ...(status ? ['type I18nText'] : []), 'msg']
+  const configNames = [config, ...parentRefs.map(optionsVar)]
+  const appImports = [
+    ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),
+    ...(status ? [`import { ${api} } from '@/lib/api/${clientFile(api)}'`] : []),
+    ...(canCreate ? ["import { can } from '@/lib/permissions'"] : []),
+  ]
+  const domainNames = [
+    ...enums(status ? panel : filters).map(f => enumConst(mod.model, f.name)),
+    ...(groupsConst ? [groupsConst] : []),
+  ]
+  const domain = domainNames.length ? `import { ${domainNames.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
+  const head = `'use client'
 
-export default function ${Page}() {
-  return <ListPage config={config}${props} />
-}
+${reactImports}${queryImport}import { ${uiNames.join(', ')} } from '@telamonjs/ui'
+import { ${i18nNames.join(', ')} } from '@telamonjs/ui/i18n'
+${appImports.map(l => `${l}\n`).join('')}${domain}${imports}import { ${configNames.join(', ')} } from './config'
 `
-  }
-  return `${header(true)}// One toolbar select per list filter; parent options load once (React Query).
-export default function ${Page}() {
-${queries.join('\n')}
+  const comment = mod.readOnly
+    ? '// Read-only: the server writes the rows, this list only reads them.'
+    : '// All CRUD happens in dialogs on this list: there are no new/ or edit routes.'
+  const note = status
+    ? '// Status buttons with counts, the other filters in the Filters panel; all of it in the URL.'
+    : selects.length
+      ? '// One toolbar select per list filter, kept in the URL.'
+      : ''
+
+  const body = needsMemo
+    ? `export default function ${Page}() {
+${panelHook}${queries.join('\n')}
   const config = useMemo(
-    (): typeof ${config} => ${filtered('    ')},
-    [${parentRefs.map(ref => `${queryVar(ref)}.data`).join(', ')}]
+    (): typeof ${config} => {
+${countHelpers}      return ${pageConfig('      ', Boolean(status && panel.length))}
+    },
+    [${deps.join(', ')}]
   )
 
-  return <ListPage config={config}${props} />
+  return <ListPage config={config} ${listProps.join(' ')}${props} />
 }
 `
+    : rewrites
+      ? `const config: typeof ${config} = ${pageConfig('', false)}
+
+export default function ${Page}() {
+  return <ListPage config={config} ${listProps.join(' ')}${props} />
+}
+`
+      : `export default function ${Page}() {
+  return <ListPage config={${config}} ${listProps.join(' ')}${props} />
+}
+`
+  return `${head}
+${comment}
+${note ? `${note}\n` : ''}${urlFilters}${statusConsts}${panelConsts}${header}${body}`
 }
 
 // ---------------------------------------------------------------------------
@@ -800,7 +1015,7 @@ import { can } from '@/lib/permissions'
 import { tabs } from './tabs'
 
 // The detail hub of a ${mod.name} record: a header and the tabs of tabs.ts.
-// It only reads: records are created and edited in the list's dialogs.
+// It only reads${mod.readOnly ? ': the server writes the records.' : ": records are created and edited in the list's dialogs."}
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
   const { user } = useSession()
@@ -865,7 +1080,7 @@ import { DetailCard } from '@telamonjs/ui/detail'
 import { msg${usesMsg ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
 
-/** The fields of a ${mod.name} record, read-only: editing stays in the list's dialog. */
+/** The fields of a ${mod.name} record, read-only${mod.readOnly ? '.' : ": editing stays in the list's dialog."} */
 export function DataTab({ id }: { id: string }) {
   const { data: row, error, refetch } = useQuery(${detailQuery(mod)})
 ${usesFormat ? '  const format = useFormat()\n' : ''}  if (error) return <QueryErrorState error={error} onRetry={refetch} />

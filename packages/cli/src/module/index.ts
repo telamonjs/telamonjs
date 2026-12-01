@@ -168,6 +168,37 @@ export interface ModuleUnique<K extends string = string> {
   where?: Partial<Record<K, string | number | boolean | null>>
 }
 
+/** Color of the dot next to a status button, matching the badge of the same tone. */
+export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+
+/**
+ * A status-like `enum` filter drawn as buttons with a row count each, instead
+ * of a select. The URL keeps the choice (`?<field>=<group or value>`).
+ *
+ * The buttons are, in order: every group, then every value that is in no group
+ * and not in `more`, then "All" LAST. A `more` value is listed in the Filters
+ * panel and shown as a removable chip while active. Counts come from the API
+ * (`GET /<name>/<field>-counts`, a `groupBy` under the list's other filters),
+ * a group's count is the sum of its values.
+ */
+export interface ModuleListStatus<K extends string = string> {
+  /** A single (not `multiple`) `enum` field, also listed in `list.filters`. */
+  field: K
+  /**
+   * Named slices of values, one button each: group id → label and values, e.g.
+   * `{ active: { label: 'In progress', values: ['draft', 'sent'] } }`. The id
+   * is what the URL and the API receive (`?status=active`, the API expands
+   * it), so it must not be an enum value nor `all`. A value is in one group.
+   */
+  groups?: Record<string, { label: string; values: string[] }>
+  /** The group or value the list opens on (the "action" slice). Default: none, the list opens on "All". */
+  default?: string
+  /** Rare values (in no group): out of the button bar, in the Filters panel. */
+  more?: string[]
+  /** Dot color per value or group id (a group's dot is its own entry). Default: no dot. */
+  tones?: Record<string, ModuleStatusTone>
+}
+
 export interface ModuleList<K extends string = string> {
   /** Default: every field but `json` ones and those hidden from the list, in order. */
   columns?: K[]
@@ -175,8 +206,15 @@ export interface ModuleList<K extends string = string> {
   search?: K[]
   /** Default: `createdAt desc`. */
   sort?: { by: K | 'createdAt' | 'updatedAt'; order: 'asc' | 'desc' }
-  /** `ref` or `enum` fields: a query parameter and a toolbar select each. */
+  /**
+   * `ref` or `enum` fields: a query parameter and a control each, kept in the
+   * URL (reload and pasted links keep the list state). Without `status` each is
+   * a toolbar select; with it, `status.field` becomes buttons and the others
+   * go in the Filters panel as removable chips.
+   */
   filters?: K[]
+  /** Draws one enum filter as status buttons with counts (see `ModuleListStatus`). */
+  status?: ModuleListStatus<K>
 }
 
 export interface ModuleTab {
@@ -200,6 +238,12 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   /** PascalCase Prisma model. */
   model: string
   label: { one: string; other: string }
+  /**
+   * Text under the title in the header of the list page (source language, like
+   * labels). The header also carries the title, the menu icon and, with create
+   * permission, the "New" button. Default: no description.
+   */
+  description?: string
   /**
    * The field that names a row (dialog title, parent selects, tab header). A
    * required `ref` names it with the parent's display (a join module).
@@ -234,6 +278,16 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
    * client and list. Default `false`.
    */
   insertOnly?: boolean
+  /**
+   * For rows only the server writes (an audit-like child): the API exposes
+   * `GET` list and `GET /:id` and nothing else. No create, update or delete in
+   * the service base, controller (POST, PATCH and DELETE answer 404: no route)
+   * or REST client, no DTOs, no `write` permission in the catalog, and the
+   * list has no "New" button, row mutations or dialogs. The server writes the
+   * rows itself (Prisma). Works as a detail tab and as a child of a `parent`.
+   * Cannot be combined with `insertOnly`. Default `false`.
+   */
+  readOnly?: boolean
   /**
    * Example values for the generated spec, as JS expression source. `body`, an
    * object expression, is merged over the generated create body wherever this
@@ -311,6 +365,8 @@ export interface NormalizedModule {
   name: string
   model: string
   label: { one: string; other: string }
+  /** Text under the title of the list page. */
+  description?: string
   display: string
   /** In definition order. */
   fields: NormalizedField[]
@@ -325,6 +381,16 @@ export interface NormalizedModule {
     search: string[]
     sort: { by: string; order: 'asc' | 'desc' }
     filters: string[]
+    /** The status buttons, normalized: every group as `{ id, label, values }`, `more` and `tones` defaulted. */
+    status?: {
+      field: string
+      /** The enum column. */
+      column: string
+      groups: Array<{ id: string; label: string; values: string[] }>
+      default?: string
+      more: string[]
+      tones: Record<string, ModuleStatusTone>
+    }
   }
   detail?: { tabs: ModuleTab[] }
   /** The first of `parents`. */
@@ -334,6 +400,7 @@ export interface NormalizedModule {
   permissions: { read: string; write: string }
   menu: { icon?: string; group?: string; order?: number }
   insertOnly: boolean
+  readOnly: boolean
   spec?: { body?: string; change?: string }
   own: string[]
   meta: ModuleMeta

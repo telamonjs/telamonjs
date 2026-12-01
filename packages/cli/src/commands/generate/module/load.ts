@@ -168,6 +168,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       name: d.name,
       model: d.model,
       label: d.label,
+      ...(d.description ? { description: d.description } : {}),
       display,
       fields,
       server: { fields: d.server?.fields ?? [] },
@@ -184,6 +185,18 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
         sort: list.sort ?? { by: 'createdAt', order: 'desc' },
         filters: list.filters ?? [],
+        ...(list.status
+          ? {
+              status: {
+                field: list.status.field,
+                column: columnOf(list.status.field),
+                groups: Object.entries(list.status.groups ?? {}).map(([id, g]) => ({ id, label: g.label, values: g.values })),
+                ...(list.status.default !== undefined ? { default: list.status.default } : {}),
+                more: list.status.more ?? [],
+                tones: list.status.tones ?? {},
+              },
+            }
+          : {}),
       },
       ...(d.detail ? { detail: d.detail } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),
@@ -191,6 +204,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
       menu: d.menu ?? {},
       insertOnly: d.insertOnly ?? false,
+      readOnly: d.readOnly ?? false,
       ...(d.spec ? { spec: d.spec } : {}),
       own: d.own ?? [],
       meta: d.meta ?? {},

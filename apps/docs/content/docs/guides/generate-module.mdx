@@ -175,6 +175,19 @@ outgrows the seams; `own: ['projects.int.spec.ts']` does the same for the genera
 log, a ledger entry): the service base, controller, REST client and list get no update or delete,
 so PATCH and DELETE answer 404, and the spec asserts it.
 
+**Read-only modules.** `readOnly: true` is for rows only the server writes (an audit-like child):
+the API has `GET` list and `GET /:id` only, so POST, PATCH and DELETE answer 404; there are no DTOs,
+no `write` permission code, and the list has no "New" button, form, dialogs or row mutations. It
+still works as a list, a detail tab and a child tab of a `parent`. The spec seeds rows through
+Prisma and asserts the missing routes. It cannot be combined with `insertOnly`.
+
+**Status buttons.** `list.status: { field, groups?, default?, more?, tones? }` draws one enum filter
+as buttons with a row count each (groups first, "All" last), opens the list on `default`, and puts
+the other filters in the Filters panel as removable chips. Every filter lives in the URL, so a
+reload or a pasted link keeps the list state. The API gets `GET /<name>/<field>-counts` and expands
+a group id in `?<field>=`. The list header shows the title, the definition's `description`, the
+icon and the "New" button.
+
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the
 other locales only receive new keys, as copies that `telamonjs lint` reports with

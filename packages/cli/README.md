@@ -168,12 +168,14 @@ validator); a definition uses the kind's name as `type`.
 | `server` | `{ fields: [{ name, type, attributes? }] }`: Prisma columns only the server writes (a hash, a counter). In the model; omitted (`omit`) from every query of the service base, so absent from the API output; never in the DTOs, the form or the domain type. The owned service sets them in `beforeCreate` / `beforeUpdate` |
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
-| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a toolbar select each) |
+| `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `status` (see [Status buttons](#status-buttons)) |
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write` |
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
 | `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
+| `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations, form or dialogs. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
 | `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
 | `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
@@ -255,8 +257,53 @@ spec: { body: '{ weekday: 3, endsOn: b.startsOn }', change: '{ notes: `n-${uniq(
 are in scope; `change` where `api`, `body` (the created body), `row` (the created
 row) and `uniq()` are; both inside an async function (`await` works). An
 `insertOnly` module's CRUD case asserts that PATCH and DELETE answer 404 and the
-row survives; its rows are removed through Prisma after the suite. To own the
-whole file instead: `own: ['<name>.int.spec.ts']`.
+row survives; its rows are removed through Prisma after the suite. A `readOnly`
+module's spec seeds its rows through Prisma (the same bodies, dates as `Date`s;
+the module has no POST), tests list and read, and asserts that POST, PATCH and
+DELETE answer 404; it has no validation, unique or update cases. A column only
+the server fills (`server.fields`) or a preset column the body does not carry
+goes in `spec.body`. To own the whole file instead: `own: ['<name>.int.spec.ts']`.
+
+### Status buttons
+
+`list.status` draws one `enum` filter as buttons with a row count each, instead
+of a select, and keeps the list state in the URL:
+
+```ts
+list: {
+  filters: ['status', 'customer'],
+  status: {
+    field: 'status',
+    groups: { 'in-progress': { label: 'In progress', values: ['draft', 'sent', 'opened'] } },
+    default: 'in-progress',
+    more: ['void'],
+    tones: { 'in-progress': 'info', accepted: 'success' },
+  },
+},
+```
+
+The buttons are the groups, then the values in no group and not in `more`, then
+"All" last. The list opens on `default` (a group id or a value; none: "All"). A
+`more` value is listed in the Filters panel and shown as a removable chip while
+active. `tones` colors the dot (`neutral`, `info`, `success`, `warning`,
+`danger`). The other `list.filters` go in the Filters panel (`useUrlFilters`):
+each active one is a removable chip. Without `status` each filter stays a toolbar
+select. Either way the page sets `urlSync` and the filters are query parameters,
+so a reload or a pasted link keeps them.
+
+The API answers `?<field>=<group id or value>` (a group expands to `in`) and
+`GET /<name>/<field>-counts`, a `groupBy` under the list's other conditions but
+its own status filter; the page sums a group's values. The groups live in the
+module's domain file (`<MODEL>_<FIELD>_GROUPS`), and the group labels in the
+messages (`<name>.statusGroups.<id>`).
+
+### The list header
+
+The generated list page has a header with the title, the definition's
+`description`, the menu icon and, for a writable module, a "New" button (shown
+with the create permission) that opens the create dialog; the toolbar's own New
+button is turned off on that page, not in the config, so a sub-resource tab keeps
+it. A `readOnly` module has no button.
 
 ### Presets
 

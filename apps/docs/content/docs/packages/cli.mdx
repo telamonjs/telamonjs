@@ -248,7 +248,12 @@ is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
 join module listed in a tab of each parent), `permissions`, `menu`,
 `insertOnly` (rows are created and read, never updated or deleted: no update or
 delete in the service base, controller, REST client and list; PATCH and DELETE
-answer 404), `spec: { body, change }` (example values for the generated spec),
+answer 404), `readOnly` (rows only the server writes: `GET` list and `GET /:id`
+only, no DTOs, no `write` permission code, no create, edit or delete in the web;
+cannot be combined with `insertOnly`), `description` (text under the title of the
+list page header), `list.status` (an enum filter drawn as buttons with row
+counts, default group, "All" last, the other filters in the Filters panel; every
+filter kept in the URL), `spec: { body, change }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
@@ -303,7 +308,8 @@ that needs specific values gets them from the definition's `spec.body`, an
 object expression merged over the generated body (`api`, `b`, `uniq()` and
 `parent(module)` in scope), and `spec.change` replaces the PATCH body of the
 CRUD case. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
-refused and the row survives.
+refused and the row survives. A `readOnly` module's spec seeds its rows through
+Prisma and asserts that POST, PATCH and DELETE answer 404.
 
 Presets adapt the output to an app without forking the templates: `presets` in
 `telamonjs.config.ts` takes `definePreset({ … })` objects that add Prisma fields,
