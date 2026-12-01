@@ -1,5 +1,17 @@
 # Changelog
 
+## ui 1.24.0, cli 1.13.0 (2026-12-01)
+
+- `@telamonjs/ui`:
+  - `useFormat().civilDate(value, style?)` formats a date-only value (a calendar day stored as midnight UTC) without shifting it to the viewer's time zone.
+  - `StatusBadge` takes an `I18nText` label, so one status map can carry translated labels.
+  - Toolbar filter buttons: an option takes a `count`, `showAll` draws the "no filter" option as the last button, and `ToolbarConfig.showAdd` hides the toolbar's "New" button when the page header carries it.
+- `@telamonjs/cli` `generate module`:
+  - `readOnly: true` for rows only the server writes. It generates only `GET` list and `GET /:id`, the read permission and a list without create, edit or delete, plus a spec that seeds through Prisma and checks that writes answer 404.
+  - `list.status` draws a status enum as buttons with a row count each. It supports groups of values, a default slice, rare values in the Filters panel and tones, and adds a counts endpoint.
+  - Every generated list keeps its filters in the URL and has a header with the title, the definition's `description` and the "New" action.
+  - New apps ship with agent skills: `telamonjs-ui` in every app and `telamonjs-module` in monorepos.
+
 ## permissions 1.7.1, cli 1.12.1 (2026-12-01)
 
 - `@telamonjs/permissions`: `prismaScopeWhere` answers `none` with an empty `in` on a mapped column, which stays false when nested in an `AND` (Prisma drops an empty `OR` there). Apps that combined it with `AND` on 1.7.0 should update.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0
+
+### Minor Changes
+
+- 7b43150: `useFormat().civilDate(value, style?)` formats a date-only value (a `Date`, `YYYY-MM-DD` or an ISO string at midnight UTC) as the stored calendar day, with no time zone applied. `StatusBadge` `label` now accepts an `I18nText` (a literal or a `msg()` ref).
+- 05eafb3: Toolbar filter buttons can show a row count and the "All" option as the last button: `ToolbarFilterOption.count`, `ToolbarFilterConfig.showAll` (also `showAll` and `count` on `TabToolbar.FilterButtons`). `ToolbarConfig.showAdd: false` hides the toolbar's "New" button when the page has its own primary action.
+
 ## 1.23.0
 
 ### Minor Changes
