@@ -41,6 +41,16 @@ describe('ListPageToolbar (search)', () => {
     expect(screen.getByPlaceholderText('Buscar')).toBeInTheDocument()
   })
 
+  it('hides the New button with toolbar.showAdd false (the page has its own primary action)', () => {
+    renderToolbar(true, { ...list, toolbar: { showAdd: false } })
+    expect(screen.queryByTestId('toolbar-add-button')).not.toBeInTheDocument()
+  })
+
+  it('shows the New button by default and with toolbar.showAdd true', () => {
+    renderToolbar(true, { ...list, toolbar: { showAdd: true } })
+    expect(screen.getByTestId('toolbar-add-button')).toBeInTheDocument()
+  })
+
   it('hides the search with toolbar.showSearch false, for lists filtered by selectors', () => {
     renderToolbar(true, { ...list, toolbar: { showSearch: false } })
     expect(screen.queryByPlaceholderText('Buscar')).not.toBeInTheDocument()
@@ -247,5 +257,37 @@ describe('ListPageToolbar levels (7.14)', () => {
     expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
     expect(screen.queryByTestId('export-menu-trigger')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Atualizar' })).toBeNull()
+  })
+})
+
+describe('ListPageToolbar (status buttons with counts)', () => {
+  const counted = {
+    searchPlaceholder: 'Buscar',
+    toolbar: {
+      filters: [
+        {
+          key: 'status',
+          label: 'Status',
+          allValue: 'all',
+          showAll: true,
+          options: [
+            { value: 'draft', label: 'Draft', count: 3, dot: 'bg-muted-foreground' },
+            { value: 'sent', label: 'Sent', count: 0 },
+            { value: 'void', label: 'Void', count: 1, more: true },
+            { value: 'all', label: 'All', count: 4 },
+          ],
+        },
+      ],
+    },
+  } as ListConfig<unknown>
+
+  it('renders a button per option with its count, the all option last, `more` options out of the bar', () => {
+    renderToolbar(false, counted)
+    const bar = screen.getAllByRole('button').map(b => b.getAttribute('data-testid'))
+    expect(bar.filter(id => id?.startsWith('filter-button-'))).toEqual(['filter-button-draft', 'filter-button-sent', 'filter-button-all'])
+    expect(screen.getByTestId('filter-count-draft')).toHaveTextContent('3')
+    expect(screen.getByTestId('filter-count-sent')).toHaveTextContent('0')
+    expect(screen.getByTestId('filter-count-all')).toHaveTextContent('4')
+    expect(screen.queryByTestId('filter-button-void')).not.toBeInTheDocument()
   })
 })

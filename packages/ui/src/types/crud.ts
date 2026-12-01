@@ -139,6 +139,11 @@ export interface ToolbarFilterOption {
   /** CSS class applied when this option is active */
   activeClass?: string
   /**
+   * Row count shown next to the label of the button (`displayMode: 'buttons'`),
+   * e.g. from a facet query. Left out while it loads: no number is shown.
+   */
+  count?: number
+  /**
    * Less used option: not a button in the toolbar; listed in the "Filters"
    * panel (and shown as a removable chip when active)
    */
@@ -172,6 +177,12 @@ export interface ToolbarFilterConfig {
   className?: string
   /** Display mode: 'buttons' (ButtonGroup) or 'select' (compact dropdown). Default: 'buttons' */
   displayMode?: 'buttons' | 'select'
+  /**
+   * Buttons only: show the "no filter" option (`allValue`, else the first
+   * option) as the LAST button, with its label and `count`, instead of hiding
+   * it. Default `false`: the reset is the active button toggled off.
+   */
+  showAll?: boolean
 }
 
 /**
@@ -197,6 +208,12 @@ export interface ToolbarConfig {
   counterLabel?: I18nText | ((count: number) => string)
   /** Show refresh (default: true) */
   showRefresh?: boolean
+  /**
+   * Show the toolbar's "New" button when `dialogs.create` is set (default:
+   * true). Turn it off when the page offers its own primary action (a header
+   * button opening the create dialog through its `urlParam`).
+   */
+  showAdd?: boolean
   /**
    * Export + Refresh in one "⋯" menu instead of two buttons (less crowded
    * toolbar)

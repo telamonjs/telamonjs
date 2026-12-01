@@ -79,4 +79,51 @@ describe('TabToolbar.FilterButtons', () => {
     fireEvent.click(screen.getByTestId('filter-button-INACTIVE'))
     expect(onChange).toHaveBeenLastCalledWith('INACTIVE')
   })
+
+  describe('counts and showAll', () => {
+    const counted = [
+      { value: 'open', label: 'Open', count: 4 },
+      { value: 'closed', label: 'Closed', count: 0 },
+      { value: 'all', label: 'All', count: 4 },
+      { value: 'none', label: 'None' },
+    ]
+    const buttons = () => screen.getAllByRole('button').map(b => b.getAttribute('data-testid'))
+
+    it('shows the count after the label, 0 included, nothing without one', () => {
+      render(<TabToolbar.FilterButtons options={counted} value='all' onChange={vi.fn()} allValue='all' />)
+      expect(screen.getByTestId('filter-count-open')).toHaveTextContent('4')
+      expect(screen.getByTestId('filter-count-closed')).toHaveTextContent('0')
+      expect(screen.queryByTestId('filter-count-none')).not.toBeInTheDocument()
+    })
+
+    it('showAll renders the all option as the LAST button, with its count', () => {
+      render(<TabToolbar.FilterButtons options={counted} value='open' onChange={vi.fn()} allValue='all' showAll />)
+      expect(buttons()).toEqual(['filter-button-open', 'filter-button-closed', 'filter-button-none', 'filter-button-all'])
+      expect(screen.getByTestId('filter-count-all')).toHaveTextContent('4')
+    })
+
+    it('without showAll the all option stays hidden', () => {
+      render(<TabToolbar.FilterButtons options={counted} value='open' onChange={vi.fn()} allValue='all' />)
+      expect(screen.queryByTestId('filter-button-all')).not.toBeInTheDocument()
+    })
+
+    it('the all button selects it; a click on the active one keeps it; the others toggle back to it', () => {
+      const onChange = vi.fn()
+      const { rerender } = render(
+        <TabToolbar.FilterButtons options={counted} value='open' onChange={onChange} allValue='all' showAll />
+      )
+      fireEvent.click(screen.getByTestId('filter-button-all'))
+      expect(onChange).toHaveBeenLastCalledWith('all')
+      fireEvent.click(screen.getByTestId('filter-button-open'))
+      expect(onChange).toHaveBeenLastCalledWith('all')
+      rerender(<TabToolbar.FilterButtons options={counted} value='all' onChange={onChange} allValue='all' showAll />)
+      fireEvent.click(screen.getByTestId('filter-button-all'))
+      expect(onChange).toHaveBeenLastCalledWith('all')
+    })
+
+    it('showAll without allValue moves the first option to the end', () => {
+      render(<TabToolbar.FilterButtons options={options} value='ACTIVE' onChange={vi.fn()} showAll />)
+      expect(buttons()).toEqual(['filter-button-INACTIVE', 'filter-button-ANY', 'filter-button-ACTIVE'])
+    })
+  })
 })
