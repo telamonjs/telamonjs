@@ -4,7 +4,7 @@
   "sourceRoot": "src",
   "entryFile": "apps/api/src/main",
   "compilerOptions": {
-    "deleteOutDir": false,
+    "deleteOutDir": true,
     "webpack": false,
     "tsConfigPath": "tsconfig.json"
   }

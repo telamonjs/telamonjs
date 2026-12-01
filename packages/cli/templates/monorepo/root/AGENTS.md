@@ -83,6 +83,13 @@ docker compose up -d  # postgres + redis, dev-only ports
 
 ## Gotchas
 
+- **`pnpm build` and `pnpm dev:api` must not share an incremental `dist`.**
+  `nest build` compiles `{{scope}}/shared` from source into `apps/api/dist`;
+  `nest start --watch` resolves the package instead. A watch run that only
+  recompiles changed files over a build's output mixes both, which gives two
+  copies of a module with state (an `AsyncLocalStorage` context comes up
+  empty and every authenticated route fails). `apps/api/nest-cli.json`
+  keeps `"deleteOutDir": true` for this reason, so leave it on.
 - **Traefik `/v1` priority.** Traefik ranks routers by rule length by
   default, not registration order — `traefik/dynamic.yml` sets
   `priority: 100` on the `/v1` router so it doesn't lose to the bare
