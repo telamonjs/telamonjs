@@ -297,7 +297,8 @@ API has `GET` list and `GET /:id` and nothing else (POST, PATCH and DELETE
 answer 404), with no DTOs; the service base has no `create`, `update`,
 `remove` nor their hooks; the permission catalog gets the read code only; the
 REST client only reads; the web config has no form, validation, mutations,
-create dialog nor row actions, so the list has no "New" button. It works as a
+create or edit dialog nor row mutations, so the list has no "New" button (a row
+click still opens the view dialog). It works as a
 list, a detail tab and a child tab of a `parent`. The spec seeds rows through
 Prisma, tests list and read, and asserts that POST, PATCH and DELETE answer 404.
 `readOnly` together with `insertOnly` is refused when the definition loads.
@@ -312,6 +313,28 @@ page keeps every filter in the URL (`urlSync`). The API adds
 `GET /<name>/<field>-counts` and expands a group id in `?<field>=`. The list page
 header carries the title, the definition's `description`, the menu icon and the
 "New" button.
+
+## The dialogs
+
+A row click opens the view dialog (`dialogs.view`, `?view=<id>`) on every list,
+`readOnly` and `insertOnly` ones included: the record's fields read-only
+(`RecordView` in `config.tsx`, read with `mutations.getForView`), and edit and
+delete in its footer when the row offers them. A module with `detail` keeps its
+"Details" row action to the hub: the dialog is the quick look, the hub the full
+page. The view, edit and create dialogs share one `headerConfig` built from the
+definition:
+
+| Header part | From |
+| --- | --- |
+| `icon` | `menu.icon`, else the first parent's, else `'FileText'` |
+| `iconColor` | `color` (a ui `ColorPreset`), else the first parent's, else `'blue'` |
+| `title` | the `display` field; `<name>.one` in create |
+| `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else "New" |
+| `badge` | the `list.status` value, its label from the messages, its variant from the value's tone (or its group's) |
+| `stats` | `view: { stats: ['total', 'dueDate'] }`, up to 4 fields, view only (any field but `json`, `datetime` and a multiple `enum`) |
+
+Each part is plain config: `config.custom.tsx` replaces any of it
+(`dialogs.view.headerConfig`, `dialogs.view.renderContent`, …).
 
 ## Insert-only modules and spec values
 

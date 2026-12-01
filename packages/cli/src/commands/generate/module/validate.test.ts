@@ -34,6 +34,8 @@ function base(): Record<string, unknown> {
     detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }] },
     permissions: { read: 'communities.read', write: 'communities.write' },
     menu: { icon: 'Home', group: 'registry', order: 20 },
+    color: 'teal',
+    view: { stats: ['families', 'budget', 'foundedOn', 'kind'] },
     own: ['page.tsx'],
     meta: { scope: 'tenant' },
   }
@@ -292,6 +294,19 @@ describe('validateModule', () => {
     it('menu keys are typed', () => {
       expectIssue(d => (d.menu = { icon: 3 }), 'menu.icon', /non-empty string/)
       expectIssue(d => (d.menu = { order: 'first' }), 'menu.order', /number/)
+    })
+
+    it('color is a color preset of the dialog headers', () => {
+      expectIssue(d => (d.color = 'crimson'), 'color', /one of: blue, indigo/)
+    })
+
+    it('view.stats: up to 4 fields with a single value each', () => {
+      expectIssue(d => (d.view = { stats: ['nope'] }), 'view.stats', /"nope" is not a field/)
+      expectIssue(d => (d.view = { stats: ['settings'] }), 'view.stats', /"settings" is a json field/)
+      expectIssue(d => (d.view = { stats: ['tags'] }), 'view.stats', /"tags" is a multiple enum/)
+      expectIssue(d => (d.view = { stats: ['startsAt'] }), 'view.stats', /"startsAt" is a datetime field/)
+      expectIssue(d => (d.view = { stats: ['name', 'kind', 'area', 'budget', 'families'] }), 'view.stats', /at most 4/)
+      expectIssue(d => (d.view = { cards: [] }), 'view', /unknown key "cards"/)
     })
 
     it('own is a list of file names', () => {

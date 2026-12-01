@@ -283,6 +283,116 @@ function editValue(f: NormalizedField): string | undefined {
   return undefined
 }
 
+/** Badge variant of a status tone: the closest of the ui's four (the list's dot keeps the exact color). */
+const TONE_BADGE = { neutral: 'secondary', info: 'outline', success: 'default', warning: 'outline', danger: 'destructive' } as const
+
+/** Icon of a stat card per field type, all in the ui's own icon set. */
+const STAT_ICON: Partial<Record<NormalizedField['type'], string>> = {
+  text: 'FileText',
+  int: 'BarChart3',
+  decimal: 'BarChart3',
+  money: 'DollarSign',
+  coordinate: 'MapPin',
+  date: 'Calendar',
+  boolean: 'CheckCircle',
+  enum: 'Tag',
+  ref: 'Link',
+}
+
+/** A stat card's value from `item`: text, a number, a message, or null (shown as "-"). */
+function statValue(mod: NormalizedModule, f: NormalizedField): string {
+  const v = `item.${f.column}`
+  const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
+  switch (f.type) {
+    case 'ref':
+      return `item.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? ' ?? null' : ''}`
+    case 'enum':
+      return guard(`msg(\`${mod.name}.options.${f.name}.\${${v}}\`)`)
+    case 'boolean':
+      return `msg(${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no')`
+    case 'money':
+      // ponytail: a stat value is not a component (no useFormat): the field's currency, else plain units
+      return guard(
+        `(${v} / 100).toLocaleString(undefined, ${f.currency ? `{ style: 'currency', currency: ${q(f.currency)} }` : '{ minimumFractionDigits: 2, maximumFractionDigits: 2 }'})`
+      )
+    case 'decimal':
+      return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
+    case 'date':
+      // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself, as the list cell
+      return guard(`${v}.slice(0, 10).split('-').reverse().join('/')`)
+    default:
+      return v
+  }
+}
+
+/**
+ * The dialogs' header (`header`, shared by view, edit and create) and the view
+ * dialog's body (`RecordView`): the module's icon and color, the record's
+ * name, a second field, the status badge and `view.stats` as stat cards.
+ */
+function renderDialogParts(mod: NormalizedModule, section: number): string {
+  const status = mod.list.status
+  const second = mod.list.columns
+    .map(name => field(mod, name))
+    .find(f => f.name !== mod.display && f.name !== status?.field && (f.type === 'text' || f.type === 'ref'))
+  const subtitle = second && (second.type === 'ref' ? `item.${second.name}${second.optional ? '?.' : '.'}${displayPath(second.ref)}` : `item.${second.column}`)
+  // an empty title would read "Loading…" in the header: a row without its optional display shows the module's label
+  const display = field(mod, mod.display)
+  const title =
+    display.optional && display.type !== 'ref'
+      ? `item.${display.column} === null ? msg(${q(`${mod.name}.one`)}) : String(item.${display.column})`
+      : displayValue(mod, 'item')
+  const lines = [`icon: ${q(mod.icon)},`, `iconColor: ${q(mod.color)},`, `title: (item) => ${title},`]
+  if (subtitle) lines.push(`subtitle: (item) => ${subtitle},`)
+  if (status) {
+    const values = Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
+    const toneOf = (v: string) => status.tones[v] ?? status.tones[status.groups.find(g => g.values.includes(v))?.id ?? '']
+    const variants = values.flatMap(v => (toneOf(v) ? [`${/^[A-Za-z_$][\w$]*$/.test(v) ? v : q(v)}: ${q(TONE_BADGE[toneOf(v)])}`] : []))
+    lines.push(
+      "// the status, toned as the list's buttons (the closest badge variant)",
+      'badge: {',
+      `  field: ${q(status.column)},`,
+      `  variants: { ${variants.join(', ')} },`,
+      `  getLabel: (item) => msg(\`${mod.name}.options.${status.field}.\${item.${status.column}}\`),`,
+      '},'
+    )
+  }
+  const stats = mod.view.stats.map(name => field(mod, name))
+  if (stats.length) {
+    lines.push(
+      '// view only: the edit form leaves the stat cards out',
+      'stats: {',
+      '  items: [',
+      ...stats.map(f => `    { label: ${fieldMsg(mod, f)}, value: (item) => ${statValue(mod, f)}, icon: ${q(STAT_ICON[f.type] ?? 'FileText')}, color: ${q(mod.color)} },`),
+      '  ],',
+      '},'
+    )
+  }
+  const { usesFormat, fields } = recordFields(mod, '          ')
+  return `// ============================================================================
+// ${section}. DIALOGS: one header for view, edit and create; the view's body
+// ============================================================================
+const header: DialogHeaderConfig<${mod.model}> = {
+${lines.map(l => `  ${l}`).join('\n')}
+}
+
+/** The view dialog's body (a row click opens it): the record's fields, read-only. */
+function RecordView({ row }: { row: ${mod.model} }) {
+${usesFormat ? '  const format = useFormat()\n' : ''}  return (
+    <div className='p-6'>
+      <DetailCard
+        fieldLayout='2-col'
+        fields={[
+${fields.join('\n')}
+        ]}
+      />
+    </div>
+  )
+}
+
+`
+}
+
 export function renderConfig(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const Entity = mod.model
   const api = apiVar(mod)
@@ -294,10 +404,12 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const zod = formFields.map(f => ({ f, ...zodFor(f, mod) }))
   const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
   const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
-  const usesMsgComponent = columns.some(f => f.type === 'enum' || f.type === 'boolean')
+  const record = recordFields(mod, '')
+  const usesMsgComponent = record.usesMsg || columns.some(f => f.type === 'enum' || f.type === 'boolean')
   const formatDay = columns.some(f => f.type === 'date')
   const dateTimeCell = columns.some(f => f.type === 'datetime')
   const moneyCell = columns.some(f => f.type === 'money')
+  const usesFormat = dateTimeCell || moneyCell || record.usesFormat
   const edits = formFields.flatMap(f => {
     const value = editValue(f)
     return value ? [`${f.column}: ${value}`] : []
@@ -333,9 +445,11 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
   return `'use client'
 
-${ro ? '' : "import { z } from 'zod'\n"}import type { CrudColumnDef, CrudConfig${ro ? '' : ', FormSection'} } from '@telamonjs/ui'
-import { msg${usesMsgComponent ? ', Msg' : ''}${dateTimeCell || moneyCell ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
-${(mod.insertOnly || ro) && !mod.detail ? '' : "import { getIcon } from '@/lib/icons'\n"}import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
+${ro ? '' : "import { z } from 'zod'\n"}import type { CrudColumnDef, CrudConfig, DialogHeaderConfig${ro ? '' : ', FormSection'} } from '@telamonjs/ui'
+import { DetailCard } from '@telamonjs/ui/detail'
+import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
+import { getIcon } from '@/lib/icons'
+import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
 
 ${ro ? '' : `// ============================================================================
@@ -394,8 +508,8 @@ ${formFields.map((f, i) => formField(mod, f, i === 0)).join('\n')}
   },
 ]
 
-`}// ============================================================================
-// ${ro ? 3 : 4}. CRUD CONFIG (adjust it in config.custom.tsx, never here)
+`}${renderDialogParts(mod, ro ? 3 : 4)}// ============================================================================
+// ${ro ? 4 : 5}. CRUD CONFIG (adjust it in config.custom.tsx, never here)
 // ============================================================================
 const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
   module: {
@@ -436,7 +550,7 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
 
 ${ro ? '' : '  form: { sections: formSections, validation: validationSchema },\n\n'}  query: { queryKey: [${q(mod.name)}], queryFn: ${api}.list, staleTime: 30_000 },
 
-${ro ? '  // Read-only: the server writes the rows, the list has no create, update or delete.\n  mutations: {},' : `  mutations: {
+${ro ? `  // Read-only: the server writes the rows, the list has no create, update or delete.\n  mutations: { getForView: ${api}.getById },` : `  mutations: {
     // mutationFn resolves { success, data? }: the client returns the raw entity.
     create: {
       mutationFn: async (data) => ({ success: true, data: await ${api}.create(data) }),
@@ -444,7 +558,8 @@ ${ro ? '  // Read-only: the server writes the rows, the list has no create, upda
     },${
       mod.insertOnly
         ? `
-    // Insert-only: rows are never updated nor deleted`
+    // Insert-only: rows are never updated nor deleted
+    getForView: ${api}.getById,`
         : `
     update: {
       mutationFn: async ({ id, data }) => ({ success: true, data: await ${api}.update(id, data) }),
@@ -466,7 +581,9 @@ ${ro ? '  // Read-only: the server writes the rows, the list has no create, upda
     },`
         : `
     getForEdit: ${api}.getById,`
-    }`
+    }
+    // The view dialog shows the entity as the API answers it
+    getForView: ${api}.getById,`
     }
   },`}
 
@@ -482,7 +599,8 @@ ${ro ? '  // Read-only: the server writes the rows, the list has no create, upda
       },
     ],` : ''}
     standard: {
-      view: false,${
+      // A row click opens the view dialog; the button is the way there for keyboard users
+      view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') },${
         mod.insertOnly || ro
           ? `
       edit: false,
@@ -504,14 +622,23 @@ ${ro ? '  // Read-only: the server writes the rows, the list has no create, upda
     },
   },
 
-${ro ? '' : `  dialogs: {${mod.insertOnly ? '' : `
-    edit: { urlParam: 'edit', title: (item) => ${title('item')} },`}
+  // A row click opens the view (its footer offers edit and delete as the row does)
+  dialogs: {
+    view: {
+      urlParam: 'view',
+      title: (item) => ${title('item')},
+      size: 'lg',
+      headerConfig: header,
+      renderContent: (row) => <RecordView row={row} />,
+    },${ro || mod.insertOnly ? '' : `
+    edit: { urlParam: 'edit', title: (item) => ${title('item')}, headerConfig: header },`}${ro ? '' : `
     create: {
       urlParam: 'create',
-      title: msg(${q(`${mod.name}.one`)}),${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
-    },
+      title: msg(${q(`${mod.name}.one`)}),
+      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: msg(${q(mod.description ? `${mod.name}.description` : 'telamonjs.common.create')}) },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
+    },`}
   },
-`}}
+}
 
 export const ${configVar(mod)} = customize(baseConfig)
 ${mod.parents.map(p => subresourceFactory(mod, p.field)).join('')}`
@@ -602,8 +729,9 @@ import type { ${mod.model} } from '@/lib/api/${clientFile(apiVar(mod))}'
 ${mod.readOnly ? '' : `import type { ${formDataType(mod)} } from './config'\n`}
 /**
  * Hand-written adjustments to the generated config.tsx: extra columns, custom
- * actions, a view dialog. Created once by \`telamonjs generate module\`; the
- * generator never touches this file again.
+ * actions, the dialogs' headers or the view's body (\`config.dialogs.view\`).
+ * Created once by \`telamonjs generate module\`; the generator never touches
+ * this file again.
  */
 export const customize = (
   config: ${T}
@@ -1065,13 +1193,24 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
   }
 }
 
+/**
+ * The record's fields read-only, as `DetailCard` entries reading `row` (and
+ * `format`, `useFormat()`, when `usesFormat`): all but those hidden from both
+ * list and form. The data tab and the view dialog show the same fields.
+ */
+function recordFields(mod: NormalizedModule, indent: string) {
+  const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')))
+  return {
+    usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean'),
+    // instants and money in the app's locale, time zone and currency
+    usesFormat: shown.some(f => f.type === 'datetime' || f.type === 'money'),
+    fields: shown.map(f => `${indent}{ name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`),
+  }
+}
+
 /** `_components/DataTab.tsx`: the record's fields (all but those hidden from both list and form). */
 export function renderDataTab(mod: NormalizedModule): string {
-  const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')))
-  const usesMsg = shown.some(f => f.type === 'enum' || f.type === 'boolean')
-  // instants and money in the app's locale, time zone and currency
-  const usesFormat = shown.some(f => f.type === 'datetime' || f.type === 'money')
-  const fields = shown.map(f => `        { name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`)
+  const { usesMsg, usesFormat, fields } = recordFields(mod, '        ')
   return `'use client'
 
 import { useQuery } from '@tanstack/react-query'

@@ -22,4 +22,5 @@ export default defineModule({
   // the data tab shows every field type of the fixture
   detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }] },
   menu: { icon: 'Grid', order: 30 },
+  view: { stats: ['fee', 'deposit', 'registeredOn', 'status'] },
 })

@@ -173,9 +173,11 @@ validator); a definition uses the kind's name as `type`.
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines |
-| `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry |
+| `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry, also the icon of the dialog headers |
+| `color` | the icon color of the dialog headers, a `ColorPreset` of `@telamonjs/ui` (`'emerald'`); default the first parent's, else `'blue'` |
+| `view` | `{ stats? }`: up to 4 fields shown as stat cards in the view dialog's header (`{ stats: ['total', 'dueDate'] }`); any field but `json`, `datetime` and a multiple `enum` |
 | `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
-| `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations, form or dialogs. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
+| `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations or form, only the view dialog. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
 | `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
 | `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
@@ -209,7 +211,7 @@ are created when missing and never touched again. The seams:
   `config.custom.tsx` is sent as that parameter by the generated client.
 - **`config.custom.tsx`**: `config.tsx` exports `customize(baseConfig)`; the
   owned `customize` receives the whole `CrudConfig` and returns it changed
-  (columns, actions, a view dialog).
+  (columns, actions, a dialog's `headerConfig`, the view's `renderContent`).
 - **Owned tabs and `tabs.ts`**: tab stubs are yours to fill; `tabs.ts` only
   receives inserted lines, so hand-written tabs registered the same way stay.
 - **Owned spec** (`<name>.spec.ts`): business-rule tests; the generated spec
@@ -304,6 +306,19 @@ The generated list page has a header with the title, the definition's
 with the create permission) that opens the create dialog; the toolbar's own New
 button is turned off on that page, not in the config, so a sub-resource tab keeps
 it. A `readOnly` module has no button.
+
+### The dialogs
+
+A row click (or the row's eye button) opens the view dialog (`?view=<id>`): the
+record's fields read-only, with edit and delete in its footer when the row offers
+them. Every list has it, `readOnly` and `insertOnly` ones too; a module with
+`detail` keeps its "Details" action to the hub. The view, edit and create dialogs
+share one `headerConfig`: the menu icon (or the first parent's, else `FileText`)
+in the definition's `color`, the `display` field as the title (`<name>.one` in
+create), the first text or `ref` column after it as the subtitle (create: the
+`description`, else "New"), the `list.status` value as a badge toned like its
+button, and `view.stats` as stat cards in the view. All of it is plain
+`dialogs.*` config, overridable in `config.custom.tsx`.
 
 ### Presets
 

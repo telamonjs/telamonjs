@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: rich-header-row-click-view
+expected_outcome: |
+  The orders CrudConfig gets one `DialogHeaderConfig` shared by `dialogs.view`, `dialogs.edit` and
+  `dialogs.create` (create spreads it with a static `msg()` title): `icon` as a registry string,
+  `iconColor` a ColorPreset, `title` from the order number, a `subtitle` from a second field, a `badge`
+  on `status` whose variants follow the same status map as the column, and `stats` items for the view.
+  `dialogs.view` has `urlParam: 'view'`, the header and a `renderContent` with the order's fields, and
+  `mutations.getForView` fetches the record, so the row click (wired by ListPage whenever `dialogs.view`
+  exists) opens it. `actionsConfig.standard.view` stays an icon button with a tooltip, no hand-written
+  row `onClick` or extra footer buttons are added (edit comes from the view's footer), and every name
+  used exists in the installed `node_modules/@telamonjs/ui/dist` types.

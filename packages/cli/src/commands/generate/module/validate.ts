@@ -3,7 +3,7 @@
  * types catch most mistakes in the editor; this catches the rest (and the
  * definitions written without types) with one message per offending key.
  */
-import type { ModuleDefinition, ModuleFieldType } from '../../../module/index.js'
+import type { ModuleColor, ModuleDefinition, ModuleFieldType } from '../../../module/index.js'
 
 export interface ModuleIssue {
   /** Dotted key path inside the definition, e.g. `fields.name.type`; `''` for the whole value. */
@@ -35,7 +35,9 @@ const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   json: [],
   ref: ['module', 'model', 'client', 'display'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'description', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'insertOnly', 'readOnly', 'spec', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'description', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'color', 'view', 'insertOnly', 'readOnly', 'spec', 'own', 'meta']
+/** `ModuleColor`: the ui's `ColorPreset`. */
+export const COLORS: readonly ModuleColor[] = ['blue', 'indigo', 'purple', 'violet', 'green', 'emerald', 'teal', 'cyan', 'orange', 'amber', 'red', 'rose', 'pink', 'gray', 'slate']
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/
@@ -285,6 +287,18 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     else {
       for (const k of ['icon', 'group']) if (d.menu[k] !== undefined && !isText(d.menu[k])) add(`menu.${k}`, 'must be a non-empty string')
       if (d.menu.order !== undefined && typeof d.menu.order !== 'number') add('menu.order', 'must be a number')
+    }
+  }
+  if (d.color !== undefined && !(COLORS as readonly unknown[]).includes(d.color)) add('color', `must be one of: ${COLORS.join(', ')}`)
+  if (d.view !== undefined) {
+    if (!isObj(d.view)) add('view', 'must be { stats? }')
+    else {
+      for (const key of Object.keys(d.view)) if (key !== 'stats') add('view', `unknown key "${key}" (expected: stats)`)
+      if (d.view.stats !== undefined) {
+        // a stat card shows one plain value: an instant needs the app's time zone (a hook), a list or JSON has no single value
+        fieldList('view.stats', d.view.stats, (n, t) => unordered(n) ?? (t === 'datetime' ? `"${n}" is a datetime field; a stat card shows a single plain value` : undefined))
+        if (Array.isArray(d.view.stats) && d.view.stats.length > 4) add('view.stats', 'lists at most 4 fields (the header has room for 4 cards)')
+      }
     }
   }
   if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')

@@ -6,7 +6,7 @@ description: >-
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
   insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts,
-  description, detail tabs, menu, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
+  description, detail tabs, menu, color and view stats of the dialogs, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
   framework seems to lack something, read the last section before working around it.
@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status` and `description` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `description`, `color` and `view` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -83,7 +83,7 @@ name the owned file to change instead. A hand edit makes the next run refuse to 
 | A field, column, filter, unique, tab, menu entry | the definition, then regenerate |
 | A business rule (computed value, allowed transition, side effect) | owned `apps/api/src/modules/<name>/<name>.service.ts`: override `beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `scope`, `listWhere`, `findParent` (the base class is in `generated/`; read its hooks there) |
 | A custom query parameter | `listWhere(query)` in the owned service (the list query is not whitelisted) plus a toolbar filter with that key in `config.custom.tsx` |
-| A column, action or view dialog change | owned `apps/web/src/app/admin/<name>/config.custom.tsx`: `customize(baseConfig)` returns the `CrudConfig` changed |
+| A column, action, dialog header or view body change | owned `apps/web/src/app/admin/<name>/config.custom.tsx`: `customize(baseConfig)` returns the `CrudConfig` changed |
 | A detail tab's content | the owned `_components/<Id>Tab.tsx` stub; `[id]/tabs.ts` is owned too |
 | Tests of the rules | owned `<name>.spec.ts`; the generated `generated/<name>.int.spec.ts` holds the HTTP contract |
 | A screen that outgrows the seams | `own: ['page.tsx']` in the definition: created once, never rewritten, ignored by `--check`. Also takes over `'<name>.int.spec.ts'` or any other generated file name |
@@ -133,6 +133,8 @@ export default defineModule({
   },
   detail: { tabs: [{ id: 'data', label: 'Details', order: 10 }] },
   menu: { icon: 'Receipt', group: 'Billing', order: 20 },
+  color: 'emerald',
+  view: { stats: ['total', 'dueOn'] },
 })
 ```
 
@@ -179,7 +181,17 @@ export default defineModule({
 - **`detail.tabs`**: when a record has more than its form (children, history, a summary). The tab with id
   `data` shows the fields; any other id gets an owned stub to fill.
 - **`menu`**: `icon` is a name from `apps/web/src/lib/icons.ts`; add the icon there, or it renders as a
-  circle. `group` and `order` place the entry.
+  circle. `group` and `order` place the entry. The icon also heads the module's dialogs.
+- **The dialogs come with the list.** A row click (or the row's eye button) opens the view dialog: the
+  record's fields read-only, edit and delete in its footer when the row allows them; every list has it,
+  `readOnly` ones too. A `detail` module keeps its "Details" action to the hub: the dialog is the quick
+  look. View, edit and create share a header built from the definition: the icon, the `display` field as
+  title, a second column as subtitle, the `list.status` value as a badge with its tone. Do not hand-write
+  any of it; change a part in `config.custom.tsx` only when the definition cannot say it.
+- **`color`**: the icon color of those headers (`'emerald'`, any ui `ColorPreset`). Default: the first
+  parent's, else `'blue'`. A child without a menu also takes its parent's icon.
+- **`view: { stats }`**: up to 4 fields shown as stat cards in the view dialog's header (an amount, a due
+  date, a count): the numbers someone opens the record for. Not `json`, `datetime` or a multiple enum.
 - **`spec: { body, change }`**: when a business rule refuses random values. `body` is an object expression
   merged over the generated body `b` wherever this module is created (also as another module's parent);
   `change` replaces the PATCH body of the CRUD case. In scope: `api`, `b`, `uniq()`, `parent(module)` for

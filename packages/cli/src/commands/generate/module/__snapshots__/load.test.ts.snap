@@ -18,6 +18,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
   },
   "modules": [
     {
+      "color": "blue",
       "detail": {
         "tabs": [
           {
@@ -107,6 +108,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/communities.ts",
+      "icon": "FileText",
       "index": [],
       "insertOnly": false,
       "inverse": [
@@ -173,8 +175,12 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
           "message": "Já existe uma comunidade com este nome no território",
         },
       ],
+      "view": {
+        "stats": [],
+      },
     },
     {
+      "color": "blue",
       "display": "notes",
       "fields": [
         {
@@ -228,6 +234,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/community-visits.ts",
+      "icon": "FileText",
       "index": [],
       "insertOnly": false,
       "inverse": [],
@@ -285,8 +292,12 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         "fields": [],
       },
       "unique": [],
+      "view": {
+        "stats": [],
+      },
     },
     {
+      "color": "blue",
       "detail": {
         "tabs": [
           {
@@ -328,6 +339,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/territories.ts",
+      "icon": "Map",
       "index": [],
       "insertOnly": false,
       "inverse": [
@@ -384,6 +396,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         "fields": [],
       },
       "unique": [],
+      "view": {
+        "stats": [],
+      },
     },
   ],
 }

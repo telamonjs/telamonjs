@@ -217,6 +217,33 @@ export interface ModuleList<K extends string = string> {
   status?: ModuleListStatus<K>
 }
 
+/** Color of the module's icon in the dialog headers: the `ColorPreset` of `@telamonjs/ui`. */
+export type ModuleColor =
+  | 'blue'
+  | 'indigo'
+  | 'purple'
+  | 'violet'
+  | 'green'
+  | 'emerald'
+  | 'teal'
+  | 'cyan'
+  | 'orange'
+  | 'amber'
+  | 'red'
+  | 'rose'
+  | 'pink'
+  | 'gray'
+  | 'slate'
+
+/** The view dialog (a row click opens it). */
+export interface ModuleView<K extends string = string> {
+  /**
+   * Up to 4 fields shown as stat cards in the view dialog's header (not in the
+   * edit form). Any field but `json`, `datetime` and a multiple `enum`.
+   */
+  stats?: K[]
+}
+
 export interface ModuleTab {
   id: string
   label: string
@@ -270,8 +297,12 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   parent?: ModuleParent<Extract<keyof F, string>> | Array<ModuleParent<Extract<keyof F, string>>>
   /** Default `<name>.read` / `<name>.write`; a code set here replaces it in every generated place, the catalog included. */
   permissions?: { read?: string; write?: string }
-  /** `icon` is a name from the app's icon registry. */
+  /** `icon` is a name from the app's icon registry; also the icon of the dialog headers. */
   menu?: { icon?: string; group?: string; order?: number }
+  /** The icon color of the dialog headers. Default: the first parent's, else `'blue'`. */
+  color?: ModuleColor
+  /** The view dialog a row click opens: the record's fields read-only, edit from its footer. */
+  view?: ModuleView<Extract<keyof F, string>>
   /**
    * Rows are created and read, never updated or deleted: no update or delete in
    * the service base, controller (PATCH and DELETE answer 404: no route), REST
@@ -399,6 +430,12 @@ export interface NormalizedModule {
   parents: Array<{ field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }>
   permissions: { read: string; write: string }
   menu: { icon?: string; group?: string; order?: number }
+  /** The dialog headers' icon: `menu.icon`, else the first parent's, else `'FileText'`. */
+  icon: string
+  /** The dialog headers' icon color: `color`, else the first parent's, else `'blue'`. */
+  color: ModuleColor
+  /** `stats`: `[]` without any. */
+  view: { stats: string[] }
   insertOnly: boolean
   readOnly: boolean
   spec?: { body?: string; change?: string }

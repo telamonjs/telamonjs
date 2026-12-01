@@ -177,7 +177,7 @@ so PATCH and DELETE answer 404, and the spec asserts it.
 
 **Read-only modules.** `readOnly: true` is for rows only the server writes (an audit-like child):
 the API has `GET` list and `GET /:id` only, so POST, PATCH and DELETE answer 404; there are no DTOs,
-no `write` permission code, and the list has no "New" button, form, dialogs or row mutations. It
+no `write` permission code, and the list has no "New" button, form, edit dialog or row mutations. It
 still works as a list, a detail tab and a child tab of a `parent`. The spec seeds rows through
 Prisma and asserts the missing routes. It cannot be combined with `insertOnly`.
 
@@ -187,6 +187,15 @@ the other filters in the Filters panel as removable chips. Every filter lives in
 reload or a pasted link keeps the list state. The API gets `GET /<name>/<field>-counts` and expands
 a group id in `?<field>=`. The list header shows the title, the definition's `description`, the
 icon and the "New" button.
+
+**The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
+insert-only ones too: the record's fields, with edit and delete in its footer when the row offers
+them. A module with `detail` keeps its "Details" action to the hub. The view, edit and create
+dialogs share a rich header: the menu icon in the definition's `color`, the `display` field as the
+title, a second column as the subtitle, the `list.status` value as a badge with the list's tones,
+and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
+module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
+`config.custom.tsx` can replace any part.
 
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the

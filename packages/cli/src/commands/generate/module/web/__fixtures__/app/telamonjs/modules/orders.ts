@@ -30,4 +30,7 @@ export default defineModule({
     },
   },
   menu: { icon: 'Grid', order: 40 },
+  // the dialog headers: icon color and the stat cards of the view
+  color: 'emerald',
+  view: { stats: ['total'] },
 })

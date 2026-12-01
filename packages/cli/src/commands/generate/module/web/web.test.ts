@@ -159,8 +159,53 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).toContain('<AdminHeader title={msg(\'access-entries.title\')} />')
     expect(page).not.toMatch(/Button|useSession|showAdd|setParams/)
     const config = readFileSync(join(root, 'apps/web/src/app/admin/access-entries/config.tsx'), 'utf-8')
-    expect(config).not.toMatch(/validationSchema|formSections|dialogs:|mutationFn|zod/)
-    expect(config).toContain('mutations: {}')
+    expect(config).not.toMatch(/validationSchema|formSections|mutationFn|zod|edit: \{ urlParam|create: \{/)
+    // only the view dialog, read through getById
+    expect(config).toContain('mutations: { getForView: accessEntriesApi.getById }')
+    expect(config).toContain("view: {\n      urlParam: 'view',")
+    // its display is optional: an empty header title would read "Loading…"
+    expect(config).toMatch(/title: \(item\) =>\s+item\.notes === null \? msg\('access-entries\.one'\) : String\(item\.notes\)/)
+  })
+
+  it('every list gets a view dialog: a row click opens the record read-only, edit from its footer', () => {
+    for (const name of ['access-entries', 'communities', 'community-visits', 'orders', 'plots', 'territories']) {
+      const config = readFileSync(join(root, `apps/web/src/app/admin/${name}/config.tsx`), 'utf-8')
+      expect(config, name).toContain("urlParam: 'view'")
+      expect(config, name).toContain('renderContent: (row) => <RecordView row={row} />')
+      expect(config, name).toMatch(/getForView: \w+Api\.getById/)
+      // keyboard users reach it from the row's eye button too
+      expect(config, name).toContain("view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') }")
+    }
+    // a detail hub keeps its action next to the quick look
+    const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    expect(communities).toContain("id: 'open'")
+  })
+
+  it('the view, edit and create dialogs get a rich header from the definition', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    // icon of the menu, color of the definition, the record's name, a second field, the status badge with the list's tones
+    expect(config).toContain('const header: DialogHeaderConfig<Order> = {')
+    expect(config).toContain("icon: 'Grid',")
+    expect(config).toContain("iconColor: 'emerald',")
+    expect(config).toContain('title: (item) => String(item.reference),')
+    expect(config).toContain('subtitle: (item) => item.community.name,')
+    expect(config).toContain("field: 'status',")
+    // a value takes its group's tone ('in-progress' is info)
+    expect(config).toMatch(/variants: \{\s+draft: 'outline',\s+sent: 'outline',\s+opened: 'outline',\s+accepted: 'default',\s+void: 'secondary',\s+\}/)
+    expect(config).toContain('getLabel: (item) => msg(`orders.options.status.${item.status}`),')
+    // view.stats: the money total as a stat card
+    expect(config).toContain("label: msg('orders.fields.total'),")
+    expect(config).toContain("icon: 'DollarSign',")
+    expect(config).toMatch(/edit: \{\s+urlParam: 'edit',\s+title: \(item\) => String\(item\.reference\),\s+headerConfig: header,\s+\}/)
+    // create: the module's one-label and its description
+    expect(config).toMatch(/headerConfig: \{\s+\.\.\.header,\s+title: msg\('orders\.one'\),\s+subtitle: msg\('orders\.description'\),\s+\}/)
+    // without a description the create header says "New"
+    const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
+    expect(plots).toContain("subtitle: msg('telamonjs.common.create')")
+    // a sub-resource without a menu takes its parent's icon and color
+    const visits = readFileSync(join(root, 'apps/web/src/app/admin/community-visits/config.tsx'), 'utf-8')
+    expect(visits).toContain("icon: 'Home',")
+    expect(visits).toContain("iconColor: 'teal',")
   })
 
   it('matches the golden files', () => {

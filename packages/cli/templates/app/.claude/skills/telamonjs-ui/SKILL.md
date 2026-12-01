@@ -5,7 +5,7 @@ description: >-
   TelamonJS monorepo) right the first time: the evidence rule against the installed .d.ts, ListPage filters
   (status buttons with dots and counts, the Filters panel, filter state in the URL), infinite scroll and
   PaginatedResponse, one status map per module, date-only values that must not shift with the time zone,
-  i18n slots, dialogs, the detail hub and permissions. Use it for any change to a list, column, filter, badge,
+  i18n slots, dialogs (rich headers, the row click that opens the view), the detail hub and permissions. Use it for any change to a list, column, filter, badge,
   date, dialog, detail page, menu entry or action in src/app/admin, even when the user only says "add a filter",
   "show the status", "the date is off by one day" or "hide this button for some users". When the framework
   seems to lack something, read the last section before working around it.
@@ -39,7 +39,7 @@ grep -rn "interface ToolbarFilterOption" -A20 node_modules/@telamonjs/ui/dist --
   `@telamonjs/ui`.
 
 If a name is in none of these, it does not exist. Do not borrow it from another admin framework or an
-older project; ask, or see section 8.
+older project; ask, or see section 9.
 
 ## 2. The traps, in one line each
 
@@ -249,7 +249,41 @@ value as it came from the API; do not `new Date()` it in the client first.
 - Every new key goes into every locale file of the app (`messages/*.json`, or `messages/<locale>/` when the
   app uses one file per namespace). `AGENTS.md`, section "i18n", has the rules.
 
-## 7. Dialogs, the detail hub and permissions
+## 7. UX defaults: rich headers and the row click
+
+A list is not done with a plain title on a white dialog. Every module gets:
+
+- **One `headerConfig` for view, edit and create**: the module's icon (a registry string) and color, the
+  record's name as title, a second field as subtitle, the status as a badge with the same tones as the
+  list's buttons (section 4's map), and stat cards in the view. The edit form drops the stats by itself;
+  create spreads it with a static title (an item-less header ignores the badge).
+- **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
+  Keep `actionsConfig.standard.view` as an icon button too, for keyboard users. Edit and delete appear in
+  the view's footer when the row allows them; do not add your own buttons. A detail hub is reached by an
+  `actionsConfig.custom` action with `href`, not by the row click.
+
+```tsx
+const header: DialogHeaderConfig<Order> = {
+  icon: 'Receipt',
+  iconColor: 'emerald',
+  title: (o) => o.number,
+  subtitle: (o) => o.customer.name,
+  badge: { field: 'status', variants: { open: 'outline', paid: 'default' }, getLabel: (o) => msg(`orders.options.status.${o.status}`) },
+  stats: { items: [{ label: msg('orders.fields.total'), value: (o) => o.total, icon: 'DollarSign', color: 'emerald' }] },
+}
+
+dialogs: {
+  view: { urlParam: 'view', title: (o) => o.number, headerConfig: header, renderContent: (o) => <OrderDetail order={o} /> },
+  edit: { urlParam: 'edit', title: (o) => o.number, headerConfig: header },
+  create: { urlParam: 'create', title: msg('orders.one'), headerConfig: { ...header, title: msg('orders.one') } },
+},
+```
+
+A stat `value` is text, a number or a `msg()`: format it there, it is not a component (no hooks). In a
+monorepo all of this is generated from the definition (`menu.icon`, `color`, `display`, `list.status`,
+`view.stats`); see the `telamonjs-module` skill before writing it by hand.
+
+## 8. Dialogs, the detail hub and permissions
 
 - **Dialogs** (`AGENTS.md`, "Lists, dialogs and hubs"): create and edit come from `form.sections`; view is
   `dialogs.view.renderContent` (up to five sections, a `_components/<X>Detail.tsx`) or `dialogs.view.portal`
@@ -270,7 +304,7 @@ value as it came from the API; do not `new Date()` it in the client first.
 Before you call a screen done: `pnpm type-check` and `pnpm lint:telamonjs` with 0 errors, then open it in
 the browser with a reload and a Back on a filtered URL.
 
-## 8. When the framework falls short
+## 9. When the framework falls short
 
 Sometimes the installed version really lacks a prop, a hook or a fix. Then:
 

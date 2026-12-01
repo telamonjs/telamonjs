@@ -117,9 +117,12 @@ describe('generate module — insertOnly', () => {
   it('the web config has no edit or delete: no actions, mutations nor edit dialog', async () => {
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
     const config = read('apps/web/src/app/admin/community-visits/config.tsx')
-    expect(config).toContain('      view: false,\n      edit: false,\n      delete: false,\n')
+    expect(config).toContain("      view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') },\n      edit: false,\n      delete: false,\n")
     expect(config).not.toMatch(/mutationFn: async \(\{ id/)
     expect(config).not.toMatch(/getForEdit|urlParam: 'edit'|confirmDeleteDescription|edit: 'communities\.write'/)
+    // a row click opens the record read-only; create keeps its dialog
+    expect(config).toContain('getForView: communityVisitsApi.getById,')
+    expect(config).toMatch(/urlParam: 'view'[\s\S]*urlParam: 'create'/)
   })
 
   it('the spec asserts PATCH and DELETE are refused and the row survives; cleanup goes through Prisma', async () => {
@@ -172,15 +175,16 @@ describe('generate module — readOnly', () => {
     expect(rbac).not.toContain('visits.write')
   })
 
-  it('the web client only reads; the config has no create, edit, delete, form nor dialogs', async () => {
+  it('the web client only reads; the config has no create, edit, delete nor form, only the view dialog', async () => {
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
     const client = read('apps/web/src/lib/api/community-visits-client.ts')
     expect(client).toContain("import { apiGet } from './client'")
     expect(client).not.toMatch(/\bcreate:|\bupdate:|\bdelete:|apiPost\(|apiPatch|apiDelete|FormData/)
     const config = read('apps/web/src/app/admin/community-visits/config.tsx')
-    expect(config).not.toMatch(/zod|validationSchema|formSections|FormData|dialogs:|create:|mutationFn|getForEdit|urlParam/)
-    expect(config).toMatch(/view: false,\n\s+edit: false,\n\s+delete: false,/)
-    expect(config).toContain('mutations: {},')
+    expect(config).not.toMatch(/zod|validationSchema|formSections|FormData|create:|mutationFn|getForEdit|urlParam: '(edit|create)'/)
+    expect(config).toMatch(/view: \{ icon: getIcon\('Eye'\), tooltip: msg\('telamonjs\.common\.view'\) \},\n\s+edit: false,\n\s+delete: false,/)
+    expect(config).toContain('mutations: { getForView: communityVisitsApi.getById },')
+    expect(config).toContain("urlParam: 'view',")
     expect(config).toContain("view: 'communities.read',")
     // still a child tab of its parent: its rows only
     expect(config).toMatch(/export const communityVisitsConfigFor = \(\s*communityId: string\s*\)/)

@@ -168,6 +168,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       ...(p.tab ? { tab: p.tab } : {}),
       standalone: p.standalone ?? true,
     }))
+    const parentDef = parents.length ? byName.get(parents[0].module)?.definition : undefined
     return {
       file,
       name: d.name,
@@ -208,6 +209,10 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       parents,
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
       menu: d.menu ?? {},
+      // a sub-resource without a menu of its own looks like its parent in the dialog headers
+      icon: d.menu?.icon ?? parentDef?.menu?.icon ?? 'FileText',
+      color: d.color ?? parentDef?.color ?? 'blue',
+      view: { stats: d.view?.stats ?? [] },
       insertOnly: d.insertOnly ?? false,
       readOnly: d.readOnly ?? false,
       ...(d.spec ? { spec: d.spec } : {}),
