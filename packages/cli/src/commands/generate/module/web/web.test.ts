@@ -75,6 +75,10 @@ describe('planWeb — single-file messages and menu', () => {
 
   it('plans the client, config, owned seam and page per module, the detail hubs and the sub-resource tab, plus menu and messages', () => {
     expect(split.created).toEqual([
+      'apps/web/src/app/admin/access-entries/_components/AccessEntriesTab.tsx',
+      'apps/web/src/app/admin/access-entries/config.custom.tsx',
+      'apps/web/src/app/admin/access-entries/config.tsx',
+      'apps/web/src/app/admin/access-entries/page.tsx',
       'apps/web/src/app/admin/communities/[id]/page.tsx',
       'apps/web/src/app/admin/communities/[id]/tabs.ts',
       'apps/web/src/app/admin/communities/_components/DataTab.tsx',
@@ -84,6 +88,9 @@ describe('planWeb — single-file messages and menu', () => {
       'apps/web/src/app/admin/community-visits/_components/CommunityVisitsTab.tsx',
       'apps/web/src/app/admin/community-visits/config.custom.tsx',
       'apps/web/src/app/admin/community-visits/config.tsx',
+      'apps/web/src/app/admin/orders/config.custom.tsx',
+      'apps/web/src/app/admin/orders/config.tsx',
+      'apps/web/src/app/admin/orders/page.tsx',
       'apps/web/src/app/admin/plots/[id]/page.tsx',
       'apps/web/src/app/admin/plots/[id]/tabs.ts',
       'apps/web/src/app/admin/plots/_components/DataTab.tsx',
@@ -96,12 +103,16 @@ describe('planWeb — single-file messages and menu', () => {
       'apps/web/src/app/admin/territories/config.custom.tsx',
       'apps/web/src/app/admin/territories/config.tsx',
       'apps/web/src/app/admin/territories/page.tsx',
+      'apps/web/src/lib/api/access-entries-client.ts',
       'apps/web/src/lib/api/communities-client.ts',
       'apps/web/src/lib/api/community-visits-client.ts',
+      'apps/web/src/lib/api/orders-client.ts',
       'apps/web/src/lib/api/plots-client.ts',
       'apps/web/src/lib/api/territories-client.ts',
+      'packages/shared/src/domain/access-entries.ts',
       'packages/shared/src/domain/communities.ts',
       'packages/shared/src/domain/community-visits.ts',
+      'packages/shared/src/domain/orders.ts',
       'packages/shared/src/domain/plots.ts',
       'packages/shared/src/domain/territories.ts',
     ])
@@ -112,6 +123,44 @@ describe('planWeb — single-file messages and menu', () => {
       'apps/web/src/config/menu.ts',
     ])
     expect(generated.warnings).toEqual([])
+  })
+
+  it('a status enum is drawn as buttons with counts: default group, All last, rare value and refs in the Filters panel, state in the URL', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/orders/page.tsx'), 'utf-8')
+    expect(page).toContain('urlSync')
+    expect(page).toContain('urlFilters={URL_FILTERS}')
+    expect(page).toContain("displayMode: 'buttons'")
+    expect(page).toContain("defaultValue: 'in-progress'")
+    expect(page).toContain('showAll: true')
+    expect(page).toContain('more: true')
+    expect(page).toContain("dot: 'bg-blue-500'")
+    expect(page).toContain('useUrlFilters(FILTERS)')
+    expect(page).toContain('filtersPanel={filtersPanel}')
+    expect(page).toContain('onClearFilters={onClearFilters}')
+    // no filter state of its own: the URL is the source
+    expect(page).not.toContain('useState')
+    // the ref filter's chip and search come from the options loader of the config
+    expect(page).toContain("param: 'communityId'")
+    expect(page).toContain('queryFn: () => ordersApi.statusCounts(values)')
+    expect(page).toContain('description={msg(\'orders.description\')}')
+  })
+
+  it('without list.status each filter stays a toolbar select, now kept in the URL; the New button moves to the header', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/plots/page.tsx'), 'utf-8')
+    expect(page).toContain("const URL_FILTERS = { status: 'string', crops: 'string' } as const")
+    expect(page).toContain("displayMode: 'select'")
+    expect(page).toContain('showAdd: false')
+    expect(page).toContain("setParams({ create: '1' })")
+    expect(page).toContain("can(user, 'plots.write')")
+  })
+
+  it('a readOnly module has a header without actions and keeps the toolbar free of New', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/access-entries/page.tsx'), 'utf-8')
+    expect(page).toContain('<AdminHeader title={msg(\'access-entries.title\')} />')
+    expect(page).not.toMatch(/Button|useSession|showAdd|setParams/)
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/access-entries/config.tsx'), 'utf-8')
+    expect(config).not.toMatch(/validationSchema|formSections|dialogs:|mutationFn|zod/)
+    expect(config).toContain('mutations: {}')
   })
 
   it('matches the golden files', () => {
@@ -140,7 +189,7 @@ describe('planWeb — single-file messages and menu', () => {
     const read = (l: string) => JSON.parse(readFileSync(join(root, `apps/web/messages/${l}.json`), 'utf-8'))
     expect(read('pt-BR').plots.fields.households).toBe('Núcleos familiares')
     expect(read('en').plots.fields.households).toBe('Famílias')
-    expect(Object.keys(read('pt-BR'))).toEqual(['nav', 'communities', 'community-visits', 'plots', 'territories'])
+    expect(Object.keys(read('pt-BR'))).toEqual(['nav', 'access-entries', 'communities', 'community-visits', 'orders', 'plots', 'territories'])
     expect(p.refused).toEqual([])
   })
 
@@ -150,7 +199,7 @@ describe('planWeb — single-file messages and menu', () => {
 
   it('passes telamonjs lint: no findings beyond the untranslated copies in en/es', () => {
     const report = lintProject(join(root, 'apps/web/src/app/admin'))
-    expect(report.files).toBe(18)
+    expect(report.files).toBe(25)
     expect(report.findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
     // Every new key of en/es is a copy of the source text until someone translates it.
     expect(report.findings.every(f => /messages\/(en|es)\.json$/.test(f.file))).toBe(true)
@@ -192,16 +241,18 @@ export const menuConfig = ITEMS
   it('writes one messages file per namespace and a menu file per standalone module', () => {
     const web = join(root, 'apps/web')
     expect(Object.keys(tree(join(web, 'messages/pt-BR')))).toEqual([
+      'access-entries.json',
       'communities.json',
       'community-visits.json',
       'nav.json',
+      'orders.json',
       'plots.json',
       'territories.json',
     ])
     expect(readFileSync(join(web, 'messages/pt-BR/plots.json'), 'utf-8')).toMatchSnapshot('pt-BR/plots.json')
     expect(readFileSync(join(web, 'src/config/menu.ts'), 'utf-8')).toMatchSnapshot('menu.ts')
     expect(readFileSync(join(web, 'src/config/menu/territories.ts'), 'utf-8')).toMatchSnapshot('menu/territories.ts')
-    expect(Object.keys(tree(join(web, 'src/config/menu')))).toEqual(['communities.ts', 'home.ts', 'plots.ts', 'territories.ts'])
+    expect(Object.keys(tree(join(web, 'src/config/menu')))).toEqual(['access-entries.ts', 'communities.ts', 'home.ts', 'orders.ts', 'plots.ts', 'territories.ts'])
   })
 
   it('is idempotent', async () => {

@@ -397,6 +397,14 @@ always applies, and `'all'`/`'todos'` are ordinary values:
 }
 ```
 
+### Counts, the "All" button and a header action
+
+On `displayMode: 'buttons'`, an option may carry `count` (a number after the label, `0`
+included; leave it out while it loads) and the filter `showAll: true` draws the `allValue` option
+as the LAST button, with its own `count`. A `more: true` option goes to the Filters panel as a
+removable chip. `toolbar.showAdd: false` hides the toolbar's "New" button when the page has its own
+primary action, e.g. a header button that opens the create dialog through `?create=1`.
+
 ### Active / inactive preset
 
 For a boolean "active" column, `activeFilter(key = 'active', overrides?)` returns that filter

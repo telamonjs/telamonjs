@@ -290,6 +290,29 @@ Without the preview feature, the run warns:
 packages/shared/prisma/schema/schema.prisma: add "partialIndexes" to previewFeatures of the generator block: unique.where of tasks needs it (prisma validate refuses where: without it)
 ```
 
+## Read-only modules
+
+`readOnly: true` is for rows only the server writes (an audit-like child). The
+API has `GET` list and `GET /:id` and nothing else (POST, PATCH and DELETE
+answer 404), with no DTOs; the service base has no `create`, `update`,
+`remove` nor their hooks; the permission catalog gets the read code only; the
+REST client only reads; the web config has no form, validation, mutations,
+create dialog nor row actions, so the list has no "New" button. It works as a
+list, a detail tab and a child tab of a `parent`. The spec seeds rows through
+Prisma, tests list and read, and asserts that POST, PATCH and DELETE answer 404.
+`readOnly` together with `insertOnly` is refused when the definition loads.
+
+## Status buttons and the list header
+
+`list.status: { field, groups?, default?, more?, tones? }` draws an enum filter
+of `list.filters` as buttons with a row count each: the groups, the ungrouped
+values, then "All" last; `more` values go to the Filters panel; the list opens on
+`default`. The other filters go in the Filters panel as removable chips, and the
+page keeps every filter in the URL (`urlSync`). The API adds
+`GET /<name>/<field>-counts` and expands a group id in `?<field>=`. The list page
+header carries the title, the definition's `description`, the menu icon and the
+"New" button.
+
 ## Insert-only modules and spec values
 
 With `insertOnly: true` in a definition, the controller has no `@Patch` nor

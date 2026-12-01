@@ -35,7 +35,7 @@ const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   json: [],
   ref: ['module', 'model', 'client', 'display'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'insertOnly', 'spec', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'description', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'insertOnly', 'readOnly', 'spec', 'own', 'meta']
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const PASCAL = /^[A-Z][A-Za-z0-9]*$/
@@ -210,15 +210,16 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   // ── list ──────────────────────────────────────────────────────────────────
   const filters: unknown[] = isObj(d.list) && Array.isArray(d.list.filters) ? d.list.filters : []
   if (d.list !== undefined) {
-    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters }')
+    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, status }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status'].includes(key)) add('list', `unknown key "${key}"`)
       if (l.columns !== undefined) fieldList('list.columns', l.columns)
       if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
       if (l.filters !== undefined) {
         fieldList('list.filters', l.filters, (n, t) => (t === 'ref' || t === 'enum' ? undefined : `"${n}" is a ${t} field; filters accept ref or enum fields only`))
       }
+      if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
       if (l.sort !== undefined) {
         if (!isObj(l.sort)) add('list.sort', "must be { by, order: 'asc' | 'desc' }")
         else {
@@ -230,6 +231,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       }
     }
   }
+
+  if (d.description !== undefined && !isText(d.description)) add('description', 'must be a non-empty string')
 
   // ── detail ────────────────────────────────────────────────────────────────
   if (d.detail !== undefined) {
@@ -285,6 +288,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     }
   }
   if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')
+  if (d.readOnly !== undefined && typeof d.readOnly !== 'boolean') add('readOnly', 'must be a boolean')
+  if (d.readOnly === true && d.insertOnly === true) add('readOnly', 'cannot be combined with insertOnly: a read-only module has no create either (drop insertOnly, or readOnly)')
   if (d.spec !== undefined) {
     if (!isObj(d.spec)) add('spec', 'must be { body?, change? }: JS expression sources for the generated spec')
     else
@@ -389,4 +394,57 @@ export function assertValidModule(input: unknown, options: ValidateModuleOptions
   if (issues.length === 0) return input as ModuleDefinition
   const head = `${options.file ? `${options.file}: ` : ''}invalid module definition (${issues.length} issue${issues.length === 1 ? '' : 's'})`
   throw new Error([head, ...issues.map(i => `  - ${i.path || '(definition)'}: ${i.message}`)].join('\n'))
+}
+
+const TONES = ['neutral', 'info', 'success', 'warning', 'danger']
+
+/** `list.status`: one single enum of `list.filters`, groups over its values, a default, `more` and `tones`. */
+function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (key: string, message: string) => void): void {
+  if (!isObj(status)) return add('list.status', 'must be { field, groups?, default?, more?, tones? }')
+  for (const key of Object.keys(status)) if (!['field', 'groups', 'default', 'more', 'tones'].includes(key)) add('list.status', `unknown key "${key}"`)
+  const field = isObj(fields[String(status.field)]) ? (fields[String(status.field)] as Obj) : undefined
+  if (!field || field.type !== 'enum' || field.multiple === true || !isObj(field.values)) {
+    return add('list.status.field', `${JSON.stringify(status.field)} must be a single (not multiple) enum field`)
+  }
+  if (!filters.includes(status.field)) add('list.status.field', `add "${String(status.field)}" to list.filters: the buttons filter through it`)
+  const values = Object.keys(field.values)
+  const grouped = new Set<string>()
+  const ids: string[] = []
+  if (status.groups !== undefined) {
+    if (!isObj(status.groups)) add('list.status.groups', 'must be { id: { label, values } }')
+    else {
+      for (const [id, g] of Object.entries(status.groups)) {
+        const at = `list.status.groups.${id}`
+        ids.push(id)
+        if (!ENUM_VALUE.test(id) || id === 'all' || values.includes(id)) add(at, 'the id is sent in the URL and the API: letters, digits, _ or -, not "all" nor a value of the enum')
+        if (!isObj(g) || !isText(g.label) || !Array.isArray(g.values) || g.values.length === 0) {
+          add(at, 'must be { label, values: [at least one value] }')
+          continue
+        }
+        for (const v of g.values) {
+          if (typeof v !== 'string' || !values.includes(v)) add(`${at}.values`, `${JSON.stringify(v)} is not a value of ${String(status.field)} (${values.join(', ')})`)
+          else if (grouped.has(v)) add(`${at}.values`, `"${v}" is already in another group`)
+          else grouped.add(v)
+        }
+      }
+    }
+  }
+  const more = Array.isArray(status.more) ? (status.more as unknown[]) : []
+  if (status.more !== undefined && !Array.isArray(status.more)) add('list.status.more', 'must be an array of values')
+  for (const v of more) {
+    if (typeof v !== 'string' || !values.includes(v)) add('list.status.more', `${JSON.stringify(v)} is not a value of ${String(status.field)}`)
+    else if (grouped.has(v)) add('list.status.more', `"${v}" is in a group: a group is always a button`)
+  }
+  if (status.default !== undefined && (typeof status.default !== 'string' || ![...ids, ...values].includes(status.default) || more.includes(status.default))) {
+    add('list.status.default', `must be a group id or a value that is a button, got ${JSON.stringify(status.default)}`)
+  }
+  if (status.tones !== undefined) {
+    if (!isObj(status.tones)) add('list.status.tones', `must be { value: ${TONES.map((t) => `'${t}'`).join(' | ')} }`)
+    else {
+      for (const [k, t] of Object.entries(status.tones)) {
+        if (![...ids, ...values].includes(k)) add('list.status.tones', `"${k}" is neither a group id nor a value`)
+        if (typeof t !== 'string' || !TONES.includes(t)) add(`list.status.tones.${k}`, `must be one of: ${TONES.join(', ')}`)
+      }
+    }
+  }
 }

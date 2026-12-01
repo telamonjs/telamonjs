@@ -298,6 +298,46 @@ describe('validateModule', () => {
       expectIssue(d => (d.own = 'page.tsx'), 'own', /array of file names/)
     })
 
+    describe('list.status', () => {
+      const status = (over: Obj = {}) => (d: Obj) => {
+        Object.assign(d.fields as Obj, { state: { type: 'enum', label: 'S', values: { a: 'A', b: 'B', c: 'C' } } })
+        d.list = { filters: ['state'], status: { field: 'state', ...over } }
+      }
+      it('accepts groups, a default, more and tones', () => {
+        expect(issuesOf(status({ groups: { open: { label: 'Open', values: ['a', 'b'] } }, default: 'open', more: ['c'], tones: { open: 'info', c: 'neutral' } }))).toEqual([])
+      })
+      it('refuses a field that is not a single enum of list.filters', () => {
+        expectIssue(status({ field: 'name' }), 'list.status.field', /single \(not multiple\) enum/)
+        expectIssue((d) => {
+          status()(d)
+          d.list = { status: { field: 'state' } }
+        }, 'list.status.field', /add "state" to list.filters/)
+      })
+      it('refuses a group id that is an enum value or "all", an unknown or repeated value', () => {
+        expectIssue(status({ groups: { a: { label: 'A', values: ['b'] } } }), 'list.status.groups.a', /not "all" nor a value/)
+        expectIssue(status({ groups: { all: { label: 'A', values: ['b'] } } }), 'list.status.groups.all', /not "all"/)
+        expectIssue(status({ groups: { g: { label: 'G', values: ['zzz'] } } }), 'list.status.groups.g.values', /not a value of state/)
+        expectIssue(status({ groups: { g: { label: 'G', values: ['a'] }, h: { label: 'H', values: ['a'] } } }), 'list.status.groups.h.values', /already in another group/)
+      })
+      it('refuses a default or more outside the buttons, and a bad tone', () => {
+        expectIssue(status({ default: 'zzz' }), 'list.status.default', /group id or a value/)
+        expectIssue(status({ more: ['c'], default: 'c' }), 'list.status.default', /group id or a value/)
+        expectIssue(status({ groups: { g: { label: 'G', values: ['a'] } }, more: ['a'] }), 'list.status.more', /in a group/)
+        expectIssue(status({ tones: { a: 'pink' } }), 'list.status.tones.a', /one of: neutral/)
+      })
+    })
+
+    it('description is a non-empty string', () => {
+      expect(issuesOf(d => Object.assign(d, { description: 'Rows of the day' }))).toEqual([])
+      expectIssue(d => Object.assign(d, { description: ' ' }), 'description', /non-empty string/)
+    })
+
+    it('readOnly is a boolean and cannot be combined with insertOnly', () => {
+      expect(issuesOf(d => Object.assign(d, { readOnly: true }))).toEqual([])
+      expectIssue(d => (d.readOnly = 'yes'), 'readOnly', /boolean/)
+      expectIssue(d => Object.assign(d, { readOnly: true, insertOnly: true }), 'readOnly', /cannot be combined with insertOnly/)
+    })
+
     it('insertOnly is a boolean; spec is { body?, change? } of expression sources', () => {
       expect(issuesOf(d => Object.assign(d, { insertOnly: true, spec: { body: '{ day: 3 }', change: '{ name: `n-${uniq()}` }' } }))).toEqual([])
       expectIssue(d => (d.insertOnly = 'yes'), 'insertOnly', /boolean/)

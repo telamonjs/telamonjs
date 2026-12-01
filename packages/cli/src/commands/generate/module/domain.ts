@@ -86,6 +86,13 @@ export function domainFile(mod: NormalizedModule): string {
 export type ${enumType(mod, f.name)} = (typeof ${enumConst(mod.model, f.name)})[number]
 `
   )
+  // status buttons: the groups of values, shared by the API (expands `?status=<group>`) and the web (sums the counts)
+  const status = mod.list.status
+  const groups = status?.groups.length
+    ? `\nexport const ${enumConst(mod.model, `${status.field}Groups`)} = {\n${status.groups
+        .map((g) => `  ${key(g.id)}: [${g.values.map(q).join(', ')}],`)
+        .join('\n')}\n} as const\n`
+    : ''
   const orNull = (f: NormalizedField) => (nullable(f) ? ' | null' : '')
   const props = mod.fields.flatMap((f) => {
     const own = `  ${f.column}: ${wireType(f, mod)}${orNull(f)}`
@@ -104,7 +111,7 @@ export type ${enumType(mod, f.name)} = (typeof ${enumConst(mod.model, f.name)})[
  * client components import this file, and an import here could pull Prisma
  * or Node built-ins into the browser bundle.
  */
-${lists.map((l) => `\n${l}`).join('')}
+${lists.map((l) => `\n${l}`).join('')}${groups}
 /** A row as the API answers it (dates as 'YYYY-MM-DD', decimals as numbers). */
 export interface ${mod.model} {
   id: string
