@@ -1,6 +1,6 @@
 'use client'
 
-import { isValidElement, useId, useMemo, useState, type ReactNode } from 'react'
+import { isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
@@ -35,10 +35,33 @@ export interface SignInFormValues {
   /** What the user typed in the identifier field, after `normalizeIdentifier`. */
   identifier: string
   password: string
+  /**
+   * On the second-factor step, the code under `secondFactor.fieldName`
+   * (default `'code'`) or the recovery code under its own key.
+   */
+  [secondFactorField: string]: string
 }
 
 /** Outcome of a sign-in attempt; next-auth's `SignInResponse` already fits. */
 export type SignInFormResult = { error?: string | null; code?: string | null } | void
+
+/** A second-factor step, entered when sign-in fails with the error `code`. */
+export interface SignInFormSecondFactor {
+  /** Error code (a `CredentialsSignin` subclass's `code`) meaning "ask for the code". */
+  code: string
+  /** Error code meaning "wrong code": shows the localized error and keeps the code step. */
+  invalidCode?: string
+  /** Key the code is sent under, next to the identifier and password. Default: `'code'`. */
+  fieldName?: string
+  /** Offers "use a recovery code", sent under `fieldName` (default `'recoveryCode'`). */
+  recovery?: boolean | { fieldName?: string }
+  /** Label of the code input. Default: localized "Verification code". */
+  label?: I18nText
+  /** Helper text under the code input. Default: localized "Enter the code from your authenticator app." */
+  description?: I18nText
+}
+
+type Credentials = { identifier: string; password: string }
 
 export interface SignInFormProps {
   /** Key the identifier is sent under to the credentials provider. Default: `'email'`. */
@@ -67,6 +90,12 @@ export interface SignInFormProps {
    * A value may be a React node, e.g. a message with an action link.
    */
   errorMessages?: Record<string, I18nText | ReactNode>
+  /**
+   * Handles a second factor asked by `authorize()`: when sign-in fails with
+   * `secondFactor.code`, the form keeps the identifier and password, asks for
+   * a one-time code and signs in again with it under `fieldName`.
+   */
+  secondFactor?: SignInFormSecondFactor
   /**
    * An error to show before any attempt, e.g. from a `?error=ticket` the page
    * read. Same alert (and `errorClassName`, called with `undefined`) as a failed
@@ -99,8 +128,9 @@ export interface SignInFormProps {
  *
  * Validates with zod, shows a password visibility toggle, stays pending until
  * navigation, maps next-auth errors to localized messages and only follows a
- * `?callbackUrl` on the same origin (no open redirect). Branding goes around
- * it: the component renders the form only.
+ * `?callbackUrl` on the same origin (no open redirect). With `secondFactor`,
+ * a code asked by `authorize()` gets its own step. Branding goes around it:
+ * the component renders the form only.
  *
  * @example
  * ```tsx
@@ -118,6 +148,7 @@ export function SignInForm({
   callbackUrl = '/',
   forgotPasswordHref,
   errorMessages,
+  secondFactor,
   initialError,
   errorClassName,
   onSubmit,
@@ -135,6 +166,15 @@ export function SignInForm({
   const [attempted, setAttempted] = useState(false)
   const shownError = attempted ? error : isMessageRef(initialError) ? text(initialError) : initialError
   const [showPassword, setShowPassword] = useState(false)
+  // The second-factor step: the credentials it signs in with again, and which code it asks for.
+  const [step, setStep] = useState<{ values: Credentials; recovery: boolean } | null>(null)
+  const [factorCode, setFactorCode] = useState('')
+  const [factorError, setFactorError] = useState<string>()
+  const factorRef = useRef<HTMLInputElement>(null)
+  // Focus the code input on entering the step, switching code kind and after a failed attempt.
+  useEffect(() => {
+    if (step && !pending) factorRef.current?.focus()
+  }, [step, pending])
 
   const schema = useMemo(() => {
     const required = t('validation.required')
@@ -150,7 +190,7 @@ export function SignInForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<SignInFormValues>({
+  } = useForm<Credentials>({
     resolver: zodResolver(schema),
     defaultValues: { identifier: '', password: '' },
   })
@@ -159,30 +199,40 @@ export function SignInForm({
     const custom = (res.code && errorMessages?.[res.code]) || (res.error && errorMessages?.[res.error])
     if (isValidElement(custom)) return custom
     if (custom) return text(custom as I18nText) ?? ''
+    // On the code step, the server asking for the code again also means it rejected this one.
+    if (secondFactor && res.code && (res.code === secondFactor.invalidCode || (step && res.code === secondFactor.code)))
+      return t('auth.secondFactorInvalid')
     return res.error === 'CredentialsSignin' ? t('auth.invalidCredentials') : t('auth.signInError')
   }
 
-  const submit = handleSubmit(async (raw) => {
+  const codeField = secondFactor?.fieldName ?? 'code'
+  const recoveryField =
+    (typeof secondFactor?.recovery === 'object' && secondFactor.recovery.fieldName) || 'recoveryCode'
+
+  const attempt = async (values: Credentials, factor?: Record<string, string>) => {
     setPending(true)
     setError(null)
-    const values = {
-      identifier: normalizeIdentifier ? normalizeIdentifier(raw.identifier) : raw.identifier,
-      password: raw.password,
-    }
     const url =
       sameOriginPath(new URLSearchParams(window.location.search).get('callbackUrl')) ??
       sameOriginPath(callbackUrl) ??
       '/'
     try {
       const res = onSubmit
-        ? await onSubmit(values)
+        ? await onSubmit({ ...values, ...factor })
         : await signIn('credentials', {
             [identifierName]: values.identifier,
             password: values.password,
+            ...factor,
             redirect: false,
             callbackUrl: url,
           })
+      if (res?.error && !step && secondFactor && res.code === secondFactor.code) {
+        setStep({ values, recovery: false })
+        setPending(false)
+        return
+      }
       if (res?.error) {
+        if (step) setFactorCode('')
         setErrorCode(res.code ?? res.error ?? undefined)
         setError(errorText(res))
         setPending(false)
@@ -199,16 +249,45 @@ export function SignInForm({
       setError(t('auth.signInError'))
       setPending(false)
     }
-  })
+  }
+
+  const submit = handleSubmit((raw) =>
+    attempt({
+      identifier: normalizeIdentifier ? normalizeIdentifier(raw.identifier) : raw.identifier,
+      password: raw.password,
+    })
+  )
+
+  const submitFactor = (current: NonNullable<typeof step>) => {
+    // An authenticator code may be pasted as "123 456"; a recovery code keeps its inner characters.
+    const value = current.recovery ? factorCode.trim() : factorCode.replace(/\s/g, '')
+    if (!value) {
+      setFactorError(t('validation.required'))
+      factorRef.current?.focus()
+      return
+    }
+    setFactorError(undefined)
+    return attempt(current.values, { [current.recovery ? recoveryField : codeField]: value })
+  }
+
+  const changeStep = (next: typeof step) => {
+    setStep(next)
+    setFactorCode('')
+    setFactorError(undefined)
+    setError(null)
+  }
 
   const identifierId = `${id}-identifier`
   const passwordId = `${id}-password`
+  const factorId = `${id}-factor`
 
   return (
     <form
       onSubmit={e => {
         setAttempted(true) // clears initialError even when validation stops the attempt
-        return submit(e)
+        if (!step) return submit(e)
+        e.preventDefault()
+        return submitFactor(step)
       }}
       noValidate className={cn('space-y-4', className)}>
       {shownError && (
@@ -223,70 +302,131 @@ export function SignInForm({
         </div>
       )}
 
-      <div className='space-y-2'>
-        <Label htmlFor={identifierId}>{text(identifierLabel) ?? t('auth.identifierLabel')}</Label>
-        <Input
-          id={identifierId}
-          type={identifierType}
-          autoComplete='username'
-          autoCapitalize='none'
-          autoCorrect='off'
-          spellCheck={false}
-          placeholder={text(identifierPlaceholder)}
-          // opt-in: a page whose only task is signing in
-          autoFocus={autoFocus}
-          disabled={pending}
-          aria-invalid={errors.identifier ? true : undefined}
-          aria-describedby={errors.identifier ? `${identifierId}-error` : undefined}
-          {...register('identifier')}
-        />
-        <FieldError id={`${identifierId}-error`} message={errors.identifier?.message} />
-      </div>
-
-      <div className='space-y-2'>
-        <Label htmlFor={passwordId}>{t('auth.passwordLabel')}</Label>
-        <div className='relative'>
+      {step ? (
+        // The identifier and password stay in `step.values`; only the code is asked for.
+        <div className='space-y-2'>
+          <Label htmlFor={factorId}>
+            {step.recovery
+              ? t('auth.recoveryCodeLabel')
+              : (text(secondFactor?.label) ?? t('auth.secondFactorLabel'))}
+          </Label>
           <Input
-            id={passwordId}
-            type={showPassword ? 'text' : 'password'}
-            autoComplete='current-password'
-            placeholder={text(passwordPlaceholder)}
-            className='pr-10'
+            ref={factorRef}
+            id={factorId}
+            type='text'
+            inputMode={step.recovery ? 'text' : 'numeric'}
+            autoComplete={step.recovery ? 'off' : 'one-time-code'}
+            autoCapitalize='none'
+            autoCorrect='off'
+            spellCheck={false}
+            value={factorCode}
+            onChange={(e) => setFactorCode(e.target.value)}
             disabled={pending}
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={errors.password ? `${passwordId}-error` : undefined}
-            {...register('password')}
+            aria-invalid={factorError ? true : undefined}
+            aria-describedby={[`${factorId}-description`, factorError && `${factorId}-error`].filter(Boolean).join(' ')}
           />
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon'
-            className='absolute right-0 top-0 text-muted-foreground hover:bg-transparent'
-            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-            aria-controls={passwordId}
-            onClick={() => setShowPassword((v) => !v)}
-          >
-            {showPassword ? <EyeOff aria-hidden='true' /> : <Eye aria-hidden='true' />}
-          </Button>
+          <p id={`${factorId}-description`} className='text-sm text-muted-foreground'>
+            {step.recovery
+              ? t('auth.recoveryCodeDescription')
+              : (text(secondFactor?.description) ?? t('auth.secondFactorDescription'))}
+          </p>
+          <FieldError id={`${factorId}-error`} message={factorError} />
         </div>
-        <FieldError id={`${passwordId}-error`} message={errors.password?.message} />
-      </div>
+      ) : (
+        <>
+          <div className='space-y-2'>
+            <Label htmlFor={identifierId}>{text(identifierLabel) ?? t('auth.identifierLabel')}</Label>
+            <Input
+              id={identifierId}
+              type={identifierType}
+              autoComplete='username'
+              autoCapitalize='none'
+              autoCorrect='off'
+              spellCheck={false}
+              placeholder={text(identifierPlaceholder)}
+              // opt-in: a page whose only task is signing in
+              autoFocus={autoFocus}
+              disabled={pending}
+              aria-invalid={errors.identifier ? true : undefined}
+              aria-describedby={errors.identifier ? `${identifierId}-error` : undefined}
+              {...register('identifier')}
+            />
+            <FieldError id={`${identifierId}-error`} message={errors.identifier?.message} />
+          </div>
 
-      {forgotPasswordHref && (
-        <div className='flex justify-end'>
-          <Link
-            href={forgotPasswordHref}
-            className='text-sm text-muted-foreground hover:text-foreground hover:underline'
-          >
-            {t('auth.forgotPassword')}
-          </Link>
-        </div>
+          <div className='space-y-2'>
+            <Label htmlFor={passwordId}>{t('auth.passwordLabel')}</Label>
+            <div className='relative'>
+              <Input
+                id={passwordId}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete='current-password'
+                placeholder={text(passwordPlaceholder)}
+                className='pr-10'
+                disabled={pending}
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? `${passwordId}-error` : undefined}
+                {...register('password')}
+              />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                className='absolute right-0 top-0 text-muted-foreground hover:bg-transparent'
+                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                aria-controls={passwordId}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? <EyeOff aria-hidden='true' /> : <Eye aria-hidden='true' />}
+              </Button>
+            </div>
+            <FieldError id={`${passwordId}-error`} message={errors.password?.message} />
+          </div>
+
+          {forgotPasswordHref && (
+            <div className='flex justify-end'>
+              <Link
+                href={forgotPasswordHref}
+                className='text-sm text-muted-foreground hover:text-foreground hover:underline'
+              >
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
+          )}
+        </>
       )}
 
       {/* data-testid kept from the CLI template's form, which e2e suites already target */}
       <Button type='submit' className={cn('w-full', submitClassName)} loading={pending} data-testid='submit-button'>
-        {pending ? t('auth.submitting') : t('auth.submit')}
+        {pending ? t('auth.submitting') : step ? t('auth.secondFactorSubmit') : t('auth.submit')}
       </Button>
+
+      {step && (
+        <div className='flex flex-wrap justify-between gap-2'>
+          <Button
+            type='button'
+            variant='link'
+            className='h-auto p-0 text-muted-foreground'
+            disabled={pending}
+            onClick={() => changeStep(null)}
+            data-testid='second-factor-back'
+          >
+            {t('auth.secondFactorBack')}
+          </Button>
+          {secondFactor?.recovery && (
+            <Button
+              type='button'
+              variant='link'
+              className='h-auto p-0 text-muted-foreground'
+              disabled={pending}
+              onClick={() => changeStep({ ...step, recovery: !step.recovery })}
+              data-testid='second-factor-switch'
+            >
+              {step.recovery ? t('auth.useAuthenticatorCode') : t('auth.useRecoveryCode')}
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   )
 }

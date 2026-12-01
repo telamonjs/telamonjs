@@ -202,6 +202,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "RadioGroupItem",
   "ReportLayout",
   "ReportTable",
+  "ResetPasswordForm",
   "ResizableHandle",
   "ResizablePanel",
   "ResizablePanelGroup",

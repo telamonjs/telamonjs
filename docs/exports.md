@@ -213,6 +213,7 @@ Runtime:
 - `RadioGroupItem`
 - `ReportLayout`
 - `ReportTable`
+- `ResetPasswordForm`
 - `ResizableHandle`
 - `ResizablePanel`
 - `ResizablePanelGroup`
@@ -572,6 +573,8 @@ Types:
 - `ReportTableColumn` (type)
 - `ReportTableLabels` (type)
 - `ReportTableProps` (type)
+- `ResetPasswordFormProps` (type)
+- `ResetPasswordFormResult` (type)
 - `RichSelectorCommonProps` (type)
 - `RichSelectorFieldInjectedProps` (type)
 - `RichSelectorFieldLoadContext` (type)
@@ -596,6 +599,7 @@ Types:
 - `ShellPageProps` (type)
 - `SignInFormProps` (type)
 - `SignInFormResult` (type)
+- `SignInFormSecondFactor` (type)
 - `SignInFormValues` (type)
 - `SingleMenuItem` (type)
 - `SortField` (type)

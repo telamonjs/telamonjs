@@ -7759,7 +7759,7 @@ outgrow a dialog; see [Standalone form pages](/docs/patterns/edit-page).
 
 | Component | What it is |
 | --- | --- |
-| [SignInForm & ForgotPasswordForm](/docs/components/sign-in-form) | Credentials sign-in over next-auth and a forgot-password form |
+| [SignInForm, ForgotPasswordForm & ResetPasswordForm](/docs/components/sign-in-form) | Credentials sign-in over next-auth with an optional second-factor step, forgot-password and reset-password forms |
 
 ## Forms
 
@@ -11960,14 +11960,15 @@ export default function OnboardingPage() {
 
 ---
 
-# SignInForm & ForgotPasswordForm
+# SignInForm, ForgotPasswordForm & ResetPasswordForm
 
-> Credentials sign-in over next-auth and a forgot-password form, localized, validated and safe against open redirects and account probing
+> Credentials sign-in over next-auth (with an optional second-factor step), a forgot-password form and the reset-password form its link lands on, localized, validated and safe against open redirects and account probing
 
 Source: apps/docs/content/docs/components/sign-in-form.mdx
 
-The sign-in and forgot-password forms every app used to copy from the CLI template. They render
-the form only: branding, the card and any extra links go around them in your page.
+The sign-in, forgot-password and reset-password forms every app used to copy from the CLI
+template. They render the form only: branding, the card and any extra links go around them in
+your page.
 
 ```tsx
 // src/app/(auth)/sign-in/page.tsx — a Server Component is fine
@@ -11998,7 +11999,25 @@ export default function ForgotPasswordPage() {
 }
 ```
 
-Both read their text from the library messages (`telamonjs.auth.*`, `telamonjs.validation.*`),
+```tsx
+// src/app/(auth)/reset-password/page.tsx — the page the emailed link opens
+'use client'
+import { useSearchParams } from 'next/navigation'
+import { ResetPasswordForm } from '@telamonjs/ui'
+import { authApi } from '@/lib/api/auth-client'
+
+export default function ResetPasswordPage() {
+  const token = useSearchParams().get('token') ?? ''
+  return (
+    <ResetPasswordForm
+      onSubmit={(password) => authApi.resetPassword(token, password)}
+      signInHref='/sign-in'
+    />
+  )
+}
+```
+
+All three read their text from the library messages (`telamonjs.auth.*`, `telamonjs.validation.*`),
 so the page must sit under `AppProviders` (the generated root layout already does this).
 
 ---
@@ -12074,6 +12093,55 @@ role:
 `onSubmit` replaces the `signIn` call. Resolve `{ error, code }` to show an error (mapped as
 above), or anything else to continue to `onSuccess` / navigation.
 
+### Second factor (TOTP)
+
+When `authorize()` asks for a one-time code by throwing a `CredentialsSignin` subclass, pass
+`secondFactor` with the error codes it throws:
+
+```tsx
+// src/auth.ts — inside the credentials provider
+class MfaRequired extends CredentialsSignin {
+  code = 'mfa_required'
+}
+class MfaInvalid extends CredentialsSignin {
+  code = 'mfa_invalid'
+}
+
+async authorize(credentials) {
+  const user = await checkPassword(credentials.email, credentials.password)
+  if (!user) return null
+  if (user.totpEnabled) {
+    if (!credentials.code && !credentials.recoveryCode) throw new MfaRequired()
+    if (!(await verifySecondFactor(user, credentials))) throw new MfaInvalid()
+  }
+  return user
+}
+
+// the page
+<SignInForm secondFactor={{ code: 'mfa_required', invalidCode: 'mfa_invalid', recovery: true }} />
+```
+
+- A sign-in that fails with `secondFactor.code` switches the form to a code step: the identifier
+  and password are kept but hidden, and a one-time-code input (`inputMode="numeric"`,
+  `autoComplete="one-time-code"`) takes the focus. Spaces in a pasted code are dropped.
+- Submitting signs in again the same way (`signIn('credentials', ...)` or your `onSubmit`) with
+  the identifier, the password and the code under `fieldName` (default `'code'`).
+- `invalidCode` shows a localized "Invalid code" and keeps the code step, with the input cleared.
+  So does the server asking for `code` again. `errorMessages` still overrides both by code.
+- A "Back" link returns to the first step with the identifier and password still filled in.
+- `recovery: true` adds a "Use a recovery code" link that switches to a text input sent under
+  `'recoveryCode'` instead of the code (`recovery: { fieldName }` renames the key), and a link
+  back to the authenticator code.
+
+| `secondFactor` key | Type | Default |
+| --- | --- | --- |
+| `code` | `string`, the error code meaning "ask for the code" | required |
+| `invalidCode` | `string`, the error code meaning "wrong code" | — |
+| `fieldName` | `string`, the key the code is sent under | `'code'` |
+| `recovery` | `boolean \| { fieldName?: string }`, offers a recovery code | no recovery |
+| `label` | `I18nText`, the code input's label | localized "Verification code" |
+| `description` | `I18nText`, helper text under the code input | localized "Enter the code from your authenticator app." |
+
 ### Props
 
 | Prop | Type | Default |
@@ -12088,6 +12156,7 @@ above), or anything else to continue to `onSuccess` / navigation.
 | `callbackUrl` | `string`, used when the URL has no same-origin `?callbackUrl` | `'/'` |
 | `forgotPasswordHref` | `string`, renders the "Forgot your password?" link | no link |
 | `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error `code`, then `error`; a node can carry an action link | — |
+| `secondFactor` | `SignInFormSecondFactor`, a code step for a second factor (see above) | — |
 | `initialError` | `I18nText \| ReactNode`, shown before any attempt, cleared by the next submit | — |
 | `onSubmit` | `(values: SignInFormValues) => Promise<SignInFormResult>` | next-auth `signIn` |
 | `onSuccess` | `(url: string) => void \| Promise<void>` | `router.push` + `router.refresh` |
@@ -12095,7 +12164,8 @@ above), or anything else to continue to `onSuccess` / navigation.
 | `submitClassName` | `string`, on the submit button (merged with `w-full`) | — |
 | `errorClassName` | `string \| (code) => string \| undefined`, merged over the destructive alert style; the function form restyles one error code | — |
 
-`SignInFormValues` is `{ identifier: string; password: string }`. `SignInFormResult` is
+`SignInFormValues` is `{ identifier: string; password: string }`, plus the code under its key on
+the second-factor step. `SignInFormResult` is
 `{ error?: string | null; code?: string | null } | void`, which next-auth's `SignInResponse` fits.
 
 ---
@@ -12129,6 +12199,50 @@ above), or anything else to continue to `onSuccess` / navigation.
 | `errorClassName` | `string`, merged over the alert style | — |
 | `signInHref` | `string`, renders "Back to sign in" in both states | no link |
 | `className` | `string` | — |
+
+---
+
+## ResetPasswordForm
+
+The page the reset link lands on. The token stays in your app: close over it in `onSubmit`.
+
+- Asks for the new password twice. Both are required, the first must have at least `minLength`
+  characters (shown as a hint under the field) and the second must match, with localized messages.
+- The button is pending while `onSubmit` runs. `{ success: true }` replaces the form with a
+  success message (`role="status"`) and the "Back to sign in" link.
+- `{ success: false, error }` shows `errorMessages[error]`, or a generic localized error; a
+  rejection shows the generic error, never its text. The form stays for another try.
+- A token error replaces the form with the message, a hint to request a new link and the sign-in
+  link. `invalidToken` and `expiredToken` are token errors with default messages; `tokenErrorCodes`
+  replaces that list (map its codes in `errorMessages`):
+
+```tsx
+<ResetPasswordForm
+  onSubmit={async (password) => {
+    const res = await authApi.resetPassword(token, password)
+    return res.ok ? { success: true } : { success: false, error: res.code }
+  }}
+  minLength={12}
+  signInHref='/sign-in'
+  tokenErrorCodes={['invalidToken', 'expiredToken', 'usedToken']}
+  errorMessages={{ usedToken: 'This link was already used.', weakPassword: 'Choose a less common password.' }}
+/>
+```
+
+| Prop | Type | Default |
+| --- | --- | --- |
+| `onSubmit` | `(password: string) => Promise<ResetPasswordFormResult>` | — |
+| `minLength` | `number`, shown as a hint and validated | `8` |
+| `signInHref` | `string`, renders "Back to sign in" in the form, the success state and next to a token error | no link |
+| `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error code; overrides the token defaults | — |
+| `tokenErrorCodes` | `string[]`, the codes meaning the link is dead | `['invalidToken', 'expiredToken']` |
+| `description` | `I18nText`, helper text under the new password field | — |
+| `autoFocus` | `boolean` | `false` |
+| `submitClassName` | `string`, on the submit button | — |
+| `errorClassName` | `string`, merged over the alert style | — |
+| `className` | `string` | — |
+
+`ResetPasswordFormResult` is `{ success: true } | { success: false; error?: string }`.
 
 ## Related
 

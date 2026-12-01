@@ -334,4 +334,214 @@ describe('SignInForm', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     })
   })
+
+  describe('secondFactor', () => {
+    const fail = (code: string) => ({ ok: false, error: 'CredentialsSignin', code, status: 401, url: null })
+    const mfa = { code: 'mfa_required', invalidCode: 'mfa_invalid' }
+
+    /** Submits the credentials and lands on the code step. */
+    async function toCodeStep() {
+      signIn.mockResolvedValueOnce(fail('mfa_required'))
+      const user = await fillAndSubmit()
+      await screen.findByLabelText('Código de verificação')
+      return user
+    }
+
+    describe('Rendering', () => {
+      it('replaces the identifier and password with a focused one-time-code input', async () => {
+        render(<SignInForm secondFactor={mfa} forgotPasswordHref='/forgot-password' />)
+        await toCodeStep()
+        const code = screen.getByLabelText('Código de verificação')
+        expect(code).toHaveAttribute('inputmode', 'numeric')
+        expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+        await waitFor(() => expect(code).toHaveFocus())
+        expect(code).toHaveAccessibleDescription('Digite o código do seu aplicativo autenticador.')
+        expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'Esqueceu a senha?' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Verificar' })).toHaveAttribute('type', 'submit')
+        expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Usar um código de recuperação' })).not.toBeInTheDocument()
+        // entering the step is not an error
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+
+      it('takes a custom label and description (I18nText)', async () => {
+        render(
+          <SignInForm
+            secondFactor={{ ...mfa, label: msg('telamonjs.auth.recoveryCodeLabel'), description: 'Six digits' }}
+          />
+        )
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await fillAndSubmit()
+        const code = await screen.findByLabelText('Código de recuperação')
+        expect(code).toHaveAccessibleDescription('Six digits')
+      })
+    })
+
+    describe('Interactions', () => {
+      it('signs in again with the identifier, the password and the code under fieldName', async () => {
+        render(<SignInForm identifierName='login' identifierType='text' secondFactor={{ ...mfa, fieldName: 'totp' }} />)
+        const user = await toCodeStep()
+        await user.type(screen.getByLabelText('Código de verificação'), '123 456')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/'))
+        expect(signIn).toHaveBeenLastCalledWith('credentials', {
+          login: 'ana@example.com',
+          password: 'secret',
+          totp: '123456',
+          redirect: false,
+          callbackUrl: '/',
+        })
+      })
+
+      it('sends the code under "code" by default, and through onSubmit too', async () => {
+        const onSubmit = vi.fn().mockResolvedValueOnce(fail('mfa_required')).mockResolvedValueOnce(undefined)
+        render(<SignInForm secondFactor={mfa} onSubmit={onSubmit} />)
+        const user = await fillAndSubmit()
+        await user.type(await screen.findByLabelText('Código de verificação'), '654321')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(onSubmit).toHaveBeenLastCalledWith({ identifier: 'ana@example.com', password: 'secret', code: '654321' })
+        expect(signIn).not.toHaveBeenCalled()
+      })
+
+      it('"back" returns to the first step with the identifier and password kept', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        await user.click(screen.getByRole('button', { name: 'Voltar' }))
+        expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
+        expect(screen.getByLabelText('Senha')).toHaveValue('secret')
+        expect(screen.queryByLabelText('Código de verificação')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+      })
+
+      it('recovery: switches to a text input sent under "recoveryCode", and back', async () => {
+        render(<SignInForm secondFactor={{ ...mfa, recovery: true }} />)
+        const user = await toCodeStep()
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        const recovery = screen.getByLabelText('Código de recuperação')
+        expect(recovery).toHaveAttribute('inputmode', 'text')
+        expect(recovery).not.toHaveAttribute('autocomplete', 'one-time-code')
+        await waitFor(() => expect(recovery).toHaveFocus())
+
+        await user.click(screen.getByRole('button', { name: 'Usar o código do autenticador' }))
+        expect(screen.getByLabelText('Código de verificação')).toHaveAttribute('inputmode', 'numeric')
+
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        await user.type(screen.getByLabelText('Código de recuperação'), ' abcd-efgh ')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn.mock.calls.at(-1)?.[1]).toMatchObject({ recoveryCode: 'abcd-efgh' })
+        expect(signIn.mock.calls.at(-1)?.[1]).not.toHaveProperty('code')
+      })
+
+      it('recovery: { fieldName } sets the recovery key', async () => {
+        render(<SignInForm secondFactor={{ ...mfa, recovery: { fieldName: 'backup' } }} />)
+        const user = await toCodeStep()
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        await user.type(screen.getByLabelText('Código de recuperação'), 'abcd')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn.mock.calls.at(-1)?.[1]).toMatchObject({ backup: 'abcd' })
+      })
+    })
+
+    describe('State Management', () => {
+      it('a wrong code shows the localized error and keeps the code step, cleared and focused', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        const code = screen.getByLabelText('Código de verificação')
+        await user.type(code, '000000')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido. Tente novamente.')
+        expect(code).toHaveValue('')
+        await waitFor(() => expect(code).toHaveFocus())
+        expect(push).not.toHaveBeenCalled()
+      })
+
+      it('errorMessages overrides the wrong-code message', async () => {
+        render(<SignInForm secondFactor={mfa} errorMessages={{ mfa_invalid: 'Nope, try the next code.' }} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await user.type(screen.getByLabelText('Código de verificação'), '000000')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Nope, try the next code.')
+      })
+
+      it('requires the code before signing in again', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByText('Campo obrigatório')).toBeInTheDocument()
+        expect(screen.getByLabelText('Código de verificação')).toHaveAttribute('aria-invalid', 'true')
+        expect(signIn).toHaveBeenCalledTimes(1)
+      })
+
+      it('is pending while verifying: busy button, code input disabled', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        let resolve!: (v: typeof ok) => void
+        signIn.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+        await user.type(screen.getByLabelText('Código de verificação'), '123456')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByRole('button', { name: /Entrando/ })).toHaveAttribute('aria-busy', 'true')
+        expect(screen.getByLabelText('Código de verificação')).toBeDisabled()
+        await act(async () => resolve(ok))
+      })
+    })
+
+    describe('Edge Cases', () => {
+      it('without secondFactor, the code error is an ordinary credentials error', async () => {
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        render(<SignInForm />)
+        await fillAndSubmit()
+        expect(await screen.findByRole('alert')).toHaveTextContent('Credenciais inválidas')
+        expect(screen.queryByLabelText('Código de verificação')).not.toBeInTheDocument()
+      })
+
+      it('the server asking for the code again on the code step reads as a wrong code', async () => {
+        render(<SignInForm secondFactor={{ code: 'mfa_required' }} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await user.type(screen.getByLabelText('Código de verificação'), '111111')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido')
+      })
+
+      it('another error on the code step keeps the step; "back" clears the alert', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        signIn.mockRejectedValueOnce(new Error('network'))
+        await user.type(screen.getByLabelText('Código de verificação'), '123456')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar')
+        expect(screen.getByLabelText('Código de verificação')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Voltar' }))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+    })
+
+    describe('Accessibility', () => {
+      it('has no axe violations on the code step, idle, with a field error and with a wrong code', async () => {
+        const { container } = render(<SignInForm secondFactor={{ ...mfa, recovery: true }} />)
+        const user = await toCodeStep()
+        expect(await axe(container)).toHaveNoViolations()
+
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await screen.findByText('Campo obrigatório')
+        expect(await axe(container)).toHaveNoViolations()
+
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await user.type(screen.getByLabelText('Código de verificação'), '000000')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await screen.findByRole('alert')
+        expect(await axe(container)).toHaveNoViolations()
+
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        expect(await axe(container)).toHaveNoViolations()
+      })
+    })
+  })
 })

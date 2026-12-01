@@ -79,10 +79,13 @@ export type {
 // ============================================================================
 // AUTH FORMS
 // ============================================================================
-export { SignInForm, ForgotPasswordForm } from '../components/auth'
+export { SignInForm, ForgotPasswordForm, ResetPasswordForm } from '../components/auth'
 export type {
   SignInFormProps,
   SignInFormValues,
   SignInFormResult,
+  SignInFormSecondFactor,
   ForgotPasswordFormProps,
+  ResetPasswordFormProps,
+  ResetPasswordFormResult,
 } from '../components/auth'
