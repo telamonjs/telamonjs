@@ -31,6 +31,25 @@ describe('generate module engine', () => {
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
+  it('setPermission rewrites only the permission of the matched item, one line or spread by Prettier', () => {
+    const menu = [
+      "  { id: 'a', href: '/admin/a', permission: 'a.read' },",
+      '  {',
+      "    id: 'b',",
+      "    href: '/admin/b',",
+      "    permission: 'b.read',",
+      '  },',
+      "  { id: 'c', href: '/admin/c', permission: 'c.read' },",
+      '',
+    ].join('\n')
+    writeFileSync(at('menu.ts'), menu)
+    const plan = new GenerationPlan(root)
+    plan.setPermission(at('menu.ts'), /href: '\/admin\/b'/, "'x.read'")
+    plan.setPermission(at('menu.ts'), /href: '\/admin\/a'/, "'y.read'")
+    plan.setPermission(at('menu.ts'), /href: '\/admin\/none'/, "'z.read'")
+    expect(plan.read(at('menu.ts'))).toBe(menu.replace("'b.read'", "'x.read'").replace("'a.read'", "'y.read'"))
+  })
+
   describe('header', () => {
     it('round-trips: the sha is a hash of the body below the header', () => {
       const text = withHeader('src/a.ts', 'export const a = 1\n', SOURCE)

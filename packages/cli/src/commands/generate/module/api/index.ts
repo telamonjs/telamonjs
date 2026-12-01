@@ -10,7 +10,7 @@ import type { Layout } from '../../../_shared/layout.js'
 import { inverseRegion, withInverseRegion, type GenerationPlan } from '../engine.js'
 import type { Formatter } from '../format.js'
 import type { SharedLine } from '../../../../module/index.js'
-import type { NormalizedModule } from '../load.js'
+import { catalogCodes, type NormalizedModule } from '../load.js'
 import { NO_PRESET, type ComposedPreset } from '../presets.js'
 import { controllerFile, dtoFile, indexFile, nestNames, ownedModuleFile, ownedServiceFile, serviceBaseFile } from './nest.js'
 import { camelCase } from '../../utils/formatters.js'
@@ -72,6 +72,15 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   const shared = preset.sharedLines(mod, builtinSharedLines(mod, layout, root))
   for (const { path, manual, id: _id, ...options } of shared) {
     plan.insertLine(resolve(root, path), options, manual ?? `add ${options.line}`)
+  }
+  // A default code (`<name>.read` / `.write`) no module uses any more, after `permissions` or
+  // `readOnly` changed: the insert above never removes it, so drop its catalog line here
+  const used = new Set((ctx.modules ?? [mod]).flatMap(catalogCodes))
+  const stale = [`${mod.name}.read`, `${mod.name}.write`].filter((code) => !used.has(code))
+  const rbac = resolve(root, layout.rbac)
+  const catalog = plan.read(rbac)
+  if (catalog !== undefined && stale.length) {
+    plan.write(rbac, catalog.split('\n').filter((l) => !stale.includes(l.match(PERMISSION_ITEM)?.[1] ?? '')).join('\n'))
   }
 
   // A hand-written model the schema files do not show: warn only when no schema file

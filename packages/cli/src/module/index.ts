@@ -268,7 +268,7 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   detail?: { tabs: ModuleTab[] }
   /** One parent, or several (a join module listed in a tab of each). */
   parent?: ModuleParent<Extract<keyof F, string>> | Array<ModuleParent<Extract<keyof F, string>>>
-  /** Default `<name>.read` / `<name>.write`. */
+  /** Default `<name>.read` / `<name>.write`; a code set here replaces it in every generated place, the catalog included. */
   permissions?: { read?: string; write?: string }
   /** `icon` is a name from the app's icon registry. */
   menu?: { icon?: string; group?: string; order?: number }

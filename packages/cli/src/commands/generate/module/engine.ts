@@ -132,6 +132,26 @@ export class GenerationPlan extends Plan {
     if (next === null) this.warnings.push(`${relative(this.root, path)}: ${manual}`)
     else this.write(path, next)
   }
+
+  /**
+   * Points the `permission` of an item a shared file already has (the line `at`
+   * matches, or the object Prettier spread around it) to `permission`, a quoted
+   * literal: `insertLine` leaves an existing key alone, so a changed code would
+   * never reach it. The rest of the item, hand edits included, is kept.
+   */
+  setPermission(path: string, at: RegExp, permission: string): void {
+    const text = this.read(path)
+    const lines = text?.split('\n') ?? []
+    const i = lines.findIndex((l) => at.test(l))
+    if (text === undefined || i === -1) return
+    let [first, last] = [i, i]
+    if (!/\}\s*,?\s*$/.test(lines[i])) {
+      while (first > 0 && !/^\s*\{\s*$/.test(lines[first])) first--
+      while (last < lines.length - 1 && !/^\s*\},?\s*$/.test(lines[last])) last++
+    }
+    for (let k = first; k <= last; k++) lines[k] = lines[k].replace(/\bpermission: '(?:[^'\\]|\\.)*'/, () => `permission: ${permission}`)
+    this.write(path, lines.join('\n'))
+  }
 }
 
 export interface RunOptions {

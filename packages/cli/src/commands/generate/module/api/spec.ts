@@ -9,7 +9,7 @@
  * `TEST_INTEGRATION=1`, so the app's `pnpm test` stays unit-only.
  */
 import { domainImport } from '../domain.js'
-import type { NormalizedField, NormalizedModule } from '../load.js'
+import { catalogCodes, type NormalizedField, type NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { delegate, enumConst } from './names.js'
 import { INT4_MAX, INT4_MIN, isList, nestNames, q, requiredOnCreate } from './nest.js'
@@ -192,8 +192,7 @@ export function specFile(
   const { read, write } = mod.permissions
   const involved = closure(mod, modules.some((m) => m.name === mod.name) ? modules : [...modules, mod])
   const ro = mod.readOnly
-  // a read-only module has no write code in the catalog
-  const all = [...new Set(involved.flatMap((m) => (m.readOnly ? [m.permissions.read] : [m.permissions.read, m.permissions.write])))].sort()
+  const all = [...new Set(involved.flatMap(catalogCodes))].sort()
   const bodies = involved.map((m) => bodyBuilder(m, preset)).join('\n')
   const field = (name: string) => mod.fields.find((f) => f.name === name)!
 

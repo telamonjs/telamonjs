@@ -29,7 +29,12 @@ export interface LoadedModules {
   modules: NormalizedModule[]
 }
 
-export const CONFIG_FILES = ['telamonjs.config.ts', 'telamonjs.config.mts', 'telamonjs.config.js', 'telamonjs.config.mjs']
+/** The codes a module puts in the catalog: a read-only one has no write code. */
+export function catalogCodes(mod: NormalizedModule): string[] {
+  return mod.readOnly ? [mod.permissions.read] : [mod.permissions.read, mod.permissions.write]
+}
+
+export const CONFIG_FILES =['telamonjs.config.ts', 'telamonjs.config.mts', 'telamonjs.config.js', 'telamonjs.config.mjs']
 const DEFINITION_EXT = new Set(['.ts', '.mts', '.js', '.mjs'])
 const DEFAULT_MODULES_DIR = 'telamonjs/modules'
 

@@ -87,10 +87,17 @@ type Emit = (path: string, body: string, seam?: string, owned?: boolean) => Prom
 
 const tabsFile = (ctx: WebContext, module: string) => join(ctx.layout.web, 'src/app/admin', module, '[id]/tabs.ts')
 
-/** One tab into a `tabs.ts`: its import and its entry, each at its sorted place; an existing key is left alone. */
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** The quoted `permission` literal of a generated line. */
+const permissionOf = (line: string) => line.match(/\bpermission: ('(?:[^'\\]|\\.)*')/)?.[1]
+
+/** One tab into a `tabs.ts`: its import and its entry, each at its sorted place; an existing key is left alone but for its permission. */
 function insertTab(plan: GenerationPlan, path: string, line: TabLine, manual: string): void {
   plan.insertLine(path, { item: TAB_IMPORT, line: line.import }, manual)
   plan.insertLine(path, { start: /^export const tabs\b/, end: /^\]/, item: TAB_ENTRY, line: line.entry }, manual)
+  const id = line.entry.match(TAB_ENTRY)?.[1]
+  const permission = permissionOf(line.entry)
+  if (id && permission) plan.setPermission(path, new RegExp(`^\\s*\\{ id: '${escapeRegExp(id)}',`), permission)
 }
 
 /**
@@ -159,13 +166,15 @@ async function planMenu(
   }
 
   // Single file: a one-line item in the group's children, or at the top level.
-  // An entry already there (also one Prettier spread over several lines) is left alone.
-  if (plan.read(menu)?.includes(`href: '/admin/${mod.name}'`)) return
+  // An entry already there (also one Prettier spread over several lines) is left alone but for its permission.
+  if (plan.read(menu)?.includes(`href: '/admin/${mod.name}'`)) {
+    return plan.setPermission(menu, new RegExp(`\\bhref: '/admin/${escapeRegExp(mod.name)}'`), permissionOf(menuItemLine(mod)) as string)
+  }
   const group = mod.menu.group
   plan.insertLine(
     menu,
     {
-      start: group ? new RegExp(`^\\s*id: '${group.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}',`) : /^export const menuConfig\b/,
+      start: group ? new RegExp(`^\\s*id: '${escapeRegExp(group)}',`) : /^export const menuConfig\b/,
       end: group ? /^\s*\],?\s*$/ : /^\]/,
       item: /^\s*\{ id: '([^']+)', type: 'single'/,
       line: menuItemLine(mod),

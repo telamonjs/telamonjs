@@ -83,6 +83,48 @@ describe('generate module — monorepo API', () => {
     expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
   })
 
+  it('permissions set after a first run reach the catalog, the parent tabs and the menu', async () => {
+    makeMonorepo(root)
+    const child = 'telamonjs/modules/community-visits.ts'
+    const overridden = read(child)
+    // first run with the default codes
+    writeFileSync(at(child), overridden.replace(/^ {2}permissions: .*\n/m, ''))
+    await generateModule([], { cwd: root })
+    expect(read('packages/shared/src/rbac.ts')).toContain("code: 'community-visits.read'")
+
+    // the child reuses the parent's codes; territories overrides only read
+    writeFileSync(at(child), overridden)
+    const territories = 'telamonjs/modules/territories.ts'
+    writeFileSync(at(territories), read(territories).replace("  menu: {", "  permissions: { read: 'geo.read' },\n  menu: {"))
+    expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(1)
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+
+    const codes = [...read('packages/shared/src/rbac.ts').matchAll(/\{ code: '([^']+)'/g)].map((m) => m[1])
+    expect(codes).not.toContain('community-visits.read')
+    expect(codes).not.toContain('community-visits.write')
+    expect(codes).not.toContain('territories.read')
+    expect(codes.filter((c) => c === 'communities.read')).toHaveLength(1)
+    expect(codes).toContain('geo.read')
+    expect(codes).toContain('territories.write')
+    expect(read('apps/web/src/app/admin/communities/[id]/tabs.ts')).toMatch(/id: 'community-visits',.*permission: 'communities\.read'/)
+    expect(read('apps/web/src/config/menu.ts')).toMatch(/href: '\/admin\/territories'.*permission: 'geo\.read'/)
+    expect(read('apps/api/src/modules/territories/generated/territories.controller.ts')).toContain("@Permissions('geo.read')")
+    expect(read('apps/api/src/modules/territories/generated/territories.controller.ts')).toContain("@Permissions('territories.write')")
+    expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
+  })
+
+  it('a read-only module with its own read code keeps no code of its name in the catalog', async () => {
+    makeMonorepo(root)
+    await generateModule([], { cwd: root })
+    const territories = 'telamonjs/modules/territories.ts'
+    writeFileSync(at(territories), read(territories).replace("  menu: {", "  readOnly: true,\n  permissions: { read: 'geo.read' },\n  menu: {"))
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const codes = [...read('packages/shared/src/rbac.ts').matchAll(/\{ code: '([^']+)'/g)].map((m) => m[1])
+    expect(codes.filter((c) => c.startsWith('territories.'))).toEqual([])
+    expect(codes).toContain('geo.read')
+    expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
+  })
+
   it('--check is red after a generated file is edited, and a run refuses it without --force', async () => {
     makeMonorepo(root)
     await generateModule([], { cwd: root })
