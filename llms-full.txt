@@ -4226,8 +4226,8 @@ text under the field and is wired to the field's `aria-describedby`; `boolean` a
 fields show it inline next to the control instead.
 
 `placeholder` sets the input's placeholder; prefer one that shows the expected format
-(`'00000-000'`, `'name@example.com'`). Without it, text and textarea fields read "Enter {label}"
-and multiselects "Select {label}" (in the active locale), with the label's first letter lowercased
+(`'00000-000'`, `'name@example.com'`). Without it, text and textarea fields read `Enter {label}`
+and multiselects `Select {label}` (in the active locale), with the label's first letter lowercased
 unless its first word is an acronym of two or more capitals: "Enter short name", "Enter ZIP code".
 
 ### Choosing records
