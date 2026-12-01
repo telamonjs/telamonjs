@@ -62,6 +62,7 @@ describe('createApp — generated app structure', () => {
       'src/lib/icons.ts',
       'AGENTS.md',
       '.claude/skills/telamonjs-crud/SKILL.md',
+      '.claude/skills/telamonjs-ui/SKILL.md',
       // stored as _gitignore/_npmrc (npm strips the dotted names from the tarball)
       '.gitignore',
       '.npmrc',
