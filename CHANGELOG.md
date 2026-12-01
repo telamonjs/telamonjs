@@ -1,5 +1,9 @@
 # Changelog
 
+## cli 1.13.1 (2026-12-01)
+
+- `@telamonjs/cli`: the `telamonjs-module` skill shipped with monorepo apps covers two more cases. One is the first versioned migration of an app bootstrapped with `db:push`: baseline the existing tables before `migrate dev`, so it does not reset the database. The other is writing a server-recorded child row (a status history) in the same Prisma call as the parent change.
+
 ## ui 1.24.0, cli 1.13.0 (2026-12-01)
 
 - `@telamonjs/ui`:

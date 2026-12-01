@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.1
+
+### Patch Changes
+
+- 24d0541: The `telamonjs-module` skill shipped with monorepo apps covers the first versioned migration of an app bootstrapped with `db:push`, and writing a server-recorded child row in the same Prisma call as the parent change.
+
 ## 1.13.0
 
 ### Minor Changes
