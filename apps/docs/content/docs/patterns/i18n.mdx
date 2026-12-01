@@ -126,6 +126,7 @@ locale state. `AdminShell` already shows it in the user menu when there is more 
 const fmt = useFormat()
 fmt.date(value)                        // 'short' (default), 'medium' or 'long'
 fmt.date(value, 'long')
+fmt.civilDate(value)                   // a date-only day (Prisma @db.Date): no time zone applied
 fmt.dateTime(value, { seconds: true })
 fmt.time(value)
 fmt.currency(1234.5)          // the provider's currency, not the language's
@@ -134,6 +135,11 @@ fmt.number(value)
 fmt.percent(value)
 fmt.relative(value)
 ```
+
+`date()` applies the provider's time zone, so a day stored as midnight UTC shows as the previous
+day in a negative-offset zone. For date-only values use `civilDate()`: it accepts a `Date`, `YYYY-MM-DD`
+or an ISO string at midnight UTC, formats the calendar day as stored and returns `''` for
+null/undefined/invalid input. A `Date` is read by its UTC components.
 
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.

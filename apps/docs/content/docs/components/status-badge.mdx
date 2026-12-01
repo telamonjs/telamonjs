@@ -50,7 +50,7 @@ type BadgeVariant =
 
 interface StatusBadgeProps {
   type?: BadgeType // Badge kind — drives default label/variant (default: 'custom')
-  label?: string // Display text (overrides the type's default label)
+  label?: I18nText // Display text: a literal or a msg() ref (overrides the type's default label)
   variant?: BadgeVariant // Color variant (overrides the type's default variant)
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)

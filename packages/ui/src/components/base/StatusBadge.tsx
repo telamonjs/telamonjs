@@ -4,7 +4,8 @@ import { Badge } from '../../ui/badge'
 import { cn } from '../../utils'
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { ReactNode } from 'react'
-import { useTelamonjsT } from '../../i18n/use-t'
+import type { I18nText } from '../../i18n/msg'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
 
 type BadgeVariant =
   | 'default'
@@ -20,7 +21,8 @@ type ValidBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline'
 
 export interface StatusBadgeProps {
   type?: BadgeType
-  label?: string
+  /** Display text: a literal or a `msg()` ref. */
+  label?: I18nText
   variant?: BadgeVariant
   value?: number // For trend badges
   className?: string
@@ -114,12 +116,13 @@ export function StatusBadge({
   size = 'sm',
 }: StatusBadgeProps) {
   const t = useTelamonjsT()
+  const text = useText()
   const config = BADGE_TYPE_CONFIG[type]
   const badgeVariant = variant || config.variant
   // 'Beta' is a product-status term, not translated pt-BR copy — left as-is.
   const defaultLabel =
     type === 'new' ? t('common.create') : type === 'beta' ? 'Beta' : ''
-  const badgeLabel = label || defaultLabel
+  const badgeLabel = text(label) || defaultLabel
 
   // Trend Badge
   if (type === 'trend' && value !== undefined) {

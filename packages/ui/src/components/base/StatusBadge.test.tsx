@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { msg } from '../../i18n/msg'
 import { StatusBadge } from './StatusBadge'
 
 // Use the real Badge: the global mock (ui-mocks) drops className, which this
@@ -76,5 +77,10 @@ describe('StatusBadge', () => {
       />
     )
     expect(screen.getByTestId('custom-icon')).toBeInTheDocument()
+  })
+
+  it('resolves a msg() label against the active locale', () => {
+    render(<StatusBadge type='status' label={msg('telamonjs.common.create')} />)
+    expect(screen.getByText('Novo')).toBeInTheDocument()
   })
 })
