@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.27.0
+
+### Minor Changes
+
+- fd6c10e: Forms with two or more stacked sections now show each section's `label` as a heading (`h3`, naming the
+  section's group), with its `icon` beside it and its `description` under it; a single section stays
+  untitled, since the dialog or page title names it. `FormSection.icon` accepts a Lucide icon name
+  (`'MapPin'`), resolved like the dialog header icons, and tabs (`useTabs`) use it instead of the generic
+  icon. Default placeholders keep acronyms and only lowercase the label's first letter: "Digite CEP",
+  "Digite nome curto", "Digite e-mail do contato" (text, textarea, multiselect and the column filter
+  search). The currency field now honors its `placeholder`.
+- 98be0ab: - `DetailCard` gets `layout` (the label/value arrangement of every field) and `hideEmpty` (leaves out the fields valued `null`, `undefined` or `''`; `false` and `0` stay). `DetailField`'s `layout` gets `'vertical'`: the label above the value.
+  - `DialogHeaderContent` accepts an entity interface as is (no `Record<string, unknown>` constraint), so a detail page can render its record with the dialogs' header.
+  - New library message `telamonjs.common.openRecord` ("Open record").
+  - Fix: `DataTableActions` no longer shows the "..." trigger when every menu action of the row is hidden by `visible` (it opened an empty menu).
+  - Fix: `EditDialog` no longer passes `id` in the values of `onSubmitValues`, inside or outside `ListPage`: a whitelisted PATCH body refused it. The record's id now comes as the second argument, `onSubmitValues(values, { id })`. A standalone `EditDialog` that read `values.id` must read it from that argument (or from its own `id` prop).
+
 ## 1.26.0
 
 ### Minor Changes
