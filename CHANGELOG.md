@@ -1,5 +1,13 @@
 # Changelog
 
+## cli 1.14.0 (2026-12-01)
+
+- `@telamonjs/cli` `generate module`:
+  - Generated lists open a read-only view dialog on a row click, with edit and delete in its footer when the row allows them.
+  - The view, edit and create dialogs share a rich header built from the definition: icon, color, the record's title and subtitle, and the status badge.
+  - New optional definition keys `color` and `view: { stats }`.
+  - The `telamonjs-ui` and `telamonjs-module` skills document these defaults.
+
 ## ui 1.25.0, auth 1.11.0 (2026-12-01)
 
 - `@telamonjs/ui`:

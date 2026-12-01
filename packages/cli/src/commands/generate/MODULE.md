@@ -329,7 +329,7 @@ definition:
 | `icon` | `menu.icon`, else the first parent's, else `'FileText'` |
 | `iconColor` | `color` (a ui `ColorPreset`), else the first parent's, else `'blue'` |
 | `title` | the `display` field; `<name>.one` in create |
-| `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else "New" |
+| `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else none |
 | `badge` | the `list.status` value, its label from the messages, its variant from the value's tone (or its group's) |
 | `stats` | `view: { stats: ['total', 'dueDate'] }`, up to 4 fields, view only (any field but `json`, `datetime` and a multiple `enum`) |
 

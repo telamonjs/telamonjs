@@ -635,7 +635,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
     create: {
       urlParam: 'create',
       title: msg(${q(`${mod.name}.one`)}),
-      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: msg(${q(mod.description ? `${mod.name}.description` : 'telamonjs.common.create')}) },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
+      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: ${mod.description ? `msg(${q(`${mod.name}.description`)})` : 'undefined'} },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
     },`}
   },
 }

@@ -316,7 +316,7 @@ them. Every list has it, `readOnly` and `insertOnly` ones too; a module with
 share one `headerConfig`: the menu icon (or the first parent's, else `FileText`)
 in the definition's `color`, the `display` field as the title (`<name>.one` in
 create), the first text or `ref` column after it as the subtitle (create: the
-`description`, else "New"), the `list.status` value as a badge toned like its
+`description`, else none), the `list.status` value as a badge toned like its
 button, and `view.stats` as stat cards in the view. All of it is plain
 `dialogs.*` config, overridable in `config.custom.tsx`.
 

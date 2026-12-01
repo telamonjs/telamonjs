@@ -199,9 +199,9 @@ describe('planWeb — single-file messages and menu', () => {
     expect(config).toMatch(/edit: \{\s+urlParam: 'edit',\s+title: \(item\) => String\(item\.reference\),\s+headerConfig: header,\s+\}/)
     // create: the module's one-label and its description
     expect(config).toMatch(/headerConfig: \{\s+\.\.\.header,\s+title: msg\('orders\.one'\),\s+subtitle: msg\('orders\.description'\),\s+\}/)
-    // without a description the create header says "New"
+    // without a description the create header has no subtitle (a generic "New" breaks gendered languages)
     const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
-    expect(plots).toContain("subtitle: msg('telamonjs.common.create')")
+    expect(plots).toContain('subtitle: undefined')
     // a sub-resource without a menu takes its parent's icon and color
     const visits = readFileSync(join(root, 'apps/web/src/app/admin/community-visits/config.tsx'), 'utf-8')
     expect(visits).toContain("icon: 'Home',")
