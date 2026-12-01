@@ -54,6 +54,11 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
    `packages/shared`). Commit the migration folder with the module. Not `pnpm db:push`: it leaves no
    migration, so CI, the test database and production never get the change. A new required column on a
    table that has rows needs a `default` (or `optional: true`), or the migration fails.
+   **First migration of an app bootstrapped with `db:push`** (the scaffold's quick start): tables that
+   exist in the database but in no migration make `migrate dev` report drift and offer a reset, which wipes
+   the data. Check with `prisma migrate status` first; if it drifts, write a baseline migration for the
+   existing tables (`prisma migrate diff --from-migrations ... --to-schema-datamodel ... --script`), mark it
+   applied with `prisma migrate resolve --applied <name>`, and only then create the new migration.
 4. **Seed the permissions**: `pnpm db:seed` syncs the new `<name>.read` / `<name>.write` codes and grants
    them to `admin`.
 5. **Check**: `pnpm telamonjs generate module --check` exits 0 (1 = stale output or a hand-edited generated
@@ -145,7 +150,10 @@ export default defineModule({
 - **`readOnly: true`**: rows only the server writes (an audit-like log, events, imported data). The API
   has `GET` list and `GET /:id` only, there is no write permission, no form, no "New" button; your server
   code writes the rows with Prisma (for example from another module's owned service:
-  `this.prisma.client.invoiceEvent.create(...)`).
+  `this.prisma.client.invoiceEvent.create(...)`). When the row records a change of the parent (a status
+  history), write it in the SAME Prisma call as the change, so both are saved or neither: return a nested
+  write from the parent's `beforeUpdate` (`{ ...data, events: { create: { from, to } } }`, comparing with
+  the current row you read there). Writing it after `super.update()` can leave a change without its row.
 - **`insertOnly: true`**: users create rows and nobody updates or deletes them (a payment, a reading).
   The API keeps `POST`. Never use it for server-written rows: it ships a create form and endpoint users
   should not have. The two cannot be combined.
