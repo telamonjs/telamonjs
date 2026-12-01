@@ -23,6 +23,8 @@ const DATE_STYLES = {
   long: { day: 'numeric', month: 'long', year: 'numeric' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>
 
+const isValid = (d: Date) => !Number.isNaN(d.getTime())
+
 /** Locale/timeZone/currency-aware formatters. Components use this instead of `toLocale*('pt-BR')`. */
 export function useFormat() {
   const f = useFormatter()
@@ -30,6 +32,15 @@ export function useFormat() {
   return useMemo(
     () => ({
       date: (v: DateInput, style: keyof typeof DATE_STYLES = 'short') => f.dateTime(toDate(v), DATE_STYLES[style]),
+      /**
+       * Formats a date-only value (a civil day) with NO time zone applied: `Date`, `YYYY-MM-DD`
+       * or an ISO string at midnight UTC (Prisma `@db.Date`). Returns `''` for null/undefined/invalid.
+       */
+      civilDate: (v: DateInput | null | undefined, style: keyof typeof DATE_STYLES = 'short') => {
+        if (v == null) return ''
+        const d = toDate(v)
+        return isValid(d) ? f.dateTime(d, { ...DATE_STYLES[style], timeZone: 'UTC' }) : ''
+      },
       dateTime: (v: DateInput, o?: TimeFormatOptions) => f.dateTime(toDate(v), { ...DATE_STYLES.short, ...timeParts(o) }),
       time: (v: DateInput, o?: TimeFormatOptions) => f.dateTime(toDate(v), timeParts(o)),
       number: (v: number, opts?: Intl.NumberFormatOptions) => f.number(v, opts),
