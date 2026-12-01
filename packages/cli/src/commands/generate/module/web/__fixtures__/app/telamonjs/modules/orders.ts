@@ -28,6 +28,8 @@ export default defineModule({
       more: ['void'],
       tones: { 'in-progress': 'info', accepted: 'success', void: 'neutral' },
     },
+    // the empty state: the module's own text and an icon of its own (default: the menu icon)
+    empty: { title: 'Nenhum pedido ainda', description: 'Os pedidos das comunidades aparecem aqui.', icon: 'Inbox' },
   },
   menu: { icon: 'Grid', order: 40 },
   // the dialog headers: icon color and the stat cards of the view

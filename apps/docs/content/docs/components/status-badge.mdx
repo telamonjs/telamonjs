@@ -55,6 +55,7 @@ interface StatusBadgeProps {
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)
   size?: 'sm' | 'md' | 'lg' // Badge size (default: 'sm')
+  tone?: StatusTone // 'neutral' | 'info' | 'success' | 'warning' | 'danger'; wins over variant
   className?: string // Additional classes
 }
 ```
@@ -73,10 +74,29 @@ Any of these can be overridden by passing an explicit `label`/`variant`.
 
 <Callout type='info' title='No auto-coloring from status strings'>
   `StatusBadge` does **not** infer a color from the text of `label` (e.g. the string `"failed"` does
-  not automatically turn the badge red). You always pass `variant` explicitly — build your own
-  `Record<Status, variant>` mapping if you need per-status colors (see
+  not automatically turn the badge red). You always pass `variant` or `tone` explicitly — build your own
+  `Record<Status, StatusTone>` mapping if you need per-status colors (see [Tones](#tones) and
   [Complete Example](#complete-example) below).
 </Callout>
+
+## Tones
+
+`tone` colors a status the same way everywhere: `STATUS_TONE_DOT[tone]` is the dot class of a
+list's status button in the same hue, and a dialog header badge takes the same map
+(`headerConfig.badge.tones`). Keep one map per module and read it in the three places:
+
+```tsx
+import { STATUS_TONE_DOT, StatusBadge, type StatusTone } from '@telamonjs/ui'
+
+const statusTones: Record<string, StatusTone> = { open: 'info', paid: 'success', void: 'danger' }
+
+// column cell (a value without a tone is neutral)
+<StatusBadge tone={statusTones[row.status] ?? 'neutral'} label={msg(`orders.options.status.${row.status}`)} />
+// status button
+{ value: 'paid', label: msg('orders.options.status.paid'), dot: STATUS_TONE_DOT[statusTones.paid] }
+// dialog header
+badge: { field: 'status', tones: statusTones, getLabel: o => msg(`orders.options.status.${o.status}`) }
+```
 
 ---
 

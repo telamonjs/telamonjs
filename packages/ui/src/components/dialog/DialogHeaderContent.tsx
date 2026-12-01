@@ -9,6 +9,7 @@ import {
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
 import { Badge } from '../../ui/badge'
+import { StatusBadge } from '../base/StatusBadge'
 import { StatsRow } from './StatsGrid'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import { isMessageRef } from '../../i18n/msg'
@@ -123,19 +124,25 @@ export function DialogHeaderContent<T extends Record<string, unknown>>({
   const renderBadge = () => {
     if (!config.badge || !item) return null
 
-    const { field, variants, labels, getVariant, getLabel } = config.badge
+    const { field, variants, tones, getTone, labels, getVariant, getLabel } = config.badge
     const fieldValue = getNestedValue(item, field)
     const fieldKey = String(fieldValue)
-
-    // Get variant
-    const variant = getVariant
-      ? getVariant(item)
-      : variants[fieldKey] || 'secondary'
 
     // Get label
     const label = getLabel
       ? text(getLabel(item))
       : text(labels?.[fieldKey]) || fieldKey
+
+    // Toned: the StatusBadge of a list's status column, neutral without a tone
+    if (tones || getTone) {
+      const tone = getTone ? getTone(item) : (tones?.[fieldKey] ?? 'neutral')
+      return <StatusBadge tone={tone} label={label} className='ml-2' />
+    }
+
+    // Get variant
+    const variant = getVariant
+      ? getVariant(item)
+      : variants?.[fieldKey] || 'secondary'
 
     return (
       <Badge variant={variant} className='ml-2'>

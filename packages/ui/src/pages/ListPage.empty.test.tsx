@@ -13,7 +13,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 type User = { id: string; name: string }
-const makeConfig = (infiniteScroll: boolean): CrudConfig<User, { name: string }> => ({
+type ListOverrides = Partial<CrudConfig<User, { name: string }>['list']>
+const makeConfig = (infiniteScroll: boolean, overrides: ListOverrides = {}): CrudConfig<User, { name: string }> => ({
   module: { name: 'users', title: 'Users', description: 'd', route: '/admin/users' },
   list: {
     title: 'Users',
@@ -22,6 +23,7 @@ const makeConfig = (infiniteScroll: boolean): CrudConfig<User, { name: string }>
     infiniteScroll,
     emptyTitle: 'Nothing pending',
     emptyDescription: 'Approvals show up here.',
+    ...overrides,
   },
   form: { sections: [], validation: undefined as never },
   query: {
@@ -31,12 +33,12 @@ const makeConfig = (infiniteScroll: boolean): CrudConfig<User, { name: string }>
   mutations: {} as never,
 })
 
-function renderPage(infiniteScroll: boolean) {
+function renderPage(infiniteScroll: boolean, overrides: ListOverrides = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
-        <ListPage<User> config={makeConfig(infiniteScroll)} />
+        <ListPage<User> config={makeConfig(infiniteScroll, overrides)} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   )
@@ -52,5 +54,24 @@ describe('ListPage custom empty state (list.emptyTitle / emptyDescription)', () 
   it('InfiniteList shows the custom texts as an h2', async () => {
     renderPage(true)
     expect(await screen.findByRole('heading', { level: 2, name: 'Nothing pending' })).toBeInTheDocument()
+  })
+})
+
+describe('ListPage empty-state icon (list.emptyIcon)', () => {
+  it.each([
+    ['InfiniteList', true],
+    ['paginated DataTable', false],
+  ])('%s draws the named icon instead of the generic list icon', async (_, infiniteScroll) => {
+    renderPage(infiniteScroll, { emptyIcon: 'Package' })
+    // the empty state: icon, title and description in one box (the toolbar has icons of its own)
+    const empty = (await screen.findByText('Nothing pending')).parentElement as HTMLElement
+    expect(empty.querySelector('[data-icon="Package"]')).toBeInTheDocument()
+    expect(empty.querySelector('[data-icon="List"]')).not.toBeInTheDocument()
+  })
+
+  it('without it, the generic list icon stays', async () => {
+    renderPage(true)
+    const empty = (await screen.findByText('Nothing pending')).parentElement as HTMLElement
+    expect(empty.querySelector('[data-icon="List"]')).toBeInTheDocument()
   })
 })

@@ -169,7 +169,7 @@ validator); a definition uses the kind's name as `type`.
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
-| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `status` (see [Status buttons](#status-buttons)) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
 | `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines |
@@ -225,8 +225,8 @@ regenerate without names, or name the parent too.
 
 ### Messages
 
-The module's namespace (`title`, `one`, `counter`, `fields`, `descriptions`,
-`options`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
+The module's namespace (`title`, `one`, `description`, `counter`, `fields`, `descriptions`,
+`options`, `statusGroups`, `empty`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
 either layout: `messages/<locale>.json`, or one file per namespace
 (`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
 source locale follows the definition: a changed label is rewritten in place.
@@ -287,8 +287,11 @@ list: {
 The buttons are the groups, then the values in no group and not in `more`, then
 "All" last. The list opens on `default` (a group id or a value; none: "All"). A
 `more` value is listed in the Filters panel and shown as a removable chip while
-active. `tones` colors the dot (`neutral`, `info`, `success`, `warning`,
-`danger`). The other `list.filters` go in the Filters panel (`useUrlFilters`):
+active. `tones` (`neutral`, `info`, `success`, `warning`, `danger`; a value
+takes its group's) becomes one tone map in `config.tsx` (`statusTones`), read
+in three places: the buttons' dots, the status column (a `StatusBadge` of the
+value's tone) and the dialog header badge. A value without a tone is neutral in
+the column and the header, and its button has no dot. The other `list.filters` go in the Filters panel (`useUrlFilters`):
 each active one is a removable chip. Without `status` each filter stays a toolbar
 select. Either way the page sets `urlSync` and the filters are query parameters,
 so a reload or a pasted link keeps them.
@@ -303,9 +306,14 @@ messages (`<name>.statusGroups.<id>`).
 
 The generated list page has a header with the title, the definition's
 `description`, the menu icon and, for a writable module, a "New" button (shown
-with the create permission) that opens the create dialog; the toolbar's own New
-button is turned off on that page, not in the config, so a sub-resource tab keeps
-it. A `readOnly` module has no button.
+with the create permission) that opens the create dialog. It is
+`TabToolbar.AddButton`, the button of the library's own lists (a plus icon and
+"New"); the toolbar's own New button is turned off on that page, not in the
+config, so a sub-resource tab keeps it. A `readOnly` module has no button.
+
+An empty list shows the module's icon (`list.empty.icon`, else the menu icon or
+the parent's) and, with `list.empty`, the module's own title and description
+(`<name>.empty.*` messages); without it, the library's texts.
 
 ### The dialogs
 
@@ -316,8 +324,9 @@ them. Every list has it, `readOnly` and `insertOnly` ones too; a module with
 share one `headerConfig`: the menu icon (or the first parent's, else `FileText`)
 in the definition's `color`, the `display` field as the title (`<name>.one` in
 create), the first text or `ref` column after it as the subtitle (create: the
-`description`, else none), the `list.status` value as a badge toned like its
-button, and `view.stats` as stat cards in the view. All of it is plain
+`description`, else none), the `list.status` value as a badge in its tone
+(`badge.tones: statusTones`, the colors of its button and column), and
+`view.stats` as stat cards in the view. All of it is plain
 `dialogs.*` config, overridable in `config.custom.tsx`.
 
 ### Presets

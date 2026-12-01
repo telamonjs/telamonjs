@@ -9,7 +9,7 @@
  * - border: Border color for stat cards
  */
 
-import type { ColorPreset } from '../types/dialog-header'
+import type { ColorPreset, StatusTone } from '../types/dialog-header'
 
 export interface ColorClasses {
   /** Background for icon (e.g., 'bg-blue-600') */
@@ -214,3 +214,25 @@ export function getColorClasses(preset: ColorPreset): ColorClasses {
  * Default gradient for dialog headers
  */
 export const DEFAULT_HEADER_GRADIENT = 'from-gray-50 to-slate-50'
+
+/**
+ * Dot color class per status tone (a filter button's `dot`), the hue of the
+ * `StatusBadge` of the same tone: one tone map colors a list's status buttons,
+ * its status column and the dialog header badge alike.
+ */
+export const STATUS_TONE_DOT: Record<StatusTone, string> = {
+  neutral: 'bg-muted-foreground',
+  info: 'bg-blue-500',
+  success: 'bg-green-500',
+  warning: 'bg-amber-500',
+  danger: 'bg-red-500',
+}
+
+/** Badge classes per status tone (`StatusBadge` `tone`, the header badge's `tones`). */
+export const STATUS_TONE_BADGE: Record<StatusTone, string> = {
+  neutral: 'border-transparent bg-muted text-muted-foreground',
+  info: 'border-blue-200 bg-blue-100 text-blue-800 dark:border-blue-800 dark:bg-blue-900 dark:text-blue-100',
+  success: 'border-green-200 bg-green-100 text-green-800 dark:border-green-800 dark:bg-green-900 dark:text-green-100',
+  warning: 'border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-900 dark:text-amber-100',
+  danger: 'border-red-200 bg-red-100 text-red-800 dark:border-red-800 dark:bg-red-900 dark:text-red-100',
+}

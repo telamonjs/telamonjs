@@ -310,9 +310,17 @@ of `list.filters` as buttons with a row count each: the groups, the ungrouped
 values, then "All" last; `more` values go to the Filters panel; the list opens on
 `default`. The other filters go in the Filters panel as removable chips, and the
 page keeps every filter in the URL (`urlSync`). The API adds
-`GET /<name>/<field>-counts` and expands a group id in `?<field>=`. The list page
-header carries the title, the definition's `description`, the menu icon and the
-"New" button.
+`GET /<name>/<field>-counts` and expands a group id in `?<field>=`. `tones` (a
+value takes its group's) becomes `statusTones` in `config.tsx`, the module's one
+tone map: the buttons' dots, the status column (a `StatusBadge`) and the dialog
+header badge all read it, an untoned value is neutral. The list page header
+carries the title, the definition's `description`, the menu icon and the "New"
+button (`TabToolbar.AddButton`, as the library's own lists).
+
+`list.empty: { title, description?, icon? }` gives the empty list the module's
+own text (`<name>.empty.*` messages, source language like labels) and icon.
+Without it the library's texts stay, with the module's icon (`menu.icon`, else
+the parent's).
 
 ## The dialogs
 
@@ -330,7 +338,7 @@ definition:
 | `iconColor` | `color` (a ui `ColorPreset`), else the first parent's, else `'blue'` |
 | `title` | the `display` field; `<name>.one` in create |
 | `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else none |
-| `badge` | the `list.status` value, its label from the messages, its variant from the value's tone (or its group's) |
+| `badge` | the `list.status` value, its label from the messages, its tone from `statusTones` (`badge.tones`; neutral without one) |
 | `stats` | `view: { stats: ['total', 'dueDate'] }`, up to 4 fields, view only (any field but `json`, `datetime` and a multiple `enum`) |
 
 Each part is plain config: `config.custom.tsx` replaces any of it

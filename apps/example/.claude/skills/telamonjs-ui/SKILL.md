@@ -4,7 +4,8 @@ description: >-
   How to build admin screens in an app that consumes @telamonjs/ui (a single-package app or the apps/web of a
   TelamonJS monorepo) right the first time: the evidence rule against the installed .d.ts, ListPage filters
   (status buttons with dots and counts, the Filters panel, filter state in the URL), infinite scroll and
-  PaginatedResponse, one status map per module, date-only values that must not shift with the time zone,
+  PaginatedResponse, one status tone map per module (column, buttons, dialog header), the create button and
+  empty state, date-only values that must not shift with the time zone,
   i18n slots, dialogs (rich headers, the row click that opens the view), the detail hub and permissions. Use it for any change to a list, column, filter, badge,
   date, dialog, detail page, menu entry or action in src/app/admin, even when the user only says "add a filter",
   "show the status", "the date is off by one day" or "hide this button for some users". When the framework
@@ -163,60 +164,38 @@ workspace root, then edit the owned file. Config changes go in `config.custom.ts
 
 ## 4. One status map per module
 
-An enum is shown in at least three places: the column, the toolbar filter and the detail header. Keep one
-map per module, next to its `config.tsx`, and read it from all of them, so a new status or a new color is a
-one-line change.
+An enum is shown in at least three places: the column, the toolbar filter and the dialog header. Keep one
+tone map per module, next to its `config.tsx`, and read it from all of them, so a status shows the same
+color everywhere and a new color is a one-line change. A value without a tone is `neutral`.
 
 ```tsx
 'use client'
 
-import { StatusBadge, type BadgeVariant } from '@telamonjs/ui'
-import { msg, useText, type I18nText } from '@telamonjs/ui/i18n'
-import { getIcon, type LucideIcon } from '@/lib/icons'
-import type { OrderStatus } from '@/lib/api/orders-client'
+import { STATUS_TONE_DOT, StatusBadge, type StatusTone } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
 
-interface StatusMeta {
-  variant: BadgeVariant
-  label: I18nText
-  dot: string
-  icon: LucideIcon
-}
+export const orderTones: Record<string, StatusTone> = { open: 'warning', paid: 'success', canceled: 'danger' }
+const label = (status: string) => msg(`orders.options.status.${status}`)
 
-export const ORDER_STATUS: Record<OrderStatus, StatusMeta> = {
-  OPEN: { variant: 'outline', label: msg('orders.status.open'), dot: 'bg-amber-500', icon: getIcon('Clock') },
-  PAID: { variant: 'default', label: msg('orders.status.paid'), dot: 'bg-green-500', icon: getIcon('CheckCircle2') },
-  CANCELED: { variant: 'destructive', label: msg('orders.status.canceled'), dot: 'bg-red-500', icon: getIcon('XCircle') },
-}
+/** Toolbar filter options (section 3): the dot is the tone's color. */
+export const orderStatusOptions = Object.keys(orderTones).map((value) => ({
+  value,
+  label: label(value),
+  dot: STATUS_TONE_DOT[orderTones[value] ?? 'neutral'],
+}))
 
-const entries = Object.entries(ORDER_STATUS) as Array<[OrderStatus, StatusMeta]>
+/** Column cell: `cell: ({ row }) => <StatusBadge tone={...} label={...} />`, the same tone. */
+export const orderStatusCell = (status: string) => <StatusBadge tone={orderTones[status] ?? 'neutral'} label={label(status)} />
 
-/** Toolbar filter options (section 3). */
-export const orderStatusOptions = entries.map(([value, s]) => ({ value, label: s.label, dot: s.dot }))
-
-/** `dialogs.view.headerConfig.badge` */
-export const orderStatusBadge = {
-  field: 'status',
-  variants: Object.fromEntries(entries.map(([v, s]) => [v, s.variant])),
-  labels: Object.fromEntries(entries.map(([v, s]) => [v, s.label])),
-}
-
-/** Column cell and detail: `cell: ({ row }) => <OrderStatusBadge status={row.original.status} />` */
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  const text = useText()
-  const s = ORDER_STATUS[status]
-  return <StatusBadge variant={s.variant} label={text(s.label)} icon={<s.icon className='h-3 w-3' />} />
-}
+/** `headerConfig.badge`: the header renders a StatusBadge of the same tone. */
+export const orderStatusBadge = { field: 'status', tones: orderTones, getLabel: (o: { status: string }) => label(o.status) }
 ```
 
-- `variant` uses `BadgeVariant` because the dialog header badge accepts only those values; `StatusBadge`
-  also takes `success` and `warning`, which the header would not understand.
-- `StatusBadge`'s `label` takes `I18nText` from the next ui minor on. Check `StatusBadgeProps` in the
-  installed `.d.ts`: when it says `I18nText`, pass `s.label` directly and drop `useText`; when it says
-  `string`, resolve it as above.
-- Icons come from the app's registry (`getIcon` in `src/lib/icons.ts`; add the names you use there), and
-  the map is the one place where status colors are written.
-- The badge component calls a hook, so it is a component rendered by the cell, never a function called
-  inside `cell`.
+- `StatusTone`, `STATUS_TONE_DOT`, `StatusBadge`'s `tone` and the header badge's `tones` are recent: check
+  them in the installed `.d.ts`. Without them, upgrade `@telamonjs/ui` instead of writing your own color
+  classes or mapping tones onto the header's four `variants` (a success would turn primary blue there).
+- The map is the one place where status colors are written: no `bg-green-500` literals in columns or
+  filters.
 
 ## 5. Dates
 
@@ -249,13 +228,18 @@ value as it came from the API; do not `new Date()` it in the client first.
 - Every new key goes into every locale file of the app (`messages/*.json`, or `messages/<locale>/` when the
   app uses one file per namespace). `AGENTS.md`, section "i18n", has the rules.
 
-## 7. UX defaults: rich headers and the row click
+## 7. UX defaults: rich headers, the row click, create button and empty state
 
 A list is not done with a plain title on a white dialog. Every module gets:
 
+- **The create button of the library's lists**: `ListPage`'s toolbar renders it when `dialogs.create`
+  exists. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
+  (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one.
+- **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
+  generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`.
 - **One `headerConfig` for view, edit and create**: the module's icon (a registry string) and color, the
-  record's name as title, a second field as subtitle, the status as a badge with the same tones as the
-  list's buttons (section 4's map), and stat cards in the view. The edit form drops the stats by itself;
+  record's name as title, a second field as subtitle, the status as a badge in the same tone as the
+  list's column and buttons (`badge.tones`, section 4's map), and stat cards in the view. The edit form drops the stats by itself;
   create spreads it with a static title (an item-less header ignores the badge).
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
   Keep `actionsConfig.standard.view` as an icon button too, for keyboard users. Edit and delete appear in
@@ -268,7 +252,7 @@ const header: DialogHeaderConfig<Order> = {
   iconColor: 'emerald',
   title: (o) => o.number,
   subtitle: (o) => o.customer.name,
-  badge: { field: 'status', variants: { open: 'outline', paid: 'default' }, getLabel: (o) => msg(`orders.options.status.${o.status}`) },
+  badge: orderStatusBadge, // { field: 'status', tones: orderTones, getLabel }
   stats: { items: [{ label: msg('orders.fields.total'), value: (o) => o.total, icon: 'DollarSign', color: 'emerald' }] },
 }
 

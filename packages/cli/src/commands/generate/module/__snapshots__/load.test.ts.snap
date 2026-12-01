@@ -136,6 +136,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
           "area",
           "latitude",
         ],
+        "empty": {
+          "icon": "FileText",
+        },
         "filters": [
           "territory",
           "kind",
@@ -247,6 +250,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
           "visitedOn",
           "visitedBy",
         ],
+        "empty": {
+          "icon": "FileText",
+        },
         "filters": [
           "community",
         ],
@@ -367,6 +373,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
           "active",
           "name",
         ],
+        "empty": {
+          "icon": "Map",
+        },
         "filters": [],
         "search": [
           "name",

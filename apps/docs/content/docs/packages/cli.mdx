@@ -255,7 +255,9 @@ only, no DTOs, no `write` permission code, no create, edit or delete in the web;
 cannot be combined with `insertOnly`), `description` (text under the title of the
 list page header), `list.status` (an enum filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
-filter kept in the URL), `spec: { body, change }` (example values for the generated spec),
+filter kept in the URL; its `tones` color the buttons, the status column and the
+dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
+empty state's text and icon; the module's icon by default), `spec: { body, change }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 

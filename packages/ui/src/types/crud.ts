@@ -266,6 +266,12 @@ export interface ListConfig<T> {
    * no `dialogs.create`, or `permissions.create` denied).
    */
   emptyDescription?: I18nText
+  /**
+   * Empty-state icon: a Lucide icon name, like the dialog header's `icon` (e.g. the
+   * module's menu icon). Shown for an empty list and for a search with no results.
+   * Default: a generic list icon.
+   */
+  emptyIcon?: string
   /** Table columns definition */
   columns: CrudColumnDef<T>[]
   /** Default sort field: the column id or its data path (`'customer.name'`) */

@@ -1,0 +1,42 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { DialogHeaderContent } from './DialogHeaderContent'
+import type { DialogHeaderConfig } from '../../types/dialog-header'
+
+// The real Badge: the global mock drops className, which carries the tone
+vi.unmock('../../ui/badge')
+
+interface Order {
+  ref: string
+  status: string
+}
+const base: DialogHeaderConfig<Order> = { icon: 'Grid', iconColor: 'blue', title: o => o.ref }
+const view = (config: DialogHeaderConfig<Order>, status: string) =>
+  render(<DialogHeaderContent<Order> item={{ ref: 'A-1', status }} mode='view' config={config} />)
+
+describe('DialogHeaderContent badge tones', () => {
+  it('tones: renders the badge in the value tone, as a StatusBadge in the list', () => {
+    view({ ...base, badge: { field: 'status', tones: { accepted: 'success' } } }, 'accepted')
+    expect(screen.getByText('accepted')).toHaveClass('bg-green-100')
+  })
+
+  it('a value without a tone is neutral, not the primary variant', () => {
+    view({ ...base, badge: { field: 'status', tones: { accepted: 'success' } } }, 'draft')
+    const badge = screen.getByText('draft')
+    expect(badge).toHaveClass('bg-muted')
+    expect(badge).not.toHaveClass('bg-primary')
+  })
+
+  it('getTone wins over tones', () => {
+    view(
+      { ...base, badge: { field: 'status', tones: { void: 'neutral' }, getTone: () => 'danger', getLabel: () => 'Void' } },
+      'void'
+    )
+    expect(screen.getByText('Void')).toHaveClass('bg-red-100')
+  })
+
+  it('variants keep working as before', () => {
+    view({ ...base, badge: { field: 'status', variants: { void: 'destructive' } } }, 'void')
+    expect(screen.getByText('void')).toHaveClass('bg-destructive')
+  })
+})

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { msg } from '../../i18n/msg'
 import { StatusBadge } from './StatusBadge'
+import { STATUS_TONE_DOT } from '../../utils/color-presets'
 
 // Use the real Badge: the global mock (ui-mocks) drops className, which this
 // suite asserts (custom className merging)
@@ -82,5 +83,30 @@ describe('StatusBadge', () => {
   it('resolves a msg() label against the active locale', () => {
     render(<StatusBadge type='status' label={msg('telamonjs.common.create')} />)
     expect(screen.getByText('Novo')).toBeInTheDocument()
+  })
+
+  describe('tone', () => {
+    it('colors the badge by tone, the same hue as the tone dot', () => {
+      render(<StatusBadge label='Accepted' tone='success' />)
+      expect(screen.getByText('Accepted')).toHaveClass('bg-green-100')
+      expect(STATUS_TONE_DOT.success).toBe('bg-green-500')
+    })
+
+    it('has a color per tone, neutral included, never the primary variant', () => {
+      const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const
+      for (const tone of tones) {
+        const { unmount } = render(<StatusBadge label={tone} tone={tone} />)
+        expect(screen.getByText(tone)).not.toHaveClass('bg-primary')
+        unmount()
+      }
+      expect(Object.keys(STATUS_TONE_DOT).sort()).toEqual([...tones].sort())
+    })
+
+    it('wins over variant', () => {
+      render(<StatusBadge label='Void' tone='danger' variant='success' />)
+      const badge = screen.getByText('Void')
+      expect(badge).toHaveClass('bg-red-100')
+      expect(badge).not.toHaveClass('bg-green-100')
+    })
   })
 })

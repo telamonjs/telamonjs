@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../ui/button'
 import { cn } from '../utils'
+import { renderIcon } from '../utils/icon'
 import { isOwnRowClick } from './row-click'
 import { useTranslations } from 'next-intl'
 import { useTelamonjsT, useText } from '../i18n/use-t'
@@ -59,6 +60,8 @@ export interface InfiniteListProps<TData> {
   tableId?: string
   emptyTitle?: string
   emptyDescription?: string
+  /** Empty-state icon: a Lucide icon name. Default: a generic list icon. */
+  emptyIcon?: string
   /**
    * Plural of the domain for the footer ("100 of 129 {label}"); same shape as
    * `list.toolbar.counterLabel`. A MessageRef whose message uses `{count}` receives the total and
@@ -107,6 +110,7 @@ export function InfiniteList<TData>({
   tableId,
   emptyTitle: emptyTitleProp,
   emptyDescription: emptyDescriptionProp,
+  emptyIcon,
   counterLabel,
   headingLevel = 2,
   footerContent,
@@ -303,7 +307,11 @@ export function InfiniteList<TData>({
           className
         )}
       >
-        <List className='h-8 w-8 text-muted-foreground/50' />
+        {emptyIcon ? (
+          renderIcon(emptyIcon, 'h-8 w-8 text-muted-foreground/50')
+        ) : (
+          <List className='h-8 w-8 text-muted-foreground/50' />
+        )}
         <Heading className='mt-2 text-sm font-semibold'>{emptyTitle}</Heading>
         <p className='mt-1 text-sm text-muted-foreground'>{emptyDescription}</p>
       </div>

@@ -75,6 +75,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     error: { description: 'Error message to display', type: 'string' },
     emptyTitle: { description: 'Empty state title (localized default)', type: 'string', default: "t('list.empty')" },
     emptyDescription: { description: 'Empty state description (localized default)', type: 'string', default: "t('list.emptyDescription')" },
+    emptyIcon: { description: "Empty state icon, a Lucide icon name (ListPage: `list.emptyIcon`, e.g. the module's menu icon)", type: 'string', default: 'a list icon (a grid icon in the cards view)' },
     className: { description: 'Additional classes on the container', type: 'string' },
   }}
 />

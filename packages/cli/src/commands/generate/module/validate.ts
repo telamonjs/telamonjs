@@ -212,10 +212,18 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   // ── list ──────────────────────────────────────────────────────────────────
   const filters: unknown[] = isObj(d.list) && Array.isArray(d.list.filters) ? d.list.filters : []
   if (d.list !== undefined) {
-    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, status }')
+    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, status, empty }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status', 'empty'].includes(key)) add('list', `unknown key "${key}"`)
+      if (l.empty !== undefined) {
+        if (!isObj(l.empty)) add('list.empty', 'must be { title, description?, icon? }')
+        else {
+          for (const key of Object.keys(l.empty)) if (!['title', 'description', 'icon'].includes(key)) add('list.empty', `unknown key "${key}"`)
+          if (!isText(l.empty.title)) add('list.empty.title', 'must be a non-empty string')
+          for (const key of ['description', 'icon']) if (l.empty[key] !== undefined && !isText(l.empty[key])) add(`list.empty.${key}`, 'must be a non-empty string')
+        }
+      }
       if (l.columns !== undefined) fieldList('list.columns', l.columns)
       if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
       if (l.filters !== undefined) {

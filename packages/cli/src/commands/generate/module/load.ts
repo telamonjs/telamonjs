@@ -169,6 +169,8 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       standalone: p.standalone ?? true,
     }))
     const parentDef = parents.length ? byName.get(parents[0].module)?.definition : undefined
+    // a sub-resource without a menu of its own looks like its parent in the dialog headers
+    const icon = d.menu?.icon ?? parentDef?.menu?.icon ?? 'FileText'
     return {
       file,
       name: d.name,
@@ -203,14 +205,14 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
               },
             }
           : {}),
+        empty: { ...list.empty, icon: list.empty?.icon ?? icon },
       },
       ...(d.detail ? { detail: d.detail } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),
       parents,
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
       menu: d.menu ?? {},
-      // a sub-resource without a menu of its own looks like its parent in the dialog headers
-      icon: d.menu?.icon ?? parentDef?.menu?.icon ?? 'FileText',
+      icon,
       color: d.color ?? parentDef?.color ?? 'blue',
       view: { stats: d.view?.stats ?? [] },
       insertOnly: d.insertOnly ?? false,

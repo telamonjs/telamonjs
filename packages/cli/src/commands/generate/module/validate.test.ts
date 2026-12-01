@@ -342,6 +342,17 @@ describe('validateModule', () => {
       })
     })
 
+    it('list.empty: a title, an optional description and icon', () => {
+      const empty = (value: unknown) => (d: Record<string, any>) => Object.assign(d.list, { empty: value })
+      expect(issuesOf(empty({ title: 'No community yet' }))).toEqual([])
+      expect(issuesOf(empty({ title: 'No community yet', description: 'They show up here.', icon: 'Inbox' }))).toEqual([])
+      expectIssue(empty('none'), 'list.empty', /must be \{ title, description\?, icon\? \}/)
+      expectIssue(empty({ description: 'x' }), 'list.empty.title', /non-empty string/)
+      expectIssue(empty({ title: 'x', description: ' ' }), 'list.empty.description', /non-empty string/)
+      expectIssue(empty({ title: 'x', icon: '' }), 'list.empty.icon', /non-empty string/)
+      expectIssue(empty({ title: 'x', color: 'red' }), 'list.empty', /unknown key "color"/)
+    })
+
     it('description is a non-empty string', () => {
       expect(issuesOf(d => Object.assign(d, { description: 'Rows of the day' }))).toEqual([])
       expectIssue(d => Object.assign(d, { description: ' ' }), 'description', /non-empty string/)

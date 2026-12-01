@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { ReactNode } from 'react'
 import type { I18nText } from '../../i18n/msg'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
+import type { StatusTone } from '../../types/dialog-header'
+import { STATUS_TONE_BADGE } from '../../utils/color-presets'
 
 type BadgeVariant =
   | 'default'
@@ -28,6 +30,11 @@ export interface StatusBadgeProps {
   className?: string
   icon?: ReactNode
   size?: 'sm' | 'md' | 'lg'
+  /**
+   * Status tone: colors the badge with the hue of `STATUS_TONE_DOT[tone]`
+   * (a list's status button dot). Wins over `variant`.
+   */
+  tone?: StatusTone
 }
 
 const BADGE_TYPE_CONFIG: Record<BadgeType, { variant: BadgeVariant }> = {
@@ -114,6 +121,7 @@ export function StatusBadge({
   className,
   icon,
   size = 'sm',
+  tone,
 }: StatusBadgeProps) {
   const t = useTelamonjsT()
   const text = useText()
@@ -154,13 +162,13 @@ export function StatusBadge({
     )
   }
 
-  // Simple/Status Badge
+  // Simple/Status Badge (a tone replaces the variant's colors)
   return (
     <Badge
-      variant={mapToValidBadgeVariant(badgeVariant)}
+      variant={tone ? 'outline' : mapToValidBadgeVariant(badgeVariant)}
       className={cn(
         SIZE_CLASSES[size],
-        getVariantColorClass(badgeVariant),
+        tone ? STATUS_TONE_BADGE[tone] : getVariantColorClass(badgeVariant),
         className
       )}
     >

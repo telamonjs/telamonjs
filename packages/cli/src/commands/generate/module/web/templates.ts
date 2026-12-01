@@ -65,6 +65,9 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     ...(mod.list.status?.groups.length ? { statusGroups: Object.fromEntries(mod.list.status.groups.map(g => [g.id, g.label])) } : {}),
+    ...(mod.list.empty.title
+      ? { empty: { title: mod.list.empty.title, ...(mod.list.empty.description ? { description: mod.list.empty.description } : {}) } }
+      : {}),
     ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
     ...tabMessages(mod),
   }
@@ -243,10 +246,17 @@ function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): s
   return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
 }
 
+/** The `list.status` field, drawn as a `StatusBadge` of its tone in the list. */
+const isStatusColumn = (mod: NormalizedModule, f: NormalizedField) => f.name === mod.list.status?.field
+
 function column(mod: NormalizedModule, f: NormalizedField): string {
   const header = `header: ${fieldMsg(mod, f)}`
   const v = `row.original.${f.column}`
   const guard = (expr: string, empty = 'null') => (f.optional ? `${v} === null ? ${empty} : ${expr}` : expr)
+  if (isStatusColumn(mod, f)) {
+    const badge = `<StatusBadge tone={statusTones[${v}] ?? 'neutral'} label={msg(\`${mod.name}.options.${f.name}.\${${v}}\`)} />`
+    return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(badge)},\n  },`
+  }
   switch (f.type) {
     case 'ref':
       return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
@@ -283,8 +293,29 @@ function editValue(f: NormalizedField): string | undefined {
   return undefined
 }
 
-/** Badge variant of a status tone: the closest of the ui's four (the list's dot keeps the exact color). */
-const TONE_BADGE = { neutral: 'secondary', info: 'outline', success: 'default', warning: 'outline', danger: 'destructive' } as const
+/** A key of an object literal: bare when it is an identifier, quoted otherwise. */
+const key = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : q(k))
+
+/**
+ * `statusTones` of config.tsx: the one tone map of a module with `list.status`,
+ * read by the status buttons (their dots), the status column and the dialog
+ * header badge. Group ids and values; a value takes its group's tone, an
+ * untoned value is left out (read as neutral).
+ */
+function statusTonesConst(mod: NormalizedModule): string {
+  const status = mod.list.status
+  if (!status) return ''
+  const values = Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
+  const toneOf = (v: string) => status.tones[v] ?? status.tones[status.groups.find(g => g.values.includes(v))?.id ?? '']
+  const entries = [
+    ...status.groups.flatMap(g => (status.tones[g.id] ? [`  ${key(g.id)}: ${q(status.tones[g.id])},`] : [])),
+    ...values.flatMap(v => (toneOf(v) ? [`  ${key(v)}: ${q(toneOf(v))},`] : [])),
+  ]
+  return `
+/** The status tones (a value takes its group's): the list's buttons, the status column and the dialog header. A value without one is neutral. */
+export const statusTones: Record<string, StatusTone> = {${entries.length ? `\n${entries.join('\n')}\n` : ''}}
+`
+}
 
 /** Icon of a stat card per field type, all in the ui's own icon set. */
 const STAT_ICON: Partial<Record<NormalizedField['type'], string>> = {
@@ -345,14 +376,11 @@ function renderDialogParts(mod: NormalizedModule, section: number): string {
   const lines = [`icon: ${q(mod.icon)},`, `iconColor: ${q(mod.color)},`, `title: (item) => ${title},`]
   if (subtitle) lines.push(`subtitle: (item) => ${subtitle},`)
   if (status) {
-    const values = Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
-    const toneOf = (v: string) => status.tones[v] ?? status.tones[status.groups.find(g => g.values.includes(v))?.id ?? '']
-    const variants = values.flatMap(v => (toneOf(v) ? [`${/^[A-Za-z_$][\w$]*$/.test(v) ? v : q(v)}: ${q(TONE_BADGE[toneOf(v)])}`] : []))
     lines.push(
-      "// the status, toned as the list's buttons (the closest badge variant)",
+      "// the status, in the tone of the list's buttons and column",
       'badge: {',
       `  field: ${q(status.column)},`,
-      `  variants: { ${variants.join(', ')} },`,
+      '  tones: statusTones,',
       `  getLabel: (item) => msg(\`${mod.name}.options.${status.field}.\${item.${status.column}}\`),`,
       '},'
     )
@@ -405,7 +433,13 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
   const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
   const record = recordFields(mod, '')
-  const usesMsgComponent = record.usesMsg || columns.some(f => f.type === 'enum' || f.type === 'boolean')
+  const usesMsgComponent = record.usesMsg || columns.some(f => (f.type === 'enum' && !isStatusColumn(mod, f)) || f.type === 'boolean')
+  const statusBadge = columns.some(f => isStatusColumn(mod, f))
+  const uiTypes = ['CrudColumnDef', 'CrudConfig', 'DialogHeaderConfig', ...(ro ? [] : ['FormSection']), ...(mod.list.status ? ['StatusTone'] : [])]
+  const uiImport = statusBadge
+    ? `import { StatusBadge, ${uiTypes.map(t => `type ${t}`).join(', ')} } from '@telamonjs/ui'`
+    : `import type { ${uiTypes.join(', ')} } from '@telamonjs/ui'`
+  const empty = mod.list.empty
   const formatDay = columns.some(f => f.type === 'date')
   const dateTimeCell = columns.some(f => f.type === 'datetime')
   const moneyCell = columns.some(f => f.type === 'money')
@@ -445,7 +479,7 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
   return `'use client'
 
-${ro ? '' : "import { z } from 'zod'\n"}import type { CrudColumnDef, CrudConfig, DialogHeaderConfig${ro ? '' : ', FormSection'} } from '@telamonjs/ui'
+${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
 import { DetailCard } from '@telamonjs/ui/detail'
 import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
@@ -487,7 +521,7 @@ function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
 }
 `
       : ''
-  }
+  }${statusTonesConst(mod)}
 // ============================================================================
 // 2. COLUMNS
 // ============================================================================
@@ -539,6 +573,10 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
     // Empty: the shell breadcrumb already names the page.
     title: '',
     description: '',
+    // The empty state: the module's icon${empty.title ? ' and texts (list.empty)' : ", the library's texts"}${
+      empty.title ? `\n    emptyTitle: msg(${q(`${mod.name}.empty.title`)}),` : ''
+    }${empty.description ? `\n    emptyDescription: msg(${q(`${mod.name}.empty.description`)}),` : ''}
+    emptyIcon: ${q(empty.icon)},
     columns,
     defaultSortBy: ${q(sortBy)},
     defaultSortOrder: ${q(sort.order)},
@@ -743,15 +781,6 @@ export const customize = (
 // page.tsx
 // ---------------------------------------------------------------------------
 
-/** Dot color of a status button, per tone (the badge colors of the same tones). */
-const TONE_DOT = {
-  neutral: 'bg-muted-foreground',
-  info: 'bg-blue-500',
-  success: 'bg-green-500',
-  warning: 'bg-amber-500',
-  danger: 'bg-red-500',
-} as const
-
 export function renderPage(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const imports = slot(preset, 'page.imports', mod)
   const props = preset.fragments('page.props', mod).map(p => ` ${p.trim()}`).join('')
@@ -772,7 +801,8 @@ export function renderPage(mod: NormalizedModule, sharedPackage: string, preset:
   const urlKeys = status ? [status.column] : selects.map(f => f.column)
   const urlFilters = urlKeys.length ? `// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.\nconst URL_FILTERS = { ${urlKeys.map(k => `${k}: 'string'`).join(', ')} } as const\n` : ''
 
-  const dot = (id: string) => (status?.tones[id] ? `, dot: ${q(TONE_DOT[status.tones[id]])}` : '')
+  // a toned button's dot reads the module's tone map (config.tsx), as the column and the dialog header
+  const dot = (id: string) => (status?.tones[id] ? `, dot: toneDot(${q(id)})` : '')
   const buttonLine = (b: { value: string; label: string; values: string }, id: string) =>
     `  { value: ${q(b.value)}, label: ${b.label}, values: ${b.values}${dot(id)} },`
   const optionMsg = (v: string) => `msg(${q(`${mod.name}.options.${status?.field}.${v}`)})`
@@ -786,8 +816,16 @@ export function renderPage(mod: NormalizedModule, sharedPackage: string, preset:
       ]
     : []
   const statusMore = status ? status.more.map(v => buttonLine({ value: v, label: optionMsg(v), values: `[${q(v)}]` }, v)) : []
+  const dots = [...statusButtons, ...statusMore].some(line => line.includes('toneDot('))
   const statusConsts = status
-    ? `
+    ? `${
+        dots
+          ? `
+/** A status button's dot: its tone in the module's tone map. */
+const toneDot = (id: string) => STATUS_TONE_DOT[statusTones[id] ?? 'neutral']
+`
+          : ''
+      }
 /** The status buttons: a group is the sum of its values. */
 const STATUS_BUTTONS: Array<{ value: string; label: I18nText; values: readonly string[]; dot?: string }> = [
 ${statusButtons.join('\n')}
@@ -845,11 +883,7 @@ function ListHeader() {
     <AdminHeader
 ${headerProps.map(p => `      ${p}`).join('\n')}
       actions={
-        can(user, ${q(mod.permissions.write)}) ? (
-          <Button size='sm' onClick={() => setParams({ create: '1' })}>
-            <Msg k='telamonjs.common.add' />
-          </Button>
-        ) : undefined
+        can(user, ${q(mod.permissions.write)}) ? <TabToolbar.AddButton onClick={() => setParams({ create: '1' })} /> : undefined
       }
     />
   )
@@ -950,13 +984,14 @@ ${toolbarFilters}
   const queryImport = queries.length ? `import { useQuery } from '@tanstack/react-query'\n` : ''
   const uiNames = [
     'AdminHeader',
-    ...(canCreate ? ['Button'] : []),
     'ListPage',
+    ...(dots ? ['STATUS_TONE_DOT'] : []),
+    ...(canCreate ? ['TabToolbar'] : []),
     ...(panel.length ? ['useUrlFilters', 'type UrlFilterDef'] : []),
     ...(canCreate ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
-  const i18nNames = [...(canCreate ? ['Msg'] : []), ...(status ? ['type I18nText'] : []), 'msg']
-  const configNames = [config, ...parentRefs.map(optionsVar)]
+  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg']
+  const configNames = [config, ...parentRefs.map(optionsVar), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),
     ...(status ? [`import { ${api} } from '@/lib/api/${clientFile(api)}'`] : []),

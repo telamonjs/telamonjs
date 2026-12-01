@@ -185,14 +185,25 @@ Prisma and asserts the missing routes. It cannot be combined with `insertOnly`.
 as buttons with a row count each (groups first, "All" last), opens the list on `default`, and puts
 the other filters in the Filters panel as removable chips. Every filter lives in the URL, so a
 reload or a pasted link keeps the list state. The API gets `GET /<name>/<field>-counts` and expands
-a group id in `?<field>=`. The list header shows the title, the definition's `description`, the
-icon and the "New" button.
+a group id in `?<field>=`. `tones` becomes one tone map in `config.tsx` (`statusTones`; a value
+takes its group's tone, an untoned one is neutral) that colors the buttons' dots, the status column
+(a `StatusBadge`) and the dialog header badge alike. The list header shows the title, the
+definition's `description`, the icon and the "New" button, the same `TabToolbar.AddButton` as the
+library's own lists.
+
+**Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
+adds the module's own text (source language, like labels; written to every locale as
+`<name>.empty.*`) and, optionally, another icon:
+
+```ts
+list: { filters: ['status'], empty: { title: 'No project yet', description: 'Projects you create show up here.' } },
+```
 
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too: the record's fields, with edit and delete in its footer when the row offers
 them. A module with `detail` keeps its "Details" action to the hub. The view, edit and create
 dialogs share a rich header: the menu icon in the definition's `color`, the `display` field as the
-title, a second column as the subtitle, the `list.status` value as a badge with the list's tones,
+title, a second column as the subtitle, the `list.status` value as a badge in its tone,
 and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
 module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
 `config.custom.tsx` can replace any part.

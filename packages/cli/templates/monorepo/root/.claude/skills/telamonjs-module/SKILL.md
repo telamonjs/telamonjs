@@ -5,7 +5,7 @@ description: >-
   `pnpm telamonjs generate module` and the definitions in telamonjs/modules/*.ts, right the first time: the
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
-  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts,
+  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts, list.empty,
   description, detail tabs, menu, color and view stats of the dialogs, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `description`, `color` and `view` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.empty`, `description`, `color` and `view` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -174,9 +174,13 @@ export default defineModule({
   a row count each, then "All" last; the field must be in `list.filters`. `groups` when several values make
   one slice (`{ active: { label: 'In progress', values: ['draft', 'sent'] } }`; the id is neither a value
   nor `all`), `default` for the slice the list opens on (the one that needs action; must be a button, not a
-  `more` value), `more` for rare values (moved to the Filters panel), `tones` for the dot color (`neutral`,
-  `info`, `success`, `warning`, `danger`). The API gets `GET /<name>/<field>-counts`; do not write a
-  counts endpoint or count loaded rows by hand.
+  `more` value), `more` for rare values (moved to the Filters panel), `tones` for the color (`neutral`,
+  `info`, `success`, `warning`, `danger`; a value takes its group's). The tones become one map in
+  `config.tsx` (`statusTones`) that colors the buttons' dots, the status column (a `StatusBadge`) and the
+  dialog header badge; an untoned value is neutral. Do not hand-write a second color map. The API gets
+  `GET /<name>/<field>-counts`; do not write a counts endpoint or count loaded rows by hand.
+- **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
+  labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
 - **`detail.tabs`**: when a record has more than its form (children, history, a summary). The tab with id
   `data` shows the fields; any other id gets an owned stub to fill.
@@ -186,7 +190,8 @@ export default defineModule({
   record's fields read-only, edit and delete in its footer when the row allows them; every list has it,
   `readOnly` ones too. A `detail` module keeps its "Details" action to the hub: the dialog is the quick
   look. View, edit and create share a header built from the definition: the icon, the `display` field as
-  title, a second column as subtitle, the `list.status` value as a badge with its tone. Do not hand-write
+  title, a second column as subtitle, the `list.status` value as a badge in the same tone as its list
+  column. Do not hand-write
   any of it; change a part in `config.custom.tsx` only when the definition cannot say it.
 - **`color`**: the icon color of those headers (`'emerald'`, any ui `ColorPreset`). Default: the first
   parent's, else `'blue'`. A child without a menu also takes its parent's icon.

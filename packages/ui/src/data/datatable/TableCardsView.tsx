@@ -6,6 +6,7 @@ import { Grid3X3 } from 'lucide-react'
 import { SkeletonCard } from '../../components/skeletons/SkeletonCard'
 import { PullToRefresh } from '../../components/utilities/PullToRefresh'
 import { MobileCard } from '../MobileCard'
+import { renderIcon } from '../../utils/icon'
 import { DataTableCardActions } from './types'
 import type { HeadingLevel } from '../../ui/heading-level'
 
@@ -19,6 +20,8 @@ export interface TableCardsViewProps<TData, TValue> {
   pageSize: number
   emptyTitle: string
   emptyDescription: string
+  /** Empty-state icon (a Lucide icon name); default a grid icon. */
+  emptyIcon?: string
   /** Semantic level of the empty-state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
   onRefresh?: () => void
@@ -45,6 +48,7 @@ export function TableCardsView<TData, TValue>({
   pageSize,
   emptyTitle,
   emptyDescription,
+  emptyIcon,
   headingLevel = 2,
   onRefresh,
   cardComponent: CustomCard,
@@ -70,7 +74,11 @@ export function TableCardsView<TData, TValue>({
           }).map((_, i) => <SkeletonCard key={i} />)
         ) : table.getRowModel().rows.length === 0 ? (
           <div className='col-span-full flex flex-col items-center justify-center py-12 text-center'>
-            <Grid3X3 className='h-8 w-8 text-muted-foreground/50' />
+            {emptyIcon ? (
+              renderIcon(emptyIcon, 'h-8 w-8 text-muted-foreground/50')
+            ) : (
+              <Grid3X3 className='h-8 w-8 text-muted-foreground/50' />
+            )}
             <Heading className='mt-2 text-sm font-semibold'>{emptyTitle}</Heading>
             <p className='text-xs text-muted-foreground mt-1'>
               {emptyDescription}

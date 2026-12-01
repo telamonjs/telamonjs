@@ -19,6 +19,7 @@ import {
 import { Button } from '../../ui/button'
 import { Badge } from '../../ui/badge'
 import { cn } from '../../utils'
+import { renderIcon } from '../../utils/icon'
 import type { HeadingLevel } from '../../ui/heading-level'
 import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
@@ -41,6 +42,8 @@ export interface TableDesktopViewProps<TData, TValue> {
   handleRowClick: (row: TData) => void
   emptyTitle: string
   emptyDescription: string
+  /** Empty-state icon (a Lucide icon name); default a list icon. */
+  emptyIcon?: string
   /** Semantic level of the empty-state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
   enableAdd: boolean
@@ -70,6 +73,7 @@ export function TableDesktopView<TData, TValue>({
   handleRowClick,
   emptyTitle,
   emptyDescription,
+  emptyIcon,
   headingLevel = 2,
   enableAdd,
   readOnly,
@@ -216,7 +220,11 @@ export function TableDesktopView<TData, TValue>({
                   className='h-32'
                 >
                   <div className='flex flex-col items-center justify-center text-center'>
-                    <List className='h-8 w-8 text-muted-foreground/50' />
+                    {emptyIcon ? (
+                      renderIcon(emptyIcon, 'h-8 w-8 text-muted-foreground/50')
+                    ) : (
+                      <List className='h-8 w-8 text-muted-foreground/50' />
+                    )}
                     <Heading className='mt-2 text-sm font-semibold'>
                       {emptyTitle}
                     </Heading>

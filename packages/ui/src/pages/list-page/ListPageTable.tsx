@@ -139,6 +139,7 @@ export function ListPageTable<TData>({
     error,
     emptyTitle,
     emptyDescription,
+    emptyIcon: list.emptyIcon,
     enableSearch: true,
     enableFilters: true,
     filterOptions,
@@ -186,6 +187,7 @@ export function ListPageTable<TData>({
         tableId={tableId}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
+        emptyIcon={list.emptyIcon}
         counterLabel={list.toolbar?.counterLabel}
         footerContent={footerContent}
         error={infiniteQuery.error}

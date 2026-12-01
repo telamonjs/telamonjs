@@ -116,6 +116,9 @@ export interface DataTableProps<TData, TValue> {
   /** Description for empty state. Default: 'Tente ajustar os filtros ou adicione novos itens.' */
   emptyDescription?: string
 
+  /** Icon for empty state: a Lucide icon name. Default: a list icon (a grid icon in the cards view) */
+  emptyIcon?: string
+
   // Callbacks
   /** Callback when "Add" button is clicked. Defaults to `router.push('${pathname}/adicionar')` */
   onAdd?: () => void

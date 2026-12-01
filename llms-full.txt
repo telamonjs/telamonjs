@@ -762,7 +762,9 @@ only, no DTOs, no `write` permission code, no create, edit or delete in the web;
 cannot be combined with `insertOnly`), `description` (text under the title of the
 list page header), `list.status` (an enum filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
-filter kept in the URL), `spec: { body, change }` (example values for the generated spec),
+filter kept in the URL; its `tones` color the buttons, the status column and the
+dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
+empty state's text and icon; the module's icon by default), `spec: { body, change }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
@@ -3609,6 +3611,7 @@ headerConfig: {
     field: 'active',
     variants: { true: 'default', false: 'secondary' },
     labels: { true: 'Active', false: 'Inactive' },
+    // or tones: { true: 'success', false: 'neutral' }: a StatusBadge in the list's status colors
   },
   stats: {
     columns: 3,
@@ -5896,14 +5899,25 @@ Prisma and asserts the missing routes. It cannot be combined with `insertOnly`.
 as buttons with a row count each (groups first, "All" last), opens the list on `default`, and puts
 the other filters in the Filters panel as removable chips. Every filter lives in the URL, so a
 reload or a pasted link keeps the list state. The API gets `GET /<name>/<field>-counts` and expands
-a group id in `?<field>=`. The list header shows the title, the definition's `description`, the
-icon and the "New" button.
+a group id in `?<field>=`. `tones` becomes one tone map in `config.tsx` (`statusTones`; a value
+takes its group's tone, an untoned one is neutral) that colors the buttons' dots, the status column
+(a `StatusBadge`) and the dialog header badge alike. The list header shows the title, the
+definition's `description`, the icon and the "New" button, the same `TabToolbar.AddButton` as the
+library's own lists.
+
+**Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
+adds the module's own text (source language, like labels; written to every locale as
+`<name>.empty.*`) and, optionally, another icon:
+
+```ts
+list: { filters: ['status'], empty: { title: 'No project yet', description: 'Projects you create show up here.' } },
+```
 
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too: the record's fields, with edit and delete in its footer when the row offers
 them. A module with `detail` keeps its "Details" action to the hub. The view, edit and create
 dialogs share a rich header: the menu icon in the definition's `color`, the `display` field as the
-title, a second column as the subtitle, the `list.status` value as a badge with the list's tones,
+title, a second column as the subtitle, the `list.status` value as a badge in its tone,
 and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
 module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
 `config.custom.tsx` can replace any part.
@@ -9839,6 +9853,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     error: { description: 'Error message to display', type: 'string' },
     emptyTitle: { description: 'Empty state title (localized default)', type: 'string', default: "t('list.empty')" },
     emptyDescription: { description: 'Empty state description (localized default)', type: 'string', default: "t('list.emptyDescription')" },
+    emptyIcon: { description: "Empty state icon, a Lucide icon name (ListPage: `list.emptyIcon`, e.g. the module's menu icon)", type: 'string', default: 'a list icon (a grid icon in the cards view)' },
     className: { description: 'Additional classes on the container', type: 'string' },
   }}
 />
@@ -21289,6 +21304,7 @@ interface StatusBadgeProps {
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)
   size?: 'sm' | 'md' | 'lg' // Badge size (default: 'sm')
+  tone?: StatusTone // 'neutral' | 'info' | 'success' | 'warning' | 'danger'; wins over variant
   className?: string // Additional classes
 }
 ```
@@ -21307,10 +21323,29 @@ Any of these can be overridden by passing an explicit `label`/`variant`.
 
 <Callout type='info' title='No auto-coloring from status strings'>
   `StatusBadge` does **not** infer a color from the text of `label` (e.g. the string `"failed"` does
-  not automatically turn the badge red). You always pass `variant` explicitly — build your own
-  `Record<Status, variant>` mapping if you need per-status colors (see
+  not automatically turn the badge red). You always pass `variant` or `tone` explicitly — build your own
+  `Record<Status, StatusTone>` mapping if you need per-status colors (see [Tones](#tones) and
   [Complete Example](#complete-example) below).
 </Callout>
+
+## Tones
+
+`tone` colors a status the same way everywhere: `STATUS_TONE_DOT[tone]` is the dot class of a
+list's status button in the same hue, and a dialog header badge takes the same map
+(`headerConfig.badge.tones`). Keep one map per module and read it in the three places:
+
+```tsx
+import { STATUS_TONE_DOT, StatusBadge, type StatusTone } from '@telamonjs/ui'
+
+const statusTones: Record<string, StatusTone> = { open: 'info', paid: 'success', void: 'danger' }
+
+// column cell (a value without a tone is neutral)
+<StatusBadge tone={statusTones[row.status] ?? 'neutral'} label={msg(`orders.options.status.${row.status}`)} />
+// status button
+{ value: 'paid', label: msg('orders.options.status.paid'), dot: STATUS_TONE_DOT[statusTones.paid] }
+// dialog header
+badge: { field: 'status', tones: statusTones, getLabel: o => msg(`orders.options.status.${o.status}`) }
+```
 
 ---
 

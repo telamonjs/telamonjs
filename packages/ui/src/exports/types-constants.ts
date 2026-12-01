@@ -53,7 +53,9 @@ export type {
   DialogHeaderConfig,
   DialogHeaderProps,
   StatsGridProps,
+  StatusTone,
 } from '../types/dialog-header'
+export { STATUS_TONE_DOT } from '../utils/color-presets'
 
 // Menu Types
 export type {

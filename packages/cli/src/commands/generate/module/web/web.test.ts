@@ -133,7 +133,7 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).toContain("defaultValue: 'in-progress'")
     expect(page).toContain('showAll: true')
     expect(page).toContain('more: true')
-    expect(page).toContain("dot: 'bg-blue-500'")
+    expect(page).toContain("dot: toneDot('in-progress')")
     expect(page).toContain('useUrlFilters(FILTERS)')
     expect(page).toContain('filtersPanel={filtersPanel}')
     expect(page).toContain('onClearFilters={onClearFilters}')
@@ -152,6 +152,51 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).toContain('showAdd: false')
     expect(page).toContain("setParams({ create: '1' })")
     expect(page).toContain("can(user, 'plots.write')")
+  })
+
+  it('the header create button is the one of the built-in lists: TabToolbar.AddButton (Plus icon, "New")', () => {
+    for (const name of ['orders', 'plots']) {
+      const page = readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8')
+      expect(page, name).toContain("<TabToolbar.AddButton onClick={() => setParams({ create: '1' })} />")
+      expect(page, name).not.toContain('telamonjs.common.add')
+      expect(page, name).not.toMatch(/\bButton\b,|<Button/)
+    }
+  })
+
+  it('the empty state names the module: list.empty text and icon, else the module icon', () => {
+    const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(orders).toContain("emptyTitle: msg('orders.empty.title'),")
+    expect(orders).toContain("emptyDescription: msg('orders.empty.description'),")
+    expect(orders).toContain("emptyIcon: 'Inbox',")
+    const messages = JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))
+    expect(messages.orders.empty).toEqual({ title: 'Nenhum pedido ainda', description: 'Os pedidos das comunidades aparecem aqui.' })
+    // in every locale, as the labels
+    expect(JSON.parse(readFileSync(join(root, 'apps/web/messages/en.json'), 'utf-8')).orders.empty.title).toBe('Nenhum pedido ainda')
+    // without list.empty: the library's texts, the module's icon (a sub-resource without a menu: its parent's)
+    const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
+    expect(plots).toContain("emptyIcon: 'Grid',")
+    expect(plots).not.toContain('emptyTitle')
+    expect(messages.plots.empty).toBeUndefined()
+    const visits = readFileSync(join(root, 'apps/web/src/app/admin/community-visits/config.tsx'), 'utf-8')
+    expect(visits).toContain("emptyIcon: 'Home',")
+  })
+
+  it('one tone map per module colors the status buttons, the status column and the header badge', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    // a value takes its group's tone; untoned values are left out (neutral where read)
+    expect(config).toMatch(
+      /export const statusTones: Record<string, StatusTone> = \{\s+'in-progress': 'info',\s+draft: 'info',\s+sent: 'info',\s+opened: 'info',\s+accepted: 'success',\s+void: 'neutral',\s+\}/
+    )
+    expect(config).toMatch(/<StatusBadge\s+tone=\{statusTones\[row\.original\.status\] \?\? 'neutral'\}\s+label=\{msg\(`orders\.options\.status\.\$\{row\.original\.status\}`\)\}\s+\/>/)
+    expect(config).toContain('tones: statusTones,')
+    expect(config).not.toContain('variants:')
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/orders/page.tsx'), 'utf-8')
+    expect(page).toContain("dot: toneDot('in-progress')")
+    expect(page).toContain('STATUS_TONE_DOT[statusTones[id] ?? ')
+    expect(page).not.toContain('bg-blue-500')
+    // no status buttons, no tone map: the column stays as it was
+    const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
+    expect(plots).not.toMatch(/statusTones|StatusBadge/)
   })
 
   it('a readOnly module has a header without actions and keeps the toolbar free of New', () => {
@@ -190,8 +235,8 @@ describe('planWeb — single-file messages and menu', () => {
     expect(config).toContain('title: (item) => String(item.reference),')
     expect(config).toContain('subtitle: (item) => item.community.name,')
     expect(config).toContain("field: 'status',")
-    // a value takes its group's tone ('in-progress' is info)
-    expect(config).toMatch(/variants: \{\s+draft: 'outline',\s+sent: 'outline',\s+opened: 'outline',\s+accepted: 'default',\s+void: 'secondary',\s+\}/)
+    // the module's tone map ('in-progress' values are info), the list's colors
+    expect(config).toContain('tones: statusTones,')
     expect(config).toContain('getLabel: (item) => msg(`orders.options.status.${item.status}`),')
     // view.stats: the money total as a stat card
     expect(config).toContain("label: msg('orders.fields.total'),")

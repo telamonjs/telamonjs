@@ -220,6 +220,7 @@ Runtime:
 - `ResponsiveBreadcrumb`
 - `RichSelector`
 - `RichSelectorField`
+- `STATUS_TONE_DOT`
 - `ScrollArea`
 - `ScrollBar`
 - `Select`
@@ -613,6 +614,7 @@ Types:
 - `StatusConfig` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `StatusFilterProps` (type) — deprecated here, import from `@telamonjs/ui/filters`
 - `StatusOption` (type) — deprecated here, import from `@telamonjs/ui/filters`
+- `StatusTone` (type)
 - `StepConfig` (type)
 - `StepperProps` (type)
 - `SubListField` (type)

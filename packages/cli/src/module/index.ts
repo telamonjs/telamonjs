@@ -215,6 +215,13 @@ export interface ModuleList<K extends string = string> {
   filters?: K[]
   /** Draws one enum filter as status buttons with counts (see `ModuleListStatus`). */
   status?: ModuleListStatus<K>
+  /**
+   * The list's empty state. `title` and `description` are source-language text,
+   * like the labels; `icon` is a name from the app's icon registry. Default: the
+   * library's generic texts, and the module's icon (`menu.icon`, else the
+   * parent's) in any case.
+   */
+  empty?: { title: string; description?: string; icon?: string }
 }
 
 /** Color of the module's icon in the dialog headers: the `ColorPreset` of `@telamonjs/ui`. */
@@ -422,6 +429,8 @@ export interface NormalizedModule {
       more: string[]
       tones: Record<string, ModuleStatusTone>
     }
+    /** The empty state: `list.empty`'s texts (when set) and its icon, else the module's `icon`. */
+    empty: { title?: string; description?: string; icon: string }
   }
   detail?: { tabs: ModuleTab[] }
   /** The first of `parents`. */

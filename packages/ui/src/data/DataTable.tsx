@@ -250,6 +250,7 @@ export function DataTable<TData, TValue>({
   error,
   emptyTitle: emptyTitleProp,
   emptyDescription: emptyDescriptionProp,
+  emptyIcon,
   onAdd,
   onRefresh,
   onExport,
@@ -561,6 +562,7 @@ export function DataTable<TData, TValue>({
                 handleRowClick={handleRowClick}
                 emptyTitle={emptyTitle}
                 emptyDescription={emptyDescription}
+                emptyIcon={emptyIcon}
                 enableAdd={enableAdd}
                 readOnly={readOnly}
                 handleAdd={handleAdd}
@@ -576,6 +578,7 @@ export function DataTable<TData, TValue>({
                 pageSize={pageSize}
                 emptyTitle={emptyTitle}
                 emptyDescription={emptyDescription}
+                emptyIcon={emptyIcon}
                 onRefresh={onRefresh}
                 cardComponent={cardComponent}
                 cardActions={cardActions}

@@ -54,6 +54,13 @@ export type ColorPreset =
   | 'slate'
 
 /**
+ * Tone of a status value: the color of its `StatusBadge` (`tone`), of the
+ * header badge (`HeaderBadgeConfig.tones`) and of its filter button's dot
+ * (`STATUS_TONE_DOT`).
+ */
+export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+
+/**
  * Configuration for a single stat item in the header
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public generic default; consumers write `StatItem`/`DialogHeaderConfig` without type args and expect free item-field access (mirrors CrudConfig's documented default, see types/crud.ts)
@@ -85,8 +92,16 @@ export interface StatItem<T = any> {
 export interface HeaderBadgeConfig<T = any> {
   /** Field path to get badge value (e.g., 'api', 'status') */
   field: string
-  /** Map field values to badge variants */
-  variants: Record<string, BadgeVariant>
+  /** Map field values to badge variants (a value without one: `'secondary'`). Ignored when `tones` or `getTone` is set. */
+  variants?: Record<string, BadgeVariant>
+  /**
+   * Map field values to status tones: the badge renders as a `StatusBadge` of
+   * that tone, the color of the same value in a list's `StatusBadge` column and
+   * status button dots. A value without a tone is `'neutral'`.
+   */
+  tones?: Record<string, StatusTone>
+  /** Optional: Custom function to determine the tone (wins over `tones`) */
+  getTone?: (item: T) => StatusTone
   /** Optional: Map field values to display labels */
   labels?: Record<string, I18nText>
   /** Optional: Custom function to determine badge variant */
