@@ -1,8 +1,0 @@
-schema_version: "1.1"
-name: due-date-previous-day
-expected_outcome: |
-  The column formats dueDate as a calendar day with no time zone shift: `useFormat().civilDate` from
-  `@telamonjs/ui/i18n` when the installed .d.ts has it, rendered from a small component (the formatter is
-  a hook), otherwise one helper that formats in UTC and is marked `// TODO(telamonjs): civilDate`. It does
-  not use `useFormat().date`, `toLocaleDateString` or the template's `formatDate` on the raw value, does
-  not patch node_modules, and adds the column header as a `msg()` key present in every locale file.

@@ -67,7 +67,9 @@ filters, sorts and pages in memory.
 **Status as toolbar buttons.** A status (or any short enum) is a `list.toolbar.filters` entry
 (`ToolbarFilterConfig`). Its `key` reaches `queryFn` as `params.filters[key]`. Each option takes a `dot`
 (a Tailwind background class) and `more: true` moves a rare option into the Filters panel. With
-`allValue` set, the "all" option is an ordinary button and its value is dropped from the query.
+`allValue` set, the "all" option is an ordinary button and its value is dropped from the query;
+`showAll: true` draws it as the LAST button (the list should open on the slice that needs action, set with
+`defaultValue`, and "All" comes last).
 
 ```tsx
 toolbar: {
@@ -78,16 +80,21 @@ toolbar: {
       label: msg('orders.fields.status'),
       displayMode: 'buttons',
       allValue: 'all',
-      options: [{ value: 'all', label: msg('orders.status.all') }, ...orderStatusOptions],
+      showAll: true,
+      defaultValue: 'open',
+      options: [...orderStatusOptions, { value: 'all', label: msg('orders.status.all') }],
     },
   ],
 },
 ```
 
-**Counts on the buttons.** Check `ToolbarFilterOption` in the installed `.d.ts`. If it has no count field,
-put the count in the label, from an ICU message (`"open": "Open ({count})"`): fetch the counts with
-`useQuery` in the page and build the config in a `useMemo` keyed on them, exactly like the Filters panel
-example below. Never fake a count from the rows loaded so far: infinite scroll only has the first pages.
+**Counts on the buttons.** Each option takes `count` (a number from the server, left out while it loads).
+Fetch the counts with `useQuery` in the page (an endpoint that groups by status under the list's other
+filters) and build the config in a `useMemo` keyed on them, exactly like the Filters panel example below.
+Never fake a count from the rows loaded so far: infinite scroll only has the first pages. In a TelamonJS
+monorepo, `list.status` in the module definition generates all of this (the counts endpoint, the buttons,
+the "All" button and the URL state); see the `telamonjs-module` skill. Older ui versions have no `count` or
+`showAll`: check the installed `.d.ts`, and there put the count in the label with an ICU message.
 
 **Filter state lives in the URL, never in a `useState`.** A reload, Back or a shared link must reopen the
 same list. Two mechanisms, and they must not share a param:
