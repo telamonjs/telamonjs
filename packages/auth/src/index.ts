@@ -32,6 +32,7 @@ export {
   type SessionState,
   type SessionMarks,
   type SessionTimes,
+  type SessionIdleOptions,
 } from './session'
 
 export { generateApiKey, hashApiKey } from './api-key'

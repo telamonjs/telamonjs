@@ -13,6 +13,7 @@ import {
   DEFAULT_SALT,
   type TokenConfig,
 } from '../jwt'
+import { resolveIdle, sessionState, type SessionIdleOptions } from '../session'
 import type { AuthUser, MfJwtPayload } from '../types'
 import { IS_PUBLIC_KEY } from './public.decorator'
 import { ALLOW_SERVICE_TOKEN_KEY } from './allow-service-token.decorator'
@@ -94,7 +95,7 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * - `missingToken`: the request carries no token at all. Default: the
    *   `invalidToken` text
    * - `sessionInvalid`: 'Session is no longer valid' (`resolveUser` returned
-   *   `null`)
+   *   `null`, or the token is idle, see `idle`)
    * - `userRejected`: `validateUser` rejected the user (inactive, blocked).
    *   Default: the `sessionInvalid` text
    * - `impersonationInactive`: 'Impersonation session is no longer active'
@@ -185,6 +186,22 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * sends a Bearer then never authenticates by an ambient cookie instead.
    */
   bearerFallthrough?: boolean
+  /**
+   * Idle timeout: a token whose `activeAt` is older than
+   * `ms + touchEveryMs` is a 401 'Session is no longer valid' (the
+   * `sessionInvalid` message, as for a revoked session), checked on every
+   * request before `resolveUser` and never cached. Pass the same object as
+   * `createAuthCallbacks({ idle })`: the API cannot renew the cookie, the web
+   * renews `activeAt` while the user is active, at most every `touchEveryMs`
+   * (default `60_000`), so the API tolerates that much past `ms`.
+   *
+   * Only tokens that carry `activeAt` are checked: the web's session token.
+   * Tokens without it (issued before idle was enabled, impersonation tokens
+   * minted by `createImpersonationToken`, other server-issued tokens) pass,
+   * bounded by their own expiry and `isImpersonationActive`. API keys
+   * (`apiKey`) are not sessions and never idle.
+   */
+  idle?: SessionIdleOptions
 }
 
 /**
@@ -417,6 +434,9 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   let warnedQueryToken = false
   let loggedMissingSecret = false
   const logger = new Logger('JwtAuthGuard')
+  const idle = options?.idle && resolveIdle(options.idle, 'createJwtAuthGuard')
+  // the web's last renewal can lag the last activity by up to touchEveryMs
+  const idleMs = idle ? idle.ms + idle.touchEveryMs : null
   const cacheTtl = options?.validateUserCacheTtlMs ?? 0
   if (options?.validateUserCache && !(cacheTtl > 0)) {
     throw new Error('createJwtAuthGuard: validateUserCache needs validateUserCacheTtlMs')
@@ -505,6 +525,9 @@ export function createJwtAuthGuard<TUser = AuthUser>(
             maxAge: options?.maxAge,
           })
           if (payload) {
+            if (sessionState(payload, { idleMs }) === 'idle') {
+              throw unauthorized('sessionInvalid')
+            }
             if (payload.impersonatedUserId && options?.isImpersonationActive) {
               const active =
                 !!payload.impersonationLogId &&

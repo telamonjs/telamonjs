@@ -400,6 +400,14 @@ building blocks; the app keeps the state:
   `'stale'` (access changed after the claims were computed) or `'fresh'`.
   Revoked wins; a missing claim counts as 0, so tokens issued before you
   adopted this are caught by the next mark; `null` marks mean nothing changed.
+- **Idle timeout:** `createAuthCallbacks({ idle: { ms } })` and
+  `createJwtAuthGuard({ idle: { ms } })` (the same object) end a session after
+  `ms` without use: the web stamps and renews `activeAt`, at most every
+  `touchEveryMs` (default 60 s), and its `jwt` resolves `null` once the session
+  idles out; the API answers 401 past `ms + touchEveryMs`. With `idleMs` in the
+  marks, `sessionState` returns `'idle'` (after `'revoked'`, before `'stale'`);
+  a token without `activeAt` is never idle. Details, impersonation and API keys:
+  the [package README](https://github.com/telamonjs/telamonjs/tree/main/packages/auth#idle-timeout).
 
 <Steps>
 <Step>

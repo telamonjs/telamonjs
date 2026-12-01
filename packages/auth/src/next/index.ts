@@ -1,5 +1,11 @@
 import { decodeSessionToken, type TokenConfig } from '../jwt'
-import { stampSessionTimes } from '../session'
+import {
+  resolveIdle,
+  sessionState,
+  stampSessionTimes,
+  type SessionIdleOptions,
+  type SessionTimes,
+} from '../session'
 import type { MfJwtPayload, RoleInfo } from '../types'
 
 /**
@@ -75,6 +81,24 @@ export interface AuthCallbacksOptions {
    * ```
    */
   claims?: readonly string[]
+  /**
+   * Idle timeout: the session ends after `ms` without use. `jwt` stamps
+   * `activeAt` (epoch ms) at sign-in, renews it when at least `touchEveryMs`
+   * (default `60_000`) passed since the last stamp, and returns `null` once
+   * more than `ms` passed, which makes next-auth clear the session cookie
+   * (the same way a revoked session ends). An impersonation in progress has
+   * its cookies cleared too (`clearImpersonationCookies`). A token without
+   * `activeAt` (issued before idle was enabled) is not ended: it gets one.
+   *
+   * With `idle`, `jwt` resolves `null` for an ended session: return that
+   * `null` from your own `jwt`. Pass the same object to
+   * `createJwtAuthGuard({ idle })` so the API enforces it too.
+   *
+   * ```ts
+   * createAuthCallbacks({ idle: { ms: 30 * 60_000 } })
+   * ```
+   */
+  idle?: SessionIdleOptions
 }
 
 /**
@@ -217,6 +241,14 @@ export interface SessionExtras {
   }
 }
 
+/** What `createAuthCallbacks` returns; `TJwt` is what `jwt` resolves. */
+export interface AuthCallbacks<TJwt> {
+  jwt(args: JwtArgs): Promise<TJwt>
+  session<S extends { user?: object | null }>(
+    args: SessionArgs<S>
+  ): S & SessionExtras
+}
+
 /**
  * jwt/session callbacks with the canonical claim-copy of the session
  * contract (id, role, roles[], permissions, impersonation), plus the app's
@@ -236,9 +268,46 @@ export interface SessionExtras {
  * }
  * ```
  */
-export function createAuthCallbacks(options: AuthCallbacksOptions = {}) {
+// ponytail: overloads keep `jwt` non-null for apps without `idle` (no type break
+// for composers); with `idle`, or options typed loosely, it may resolve null.
+export function createAuthCallbacks(
+  options?: AuthCallbacksOptions & { idle?: undefined }
+): AuthCallbacks<Record<string, unknown>>
+/**
+ * jwt/session callbacks with an idle timeout: `jwt` resolves `null` once the
+ * session idles out (see `AuthCallbacksOptions.idle`); return that `null`.
+ */
+// eslint-disable-next-line no-redeclare -- TS overload signature (the base rule does not know TS overloads)
+export function createAuthCallbacks(
+  options: AuthCallbacksOptions & { idle: SessionIdleOptions }
+): AuthCallbacks<Record<string, unknown> | null>
+/** jwt/session callbacks; `jwt` may resolve `null` when the options carry `idle`. */
+// eslint-disable-next-line no-redeclare -- TS overload signature
+export function createAuthCallbacks(
+  options?: AuthCallbacksOptions
+): AuthCallbacks<Record<string, unknown> | null>
+// eslint-disable-next-line no-redeclare -- TS overload implementation
+export function createAuthCallbacks(
+  options: AuthCallbacksOptions = {}
+): AuthCallbacks<Record<string, unknown> | null> {
+  const idle = options.idle && resolveIdle(options.idle, 'createAuthCallbacks')
   return {
-    async jwt({ token, user }: JwtArgs): Promise<Record<string, unknown>> {
+    async jwt({ token, user }: JwtArgs): Promise<Record<string, unknown> | null> {
+      const now = Date.now()
+      if (idle && !user) {
+        if (sessionState(token as SessionTimes, { idleMs: idle.ms }, now) === 'idle') {
+          // a live impersonation cookie would apply again at the actor's next sign-in
+          if (token.impersonatedUserId) await options.clearImpersonationCookies?.()
+          // ends the session like a revoked one: next-auth clears the session cookie
+          return null
+        }
+        if (
+          typeof token.activeAt !== 'number' ||
+          now - token.activeAt >= idle.touchEveryMs
+        ) {
+          token.activeAt = now
+        }
+      }
       if (user) {
         const u = user as Partial<SessionClaims>
         token.id = u.id
@@ -256,7 +325,8 @@ export function createAuthCallbacks(options: AuthCallbacksOptions = {}) {
           token[claim] = (user as Record<string, unknown>)[claim]
         }
         // only at a real login — renewals and impersonation swaps keep the times
-        stampSessionTimes(token)
+        stampSessionTimes(token, now)
+        if (idle) token.activeAt = now
       }
       if (options.getImpersonationCookies) {
         await applyImpersonation(token, options)

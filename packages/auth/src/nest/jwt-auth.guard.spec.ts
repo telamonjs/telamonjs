@@ -1502,3 +1502,100 @@ describe('createJwtAuthGuard — missing secret (deployment error)', () => {
     ).toBe(true)
   })
 })
+
+describe('createJwtAuthGuard — idle', () => {
+  const MIN = 60_000
+  const idle = { ms: 30 * MIN }
+
+  async function bearer(claims: Partial<MfJwtPayload>): Promise<FakeRequest> {
+    const token = await encodeSessionToken({ ...payload, ...claims }, { secret: SECRET })
+    return { headers: { authorization: `Bearer ${token}` } }
+  }
+
+  it('an idle token is a 401, the same as a revoked session', async () => {
+    const request = await bearer({ activeAt: Date.now() - 32 * MIN })
+    const g = guard({ secret: SECRET, idle })
+    await expect(g.canActivate(ctx(request))).rejects.toThrow(UnauthorizedException)
+    await expect(g.canActivate(ctx(request))).rejects.toThrow('Session is no longer valid')
+  })
+
+  it('tolerates touchEveryMs past ms: the web renews activeAt at most that often', async () => {
+    const g = guard({ secret: SECRET, idle })
+    // older than ms, within ms + the default touchEveryMs (60s)
+    const within = await bearer({ activeAt: Date.now() - 30 * MIN - 50_000 })
+    expect(await g.canActivate(ctx(within))).toBe(true)
+    const custom = guard({ secret: SECRET, idle: { ms: 30 * MIN, touchEveryMs: 5 * MIN } })
+    const withinCustom = await bearer({ activeAt: Date.now() - 34 * MIN })
+    expect(await custom.canActivate(ctx(withinCustom))).toBe(true)
+    const past = await bearer({ activeAt: Date.now() - 36 * MIN })
+    await expect(custom.canActivate(ctx(past))).rejects.toThrow(UnauthorizedException)
+  })
+
+  it('a token without activeAt (issued before idle was enabled) passes', async () => {
+    const request = await bearer({})
+    expect(await guard({ secret: SECRET, idle }).canActivate(ctx(request))).toBe(true)
+  })
+
+  it('an idle token never reaches resolveUser', async () => {
+    const resolveUser = vi.fn()
+    class AppGuard extends createJwtAuthGuard({ secret: SECRET, idle }) {
+      protected override resolveUser(p: MfJwtPayload) {
+        resolveUser()
+        return payloadToAuthUser(p)
+      }
+    }
+    const request = await bearer({ activeAt: Date.now() - 60 * MIN })
+    await expect(new AppGuard().canActivate(ctx(request))).rejects.toThrow(UnauthorizedException)
+    expect(resolveUser).not.toHaveBeenCalled()
+  })
+
+  it('an impersonation token (no activeAt: the web cannot renew it) passes', async () => {
+    const token = await createImpersonationToken(
+      {
+        target: payload,
+        actor: {
+          id: 'admin-1',
+          name: 'Admin',
+          email: 'admin@b.c',
+          role: { id: 'r9', code: 'superadmin', name: 'SuperAdmin' },
+        },
+        logId: 'log-1',
+      },
+      { secret: SECRET }
+    )
+    const request: FakeRequest = { headers: { authorization: `Bearer ${token}` } }
+    const g = guard({ secret: SECRET, idle, isImpersonationActive: () => true })
+    expect(await g.canActivate(ctx(request))).toBe(true)
+    expect(request.user?.isImpersonating).toBe(true)
+  })
+
+  it('an idle impersonating session cookie is a 401', async () => {
+    const request = await bearer({
+      impersonatedUserId: 'u1',
+      impersonationLogId: 'log-1',
+      originalUserId: 'admin-1',
+      activeAt: Date.now() - 32 * MIN,
+    })
+    const g = guard({ secret: SECRET, idle, isImpersonationActive: () => true })
+    await expect(g.canActivate(ctx(request))).rejects.toThrow(UnauthorizedException)
+  })
+
+  it('a service token (API key) on a marked route is not subject to idle', async () => {
+    const Guard = createJwtAuthGuard({
+      secret: SECRET,
+      idle,
+      apiKey: { verify: staticApiKey('k-0123456789abcdef') },
+    })
+    const reflector = {
+      getAllAndOverride: (key: string) => key === ALLOW_SERVICE_TOKEN_KEY,
+    } as unknown as Reflector
+    expect(
+      await new Guard(reflector).canActivate(ctx({ headers: { 'x-api-key': 'k-0123456789abcdef' } }))
+    ).toBe(true)
+  })
+
+  it('rejects a configuration that could never renew in time', () => {
+    expect(() => createJwtAuthGuard({ idle: { ms: 0 } })).toThrow()
+    expect(() => createJwtAuthGuard({ idle: { ms: MIN, touchEveryMs: 2 * MIN } })).toThrow()
+  })
+})

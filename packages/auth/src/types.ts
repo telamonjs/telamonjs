@@ -61,6 +61,8 @@ export interface MfJwtPayload {
   authTime?: number
   /** When `role`/`roles`/`permissions` were computed, epoch ms */
   accessAt?: number
+  /** Last activity, epoch ms — renewed by `createAuthCallbacks({ idle })` */
+  activeAt?: number
 
   // Impersonation
   impersonatedUserId?: string

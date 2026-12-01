@@ -69,3 +69,39 @@ describe('sessionState', () => {
     ).toBe('fresh')
   })
 })
+
+describe('sessionState — idle', () => {
+  const now = 1_000_000
+  const idleMs = 30 * 60_000
+
+  it('idle when more than idleMs passed since activeAt', () => {
+    expect(sessionState({ activeAt: now - idleMs - 1 }, { idleMs }, now)).toBe('idle')
+  })
+
+  it('not idle at exactly idleMs (the boundary still counts as active)', () => {
+    expect(sessionState({ activeAt: now - idleMs }, { idleMs }, now)).toBe('fresh')
+  })
+
+  it('a token without activeAt (issued before idle was enabled) is not idle', () => {
+    expect(sessionState({ authTime: 1, accessAt: 1 }, { idleMs }, now)).toBe('fresh')
+  })
+
+  it('without idleMs there is no idle check', () => {
+    expect(sessionState({ activeAt: 0 }, {}, now)).toBe('fresh')
+    expect(sessionState({ activeAt: 0 }, { idleMs: null }, now)).toBe('fresh')
+  })
+
+  it('defaults now to Date.now()', () => {
+    expect(sessionState({ activeAt: Date.now() - 2000 }, { idleMs: 1000 })).toBe('idle')
+  })
+
+  it('precedence: revoked > idle > stale', () => {
+    const token = { authTime: 1000, accessAt: 1000, activeAt: 1000 }
+    const late = 1000 + idleMs + 1
+    expect(
+      sessionState(token, { revokedAt: 2000, accessChangedAt: 2000, idleMs }, late)
+    ).toBe('revoked')
+    expect(sessionState(token, { accessChangedAt: 2000, idleMs }, late)).toBe('idle')
+    expect(sessionState(token, { accessChangedAt: 2000, idleMs }, 2000)).toBe('stale')
+  })
+})

@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
-import { createAuthCallbacks, type ImpersonationCookies } from './index'
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest'
+import {
+  createAuthCallbacks,
+  type AuthCallbacksOptions,
+  type ImpersonationCookies,
+} from './index'
 import { createImpersonationToken } from '../impersonation'
 import { encodeSessionToken } from '../jwt'
 
@@ -397,5 +401,135 @@ describe('createAuthCallbacks — extra claims', () => {
     delete jar.token
     const restored = await base.jwt({ token: impersonated })
     expect(restored.tenantId).toBeUndefined()
+  })
+})
+
+describe('createAuthCallbacks — idle timeout', () => {
+  const MIN = 60_000
+  const user = { id: 'u', email: 'u@b.c', role: actorRole, permissions: [] }
+  const T0 = 1_700_000_000_000
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(T0)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('sign-in stamps activeAt (epoch ms, like authTime)', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    const token = await base.jwt({ token: {}, user })
+    expect(token?.activeAt).toBe(T0)
+    expect(token?.authTime).toBe(T0)
+  })
+
+  it('without the idle option activeAt is never written', async () => {
+    const token = await createAuthCallbacks().jwt({ token: {}, user })
+    expect(token).not.toHaveProperty('activeAt')
+  })
+
+  it('renews activeAt at most once per touchEveryMs (default 60s)', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    const token = await base.jwt({ token: {}, user })
+
+    vi.setSystemTime(T0 + MIN - 1)
+    expect((await base.jwt({ token: token! }))?.activeAt).toBe(T0)
+
+    vi.setSystemTime(T0 + MIN)
+    expect((await base.jwt({ token: token! }))?.activeAt).toBe(T0 + MIN)
+  })
+
+  it('touchEveryMs is configurable', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN, touchEveryMs: 5 * MIN } })
+    const token = { ...actorToken(), activeAt: T0 }
+    vi.setSystemTime(T0 + 4 * MIN)
+    expect((await base.jwt({ token }))?.activeAt).toBe(T0)
+    vi.setSystemTime(T0 + 5 * MIN)
+    expect((await base.jwt({ token }))?.activeAt).toBe(T0 + 5 * MIN)
+  })
+
+  it('more than ms without use → null (next-auth clears the session cookie)', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    vi.setSystemTime(T0 + 30 * MIN)
+    expect(await base.jwt({ token: { ...actorToken(), activeAt: T0 } })).not.toBeNull()
+    vi.setSystemTime(T0 + 30 * MIN + 1)
+    expect(await base.jwt({ token: { ...actorToken(), activeAt: T0 } })).toBeNull()
+  })
+
+  it('a token without activeAt (issued before idle was enabled) is kept and starts being tracked', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    const token = await base.jwt({ token: actorToken() })
+    expect(token).not.toBeNull()
+    expect(token?.activeAt).toBe(T0)
+  })
+
+  it('a sign-in over an idle token is a new session, not an idle one', async () => {
+    const base = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    const token = await base.jwt({ token: { activeAt: T0 - 60 * MIN }, user })
+    expect(token?.activeAt).toBe(T0)
+  })
+
+  it('jwt is typed nullable only when idle may be on', () => {
+    type Resolved<T> = T extends { jwt: (...args: never[]) => Promise<infer R> } ? R : never
+    const plain = createAuthCallbacks({ claims: ['tenantId'] })
+    expectTypeOf<Resolved<typeof plain>>().toEqualTypeOf<Record<string, unknown>>()
+    const withIdle = createAuthCallbacks({ idle: { ms: 30 * MIN } })
+    expectTypeOf<Resolved<typeof withIdle>>().toEqualTypeOf<Record<string, unknown> | null>()
+    // options typed loosely may carry idle at runtime
+    const loose: AuthCallbacksOptions = {}
+    const fromLoose = createAuthCallbacks(loose)
+    expectTypeOf<Resolved<typeof fromLoose>>().toEqualTypeOf<Record<string, unknown> | null>()
+  })
+
+  it('rejects a configuration that could never renew in time', () => {
+    expect(() => createAuthCallbacks({ idle: { ms: 0 } })).toThrow()
+    expect(() => createAuthCallbacks({ idle: { ms: MIN, touchEveryMs: MIN } })).toThrow()
+  })
+
+  describe('with impersonation', () => {
+    function idleSetup(jar: ImpersonationCookies) {
+      const cleared = vi.fn(() => {
+        delete jar.token
+        delete jar.logId
+      })
+      const callbacks = createAuthCallbacks({
+        idle: { ms: 30 * MIN },
+        tokenConfig,
+        getImpersonationCookies: async () => jar,
+        clearImpersonationCookies: cleared,
+      })
+      return {
+        jar,
+        cleared,
+        jwt: (token: Record<string, unknown>) => callbacks.jwt({ token }),
+      }
+    }
+
+    it('impersonating keeps the session activeAt and renews it like any session', async () => {
+      const { jwt } = idleSetup({ token: await impersonationToken(), logId: 'log-1' })
+      const token = await jwt({ ...actorToken(), activeAt: T0 })
+      expect(token?.isImpersonating).toBe(true)
+      expect(token?.activeAt).toBe(T0)
+      vi.setSystemTime(T0 + MIN)
+      expect((await jwt(token!))?.activeAt).toBe(T0 + MIN)
+    })
+
+    it('an idle impersonating session ends and clears the impersonation cookies', async () => {
+      const ctx = idleSetup({ token: await impersonationToken(), logId: 'log-1' })
+      const token = await ctx.jwt({ ...actorToken(), activeAt: T0 })
+      expect(token?.isImpersonating).toBe(true)
+      vi.setSystemTime(T0 + 31 * MIN)
+      expect(await ctx.jwt(token!)).toBeNull()
+      expect(ctx.cleared).toHaveBeenCalledOnce()
+      expect(ctx.jar.token).toBeUndefined()
+    })
+
+    it('an idle session that is not impersonating leaves the cookies alone', async () => {
+      const ctx = idleSetup({})
+      vi.setSystemTime(T0 + 31 * MIN)
+      expect(await ctx.jwt({ ...actorToken(), activeAt: T0 })).toBeNull()
+      expect(ctx.cleared).not.toHaveBeenCalled()
+    })
   })
 })

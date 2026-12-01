@@ -1040,6 +1040,7 @@ Types:
 - `JwtPayload` (type)
 - `MfJwtPayload` (type)
 - `RoleInfo` (type)
+- `SessionIdleOptions` (type)
 - `SessionMarks` (type)
 - `SessionState` (type)
 - `SessionTimes` (type)
@@ -1084,6 +1085,7 @@ Runtime:
 
 Types:
 
+- `AuthCallbacks` (type)
 - `AuthCallbacksOptions` (type)
 - `ImpersonationCookies` (type)
 - `MfJwtPayload` (type)

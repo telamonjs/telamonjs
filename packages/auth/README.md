@@ -181,8 +181,11 @@ them with two per-user timestamps your app keeps:
 import { sessionState } from '@telamonjs/auth'
 
 sessionState(payload, { revokedAt: user.sessionsRevokedAt, accessChangedAt: user.accessChangedAt })
-// → 'revoked' | 'stale' | 'fresh'
+// → 'revoked' | 'idle' | 'stale' | 'fresh'
 ```
+
+`'idle'` only comes back when you pass `idleMs` (see [Idle timeout](#idle-timeout)).
+Precedence: `revoked` > `idle` > `stale` > `fresh`.
 
 `stampSessionTimes(token, now?)` sets both claims to the same instant (it
 mutates and returns `token`). `encodeSessionToken` stamps a payload that has no
@@ -261,6 +264,45 @@ A store error is logged and treated as a miss (`validateUser` runs), so a
 Redis outage costs database checks, never logins. Without a shared store the
 TTL is the bound: each replica forgets a verdict at most that long after it
 was cached.
+
+### Idle timeout
+
+End a session after N minutes without use, enforced on both halves. Pass the
+same object to both:
+
+```ts
+const idle = { ms: 30 * 60_000 } // touchEveryMs defaults to 60_000
+
+const base = createAuthCallbacks({ idle })          // web
+export const JwtAuthGuard = createJwtAuthGuard({ idle }) // API
+```
+
+- **Web:** `jwt` stamps `activeAt` (epoch ms, like `authTime`) at sign-in and
+  renews it when at least `touchEveryMs` passed since the last stamp, so the
+  token is not rewritten on every request. Once more than `ms` passed, `jwt`
+  resolves `null`, which makes next-auth clear the session cookie, the same
+  way the recipe ends a revoked session; an impersonation in progress also has
+  its cookies cleared. Return that `null` from your own `jwt`
+  (`const token = await base.jwt(args); if (!token) return null`).
+- **API:** the guard answers 401 'Session is no longer valid' (the
+  `sessionInvalid` message, as for a revoked session) before `resolveUser`.
+  The API cannot renew the cookie: the web does, while the user is active, so
+  the user's activity has to reach the web (navigation, `useSession`
+  refetches), not only the API. Because the last stamp can lag the last
+  activity by up to `touchEveryMs`, the API rejects only past
+  `ms + touchEveryMs`. Keep both halves on the same values.
+- **Without `activeAt`:** a token issued before idle was enabled is not idle.
+  The web stamps it at the next call; the API lets it through.
+- **Impersonation:** the session cookie keeps the actor's `activeAt` while
+  impersonating, so the session idles out as a whole. A token minted by
+  `createImpersonationToken`, sent to the API as the Bearer, carries no
+  `activeAt` (the web cannot renew it): its own `maxAge` and
+  `isImpersonationActive` bound it. End the impersonation log when the web
+  session ends if that matters to you.
+- **API keys** (`apiKey`, `createApiKeyGuard`) are not sessions and never idle.
+
+In your own checks, `sessionState(token, { ..., idleMs })` returns `'idle'`
+when more than `idleMs` passed since `activeAt`.
 
 ## Service-to-service (API keys)
 
@@ -344,6 +386,16 @@ one, the token's own `exp` is the only limit.
 [`@telamonjs/permissions`](https://www.npmjs.com/package/@telamonjs/permissions),
 with no dependency between the packages. Order the guards as
 `@UseGuards(JwtAuthGuard, PermissionsGuard)`.
+
+## Troubleshooting
+
+**Updating the session from the server ends in "no matching decryption
+secret".** Calling next-auth's `unstable_update` from a server action has been
+seen (next-auth `5.0.0-beta.31`) to write a session cookie that the next
+request cannot decrypt. Update the session the way the client `update()` does
+instead: `POST /api/auth/session` with a JSON body `{ csrfToken, data }`
+(the token from `GET /api/auth/csrf`, with its cookie). The `jwt` callback
+then runs with `trigger: 'update'` and `session: data`.
 
 ## Entry points
 
