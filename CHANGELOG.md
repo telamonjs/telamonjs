@@ -1,5 +1,12 @@
 # Changelog
 
+## ui 1.25.0, auth 1.11.0 (2026-12-01)
+
+- `@telamonjs/ui`:
+  - `SignInForm` takes `secondFactor` to ask for a TOTP or recovery code when `authorize()` requires one.
+  - A new `ResetPasswordForm` pairs with `ForgotPasswordForm` for the page an emailed reset link lands on.
+- `@telamonjs/auth`: idle timeout on both halves of the session. `createAuthCallbacks({ idle })` stamps and renews `activeAt`, `createJwtAuthGuard({ idle })` answers 401 for an idle token, and `sessionState` can return `'idle'`.
+
 ## cli 1.13.2 (2026-12-01)
 
 - `@telamonjs/cli` `generate module`:
