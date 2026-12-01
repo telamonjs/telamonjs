@@ -292,7 +292,11 @@ export const JwtAuthGuard = createJwtAuthGuard({ idle }) // API
   activity by up to `touchEveryMs`, the API rejects only past
   `ms + touchEveryMs`. Keep both halves on the same values.
 - **Without `activeAt`:** a token issued before idle was enabled is not idle.
-  The web stamps it at the next call; the API lets it through.
+  The web stamps it at the next call; the API lets it through. With
+  `missingActiveAt: 'authTime'` both halves measure such a token from its
+  login time instead (a token with neither is still not idle). That includes
+  the Bearer tokens minted by `createImpersonationToken`: they end on the API
+  once their `authTime` is older than `ms + touchEveryMs`.
 - **Impersonation:** the session cookie keeps the actor's `activeAt` while
   impersonating, so the session idles out as a whole. A token minted by
   `createImpersonationToken`, sent to the API as the Bearer, carries no
@@ -301,8 +305,40 @@ export const JwtAuthGuard = createJwtAuthGuard({ idle }) // API
   session ends if that matters to you.
 - **API keys** (`apiKey`, `createApiKeyGuard`) are not sessions and never idle.
 
-In your own checks, `sessionState(token, { ..., idleMs })` returns `'idle'`
-when more than `idleMs` passed since `activeAt`.
+**A limit per session** (a per-tenant setting): `ms` can be a function,
+sync or async, returning the limit in ms, or `null`/`undefined` for no idle
+limit on that session.
+
+```ts
+// web: the token, with the app's own claims (`claims: ['tenantId']`)
+createAuthCallbacks({
+  claims: ['tenantId'],
+  idle: { ms: ({ token }) => idleMsOfTenant(token.tenantId as string) },
+})
+
+// API: the decoded token and what resolveUser returned
+export class JwtAuthGuard extends createJwtAuthGuard<AppUser>({
+  idle: { ms: ({ user }) => user.settings.idleMinutes * 60_000 },
+}) { /* resolveUser loads the user row */ }
+```
+
+- The web calls it on every `jwt` call after sign-in; the API on every
+  authenticated request, right after `resolveUser` and before `validateUser`
+  (a numeric `ms` is still checked before `resolveUser`). Caching is yours:
+  a function that reads the database should read through a cache.
+- A result that is not a number above `touchEveryMs` (too low, `0`,
+  negative, `NaN`) is raised to `touchEveryMs`, the shortest limit the
+  renewal can honor, instead of failing the request. Return `null` when the
+  tenant has no limit. The construction-time `touchEveryMs < ms` check only
+  applies to a numeric `ms`.
+- To share one object between the halves, type the function with
+  `SessionIdleContext` and branch on `ctx.side` (`'web'` gets
+  `SessionIdleWebContext`, `'api'` gets `SessionIdleApiContext<TUser>`).
+- While impersonating, both halves pass the target's token and user.
+
+In your own checks, `sessionState(token, { ..., idleMs, missingActiveAt? })`
+returns `'idle'` when more than `idleMs` passed since `activeAt`. It stays
+synchronous: resolve a function `ms` first and pass the number.
 
 ## Service-to-service (API keys)
 

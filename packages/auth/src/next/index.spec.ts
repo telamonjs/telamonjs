@@ -6,6 +6,11 @@ import {
 } from './index'
 import { createImpersonationToken } from '../impersonation'
 import { encodeSessionToken } from '../jwt'
+import type {
+  SessionIdleContext,
+  SessionIdleOptions,
+  SessionIdleWebContext,
+} from '../index'
 
 const SECRET = 'test-secret-with-at-least-32-characters!!'
 const tokenConfig = { secret: SECRET }
@@ -485,6 +490,97 @@ describe('createAuthCallbacks — idle timeout', () => {
   it('rejects a configuration that could never renew in time', () => {
     expect(() => createAuthCallbacks({ idle: { ms: 0 } })).toThrow()
     expect(() => createAuthCallbacks({ idle: { ms: MIN, touchEveryMs: MIN } })).toThrow()
+  })
+
+  describe('ms as a function (per session)', () => {
+    const tenantToken = (activeAt: number) => ({ ...actorToken(), tenantId: 't1', activeAt })
+
+    it('receives the token and ends the session past the value it returns', async () => {
+      const ms = vi.fn(({ token }: SessionIdleWebContext) =>
+        token.tenantId === 't1' ? 10 * MIN : 30 * MIN
+      )
+      const base = createAuthCallbacks({ idle: { ms } })
+      vi.setSystemTime(T0 + 10 * MIN)
+      expect(await base.jwt({ token: tenantToken(T0) })).not.toBeNull()
+      vi.setSystemTime(T0 + 10 * MIN + 1)
+      expect(await base.jwt({ token: tenantToken(T0) })).toBeNull()
+      expect(ms).toHaveBeenLastCalledWith({
+        side: 'web',
+        token: expect.objectContaining({ tenantId: 't1' }),
+      })
+    })
+
+    it('null or undefined means no idle limit for that session, activeAt still renewed', async () => {
+      for (const value of [null, undefined]) {
+        const base = createAuthCallbacks({ idle: { ms: () => value } })
+        vi.setSystemTime(T0 + 24 * 60 * MIN)
+        const token = await base.jwt({ token: tenantToken(T0) })
+        expect(token).not.toBeNull()
+        expect(token?.activeAt).toBe(T0 + 24 * 60 * MIN)
+        vi.setSystemTime(T0)
+      }
+    })
+
+    it('may resolve asynchronously', async () => {
+      const base = createAuthCallbacks({ idle: { ms: async () => 10 * MIN } })
+      vi.setSystemTime(T0 + 11 * MIN)
+      expect(await base.jwt({ token: tenantToken(T0) })).toBeNull()
+    })
+
+    it('is not called at sign-in (a new session is never idle)', async () => {
+      const ms = vi.fn(() => MIN)
+      const base = createAuthCallbacks({ idle: { ms } })
+      const token = await base.jwt({ token: {}, user })
+      expect(token?.activeAt).toBe(T0)
+      expect(ms).not.toHaveBeenCalled()
+    })
+
+    it('a value at or below touchEveryMs (or not a number) is raised to touchEveryMs, never thrown', async () => {
+      for (const value of [10_000, 0, -1, Number.NaN]) {
+        const base = createAuthCallbacks({ idle: { ms: () => value } })
+        vi.setSystemTime(T0 + MIN)
+        expect(await base.jwt({ token: tenantToken(T0) })).not.toBeNull()
+        vi.setSystemTime(T0 + MIN + 1)
+        expect(await base.jwt({ token: tenantToken(T0) })).toBeNull()
+      }
+    })
+
+    it('skips the construction-time touchEveryMs < ms check, keeps the touchEveryMs one', () => {
+      expect(() =>
+        createAuthCallbacks({ idle: { ms: () => MIN, touchEveryMs: 10 * MIN } })
+      ).not.toThrow()
+      expect(() =>
+        createAuthCallbacks({ idle: { ms: () => MIN, touchEveryMs: -1 } })
+      ).toThrow()
+    })
+
+    it('jwt stays typed nullable', () => {
+      type Resolved<T> = T extends { jwt: (...args: never[]) => Promise<infer R> } ? R : never
+      const withFn = createAuthCallbacks({ idle: { ms: () => 30 * MIN } })
+      expectTypeOf<Resolved<typeof withFn>>().toEqualTypeOf<Record<string, unknown> | null>()
+    })
+
+    it('one function typed with the shared context fits both halves', () => {
+      const idle: SessionIdleOptions = {
+        ms: (ctx: SessionIdleContext) => (ctx.side === 'web' ? 10 * MIN : null),
+      }
+      expect(() => createAuthCallbacks({ idle })).not.toThrow()
+    })
+  })
+
+  describe('missingActiveAt', () => {
+    it("'authTime' ends a token without activeAt once its login is older than ms", async () => {
+      const base = createAuthCallbacks({ idle: { ms: 30 * MIN, missingActiveAt: 'authTime' } })
+      expect(await base.jwt({ token: { ...actorToken(), authTime: T0 - 31 * MIN } })).toBeNull()
+      const recent = await base.jwt({ token: { ...actorToken(), authTime: T0 - 29 * MIN } })
+      expect(recent?.activeAt).toBe(T0)
+    })
+
+    it("'active' (the default) keeps it and starts tracking it", async () => {
+      const base = createAuthCallbacks({ idle: { ms: 30 * MIN, missingActiveAt: 'active' } })
+      const token = await base.jwt({ token: { ...actorToken(), authTime: T0 - 60 * MIN } })
+      expect(token?.activeAt).toBe(T0)
+    })
   })
 
   describe('with impersonation', () => {

@@ -23094,8 +23094,12 @@ building blocks; the app keeps the state:
   `touchEveryMs` (default 60 s), and its `jwt` resolves `null` once the session
   idles out; the API answers 401 past `ms + touchEveryMs`. With `idleMs` in the
   marks, `sessionState` returns `'idle'` (after `'revoked'`, before `'stale'`);
-  a token without `activeAt` is never idle. Details, impersonation and API keys:
-  the [package README](https://github.com/telamonjs/telamonjs/tree/main/packages/auth#idle-timeout).
+  a token without `activeAt` is never idle, unless `missingActiveAt: 'authTime'`
+  measures it from its login time. `ms` can also be a function for a limit per
+  session (a per-tenant setting): of the token on the web, of the token and
+  the resolved user on the API, run on every call, `null` meaning no limit.
+  Details, impersonation and API keys: the
+  [package README](https://github.com/telamonjs/telamonjs/tree/main/packages/auth#idle-timeout).
 
 <Steps>
 <Step>

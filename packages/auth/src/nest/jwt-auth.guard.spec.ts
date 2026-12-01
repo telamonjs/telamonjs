@@ -18,6 +18,11 @@ import {
 import { encodeSessionToken, payloadToAuthUser } from '../jwt'
 import { createImpersonationToken } from '../impersonation'
 import type { AuthUser, MfJwtPayload } from '../types'
+import type {
+  SessionIdleApiContext,
+  SessionIdleContext,
+  SessionIdleOptions,
+} from '../index'
 
 const SECRET = 'test-secret-with-at-least-32-characters!!'
 
@@ -1597,5 +1602,114 @@ describe('createJwtAuthGuard — idle', () => {
   it('rejects a configuration that could never renew in time', () => {
     expect(() => createJwtAuthGuard({ idle: { ms: 0 } })).toThrow()
     expect(() => createJwtAuthGuard({ idle: { ms: MIN, touchEveryMs: 2 * MIN } })).toThrow()
+  })
+
+  describe('ms as a function (per session)', () => {
+    interface TenantUser {
+      id: string
+      settings: { idleMinutes: number | null }
+    }
+
+    /** A guard whose resolveUser loads the user row (here: a fixed one). */
+    function tenantGuard(
+      idleMinutes: number | null,
+      ms: SessionIdleOptions<SessionIdleApiContext<TenantUser>>['ms'],
+      resolved = vi.fn()
+    ) {
+      class AppGuard extends createJwtAuthGuard<TenantUser>({ secret: SECRET, idle: { ms } }) {
+        protected override resolveUser(p: MfJwtPayload): TenantUser {
+          resolved()
+          return { id: p.id, settings: { idleMinutes } }
+        }
+      }
+      return new AppGuard()
+    }
+    const fromUser = ({ user }: SessionIdleApiContext<TenantUser>) =>
+      user.settings.idleMinutes == null ? null : user.settings.idleMinutes * MIN
+
+    it('reads the limit from the resolved user, tolerating touchEveryMs past it', async () => {
+      const g = tenantGuard(10, fromUser)
+      expect(await g.canActivate(ctx(await bearer({ activeAt: Date.now() - 10 * MIN - 50_000 })))).toBe(true)
+      await expect(
+        g.canActivate(ctx(await bearer({ activeAt: Date.now() - 12 * MIN })))
+      ).rejects.toThrow('Session is no longer valid')
+    })
+
+    it('receives the decoded payload and the user, after resolveUser ran', async () => {
+      const resolved = vi.fn()
+      const ms = vi.fn((_: SessionIdleApiContext<TenantUser>) => 10 * MIN)
+      const g = tenantGuard(10, ms, resolved)
+      await expect(
+        g.canActivate(ctx(await bearer({ tenantId: 't1', activeAt: Date.now() - 60 * MIN })))
+      ).rejects.toThrow(UnauthorizedException)
+      expect(resolved).toHaveBeenCalledOnce()
+      expect(ms).toHaveBeenCalledWith({
+        side: 'api',
+        token: expect.objectContaining({ id: 'u1', tenantId: 't1' }),
+        user: { id: 'u1', settings: { idleMinutes: 10 } },
+      })
+    })
+
+    it('null or undefined means no idle limit for that session', async () => {
+      const request = await bearer({ activeAt: Date.now() - 24 * 60 * MIN })
+      expect(await tenantGuard(null, fromUser).canActivate(ctx(request))).toBe(true)
+      expect(await tenantGuard(null, () => undefined).canActivate(ctx(request))).toBe(true)
+    })
+
+    it('may resolve asynchronously', async () => {
+      const g = tenantGuard(10, async (c) => fromUser(c))
+      await expect(
+        g.canActivate(ctx(await bearer({ activeAt: Date.now() - 12 * MIN })))
+      ).rejects.toThrow(UnauthorizedException)
+    })
+
+    it('a value at or below touchEveryMs (or not a number) is raised to touchEveryMs, never thrown', async () => {
+      for (const value of [10_000, 0, Number.NaN]) {
+        const g = tenantGuard(null, () => value)
+        // raised to 60s, plus the 60s renewal tolerance
+        expect(await g.canActivate(ctx(await bearer({ activeAt: Date.now() - 110_000 })))).toBe(true)
+        await expect(
+          g.canActivate(ctx(await bearer({ activeAt: Date.now() - 130_000 })))
+        ).rejects.toThrow(UnauthorizedException)
+      }
+    })
+
+    it('skips the construction-time touchEveryMs < ms check', () => {
+      expect(() =>
+        createJwtAuthGuard({ idle: { ms: () => MIN, touchEveryMs: 10 * MIN } })
+      ).not.toThrow()
+    })
+
+    it('one object typed with the shared context fits the guard too', () => {
+      const shared: SessionIdleOptions = {
+        ms: (c: SessionIdleContext) => (c.side === 'api' ? 10 * MIN : 10 * MIN),
+      }
+      expect(() => createJwtAuthGuard<TenantUser>({ idle: shared })).not.toThrow()
+    })
+  })
+
+  describe('missingActiveAt', () => {
+    it("'authTime' measures a token without activeAt from its login time", async () => {
+      const g = guard({ secret: SECRET, idle: { ...idle, missingActiveAt: 'authTime' } })
+      await expect(
+        g.canActivate(ctx(await bearer({ authTime: Date.now() - 32 * MIN })))
+      ).rejects.toThrow('Session is no longer valid')
+      expect(await g.canActivate(ctx(await bearer({ authTime: Date.now() - 30 * MIN })))).toBe(true)
+    })
+
+    it("'authTime' applies to a function ms as well", async () => {
+      const g = guard({
+        secret: SECRET,
+        idle: { ms: () => 10 * MIN, missingActiveAt: 'authTime' },
+      })
+      await expect(
+        g.canActivate(ctx(await bearer({ authTime: Date.now() - 12 * MIN })))
+      ).rejects.toThrow(UnauthorizedException)
+    })
+
+    it("'active' (the default) lets a token without activeAt through", async () => {
+      const g = guard({ secret: SECRET, idle: { ...idle, missingActiveAt: 'active' } })
+      expect(await g.canActivate(ctx(await bearer({ authTime: Date.now() - 60 * MIN })))).toBe(true)
+    })
   })
 })

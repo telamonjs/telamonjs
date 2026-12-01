@@ -13,7 +13,13 @@ import {
   DEFAULT_SALT,
   type TokenConfig,
 } from '../jwt'
-import { resolveIdle, sessionState, type SessionIdleOptions } from '../session'
+import {
+  idleLimit,
+  resolveIdle,
+  sessionState,
+  type SessionIdleApiContext,
+  type SessionIdleOptions,
+} from '../session'
 import type { AuthUser, MfJwtPayload } from '../types'
 import { IS_PUBLIC_KEY } from './public.decorator'
 import { ALLOW_SERVICE_TOKEN_KEY } from './allow-service-token.decorator'
@@ -50,7 +56,12 @@ const DEFAULT_MESSAGES: Record<BaseMessage, string> = {
   impersonationInactive: 'Impersonation session is no longer active',
 }
 
-export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
+/**
+ * Options of `createJwtAuthGuard`. `TUser` types the user a function
+ * `idle.ms` receives; the default `unknown` keeps an options object typed
+ * without it valid for any guard.
+ */
+export interface JwtAuthGuardOptions<TUser = unknown> extends Omit<TokenConfig, 'secret'> {
   /**
    * The JWE secret, or a function resolved on every request (sync or async).
    * The guard class is built when its module is imported, before Nest DI and
@@ -190,7 +201,7 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * Idle timeout: a token whose `activeAt` is older than
    * `ms + touchEveryMs` is a 401 'Session is no longer valid' (the
    * `sessionInvalid` message, as for a revoked session), checked on every
-   * request before `resolveUser` and never cached. Pass the same object as
+   * request (before `resolveUser` for a numeric `ms`) and never cached. Pass the same object as
    * `createAuthCallbacks({ idle })`: the API cannot renew the cookie, the web
    * renews `activeAt` while the user is active, at most every `touchEveryMs`
    * (default `60_000`), so the API tolerates that much past `ms`.
@@ -198,10 +209,23 @@ export interface JwtAuthGuardOptions extends Omit<TokenConfig, 'secret'> {
    * Only tokens that carry `activeAt` are checked: the web's session token.
    * Tokens without it (issued before idle was enabled, impersonation tokens
    * minted by `createImpersonationToken`, other server-issued tokens) pass,
-   * bounded by their own expiry and `isImpersonationActive`. API keys
-   * (`apiKey`) are not sessions and never idle.
+   * bounded by their own expiry and `isImpersonationActive`, unless
+   * `missingActiveAt: 'authTime'` measures them from their login time. API
+   * keys (`apiKey`) are not sessions and never idle.
+   *
+   * `ms` may be a function of `{ side: 'api', token, user }`, `user` being what
+   * `resolveUser` returned, for a per-session limit (a per-tenant setting on
+   * the user row). It runs on every authenticated request, right after
+   * `resolveUser` and before `validateUser`; cache what it reads yourself.
+   * `null`/`undefined` means no idle limit for that session.
+   *
+   * ```ts
+   * createJwtAuthGuard<AppUser>({
+   *   idle: { ms: ({ user }) => user.settings.idleMinutes * 60_000 },
+   * })
+   * ```
    */
-  idle?: SessionIdleOptions
+  idle?: SessionIdleOptions<SessionIdleApiContext<TUser>>
 }
 
 /**
@@ -411,7 +435,7 @@ function parseVerdict(raw: string | null | undefined): boolean | string | undefi
  * ```
  */
 export function createJwtAuthGuard<TUser = AuthUser>(
-  options?: JwtAuthGuardOptions
+  options?: JwtAuthGuardOptions<TUser>
 ): JwtAuthGuardClass<TUser> {
   const salt = options?.salt ?? DEFAULT_SALT
   const cookieNames = options?.cookieNames ?? [`__Secure-${salt}`, salt]
@@ -435,8 +459,16 @@ export function createJwtAuthGuard<TUser = AuthUser>(
   let loggedMissingSecret = false
   const logger = new Logger('JwtAuthGuard')
   const idle = options?.idle && resolveIdle(options.idle, 'createJwtAuthGuard')
-  // the web's last renewal can lag the last activity by up to touchEveryMs
-  const idleMs = idle ? idle.ms + idle.touchEveryMs : null
+  /** Idle against `limit` (null: none); the web's last renewal can lag the last activity by up to touchEveryMs. */
+  const isIdle = (payload: MfJwtPayload, limit: number | null): boolean =>
+    !!idle &&
+    limit !== null &&
+    sessionState(payload, {
+      idleMs: limit + idle.touchEveryMs,
+      missingActiveAt: idle.missingActiveAt,
+    }) === 'idle'
+  // a numeric limit is checked before resolveUser; a function needs the user
+  const staticLimit = idle && typeof idle.ms === 'number' ? idle.ms : null
   const cacheTtl = options?.validateUserCacheTtlMs ?? 0
   if (options?.validateUserCache && !(cacheTtl > 0)) {
     throw new Error('createJwtAuthGuard: validateUserCache needs validateUserCacheTtlMs')
@@ -525,7 +557,7 @@ export function createJwtAuthGuard<TUser = AuthUser>(
             maxAge: options?.maxAge,
           })
           if (payload) {
-            if (sessionState(payload, { idleMs }) === 'idle') {
+            if (isIdle(payload, staticLimit)) {
               throw unauthorized('sessionInvalid')
             }
             if (payload.impersonatedUserId && options?.isImpersonationActive) {
@@ -541,6 +573,13 @@ export function createJwtAuthGuard<TUser = AuthUser>(
             }
             const user = await this.resolveUser(payload, context)
             if (user == null) {
+              throw unauthorized('sessionInvalid')
+            }
+            if (
+              idle &&
+              typeof idle.ms === 'function' &&
+              isIdle(payload, await idleLimit(idle, { side: 'api', token: payload, user }))
+            ) {
               throw unauthorized('sessionInvalid')
             }
             // A thrown error propagates (5xx), like resolveUser's: an outage

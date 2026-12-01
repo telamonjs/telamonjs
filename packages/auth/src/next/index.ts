@@ -1,9 +1,11 @@
 import { decodeSessionToken, type TokenConfig } from '../jwt'
 import {
+  idleLimit,
   resolveIdle,
   sessionState,
   stampSessionTimes,
   type SessionIdleOptions,
+  type SessionIdleWebContext,
   type SessionTimes,
 } from '../session'
 import type { MfJwtPayload, RoleInfo } from '../types'
@@ -88,7 +90,12 @@ export interface AuthCallbacksOptions {
    * more than `ms` passed, which makes next-auth clear the session cookie
    * (the same way a revoked session ends). An impersonation in progress has
    * its cookies cleared too (`clearImpersonationCookies`). A token without
-   * `activeAt` (issued before idle was enabled) is not ended: it gets one.
+   * `activeAt` (issued before idle was enabled) is not ended: it gets one
+   * (with `missingActiveAt: 'authTime'`, it is ended once its login is older
+   * than `ms`).
+   *
+   * `ms` may be a function of the token (`{ side: 'web', token }`), resolved
+   * on every `jwt` call after sign-in, for a per-session limit.
    *
    * With `idle`, `jwt` resolves `null` for an ended session: return that
    * `null` from your own `jwt`. Pass the same object to
@@ -98,7 +105,7 @@ export interface AuthCallbacksOptions {
    * createAuthCallbacks({ idle: { ms: 30 * 60_000 } })
    * ```
    */
-  idle?: SessionIdleOptions
+  idle?: SessionIdleOptions<SessionIdleWebContext>
 }
 
 /**
@@ -279,7 +286,7 @@ export function createAuthCallbacks(
  */
 // eslint-disable-next-line no-redeclare -- TS overload signature (the base rule does not know TS overloads)
 export function createAuthCallbacks(
-  options: AuthCallbacksOptions & { idle: SessionIdleOptions }
+  options: AuthCallbacksOptions & { idle: SessionIdleOptions<SessionIdleWebContext> }
 ): AuthCallbacks<Record<string, unknown> | null>
 /** jwt/session callbacks; `jwt` may resolve `null` when the options carry `idle`. */
 // eslint-disable-next-line no-redeclare -- TS overload signature
@@ -295,7 +302,9 @@ export function createAuthCallbacks(
     async jwt({ token, user }: JwtArgs): Promise<Record<string, unknown> | null> {
       const now = Date.now()
       if (idle && !user) {
-        if (sessionState(token as SessionTimes, { idleMs: idle.ms }, now) === 'idle') {
+        const idleMs = await idleLimit(idle, { side: 'web', token })
+        const marks = { idleMs, missingActiveAt: idle.missingActiveAt }
+        if (sessionState(token as SessionTimes, marks, now) === 'idle') {
           // a live impersonation cookie would apply again at the actor's next sign-in
           if (token.impersonatedUserId) await options.clearImpersonationCookies?.()
           // ends the session like a revoked one: next-auth clears the session cookie

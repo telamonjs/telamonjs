@@ -105,3 +105,29 @@ describe('sessionState — idle', () => {
     expect(sessionState(token, { accessChangedAt: 2000, idleMs }, 2000)).toBe('stale')
   })
 })
+
+describe('sessionState — missingActiveAt', () => {
+  const now = 1_000_000
+  const idleMs = 30 * 60_000
+
+  it("'active' (the default) never idles a token without activeAt", () => {
+    const old = { authTime: now - idleMs - 1 }
+    expect(sessionState(old, { idleMs }, now)).toBe('fresh')
+    expect(sessionState(old, { idleMs, missingActiveAt: 'active' }, now)).toBe('fresh')
+  })
+
+  it("'authTime' measures a token without activeAt from its login time", () => {
+    const marks = { idleMs, missingActiveAt: 'authTime' as const }
+    expect(sessionState({ authTime: now - idleMs - 1 }, marks, now)).toBe('idle')
+    expect(sessionState({ authTime: now - idleMs }, marks, now)).toBe('fresh')
+  })
+
+  it("'authTime' still prefers activeAt when the token has one", () => {
+    const marks = { idleMs, missingActiveAt: 'authTime' as const }
+    expect(sessionState({ authTime: 0, activeAt: now - 1000 }, marks, now)).toBe('fresh')
+  })
+
+  it("'authTime' on a token with neither time is not idle", () => {
+    expect(sessionState({}, { idleMs, missingActiveAt: 'authTime' }, now)).toBe('fresh')
+  })
+})
