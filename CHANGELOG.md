@@ -1,5 +1,10 @@
 # Changelog
 
+## permissions 1.7.1, cli 1.12.1 (2026-12-01)
+
+- `@telamonjs/permissions`: `prismaScopeWhere` answers `none` with an empty `in` on a mapped column, which stays false when nested in an `AND` (Prisma drops an empty `OR` there). Apps that combined it with `AND` on 1.7.0 should update.
+- `@telamonjs/cli`: `add admin audit` in a monorepo keeps a single `APP_INTERCEPTOR` import in an `AppModule` that already had one.
+
 ## permissions 1.7.0, data 1.9.0, cli 1.12.0 (2026-11-30)
 
 - `@telamonjs/permissions`: scoped role assignments resolved on the server.

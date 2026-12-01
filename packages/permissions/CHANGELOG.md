@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+### Patch Changes
+
+- 310bc86: `prismaScopeWhere` answers `none` with an empty `in` on a mapped column, which stays false when nested in an `AND`. The previous empty `OR` was dropped by Prisma inside an `AND`.
+
 ## 1.7.0
 
 ### Minor Changes

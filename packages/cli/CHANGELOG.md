@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.1
+
+### Patch Changes
+
+- d5042f6: `add admin audit` in a monorepo no longer adds a second `APP_INTERCEPTOR` to an `AppModule` that already imports it.
+
 ## 1.12.0
 
 ### Minor Changes
