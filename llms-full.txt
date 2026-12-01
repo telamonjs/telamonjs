@@ -728,7 +728,7 @@ catalog lines, the `AppModule` import, and the web list, dialogs, menu entry and
 messages. The [walkthrough](/docs/guides/generate-module) builds a parent and a
 sub-resource, customizes them, adds a preset and runs the specs.
 
-| Field `type` | Column | Keys besides `label`, `optional`, `description`, `hidden` |
+| Field `type` | Column | Keys besides `label`, `optional`, `description`, `placeholder` (not on `boolean`), `hidden` |
 | --- | --- | --- |
 | `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
 | `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
@@ -755,7 +755,10 @@ is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
 is also the dialog headers'), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up
-to 4 fields as stat cards in the view dialog's header), `insertOnly` (rows are created and read, never updated or deleted: no update or
+to 4 fields as stat cards in the view dialog's header), `form: { sections, tabs }`
+(titled sections `[{ label, description?, icon?, fields }]` that place every
+form field exactly once, a tab per section with `tabs: true`; default one
+"Details" section), `insertOnly` (rows are created and read, never updated or deleted: no update or
 delete in the service base, controller, REST client and list; PATCH and DELETE
 answer 404), `readOnly` (rows only the server writes: `GET` list and `GET /:id`
 only, no DTOs, no `write` permission code, no create, edit or delete in the web;
@@ -4196,11 +4199,31 @@ longer rows already wrap) collapses to a single column and
 declared. `grid` and `span` take `'1'`–`'12'` (and `span: 'full'`); every value is shipped as a
 static class, so no Tailwind safelist is needed.
 
+### Section titles and icons
+
+With more than one section, each section's `label` renders as a heading (`h3`) above its fields,
+with `icon` beside it and `description` under it; the heading also names the section's group for
+assistive technology. A single section shows no heading: the dialog or page title already names the
+form. With `useTabs` the label and icon go on the tab instead. `icon` is a Lucide name
+(`'MapPin'`), resolved like the dialog header icons, or an element:
+
+```tsx
+const sections: FormSection[] = [
+  { label: 'Identification', icon: 'IdCard', fields: [/* … */] },
+  { label: 'Address', description: 'Where deliveries go', icon: 'MapPin', fields: [/* … */] },
+]
+```
+
 ### Labels and help text
 
 Fields use `label` and `description` (not `title` or `helperText`). `description` renders as help
 text under the field and is wired to the field's `aria-describedby`; `boolean` and `checkbox`
 fields show it inline next to the control instead.
+
+`placeholder` sets the input's placeholder; prefer one that shows the expected format
+(`'00000-000'`, `'name@example.com'`). Without it, text and textarea fields read "Enter {label}"
+and multiselects "Select {label}" (in the active locale), with the label's first letter lowercased
+unless its first word is an acronym of two or more capitals: "Enter short name", "Enter ZIP code".
 
 ### Choosing records
 
@@ -5921,6 +5944,28 @@ title, a second column as the subtitle, the `list.status` value as a badge in it
 and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
 module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
 `config.custom.tsx` can replace any part.
+
+**The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
+groups the fields under titled headings with a Lucide icon, each listing its fields in the order
+the form shows them; `tabs: true` turns the sections into tabs. Every form field goes in exactly one
+section: a field missing from all of them is refused when the definition loads, so a new field
+never lands in a section nobody chose. A field's `placeholder` shows the expected format in its
+input. Titles, descriptions and placeholders are source-language text, written to every locale like
+labels:
+
+```ts
+fields: {
+  name: { type: 'text', label: 'Name' },
+  zip: { type: 'text', label: 'ZIP code', placeholder: '00000-000' },
+  city: { type: 'text', label: 'City' },
+},
+form: {
+  sections: [
+    { label: 'Identification', icon: 'IdCard', fields: ['name'] },
+    { label: 'Address', description: 'Where deliveries go', icon: 'MapPin', fields: ['zip', 'city'] },
+  ],
+},
+```
 
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the
@@ -12498,13 +12543,16 @@ const schema = z.object({
 
 ## Form Sections
 
-Group related fields in sections for better UX:
+Group related fields in sections for better UX. With two or more sections each `label` renders as
+a heading, with its `icon` (a Lucide name) and `description`; with `useTabs` they go on the tabs
+(see [Section titles and icons](/docs/patterns/form-pattern#section-titles-and-icons)):
 
 ```tsx
 const sections: FormSection[] = [
   {
     label: 'Personal Information',
     description: 'Basic user details',
+    icon: 'User',
     fields: [
       { name: 'name', label: 'Name', type: 'text' },
       { name: 'email', label: 'Email', type: 'email' },
@@ -12512,6 +12560,7 @@ const sections: FormSection[] = [
   },
   {
     label: 'Address',
+    icon: 'MapPin',
     fields: [
       { name: 'street', label: 'Street', type: 'text' },
       { name: 'city', label: 'City', type: 'text' },

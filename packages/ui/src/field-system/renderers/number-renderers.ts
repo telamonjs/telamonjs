@@ -117,7 +117,7 @@ function CurrencyInput({ field }: { field: NumericInputProps['field'] }) {
     value: formatCurrencyDisplay(field.value, locale),
     onBlur: field.onBlur,
     ref: field.ref,
-    placeholder: formatCurrencyDisplay(0, locale),
+    placeholder: field.placeholder || formatCurrencyDisplay(0, locale),
     autoFocus: field.focus,
     readOnly: field.readOnly,
     required: field.required,

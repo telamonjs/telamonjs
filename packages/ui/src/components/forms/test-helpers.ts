@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { expect, type Mock } from 'vitest'
+import { labelInSentence } from '../../utils/label-in-sentence'
 
 /**
  * Test Helpers for AdminForm Tests
@@ -12,7 +13,7 @@ import { expect, type Mock } from 'vitest'
 /**
  * Get input by label text using placeholder fallback
  *
- * AdminForm sets placeholder as "Digite {label.toLowerCase()}", so we can use that
+ * AdminForm sets placeholder as "Digite {labelInSentence(label)}", so we can use that
  * to find inputs when getByLabelText fails.
  */
 export function getInputByLabel(labelText: string): HTMLInputElement {
@@ -21,7 +22,7 @@ export function getInputByLabel(labelText: string): HTMLInputElement {
     return screen.getByLabelText(labelText) as HTMLInputElement
   } catch {
     // Fallback: find by placeholder
-    const placeholder = `Digite ${labelText.toLowerCase()}`
+    const placeholder = `Digite ${labelInSentence(labelText)}`
     return screen.getByPlaceholderText(placeholder) as HTMLInputElement
   }
 }

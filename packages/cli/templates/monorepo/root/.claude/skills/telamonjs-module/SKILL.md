@@ -6,7 +6,7 @@ description: >-
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
   insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts, list.empty,
-  description, detail tabs, menu, color and view stats of the dialogs, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
+  description, detail tabs, menu, color and view stats of the dialogs, form sections and placeholders, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
   framework seems to lack something, read the last section before working around it.
@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `list.empty`, `description`, `color` and `view` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -119,8 +119,14 @@ export default defineModule({
     customer: { type: 'ref', module: 'customers', label: 'Customer' },
     number: { type: 'text', label: 'Number', maxLength: 20, transform: 'upper' },
     status: { type: 'enum', label: 'Status', values: { open: 'Open', paid: 'Paid', cancelled: 'Cancelled' }, default: 'open' },
-    dueOn: { type: 'date', label: 'Due date' },
+    dueOn: { type: 'date', label: 'Due date', placeholder: 'mm/dd/yyyy' },
     total: { type: 'money', label: 'Total', min: 0 },
+  },
+  form: {
+    sections: [
+      { label: 'Invoice', icon: 'Receipt', fields: ['number', 'customer', 'status'] },
+      { label: 'Payment', description: 'Amount and due date', icon: 'Wallet', fields: ['total', 'dueOn'] },
+    ],
   },
   unique: [{ fields: ['number'], message: 'An invoice with this number already exists' }],
   index: [['status', 'dueOn']],
@@ -197,6 +203,13 @@ export default defineModule({
   parent's, else `'blue'`. A child without a menu also takes its parent's icon.
 - **`view: { stats }`**: up to 4 fields shown as stat cards in the view dialog's header (an amount, a due
   date, a count): the numbers someone opens the record for. Not `json`, `datetime` or a multiple enum.
+- **`form: { sections, tabs }`**: group the form's fields under titled sections (`label`, optional
+  `description` and a Lucide `icon`), each listing its fields in display order. Every form field goes in
+  exactly one section; a field missing from all of them is refused, so a new field means choosing its
+  section. `tabs: true` (two or more sections) shows a tab per section. Without `sections`: one "Details"
+  section. Not with `readOnly`.
+- **`placeholder`** on a field: source-language text showing the expected format (`'00000-000'`), copied
+  to every locale like labels. Not on a `boolean`.
 - **`spec: { body, change }`**: when a business rule refuses random values. `body` is an object expression
   merged over the generated body `b` wherever this module is created (also as another module's parent);
   `change` replaces the PATCH body of the CRUD case. In scope: `api`, `b`, `uniq()`, `parent(module)` for

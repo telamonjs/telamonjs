@@ -1,12 +1,13 @@
 'use client'
 
 import { createInputRenderer } from './input-factory'
+import { labelInSentence } from '../../utils/label-in-sentence'
 import type { FieldRenderer } from './types'
 
 // Text-based fields using the input factory
 
 export const TextRenderer: FieldRenderer = createInputRenderer('text', {
-  defaultPlaceholder: (label, t) => t('form.enterText', { label: label.toLowerCase() }),
+  defaultPlaceholder: (label, t) => t('form.enterText', { label: labelInSentence(label) }),
   onChangeTransform: 'value',
 })
 

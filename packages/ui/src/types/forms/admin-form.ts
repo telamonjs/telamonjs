@@ -259,7 +259,11 @@ export interface FormField<TValue = unknown> {
  * ```
  */
 export interface FormSection {
-  /** Section label displayed as heading */
+  /**
+   * Section label: the tab's name with `useTabs`, else a heading above the
+   * section's fields (shown when the form has more than one section: a single
+   * section is named by the dialog or page title)
+   */
   label: I18nText
   /** Fields in this section (flat or row-based) */
   fields: FormField[] | FormField[][]
@@ -269,7 +273,10 @@ export interface FormSection {
   grid?: string
   /** Only show section in edit mode (when id is present) */
   editOnly?: boolean
-  /** Optional icon displayed with label */
+  /**
+   * Icon shown with the label (the heading, or the tab): a Lucide icon name
+   * such as `'MapPin'`, resolved like the dialog header icons, or an element
+   */
   icon?: React.ReactNode
   /**
    * Conditional visibility for the whole section — same semantics as

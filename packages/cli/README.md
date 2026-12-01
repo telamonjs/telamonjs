@@ -138,7 +138,9 @@ export default defineModule({
 ```
 
 Every field takes `label`, `optional` (default required), `description` (form
-help) and `hidden: ['list' | 'form']`. `id`, `createdAt` and `updatedAt` are
+help), `placeholder` (the form input's placeholder, source-language text that
+shows the format, e.g. `'00000-000'`; not on a `boolean`) and
+`hidden: ['list' | 'form']`. `id`, `createdAt` and `updatedAt` are
 reserved.
 
 | `type` | Column | Keys | Example |
@@ -176,6 +178,7 @@ validator); a definition uses the kind's name as `type`.
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry, also the icon of the dialog headers |
 | `color` | the icon color of the dialog headers, a `ColorPreset` of `@telamonjs/ui` (`'emerald'`); default the first parent's, else `'blue'` |
 | `view` | `{ stats? }`: up to 4 fields shown as stat cards in the view dialog's header (`{ stats: ['total', 'dueDate'] }`); any field but `json`, `datetime` and a multiple `enum` |
+| `form` | `{ sections?, tabs? }`: the create/edit form. `sections` (`[{ label, description?, icon?, fields }]`) groups the fields under titled headings, in the order each section lists them; `label` and `description` are source-language text like labels, `icon` a Lucide name (`'MapPin'`). Every form field (one not hidden from the form) goes in exactly one section: a field missing from all of them is refused. `tabs: true` shows a tab per section in both dialogs (two or more sections; default: tabs only past 20 fields). Without `sections`, one "Details" section with every field. Not with `readOnly` |
 | `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
 | `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations or form, only the view dialog. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
 | `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
@@ -226,7 +229,7 @@ regenerate without names, or name the parent too.
 ### Messages
 
 The module's namespace (`title`, `one`, `description`, `counter`, `fields`, `descriptions`,
-`options`, `statusGroups`, `empty`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
+`placeholders`, `sections` (keyed by each section's first field), `options`, `statusGroups`, `empty`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
 either layout: `messages/<locale>.json`, or one file per namespace
 (`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
 source locale follows the definition: a changed label is rewritten in place.

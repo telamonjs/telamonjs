@@ -373,6 +373,72 @@ describe('validateModule', () => {
       expectIssue(d => (d.spec = { change: 1 }), 'spec.change', /JS expression/)
     })
 
+    describe('form', () => {
+      const formFields = ['territory', 'name', 'kind', 'state', 'foundedOn', 'active', 'families', 'area', 'startsAt', 'settings', 'tags', 'budget', 'latitude', 'longitude']
+      const sections = () => [
+        { label: 'Identificação', description: 'Como aparece nas listas', icon: 'IdCard', fields: formFields.slice(0, 4) },
+        { label: 'Detalhes', fields: formFields.slice(4) },
+      ]
+      const form = (value: unknown) => (d: Record<string, any>) => Object.assign(d, { form: value })
+
+      it('accepts titled sections that place every form field once, and tabs', () => {
+        expect(issuesOf(form({ sections: sections() }))).toEqual([])
+        expect(issuesOf(form({ sections: sections(), tabs: true }))).toEqual([])
+        // a field hidden from the form is in no section
+        expect(
+          issuesOf(d => {
+            d.fields.settings.hidden = ['form']
+            d.form = { sections: [{ label: 'Tudo', fields: formFields.filter(f => f !== 'settings') }] }
+          }),
+        ).toEqual([])
+      })
+
+      it('refuses a form field missing from every section, naming it', () => {
+        expectIssue(form({ sections: [{ label: 'Um', fields: formFields.slice(0, 4) }] }), 'form.sections', /misses "foundedOn", "active".*every form field goes in one section/)
+      })
+
+      it('refuses a field in two sections, a field hidden from the form and an unknown name', () => {
+        const twice = sections()
+        twice[1].fields.push('name')
+        expectIssue(form({ sections: twice }), 'form.sections[1].fields', /"name" is already in form\.sections\[0\]/)
+        expectIssue(
+          d => {
+            d.fields.settings.hidden = ['form']
+            d.form = { sections: sections() }
+          },
+          'form.sections[1].fields',
+          /"settings" is hidden from the form/,
+        )
+        const unknown = sections()
+        unknown[0].fields.push('nope')
+        expectIssue(form({ sections: unknown }), 'form.sections[0].fields', /"nope" is not a field/)
+      })
+
+      it('checks the shape: label, description, icon, fields, tabs', () => {
+        expectIssue(form('x'), 'form', /must be \{ sections\?, tabs\? \}/)
+        expectIssue(form({ layout: 'grid' }), 'form', /unknown key "layout"/)
+        expectIssue(form({ sections: [] }), 'form.sections', /at least one section/)
+        expectIssue(form({ sections: [{ fields: formFields }] }), 'form.sections[0].label', /non-empty string/)
+        expectIssue(form({ sections: [{ label: 'x', description: ' ', fields: formFields }] }), 'form.sections[0].description', /non-empty string/)
+        expectIssue(form({ sections: [{ label: 'x', icon: '', fields: formFields }] }), 'form.sections[0].icon', /non-empty string/)
+        expectIssue(form({ sections: [{ label: 'x', fields: [] }] }), 'form.sections[0].fields', /non-empty array/)
+        expectIssue(form({ sections: [{ label: 'x', title: 'y', fields: formFields }] }), 'form.sections[0]', /unknown key "title"/)
+        expectIssue(form({ sections: sections(), tabs: 'yes' }), 'form.tabs', /boolean/)
+        expectIssue(form({ tabs: true }), 'form.tabs', /two or more form\.sections/)
+      })
+
+      it('a readOnly module has no form', () => {
+        expectIssue(d => Object.assign(d, { readOnly: true, form: { sections: sections() } }), 'form', /readOnly module has no form/)
+      })
+    })
+
+    it('placeholder: a non-empty string, not on a boolean', () => {
+      expect(issuesOf(d => (d.fields.state.placeholder = 'RN'))).toEqual([])
+      expect(issuesOf(d => (d.fields.territory.placeholder = 'Escolha'))).toEqual([])
+      expectIssue(d => (d.fields.state.placeholder = ' '), 'fields.state.placeholder', /non-empty string/)
+      expectIssue(d => (d.fields.active.placeholder = 'x'), 'fields.active', /unknown key "placeholder" for a boolean field/)
+    })
+
     it('meta is an object (its keys are the presets’ to validate)', () => {
       expectIssue(d => (d.meta = 'tenant'), 'meta', /must be an object/)
     })

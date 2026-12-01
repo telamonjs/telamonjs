@@ -344,6 +344,37 @@ definition:
 Each part is plain config: `config.custom.tsx` replaces any of it
 (`dialogs.view.headerConfig`, `dialogs.view.renderContent`, …).
 
+## The form
+
+The create and edit dialogs show one "Details" section with every form field,
+in definition order. `form.sections` groups them instead:
+
+```ts
+form: {
+  sections: [
+    { label: 'Identificação', icon: 'IdCard', fields: ['name', 'document'] },
+    { label: 'Endereço', description: 'Onde a entrega é feita', icon: 'MapPin', fields: ['zip', 'city', 'state'] },
+  ],
+  tabs: true,
+},
+```
+
+Each section becomes a `FormSection` with its `label`, `description` and
+`icon` (a Lucide name), its fields in the order listed; the form shows the
+label as a heading (a tab with `tabs: true`). The texts are source language,
+written to every locale like labels (`<name>.sections.<first field>.label` and
+`.description`). Every form field (one not hidden from the form) goes in exactly
+one section: a field missing from all of them, listed twice or hidden from the
+form is refused when the definition loads, so a new field never lands in a
+section nobody chose. `tabs` sets `useTabs` on both dialogs and needs two or
+more sections; without it the dialogs use tabs only past 20 fields. A
+`readOnly` module has no form.
+
+A field's `placeholder` (`zip: { type: 'text', label: 'CEP', placeholder: '00000-000' }`)
+becomes its form input's placeholder (`<name>.placeholders.<field>`, in every
+locale). Without it the input reads "Digite {label}" (text, textarea),
+"Selecione {label}" (multiselect) or the type's own hint.
+
 ## Insert-only modules and spec values
 
 With `insertOnly: true` in a definition, the controller has no `@Patch` nor

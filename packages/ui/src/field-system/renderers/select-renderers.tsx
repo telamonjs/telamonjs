@@ -3,6 +3,7 @@
 import { lazy, Suspense } from 'react'
 import { MultiSelect } from '../../components/selectors/MultiSelect'
 import { getFieldAccessibilityAttrs } from '../../utils/test-ids'
+import { labelInSentence } from '../../utils/label-in-sentence'
 import type { FieldRenderer } from './types'
 
 // eslint-disable-next-line react-refresh/only-export-components -- private lazy component behind the exported renderer object
@@ -75,7 +76,7 @@ export const MultiSelectRenderer: FieldRenderer = {
         className={field.hasError ? 'border-red-500' : ''}
         placeholder={
           field.placeholder ||
-          t('form.selectLabel', { label: field.label?.toLowerCase() })
+          t('form.selectLabel', { label: labelInSentence(field.label ?? '') })
         }
       />
     )

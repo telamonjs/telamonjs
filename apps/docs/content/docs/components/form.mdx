@@ -222,13 +222,16 @@ const schema = z.object({
 
 ## Form Sections
 
-Group related fields in sections for better UX:
+Group related fields in sections for better UX. With two or more sections each `label` renders as
+a heading, with its `icon` (a Lucide name) and `description`; with `useTabs` they go on the tabs
+(see [Section titles and icons](/docs/patterns/form-pattern#section-titles-and-icons)):
 
 ```tsx
 const sections: FormSection[] = [
   {
     label: 'Personal Information',
     description: 'Basic user details',
+    icon: 'User',
     fields: [
       { name: 'name', label: 'Name', type: 'text' },
       { name: 'email', label: 'Email', type: 'email' },
@@ -236,6 +239,7 @@ const sections: FormSection[] = [
   },
   {
     label: 'Address',
+    icon: 'MapPin',
     fields: [
       { name: 'street', label: 'Street', type: 'text' },
       { name: 'city', label: 'City', type: 'text' },

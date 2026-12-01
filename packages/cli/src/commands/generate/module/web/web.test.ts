@@ -181,6 +181,39 @@ describe('planWeb — single-file messages and menu', () => {
     expect(visits).toContain("emptyIcon: 'Home',")
   })
 
+  it('form.sections: titled sections with icons, fields in the order listed, texts in every locale; tabs on both dialogs', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(config).toMatch(
+      /label: msg\('orders\.sections\.reference\.label'\),\s+description: msg\('orders\.sections\.reference\.description'\),\s+icon: 'Hash',\s+grid: '2',/
+    )
+    expect(config).toMatch(/label: msg\('orders\.sections\.total\.label'\),\s+icon: 'Wallet',\s+grid: '2',/)
+    // the section's order, not the definition's: total before status
+    expect(config.indexOf("name: 'total'")).toBeLessThan(config.indexOf("name: 'status',"))
+    expect(config).not.toContain('telamonjs.common.details')
+    expect(config).toMatch(/edit: \{\s+urlParam: 'edit',[^}]*useTabs: true,/)
+    expect(config).toMatch(/create: \{\s+urlParam: 'create',[\s\S]*?useTabs: true,/)
+    const sections = {
+      reference: { label: 'Identificação', description: 'Como o pedido aparece nas listas' },
+      total: { label: 'Situação e valores' },
+    }
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      expect(JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf-8')).orders.sections, locale).toEqual(sections)
+    }
+    // without form.sections: the one "Details" section, no tabs setting
+    const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
+    expect(plots).toContain("label: msg('telamonjs.common.details'),")
+    expect(plots).not.toMatch(/useTabs|\.sections\./)
+  })
+
+  it('placeholder: source-language text in every locale, set on the form field', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(config).toContain("placeholder: msg('orders.placeholders.reference'),")
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      expect(JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf-8')).orders.placeholders, locale).toEqual({ reference: 'PED-0001' })
+    }
+    expect(readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')).not.toContain('placeholder')
+  })
+
   it('one tone map per module colors the status buttons, the status column and the header badge', () => {
     const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
     // a value takes its group's tone; untoned values are left out (neutral where read)
@@ -241,7 +274,7 @@ describe('planWeb — single-file messages and menu', () => {
     // view.stats: the money total as a stat card
     expect(config).toContain("label: msg('orders.fields.total'),")
     expect(config).toContain("icon: 'DollarSign',")
-    expect(config).toMatch(/edit: \{\s+urlParam: 'edit',\s+title: \(item\) => String\(item\.reference\),\s+headerConfig: header,\s+\}/)
+    expect(config).toMatch(/edit: \{\s+urlParam: 'edit',\s+title: \(item\) => String\(item\.reference\),\s+headerConfig: header,\s+useTabs: true,\s+\}/)
     // create: the module's one-label and its description
     expect(config).toMatch(/headerConfig: \{\s+\.\.\.header,\s+title: msg\('orders\.one'\),\s+subtitle: msg\('orders\.description'\),\s+\}/)
     // without a description the create header has no subtitle (a generic "New" breaks gendered languages)

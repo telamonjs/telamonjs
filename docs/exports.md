@@ -1549,6 +1549,8 @@ Types:
 - `ModuleFieldKinds` (type)
 - `ModuleFieldType` (type)
 - `ModuleFields` (type)
+- `ModuleForm` (type)
+- `ModuleFormSection` (type)
 - `ModuleFragment` (type)
 - `ModuleList` (type)
 - `ModuleListStatus` (type)

@@ -28,6 +28,8 @@ export interface FieldBase {
   optional?: boolean
   /** Form help text. */
   description?: string
+  /** The form input's placeholder, showing the expected format (e.g. `'00000-000'`). Not on a `boolean`. */
+  placeholder?: string
   hidden?: Array<'list' | 'form'>
 }
 
@@ -56,6 +58,8 @@ export interface DateTimeField extends FieldBase {
 export interface BooleanField extends FieldBase {
   type: 'boolean'
   default?: boolean
+  /** A switch has no placeholder. */
+  placeholder?: never
 }
 
 /** `Int` (int4 range, or `min`/`max`). */
@@ -251,6 +255,28 @@ export interface ModuleView<K extends string = string> {
   stats?: K[]
 }
 
+/** A titled group of the create/edit form. `label` and `description` are source-language text, like the labels. */
+export interface ModuleFormSection<K extends string = string> {
+  label: string
+  description?: string
+  /** A Lucide icon name, e.g. `'MapPin'`, next to the label (the heading, or the tab). */
+  icon?: string
+  /** The section's fields, in the order the form shows them. */
+  fields: K[]
+}
+
+/** The create/edit form's layout. */
+export interface ModuleForm<K extends string = string> {
+  /**
+   * Titled sections: every form field (one not hidden from the form) goes in
+   * exactly one, a field missing from all of them is refused. Default: one
+   * "Details" section with every form field, in definition order.
+   */
+  sections?: Array<ModuleFormSection<K>>
+  /** A tab per section in the create and edit dialogs (two or more sections). Default: tabs only past 20 fields. */
+  tabs?: boolean
+}
+
 export interface ModuleTab {
   id: string
   label: string
@@ -310,6 +336,8 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   color?: ModuleColor
   /** The view dialog a row click opens: the record's fields read-only, edit from its footer. */
   view?: ModuleView<Extract<keyof F, string>>
+  /** The create/edit form: titled sections and tabs (see `ModuleForm`). Not with `readOnly`. */
+  form?: ModuleForm<Extract<keyof F, string>>
   /**
    * Rows are created and read, never updated or deleted: no update or delete in
    * the service base, controller (PATCH and DELETE answer 404: no route), REST
@@ -445,6 +473,8 @@ export interface NormalizedModule {
   color: ModuleColor
   /** `stats`: `[]` without any. */
   view: { stats: string[] }
+  /** `sections`: `[]` without `form.sections` (one "Details" section). */
+  form: { sections: ModuleFormSection[]; tabs?: boolean }
   insertOnly: boolean
   readOnly: boolean
   spec?: { body?: string; change?: string }

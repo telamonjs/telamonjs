@@ -241,6 +241,11 @@ A list is not done with a plain title on a white dialog. Every module gets:
   record's name as title, a second field as subtitle, the status as a badge in the same tone as the
   list's column and buttons (`badge.tones`, section 4's map), and stat cards in the view. The edit form drops the stats by itself;
   create spreads it with a static title (an item-less header ignores the badge).
+- **A form in titled sections**: past a handful of fields, group `form.sections` by topic (identification,
+  address, contact), each with a `label`, an `icon` (a Lucide name string) and, when it helps, a
+  `description`. With two or more sections the labels render as headings (tabs with `useTabs`).
+- **Placeholders that show the format**: set `placeholder` (a `msg()`) where the format is not obvious
+  (`'00000-000'`, `'name@example.com'`); the default "Enter {label}" adds nothing.
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
   Keep `actionsConfig.standard.view` as an icon button too, for keyboard users. Edit and delete appear in
   the view's footer when the row allows them; do not add your own buttons. A detail hub is reached by an

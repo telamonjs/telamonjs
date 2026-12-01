@@ -22,20 +22,21 @@ export const FIELD_TYPES: readonly ModuleFieldType[] = ['text', 'date', 'datetim
 export const RESERVED_FIELDS: readonly string[] = ['id', 'createdAt', 'updatedAt']
 
 const COMMON_KEYS = ['type', 'label', 'optional', 'description', 'hidden']
+// `placeholder` on every type but boolean (a switch has no placeholder)
 const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
-  text: ['pattern', 'maxLength', 'transform', 'default'],
-  date: ['default'],
-  datetime: [],
+  text: ['pattern', 'maxLength', 'transform', 'default', 'placeholder'],
+  date: ['default', 'placeholder'],
+  datetime: ['placeholder'],
   boolean: ['default'],
-  int: ['min', 'max', 'default'],
-  decimal: ['precision', 'scale', 'min', 'max', 'default'],
-  money: ['currency', 'min', 'max', 'default'],
-  coordinate: ['axis'],
-  enum: ['values', 'multiple', 'default'],
-  json: [],
-  ref: ['module', 'model', 'client', 'display'],
+  int: ['min', 'max', 'default', 'placeholder'],
+  decimal: ['precision', 'scale', 'min', 'max', 'default', 'placeholder'],
+  money: ['currency', 'min', 'max', 'default', 'placeholder'],
+  coordinate: ['axis', 'placeholder'],
+  enum: ['values', 'multiple', 'default', 'placeholder'],
+  json: ['placeholder'],
+  ref: ['module', 'model', 'client', 'display', 'placeholder'],
 }
-const TOP_KEYS = ['name', 'model', 'label', 'description', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'color', 'view', 'insertOnly', 'readOnly', 'spec', 'own', 'meta']
+const TOP_KEYS = ['name', 'model', 'label', 'description', 'display', 'fields', 'server', 'unique', 'index', 'list', 'detail', 'parent', 'permissions', 'menu', 'color', 'view', 'insertOnly', 'readOnly', 'form', 'spec', 'own', 'meta']
 /** `ModuleColor`: the ui's `ColorPreset`. */
 export const COLORS: readonly ModuleColor[] = ['blue', 'indigo', 'purple', 'violet', 'green', 'emerald', 'teal', 'cyan', 'orange', 'amber', 'red', 'rose', 'pink', 'gray', 'slate']
 
@@ -115,6 +116,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       if (!isText(raw.label)) add(`${at}.label`, 'must be a non-empty string')
       if (raw.optional !== undefined && typeof raw.optional !== 'boolean') add(`${at}.optional`, 'must be a boolean')
       if (raw.description !== undefined && typeof raw.description !== 'string') add(`${at}.description`, 'must be a string')
+      if (raw.placeholder !== undefined && !isText(raw.placeholder)) add(`${at}.placeholder`, 'must be a non-empty string, e.g. "00000-000"')
       if (raw.hidden !== undefined && !(Array.isArray(raw.hidden) && raw.hidden.every(h => h === 'list' || h === 'form'))) {
         add(`${at}.hidden`, "must be an array of 'list' | 'form'")
       }
@@ -312,6 +314,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')
   if (d.readOnly !== undefined && typeof d.readOnly !== 'boolean') add('readOnly', 'must be a boolean')
   if (d.readOnly === true && d.insertOnly === true) add('readOnly', 'cannot be combined with insertOnly: a read-only module has no create either (drop insertOnly, or readOnly)')
+  if (d.form !== undefined) validateForm(d.form, d.readOnly === true, fields, fieldList, add)
   if (d.spec !== undefined) {
     if (!isObj(d.spec)) add('spec', 'must be { body?, change? }: JS expression sources for the generated spec')
     else
@@ -324,6 +327,48 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   if (d.meta !== undefined && !isObj(d.meta)) add('meta', 'must be an object')
 
   return issues
+}
+
+/**
+ * `form`: titled sections that place every form field (not hidden from the
+ * form) exactly once — a field missing from every section is refused, so a new
+ * field never lands in a section nobody chose — and `tabs`.
+ */
+function validateForm(
+  form: unknown,
+  readOnly: boolean,
+  fields: Record<string, Obj>,
+  fieldList: (path: string, value: unknown, accept?: (name: string, type: ModuleFieldType) => string | undefined) => void,
+  add: (path: string, message: string) => void,
+): void {
+  if (!isObj(form)) return add('form', 'must be { sections?, tabs? }')
+  if (readOnly) add('form', 'a readOnly module has no form (drop form, or readOnly)')
+  for (const key of Object.keys(form)) if (key !== 'sections' && key !== 'tabs') add('form', `unknown key "${key}" (expected one of: sections, tabs)`)
+  if (form.tabs !== undefined && typeof form.tabs !== 'boolean') add('form.tabs', 'must be a boolean')
+  else if (form.tabs !== undefined && !(Array.isArray(form.sections) && form.sections.length > 1)) add('form.tabs', 'needs two or more form.sections (a tab per section)')
+  if (form.sections === undefined) return
+  if (!Array.isArray(form.sections) || form.sections.length === 0) return add('form.sections', 'must list at least one section { label, description?, icon?, fields }')
+  const hiddenFromForm = (name: string) => {
+    const hidden = fields[name].hidden
+    return Array.isArray(hidden) && hidden.includes('form')
+  }
+  const placed = new Map<string, number>()
+  form.sections.forEach((section: unknown, i) => {
+    const at = `form.sections[${i}]`
+    if (!isObj(section)) return add(at, 'must be { label, description?, icon?, fields }')
+    for (const key of Object.keys(section)) if (!['label', 'description', 'icon', 'fields'].includes(key)) add(at, `unknown key "${key}" (expected one of: label, description, icon, fields)`)
+    if (!isText(section.label)) add(`${at}.label`, 'must be a non-empty string')
+    for (const key of ['description', 'icon']) if (section[key] !== undefined && !isText(section[key])) add(`${at}.${key}`, 'must be a non-empty string')
+    if (!Array.isArray(section.fields) || section.fields.length === 0) return add(`${at}.fields`, 'must be a non-empty array of field names')
+    fieldList(`${at}.fields`, section.fields, name => {
+      if (hiddenFromForm(name)) return `"${name}" is hidden from the form`
+      if (placed.has(name)) return `"${name}" is already in form.sections[${placed.get(name)}]: a field goes in one section`
+      placed.set(name, i)
+      return undefined
+    })
+  })
+  const missing = Object.keys(fields).filter(name => !placed.has(name) && !hiddenFromForm(name))
+  if (missing.length) add('form.sections', `misses ${missing.map(n => `"${n}"`).join(', ')}: every form field goes in one section`)
 }
 
 function checkField(

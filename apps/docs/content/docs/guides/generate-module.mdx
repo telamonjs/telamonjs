@@ -208,6 +208,28 @@ and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in 
 module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
 `config.custom.tsx` can replace any part.
 
+**The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
+groups the fields under titled headings with a Lucide icon, each listing its fields in the order
+the form shows them; `tabs: true` turns the sections into tabs. Every form field goes in exactly one
+section: a field missing from all of them is refused when the definition loads, so a new field
+never lands in a section nobody chose. A field's `placeholder` shows the expected format in its
+input. Titles, descriptions and placeholders are source-language text, written to every locale like
+labels:
+
+```ts
+fields: {
+  name: { type: 'text', label: 'Name' },
+  zip: { type: 'text', label: 'ZIP code', placeholder: '00000-000' },
+  city: { type: 'text', label: 'City' },
+},
+form: {
+  sections: [
+    { label: 'Identification', icon: 'IdCard', fields: ['name'] },
+    { label: 'Address', description: 'Where deliveries go', icon: 'MapPin', fields: ['zip', 'city'] },
+  ],
+},
+```
+
 Changing a field is a definition edit and a new run: the model, DTOs, validation, columns, form,
 messages and spec follow. A label changed in the definition is rewritten in the source locale; the
 other locales only receive new keys, as copies that `telamonjs lint` reports with

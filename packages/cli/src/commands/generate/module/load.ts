@@ -215,6 +215,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       icon,
       color: d.color ?? parentDef?.color ?? 'blue',
       view: { stats: d.view?.stats ?? [] },
+      form: { sections: d.form?.sections ?? [], ...(d.form?.tabs !== undefined ? { tabs: d.form.tabs } : {}) },
       insertOnly: d.insertOnly ?? false,
       readOnly: d.readOnly ?? false,
       ...(d.spec ? { spec: d.spec } : {}),

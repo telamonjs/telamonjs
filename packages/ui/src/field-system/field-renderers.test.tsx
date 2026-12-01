@@ -258,7 +258,7 @@ describe('Field Renderers', () => {
           TextRenderer.render({ t, dateFnsLocale, field: mockField, value: '' })
         renderWithProviders(<TestComponent />)
 
-        const input = screen.getByPlaceholderText('Digite test field')
+        const input = screen.getByPlaceholderText('Digite test Field')
         expect(input).toBeInTheDocument()
       })
     })
@@ -406,7 +406,7 @@ describe('Field Renderers', () => {
           TextareaRenderer.render({ t, dateFnsLocale, field: mockField, value: '' })
         renderWithProviders(<TestComponent />)
 
-        const textarea = screen.getByPlaceholderText('Digite test field')
+        const textarea = screen.getByPlaceholderText('Digite test Field')
         expect(textarea).toBeInTheDocument()
       })
 

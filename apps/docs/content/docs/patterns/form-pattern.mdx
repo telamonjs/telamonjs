@@ -116,11 +116,31 @@ longer rows already wrap) collapses to a single column and
 declared. `grid` and `span` take `'1'`–`'12'` (and `span: 'full'`); every value is shipped as a
 static class, so no Tailwind safelist is needed.
 
+### Section titles and icons
+
+With more than one section, each section's `label` renders as a heading (`h3`) above its fields,
+with `icon` beside it and `description` under it; the heading also names the section's group for
+assistive technology. A single section shows no heading: the dialog or page title already names the
+form. With `useTabs` the label and icon go on the tab instead. `icon` is a Lucide name
+(`'MapPin'`), resolved like the dialog header icons, or an element:
+
+```tsx
+const sections: FormSection[] = [
+  { label: 'Identification', icon: 'IdCard', fields: [/* … */] },
+  { label: 'Address', description: 'Where deliveries go', icon: 'MapPin', fields: [/* … */] },
+]
+```
+
 ### Labels and help text
 
 Fields use `label` and `description` (not `title` or `helperText`). `description` renders as help
 text under the field and is wired to the field's `aria-describedby`; `boolean` and `checkbox`
 fields show it inline next to the control instead.
+
+`placeholder` sets the input's placeholder; prefer one that shows the expected format
+(`'00000-000'`, `'name@example.com'`). Without it, text and textarea fields read "Enter {label}"
+and multiselects "Select {label}" (in the active locale), with the label's first letter lowercased
+unless its first word is an acronym of two or more capitals: "Enter short name", "Enter ZIP code".
 
 ### Choosing records
 

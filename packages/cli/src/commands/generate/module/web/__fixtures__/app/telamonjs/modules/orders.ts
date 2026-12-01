@@ -8,7 +8,7 @@ export default defineModule({
   description: 'Pedidos feitos pelas comunidades',
   display: 'reference',
   fields: {
-    reference: { type: 'text', label: 'Referência', maxLength: 40 },
+    reference: { type: 'text', label: 'Referência', maxLength: 40, placeholder: 'PED-0001' },
     community: { type: 'ref', module: 'communities', label: 'Comunidade' },
     status: {
       type: 'enum',
@@ -30,6 +30,14 @@ export default defineModule({
     },
     // the empty state: the module's own text and an icon of its own (default: the menu icon)
     empty: { title: 'Nenhum pedido ainda', description: 'Os pedidos das comunidades aparecem aqui.', icon: 'Inbox' },
+  },
+  // the form: titled sections with icons (every form field in one), a tab each
+  form: {
+    sections: [
+      { label: 'Identificação', description: 'Como o pedido aparece nas listas', icon: 'Hash', fields: ['reference', 'community'] },
+      { label: 'Situação e valores', icon: 'Wallet', fields: ['total', 'status'] },
+    ],
+    tabs: true,
   },
   menu: { icon: 'Grid', order: 40 },
   // the dialog headers: icon color and the stat cards of the view

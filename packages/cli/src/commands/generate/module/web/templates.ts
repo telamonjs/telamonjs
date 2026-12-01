@@ -55,6 +55,11 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   const lower = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1)
   const fields = Object.fromEntries(mod.fields.map(f => [f.name, f.label]))
   const descriptions = Object.fromEntries(mod.fields.flatMap(f => (f.description ? [[f.name, f.description]] : [])))
+  const placeholders = Object.fromEntries(mod.fields.flatMap(f => (f.placeholder ? [[f.name, f.placeholder]] : [])))
+  // a section's key is its first field (a field is in one section only)
+  const sections = Object.fromEntries(
+    mod.form.sections.map(s => [s.fields[0], { label: s.label, ...(s.description ? { description: s.description } : {}) }])
+  )
   const options = Object.fromEntries(mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])))
   return {
     title: mod.label.other,
@@ -63,6 +68,8 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     counter: `{count, plural, one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
     fields,
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
+    ...(Object.keys(placeholders).length ? { placeholders } : {}),
+    ...(Object.keys(sections).length ? { sections } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     ...(mod.list.status?.groups.length ? { statusGroups: Object.fromEntries(mod.list.status.groups.map(g => [g.id, g.label])) } : {}),
     ...(mod.list.empty.title
@@ -240,10 +247,39 @@ function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): s
   if (!f.optional) lines.push('required: true')
   if (first) lines.push('focus: true')
   if (f.description) lines.push(`description: msg(${q(`${mod.name}.descriptions.${f.name}`)})`)
+  if (f.placeholder) lines.push(`placeholder: msg(${q(`${mod.name}.placeholders.${f.name}`)})`)
   if (f.type === 'json') lines.push(`span: '2'`)
   if (f.type === 'enum') lines.push(`loadField: async () => ${enumOptions(mod, f)}`)
   if (f.type === 'ref') lines.push(`loadField: ${optionsVar(f.ref)}`)
   return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
+}
+
+/**
+ * The form sections: `form.sections` (title, description and icon from the
+ * definition, fields in the order listed), else one "Details" section with
+ * every form field. The first field of the form gets the focus.
+ */
+function formSections(mod: NormalizedModule, formFields: NormalizedField[]): string {
+  const groups = mod.form.sections.length
+    ? mod.form.sections.map(s => {
+        const key = `${mod.name}.sections.${s.fields[0]}`
+        const head = [`label: msg(${q(`${key}.label`)})`]
+        if (s.description) head.push(`description: msg(${q(`${key}.description`)})`)
+        if (s.icon) head.push(`icon: ${q(s.icon)}`)
+        return { head, fields: s.fields.map(name => field(mod, name)) }
+      })
+    : [{ head: [`label: msg('telamonjs.common.details')`], fields: formFields }]
+  return groups
+    .map(
+      (g, i) => `  {
+${g.head.map(l => `    ${l},`).join('\n')}
+    grid: '2',
+    fields: [
+${g.fields.map((f, j) => formField(mod, f, i === 0 && j === 0)).join('\n')}
+    ],
+  },`
+    )
+    .join('\n')
 }
 
 /** The `list.status` field, drawn as a `StatusBadge` of its tone in the list. */
@@ -476,6 +512,8 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
   const sort = mod.list.sort
   const sortBy = sort.by === 'createdAt' || sort.by === 'updatedAt' ? sort.by : field(mod, sort.by).column
   const title = (v: string) => displayValue(mod, v)
+  // form.tabs: a tab per section in both form dialogs
+  const tabs = mod.form.tabs === undefined ? '' : `, useTabs: ${mod.form.tabs}`
 
   return `'use client'
 
@@ -533,13 +571,7 @@ ${ro ? '' : `// ================================================================
 // 3. FORM SECTIONS (rendered inside the create/edit dialogs)
 // ============================================================================
 export const formSections: FormSection[] = [
-  {
-    label: msg('telamonjs.common.details'),
-    grid: '2',
-    fields: [
-${formFields.map((f, i) => formField(mod, f, i === 0)).join('\n')}
-    ],
-  },
+${formSections(mod, formFields)}
 ]
 
 `}${renderDialogParts(mod, ro ? 3 : 4)}// ============================================================================
@@ -669,11 +701,11 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
       headerConfig: header,
       renderContent: (row) => <RecordView row={row} />,
     },${ro || mod.insertOnly ? '' : `
-    edit: { urlParam: 'edit', title: (item) => ${title('item')}, headerConfig: header },`}${ro ? '' : `
+    edit: { urlParam: 'edit', title: (item) => ${title('item')}, headerConfig: header${tabs} },`}${ro ? '' : `
     create: {
       urlParam: 'create',
       title: msg(${q(`${mod.name}.one`)}),
-      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: ${mod.description ? `msg(${q(`${mod.name}.description`)})` : 'undefined'} },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}
+      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: ${mod.description ? `msg(${q(`${mod.name}.description`)})` : 'undefined'} },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}${tabs ? `\n      ${tabs.slice(2)},` : ''}
     },`}
   },
 }

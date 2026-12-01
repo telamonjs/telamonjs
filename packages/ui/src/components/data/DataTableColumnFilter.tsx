@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { Badge } from '../../ui/badge'
 import { FilterOption } from '../../types/filters'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { labelInSentence } from '../../utils/label-in-sentence'
 import {
   useTableColumnFilter,
   useDataTableActions,
@@ -97,7 +98,7 @@ export function DataTableColumnFilter<TData, TValue>({
         <PopoverContent className='w-[250px] p-0' align='start'>
           <Command>
             <CommandInput
-              placeholder={t('data.searchField', { field: title?.toLowerCase() || t('data.value') })}
+              placeholder={t('data.searchField', { field: (title && labelInSentence(title)) || t('data.value') })}
             />
             <CommandList>
               <CommandEmpty>{t('data.noMatchingResults')}</CommandEmpty>

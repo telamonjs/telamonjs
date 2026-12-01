@@ -221,7 +221,7 @@ catalog lines, the `AppModule` import, and the web list, dialogs, menu entry and
 messages. The [walkthrough](/docs/guides/generate-module) builds a parent and a
 sub-resource, customizes them, adds a preset and runs the specs.
 
-| Field `type` | Column | Keys besides `label`, `optional`, `description`, `hidden` |
+| Field `type` | Column | Keys besides `label`, `optional`, `description`, `placeholder` (not on `boolean`), `hidden` |
 | --- | --- | --- |
 | `text` | `String`, trimmed | `pattern`, `maxLength`, `transform: 'upper' \| 'lower'`, `default` |
 | `date` | `DateTime @db.Date`, `'YYYY-MM-DD'` on the wire | `default` |
@@ -248,7 +248,10 @@ is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
 is also the dialog headers'), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up
-to 4 fields as stat cards in the view dialog's header), `insertOnly` (rows are created and read, never updated or deleted: no update or
+to 4 fields as stat cards in the view dialog's header), `form: { sections, tabs }`
+(titled sections `[{ label, description?, icon?, fields }]` that place every
+form field exactly once, a tab per section with `tabs: true`; default one
+"Details" section), `insertOnly` (rows are created and read, never updated or deleted: no update or
 delete in the service base, controller, REST client and list; PATCH and DELETE
 answer 404), `readOnly` (rows only the server writes: `GET` list and `GET /:id`
 only, no DTOs, no `write` permission code, no create, edit or delete in the web;

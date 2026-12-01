@@ -3,6 +3,7 @@
 import React from 'react'
 import { Textarea } from '../../ui/textarea'
 import { getFieldAccessibilityAttrs } from '../../utils/test-ids'
+import { labelInSentence } from '../../utils/label-in-sentence'
 import type { FieldRenderer } from './types'
 
 export const TextareaRenderer: FieldRenderer = {
@@ -24,7 +25,7 @@ export const TextareaRenderer: FieldRenderer = {
         onBlur={field.onBlur}
         ref={field.ref}
         placeholder={
-          field.placeholder || t('form.enterText', { label: field.label.toLowerCase() })
+          field.placeholder || t('form.enterText', { label: labelInSentence(field.label) })
         }
         rows={field.rows ?? 4}
         readOnly={field.readOnly}

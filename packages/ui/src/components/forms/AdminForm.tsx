@@ -3,7 +3,7 @@
 import { hasDirtyField } from './dirty-fields'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
-import { useEffect, useMemo, useState, useTransition, useRef } from 'react'
+import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'react'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { useScrollableNav } from '../../hooks/use-scrollable-nav'
 import {
@@ -23,6 +23,7 @@ import { wasToasted } from '../../utils/toasted-error'
 import { getErrorMessage } from '../../utils/error-message'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
+import { renderIcon } from '../../utils/icon'
 import { ValidationErrors } from './ValidationErrors'
 import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
@@ -711,6 +712,7 @@ export function AdminForm<T extends Record<string, unknown>>({
     () => resolveFormFieldsList(fields, text),
     [fields, text]
   )
+  const sectionHeadingId = useId()
 
   // Tabbed layout (multi-section with tabs)
   if (renderSections && renderSections.length > 1 && useTabs) {
@@ -793,7 +795,11 @@ export function AdminForm<T extends Record<string, unknown>>({
                           : 'text-muted-foreground'
                       )}
                     >
-                      {section.icon || <FileText className='w-4 h-4' />}
+                      {section.icon ? (
+                        renderIcon(section.icon, 'w-4 h-4')
+                      ) : (
+                        <FileText className='w-4 h-4' />
+                      )}
                     </span>
                     <span className='whitespace-nowrap'>{section.label}</span>
                   </button>
@@ -985,15 +991,41 @@ export function AdminForm<T extends Record<string, unknown>>({
               {renderSections && renderSections.length > 0 && (
                 <>
                   {renderSections.map((section, idx) => {
+                    // A single section shows no heading: the dialog or page
+                    // title already names the form
+                    const headingId =
+                      renderSections.length > 1 && section.label
+                        ? `${sectionHeadingId}-section-${idx}`
+                        : undefined
                     const sectionElement = (
-                      <div key={idx} className='space-y-3'>
+                      <section
+                        key={idx}
+                        aria-labelledby={headingId}
+                        className='space-y-3'
+                      >
+                        {headingId && (
+                          <h3
+                            id={headingId}
+                            className='flex items-center gap-2 text-sm font-semibold text-foreground'
+                          >
+                            {section.icon && (
+                              <span
+                                aria-hidden='true'
+                                className='text-muted-foreground'
+                              >
+                                {renderIcon(section.icon, 'h-4 w-4')}
+                              </span>
+                            )}
+                            {section.label}
+                          </h3>
+                        )}
                         {section.description && (
                           <p className='mb-2 text-sm text-muted-foreground'>
                             {section.description}
                           </p>
                         )}
                         {renderFieldGroup(renderCtx, section.fields, section)}
-                      </div>
+                      </section>
                     )
                     return section.visibleWhen ? (
                       <ConditionalField

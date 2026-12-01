@@ -108,6 +108,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/communities.ts",
+      "form": {
+        "sections": [],
+      },
       "icon": "FileText",
       "index": [],
       "insertOnly": false,
@@ -237,6 +240,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/community-visits.ts",
+      "form": {
+        "sections": [],
+      },
       "icon": "FileText",
       "index": [],
       "insertOnly": false,
@@ -345,6 +351,9 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "file": "definitions/territories.ts",
+      "form": {
+        "sections": [],
+      },
       "icon": "Map",
       "index": [],
       "insertOnly": false,
