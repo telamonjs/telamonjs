@@ -1,5 +1,10 @@
 # Changelog
 
+## auth 1.12.0, cli 1.14.1 (2026-12-01)
+
+- `@telamonjs/auth`: the idle limit can be resolved per session. `idle.ms` takes a function (sync or async; on the API it receives the resolved user), `null` means no limit, and too-low results are clamped to `touchEveryMs`. `missingActiveAt: 'authTime'` measures tokens issued before idle was enabled from their sign-in time.
+- `@telamonjs/cli`: the monorepo template's `apps/api/nest-cli.json` sets `"deleteOutDir": true`, so `pnpm build` and `pnpm dev:api` never share an incremental `dist`.
+
 ## cli 1.14.0 (2026-12-01)
 
 - `@telamonjs/cli` `generate module`:

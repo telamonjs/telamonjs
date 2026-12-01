@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.1
+
+### Patch Changes
+
+- 71d01d2: Monorepo template: `apps/api/nest-cli.json` sets `"deleteOutDir": true`, so `pnpm build` and `pnpm dev:api` never share an incremental `dist` (mixing them could load two copies of a shared module with state). Existing apps can flip the same flag.
+
 ## 1.14.0
 
 ### Minor Changes

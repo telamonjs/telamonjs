@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+### Minor Changes
+
+- 8617399: Idle timeout per session. `idle.ms` now also accepts a function, sync or async, that returns the limit for one session, or `null`/`undefined` for no limit: on the web it receives the token (`{ side: 'web', token }`), in the Nest guard the decoded token and the user `resolveUser` returned (`{ side: 'api', token, user }`, checked right after `resolveUser`). It runs on every `jwt` call and every authenticated request, so caching is up to the app. A result at or below `touchEveryMs` is raised to `touchEveryMs` instead of failing the request; the construction-time `touchEveryMs < ms` check only applies to a numeric `ms`. The new `idle.missingActiveAt: 'authTime'` measures a token without `activeAt` from its login time on both halves (default `'active'` keeps today's behavior), and `sessionState` accepts the same `missingActiveAt` mark. New types: `SessionIdleContext`, `SessionIdleWebContext` and `SessionIdleApiContext`; `SessionIdleOptions` and `JwtAuthGuardOptions` gain an optional type parameter.
+
 ## 1.11.0
 
 ### Minor Changes

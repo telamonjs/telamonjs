@@ -20,7 +20,7 @@
   "dependencies": {
     "@auth/prisma-adapter": "2.11.3",
     "@hookform/resolvers": "4.1.3",
-    "@telamonjs/auth": "^1.11.0",
+    "@telamonjs/auth": "^1.12.0",
     "@telamonjs/permissions": "^1.7.1",
     "@telamonjs/ui": "{{uiVersion}}",
     "@prisma/client": "7.10.1",
