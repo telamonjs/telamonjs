@@ -482,6 +482,15 @@ describe('addAdmin', () => {
       expect(result.nextSteps.at(-1)).toContain('ConsoleMailSender')
     })
 
+    it('audit: an AppModule that already imports APP_INTERCEPTOR keeps a single import of it', () => {
+      const file = join(mono, 'apps/api/src/app.module.ts')
+      writeFileSync(file, read(mono, 'apps/api/src/app.module.ts').replace(/import \{([^}]*)\} from '@nestjs\/core'/, "import {$1, APP_INTERCEPTOR } from '@nestjs/core'"))
+      addAdmin('audit', { cwd: mono })
+      const appModule = read(mono, 'apps/api/src/app.module.ts')
+      expect(appModule.match(/import \{[^}]*\} from '@nestjs\/core'/)?.[0].match(/APP_INTERCEPTOR/g)).toHaveLength(1)
+      expect(appModule).toContain('{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor },')
+    })
+
     it('is idempotent', () => {
       addAdmin('audit', { cwd: mono })
       addAdmin('parameters', { cwd: mono })

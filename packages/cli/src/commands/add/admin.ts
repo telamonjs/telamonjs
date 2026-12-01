@@ -395,7 +395,9 @@ function registerNestModule(plan: Plan, path: string, name: AdminModule, classNa
             '    // Every successful, authenticated mutation → AuditLog (modules/audit)\n    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },'
           )
     if (!withProvider || !coreImport) return void fail()
-    next = withProvider.replace(coreImport[0], `import {${coreImport[1].trimEnd()}, APP_INTERCEPTOR } from '@nestjs/core'`)
+    next = /\bAPP_INTERCEPTOR\b/.test(coreImport[1])
+      ? withProvider
+      : withProvider.replace(coreImport[0], `import {${coreImport[1].trimEnd()}, APP_INTERCEPTOR } from '@nestjs/core'`)
   }
   plan.write(path, next)
 }
