@@ -120,6 +120,14 @@ describe('createMonorepoApp', () => {
       expect(existsSync(join(root, 'README.md'))).toBe(true)
     })
 
+    it('gives apps/web the app skills (one source: templates/app/.claude)', async () => {
+      await scaffold()
+
+      for (const skill of ['telamonjs-crud', 'telamonjs-ui']) {
+        expect(existsSync(join(root, 'apps/web/.claude/skills', skill, 'SKILL.md')), skill).toBe(true)
+      }
+    })
+
     it('links apps/web/.env and packages/shared/.env to the root .env', async () => {
       await scaffold()
 
