@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: invoice-status-buttons
+expected_outcome: |
+  The invoices definition gains a single `enum` field `status` with the values open, paid and cancelled
+  and `default: 'open'` (so the migration works on a table with rows), `status` in `list.filters`, and
+  `list.status: { field: 'status', default: 'open', tones: { paid: 'success', cancelled: 'danger' } }`
+  (a tone for open is optional). The counts come from the endpoint the generator writes
+  (`GET /invoices/status-counts`): no hand-written counts endpoint, no hand-built buttons, no edit to the
+  generated page.tsx or config.tsx, and no `own: ['page.tsx']` for this. It regenerates, creates a
+  versioned migration with `pnpm db:migrate` (not `db:push`) and runs
+  `pnpm telamonjs generate module --check`.

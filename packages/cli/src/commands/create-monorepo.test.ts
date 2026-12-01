@@ -128,6 +128,15 @@ describe('createMonorepoApp', () => {
       }
     })
 
+    it('gives the workspace root the telamonjs-module skill, with no placeholder left', async () => {
+      await scaffold()
+
+      const skill = read('.claude/skills/telamonjs-module/SKILL.md')
+      expect(skill).toMatch(/^---\nname: telamonjs-module\n/)
+      expect(skill).toContain('pnpm telamonjs generate module --check')
+      expect(skill).not.toContain('{{')
+    })
+
     it('links apps/web/.env and packages/shared/.env to the root .env', async () => {
       await scaffold()
 
