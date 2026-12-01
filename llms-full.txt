@@ -5615,6 +5615,7 @@ locale state. `AdminShell` already shows it in the user menu when there is more 
 const fmt = useFormat()
 fmt.date(value)                        // 'short' (default), 'medium' or 'long'
 fmt.date(value, 'long')
+fmt.civilDate(value)                   // a date-only day (Prisma @db.Date): no time zone applied
 fmt.dateTime(value, { seconds: true })
 fmt.time(value)
 fmt.currency(1234.5)          // the provider's currency, not the language's
@@ -5623,6 +5624,11 @@ fmt.number(value)
 fmt.percent(value)
 fmt.relative(value)
 ```
+
+`date()` applies the provider's time zone, so a day stored as midnight UTC shows as the previous
+day in a negative-offset zone. For date-only values use `civilDate()`: it accepts a `Date`, `YYYY-MM-DD`
+or an ISO string at midnight UTC, formats the calendar day as stored and returns `''` for
+null/undefined/invalid input. A `Date` is read by its UTC components.
 
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.
@@ -21126,7 +21132,7 @@ type BadgeVariant =
 
 interface StatusBadgeProps {
   type?: BadgeType // Badge kind — drives default label/variant (default: 'custom')
-  label?: string // Display text (overrides the type's default label)
+  label?: I18nText // Display text: a literal or a msg() ref (overrides the type's default label)
   variant?: BadgeVariant // Color variant (overrides the type's default variant)
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)
