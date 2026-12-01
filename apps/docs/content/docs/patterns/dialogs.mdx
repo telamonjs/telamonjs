@@ -575,12 +575,13 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 | Prop | Signature | On |
 | --- | --- | --- |
 | `fetchAction` | `(id: string) => Promise<T>` | Edit, View, Portal |
-| `onSubmitValues` | `(values) => Promise<FormActionResult<T> \| void>` | Create, Edit — **preferred**, typed values |
+| `onSubmitValues` | `(values, { id }) => Promise<FormActionResult<T> \| void>` | Create, Edit — **preferred**, typed values (`{ id }` on Edit only) |
 | `createAction` / `updateAction` | `(formData: FormData) => Promise<FormActionResult<T>>` | Create / Edit — FormData handler |
 | `onSaveSection` | `(values, section, ctx) => Promise<FormActionResult>` | Portal |
 
-`FormActionResult` is `{ success, message?, data? }`. On edit, `values` includes the record
-`id`. The other props mirror the config options above (`sections`, `validation`, `title`,
+`FormActionResult` is `{ success, message?, data? }`. On edit, `values` holds the form's fields
+only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
+second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
 `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
@@ -595,7 +596,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 export function EditProduct({ id, onClose }: { id: string | null; onClose: () => void }) {
   const queryClient = useQueryClient()
   const update = useMutation({
-    mutationFn: ({ id, ...data }: Record<string, unknown>) => productsApi.update(String(id), data),
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => productsApi.update(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
   })
 
@@ -605,7 +606,7 @@ export function EditProduct({ id, onClose }: { id: string | null; onClose: () =>
       open={id !== null}
       onOpenChange={open => !open && onClose()}
       fetchAction={productsApi.getById}
-      onSubmitValues={async values => ({ success: true, data: await update.mutateAsync(values) })}
+      onSubmitValues={async (values, { id }) => ({ success: true, data: await update.mutateAsync({ id, data: values }) })}
       sections={productSections}
       validation={productSchema}
       title='Edit product'

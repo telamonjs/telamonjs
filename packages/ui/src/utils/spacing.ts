@@ -190,7 +190,7 @@ export function resolveDialogSize(
 /**
  * Field layout options
  */
-export type FieldLayout = 'stacked' | 'horizontal'
+export type FieldLayout = 'stacked' | 'horizontal' | 'vertical'
 
 /**
  * Card field layout options for grid configurations

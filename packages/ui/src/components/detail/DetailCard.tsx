@@ -9,6 +9,7 @@ import { cn } from '../../utils'
 import {
   Density,
   CardFieldLayout,
+  FieldLayout,
   DENSITY_SPACING,
   CARD_FIELD_LAYOUTS,
 } from '../../utils/spacing'
@@ -50,6 +51,23 @@ export interface DetailCardProps {
    * @default 'single'
    */
   fieldLayout?: CardFieldLayout
+
+  /**
+   * Label/value arrangement of every field in `fields` (a field's own `layout`
+   * wins). `'vertical'` puts each label above its value. Not the grid: that is
+   * `fieldLayout`.
+   *
+   * @default 'stacked'
+   */
+  layout?: FieldLayout
+
+  /**
+   * Leave out the `fields` whose value is `null`, `undefined` or `''`, so a
+   * record shows only what it has. `false` and `0` stay.
+   *
+   * @default false
+   */
+  hideEmpty?: boolean
 
   /**
    * Header size (exposed from DetailCardHeader).
@@ -136,10 +154,16 @@ export function DetailCard({
   className,
   density = 'comfortable',
   fieldLayout = 'single',
+  layout,
+  hideEmpty = false,
   headerSize = 'md',
 }: DetailCardProps) {
   const text = useText()
   const hasHeader = title || icon || headerBadge || description
+
+  const shownFields = hideEmpty
+    ? fields?.filter(f => f.value !== null && f.value !== undefined && f.value !== '')
+    : fields
 
   // Get spacing based on density
   const spacing = DENSITY_SPACING[density]
@@ -172,8 +196,13 @@ export function DetailCard({
                 fieldLayout === 'single' ? spacing.spaceY : spacing.gap
               )}
             >
-              {fields.map((field, idx) => (
-                <DetailField key={idx} {...field} density={field.density || density} />
+              {shownFields?.map((field, idx) => (
+                <DetailField
+                  key={field.name ?? idx}
+                  {...field}
+                  density={field.density || density}
+                  layout={field.layout ?? layout}
+                />
               ))}
             </div>
           ) : (

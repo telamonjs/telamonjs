@@ -16,7 +16,7 @@
   "usuarios": {
     "title": "Users",
     "description": "System user management",
-    "counter": "{count, plural, one {# user} other {# users}}",
+    "counter": "{count, plural, =0 {# users} one {# user} other {# users}}",
     "searchPlaceholder": "Search by name or email...",
     "noName": "No name",
     "noRoles": "No roles",
@@ -96,7 +96,7 @@
   "papeis": {
     "title": "Roles",
     "description": "Roles and the permissions they grant",
-    "counter": "{count, plural, one {# role} other {# roles}}",
+    "counter": "{count, plural, =0 {# roles} one {# role} other {# roles}}",
     "searchPlaceholder": "Search by name or code...",
     "system": "Built-in",
     "custom": "Custom",

@@ -5,7 +5,7 @@
   "auditoria": {
     "title": "Auditoria",
     "description": "Quem alterou o quê, e quando",
-    "counter": "{count, plural, one {# registro} other {# registros}}",
+    "counter": "{count, plural, =0 {# registros} one {# registro} other {# registros}}",
     "searchPlaceholder": "Buscar por entidade, registro ou caminho...",
     "allActions": "Todas as ações",
     "anonymous": "Anônimo",

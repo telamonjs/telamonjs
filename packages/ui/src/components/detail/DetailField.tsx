@@ -56,6 +56,7 @@ export interface DetailFieldProps {
    * Layout direction for label and value.
    * - 'stacked': Label and value in same row (default, legacy behavior)
    * - 'horizontal': Label left, value right with justify-between
+   * - 'vertical': Label above the value (no colon), the value on its own line
    *
    * @default 'stacked'
    */
@@ -196,14 +197,38 @@ export function DetailField({
   const layoutClasses =
     layout === 'horizontal'
       ? 'flex items-center justify-between'
-      : `flex items-center ${spacing.gap}`
+      : layout === 'vertical'
+        ? 'flex flex-col gap-0.5 min-w-0'
+        : `flex items-center ${spacing.gap}`
+
+  const valueClasses = cn(
+    'font-medium',
+    variant === 'highlighted' &&
+      (density === 'compact' ? 'text-primary text-sm' : 'text-primary text-lg')
+  )
 
   return (
     <div
       data-testid={TEST_IDS.DETAIL.field(fieldName)}
       className={cn(layoutClasses, textSize, borderClass, className)}
     >
-      {layout === 'horizontal' ? (
+      {layout === 'vertical' ? (
+        // Vertical layout: the label on top, the value below it
+        <>
+          <span className='text-muted-foreground flex items-center gap-1.5 text-xs'>
+            {Icon && (
+              <Icon
+                className={cn(
+                  'text-muted-foreground flex-shrink-0',
+                  spacing.iconSize
+                )}
+              />
+            )}
+            {resolvedLabel}
+          </span>
+          <span className={cn(valueClasses, 'break-words')}>{value}</span>
+        </>
+      ) : layout === 'horizontal' ? (
         // Horizontal layout: label left, value right
         <>
           <span className='text-muted-foreground flex items-center gap-1.5'>

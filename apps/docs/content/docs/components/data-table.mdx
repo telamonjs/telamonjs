@@ -157,6 +157,11 @@ import { DataTable } from '@telamonjs/ui'
 `actionsConfig` (type `DataTableActionsConfig<TData>`) injects the actions
 column — there is no `rowActions` render-prop.
 
+`display` places them: `{ maxInline: 1 }` keeps the first action inline and moves
+the rest to the row's "..." menu, `{ mode: 'dropdown' }` moves every action there
+(`'auto'`: the menu on mobile only). The menu trigger appears only when the row has
+a menu action to show: actions hidden by `visible` for that row leave no empty menu.
+
 ### Custom Cell Rendering
 
 ```tsx

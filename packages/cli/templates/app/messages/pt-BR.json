@@ -16,7 +16,7 @@
   "usuarios": {
     "title": "Usuários",
     "description": "Gerenciamento de usuários do sistema",
-    "counter": "{count, plural, one {# usuário} other {# usuários}}",
+    "counter": "{count, plural, =0 {# usuários} one {# usuário} other {# usuários}}",
     "searchPlaceholder": "Buscar por nome ou email...",
     "noName": "Sem nome",
     "noRoles": "Sem papéis",
@@ -96,7 +96,7 @@
   "papeis": {
     "title": "Papéis",
     "description": "Papéis e as permissões que concedem",
-    "counter": "{count, plural, one {# papel} other {# papéis}}",
+    "counter": "{count, plural, =0 {# papéis} one {# papel} other {# papéis}}",
     "searchPlaceholder": "Buscar por nome ou código...",
     "system": "Nativo",
     "custom": "Personalizado",

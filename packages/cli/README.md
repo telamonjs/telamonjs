@@ -108,7 +108,7 @@ a worked example with its output:
 | API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, parents checked on create and update, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
-| Detail hub | with `detail.tabs`: `[id]/page.tsx`, owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "open" row action |
+| Detail hub | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, with Edit for writers), owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
 | Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
 | Tests | once per app, owned: `apps/api/test/int-harness.ts` |
 
@@ -166,6 +166,7 @@ validator); a definition uses the kind's name as `type`.
 
 | Key | Meaning |
 | --- | --- |
+| `label` | `{ one, other, new? }` in the source locale: the singular and plural (title, counter, dialogs). `new` is the create dialog's title (`'New task'`), written out because its form varies by language; default `one` |
 | `display` | the field that names a row (dialog title, detail header, the selects of a ref to this module); default the first text field. A required `ref` names the row with its parent's display (a join module) |
 | `server` | `{ fields: [{ name, type, attributes? }] }`: Prisma columns only the server writes (a hash, a counter). In the model; omitted (`omit`) from every query of the service base, so absent from the API output; never in the DTOs, the form or the domain type. The owned service sets them in `beforeCreate` / `beforeUpdate` |
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
@@ -228,14 +229,16 @@ regenerate without names, or name the parent too.
 
 ### Messages
 
-The module's namespace (`title`, `one`, `description`, `counter`, `fields`, `descriptions`,
+The module's namespace (`title`, `one`, `new`, `description`, `counter`, `fields`, `descriptions`,
 `placeholders`, `sections` (keyed by each section's first field), `options`, `statusGroups`, `empty`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
 either layout: `messages/<locale>.json`, or one file per namespace
 (`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
 source locale follows the definition: a changed label is rewritten in place.
 The other locales only receive missing keys, as copies of the source text that
 `telamonjs lint` reports (`i18n-untranslated`) until translated. Keys of removed
-fields are left alone.
+fields are left alone. `counter` has an `=0` branch in the plural form
+(`{count, plural, =0 {# tasks} one {# task} other {# tasks}}`): some locales read
+0 as `one`.
 
 ### Integration specs
 
@@ -320,17 +323,29 @@ the parent's) and, with `list.empty`, the module's own title and description
 
 ### The dialogs
 
-A row click (or the row's eye button) opens the view dialog (`?view=<id>`): the
-record's fields read-only, with edit and delete in its footer when the row offers
-them. Every list has it, `readOnly` and `insertOnly` ones too; a module with
-`detail` keeps its "Details" action to the hub. The view, edit and create dialogs
-share one `headerConfig`: the menu icon (or the first parent's, else `FileText`)
-in the definition's `color`, the `display` field as the title (`<name>.one` in
-create), the first text or `ref` column after it as the subtitle (create: the
-`description`, else none), the `list.status` value as a badge in its tone
-(`badge.tones: statusTones`, the colors of its button and column), and
-`view.stats` as stat cards in the view. All of it is plain
-`dialogs.*` config, overridable in `config.custom.tsx`.
+A row click opens the view dialog (`?view=<id>`), with edit and delete in its
+footer when the row offers them. Every list has it, `readOnly` and `insertOnly`
+ones too. A row shows one inline action at most: with `detail`, the arrow to the
+hub ("Open record"), and view, edit and delete in the row's "..." menu
+(`actionsConfig.display: { maxInline: 1 }`); without it, all of them in the menu
+(`display: { mode: 'dropdown' }`). The menu trigger is focusable, so the view stays
+reachable from the keyboard. `config.custom.tsx` can set `display: { mode: 'inline' }`
+to bring the buttons back.
+
+The view, edit and create dialogs share one exported `header`: the menu icon (or
+the first parent's, else `FileText`) in the definition's `color`, the `display`
+field as the title (create: `label.new`, else `<name>.one`), the first text or
+`ref` column after it as the subtitle (create: the `description`, else none), the
+`list.status` value as a badge in its tone (`badge.tones: statusTones`, the colors
+of its button and column), and `view.stats` as stat cards in the view. With
+`detail`, the view's header also offers "Open record". The view's body
+(`RecordView`, and the hub's data tab) lists the record's fields, label above
+value (`DetailCard` `layout='vertical'`), leaving out the empty ones (`hideEmpty`)
+and those the header shows (display, subtitle, status, stats). The hub's header is
+the same `header` (`DialogHeaderContent`), with an Edit button for users with the
+write permission that opens the list's edit dialog on the page and refetches the
+record after saving. All of it is plain `dialogs.*` config, overridable in
+`config.custom.tsx`.
 
 ### Presets
 

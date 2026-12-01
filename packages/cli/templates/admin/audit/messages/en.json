@@ -5,7 +5,7 @@
   "auditoria": {
     "title": "Audit log",
     "description": "Who changed what, and when",
-    "counter": "{count, plural, one {# entry} other {# entries}}",
+    "counter": "{count, plural, =0 {# entries} one {# entry} other {# entries}}",
     "searchPlaceholder": "Search by entity, record or path...",
     "allActions": "All actions",
     "anonymous": "Anonymous",

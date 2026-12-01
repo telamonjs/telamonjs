@@ -410,6 +410,22 @@ describe('useListPageDialogs', () => {
       })
     })
 
+    it("updateSubmitValues takes the id from EditDialog's context when the values no longer carry it", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({ success: true })
+      const { result } = renderHook(() =>
+        useListPageDialogs(
+          makeBaseParams({ updateMutation: { mutateAsync } })
+        )
+      )
+      await act(async () => {
+        await result.current.updateSubmitValues({ name: 'Updated' }, { id: 'abc' })
+      })
+      expect(mutateAsync).toHaveBeenCalledWith({
+        id: 'abc',
+        data: { name: 'Updated' },
+      })
+    })
+
     it('updateSubmitValues throws when id is missing from values', async () => {
       const { result } = renderHook(() => useListPageDialogs(makeBaseParams()))
       await expect(

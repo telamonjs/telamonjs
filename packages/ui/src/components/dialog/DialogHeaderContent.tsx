@@ -95,7 +95,9 @@ function getNestedValue(obj: unknown, path: string): unknown {
  * />
  * ```
  */
-export function DialogHeaderContent<T extends Record<string, unknown>>({
+// No Record constraint: an app's entity interface (no index signature) types it
+// directly, e.g. a detail page rendering its record with the dialogs' header.
+export function DialogHeaderContent<T>({
   item,
   config,
   mode,

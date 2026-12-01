@@ -21,6 +21,7 @@ export const common = {
   none: 'Nenhum',
   actions: 'Ações',
   details: 'Detalhes',
+  openRecord: 'Abrir registro',
   refresh: 'Atualizar',
   export: 'Exportar',
   clear: 'Limpar',

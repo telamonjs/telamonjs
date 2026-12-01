@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { screen } from '@testing-library/react'
+import { axe } from 'vitest-axe'
+import * as axeMatchers from 'vitest-axe/matchers'
 import { renderWithProviders } from '../../test/test-utils'
 import { DetailCard } from './DetailCard'
 
 // Lucide icons and Next Image are mocked globally in setup.ts
+
+expect.extend(axeMatchers)
 
 describe('DetailCard', () => {
   describe('Rendering', () => {
@@ -232,6 +236,58 @@ describe('DetailCard', () => {
         const card = container.querySelector('.my-custom-class')
         expect(card).toBeInTheDocument()
       })
+    })
+  })
+  describe('hideEmpty and layout', () => {
+    it('hideEmpty drops fields valued null, undefined or empty text, and keeps false and 0', () => {
+      renderWithProviders(
+        <DetailCard
+          hideEmpty
+          fields={[
+            { label: 'Null', value: null },
+            { label: 'Undefined', value: undefined },
+            { label: 'Blank', value: '' },
+            { label: 'Off', value: false as unknown as string },
+            { label: 'Zero', value: 0 },
+            { label: 'Name', value: 'Alpha' },
+          ]}
+        />
+      )
+      expect(screen.queryByText(/Null/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Undefined/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Blank/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Off/)).toBeInTheDocument()
+      expect(screen.getByText(/Zero/)).toBeInTheDocument()
+      expect(screen.getByText('Alpha')).toBeInTheDocument()
+    })
+
+    it('without hideEmpty an empty field still renders (unchanged default)', () => {
+      renderWithProviders(<DetailCard fields={[{ label: 'Null', value: null }]} />)
+      expect(screen.getByText(/Null/)).toBeInTheDocument()
+    })
+
+    it("layout='vertical' puts each label above its value, without the colon; a field's own layout wins", () => {
+      renderWithProviders(
+        <DetailCard
+          layout='vertical'
+          fields={[
+            { name: 'name', label: 'Name', value: 'Alpha' },
+            { name: 'code', label: 'Code', value: 'A-1', layout: 'horizontal' },
+          ]}
+        />
+      )
+      const name = screen.getByTestId('detail-field-name')
+      expect(name).toHaveClass('flex-col')
+      expect(name.firstElementChild).toHaveTextContent(/^Name$/)
+      expect(name.lastElementChild).toHaveTextContent('Alpha')
+      expect(screen.getByTestId('detail-field-code')).not.toHaveClass('flex-col')
+    })
+
+    it('has no axe violations in the vertical layout', async () => {
+      const { container } = renderWithProviders(
+        <DetailCard title='Record' layout='vertical' hideEmpty fields={[{ label: 'Name', value: 'Alpha' }]} />
+      )
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 })

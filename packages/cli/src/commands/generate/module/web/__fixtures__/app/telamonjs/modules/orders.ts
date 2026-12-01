@@ -4,7 +4,8 @@ import { defineModule } from '@telamonjs/cli/module'
 export default defineModule({
   name: 'orders',
   model: 'Order',
-  label: { one: 'Pedido', other: 'Pedidos' },
+  // new: the create dialog's title (gender varies by language)
+  label: { one: 'Pedido', other: 'Pedidos', new: 'Novo pedido' },
   description: 'Pedidos feitos pelas comunidades',
   display: 'reference',
   fields: {

@@ -5,7 +5,7 @@
   "convites": {
     "title": "Convites",
     "description": "Convide pessoas por e-mail com seus papéis",
-    "counter": "{count, plural, one {# convite} other {# convites}}",
+    "counter": "{count, plural, =0 {# convites} one {# convite} other {# convites}}",
     "searchPlaceholder": "Buscar por e-mail ou nome...",
     "status": {
       "PENDING": "Pendente",

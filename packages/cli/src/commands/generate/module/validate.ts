@@ -87,7 +87,11 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   else if (typeof d.name !== 'string' || !KEBAB.test(d.name)) add('name', `must be kebab-case, e.g. "communities" (got ${JSON.stringify(d.name)})`)
   if (typeof d.model !== 'string' || !PASCAL.test(d.model)) add('model', `must be a PascalCase Prisma model name, e.g. "Community" (got ${JSON.stringify(d.model)})`)
   if (!isObj(d.label)) add('label', 'must be { one, other }: the singular and plural labels')
-  else for (const k of ['one', 'other']) if (!isText(d.label[k])) add(`label.${k}`, 'must be a non-empty string')
+  else {
+    for (const k of ['one', 'other']) if (!isText(d.label[k])) add(`label.${k}`, 'must be a non-empty string')
+    if (d.label.new !== undefined && !isText(d.label.new)) add('label.new', 'must be a non-empty string (the create title, e.g. "New order")')
+    for (const k of Object.keys(d.label)) if (!['one', 'other', 'new'].includes(k)) add(`label.${k}`, `unknown key "${k}" (expected one of: one, other, new)`)
+  }
 
   // ── fields ────────────────────────────────────────────────────────────────
   const fields: Record<string, Obj> = {}

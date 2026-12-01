@@ -182,11 +182,14 @@ export function useListPageDialogs<TData>({
   )
 
   // Update handler for mutations (receives typed values directly)
+  // EditDialog passes the id apart (`context`) and strips it from the values
   const updateSubmitValues = useCallback(
     async (
-      values: Record<string, unknown>
+      values: Record<string, unknown>,
+      context?: { id: string }
     ): Promise<FormActionResult<DialogData<TData>>> => {
-      const { id, ...data } = values
+      const { id: valuesId, ...data } = values
+      const id = context?.id ?? valuesId
       if (!id) {
         throw new Error('Missing id in submit values')
       }

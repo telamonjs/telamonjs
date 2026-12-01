@@ -112,7 +112,7 @@ import { defineModule } from '@telamonjs/cli/module'
 export default defineModule({
   name: 'invoices',
   model: 'Invoice',
-  label: { one: 'Invoice', other: 'Invoices' },
+  label: { one: 'Invoice', other: 'Invoices', new: 'New invoice' },
   description: 'Invoices issued to customers, with their due date and payment status.',
   display: 'number',
   fields: {
@@ -188,17 +188,26 @@ export default defineModule({
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
+- **`label.new`**: the create dialog's title (`'New invoice'`), written out because its form (gender,
+  word order) varies by language; without it the title is `label.one`. Messages get `<name>.new`.
+- **`counter`** (generated): `{count, plural, =0 {# invoices} one {# invoice} other {# invoices}}`. Keep
+  the `=0` branch in the plural form when editing a counter by hand: some locales read 0 as `one`.
 - **`detail.tabs`**: when a record has more than its form (children, history, a summary). The tab with id
   `data` shows the fields; any other id gets an owned stub to fill.
 - **`menu`**: `icon` is a name from `apps/web/src/lib/icons.ts`; add the icon there, or it renders as a
   circle. `group` and `order` place the entry. The icon also heads the module's dialogs.
-- **The dialogs come with the list.** A row click (or the row's eye button) opens the view dialog: the
-  record's fields read-only, edit and delete in its footer when the row allows them; every list has it,
-  `readOnly` ones too. A `detail` module keeps its "Details" action to the hub: the dialog is the quick
-  look. View, edit and create share a header built from the definition: the icon, the `display` field as
-  title, a second column as subtitle, the `list.status` value as a badge in the same tone as its list
-  column. Do not hand-write
+- **The dialogs come with the list.** A row click opens the view dialog, edit and delete in its footer
+  when the row allows them; every list has it, `readOnly` ones too. View, edit and create share a header
+  built from the definition: the icon, the `display` field as title, a second column as subtitle, the
+  `list.status` value as a badge in the same tone as its list column. The view's body shows the other
+  fields, label above value, and leaves out empty ones and anything the header shows. Do not hand-write
   any of it; change a part in `config.custom.tsx` only when the definition cannot say it.
+- **Row actions**: one inline action at most, the rest in the row's "..." menu. With `detail`, the "Open
+  record" arrow is the inline one (the view's header offers it too); without it, view, edit and delete
+  are all in the menu. Do not put an eye or a trash button back on every row.
+- **The detail hub's header** is the dialogs' header: title, subtitle, status badge and stats, and an Edit
+  button for users with the write permission that opens the list's edit dialog on the page. Its data tab
+  follows the view's body.
 - **`color`**: the icon color of those headers (`'emerald'`, any ui `ColorPreset`). Default: the first
   parent's, else `'blue'`. A child without a menu also takes its parent's icon.
 - **`view: { stats }`**: up to 4 fields shown as stat cards in the view dialog's header (an amount, a due

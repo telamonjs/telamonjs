@@ -5,7 +5,7 @@
   "convites": {
     "title": "Invitations",
     "description": "Invite people by email with their roles",
-    "counter": "{count, plural, one {# invitation} other {# invitations}}",
+    "counter": "{count, plural, =0 {# invitations} one {# invitation} other {# invitations}}",
     "searchPlaceholder": "Search by email or name...",
     "status": {
       "PENDING": "Pending",

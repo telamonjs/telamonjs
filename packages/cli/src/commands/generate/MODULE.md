@@ -114,12 +114,17 @@ keys as copies for `i18n-untranslated` to flag):
 "projects": {
   "title": "Projects",
   "one": "Project",
-  "counter": "{count, plural, one {# project} other {# projects}}",
+  "counter": "{count, plural, =0 {# projects} one {# project} other {# projects}}",
   "fields": { "name": "Name", "code": "Code", "status": "Status", "startsOn": "Start", "budget": "Budget" },
   "options": { "status": { "draft": "Draft", "active": "Active", "closed": "Closed" } },
   "tabs": { "data": "Details", "notes": "Notes" }
 }
 ```
+
+The `=0` branch repeats the plural form: some locales (pt-BR) read 0 as `one`.
+`label: { one, other, new? }` adds `"new": "New project"` when the definition sets
+`new`, the create dialog's title (its form varies by language, so it is written
+out); without it the create title is `one`.
 
 ## Other field types
 
@@ -325,24 +330,42 @@ the parent's).
 ## The dialogs
 
 A row click opens the view dialog (`dialogs.view`, `?view=<id>`) on every list,
-`readOnly` and `insertOnly` ones included: the record's fields read-only
-(`RecordView` in `config.tsx`, read with `mutations.getForView`), and edit and
-delete in its footer when the row offers them. A module with `detail` keeps its
-"Details" row action to the hub: the dialog is the quick look, the hub the full
-page. The view, edit and create dialogs share one `headerConfig` built from the
-definition:
+`readOnly` and `insertOnly` ones included, with edit and delete in its footer
+when the row offers them. Its body (`RecordView` in `config.tsx`, read with
+`mutations.getForView`) lists the record's fields with the label above the value
+(`DetailCard` `layout='vertical'`), leaving out the empty ones (`hideEmpty`:
+null, undefined, `''`; `false` stays) and those the header already shows
+(display, subtitle, status, stats).
+
+A row shows one inline action at most. With `detail`: the arrow to the hub
+("Open record") inline, view, edit and delete in the "..." menu
+(`actionsConfig.display: { maxInline: 1 }`), and the view's header offers "Open
+record" too. Without `detail`: every action in the menu (`display: { mode:
+'dropdown' }`). The menu trigger is focusable, so the view stays reachable from
+the keyboard; `config.custom.tsx` can set `display: { mode: 'inline' }` to bring
+the buttons back.
+
+The view, edit and create dialogs share one `header` (exported from
+`config.tsx`) built from the definition:
 
 | Header part | From |
 | --- | --- |
 | `icon` | `menu.icon`, else the first parent's, else `'FileText'` |
 | `iconColor` | `color` (a ui `ColorPreset`), else the first parent's, else `'blue'` |
-| `title` | the `display` field; `<name>.one` in create |
+| `title` | the `display` field; in create `<name>.new` (`label.new`), else `<name>.one` |
 | `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else none |
 | `badge` | the `list.status` value, its label from the messages, its tone from `statusTones` (`badge.tones`; neutral without one) |
 | `stats` | `view: { stats: ['total', 'dueDate'] }`, up to 4 fields, view only (any field but `json`, `datetime` and a multiple `enum`) |
 
 Each part is plain config: `config.custom.tsx` replaces any of it
 (`dialogs.view.headerConfig`, `dialogs.view.renderContent`, …).
+
+The hub (`[id]/page.tsx`) renders the same `header` with `DialogHeaderContent`:
+the title, the subtitle, the status badge and the stats, plus an Edit button for
+users with the write permission (not for `readOnly` or `insertOnly`). Edit opens
+the list's edit dialog (`EditDialog` with the form and mutations of the module's
+config) on the page and refetches the record after saving. The data tab follows
+the view's body: it leaves out what the hub's header shows.
 
 ## The form
 

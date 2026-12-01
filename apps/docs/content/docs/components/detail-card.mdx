@@ -60,6 +60,16 @@ export default function UserDetail({ user }) {
       type: "'single' | '2-col' | '3-col'",
       default: "'single'",
     },
+    layout: {
+      description: "Label/value arrangement of every field (a field's own layout wins); 'vertical' puts the label above the value",
+      type: "'stacked' | 'horizontal' | 'vertical'",
+      default: "'stacked'",
+    },
+    hideEmpty: {
+      description: "Leaves out the fields whose value is null, undefined or '' (false and 0 stay)",
+      type: 'boolean',
+      default: 'false',
+    },
     headerSize: { description: 'Header title size', type: "'sm' | 'md'", default: "'md'" },
   }}
 />
@@ -134,6 +144,24 @@ Use when grouping fields without a specific category title.
 There is no `variant` prop (`default`/`bordered`/`elevated`) — `density`
 controls spacing, and `fieldLayout` (`'single' | '2-col' | '3-col'`) controls
 the fields grid.
+
+### A record's fields: label above value, empty ones left out
+
+`layout='vertical'` puts each label above its value (the `DetailField` `layout`,
+applied to every field), and `hideEmpty` drops the fields without a value, so a
+record shows only what it has:
+
+```tsx
+<DetailCard
+  layout='vertical'
+  hideEmpty
+  fieldLayout='2-col'
+  fields={[
+    { name: 'code', label: msg('orders.fields.code'), value: row.code },
+    { name: 'notes', label: msg('orders.fields.notes'), value: row.notes }, // null: left out
+  ]}
+/>
+```
 
 ---
 

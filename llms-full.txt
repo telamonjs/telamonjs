@@ -742,7 +742,8 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
-Module keys: `name`, `model`, `label: { one, other }`, `display` (a field, or a
+Module keys: `name`, `model`, `label: { one, other, new? }` (`new`: the create
+dialog's title, e.g. `'New project'`; default `one`), `display` (a field, or a
 required `ref` that names the row with its parent's display), `fields`,
 `server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
 server writes: omitted from every generated query, absent from the DTOs, the
@@ -794,11 +795,14 @@ adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports`
 when it is missing (and warns when the package has no `exports` map).
 
 A definition with `detail: { tabs: [...] }` also gets a detail hub at
-`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, `AdminHeader`, `AdminTabs`,
-`useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one line per tab
-in alphabetical order, and `_components/DataTab.tsx` showing the record's fields
-for the tab with id `data` (any other id gets an owned stub to fill). The list
-gets an "open" row action to the hub. A sub-resource (`parent: { field, tab }`)
+`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the dialogs' header through
+`DialogHeaderContent` with an Edit button that opens `EditDialog` for writers,
+`AdminTabs`, `useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one
+line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
+record's fields for the tab with id `data`, but the empty ones and those the
+header shows (any other id gets an owned stub to fill). The list gets an "Open
+record" row action to the hub, its only inline one: view, edit and delete go to
+the row's "..." menu (without `detail`, every row action does). A sub-resource (`parent: { field, tab }`)
 is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
 `<name>ConfigFor(parentId)` factory (the parent's rows only, the parent field
 hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds
@@ -4003,12 +4007,13 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 | Prop | Signature | On |
 | --- | --- | --- |
 | `fetchAction` | `(id: string) => Promise<T>` | Edit, View, Portal |
-| `onSubmitValues` | `(values) => Promise<FormActionResult<T> \| void>` | Create, Edit — **preferred**, typed values |
+| `onSubmitValues` | `(values, { id }) => Promise<FormActionResult<T> \| void>` | Create, Edit — **preferred**, typed values (`{ id }` on Edit only) |
 | `createAction` / `updateAction` | `(formData: FormData) => Promise<FormActionResult<T>>` | Create / Edit — FormData handler |
 | `onSaveSection` | `(values, section, ctx) => Promise<FormActionResult>` | Portal |
 
-`FormActionResult` is `{ success, message?, data? }`. On edit, `values` includes the record
-`id`. The other props mirror the config options above (`sections`, `validation`, `title`,
+`FormActionResult` is `{ success, message?, data? }`. On edit, `values` holds the form's fields
+only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
+second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
 `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
@@ -4023,7 +4028,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 export function EditProduct({ id, onClose }: { id: string | null; onClose: () => void }) {
   const queryClient = useQueryClient()
   const update = useMutation({
-    mutationFn: ({ id, ...data }: Record<string, unknown>) => productsApi.update(String(id), data),
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => productsApi.update(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
   })
 
@@ -4033,7 +4038,7 @@ export function EditProduct({ id, onClose }: { id: string | null; onClose: () =>
       open={id !== null}
       onOpenChange={open => !open && onClose()}
       fetchAction={productsApi.getById}
-      onSubmitValues={async values => ({ success: true, data: await update.mutateAsync(values) })}
+      onSubmitValues={async (values, { id }) => ({ success: true, data: await update.mutateAsync({ id, data: values }) })}
       sections={productSections}
       validation={productSchema}
       title='Edit product'
@@ -5769,7 +5774,7 @@ import { defineModule } from '@telamonjs/cli/module'
 export default defineModule({
   name: 'projects',
   model: 'Project',
-  label: { one: 'Project', other: 'Projects' },
+  label: { one: 'Project', other: 'Projects', new: 'New project' }, // new: the create dialog's title
   display: 'name',
   fields: {
     name: { type: 'text', label: 'Name', maxLength: 120 },
@@ -5852,11 +5857,13 @@ For each module the run writes:
 | API | `apps/api/src/modules/<name>/generated/` (DTOs, controller, service base, `index.ts`, integration spec), plus the owned `<name>.service.ts`, `<name>.module.ts` and `<name>.spec.ts` |
 | Shared lines | the `<name>.read` / `<name>.write` codes in `rbac.ts`, the import in `AppModule` |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
-| Detail | with `detail.tabs`: `[id]/page.tsx`, the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
+| Detail | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
 
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
-has an "open" action to `/admin/projects/<id>` with the Details, Tasks and Notes tabs.
+has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
+hub's header is the dialogs' header (title, subtitle, status badge, stats) with an Edit button for
+users with `projects.write`: it opens the list's edit dialog on the page.
 
 ## 4. Customize without editing generated files
 
@@ -5937,13 +5944,20 @@ list: { filters: ['status'], empty: { title: 'No project yet', description: 'Pro
 ```
 
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
-insert-only ones too: the record's fields, with edit and delete in its footer when the row offers
-them. A module with `detail` keeps its "Details" action to the hub. The view, edit and create
-dialogs share a rich header: the menu icon in the definition's `color`, the `display` field as the
-title, a second column as the subtitle, the `list.status` value as a badge in its tone,
-and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
-module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
-`config.custom.tsx` can replace any part.
+insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit
+and create dialogs share a rich header: the menu icon in the definition's `color`, the `display`
+field as the title (create: `label.new`, else `label.one`), a second column as the subtitle, the
+`list.status` value as a badge in its tone, and `view: { stats: ['budget', 'startsOn'] }` (up to 4
+fields) as stat cards in the view. The view's body lists the other fields, label above value,
+and leaves out the empty ones and those the header already shows; the hub's data tab does the
+same. A child module without a menu takes its parent's icon and color. It is all `dialogs.*`
+config, so `config.custom.tsx` can replace any part.
+
+**Row actions.** A row shows one inline action at most. With `detail`, the "Open record" arrow
+stays inline and view, edit and delete go to the "..." menu (the view's header offers "Open
+record" too); without it, every action is in the menu. A row click still opens the view, and the
+menu trigger is focusable, so the view stays reachable from the keyboard. To bring the buttons
+back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`.
 
 **The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
 groups the fields under titled headings with a Lucide icon, each listing its fields in the order
@@ -9980,6 +9994,11 @@ import { DataTable } from '@telamonjs/ui'
 `actionsConfig` (type `DataTableActionsConfig<TData>`) injects the actions
 column — there is no `rowActions` render-prop.
 
+`display` places them: `{ maxInline: 1 }` keeps the first action inline and moves
+the rest to the row's "..." menu, `{ mode: 'dropdown' }` moves every action there
+(`'auto'`: the menu on mobile only). The menu trigger appears only when the row has
+a menu action to show: actions hidden by `visible` for that row leave no empty menu.
+
 ### Custom Cell Rendering
 
 ```tsx
@@ -13938,6 +13957,16 @@ export default function UserDetail({ user }) {
       type: "'single' | '2-col' | '3-col'",
       default: "'single'",
     },
+    layout: {
+      description: "Label/value arrangement of every field (a field's own layout wins); 'vertical' puts the label above the value",
+      type: "'stacked' | 'horizontal' | 'vertical'",
+      default: "'stacked'",
+    },
+    hideEmpty: {
+      description: "Leaves out the fields whose value is null, undefined or '' (false and 0 stay)",
+      type: 'boolean',
+      default: 'false',
+    },
     headerSize: { description: 'Header title size', type: "'sm' | 'md'", default: "'md'" },
   }}
 />
@@ -14012,6 +14041,24 @@ Use when grouping fields without a specific category title.
 There is no `variant` prop (`default`/`bordered`/`elevated`) — `density`
 controls spacing, and `fieldLayout` (`'single' | '2-col' | '3-col'`) controls
 the fields grid.
+
+### A record's fields: label above value, empty ones left out
+
+`layout='vertical'` puts each label above its value (the `DetailField` `layout`,
+applied to every field), and `hideEmpty` drops the fields without a value, so a
+record shows only what it has:
+
+```tsx
+<DetailCard
+  layout='vertical'
+  hideEmpty
+  fieldLayout='2-col'
+  fields={[
+    { name: 'code', label: msg('orders.fields.code'), value: row.code },
+    { name: 'notes', label: msg('orders.fields.notes'), value: row.notes }, // null: left out
+  ]}
+/>
+```
 
 ---
 

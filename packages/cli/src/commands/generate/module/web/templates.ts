@@ -64,8 +64,10 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   return {
     title: mod.label.other,
     one: mod.label.one,
+    ...(mod.label.new ? { new: mod.label.new } : {}),
     ...(mod.description ? { description: mod.description } : {}),
-    counter: `{count, plural, one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
+    // =0 in the plural form: some locales (pt-BR) read 0 as `one`
+    counter: `{count, plural, =0 {# ${lower(mod.label.other)}} one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
     fields,
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
     ...(Object.keys(placeholders).length ? { placeholders } : {}),
@@ -392,6 +394,18 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
   }
 }
 
+/** The header's second line: the first list column after the display and the status that is text or a ref. */
+function subtitleField(mod: NormalizedModule): NormalizedField | undefined {
+  return mod.list.columns
+    .map(name => field(mod, name))
+    .find(f => f.name !== mod.display && f.name !== mod.list.status?.field && (f.type === 'text' || f.type === 'ref'))
+}
+
+/** The fields the header already shows (display, subtitle, status, `view.stats`): the view body and the data tab leave them out. */
+function headerFields(mod: NormalizedModule): Set<string> {
+  return new Set([mod.display, subtitleField(mod)?.name, mod.list.status?.field, ...mod.view.stats].filter((n): n is string => !!n))
+}
+
 /**
  * The dialogs' header (`header`, shared by view, edit and create) and the view
  * dialog's body (`RecordView`): the module's icon and color, the record's
@@ -399,9 +413,7 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
  */
 function renderDialogParts(mod: NormalizedModule, section: number): string {
   const status = mod.list.status
-  const second = mod.list.columns
-    .map(name => field(mod, name))
-    .find(f => f.name !== mod.display && f.name !== status?.field && (f.type === 'text' || f.type === 'ref'))
+  const second = subtitleField(mod)
   const subtitle = second && (second.type === 'ref' ? `item.${second.name}${second.optional ? '?.' : '.'}${displayPath(second.ref)}` : `item.${second.column}`)
   // an empty title would read "Loading…" in the header: a row without its optional display shows the module's label
   const display = field(mod, mod.display)
@@ -436,15 +448,17 @@ function renderDialogParts(mod: NormalizedModule, section: number): string {
   return `// ============================================================================
 // ${section}. DIALOGS: one header for view, edit and create; the view's body
 // ============================================================================
-const header: DialogHeaderConfig<${mod.model}> = {
+export const header: DialogHeaderConfig<${mod.model}> = {
 ${lines.map(l => `  ${l}`).join('\n')}
 }
 
-/** The view dialog's body (a row click opens it): the record's fields, read-only. */
+/** The view dialog's body (a row click opens it): the fields it has, but those the header shows. */
 function RecordView({ row }: { row: ${mod.model} }) {
 ${usesFormat ? '  const format = useFormat()\n' : ''}  return (
     <div className='p-6'>
       <DetailCard
+        layout='vertical'
+        hideEmpty
         fieldLayout='2-col'
         fields={[
 ${fields.join('\n')}
@@ -469,11 +483,12 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
   const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
   const record = recordFields(mod, '')
-  const usesMsgComponent = record.usesMsg || columns.some(f => (f.type === 'enum' && !isStatusColumn(mod, f)) || f.type === 'boolean')
+  const usesMsgComponent = record.usesMsg || !!mod.detail || columns.some(f => (f.type === 'enum' && !isStatusColumn(mod, f)) || f.type === 'boolean')
   const statusBadge = columns.some(f => isStatusColumn(mod, f))
   const uiTypes = ['CrudColumnDef', 'CrudConfig', 'DialogHeaderConfig', ...(ro ? [] : ['FormSection']), ...(mod.list.status ? ['StatusTone'] : [])]
-  const uiImport = statusBadge
-    ? `import { StatusBadge, ${uiTypes.map(t => `type ${t}`).join(', ')} } from '@telamonjs/ui'`
+  const uiValues = [...(mod.detail ? ['Button'] : []), ...(statusBadge ? ['StatusBadge'] : [])]
+  const uiImport = uiValues.length
+    ? `import { ${uiValues.join(', ')}, ${uiTypes.map(t => `type ${t}`).join(', ')} } from '@telamonjs/ui'`
     : `import type { ${uiTypes.join(', ')} } from '@telamonjs/ui'`
   const empty = mod.list.empty
   const formatDay = columns.some(f => f.type === 'date')
@@ -517,7 +532,7 @@ export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label
 
   return `'use client'
 
-${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
+${mod.detail ? "import Link from 'next/link'\n" : ''}${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
 import { DetailCard } from '@telamonjs/ui/detail'
 import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
@@ -658,18 +673,21 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
   },`}
 
   actionsConfig: {${mod.detail ? `
-    // The detail hub (/admin/${mod.name}/<id>): tabs with the record and its sub-resources
+    // One inline action, the way to the detail hub (/admin/${mod.name}/<id>); the rest in the "..." menu
+    display: { maxInline: 1 },
     custom: [
       {
         id: 'open',
         position: 'before',
         icon: getIcon('ArrowRight'),
-        tooltip: msg('telamonjs.common.details'),
+        tooltip: msg('telamonjs.common.openRecord'),
         href: (row) => \`/admin/${mod.name}/\${row.id}\`,
       },
-    ],` : ''}
+    ],` : `
+    // Every row action in the "..." menu: no button repeats the row click, no trash icon on every row
+    display: { mode: 'dropdown' },`}
     standard: {
-      // A row click opens the view dialog; the button is the way there for keyboard users
+      // A row click opens the view dialog; the menu item is the way there for keyboard users
       view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') },${
         mod.insertOnly || ro
           ? `
@@ -698,14 +716,28 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
       urlParam: 'view',
       title: (item) => ${title('item')},
       size: 'lg',
-      headerConfig: header,
+      headerConfig: ${
+        mod.detail
+          ? `{
+        ...header,
+        actions: (item) =>
+          item ? (
+            <Button asChild size='sm' variant='outline'>
+              <Link href={\`/admin/${mod.name}/\${item.id}\`}>
+                <Msg k='telamonjs.common.openRecord' />
+              </Link>
+            </Button>
+          ) : null,
+      }`
+          : 'header'
+      },
       renderContent: (row) => <RecordView row={row} />,
     },${ro || mod.insertOnly ? '' : `
     edit: { urlParam: 'edit', title: (item) => ${title('item')}, headerConfig: header${tabs} },`}${ro ? '' : `
     create: {
       urlParam: 'create',
-      title: msg(${q(`${mod.name}.one`)}),
-      headerConfig: { ...header, title: msg(${q(`${mod.name}.one`)}), subtitle: ${mod.description ? `msg(${q(`${mod.name}.description`)})` : 'undefined'} },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}${tabs ? `\n      ${tabs.slice(2)},` : ''}
+      title: msg(${q(`${mod.name}.${mod.label.new ? 'new' : 'one'}`)}),
+      headerConfig: { ...header, title: msg(${q(`${mod.name}.${mod.label.new ? 'new' : 'one'}`)}), subtitle: ${mod.description ? `msg(${q(`${mod.name}.description`)})` : 'undefined'} },${defaults.length ? `\n      defaultValues: { ${defaults.join(', ')} },` : ''}${tabs ? `\n      ${tabs.slice(2)},` : ''}
     },`}
   },
 }
@@ -1196,36 +1228,99 @@ function displayValue(mod: NormalizedModule, v: string): string {
 }
 
 export function renderDetailPage(mod: NormalizedModule): string {
-  const title = displayValue(mod, 'data')
   const Page = `${mod.model}DetailPage`
+  const config = configVar(mod)
+  // the list's edit dialog, on this page, for writers
+  const editable = !mod.readOnly && !mod.insertOnly
+  const Row = `${mod.model}Row`
+  const reactImport = editable ? "import { useState } from 'react'\n" : ''
+  const query = editable ? 'useQuery, useQueryClient' : 'useQuery'
+  const ui = editable ? 'AdminTabs, Button, DialogHeaderContent, EditDialog, ShellPage, useTabUrlSync' : 'AdminTabs, DialogHeaderContent, ShellPage, useTabUrlSync'
+  const client = editable ? `${apiVar(mod)}, type ${mod.model}` : apiVar(mod)
+  const configImport = editable ? `${config}, header, type ${formDataType(mod)}` : 'header'
+  const editSetup = editable
+    ? `
+/** The record as the edit dialog types it. */
+type ${Row} = ${mod.model} & Record<string, unknown>
+
+// The list's edit dialog: the form and the mutations of config.tsx (config.custom.tsx included)
+const {
+  form,
+  mutations: { getForEdit, update },
+} = ${config}
+`
+    : ''
+  const editState = editable
+    ? `  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const canEdit = can(user, ${q(mod.permissions.write)}) && form !== undefined && getForEdit !== undefined && update !== undefined
+`
+    : ''
+  const headerConfig = editable
+    ? `{
+          ...header,
+          actions:
+            canEdit && data ? (
+              <Button size='sm' variant='outline' onClick={() => setEditing(true)}>
+                <Msg k='telamonjs.common.edit' />
+              </Button>
+            ) : null,
+        }`
+    : 'header'
+  const editDialog = editable
+    ? `
+      {canEdit && (
+        <EditDialog<${Row}>
+          id={id}
+          open={editing}
+          onOpenChange={setEditing}
+          fetchAction={async (recordId) => (await getForEdit(recordId)) as ${Row}}
+          onSubmitValues={async (values) => {
+            const { success, message } = await update.mutationFn({ id, data: values as Partial<${formDataType(mod)}> })
+            return { success, message }
+          }}
+          sections={[form.sections].flat()}
+          validation={form.validation}
+          title={(item) => ${displayValue(mod, 'item')}}
+          headerConfig={header}
+          // the record (and the list) read fresh data after saving
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: [${q(mod.name)}] })}
+        />
+      )}`
+    : ''
   return `'use client'
 
-import { useParams } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
-import { AdminHeader, AdminTabs, ShellPage, useTabUrlSync } from '@telamonjs/ui'
-import { msg } from '@telamonjs/ui/i18n'
-import { useSession } from '@/hooks/use-session'
-import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+${reactImport}import { useParams } from 'next/navigation'
+import { ${query} } from '@tanstack/react-query'
+import { ${ui} } from '@telamonjs/ui'
+${editable ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { useSession } from '@/hooks/use-session'
+import { ${client} } from '@/lib/api/${clientFile(apiVar(mod))}'
 import { can } from '@/lib/permissions'
+import { ${configImport} } from '../config'
 import { tabs } from './tabs'
-
-// The detail hub of a ${mod.name} record: a header and the tabs of tabs.ts.
-// It only reads${mod.readOnly ? ': the server writes the records.' : ": records are created and edited in the list's dialogs."}
+${editSetup}
+// The detail hub of a ${mod.name} record: the header of its view dialog (name, second line, status, stats${
+    editable ? ', Edit for writers' : ''
+  }) and the tabs of tabs.ts.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
   const { user } = useSession()
   const { data } = useQuery(${detailQuery(mod)})
-  const visible = tabs.filter((t) => !t.permission || can(user, t.permission)).sort((a, b) => a.order - b.order)
+${editState}  const visible = tabs.filter((t) => !t.permission || can(user, t.permission)).sort((a, b) => a.order - b.order)
   const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id) })
 
   return (
     <ShellPage>
-      <AdminHeader title={data ? ${title} : msg(${q(`${mod.name}.one`)})}${mod.menu.icon ? ` icon=${q(mod.menu.icon)}` : ''} />
+      <DialogHeaderContent
+        item={data ?? null}
+        config={${headerConfig}}
+        mode='view'
+      />
       <AdminTabs
         tabs={visible.map(({ id: value, label, component: Tab }) => ({ value, label, content: <Tab id={id} /> }))}
         value={activeTab}
         onValueChange={setTab}
-      />
+      />${editDialog}
     </ShellPage>
   )
 }
@@ -1240,14 +1335,15 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
     case 'ref':
       return `row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? ' ?? null' : ''}`
     case 'enum':
-      if (f.multiple) return listLabels(mod, f, v)
+      // an empty list is empty: hideEmpty leaves it out
+      if (f.multiple) return `${v}.length === 0 ? null : ${listLabels(mod, f, v)}`
       return guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)
     case 'datetime':
       return guard(`format.dateTime(${v})`)
     case 'money':
       return guard(`format.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`)
     case 'json':
-      return `JSON.stringify(${v})`
+      return guard(`JSON.stringify(${v})`)
     case 'boolean':
       return `<Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />`
     case 'date':
@@ -1263,10 +1359,12 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
 /**
  * The record's fields read-only, as `DetailCard` entries reading `row` (and
  * `format`, `useFormat()`, when `usesFormat`): all but those hidden from both
- * list and form. The data tab and the view dialog show the same fields.
+ * list and form and those the header shows (the view dialog and the detail
+ * page show the same header). The data tab and the view dialog show the same fields.
  */
 function recordFields(mod: NormalizedModule, indent: string) {
-  const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')))
+  const inHeader = headerFields(mod)
+  const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')) && !inHeader.has(f.name))
   return {
     usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean'),
     // instants and money in the app's locale, time zone and currency
@@ -1275,7 +1373,7 @@ function recordFields(mod: NormalizedModule, indent: string) {
   }
 }
 
-/** `_components/DataTab.tsx`: the record's fields (all but those hidden from both list and form). */
+/** `_components/DataTab.tsx`: the record's fields (as the view dialog's body: the header shows the rest). */
 export function renderDataTab(mod: NormalizedModule): string {
   const { usesMsg, usesFormat, fields } = recordFields(mod, '        ')
   return `'use client'
@@ -1286,7 +1384,7 @@ import { DetailCard } from '@telamonjs/ui/detail'
 import { msg${usesMsg ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
 
-/** The fields of a ${mod.name} record, read-only${mod.readOnly ? '.' : ": editing stays in the list's dialog."} */
+/** The fields of a ${mod.name} record it has, read-only; the page header shows its name, status and stats. */
 export function DataTab({ id }: { id: string }) {
   const { data: row, error, refetch } = useQuery(${detailQuery(mod)})
 ${usesFormat ? '  const format = useFormat()\n' : ''}  if (error) return <QueryErrorState error={error} onRetry={refetch} />
@@ -1294,6 +1392,8 @@ ${usesFormat ? '  const format = useFormat()\n' : ''}  if (error) return <QueryE
 
   return (
     <DetailCard
+      layout='vertical'
+      hideEmpty
       fieldLayout='2-col'
       fields={[
 ${fields.join('\n')}

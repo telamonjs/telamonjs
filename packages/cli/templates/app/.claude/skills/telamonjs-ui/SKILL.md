@@ -223,8 +223,11 @@ value as it came from the API; do not `new Date()` it in the client first.
 - In `config.tsx` (no hooks) every text slot is `msg('orders.key')` (`I18nText`). Inside JSX in a cell,
   render `<Msg k='orders.key' />`. A component that reads a slot of type `I18nText` resolves it with
   `const text = useText()` and `text(slot)`.
-- Messages with numbers use ICU in the JSON (`"counter": "{count, plural, one {# order} other {# orders}}"`)
-  and `msg(key, { count })` in code.
+- Messages with numbers use ICU in the JSON
+  (`"counter": "{count, plural, =0 {# orders} one {# order} other {# orders}}"`) and `msg(key, { count })`
+  in code. Keep the `=0` branch in the plural form: some locales (pt-BR) read 0 as `one` ("0 order").
+- A create title is its own message (`"new": "New order"`), never "New" + the label: gender and word
+  order vary by language.
 - Every new key goes into every locale file of the app (`messages/*.json`, or `messages/<locale>/` when the
   app uses one file per namespace). `AGENTS.md`, section "i18n", has the rules.
 
@@ -240,16 +243,22 @@ A list is not done with a plain title on a white dialog. Every module gets:
 - **One `headerConfig` for view, edit and create**: the module's icon (a registry string) and color, the
   record's name as title, a second field as subtitle, the status as a badge in the same tone as the
   list's column and buttons (`badge.tones`, section 4's map), and stat cards in the view. The edit form drops the stats by itself;
-  create spreads it with a static title (an item-less header ignores the badge).
+  create spreads it with a static title (`msg('orders.new')`; an item-less header ignores the badge).
+- **A view body that repeats nothing**: the fields the header does not show, label above value, empty ones
+  left out: `<DetailCard layout='vertical' hideEmpty fieldLayout='2-col' fields={...} />`.
 - **A form in titled sections**: past a handful of fields, group `form.sections` by topic (identification,
   address, contact), each with a `label`, an `icon` (a Lucide name string) and, when it helps, a
   `description`. With two or more sections the labels render as headings (tabs with `useTabs`).
 - **Placeholders that show the format**: set `placeholder` (a `msg()`) where the format is not obvious
   (`'00000-000'`, `'name@example.com'`); the default "Enter {label}" adds nothing.
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
-  Keep `actionsConfig.standard.view` as an icon button too, for keyboard users. Edit and delete appear in
-  the view's footer when the row allows them; do not add your own buttons. A detail hub is reached by an
-  `actionsConfig.custom` action with `href`, not by the row click.
+  Edit and delete appear in the view's footer when the row allows them; do not add your own buttons.
+- **Row actions: one inline at most, the rest in the "..." menu.** With a detail hub, its arrow
+  (`actionsConfig.custom` with `href`, tooltip `msg('telamonjs.common.openRecord')`) is the inline one and
+  `display: { maxInline: 1 }` sends view, edit and delete to the menu; the view's header offers "Open
+  record" too (`headerConfig.actions` on `dialogs.view`). Without a hub, `display: { mode: 'dropdown' }`.
+  Keep `standard.view` (in the menu): the focusable menu trigger is the keyboard way to the view. Never an
+  eye or a trash button on every row.
 
 ```tsx
 const header: DialogHeaderConfig<Order> = {
@@ -264,7 +273,7 @@ const header: DialogHeaderConfig<Order> = {
 dialogs: {
   view: { urlParam: 'view', title: (o) => o.number, headerConfig: header, renderContent: (o) => <OrderDetail order={o} /> },
   edit: { urlParam: 'edit', title: (o) => o.number, headerConfig: header },
-  create: { urlParam: 'create', title: msg('orders.one'), headerConfig: { ...header, title: msg('orders.one') } },
+  create: { urlParam: 'create', title: msg('orders.new'), headerConfig: { ...header, title: msg('orders.new') } },
 },
 ```
 
@@ -279,7 +288,11 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. `dialogs.*.urlParam` gives each
   dialog a deep link. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` + `useTabUrlSync`, no
-  form; `telamonjs lint` checks it). Records are still edited in the list's dialogs. In a monorepo the hub
+  form; `telamonjs lint` checks it). Its header is the dialogs' header (`<DialogHeaderContent item={data}
+  config={header} mode='view' />`: title, subtitle, status badge, stats) with an Edit button for writers
+  (`headerConfig.actions`) that opens the list's edit dialog right there (`EditDialog` with the config's
+  form and mutations; `onSubmitValues` gets the values without `id`, the id comes as its second argument),
+  then refetches the record. A data tab follows the view body's rule. In a monorepo the hub
   comes from `detail.tabs` in the module definition, and `[id]/tabs.ts` (owned) registers the tabs, each
   with an optional `permission`. A list inside a tab is `<ListPage config={x} embedded />`; inside another
   list's dialog, also pass `dialogUrlSync={false}`.

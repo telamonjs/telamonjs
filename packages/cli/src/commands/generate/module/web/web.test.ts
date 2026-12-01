@@ -251,7 +251,7 @@ describe('planWeb — single-file messages and menu', () => {
       expect(config, name).toContain("urlParam: 'view'")
       expect(config, name).toContain('renderContent: (row) => <RecordView row={row} />')
       expect(config, name).toMatch(/getForView: \w+Api\.getById/)
-      // keyboard users reach it from the row's eye button too
+      // keyboard users reach it from the row's "..." menu
       expect(config, name).toContain("view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') }")
     }
     // a detail hub keeps its action next to the quick look
@@ -262,7 +262,7 @@ describe('planWeb — single-file messages and menu', () => {
   it('the view, edit and create dialogs get a rich header from the definition', () => {
     const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
     // icon of the menu, color of the definition, the record's name, a second field, the status badge with the list's tones
-    expect(config).toContain('const header: DialogHeaderConfig<Order> = {')
+    expect(config).toContain('export const header: DialogHeaderConfig<Order> = {')
     expect(config).toContain("icon: 'Grid',")
     expect(config).toContain("iconColor: 'emerald',")
     expect(config).toContain('title: (item) => String(item.reference),')
@@ -275,8 +275,8 @@ describe('planWeb — single-file messages and menu', () => {
     expect(config).toContain("label: msg('orders.fields.total'),")
     expect(config).toContain("icon: 'DollarSign',")
     expect(config).toMatch(/edit: \{\s+urlParam: 'edit',\s+title: \(item\) => String\(item\.reference\),\s+headerConfig: header,\s+useTabs: true,\s+\}/)
-    // create: the module's one-label and its description
-    expect(config).toMatch(/headerConfig: \{\s+\.\.\.header,\s+title: msg\('orders\.one'\),\s+subtitle: msg\('orders\.description'\),\s+\}/)
+    // create: the module's label.new and its description
+    expect(config).toMatch(/headerConfig: \{\s+\.\.\.header,\s+title: msg\('orders\.new'\),\s+subtitle: msg\('orders\.description'\),\s+\}/)
     // without a description the create header has no subtitle (a generic "New" breaks gendered languages)
     const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
     expect(plots).toContain('subtitle: undefined')
@@ -284,6 +284,74 @@ describe('planWeb — single-file messages and menu', () => {
     const visits = readFileSync(join(root, 'apps/web/src/app/admin/community-visits/config.tsx'), 'utf-8')
     expect(visits).toContain("icon: 'Home',")
     expect(visits).toContain("iconColor: 'teal',")
+  })
+
+  it('row actions: one inline action at most; a module with a detail page keeps its arrow, the rest goes to the "..." menu', () => {
+    const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    expect(communities).toContain("tooltip: msg('telamonjs.common.openRecord'),")
+    expect(communities).toContain('display: { maxInline: 1 },')
+    // no detail page: view, edit and delete all in the menu (a row click still opens the view)
+    for (const name of ['orders', 'access-entries']) {
+      const config = readFileSync(join(root, `apps/web/src/app/admin/${name}/config.tsx`), 'utf-8')
+      expect(config, name).toContain("display: { mode: 'dropdown' },")
+      expect(config, name).not.toContain("id: 'open'")
+    }
+  })
+
+  it('the view dialog of a module with a detail page offers "Open record" in its header', () => {
+    const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    expect(communities).toMatch(/headerConfig: \{\s+\.\.\.header,\s+actions: \(item\) =>/)
+    expect(communities).toContain('<Link href={`/admin/communities/${item.id}`}>')
+    expect(communities).toContain('<Msg k="telamonjs.common.openRecord" />')
+    const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(orders).not.toContain('openRecord')
+    expect(orders).not.toContain('next/link')
+  })
+
+  it('the view body hides empty fields and what the header shows, labels above values', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    const view = config.slice(config.indexOf('function RecordView'), config.indexOf('// 5. CRUD CONFIG'))
+    expect(view).toContain('layout="vertical"')
+    expect(view).toContain('hideEmpty')
+    // display (reference), subtitle (community), status and the stat (total) are in the header
+    for (const name of ['reference', 'community', 'status', 'total']) expect(view, name).not.toContain(`name: '${name}'`)
+    // the rest stays: a module whose header does not show every field
+    const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    const body = communities.slice(communities.indexOf('function RecordView'), communities.indexOf('// 5. CRUD CONFIG'))
+    expect(body).toContain("name: 'origin',")
+    expect(body).not.toContain("name: 'name',")
+  })
+
+  it('the data tab follows the same rule: the detail header shows the same header', () => {
+    const tab = readFileSync(join(root, 'apps/web/src/app/admin/communities/_components/DataTab.tsx'), 'utf-8')
+    expect(tab).toContain('layout="vertical"')
+    expect(tab).toContain('hideEmpty')
+    expect(tab).not.toContain("name: 'name'")
+    expect(tab).toContain("name: 'kind'")
+  })
+
+  it('the detail page header: title, subtitle and status badge of the dialog header, Edit for writers that opens the edit dialog there', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    expect(page).toMatch(/import \{ communitiesConfig, header(, type CommunityFormData)? \} from '\.\.\/config'/)
+    expect(page).toMatch(/<DialogHeaderContent\s/)
+    expect(page).toContain("can(user, 'communities.write')")
+    expect(page).toMatch(/<EditDialog/)
+    // the record and the list are refetched after saving
+    expect(page).toContain("queryClient.invalidateQueries({ queryKey: ['communities'] })")
+    expect(page).not.toContain('AdminHeader')
+  })
+
+  it('messages: the counter has an =0 branch in the plural form; label.new becomes <module>.new in every locale', () => {
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      const messages = JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf-8'))
+      expect(messages.orders.counter, locale).toBe('{count, plural, =0 {# pedidos} one {# pedido} other {# pedidos}}')
+      expect(messages.orders.new, locale).toBe('Novo pedido')
+      expect(messages.plots.new, locale).toBeUndefined()
+    }
+    const plots = readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')
+    expect(plots).toMatch(/create: \{\s+urlParam: 'create',\s+title: msg\('plots\.one'\),/)
+    const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(orders).toMatch(/create: \{\s+urlParam: 'create',\s+title: msg\('orders\.new'\),/)
   })
 
   it('matches the golden files', () => {

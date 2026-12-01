@@ -75,7 +75,8 @@ interface ListPageDialogsProps<TData> {
   selectedEditRow?: TData
   fetchActionWrapper: (id: string) => Promise<TData & Record<string, unknown>>
   updateSubmitValues: (
-    values: Record<string, unknown>
+    values: Record<string, unknown>,
+    context?: { id: string }
   ) => Promise<FormActionResult<TData & Record<string, unknown>>>
   handleEditDialogSuccess: () => Promise<void>
   // ViewDialog

@@ -609,6 +609,12 @@ export function DataTableActions<TData>({
     return { inlineActions: inline, overflowActions: overflow }
   }, [displayMode, maxInline, filteredInlineActions, filteredDropdownActions])
 
+  // The trigger shows only when the row has a menu item to show: an action
+  // hidden by `visible` for this row would otherwise leave an empty menu.
+  const hasMenuItems = overflowActions.some(a =>
+    actionVisible(a.config, row.original)
+  )
+
   // Calculate spacing classes
   const spacingClass =
     spacing === 'tight'
@@ -638,7 +644,7 @@ export function DataTableActions<TData>({
       ))}
 
       {/* Overflow dropdown */}
-      {overflowActions.length > 0 && (
+      {hasMenuItems && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

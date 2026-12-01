@@ -32,7 +32,7 @@ import { defineModule } from '@telamonjs/cli/module'
 export default defineModule({
   name: 'projects',
   model: 'Project',
-  label: { one: 'Project', other: 'Projects' },
+  label: { one: 'Project', other: 'Projects', new: 'New project' }, // new: the create dialog's title
   display: 'name',
   fields: {
     name: { type: 'text', label: 'Name', maxLength: 120 },
@@ -115,11 +115,13 @@ For each module the run writes:
 | API | `apps/api/src/modules/<name>/generated/` (DTOs, controller, service base, `index.ts`, integration spec), plus the owned `<name>.service.ts`, `<name>.module.ts` and `<name>.spec.ts` |
 | Shared lines | the `<name>.read` / `<name>.write` codes in `rbac.ts`, the import in `AppModule` |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
-| Detail | with `detail.tabs`: `[id]/page.tsx`, the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
+| Detail | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
 
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
-has an "open" action to `/admin/projects/<id>` with the Details, Tasks and Notes tabs.
+has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
+hub's header is the dialogs' header (title, subtitle, status badge, stats) with an Edit button for
+users with `projects.write`: it opens the list's edit dialog on the page.
 
 ## 4. Customize without editing generated files
 
@@ -200,13 +202,20 @@ list: { filters: ['status'], empty: { title: 'No project yet', description: 'Pro
 ```
 
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
-insert-only ones too: the record's fields, with edit and delete in its footer when the row offers
-them. A module with `detail` keeps its "Details" action to the hub. The view, edit and create
-dialogs share a rich header: the menu icon in the definition's `color`, the `display` field as the
-title, a second column as the subtitle, the `list.status` value as a badge in its tone,
-and `view: { stats: ['budget', 'startsOn'] }` (up to 4 fields) as stat cards in the view. A child
-module without a menu takes its parent's icon and color. It is all `dialogs.*` config, so
-`config.custom.tsx` can replace any part.
+insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit
+and create dialogs share a rich header: the menu icon in the definition's `color`, the `display`
+field as the title (create: `label.new`, else `label.one`), a second column as the subtitle, the
+`list.status` value as a badge in its tone, and `view: { stats: ['budget', 'startsOn'] }` (up to 4
+fields) as stat cards in the view. The view's body lists the other fields, label above value,
+and leaves out the empty ones and those the header already shows; the hub's data tab does the
+same. A child module without a menu takes its parent's icon and color. It is all `dialogs.*`
+config, so `config.custom.tsx` can replace any part.
+
+**Row actions.** A row shows one inline action at most. With `detail`, the "Open record" arrow
+stays inline and view, edit and delete go to the "..." menu (the view's header offers "Open
+record" too); without it, every action is in the menu. A row click still opens the view, and the
+menu trigger is focusable, so the view stays reachable from the keyboard. To bring the buttons
+back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`.
 
 **The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
 groups the fields under titled headings with a Lucide icon, each listing its fields in the order

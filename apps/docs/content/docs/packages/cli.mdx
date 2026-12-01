@@ -235,7 +235,8 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
-Module keys: `name`, `model`, `label: { one, other }`, `display` (a field, or a
+Module keys: `name`, `model`, `label: { one, other, new? }` (`new`: the create
+dialog's title, e.g. `'New project'`; default `one`), `display` (a field, or a
 required `ref` that names the row with its parent's display), `fields`,
 `server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
 server writes: omitted from every generated query, absent from the DTOs, the
@@ -287,11 +288,14 @@ adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports`
 when it is missing (and warns when the package has no `exports` map).
 
 A definition with `detail: { tabs: [...] }` also gets a detail hub at
-`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, `AdminHeader`, `AdminTabs`,
-`useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one line per tab
-in alphabetical order, and `_components/DataTab.tsx` showing the record's fields
-for the tab with id `data` (any other id gets an owned stub to fill). The list
-gets an "open" row action to the hub. A sub-resource (`parent: { field, tab }`)
+`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the dialogs' header through
+`DialogHeaderContent` with an Edit button that opens `EditDialog` for writers,
+`AdminTabs`, `useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one
+line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
+record's fields for the tab with id `data`, but the empty ones and those the
+header shows (any other id gets an owned stub to fill). The list gets an "Open
+record" row action to the hub, its only inline one: view, edit and delete go to
+the row's "..." menu (without `detail`, every row action does). A sub-resource (`parent: { field, tab }`)
 is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
 `<name>ConfigFor(parentId)` factory (the parent's rows only, the parent field
 hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds

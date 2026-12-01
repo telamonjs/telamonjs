@@ -462,6 +462,18 @@ describe('DataTableActions', () => {
       expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
     })
 
+    it('hides the "..." trigger when every menu action is hidden for the row (no empty menu)', () => {
+      renderActions({
+        standard: { view: true },
+        custom: [
+          { id: 'archive', label: 'Archive', onClick: vi.fn(), position: 'dropdown', visible: false },
+          { id: 'restore', label: 'Restore', onClick: vi.fn(), position: 'dropdown', visible: row => row.id !== 1 },
+        ],
+      })
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(1))).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+    })
+
     it('display.mode=auto keeps actions inline on desktop', () => {
       renderActions({
         standard: { view: true, edit: true },

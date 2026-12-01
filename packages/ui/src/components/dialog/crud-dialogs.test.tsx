@@ -608,6 +608,28 @@ describe('EditDialog (characterization)', () => {
     })
   })
 
+  it('onSubmitValues gets the form values without `id` (a whitelisted PATCH DTO refuses it) and the id apart', async () => {
+    const user = userEvent.setup()
+    const onSubmitValues = vi.fn().mockResolvedValue({ success: true })
+    render(
+      <EditDialog<Entity>
+        {...baseProps}
+        updateAction={undefined}
+        onSubmitValues={onSubmitValues}
+        sections={oneSection}
+      />
+    )
+
+    await screen.findByTestId('field-name')
+    await user.click(screen.getByRole('button', { name: /salvar formulário/i }))
+
+    await waitFor(() => expect(onSubmitValues).toHaveBeenCalledTimes(1))
+    const [values, context] = onSubmitValues.mock.calls[0]
+    expect(values).not.toHaveProperty('id')
+    expect(values).toMatchObject({ name: 'Alice' })
+    expect(context).toEqual({ id: '1' })
+  })
+
   // ==========================================================================
   // Unsaved-changes guard
   // ==========================================================================

@@ -111,6 +111,12 @@ describe('validateModule', () => {
       expectIssue(d => (d.label = { one: 'Comunidade' }), 'label.other', /non-empty string/)
     })
 
+    it('label.new (the create title) is optional, a non-empty string when set; other label keys are typos', () => {
+      expect(issuesOf(d => (d.label = { one: 'Comunidade', other: 'Comunidades', new: 'Nova comunidade' }))).toEqual([])
+      expectIssue(d => (d.label = { one: 'Comunidade', other: 'Comunidades', new: '' }), 'label.new', /non-empty string/)
+      expectIssue(d => (d.label = { one: 'Comunidade', other: 'Comunidades', neww: 'x' }), 'label.neww', /unknown key "neww"/)
+    })
+
     it('requires display to name a field', () => {
       expectIssue(d => (d.display = 'title'), 'display', /"title" is not a field/)
     })

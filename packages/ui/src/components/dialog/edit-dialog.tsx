@@ -40,9 +40,14 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
   fetchAction: (id: string) => Promise<T>
   /** Server Action to update entity (FormData mode) */
   updateAction?: (formData: FormData) => Promise<FormActionResult<T>>
-  /** Submit handler with typed values (JSON mode) */
+  /**
+   * Submit handler with typed values (JSON mode). `values` are the form's
+   * fields only, never `id` (a whitelisted PATCH body refuses it); the record's
+   * id comes apart in `context`, the same inside and outside `ListPage`.
+   */
   onSubmitValues?: (
-    values: Record<string, unknown>
+    values: Record<string, unknown>,
+    context: { id: string }
   ) => Promise<FormActionResult<T> | void>
   /** Form sections configuration */
   sections: FormSection[] | readonly FormSection[]
@@ -295,6 +300,20 @@ export function EditDialog<T extends Record<string, unknown>>({
     [onSuccess, router, onOpenChange, guard]
   )
 
+  // AdminForm adds the record's `id` to the values it submits in edit mode:
+  // strip it here, the one place every caller of EditDialog goes through, and
+  // pass it apart. ListPage reads it from `context`; a detail page already has it.
+  const submitValues = React.useMemo(
+    () =>
+      onSubmitValues && id
+        ? (values: Record<string, unknown>) => {
+            const { id: _id, ...fields } = values
+            return onSubmitValues(fields, { id })
+          }
+        : undefined,
+    [onSubmitValues, id]
+  )
+
   const handleCancel = React.useCallback(() => {
     guard.guard(() => onOpenChange(false))
   }, [guard, onOpenChange])
@@ -355,7 +374,7 @@ export function EditDialog<T extends Record<string, unknown>>({
           data={data}
           sections={formSections}
           action={updateAction}
-          onSubmitValues={onSubmitValues}
+          onSubmitValues={submitValues}
           validation={validation}
           submitText={resolvedSubmitText}
           cancelAction={handleCancel}

@@ -5,7 +5,7 @@
   "parametros": {
     "title": "Parameters",
     "description": "System settings, editable without a deploy",
-    "counter": "{count, plural, one {# parameter} other {# parameters}}",
+    "counter": "{count, plural, =0 {# parameters} one {# parameter} other {# parameters}}",
     "searchPlaceholder": "Search by key, group or description...",
     "public": "Public",
     "private": "Private",
