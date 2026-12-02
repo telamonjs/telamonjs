@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.32.0, cli 1.19.0 (2026-12-02)
+
+- `@telamonjs/ui`: `useTabUrlSync({ allowNone: true, defaultTab })` opens on `defaultTab` when the URL has no tab. The launcher (`null`) is written as `?tab=all`, which is reserved in that mode. Without `defaultTab`, nothing changes.
+- `@telamonjs/cli` `generate module`: with `detail.defaultTab`, a rail detail hub opens on that section, for example `'data'`, with "All sections" still in the rail. It is valid only with `layout: 'rail'` and must name a declared or child tab. Generated code using it requires `@telamonjs/ui` 1.32.0.
+
 ## ui 1.31.0, cli 1.18.0 (2026-12-02)
 
 - `@telamonjs/ui`:
