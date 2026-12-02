@@ -336,6 +336,22 @@ describe('EditDialog (characterization)', () => {
     expect(screen.getByTestId('dialog-title')).toHaveTextContent('Editar Alice')
   })
 
+  it('never renders a function title while the record loads (a deep link has no list row)', () => {
+    fetchAction.mockReturnValue(new Promise(() => undefined))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const title = vi.fn((item: Entity) => `Editar ${item.name}`)
+    render(<EditDialog<Entity> {...baseProps} title={title} />)
+
+    expect(screen.getByTestId('dialog-title')).toHaveTextContent('Carregando...')
+    expect(title).not.toHaveBeenCalled()
+    expect(
+      error.mock.calls.some(args =>
+        args.some(a => /Functions are not valid as a React child/.test(String(a)))
+      )
+    ).toBe(false)
+    error.mockRestore()
+  })
+
   it('shows error state when fetch fails (desktop)', async () => {
     fetchAction.mockRejectedValue(new Error('Falha ao buscar'))
     render(<EditDialog<Entity> {...baseProps} />)

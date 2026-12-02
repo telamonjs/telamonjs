@@ -332,13 +332,47 @@ describe('planWeb — single-file messages and menu', () => {
 
   it('the detail page header: title, subtitle and status badge of the dialog header, Edit for writers that opens the edit dialog there', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
-    expect(page).toMatch(/import \{ communitiesConfig, header(, type CommunityFormData)? \} from '\.\.\/config'/)
+    expect(page).toContain("import { communitiesConfig, header } from '../config'")
     expect(page).toMatch(/<DialogHeaderContent\s/)
     expect(page).toContain("can(user, 'communities.write')")
-    expect(page).toMatch(/<EditDialog/)
     // the record and the list are refetched after saving
     expect(page).toContain("queryClient.invalidateQueries({ queryKey: ['communities'] })")
     expect(page).not.toContain('AdminHeader')
+  })
+
+  it('the detail page follows config.custom.tsx: the view header, getForView and the edit dialog of the final config', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    // the header the view dialog shows (a custom subtitle or stats), the base header without one
+    expect(page).toContain('...(communitiesConfig.dialogs?.view?.headerConfig ?? header),')
+    // the record the view dialog fetches (computed fields for the stats), getById without getForView
+    expect(page).toContain('(communitiesConfig.mutations.getForView ?? communitiesApi.getById)(id)')
+    expect(page).not.toMatch(/queryFn: \(\) => communitiesApi\.getById\(id\)/)
+    // the list's edit dialog: sections, useTabs (dialogs.edit, else form), header, size, getForEdit, update
+    expect(page).toMatch(/<CrudEditDialog\s+config=\{communitiesConfig\}/)
+    expect(page).not.toMatch(/<EditDialog\b/)
+    // the data tab reads the same record (one query key, one fetch)
+    const tab = readFileSync(join(root, 'apps/web/src/app/admin/communities/_components/DataTab.tsx'), 'utf-8')
+    expect(tab).toContain('(communitiesConfig.mutations.getForView ?? communitiesApi.getById)(id)')
+  })
+
+  it('the detail header: Edit is the primary action, with the Pencil icon', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    const button = page.slice(page.indexOf('<Button'), page.indexOf('</Button>'))
+    expect(button).not.toContain('variant=')
+    expect(button).toContain('<Pencil')
+    expect(page).toContain("const Pencil = getIcon('Pencil')")
+  })
+
+  it('the data tab has the padding of the other tab contents', () => {
+    const tab = readFileSync(join(root, 'apps/web/src/app/admin/communities/_components/DataTab.tsx'), 'utf-8')
+    expect(tab).toContain('<div className="p-4 lg:p-6">')
+  })
+
+  it('the view header\'s "Open record" carries the arrow of the row action', () => {
+    const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    const open = communities.slice(communities.indexOf('<Link href'), communities.indexOf('</Link>'))
+    expect(open).toContain('<ArrowRight')
+    expect(communities).toContain("const ArrowRight = getIcon('ArrowRight')")
   })
 
   it('messages: the counter has an =0 branch in the plural form; label.new becomes <module>.new in every locale', () => {

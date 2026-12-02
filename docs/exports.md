@@ -98,6 +98,7 @@ Runtime:
 - `CreateDialog`
 - `CreateForm`
 - `CreatePage`
+- `CrudEditDialog`
 - `CrudViewDialog`
 - `DEFAULT_CURRENCY` — deprecated here, import from `@telamonjs/ui/i18n`
 - `DEFAULT_LOCALE` — deprecated here, import from `@telamonjs/ui/i18n`
@@ -438,6 +439,7 @@ Types:
 - `CrudConfigWithAnyForm` (type)
 - `CrudCreateFn` (type)
 - `CrudDeleteFn` (type)
+- `CrudEditDialogProps` (type)
 - `CrudEditFn` (type)
 - `CrudListingFn` (type)
 - `CrudLoadFn` (type)

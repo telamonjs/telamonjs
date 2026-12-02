@@ -87,6 +87,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "CreateDialog",
   "CreateForm",
   "CreatePage",
+  "CrudEditDialog",
   "CrudViewDialog",
   "DEFAULT_CURRENCY",
   "DEFAULT_LOCALE",

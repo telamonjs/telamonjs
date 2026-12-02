@@ -360,12 +360,17 @@ The view, edit and create dialogs share one `header` (exported from
 Each part is plain config: `config.custom.tsx` replaces any of it
 (`dialogs.view.headerConfig`, `dialogs.view.renderContent`, …).
 
-The hub (`[id]/page.tsx`) renders the same `header` with `DialogHeaderContent`:
-the title, the subtitle, the status badge and the stats, plus an Edit button for
-users with the write permission (not for `readOnly` or `insertOnly`). Edit opens
-the list's edit dialog (`EditDialog` with the form and mutations of the module's
-config) on the page and refetches the record after saving. The data tab follows
-the view's body: it leaves out what the hub's header shows.
+The hub (`[id]/page.tsx`) reads the list's final config (`config.custom.tsx`
+included), so a dialog customized once shows the same on the list and on the hub.
+Its header is the view's (`dialogs.view.headerConfig`, else `header`) with
+`DialogHeaderContent`: the title, the subtitle, the status badge and the stats,
+plus an Edit button (primary, with the `Pencil` icon) for users with the write
+permission (not for `readOnly` or `insertOnly`). It fetches the record with
+`mutations.getForView` (else the client's `getById`), the same query as the data
+tab. Edit opens the list's edit dialog on the page (`CrudEditDialog` with the
+config: the form sections, `useTabs`, `dialogs.edit.headerConfig` and `size`,
+`getForEdit` and `update`) and refetches the record after saving. The data tab
+follows the view's body: it leaves out what the hub's header shows.
 
 ## The form
 

@@ -795,9 +795,10 @@ adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports`
 when it is missing (and warns when the package has no `exports` map).
 
 A definition with `detail: { tabs: [...] }` also gets a detail hub at
-`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the dialogs' header through
-`DialogHeaderContent` with an Edit button that opens `EditDialog` for writers,
-`AdminTabs`, `useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one
+`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the view dialog's header
+through `DialogHeaderContent` with an Edit button that opens `CrudEditDialog` for
+writers, `AdminTabs`, `useTabUrlSync`; it reads the list's final config, so
+`config.custom.tsx` changes the dialogs of the list and the hub at once), a `[id]/tabs.ts` registry with one import and one
 line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
 record's fields for the tab with id `data`, but the empty ones and those the
 header shows (any other id gets an owned stub to fill). The list gets an "Open
@@ -3997,6 +3998,25 @@ It renders nothing when the config has no `dialogs.view`. The optional `footer` 
 the classic footer actions (`onEdit`, `onDelete`, `deleteLabel`, `deleteIcon`,
 `deleteConfirmation`).
 
+`CrudEditDialog` does the same for the edit dialog: the form sections, `dialogs.edit`
+(title, header, size, `useTabs` falling back to `form.useTabs`, locked fields),
+`mutations.getForEdit` and `mutations.update`, as `ListPage` wires them. A detail page
+that passes the module's final config follows every customization of it:
+
+```tsx
+import { CrudEditDialog } from '@telamonjs/ui'
+
+<CrudEditDialog
+  config={productsConfig}
+  id={productId}
+  open={editing}
+  onOpenChange={setEditing}
+  onSuccess={() => queryClient.invalidateQueries({ queryKey: ['products'] })}
+/>
+```
+
+It renders nothing when the config has no `dialogs.edit`.
+
 ---
 
 ## Standalone dialogs
@@ -5857,13 +5877,14 @@ For each module the run writes:
 | API | `apps/api/src/modules/<name>/generated/` (DTOs, controller, service base, `index.ts`, integration spec), plus the owned `<name>.service.ts`, `<name>.module.ts` and `<name>.spec.ts` |
 | Shared lines | the `<name>.read` / `<name>.write` codes in `rbac.ts`, the import in `AppModule` |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
-| Detail | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
+| Detail | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
 
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
 has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
-hub's header is the dialogs' header (title, subtitle, status badge, stats) with an Edit button for
-users with `projects.write`: it opens the list's edit dialog on the page.
+hub's header is the view dialog's header (title, subtitle, status badge, stats) with an Edit button
+for users with `projects.write`: it opens the list's edit dialog on the page. The hub reads the list's
+final config, so what `config.custom.tsx` changes in the dialogs shows on both.
 
 ## 4. Customize without editing generated files
 

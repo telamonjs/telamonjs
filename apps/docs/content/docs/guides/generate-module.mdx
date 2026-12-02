@@ -115,13 +115,14 @@ For each module the run writes:
 | API | `apps/api/src/modules/<name>/generated/` (DTOs, controller, service base, `index.ts`, integration spec), plus the owned `<name>.service.ts`, `<name>.module.ts` and `<name>.spec.ts` |
 | Shared lines | the `<name>.read` / `<name>.write` codes in `rbac.ts`, the import in `AppModule` |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
-| Detail | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
+| Detail | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, Edit for writers), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
 
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
 has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
-hub's header is the dialogs' header (title, subtitle, status badge, stats) with an Edit button for
-users with `projects.write`: it opens the list's edit dialog on the page.
+hub's header is the view dialog's header (title, subtitle, status badge, stats) with an Edit button
+for users with `projects.write`: it opens the list's edit dialog on the page. The hub reads the list's
+final config, so what `config.custom.tsx` changes in the dialogs shows on both.
 
 ## 4. Customize without editing generated files
 

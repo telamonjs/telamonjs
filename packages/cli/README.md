@@ -108,7 +108,7 @@ a worked example with its output:
 | API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, parents checked on create and update, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
-| Detail hub | with `detail.tabs`: `[id]/page.tsx` (the dialogs' header, with Edit for writers), owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
+| Detail hub | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, with Edit for writers, from the final config), owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
 | Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
 | Tests | once per app, owned: `apps/api/test/int-harness.ts` |
 
@@ -341,11 +341,14 @@ of its button and column), and `view.stats` as stat cards in the view. With
 `detail`, the view's header also offers "Open record". The view's body
 (`RecordView`, and the hub's data tab) lists the record's fields, label above
 value (`DetailCard` `layout='vertical'`), leaving out the empty ones (`hideEmpty`)
-and those the header shows (display, subtitle, status, stats). The hub's header is
-the same `header` (`DialogHeaderContent`), with an Edit button for users with the
-write permission that opens the list's edit dialog on the page and refetches the
-record after saving. All of it is plain `dialogs.*` config, overridable in
-`config.custom.tsx`.
+and those the header shows (display, subtitle, status, stats). The hub reads the
+list's final config, `config.custom.tsx` included: its header is the view's
+(`dialogs.view.headerConfig`, else `header`, with `DialogHeaderContent`), its
+record comes from `mutations.getForView` (else `getById`), and its Edit button
+(for users with the write permission) opens the list's edit dialog on the page
+(`CrudEditDialog`: form sections, `useTabs`, the edit header, `size`, `getForEdit`,
+`update`) and refetches the record after saving. All of it is plain `dialogs.*`
+config: customize it once in `config.custom.tsx` and the list and the hub follow.
 
 ### Presets
 

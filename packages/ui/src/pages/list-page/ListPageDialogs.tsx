@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import type { CreateDialog as CreateDialogType } from '../../components/dialog/create-dialog'
-import type { EditDialog as EditDialogType } from '../../components/dialog/edit-dialog'
 import { CrudViewDialog } from '../../components/dialog/crud-view-dialog'
+import { CrudEditDialog } from '../../components/dialog/crud-edit-dialog'
 import {
   actionEnabled,
   actionGranted,
@@ -41,11 +41,6 @@ const CreateDialog = lazy(() =>
     default: m.CreateDialog,
   }))
 ) as unknown as typeof CreateDialogType
-const EditDialog = lazy(() =>
-  import('../../components/dialog/edit-dialog').then(m => ({
-    default: m.EditDialog,
-  }))
-) as unknown as typeof EditDialogType
 /**
  * True once `open` has been true at least once. The dialog then stays mounted so
  * its exit animation and internal state behave exactly as before.
@@ -221,26 +216,14 @@ export function ListPageDialogs<TData>({
             open: editDialogOpen,
             title: dialogs.edit.title,
           })}
-          <EditDialog<DialogData>
+          <CrudEditDialog<TData>
+            config={{ dialogs, mutations, form }}
             id={selectedEntityId}
             open={editDialogOpen}
             onOpenChange={setEditDialogOpen}
             fetchAction={fetchActionWrapper}
             onSubmitValues={updateSubmitValues}
-            sections={formSections}
-            validation={form?.validation}
-            title={resolveDialogTitle(dialogs.edit.title, text)}
-            description={text(dialogs.edit.description)}
-            renderHeader={dialogs.edit.renderHeader}
-            headerConfig={dialogs.edit.headerConfig}
-            headerRow={selectedEditRow as DialogData | undefined}
-            submitText={t('common.save')}
-            size={dialogs.edit.size ?? 'auto'}
-            dialogClassName={dialogs.edit.dialogClassName}
-            dialogHeight={dialogs.edit.dialogHeight}
-            useTabs={dialogs.edit.useTabs}
-            lockedFields={dialogs.edit.lockedFields}
-            onFieldChange={form?.onFieldChange}
+            headerRow={selectedEditRow}
             onSuccess={handleEditDialogSuccess}
           />
         </>
@@ -281,7 +264,7 @@ export function ListPageDialogs<TData>({
           size={dialogs.create.size ?? 'auto'}
           dialogClassName={dialogs.create.dialogClassName}
           dialogHeight={dialogs.create.dialogHeight}
-          useTabs={dialogs.create.useTabs}
+          useTabs={dialogs.create.useTabs ?? form?.useTabs}
           defaultValues={dialogs.create.defaultValues}
           onFieldChange={form?.onFieldChange}
           onSuccess={() => {

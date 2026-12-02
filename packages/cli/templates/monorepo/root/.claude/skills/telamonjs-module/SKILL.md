@@ -208,6 +208,8 @@ export default defineModule({
 - **The detail hub's header** is the dialogs' header: title, subtitle, status badge and stats, and an Edit
   button for users with the write permission that opens the list's edit dialog on the page. Its data tab
   follows the view's body.
+- **Customize dialogs once, in `config.custom.tsx`**: the list and the detail hub both follow (view header,
+  `getForView`, the edit dialog's sections, `useTabs`, header and size). Never patch the hub for it.
 - **`color`**: the icon color of those headers (`'emerald'`, any ui `ColorPreset`). Default: the first
   parent's, else `'blue'`. A child without a menu also takes its parent's icon.
 - **`view: { stats }`**: up to 4 fields shown as stat cards in the view dialog's header (an amount, a due

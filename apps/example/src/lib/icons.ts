@@ -12,6 +12,7 @@
  */
 import {
   Activity,
+  ArrowRight,
   Calendar,
   Circle,
   Eye,
@@ -35,6 +36,7 @@ import {
 
 export const iconRegistry: Record<string, LucideIcon> = {
   Activity,
+  ArrowRight,
   Calendar,
   Circle,
   Eye,

@@ -448,7 +448,7 @@ function renderDialogParts(mod: NormalizedModule, section: number): string {
   return `// ============================================================================
 // ${section}. DIALOGS: one header for view, edit and create; the view's body
 // ============================================================================
-export const header: DialogHeaderConfig<${mod.model}> = {
+${mod.detail ? "// the arrow of the row's \"Open record\", on the view header's too\nconst ArrowRight = getIcon('ArrowRight')\n\n" : ''}export const header: DialogHeaderConfig<${mod.model}> = {
 ${lines.map(l => `  ${l}`).join('\n')}
 }
 
@@ -725,6 +725,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
             <Button asChild size='sm' variant='outline'>
               <Link href={\`/admin/${mod.name}/\${item.id}\`}>
                 <Msg k='telamonjs.common.openRecord' />
+                <ArrowRight className='h-4 w-4' />
               </Link>
             </Button>
           ) : null,
@@ -1148,9 +1149,13 @@ export const ${camelCase(mod.name)}: Array<SingleMenuItem & { group?: string; or
 // Detail hub — [id]/page.tsx, [id]/tabs.ts, _components/*Tab.tsx (design §2.5)
 // ---------------------------------------------------------------------------
 
-/** The record query shared by the hub's header and the data tab (React Query dedupes it). */
+/**
+ * The record query shared by the hub's header and the data tab (React Query
+ * dedupes it): the view dialog's fetch of the final config (config.custom.tsx
+ * included), `getById` without one.
+ */
 const detailQuery = (mod: NormalizedModule) =>
-  `{ queryKey: [${q(mod.name)}, 'detail', id], queryFn: () => ${apiVar(mod)}.getById(id) }`
+  `{ queryKey: [${q(mod.name)}, 'detail', id], queryFn: () => (${configVar(mod)}.mutations.getForView ?? ${apiVar(mod)}.getById)(id) }`
 
 /** `history` → `HistoryTab`; the `data` tab is `DataTab`. */
 export const tabComponent = (id: string) => `${capitalize(camelCase(id))}Tab`
@@ -1232,57 +1237,34 @@ export function renderDetailPage(mod: NormalizedModule): string {
   const config = configVar(mod)
   // the list's edit dialog, on this page, for writers
   const editable = !mod.readOnly && !mod.insertOnly
-  const Row = `${mod.model}Row`
   const reactImport = editable ? "import { useState } from 'react'\n" : ''
   const query = editable ? 'useQuery, useQueryClient' : 'useQuery'
-  const ui = editable ? 'AdminTabs, Button, DialogHeaderContent, EditDialog, ShellPage, useTabUrlSync' : 'AdminTabs, DialogHeaderContent, ShellPage, useTabUrlSync'
-  const client = editable ? `${apiVar(mod)}, type ${mod.model}` : apiVar(mod)
-  const configImport = editable ? `${config}, header, type ${formDataType(mod)}` : 'header'
-  const editSetup = editable
-    ? `
-/** The record as the edit dialog types it. */
-type ${Row} = ${mod.model} & Record<string, unknown>
-
-// The list's edit dialog: the form and the mutations of config.tsx (config.custom.tsx included)
-const {
-  form,
-  mutations: { getForEdit, update },
-} = ${config}
-`
-    : ''
+  const ui = editable ? 'AdminTabs, Button, CrudEditDialog, DialogHeaderContent, ShellPage, useTabUrlSync' : 'AdminTabs, DialogHeaderContent, ShellPage, useTabUrlSync'
   const editState = editable
     ? `  const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const canEdit = can(user, ${q(mod.permissions.write)}) && form !== undefined && getForEdit !== undefined && update !== undefined
+  const { dialogs, form, mutations } = ${config}
+  const canEdit =
+    can(user, ${q(mod.permissions.write)}) && dialogs?.edit !== undefined && form !== undefined && mutations.getForEdit !== undefined && mutations.update !== undefined
 `
     : ''
-  const headerConfig = editable
-    ? `{
-          ...header,
-          actions:
-            canEdit && data ? (
-              <Button size='sm' variant='outline' onClick={() => setEditing(true)}>
+  const actions = editable
+    ? `canEdit && data ? (
+              <Button size='sm' onClick={() => setEditing(true)}>
+                <Pencil className='h-4 w-4' />
                 <Msg k='telamonjs.common.edit' />
               </Button>
-            ) : null,
-        }`
-    : 'header'
+            ) : null`
+    : 'undefined'
   const editDialog = editable
     ? `
       {canEdit && (
-        <EditDialog<${Row}>
+        // the list's edit dialog: form, dialogs.edit and the mutations of the final config
+        <CrudEditDialog
+          config={${config}}
           id={id}
           open={editing}
           onOpenChange={setEditing}
-          fetchAction={async (recordId) => (await getForEdit(recordId)) as ${Row}}
-          onSubmitValues={async (values) => {
-            const { success, message } = await update.mutationFn({ id, data: values as Partial<${formDataType(mod)}> })
-            return { success, message }
-          }}
-          sections={[form.sections].flat()}
-          validation={form.validation}
-          title={(item) => ${displayValue(mod, 'item')}}
-          headerConfig={header}
           // the record (and the list) read fresh data after saving
           onSuccess={() => queryClient.invalidateQueries({ queryKey: [${q(mod.name)}] })}
         />
@@ -1294,14 +1276,15 @@ ${reactImport}import { useParams } from 'next/navigation'
 import { ${query} } from '@tanstack/react-query'
 import { ${ui} } from '@telamonjs/ui'
 ${editable ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { useSession } from '@/hooks/use-session'
-import { ${client} } from '@/lib/api/${clientFile(apiVar(mod))}'
-import { can } from '@/lib/permissions'
-import { ${configImport} } from '../config'
+import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+${editable ? "import { getIcon } from '@/lib/icons'\n" : ''}import { can } from '@/lib/permissions'
+import { ${config}, header } from '../config'
 import { tabs } from './tabs'
-${editSetup}
+${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
 // The detail hub of a ${mod.name} record: the header of its view dialog (name, second line, status, stats${
     editable ? ', Edit for writers' : ''
   }) and the tabs of tabs.ts.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
+// It reads the list's final config (config.custom.tsx included): the view dialog's header and fetch${editable ? ', the edit dialog' : ''}.
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
   const { user } = useSession()
@@ -1313,7 +1296,11 @@ ${editState}  const visible = tabs.filter((t) => !t.permission || can(user, t.pe
     <ShellPage>
       <DialogHeaderContent
         item={data ?? null}
-        config={${headerConfig}}
+        config={{
+          ...(${config}.dialogs?.view?.headerConfig ?? header),
+          // the view's "Open record" leads here: ${editable ? 'Edit for writers instead' : 'the app default instead'}
+          actions: ${actions},
+        }}
         mode='view'
       />
       <AdminTabs
@@ -1375,7 +1362,7 @@ function recordFields(mod: NormalizedModule, indent: string) {
 
 /** `_components/DataTab.tsx`: the record's fields (as the view dialog's body: the header shows the rest). */
 export function renderDataTab(mod: NormalizedModule): string {
-  const { usesMsg, usesFormat, fields } = recordFields(mod, '        ')
+  const { usesMsg, usesFormat, fields } = recordFields(mod, '            ')
   return `'use client'
 
 import { useQuery } from '@tanstack/react-query'
@@ -1383,22 +1370,30 @@ import { LoadingSkeleton, QueryErrorState } from '@telamonjs/ui'
 import { DetailCard } from '@telamonjs/ui/detail'
 import { msg${usesMsg ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
 import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+import { ${configVar(mod)} } from '../config'
 
 /** The fields of a ${mod.name} record it has, read-only; the page header shows its name, status and stats. */
 export function DataTab({ id }: { id: string }) {
   const { data: row, error, refetch } = useQuery(${detailQuery(mod)})
-${usesFormat ? '  const format = useFormat()\n' : ''}  if (error) return <QueryErrorState error={error} onRetry={refetch} />
-  if (!row) return <LoadingSkeleton shape='card' />
-
+${usesFormat ? '  const format = useFormat()\n' : ''}
+  // the padding of the app's other tab contents
   return (
-    <DetailCard
-      layout='vertical'
-      hideEmpty
-      fieldLayout='2-col'
-      fields={[
+    <div className='p-4 lg:p-6'>
+      {error ? (
+        <QueryErrorState error={error} onRetry={refetch} />
+      ) : !row ? (
+        <LoadingSkeleton shape='card' />
+      ) : (
+        <DetailCard
+          layout='vertical'
+          hideEmpty
+          fieldLayout='2-col'
+          fields={[
 ${fields.join('\n')}
-      ]}
-    />
+          ]}
+        />
+      )}
+    </div>
   )
 }
 `

@@ -565,6 +565,25 @@ It renders nothing when the config has no `dialogs.view`. The optional `footer` 
 the classic footer actions (`onEdit`, `onDelete`, `deleteLabel`, `deleteIcon`,
 `deleteConfirmation`).
 
+`CrudEditDialog` does the same for the edit dialog: the form sections, `dialogs.edit`
+(title, header, size, `useTabs` falling back to `form.useTabs`, locked fields),
+`mutations.getForEdit` and `mutations.update`, as `ListPage` wires them. A detail page
+that passes the module's final config follows every customization of it:
+
+```tsx
+import { CrudEditDialog } from '@telamonjs/ui'
+
+<CrudEditDialog
+  config={productsConfig}
+  id={productId}
+  open={editing}
+  onOpenChange={setEditing}
+  onSuccess={() => queryClient.invalidateQueries({ queryKey: ['products'] })}
+/>
+```
+
+It renders nothing when the config has no `dialogs.edit`.
+
 ---
 
 ## Standalone dialogs

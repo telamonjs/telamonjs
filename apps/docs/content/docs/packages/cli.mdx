@@ -288,9 +288,10 @@ adds `"./domain/*": "./dist/domain/*.js"` to the shared package's `exports`
 when it is missing (and warns when the package has no `exports` map).
 
 A definition with `detail: { tabs: [...] }` also gets a detail hub at
-`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the dialogs' header through
-`DialogHeaderContent` with an Edit button that opens `EditDialog` for writers,
-`AdminTabs`, `useTabUrlSync`), a `[id]/tabs.ts` registry with one import and one
+`/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the view dialog's header
+through `DialogHeaderContent` with an Edit button that opens `CrudEditDialog` for
+writers, `AdminTabs`, `useTabUrlSync`; it reads the list's final config, so
+`config.custom.tsx` changes the dialogs of the list and the hub at once), a `[id]/tabs.ts` registry with one import and one
 line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
 record's fields for the tab with id `data`, but the empty ones and those the
 header shows (any other id gets an owned stub to fill). The list gets an "Open

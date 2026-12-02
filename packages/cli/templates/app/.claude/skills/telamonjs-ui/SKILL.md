@@ -290,8 +290,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` + `useTabUrlSync`, no
   form; `telamonjs lint` checks it). Its header is the dialogs' header (`<DialogHeaderContent item={data}
   config={header} mode='view' />`: title, subtitle, status badge, stats) with an Edit button for writers
-  (`headerConfig.actions`) that opens the list's edit dialog right there (`EditDialog` with the config's
-  form and mutations; `onSubmitValues` gets the values without `id`, the id comes as its second argument),
+  (`headerConfig.actions`) that opens the list's edit dialog right there (`<CrudEditDialog config={xConfig}
+  id open onOpenChange onSuccess />`: the same form, `dialogs.edit` and mutations as the list),
   then refetches the record. A data tab follows the view body's rule. In a monorepo the hub
   comes from `detail.tabs` in the module definition, and `[id]/tabs.ts` (owned) registers the tabs, each
   with an optional `permission`. A list inside a tab is `<ListPage config={x} embedded />`; inside another
