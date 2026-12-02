@@ -502,7 +502,7 @@ to `src/app/admin` when it exists, otherwise the current directory. Generated ap
 have it as a script: `pnpm lint:telamonjs`.
 
 Rules on `CrudConfig` run on every `config.tsx`; page rules run on every other
-`.tsx`; `prefer-subpath-import` runs on both. A value the linter cannot resolve statically is never reported. The exit
+`.tsx`; `prefer-subpath-import` and `prefer-notify` run on both. A value the linter cannot resolve statically is never reported. The exit
 code is 1 when there is at least one error, 0 otherwise, and 2 when the directory
 does not exist. `--json` prints the report as JSON. Messages are printed in
 Portuguese.
@@ -528,6 +528,7 @@ Portuguese.
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
 | `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`; reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
+| `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the `Sonner` toaster apps mount. Use `notify` (and `Sonner`): see [Notifications](/docs/hooks#notifications) |
 
 To silence a deliberate exception, add a comment to the flagged file:
 

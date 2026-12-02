@@ -79,7 +79,7 @@ registry.
 import { useRouter } from 'next/navigation'
 import type { Session } from 'next-auth'
 import { useCallback } from 'react'
-import { AdminShell, PermissionsProvider, Toaster } from '@telamonjs/ui'
+import { AdminShell, PermissionsProvider, Sonner as Toaster } from '@telamonjs/ui'
 import { menuConfig } from '@/config/menu'
 import { can } from '@/lib/permissions'
 
@@ -485,6 +485,7 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `i18n-literal-in-config` | error | in an app with `messages/`, a `title`/`label`/`header`/`placeholder`/`description` in `config.tsx` is a pt-BR string literal — use `msg('<key>')` |
 | `i18n-untranslated` | warning | a key in the `en` or `es` messages has the same value as in `pt-BR` (a stub nobody translated); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | a root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`); `telamonjs migrate` rewrites it |
+| `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the mounted `Sonner` — use `notify` (and `Sonner`) |
 
 The linter only reports what it can prove in the AST (spreads, computed values and unresolvable components are skipped, never flagged). Per-file escape for a justified exception: `// telamonjs-lint-disable-file <rule>[, <rule>]` at the top of the *flagged* file (no rule = all rules) — always with a one-line reason next to it (e.g. a legitimate `[id]/page.tsx` for a long timeline).
 

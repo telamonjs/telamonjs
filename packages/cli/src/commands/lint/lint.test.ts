@@ -75,6 +75,28 @@ describe('telamonjs lint', () => {
     }
   })
 
+  it('prefer-notify warns on the shadcn toast names from the root (toast, useToast, Toaster), not on notify/Sonner', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'telamonjs-lint-'))
+    try {
+      mkdirSync(join(dir, 'admin', 'x'), { recursive: true })
+      writeFileSync(
+        join(dir, 'admin', 'x', 'Save.tsx'),
+        `'use client'\nimport { toast as t, useToast, Toaster, notify, Sonner } from '@telamonjs/ui'\nimport { toast } from 'sonner'\nexport const a = [t, useToast, Toaster, notify, Sonner, toast]\n`
+      )
+      const found = lintProject(join(dir, 'admin')).findings.filter((f) => f.rule === 'prefer-notify')
+      expect(found.map((f) => [f.line, f.severity])).toEqual([
+        [2, 'warning'],
+        [2, 'warning'],
+        [2, 'warning'],
+      ])
+      expect(found[0].message).toContain("`toast` from '@telamonjs/ui'")
+      expect(found[0].message).toContain('`notify`')
+      expect(found[2].message).toContain('`Sonner`')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('`// telamonjs-lint-disable-file <regra>` silencia só aquela regra naquele arquivo', () => {
     const report = lintProject(join(fixtures, 'bad', 'admin'))
     const crudPages = report.findings.filter((f) => f.rule === 'no-crud-pages').map((f) => f.file)

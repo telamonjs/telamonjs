@@ -321,6 +321,7 @@ Runtime:
 - `isMessageRef` — deprecated here, import from `@telamonjs/ui/i18n`
 - `isTelamonjsLocale` — deprecated here, import from `@telamonjs/ui/i18n`
 - `msg` — deprecated here, import from `@telamonjs/ui/i18n`
+- `notify`
 - `placa`
 - `registerFieldRenderer`
 - `renavam`

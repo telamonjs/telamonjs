@@ -465,7 +465,30 @@ const preferSubpathImport: PageRule = (ctx) => {
   return out
 }
 
+/** The shadcn toast names of the root: they only show with the shadcn `Toaster`, which apps do not mount. */
+const SHADCN_TOAST = new Map([['toast', 'notify'], ['useToast', 'notify'], ['Toaster', 'Sonner']])
+
+/**
+ * `prefer-notify` (warning): `toast`/`useToast`/`Toaster` from the root `@telamonjs/ui` are the
+ * shadcn toast, silent under the `Sonner` toaster apps mount. `notify` is sonner's `toast`.
+ */
+const preferNotify: PageRule = (ctx) => {
+  const out: Finding[] = []
+  for (const st of ctx.sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || st.moduleSpecifier.text !== UI) continue
+    const nb = st.importClause?.namedBindings
+    if (!nb || !ts.isNamedImports(nb)) continue
+    for (const el of nb.elements) {
+      const name = (el.propertyName ?? el.name).text
+      const use = SHADCN_TOAST.get(name)
+      if (use) out.push(at(ctx, el, 'prefer-notify', 'warning', `\`${name}\` from '${UI}' is the shadcn toast and never shows under \`Sonner\` — use \`${use}\``))
+    }
+  }
+  return out
+}
+
 /** Rules that run on every linted file, config.tsx included. */
 export const fileRules: Record<string, PageRule> = {
   'prefer-subpath-import': preferSubpathImport,
+  'prefer-notify': preferNotify,
 }

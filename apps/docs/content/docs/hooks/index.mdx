@@ -63,7 +63,7 @@ only when you build a custom screen on top of the same config.
 
 | Hook | Use it for |
 | --- | --- |
-| `toast` | Show a toast: `toast({ title, description, variant })` |
+| `notify` | Show a toast: `notify.success('Saved')`, `notify.error('Failed', { description })`. See [Notifications](#notifications) |
 | `useDebounce` | `useDebounce(value, delay = 300)` → debounced value |
 | [`useAnimatedCounter`](/docs/hooks/use-animated-counter) | Animate a number in dashboards |
 | `useText`, `useFormat` | Resolve an `I18nText` slot and format dates/numbers in the active locale |
@@ -85,22 +85,33 @@ import { useFormStore } from '@telamonjs/ui'
 const name = useFormStore(state => state.forms['user-form']?.name)
 ```
 
-## Example: toast after a mutation
+## Notifications
+
+`notify` is [sonner](https://sonner.emilkowal.ski)'s `toast`: the same function the library's own
+toasts call, shown by the `Sonner` toaster the app mounts once (generated apps mount it in
+`LayoutProviders`, see [AdminShell](/docs/components/admin-shell)).
 
 ```tsx
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import { toast } from '@telamonjs/ui'
+import { notify } from '@telamonjs/ui'
 
 export function useDeleteUser() {
   return useMutation({
     mutationFn: (id: string) => usersApi.delete(id),
-    onSuccess: () => toast({ title: 'User deleted' }),
-    onError: () => toast({ title: 'Delete failed', variant: 'destructive' }),
+    onSuccess: () => notify.success('User deleted'),
+    onError: () => notify.error('Delete failed', { description: 'Try again.' }),
   })
 }
 ```
+
+`sonner` is a peer dependency of `@telamonjs/ui`, so the app installs a single copy:
+`import { toast } from 'sonner'` reaches the same toaster as `notify`.
+
+The root `toast` and `Toaster` are the shadcn toast, deprecated: a `toast()` only shows under that
+`Toaster`, never under `Sonner`. Keep them only in an app that mounts the shadcn `Toaster` itself;
+`telamonjs lint` warns on them (`prefer-notify`).
 
 ---
 

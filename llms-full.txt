@@ -1009,7 +1009,7 @@ to `src/app/admin` when it exists, otherwise the current directory. Generated ap
 have it as a script: `pnpm lint:telamonjs`.
 
 Rules on `CrudConfig` run on every `config.tsx`; page rules run on every other
-`.tsx`; `prefer-subpath-import` runs on both. A value the linter cannot resolve statically is never reported. The exit
+`.tsx`; `prefer-subpath-import` and `prefer-notify` run on both. A value the linter cannot resolve statically is never reported. The exit
 code is 1 when there is at least one error, 0 otherwise, and 2 when the directory
 does not exist. `--json` prints the report as JSON. Messages are printed in
 Portuguese.
@@ -1035,6 +1035,7 @@ Portuguese.
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
 | `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`; reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
+| `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the `Sonner` toaster apps mount. Use `notify` (and `Sonner`): see [Notifications](/docs/hooks#notifications) |
 
 To silence a deliberate exception, add a comment to the flagged file:
 
@@ -5007,7 +5008,7 @@ context, Google Maps and a React Query client. Everything it accepts goes throug
 
 It does **not** mount a toaster. The library's toasts use [sonner](https://sonner.emilkowal.ski)
 (a peer dependency), so render the `Sonner` toaster once yourself (see [AdminShell](#4-adminshell))
-and call `toast` from `sonner` in app code.
+and call `notify` from `@telamonjs/ui` in app code: see [Notifications](/docs/hooks#notifications).
 
 It also mounts an instant tooltip: icon-only buttons and links show their `aria-label` or `title`
 immediately on mouse hover. `data-tooltip="off"` opts an element out, and `data-tooltip-text` sets
@@ -7975,7 +7976,7 @@ Fetch the session on the server, pass it down to a small `'use client'` wrapper 
 `AdminShell`. Menu icons are passed as **strings**, resolved internally via `getIcon` — never
 ```tsx title="src/components/providers/LayoutProviders.tsx"
 'use client'
-import { AdminShell, Toaster } from '@telamonjs/ui'
+import { AdminShell, Sonner as Toaster } from '@telamonjs/ui'
 import { useRouter } from 'next/navigation'
 import { menuConfig } from '@/config/menu'
 
@@ -18737,7 +18738,7 @@ Stages with server totals, a loss-reason dialog on drop, paging per stage and an
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast } from '@telamonjs/ui'
+import { notify } from '@telamonjs/ui'
 import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 import { dealsApi, type Deal, type StageInfo } from '@/lib/api/deals-client'
 import { DealCard } from './deal-card'
@@ -18775,7 +18776,7 @@ export function DealsPipeline({
     try {
       await dealsApi.move(dealId, to)
     } catch (error) {
-      toast({ title: 'Could not move the deal', variant: 'destructive' })
+      notify.error('Could not move the deal')
       throw error // the board puts the card back
     }
     setDeals(d => {
@@ -21850,7 +21851,7 @@ only when you build a custom screen on top of the same config.
 
 | Hook | Use it for |
 | --- | --- |
-| `toast` | Show a toast: `toast({ title, description, variant })` |
+| `notify` | Show a toast: `notify.success('Saved')`, `notify.error('Failed', { description })`. See [Notifications](#notifications) |
 | `useDebounce` | `useDebounce(value, delay = 300)` → debounced value |
 | [`useAnimatedCounter`](/docs/hooks/use-animated-counter) | Animate a number in dashboards |
 | `useText`, `useFormat` | Resolve an `I18nText` slot and format dates/numbers in the active locale |
@@ -21872,22 +21873,33 @@ import { useFormStore } from '@telamonjs/ui'
 const name = useFormStore(state => state.forms['user-form']?.name)
 ```
 
-## Example: toast after a mutation
+## Notifications
+
+`notify` is [sonner](https://sonner.emilkowal.ski)'s `toast`: the same function the library's own
+toasts call, shown by the `Sonner` toaster the app mounts once (generated apps mount it in
+`LayoutProviders`, see [AdminShell](/docs/components/admin-shell)).
 
 ```tsx
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import { toast } from '@telamonjs/ui'
+import { notify } from '@telamonjs/ui'
 
 export function useDeleteUser() {
   return useMutation({
     mutationFn: (id: string) => usersApi.delete(id),
-    onSuccess: () => toast({ title: 'User deleted' }),
-    onError: () => toast({ title: 'Delete failed', variant: 'destructive' }),
+    onSuccess: () => notify.success('User deleted'),
+    onError: () => notify.error('Delete failed', { description: 'Try again.' }),
   })
 }
 ```
+
+`sonner` is a peer dependency of `@telamonjs/ui`, so the app installs a single copy:
+`import { toast } from 'sonner'` reaches the same toaster as `notify`.
+
+The root `toast` and `Toaster` are the shadcn toast, deprecated: a `toast()` only shows under that
+`Toaster`, never under `Sonner`. Keep them only in an app that mounts the shadcn `Toaster` itself;
+`telamonjs lint` warns on them (`prefer-notify`).
 
 ---
 

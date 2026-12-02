@@ -54,6 +54,7 @@ older project; ask, or see section 9.
 - The shell is `AdminShell`; menu icons are strings resolved by the app's icon registry.
 - Text slots are `I18nText`: a `msg()` read without `useText()` renders as `[object Object]`.
 - Do not select from a Zustand store with a dynamic selector inside a custom hook (infinite loop).
+- Notifications are `notify` from `@telamonjs/ui` (sonner: `notify.success(…)`, `notify.error(…)`); the root `toast` is the shadcn one and never shows under the mounted `Sonner`.
 
 ## 3. Lists: data, paging and filters
 

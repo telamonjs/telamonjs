@@ -138,7 +138,7 @@ Stages with server totals, a loss-reason dialog on drop, paging per stage and an
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast } from '@telamonjs/ui'
+import { notify } from '@telamonjs/ui'
 import { KanbanBoard, type KanbanColumn } from '@telamonjs/ui/business'
 import { dealsApi, type Deal, type StageInfo } from '@/lib/api/deals-client'
 import { DealCard } from './deal-card'
@@ -176,7 +176,7 @@ export function DealsPipeline({
     try {
       await dealsApi.move(dealId, to)
     } catch (error) {
-      toast({ title: 'Could not move the deal', variant: 'destructive' })
+      notify.error('Could not move the deal')
       throw error // the board puts the card back
     }
     setDeals(d => {

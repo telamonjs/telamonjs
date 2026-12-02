@@ -45,7 +45,7 @@ context, Google Maps and a React Query client. Everything it accepts goes throug
 
 It does **not** mount a toaster. The library's toasts use [sonner](https://sonner.emilkowal.ski)
 (a peer dependency), so render the `Sonner` toaster once yourself (see [AdminShell](#4-adminshell))
-and call `toast` from `sonner` in app code.
+and call `notify` from `@telamonjs/ui` in app code: see [Notifications](/docs/hooks#notifications).
 
 It also mounts an instant tooltip: icon-only buttons and links show their `aria-label` or `title`
 immediately on mouse hover. `data-tooltip="off"` opts an element out, and `data-tooltip-text` sets

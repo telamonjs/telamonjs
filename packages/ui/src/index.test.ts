@@ -15,7 +15,7 @@
  * process described in CLAUDE.md — a snapshot diff here is a public API
  * change, not a test bug.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import * as lib from './index'
 
 describe('index.ts (public barrel)', () => {
@@ -73,6 +73,11 @@ describe('index.ts (public barrel)', () => {
 
     it('Form and AdminForm are the same component (documented alias)', () => {
       expect(lib.Form).toBe(lib.AdminForm)
+    })
+
+    it('notify is the sonner toast, the one the mounted Sonner shows', async () => {
+      const sonner = await vi.importActual<typeof import('sonner')>('sonner')
+      expect(lib.notify).toBe(sonner.toast)
     })
   })
 

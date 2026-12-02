@@ -117,9 +117,20 @@ export {
 // FEEDBACK COMPONENTS
 // ============================================================================
 export { Alert, AlertDescription, AlertTitle } from '../ui/alert'
-export { toast } from '../hooks/use-toast'
-export { Toaster } from '../ui/toaster'
+export {
+  /** @deprecated The shadcn toast: it only shows under the shadcn `Toaster`, and apps mount `Sonner`. Use `notify`. */
+  toast,
+} from '../hooks/use-toast'
+export {
+  /** @deprecated The shadcn toaster: mount `Sonner` and call `notify` instead. */
+  Toaster,
+} from '../ui/toaster'
 export { Toaster as Sonner } from '../ui/sonner'
+/**
+ * sonner's `toast`, the one the library's own toasts use and the mounted `Sonner` shows:
+ * `notify.success('Saved')`, `notify.error('Failed', { description })`.
+ */
+export { toast as notify } from 'sonner'
 export { Skeleton } from '../ui/skeleton'
 
 // Page Skeletons (Compound Component + Presets)
