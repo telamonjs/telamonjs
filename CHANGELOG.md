@@ -1,5 +1,13 @@
 # Changelog
 
+## cli 1.17.0 (2026-12-02)
+
+- `@telamonjs/cli` `generate module`:
+  - **Tab icons:** detail tabs carry icons. A new `tabs.ts` gets `icon?` and `color?` on `DetailTab`. The Data tab gets `FileText`, and each child tab gets the child module's icon. An existing `tabs.ts` keeps working, with no migration.
+  - **Rail layout:** a new `detail.layout: 'rail'` renders the detail hub's sections as an `AdminPortal` rail below the one-line header. It opens on "All sections".
+  - **Lint:** `telamonjs lint` accepts an `AdminPortal` hub.
+  - **Compatibility:** no ui upgrade is needed beyond 1.29.0.
+
 ## ui 1.30.0 (2026-12-02)
 
 `@telamonjs/ui` `KanbanBoard` changes, all backward compatible:
