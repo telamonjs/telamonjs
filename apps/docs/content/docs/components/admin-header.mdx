@@ -22,7 +22,8 @@ import { AdminHeader } from '@telamonjs/ui'
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `I18nText` | - | Page title (required) |
-| `description` | `I18nText` | - | Secondary line under the title |
+| `description` | `I18nText \| ReactNode` | - | Secondary line under the title, small |
+| `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
 | `icon` | `string \| IconComponent` | - | Header icon — string key resolved via `getIcon()` (preferred) or a direct component |
 | `status` | `DashboardStatus` | - | Status indicator (`'online' \| 'offline' \| 'loading' \| 'error'`) |
 | `statusLabel` | `I18nText` | - | Label next to the status dot |
@@ -67,5 +68,6 @@ See [Provider Setup](/docs/patterns/provider-setup) for the icon resolver config
 ## Related
 
 - [ShellPage](/docs/components/shell-page) — container providing fullscreen context
+- [DetailHeader](/docs/components/detail-header) — this header for a record's page, from a `DialogHeaderConfig`
 - [AdminTabs](/docs/components/admin-tabs) — tabs below the header
 - [TabToolbar](/docs/components/tab-toolbar) — toolbar inside tab panels

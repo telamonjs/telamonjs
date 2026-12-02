@@ -32,6 +32,20 @@ describe('AdminHeader', () => {
     })
   })
 
+  describe('Badges and description', () => {
+    it('renders badges after the title, in the heading row', () => {
+      render(<AdminHeader title='Order 12' badges={<span>Paid</span>} />)
+      const row = screen.getByRole('heading', { level: 1 }).parentElement
+      expect(row).toContainElement(screen.getByText('Paid'))
+      expect(row).toHaveClass('flex-wrap')
+    })
+
+    it('renders a ReactNode description as is', () => {
+      render(<AdminHeader title='Order 12' description={<em>since 2020</em>} />)
+      expect(screen.getByText('since 2020').tagName).toBe('EM')
+    })
+  })
+
   describe('Icon — string (preferred in link-mode)', () => {
     it('resolves string icon via getIcon and renders it', () => {
       render(<AdminHeader title='Estoque' icon='Home' />)

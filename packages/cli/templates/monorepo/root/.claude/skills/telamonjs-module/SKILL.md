@@ -205,9 +205,10 @@ export default defineModule({
 - **Row actions**: one inline action at most, the rest in the row's "..." menu. With `detail`, the "Open
   record" arrow is the inline one (the view's header offers it too); without it, view, edit and delete
   are all in the menu. Do not put an eye or a trash button back on every row.
-- **The detail hub's header** is the dialogs' header: title, subtitle, status badge and stats, and an Edit
-  button for users with the write permission that opens the list's edit dialog on the page. Its data tab
-  follows the view's body.
+- **The detail hub's header** is the view dialog's header drawn as one compact line (`DetailHeader`):
+  icon, title and subtitle, the status and the stats as badges, and at the right, always in this order,
+  the view header's extra `actions`, Edit (for writers; opens the list's edit dialog on the page), then
+  maximize. Never put stat cards back above the tabs. Its data tab follows the view's body.
 - **Customize dialogs once, in `config.custom.tsx`**: the list and the detail hub both follow (view header,
   `getForView`, the edit dialog's sections, `useTabs`, header and size). Never patch the hub for it.
 - **`color`**: the icon color of those headers (`'emerald'`, any ui `ColorPreset`). Default: the first

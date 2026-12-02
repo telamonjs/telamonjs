@@ -8,60 +8,10 @@ import {
   getColorClasses,
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
-import { Badge } from '../../ui/badge'
-import { StatusBadge } from '../base/StatusBadge'
 import { StatsRow } from './StatsGrid'
+import { HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
-import { isMessageRef } from '../../i18n/msg'
-import type { I18nText } from '../../i18n/msg'
-import type {
-  DialogHeaderProps,
-  DialogHeaderConfig,
-} from '../../types/dialog-header'
-
-/**
- * Resolve an I18nText/function value from config. `text` is passed in (never
- * called via useText() here) so this stays a plain, non-hook helper. The
- * function form may itself return a MessageRef, so its result goes through `text()` too.
- */
-function resolveString<T>(
-  item: T | null,
-  value: I18nText | ((item: T) => I18nText | null | undefined) | undefined,
-  text: ReturnType<typeof useText>
-): string {
-  if (!value) return ''
-  if (typeof value === 'function') {
-    if (!item) return ''
-    return text(value(item) ?? undefined) ?? ''
-  }
-  return text(value) ?? ''
-}
-
-/**
- * Resolve `subtitle`: I18nText/MessageRef is translated, any other ReactNode is
- * rendered as is; the function form receives the item (and may return either).
- */
-function resolveSubtitle<T>(
-  item: T | null,
-  value: DialogHeaderConfig<T>['subtitle'],
-  text: ReturnType<typeof useText>
-): React.ReactNode {
-  const v = typeof value === 'function' ? (item ? value(item) : null) : value
-  if (v == null || v === false || v === '') return null
-  return isMessageRef(v) ? text(v) : (v as React.ReactNode)
-}
-
-/**
- * Get nested value from object using dot notation
- */
-function getNestedValue(obj: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce(
-      (current, key) => (current as Record<string, unknown> | undefined)?.[key],
-      obj
-    )
-}
+import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
 
 /**
  * DialogHeaderContent Component
@@ -122,37 +72,6 @@ export function DialogHeaderContent<T>({
   const actions = resolveActions(config.actions, { mode, title, item })
   const hasStats = Boolean(config.stats && item)
 
-  // Resolve badge
-  const renderBadge = () => {
-    if (!config.badge || !item) return null
-
-    const { field, variants, tones, getTone, labels, getVariant, getLabel } = config.badge
-    const fieldValue = getNestedValue(item, field)
-    const fieldKey = String(fieldValue)
-
-    // Get label
-    const label = getLabel
-      ? text(getLabel(item))
-      : text(labels?.[fieldKey]) || fieldKey
-
-    // Toned: the StatusBadge of a list's status column, neutral without a tone
-    if (tones || getTone) {
-      const tone = getTone ? getTone(item) : (tones?.[fieldKey] ?? 'neutral')
-      return <StatusBadge tone={tone} label={label} className='ml-2' />
-    }
-
-    // Get variant
-    const variant = getVariant
-      ? getVariant(item)
-      : variants?.[fieldKey] || 'secondary'
-
-    return (
-      <Badge variant={variant} className='ml-2'>
-        {label}
-      </Badge>
-    )
-  }
-
   return (
     <div
       className={cn(
@@ -180,7 +99,9 @@ export function DialogHeaderContent<T>({
                     ? t('common.create')
                     : t('common.loading'))}
               </h2>
-              {renderBadge()}
+              {config.badge && item && (
+                <HeaderBadge item={item} badge={config.badge} text={text} className='ml-2' />
+              )}
             </div>
             {subtitle && (
               // div, not p: a ReactNode subtitle may hold block elements

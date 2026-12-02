@@ -362,10 +362,13 @@ Each part is plain config: `config.custom.tsx` replaces any of it
 
 The hub (`[id]/page.tsx`) reads the list's final config (`config.custom.tsx`
 included), so a dialog customized once shows the same on the list and on the hub.
-Its header is the view's (`dialogs.view.headerConfig`, else `header`) with
-`DialogHeaderContent`: the title, the subtitle, the status badge and the stats,
-plus an Edit button (primary, with the `Pencil` icon) for users with the write
-permission (not for `readOnly` or `insertOnly`). It fetches the record with
+Its header is the view's (`dialogs.view.headerConfig`, else `header`) drawn as
+one line by `DetailHeader` (the height of `AdminHeader`): the icon, the title and
+the subtitle under it, then the status (toned) and the stats as inline badges
+("2 pets"). At the right, always in this order: the view header's own `actions`
+(but the generated `openRecord`, which leads to this page), an Edit button
+(primary, with the `Pencil` icon, icon-only below `sm`) for users with the write
+permission (not for `readOnly` or `insertOnly`), and the maximize button. It fetches the record with
 `mutations.getForView` (else the client's `getById`), the same query as the data
 tab. Edit opens the list's edit dialog on the page (`CrudEditDialog` with the
 config: the form sections, `useTabs`, `dialogs.edit.headerConfig` and `size`,

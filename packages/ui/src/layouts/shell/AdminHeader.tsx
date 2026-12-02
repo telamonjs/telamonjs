@@ -10,13 +10,18 @@ import { useShellPage } from './ShellPageContext'
 import type { IconComponent } from '../../types/menu'
 import { getIcon } from '../../utils/icon'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
-import type { I18nText } from '../../i18n/msg'
+import { isMessageRef, type I18nText } from '../../i18n/msg'
 
 export interface AdminHeaderProps {
   /** Literal or `msg()` (I18nText) */
   title: I18nText
-  /** Literal or `msg()` (I18nText) */
-  description?: I18nText
+  /** Second line, small: a literal, a `msg()` or any ReactNode (rendered as is) */
+  description?: I18nText | ReactNode
+  /**
+   * Badges right after the title (e.g. a `StatusBadge` and stat badges). They
+   * wrap under the title on narrow screens; the actions stay at the right.
+   */
+  badges?: ReactNode
   /**
    * Header icon. Accepts a string key resolved via `getIcon()` (preferred in link-mode
    * to avoid dual-instance TS errors) or a direct icon component.
@@ -61,6 +66,7 @@ function renderAdminHeaderIcon(
 export function AdminHeader({
   title,
   description,
+  badges,
   icon,
   status,
   statusLabel,
@@ -92,13 +98,17 @@ export function AdminHeader({
           </div>
         )}
         <div className='min-w-0'>
-          <h1 className='text-lg font-semibold truncate leading-tight'>
-            {text(title)}
-          </h1>
-          {description && (
-            <p className='text-xs text-muted-foreground truncate'>
-              {text(description)}
-            </p>
+          <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            <h1 className='min-w-0 max-w-full text-lg font-semibold truncate leading-tight'>
+              {text(title)}
+            </h1>
+            {badges}
+          </div>
+          {description != null && description !== false && description !== '' && (
+            // div, not p: a ReactNode description may hold block elements
+            <div className='text-xs text-muted-foreground truncate'>
+              {isMessageRef(description) ? text(description) : description}
+            </div>
           )}
         </div>
       </div>

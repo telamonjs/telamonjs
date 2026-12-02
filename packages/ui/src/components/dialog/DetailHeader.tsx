@@ -1,0 +1,72 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { AdminHeader } from '../../layouts/shell/AdminHeader'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
+import { StatBadges } from './StatsGrid'
+import type { DialogHeaderConfig } from '../../types/dialog-header'
+
+export interface DetailHeaderProps<T> {
+  /**
+   * A dialog header config, usually the view dialog's `headerConfig`: `icon`,
+   * `title`, `subtitle`, `badge` (the status, in its tone), `stats` (inline
+   * badges) and `actions`. `iconColor`, `gradient` and `stats.columns` belong
+   * to the dialog and are not used here.
+   */
+  config: DialogHeaderConfig<T>
+  /** The record; `null` while it loads (the title reads "Loading", no badges). */
+  item: T | null
+  /** Controls after `config.actions` and before the maximize button, e.g. Edit. */
+  actions?: ReactNode
+  /** The maximize button, which toggles the `ShellPage` fullscreen (default `true`). */
+  maximizable?: boolean
+  className?: string
+}
+
+/**
+ * DetailHeader — the one-line header of a record's page: `AdminHeader` fed
+ * from a `DialogHeaderConfig`. Icon, title and the subtitle under it; the
+ * status and the stats as badges after the title; at the right, always in this
+ * order, `config.actions`, `actions` and the maximize button.
+ *
+ * @example
+ * ```tsx
+ * <ShellPage>
+ *   <DetailHeader config={ordersConfig.dialogs?.view?.headerConfig ?? header} item={data ?? null} actions={editButton} />
+ *   <AdminTabs tabs={tabs} value={tab} onValueChange={setTab} />
+ * </ShellPage>
+ * ```
+ */
+export function DetailHeader<T>({ config, item, actions, maximizable = true, className }: DetailHeaderProps<T>) {
+  const t = useTelamonjsT()
+  const text = useText()
+  // ponytail: no DialogDefaultsProvider fallback here: its default is a dialog's (e.g. a link to this very page)
+  const extra = typeof config.actions === 'function' ? config.actions(item) : config.actions
+  const hasActions = (extra != null && extra !== false) || actions != null
+  return (
+    <AdminHeader
+      title={resolveString(item, config.title, text) || t('common.loading')}
+      description={resolveSubtitle(item, config.subtitle, text)}
+      icon={config.icon}
+      badges={
+        item && (config.badge || config.stats) ? (
+          <>
+            {config.badge && <HeaderBadge item={item} badge={config.badge} text={text} />}
+            {config.stats && <StatBadges item={item} stats={config.stats} />}
+          </>
+        ) : null
+      }
+      actions={
+        hasActions ? (
+          <>
+            {extra}
+            {actions}
+          </>
+        ) : undefined
+      }
+      allowFullscreen={maximizable}
+      className={className}
+    />
+  )
+}

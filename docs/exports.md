@@ -120,6 +120,7 @@ Runtime:
 - `DetailCard` — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailCardHeader`
 - `DetailField` — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailHeader`
 - `DetailLayout` — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailPage`
 - `DetailStatsGrid` — deprecated here, import from `@telamonjs/ui/detail`
@@ -470,6 +471,7 @@ Types:
 - `DetailCardHeaderProps` (type)
 - `DetailCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailFieldProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `DetailHeaderProps` (type)
 - `DetailLayoutMode` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailLayoutProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailStatsGridProps` (type) — deprecated here, import from `@telamonjs/ui/detail`

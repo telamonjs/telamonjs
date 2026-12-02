@@ -343,9 +343,11 @@ of its button and column), and `view.stats` as stat cards in the view. With
 value (`DetailCard` `layout='vertical'`), leaving out the empty ones (`hideEmpty`)
 and those the header shows (display, subtitle, status, stats). The hub reads the
 list's final config, `config.custom.tsx` included: its header is the view's
-(`dialogs.view.headerConfig`, else `header`, with `DialogHeaderContent`), its
+(`dialogs.view.headerConfig`, else `header`) drawn as one line by `DetailHeader`
+(icon, title, the subtitle under it, the status and the stats as badges; at the
+right the view header's own actions but "Open record", Edit, then maximize), its
 record comes from `mutations.getForView` (else `getById`), and its Edit button
-(for users with the write permission) opens the list's edit dialog on the page
+(for users with the write permission, icon-only below `sm`) opens the list's edit dialog on the page
 (`CrudEditDialog`: form sections, `useTabs`, the edit header, `size`, `getForEdit`,
 `update`) and refetches the record after saving. All of it is plain `dialogs.*`
 config: customize it once in `config.custom.tsx` and the list and the hub follow.

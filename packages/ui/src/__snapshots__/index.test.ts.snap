@@ -109,6 +109,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "DetailCard",
   "DetailCardHeader",
   "DetailField",
+  "DetailHeader",
   "DetailLayout",
   "DetailPage",
   "DetailStatsGrid",

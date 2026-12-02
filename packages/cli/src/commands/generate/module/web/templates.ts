@@ -451,7 +451,22 @@ function renderDialogParts(mod: NormalizedModule, section: number): string {
 ${mod.detail ? "// the arrow of the row's \"Open record\", on the view header's too\nconst ArrowRight = getIcon('ArrowRight')\n\n" : ''}export const header: DialogHeaderConfig<${mod.model}> = {
 ${lines.map(l => `  ${l}`).join('\n')}
 }
-
+${
+  mod.detail
+    ? `
+/** The view header's way to the detail page (/admin/${mod.name}/<id>); that page leaves it out of its own header. */
+export const openRecord = (item: ${mod.model} | null) =>
+  item ? (
+    <Button asChild size='sm' variant='outline'>
+      <Link href={\`/admin/${mod.name}/\${item.id}\`}>
+        <Msg k='telamonjs.common.openRecord' />
+        <ArrowRight className='h-4 w-4' />
+      </Link>
+    </Button>
+  ) : null
+`
+    : ''
+}
 /** The view dialog's body (a row click opens it): the fields it has, but those the header shows. */
 function RecordView({ row }: { row: ${mod.model} }) {
 ${usesFormat ? '  const format = useFormat()\n' : ''}  return (
@@ -716,22 +731,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
       urlParam: 'view',
       title: (item) => ${title('item')},
       size: 'lg',
-      headerConfig: ${
-        mod.detail
-          ? `{
-        ...header,
-        actions: (item) =>
-          item ? (
-            <Button asChild size='sm' variant='outline'>
-              <Link href={\`/admin/${mod.name}/\${item.id}\`}>
-                <Msg k='telamonjs.common.openRecord' />
-                <ArrowRight className='h-4 w-4' />
-              </Link>
-            </Button>
-          ) : null,
-      }`
-          : 'header'
-      },
+      headerConfig: ${mod.detail ? '{ ...header, actions: openRecord }' : 'header'},
       renderContent: (row) => <RecordView row={row} />,
     },${ro || mod.insertOnly ? '' : `
     edit: { urlParam: 'edit', title: (item) => ${title('item')}, headerConfig: header${tabs} },`}${ro ? '' : `
@@ -1239,9 +1239,10 @@ export function renderDetailPage(mod: NormalizedModule): string {
   const editable = !mod.readOnly && !mod.insertOnly
   const reactImport = editable ? "import { useState } from 'react'\n" : ''
   const query = editable ? 'useQuery, useQueryClient' : 'useQuery'
-  const ui = editable ? 'AdminTabs, Button, CrudEditDialog, DialogHeaderContent, ShellPage, useTabUrlSync' : 'AdminTabs, DialogHeaderContent, ShellPage, useTabUrlSync'
+  const ui = editable ? 'AdminTabs, Button, CrudEditDialog, DetailHeader, ShellPage, useTabUrlSync' : 'AdminTabs, DetailHeader, ShellPage, useTabUrlSync'
   const editState = editable
-    ? `  const queryClient = useQueryClient()
+    ? `  const t = useTelamonjsT()
+  const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const { dialogs, form, mutations } = ${config}
   const canEdit =
@@ -1249,13 +1250,16 @@ export function renderDetailPage(mod: NormalizedModule): string {
 `
     : ''
   const actions = editable
-    ? `canEdit && data ? (
-              <Button size='sm' onClick={() => setEditing(true)}>
-                <Pencil className='h-4 w-4' />
-                <Msg k='telamonjs.common.edit' />
-              </Button>
-            ) : null`
-    : 'undefined'
+    ? `
+          canEdit && data ? (
+            // below sm only the icon: the actions keep their width and the title truncates
+            <Button size='sm' onClick={() => setEditing(true)} aria-label={t('common.edit')} title={t('common.edit')}>
+              <Pencil className='h-4 w-4' />
+              <span className='hidden sm:inline'>{t('common.edit')}</span>
+            </Button>
+          ) : null
+        `
+    : ''
   const editDialog = editable
     ? `
       {canEdit && (
@@ -1275,33 +1279,34 @@ export function renderDetailPage(mod: NormalizedModule): string {
 ${reactImport}import { useParams } from 'next/navigation'
 import { ${query} } from '@tanstack/react-query'
 import { ${ui} } from '@telamonjs/ui'
-${editable ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { useSession } from '@/hooks/use-session'
+${editable ? "import { useTelamonjsT } from '@telamonjs/ui/i18n'\n" : ''}import { useSession } from '@/hooks/use-session'
 import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
 ${editable ? "import { getIcon } from '@/lib/icons'\n" : ''}import { can } from '@/lib/permissions'
-import { ${config}, header } from '../config'
+import { ${config}, header, openRecord } from '../config'
 import { tabs } from './tabs'
 ${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
-// The detail hub of a ${mod.name} record: the header of its view dialog (name, second line, status, stats${
-    editable ? ', Edit for writers' : ''
-  }) and the tabs of tabs.ts.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
+// The detail hub of a ${mod.name} record: a one-line header from its view dialog's (name, second line,
+// status and stats as badges; at the right its actions${editable ? ', Edit for writers' : ''} and maximize) and the tabs of tabs.ts.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
 // It reads the list's final config (config.custom.tsx included): the view dialog's header and fetch${editable ? ', the edit dialog' : ''}.
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
   const { user } = useSession()
   const { data } = useQuery(${detailQuery(mod)})
+  const viewHeader = ${config}.dialogs?.view?.headerConfig ?? header
 ${editState}  const visible = tabs.filter((t) => !t.permission || can(user, t.permission)).sort((a, b) => a.order - b.order)
   const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id) })
 
   return (
     <ShellPage>
-      <DialogHeaderContent
+      <DetailHeader
         item={data ?? null}
         config={{
-          ...(${config}.dialogs?.view?.headerConfig ?? header),
-          // the view's "Open record" leads here: ${editable ? 'Edit for writers instead' : 'the app default instead'}
-          actions: ${actions},
-        }}
-        mode='view'
+          ...viewHeader,
+          // the view's "Open record" leads here: left out; the other actions of config.custom.tsx stay
+          actions: viewHeader.actions === openRecord ? undefined : viewHeader.actions,
+        }}${editable ? `
+        actions={${actions}}` : ''}
+        maximizable
       />
       <AdminTabs
         tabs={visible.map(({ id: value, label, component: Tab }) => ({ value, label, content: <Tab id={id} /> }))}

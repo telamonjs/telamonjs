@@ -300,7 +300,6 @@ describe('planWeb — single-file messages and menu', () => {
 
   it('the view dialog of a module with a detail page offers "Open record" in its header', () => {
     const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
-    expect(communities).toMatch(/headerConfig: \{\s+\.\.\.header,\s+actions: \(item\) =>/)
     expect(communities).toContain('<Link href={`/admin/communities/${item.id}`}>')
     expect(communities).toContain('<Msg k="telamonjs.common.openRecord" />')
     const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
@@ -330,20 +329,39 @@ describe('planWeb — single-file messages and menu', () => {
     expect(tab).toContain("name: 'kind'")
   })
 
-  it('the detail page header: title, subtitle and status badge of the dialog header, Edit for writers that opens the edit dialog there', () => {
+  it('the detail page header: one line (DetailHeader) from the view header, Edit for writers that opens the edit dialog there', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
-    expect(page).toContain("import { communitiesConfig, header } from '../config'")
-    expect(page).toMatch(/<DialogHeaderContent\s/)
+    expect(page).toContain("import { communitiesConfig, header, openRecord } from '../config'")
+    expect(page).toMatch(/<DetailHeader\s/)
+    expect(page).not.toContain('DialogHeaderContent')
     expect(page).toContain("can(user, 'communities.write')")
     // the record and the list are refetched after saving
     expect(page).toContain("queryClient.invalidateQueries({ queryKey: ['communities'] })")
-    expect(page).not.toContain('AdminHeader')
+  })
+
+  it('the detail header actions: the extras of the final view header (not its own "Open record"), Edit, maximize', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    // the view's "Open record" leads to this page: left out; any other actions of config.custom.tsx stay
+    expect(page).toMatch(/actions:\s+viewHeader\.actions === openRecord \? undefined : viewHeader\.actions,/)
+    expect(page).toMatch(/actions=\{\s*canEdit && data \?/)
+    expect(page).toContain('maximizable')
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    expect(config).toContain('export const openRecord = (item: Community | null) =>')
+    expect(config).toMatch(/headerConfig: \{ \.\.\.header, actions: openRecord \}/)
+  })
+
+  it('the detail header: Edit shows only its icon below sm, labelled', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    const button = page.slice(page.indexOf('<Button'), page.indexOf('</Button>'))
+    expect(button).toContain("aria-label={t('common.edit')}")
+    expect(button).toContain("title={t('common.edit')}")
+    expect(button).toContain('<span className="hidden sm:inline">{t(\'common.edit\')}</span>')
   })
 
   it('the detail page follows config.custom.tsx: the view header, getForView and the edit dialog of the final config', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
     // the header the view dialog shows (a custom subtitle or stats), the base header without one
-    expect(page).toContain('...(communitiesConfig.dialogs?.view?.headerConfig ?? header),')
+    expect(page).toContain('const viewHeader = communitiesConfig.dialogs?.view?.headerConfig ?? header')
     // the record the view dialog fetches (computed fields for the stats), getById without getForView
     expect(page).toContain('(communitiesConfig.mutations.getForView ?? communitiesApi.getById)(id)')
     expect(page).not.toMatch(/queryFn: \(\) => communitiesApi\.getById\(id\)/)

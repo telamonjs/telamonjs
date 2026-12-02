@@ -796,8 +796,9 @@ when it is missing (and warns when the package has no `exports` map).
 
 A definition with `detail: { tabs: [...] }` also gets a detail hub at
 `/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the view dialog's header
-through `DialogHeaderContent` with an Edit button that opens `CrudEditDialog` for
-writers, `AdminTabs`, `useTabUrlSync`; it reads the list's final config, so
+as one line through [`DetailHeader`](/docs/components/detail-header): status and
+stats as badges, then the view's own actions, an Edit button that opens
+`CrudEditDialog` for writers and maximize, `AdminTabs`, `useTabUrlSync`; it reads the list's final config, so
 `config.custom.tsx` changes the dialogs of the list and the hub at once), a `[id]/tabs.ts` registry with one import and one
 line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
 record's fields for the tab with id `data`, but the empty ones and those the
@@ -5882,8 +5883,11 @@ For each module the run writes:
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
 has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
-hub's header is the view dialog's header (title, subtitle, status badge, stats) with an Edit button
-for users with `projects.write`: it opens the list's edit dialog on the page. The hub reads the list's
+hub's header is the view dialog's header drawn as one compact line
+([`DetailHeader`](/docs/components/detail-header)): the icon, the title and the subtitle under it,
+the status and the stats as badges ("12 tasks"), and at the right, always in this order, the view
+header's own actions, an Edit button for users with `projects.write` and the maximize button. Edit
+opens the list's edit dialog on the page. The hub reads the list's
 final config, so what `config.custom.tsx` changes in the dialogs shows on both.
 
 ## 4. Customize without editing generated files
@@ -9387,7 +9391,8 @@ import { AdminHeader } from '@telamonjs/ui'
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `I18nText` | - | Page title (required) |
-| `description` | `I18nText` | - | Secondary line under the title |
+| `description` | `I18nText \| ReactNode` | - | Secondary line under the title, small |
+| `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
 | `icon` | `string \| IconComponent` | - | Header icon — string key resolved via `getIcon()` (preferred) or a direct component |
 | `status` | `DashboardStatus` | - | Status indicator (`'online' \| 'offline' \| 'loading' \| 'error'`) |
 | `statusLabel` | `I18nText` | - | Label next to the status dot |
@@ -9432,8 +9437,73 @@ See [Provider Setup](/docs/patterns/provider-setup) for the icon resolver config
 ## Related
 
 - [ShellPage](/docs/components/shell-page) — container providing fullscreen context
+- [DetailHeader](/docs/components/detail-header) — this header for a record's page, from a `DialogHeaderConfig`
 - [AdminTabs](/docs/components/admin-tabs) — tabs below the header
 - [TabToolbar](/docs/components/tab-toolbar) — toolbar inside tab panels
+
+---
+
+# DetailHeader
+
+> The one-line header of a record's page, drawn by AdminHeader from a DialogHeaderConfig
+
+Source: apps/docs/content/docs/components/detail-header.mdx
+
+The header of a record's detail page, the height of [AdminHeader](/docs/components/admin-header) and
+built on it. It takes the same `DialogHeaderConfig` as the dialogs (usually the view dialog's
+`headerConfig`) and the record:
+
+- **Left:** the icon, the title (the page's `h1`, truncated when long) and the subtitle under it, small.
+- **After the title:** the status (`badge`) as a `StatusBadge` in its tone (`tones`/`getTone`), and
+  each `stats` item as a compact badge, value then label ("2 pets"). On narrow screens the badges wrap
+  under the title.
+- **Right, always in this order:** `config.actions`, the `actions` prop (e.g. Edit) and the maximize
+  button, which toggles the [ShellPage](/docs/components/shell-page) fullscreen.
+
+```tsx
+'use client'
+
+import { AdminTabs, Button, DetailHeader, ShellPage } from '@telamonjs/ui'
+import { ordersConfig, header } from '../config'
+
+<ShellPage>
+  <DetailHeader
+    config={ordersConfig.dialogs?.view?.headerConfig ?? header}
+    item={data ?? null}
+    actions={<Button size='sm' onClick={() => setEditing(true)}>Edit</Button>}
+  />
+  <AdminTabs tabs={tabs} value={activeTab} onValueChange={setTab} />
+</ShellPage>
+```
+
+`generate module` writes this header on every detail hub (`[id]/page.tsx`); see
+[Generate a module](/docs/guides/generate-module).
+
+---
+
+## Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
+| `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
+| `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize |
+| `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
+| `className` | `string` | - | Extra classes on the header |
+
+The stats resolve as in the dialogs: `value` may be a literal, a number, a `msg()` or a function of the
+record; `hidden` leaves one out; `href` turns its badge into a link.
+
+Unlike a dialog header, `DetailHeader` does not fall back to the `DialogDefaultsProvider` header
+actions: that default belongs to dialogs.
+
+---
+
+## Related
+
+- [AdminHeader](/docs/components/admin-header): the header bar it renders (`badges`, `description`)
+- [StatusBadge](/docs/components/status-badge): the status tones
+- [Dialogs](/docs/patterns/dialogs): `DialogHeaderConfig`
 
 ---
 

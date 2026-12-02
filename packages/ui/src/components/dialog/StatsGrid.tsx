@@ -6,6 +6,7 @@ import { cn } from '../../utils'
 import { renderIcon } from '../../utils/icon'
 import { getColorClasses } from '../../utils/color-presets'
 import { useText } from '../../i18n/use-t'
+import { Badge } from '../../ui/badge'
 import type { StatsGridProps, StatItem } from '../../types/dialog-header'
 
 type Text = ReturnType<typeof useText>
@@ -78,6 +79,27 @@ export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
       ))}
     </div>
   )
+}
+
+/**
+ * StatBadges - each visible stat as one compact badge ("2 pets": icon, value,
+ * label), for a one-line page header (`DetailHeader`). Same `value`, `hidden`
+ * and `href` resolution as the cards.
+ */
+export function StatBadges<T>({ item, stats }: StatsGridProps<T>) {
+  const text = useText()
+  return stats.items
+    .filter(stat => !isHidden(item, stat.hidden))
+    .map((stat, i) => (
+      <StatLink key={i} item={item} stat={stat} className='rounded-md'>
+        <Badge variant='secondary' data-slot='detail-stat' className='gap-1 font-normal'>
+          {renderIcon(stat.icon, 'h-3 w-3 text-muted-foreground')}
+          <span className='font-semibold'>{resolveValue(item, stat.value, text)}</span>{' '}
+          {/* the space keeps "2 pets" one phrase for screen readers (flex drops it visually) */}
+          <span>{text(stat.label)}</span>
+        </Badge>
+      </StatLink>
+    ))
 }
 
 /**

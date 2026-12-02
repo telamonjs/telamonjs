@@ -31,6 +31,9 @@ export type {
 
 // Dialog Header Components
 export { DialogHeaderContent } from '../components/dialog'
+// A record page's one-line header (AdminHeader fed from a DialogHeaderConfig)
+export { DetailHeader } from '../components/dialog'
+export type { DetailHeaderProps } from '../components/dialog/DetailHeader'
 export { StatsGrid } from '../components/dialog'
 export { DialogFrame } from '../components/dialog'
 export { SplitDialogFrame } from '../components/dialog'

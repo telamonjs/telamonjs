@@ -1,0 +1,60 @@
+---
+title: DetailHeader
+description: The one-line header of a record's page, drawn by AdminHeader from a DialogHeaderConfig
+---
+
+The header of a record's detail page, the height of [AdminHeader](/docs/components/admin-header) and
+built on it. It takes the same `DialogHeaderConfig` as the dialogs (usually the view dialog's
+`headerConfig`) and the record:
+
+- **Left:** the icon, the title (the page's `h1`, truncated when long) and the subtitle under it, small.
+- **After the title:** the status (`badge`) as a `StatusBadge` in its tone (`tones`/`getTone`), and
+  each `stats` item as a compact badge, value then label ("2 pets"). On narrow screens the badges wrap
+  under the title.
+- **Right, always in this order:** `config.actions`, the `actions` prop (e.g. Edit) and the maximize
+  button, which toggles the [ShellPage](/docs/components/shell-page) fullscreen.
+
+```tsx
+'use client'
+
+import { AdminTabs, Button, DetailHeader, ShellPage } from '@telamonjs/ui'
+import { ordersConfig, header } from '../config'
+
+<ShellPage>
+  <DetailHeader
+    config={ordersConfig.dialogs?.view?.headerConfig ?? header}
+    item={data ?? null}
+    actions={<Button size='sm' onClick={() => setEditing(true)}>Edit</Button>}
+  />
+  <AdminTabs tabs={tabs} value={activeTab} onValueChange={setTab} />
+</ShellPage>
+```
+
+`generate module` writes this header on every detail hub (`[id]/page.tsx`); see
+[Generate a module](/docs/guides/generate-module).
+
+---
+
+## Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
+| `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
+| `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize |
+| `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
+| `className` | `string` | - | Extra classes on the header |
+
+The stats resolve as in the dialogs: `value` may be a literal, a number, a `msg()` or a function of the
+record; `hidden` leaves one out; `href` turns its badge into a link.
+
+Unlike a dialog header, `DetailHeader` does not fall back to the `DialogDefaultsProvider` header
+actions: that default belongs to dialogs.
+
+---
+
+## Related
+
+- [AdminHeader](/docs/components/admin-header): the header bar it renders (`badges`, `description`)
+- [StatusBadge](/docs/components/status-badge): the status tones
+- [Dialogs](/docs/patterns/dialogs): `DialogHeaderConfig`

@@ -120,8 +120,11 @@ For each module the run writes:
 Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
 has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
-hub's header is the view dialog's header (title, subtitle, status badge, stats) with an Edit button
-for users with `projects.write`: it opens the list's edit dialog on the page. The hub reads the list's
+hub's header is the view dialog's header drawn as one compact line
+([`DetailHeader`](/docs/components/detail-header)): the icon, the title and the subtitle under it,
+the status and the stats as badges ("12 tasks"), and at the right, always in this order, the view
+header's own actions, an Edit button for users with `projects.write` and the maximize button. Edit
+opens the list's edit dialog on the page. The hub reads the list's
 final config, so what `config.custom.tsx` changes in the dialogs shows on both.
 
 ## 4. Customize without editing generated files

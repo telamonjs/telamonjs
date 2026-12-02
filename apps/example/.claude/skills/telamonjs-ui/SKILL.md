@@ -288,9 +288,10 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. `dialogs.*.urlParam` gives each
   dialog a deep link. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` + `useTabUrlSync`, no
-  form; `telamonjs lint` checks it). Its header is the dialogs' header (`<DialogHeaderContent item={data}
-  config={header} mode='view' />`: title, subtitle, status badge, stats) with an Edit button for writers
-  (`headerConfig.actions`) that opens the list's edit dialog right there (`<CrudEditDialog config={xConfig}
+  form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
+  config={header} actions={editButton} />`: icon, title and subtitle, the status and the stats as badges;
+  at the right, always in this order, `config.actions`, the `actions` prop, then maximize), with an Edit
+  button for writers (`actions`, primary, `Pencil`, last before maximize) that opens the list's edit dialog right there (`<CrudEditDialog config={xConfig}
   id open onOpenChange onSuccess />`: the same form, `dialogs.edit` and mutations as the list),
   then refetches the record. A data tab follows the view body's rule. In a monorepo the hub
   comes from `detail.tabs` in the module definition, and `[id]/tabs.ts` (owned) registers the tabs, each
