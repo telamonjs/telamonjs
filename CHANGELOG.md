@@ -1,5 +1,18 @@
 # Changelog
 
+## ui 1.30.0 (2026-12-02)
+
+`@telamonjs/ui` `KanbanBoard` changes, all backward compatible:
+- **Cards:** `renderCard` lets the app draw them.
+- **Column headers:** `renderColumnHeader` replaces the whole header, while `columnSummary` shows the count plus a sum (`money` in cents, or `number`). A paginated column takes its server figures from `column.total`.
+- **Moving a card:**
+  - An `onCardMove` that returns a promise moves the card optimistically and reverts it if the promise rejects.
+  - `confirmOnDrop` can cancel a drop.
+  - A column can refuse drags (`draggable: false`) and drops (`droppable: false`).
+- **Paging:** each column can show "Load more" (`hasMore` with `onLoadMore`).
+- **Keyboard:** moves use dnd-kit's keyboard sensor, with localized announcements.
+- **Layout:** columns have a fixed width and the board scrolls horizontally.
+
 ## ui 1.29.0, cli 1.16.2 (2026-12-02)
 
 - `@telamonjs/ui`:
