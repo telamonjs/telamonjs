@@ -207,7 +207,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
           : {}),
         empty: { ...list.empty, icon: list.empty?.icon ?? icon },
       },
-      ...(d.detail ? { detail: d.detail } : {}),
+      ...(d.detail ? { detail: { tabs: d.detail.tabs, layout: d.detail.layout ?? 'tabs' } } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),
       parents,
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },

@@ -43,7 +43,12 @@ describe('no-crud-pages', () => {
     expect(crudPages('hub', { '[id]/page.tsx': HUB })).toEqual([])
   })
 
-  it('rejects an [id]/page.tsx that is not a hub (no AdminTabs, or no useTabUrlSync)', () => {
+  it('accepts a rail hub: AdminPortal + useTabUrlSync, no form', () => {
+    const rail = HUB.replace(/AdminTabs/g, 'AdminPortal').replace('tabs: tabs.map((t) => t.id) }', 'tabs: tabs.map((t) => t.id), allowNone: true }')
+    expect(crudPages('rail', { '[id]/page.tsx': rail })).toEqual([])
+  })
+
+  it('rejects an [id]/page.tsx that is not a hub (no AdminTabs nor AdminPortal, or no useTabUrlSync)', () => {
     expect(crudPages('plain', { '[id]/page.tsx': 'export default function Page() { return null }\n' })).toEqual(['[id]/page.tsx'])
     expect(crudPages('no-sync', { '[id]/page.tsx': HUB.replace(/useTabUrlSync/g, 'useTabs') })).toEqual(['[id]/page.tsx'])
   })

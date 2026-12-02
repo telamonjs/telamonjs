@@ -386,6 +386,38 @@ describe('planWeb — single-file messages and menu', () => {
     expect(tab).toContain('<div className="p-4 lg:p-6">')
   })
 
+  it('tabs.ts: every generated tab carries an icon (Data: FileText, a sub-resource: its module icon); DetailTab declares icon and color', () => {
+    const tabs = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/tabs.ts'), 'utf-8')
+    expect(tabs).toContain("{ id: 'data', label: msg('communities.tabs.data'), order: 10, icon: 'FileText', component: DataTab },")
+    // no menu of its own: the dialog headers' fallback, the parent's icon
+    expect(tabs).toContain(
+      "{ id: 'community-visits', label: msg('community-visits.tab'), order: 30, icon: 'Home', permission: 'communities.read', component: CommunityVisitsTab },"
+    )
+    expect(tabs).toMatch(/^\s+icon\?: string$/m)
+    expect(tabs).toMatch(/^\s+color\?: PortalItem\['color'\]$/m)
+  })
+
+  it("detail.layout 'tabs' (the default): horizontal tabs, each with its icon", () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/plots/[id]/page.tsx'), 'utf-8')
+    expect(page).toMatch(/<AdminTabs\s/)
+    expect(page).not.toContain('AdminPortal')
+    expect(page).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
+    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),?\s*\}\)/)
+  })
+
+  it("detail.layout 'rail': the sections on a rail with icons (AdminPortal), the one-line header above it", () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
+    expect(page).not.toContain('AdminTabs')
+    expect(page.indexOf('<DetailHeader')).toBeLessThan(page.indexOf('<AdminPortal'))
+    const portal = page.slice(page.indexOf('<AdminPortal'), page.indexOf('/>', page.indexOf('mobileFill')))
+    // no ?tab: the "All sections" launcher (null); a list scrolls inside its panel on mobile
+    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),\s*allowNone: true,?\s*\}\)/)
+    expect(portal).toContain('keepAlive={false}')
+    expect(portal).toContain('mobileFill')
+    // the tab components pad themselves (DataTab) or are lists: full-bleed panels
+    expect(portal).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*color,\s*padded: false,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
+  })
+
   it('the view header\'s "Open record" carries the arrow of the row action', () => {
     const communities = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
     const open = communities.slice(communities.indexOf('<Link href'), communities.indexOf('</Link>'))
@@ -446,6 +478,53 @@ describe('planWeb — single-file messages and menu', () => {
     expect(report.findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
     // Every new key of en/es is a copy of the source text until someone translates it.
     expect(report.findings.every(f => /messages\/(en|es)\.json$/.test(f.file))).toBe(true)
+  })
+})
+
+describe('planWeb — a tabs.ts created before tab icons', () => {
+  // the owned file as an older generator wrote it: no icon nor color in DetailTab, one sub-resource still to come
+  const OLD_TABS = `import type { ComponentType } from 'react'
+import { msg, type I18nText } from '@telamonjs/ui/i18n'
+import { CommunityVisitsTab } from '@/app/admin/community-visits/_components/CommunityVisitsTab'
+import { DataTab } from '@/app/admin/communities/_components/DataTab'
+
+export interface DetailTab {
+  id: string
+  label: I18nText
+  order: number
+  permission?: string
+  component: ComponentType<{ id: string }>
+}
+
+// prettier-ignore
+export const tabs: DetailTab[] = [
+  { id: 'community-visits', label: msg('community-visits.tab'), order: 30, permission: 'communities.read', component: CommunityVisitsTab },
+  { id: 'data', label: msg('communities.tabs.data'), order: 10, component: DataTab },
+]
+`
+  let root: string
+  let path: string
+
+  beforeAll(async () => {
+    root = copyFixture()
+    path = join(root, 'apps/web/src/app/admin/communities/[id]/tabs.ts')
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, OLD_TABS)
+    const generated = await plan(root)
+    expect(generated.warnings).toEqual([])
+    generated.apply()
+  })
+
+  it('inserts the new tab line without an icon: the file keeps type-checking with no migration', () => {
+    const tabs = readFileSync(path, 'utf-8')
+    expect(tabs).toContain(
+      "{ id: 'access-entries', label: msg('access-entries.tab'), order: 40, permission: 'communities.read', component: AccessEntriesTab },"
+    )
+    expect(tabs).not.toContain('icon')
+  })
+
+  it('the regenerated hub compiles against it (tsc --noEmit)', () => {
+    typeCheckWeb(join(root, 'apps/web'))
   })
 })
 
@@ -531,10 +610,10 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
     expect(config).toMatch(/export const projectTasksConfigForProject = \(\s*projectId: string\s*\)/)
     expect(config).toMatch(/export const projectTasksConfigForTask = \(\s*taskId: string\s*\)/)
     expect(web('app/admin/projects/[id]/tabs.ts')).toContain(
-      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.project'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForProjectTab },"
+      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.project'), order: 20, icon: 'FileText', permission: 'project-tasks.read', component: ProjectTasksForProjectTab },"
     )
     expect(web('app/admin/tasks/[id]/tabs.ts')).toContain(
-      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForTaskTab },"
+      "{ id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, icon: 'FileText', permission: 'project-tasks.read', component: ProjectTasksForTaskTab },"
     )
     const messages = JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))
     expect(messages['project-tasks'].tabFor).toEqual({ project: 'Tasks', task: 'Projects' })

@@ -245,7 +245,7 @@ makes a partial unique, which needs the `partialIndexes` preview feature in the
 schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
 `list: { columns, search, sort, filters }` (a `json` field or a `multiple` enum
 is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
-`detail: { tabs }`, `parent: { field, tab, standalone }` or an array of them (a
+`detail: { tabs, layout }` (`layout`: `'tabs'`, the default, or `'rail'`), `parent: { field, tab, standalone }` or an array of them (a
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
 is also the dialog headers'), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up
@@ -291,9 +291,12 @@ A definition with `detail: { tabs: [...] }` also gets a detail hub at
 `/admin/<name>/<id>`: `[id]/page.tsx` (`ShellPage`, the view dialog's header
 as one line through [`DetailHeader`](/docs/components/detail-header): status and
 stats as badges, then the view's own actions, an Edit button that opens
-`CrudEditDialog` for writers and maximize, `AdminTabs`, `useTabUrlSync`; it reads the list's final config, so
+`CrudEditDialog` for writers and maximize, `AdminTabs`, `useTabUrlSync`; with
+`detail.layout: 'rail'`, `AdminPortal` instead: the sections on a vertical rail with
+their icons, opening on an "All sections" launcher; it reads the list's final config, so
 `config.custom.tsx` changes the dialogs of the list and the hub at once), a `[id]/tabs.ts` registry with one import and one
-line per tab in alphabetical order, and `_components/DataTab.tsx` showing the
+line per tab in alphabetical order (each generated line with an `icon`: `FileText` for
+`data`, a sub-resource's module icon for its tab; `color` tints it on the rail), and `_components/DataTab.tsx` showing the
 record's fields for the tab with id `data`, but the empty ones and those the
 header shows (any other id gets an owned stub to fill). The list gets an "Open
 record" row action to the hub, its only inline one: view, edit and delete go to
@@ -517,7 +520,7 @@ Portuguese.
 | `portal-size` | warning | A view dialog body with more than 5 tabs: use `dialogs.view.portal` |
 | `form-span` | error | A field `span` other than `'1'`, `'2'`, `'3'`, `'12'` or `'full'` |
 | `no-fetch-in-config` | error | `fetch()` in `config.tsx`: only `src/lib/api/<module>-client.ts` calls `fetch` |
-| `no-crud-pages` | error | `adicionar/page.tsx`, `new/page.tsx`, `[id]/editar/page.tsx`, `[id]/edit/page.tsx`, or an `[id]/page.tsx` that is not a detail hub, next to a `config.tsx`: CRUD happens in the list's dialogs. A hub (renders `AdminTabs`, calls `useTabUrlSync`, no form: no `<form>`, no `*Form` component, no `react-hook-form`) passes, as `generate module` writes it |
+| `no-crud-pages` | error | `adicionar/page.tsx`, `new/page.tsx`, `[id]/editar/page.tsx`, `[id]/edit/page.tsx`, or an `[id]/page.tsx` that is not a detail hub, next to a `config.tsx`: CRUD happens in the list's dialogs. A hub (renders `AdminTabs` or `AdminPortal`, calls `useTabUrlSync`, no form: no `<form>`, no `*Form` component, no `react-hook-form`) passes, as `generate module` writes it |
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` instead of using `getIcon('Name')` from `@/lib/icons` |
 | `no-raw-link` | error | A raw `<a>` or next/link `<Link>` for navigation instead of `<Button asChild><Link /></Button>` (external `target='_blank'`, downloads, `mailto:` and `tel:` are allowed) |
 | `button-icon-size` | warning | An icon inside a `Button` whose `className` lacks `h-4 w-4` or `size-4` |

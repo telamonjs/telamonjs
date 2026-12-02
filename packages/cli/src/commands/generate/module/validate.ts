@@ -266,6 +266,10 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         if (typeof t.order !== 'number') add(`${at}.order`, 'must be a number')
       })
     }
+    if (isObj(d.detail)) {
+      for (const key of Object.keys(d.detail)) if (key !== 'tabs' && key !== 'layout') add('detail', `unknown key "${key}" (expected one of: tabs, layout)`)
+      if (d.detail.layout !== undefined && d.detail.layout !== 'tabs' && d.detail.layout !== 'rail') add('detail.layout', "must be 'tabs' | 'rail'")
+    }
   }
 
   // ── parent ────────────────────────────────────────────────────────────────

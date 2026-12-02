@@ -91,8 +91,12 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The quoted `permission` literal of a generated line. */
 const permissionOf = (line: string) => line.match(/\bpermission: ('(?:[^'\\]|\\.)*')/)?.[1]
 
-/** One tab into a `tabs.ts`: its import and its entry, each at its sorted place; an existing key is left alone but for its permission. */
-function insertTab(plan: GenerationPlan, path: string, line: TabLine, manual: string): void {
+/**
+ * One tab into a `tabs.ts`: its import and its entry, each at its sorted place; an existing key is left alone but for its permission.
+ * A file created before tab icons (no `icon?:` in its `DetailTab`) gets the entry without its icon: it keeps type-checking.
+ */
+function insertTab(plan: GenerationPlan, path: string, tab: TabLine, manual: string): void {
+  const line = /^\s*icon\?:/m.test(plan.read(path) ?? '') ? tab : { ...tab, entry: tab.entry.replace(/ icon: '[^']*',/, '') }
   plan.insertLine(path, { item: TAB_IMPORT, line: line.import }, manual)
   plan.insertLine(path, { start: /^export const tabs\b/, end: /^\]/, item: TAB_ENTRY, line: line.entry }, manual)
   const id = line.entry.match(TAB_ENTRY)?.[1]

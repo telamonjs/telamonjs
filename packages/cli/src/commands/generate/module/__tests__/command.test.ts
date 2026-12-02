@@ -92,8 +92,8 @@ describe('generate module — command end to end', () => {
     )
     const tabs = readFileSync(join(cwd, admin, 'communities/[id]/tabs.ts'), 'utf-8')
     expect(tabs.split('\n').filter((l) => /^\s*\{ id: '/.test(l)).map((l) => l.trim())).toEqual([
-      "{ id: 'community-visits', label: msg('community-visits.tab'), order: 30, permission: 'communities.read', component: CommunityVisitsTab },",
-      "{ id: 'data', label: msg('communities.tabs.data'), order: 10, component: DataTab },",
+      "{ id: 'community-visits', label: msg('community-visits.tab'), order: 30, icon: 'FileText', permission: 'communities.read', component: CommunityVisitsTab },",
+      "{ id: 'data', label: msg('communities.tabs.data'), order: 10, icon: 'FileText', component: DataTab },",
       "{ id: 'history', label: msg('communities.tabs.history'), order: 20, component: HistoryTab },",
     ])
     // the owned tab stub and the registry carry no generated header: the app edits them

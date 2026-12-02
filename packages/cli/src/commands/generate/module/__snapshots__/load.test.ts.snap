@@ -20,6 +20,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
     {
       "color": "blue",
       "detail": {
+        "layout": "tabs",
         "tabs": [
           {
             "id": "data",
@@ -311,6 +312,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
     {
       "color": "blue",
       "detail": {
+        "layout": "tabs",
         "tabs": [
           {
             "id": "data",

@@ -1174,18 +1174,19 @@ export interface TabLine {
 export function ownTabLines(mod: NormalizedModule): TabLine[] {
   return (mod.detail?.tabs ?? []).map(t => ({
     import: `import { ${tabComponent(t.id)} } from '@/app/admin/${mod.name}/_components/${tabComponent(t.id)}'`,
-    entry: `{ id: ${q(t.id)}, label: msg(${q(`${mod.name}.tabs.${t.id}`)}), order: ${t.order}, component: ${tabComponent(t.id)} },`,
+    // the data tab's icon; another declared tab gets its icon in tabs.ts (owned)
+    entry: `{ id: ${q(t.id)}, label: msg(${q(`${mod.name}.tabs.${t.id}`)}), order: ${t.order}, ${t.id === 'data' ? "icon: 'FileText', " : ''}component: ${tabComponent(t.id)} },`,
   }))
 }
 
-/** The line a sub-resource adds to a parent's `tabs.ts` (the parent of `fieldName`), gated by the child's read permission. */
+/** The line a sub-resource adds to a parent's `tabs.ts` (the parent of `fieldName`), gated by the child's read permission, with the icon of its dialog headers. */
 export function childTabLine(mod: NormalizedModule, fieldName?: string): TabLine {
   const view = parentView(mod, fieldName)
   const Tab = view.component
   const order = view.parent.tab?.order ?? 0
   return {
     import: `import { ${Tab} } from '@/app/admin/${mod.name}/_components/${Tab}'`,
-    entry: `{ id: ${q(view.tabId)}, label: msg(${q(view.message)}), order: ${order}, permission: ${q(mod.permissions.read)}, component: ${Tab} },`,
+    entry: `{ id: ${q(view.tabId)}, label: msg(${q(view.message)}), order: ${order}, icon: ${q(mod.icon)}, permission: ${q(mod.permissions.read)}, component: ${Tab} },`,
   }
 }
 
@@ -1204,6 +1205,7 @@ export function renderTabs(mod: NormalizedModule, lines: TabLine[]): string {
  * parent.tab); add a hand-written tab the same way.
  */
 import type { ComponentType } from 'react'
+import type { PortalItem } from '@telamonjs/ui'
 import { msg, type I18nText } from '@telamonjs/ui/i18n'
 ${imports.join('\n')}
 
@@ -1214,6 +1216,10 @@ export interface DetailTab {
   order: number
   /** Hidden for users without it. */
   permission?: string
+  /** A Lucide name from the app's icon registry, on the tab (or the rail). */
+  icon?: string
+  /** The icon's color on the rail (\`detail.layout: 'rail'\`). Default: blue. */
+  color?: PortalItem['color']
   /** Gets the id of the record the page shows. */
   component: ComponentType<{ id: string }>
 }
@@ -1239,7 +1245,9 @@ export function renderDetailPage(mod: NormalizedModule): string {
   const editable = !mod.readOnly && !mod.insertOnly
   const reactImport = editable ? "import { useState } from 'react'\n" : ''
   const query = editable ? 'useQuery, useQueryClient' : 'useQuery'
-  const ui = editable ? 'AdminTabs, Button, CrudEditDialog, DetailHeader, ShellPage, useTabUrlSync' : 'AdminTabs, DetailHeader, ShellPage, useTabUrlSync'
+  // detail.layout: horizontal tabs, or the sections on a rail with icons
+  const rail = mod.detail?.layout === 'rail'
+  const ui = [rail ? 'AdminPortal' : 'AdminTabs', ...(editable ? ['Button', 'CrudEditDialog'] : []), 'DetailHeader', ...(rail ? ['type PortalItem'] : []), 'ShellPage', 'useTabUrlSync'].join(', ')
   const editState = editable
     ? `  const t = useTelamonjsT()
   const queryClient = useQueryClient()
@@ -1286,15 +1294,18 @@ import { ${config}, header, openRecord } from '../config'
 import { tabs } from './tabs'
 ${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
 // The detail hub of a ${mod.name} record: a one-line header from its view dialog's (name, second line,
-// status and stats as badges; at the right its actions${editable ? ', Edit for writers' : ''} and maximize) and the tabs of tabs.ts.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
+// status and stats as badges; at the right its actions${editable ? ', Edit for writers' : ''} and maximize) and the tabs of tabs.ts${rail ? ' on a rail (AdminPortal)' : ''}.${mod.readOnly ? ' It only reads: the server writes the records.' : ''}
 // It reads the list's final config (config.custom.tsx included): the view dialog's header and fetch${editable ? ', the edit dialog' : ''}.
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
   const { user } = useSession()
   const { data } = useQuery(${detailQuery(mod)})
   const viewHeader = ${config}.dialogs?.view?.headerConfig ?? header
-${editState}  const visible = tabs.filter((t) => !t.permission || can(user, t.permission)).sort((a, b) => a.order - b.order)
-  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id) })
+${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor color' : ''} in its DetailTab: read as optional
+  const visible = (tabs as Array<(typeof tabs)[number] & { icon?: string${rail ? "; color?: PortalItem['color']" : ''} }>)
+    .filter((t) => !t.permission || can(user, t.permission))
+    .sort((a, b) => a.order - b.order)
+  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id)${rail ? ', allowNone: true' : ''} })
 
   return (
     <ShellPage>
@@ -1308,11 +1319,19 @@ ${editState}  const visible = tabs.filter((t) => !t.permission || can(user, t.pe
         actions={${actions}}` : ''}
         maximizable
       />
-      <AdminTabs
-        tabs={visible.map(({ id: value, label, component: Tab }) => ({ value, label, content: <Tab id={id} /> }))}
+${rail ? `      {/* no ?tab: the "All sections" launcher. A section mounts only while open, a list scrolls
+          inside it on mobile; full-bleed panels: the tab components pad themselves or are lists */}
+      <AdminPortal
+        tabs={visible.map(({ id: value, label, icon, color, component: Tab }) => ({ value, label, icon, color, padded: false, content: <Tab id={id} /> }))}
         value={activeTab}
         onValueChange={setTab}
-      />${editDialog}
+        keepAlive={false}
+        mobileFill
+      />` : `      <AdminTabs
+        tabs={visible.map(({ id: value, label, icon, component: Tab }) => ({ value, label, icon, content: <Tab id={id} /> }))}
+        value={activeTab}
+        onValueChange={setTab}
+      />`}${editDialog}
     </ShellPage>
   )
 }

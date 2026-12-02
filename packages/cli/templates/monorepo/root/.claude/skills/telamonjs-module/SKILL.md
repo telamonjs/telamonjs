@@ -194,6 +194,10 @@ export default defineModule({
   the `=0` branch in the plural form when editing a counter by hand: some locales read 0 as `one`.
 - **`detail.tabs`**: when a record has more than its form (children, history, a summary). The tab with id
   `data` shows the fields; any other id gets an owned stub to fill.
+- **`detail.layout: 'rail'`** puts the hub's sections on a vertical rail with icons (`AdminPortal`, an "All
+  sections" launcher first) instead of horizontal tabs (`'tabs'`, the default). Every tab carries an icon
+  either way: the generator writes `icon` on each line it adds to `tabs.ts` (`FileText` for `data`, the
+  child's module icon for a sub-resource); give an owned tab its own `icon` (and `color` for the rail) there.
 - **`menu`**: `icon` is a name from `apps/web/src/lib/icons.ts`; add the icon there, or it renders as a
   circle. `group` and `order` place the entry. The icon also heads the module's dialogs.
 - **The dialogs come with the list.** A row click opens the view dialog, edit and delete in its footer

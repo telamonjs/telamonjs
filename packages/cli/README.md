@@ -108,7 +108,7 @@ a worked example with its output:
 | API | `apps/api/src/modules/<name>/generated/`: class-validator DTOs, a controller guarded by `@Permissions`, a service base (search, sort, pagination, parent filters, parents checked on create and update, uniques answered with 409), `index.ts` and the integration spec; owned: `<name>.service.ts`, `<name>.module.ts`, `<name>.spec.ts` |
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
-| Detail hub | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, with Edit for writers, from the final config), owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
+| Detail hub | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, with Edit for writers, from the final config; below it the tabs, or with `detail.layout: 'rail'` a rail with icons), owned `[id]/tabs.ts` (each generated line with its `icon`), `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
 | Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
 | Tests | once per app, owned: `apps/api/test/int-harness.ts` |
 
@@ -173,7 +173,7 @@ validator); a definition uses the kind's name as `type`.
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
 | `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
-| `detail` | `{ tabs: [{ id, label, order }] }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub |
+| `detail` | `{ tabs: [{ id, label, order }], layout? }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub. `layout`: `'tabs'` (default: horizontal tabs, each with its icon) or `'rail'` (the sections on a vertical rail with icons, `AdminPortal`, opening on an "All sections" launcher) |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines |
 | `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry, also the icon of the dialog headers |
@@ -218,6 +218,11 @@ are created when missing and never touched again. The seams:
   (columns, actions, a dialog's `headerConfig`, the view's `renderContent`).
 - **Owned tabs and `tabs.ts`**: tab stubs are yours to fill; `tabs.ts` only
   receives inserted lines, so hand-written tabs registered the same way stay.
+  Each generated line carries an `icon` (Lucide name): `FileText` for `data`, a
+  sub-resource's module icon (its `menu.icon`, else its parent's) for its tab;
+  give a stub or a hand-written tab its own `icon`, and `color` for the rail.
+  A `tabs.ts` created before icons gets its new lines without one and keeps
+  type-checking.
 - **Owned spec** (`<name>.spec.ts`): business-rule tests; the generated spec
   holds the contract.
 - **`own`** in the definition, for a screen that outgrows the seams.

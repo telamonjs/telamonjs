@@ -282,6 +282,14 @@ describe('validateModule', () => {
       expectIssue(d => (d.detail.tabs = []), 'detail.tabs', /at least one tab/)
     })
 
+    it("detail.layout is 'tabs' or 'rail', and only inside detail", () => {
+      expect(issuesOf(d => (d.detail.layout = 'rail'))).toEqual([])
+      expect(issuesOf(d => (d.detail.layout = 'tabs'))).toEqual([])
+      expectIssue(d => (d.detail.layout = 'portal'), 'detail.layout', /'tabs' \| 'rail'/)
+      expectIssue(d => (d.detail.layot = 'rail'), 'detail', /unknown key "layot" \(expected one of: tabs, layout\)/)
+      expectIssue(d => (d.layout = 'rail'), 'layout', /unknown key "layout"/)
+    })
+
     it('parent.field must be a ref field', () => {
       expectIssue(d => (d.parent = { field: 'name' }), 'parent.field', /must name a ref field/)
     })

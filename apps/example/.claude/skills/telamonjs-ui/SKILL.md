@@ -287,15 +287,18 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   `dialogs.view.renderContent` (up to five sections, a `_components/<X>Detail.tsx`) or `dialogs.view.portal`
   (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. `dialogs.*.urlParam` gives each
   dialog a deep link. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
-- **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` + `useTabUrlSync`, no
-  form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
+- **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +
+  `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
   config={header} actions={editButton} />`: icon, title and subtitle, the status and the stats as badges;
   at the right, always in this order, `config.actions`, the `actions` prop, then maximize), with an Edit
   button for writers (`actions`, primary, `Pencil`, last before maximize) that opens the list's edit dialog right there (`<CrudEditDialog config={xConfig}
   id open onOpenChange onSuccess />`: the same form, `dialogs.edit` and mutations as the list),
   then refetches the record. A data tab follows the view body's rule. In a monorepo the hub
   comes from `detail.tabs` in the module definition, and `[id]/tabs.ts` (owned) registers the tabs, each
-  with an optional `permission`. A list inside a tab is `<ListPage config={x} embedded />`; inside another
+  with an optional `permission`. Every tab and every menu entry carries an icon (a Lucide name: `icon` on
+  each `tabs.ts` line and menu item); a detail page with many sections can use the rail instead of tabs
+  (`detail.layout: 'rail'`, or by hand `AdminPortal` with `useTabUrlSync({ tabs, allowNone: true })`,
+  `keepAlive={false}`, `mobileFill`, `padded: false` for lists). A list inside a tab is `<ListPage config={x} embedded />`; inside another
   list's dialog, also pass `dialogUrlSync={false}`.
 - **Permissions**: the app already mounts `PermissionsProvider` with the session's `can`
   (`src/lib/permissions.ts`, wired in `src/components/providers/LayoutProviders.tsx`). Gate with data, not

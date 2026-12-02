@@ -476,7 +476,7 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `dialog-height` | warning | the component uses `ContentTabs` without `h-[min(` in its text |
 | `form-span` | error | a field `span` outside `'1' \| '2' \| '3' \| '12' \| 'full'` (e.g. `col-span-2`) |
 | `no-fetch-in-config` | error | a `fetch(...)` call inside `config.tsx` |
-| `no-crud-pages` | error | `adicionar/page.tsx`, `[id]/editar/page.tsx`, or an `[id]/page.tsx` that is not a hub (`AdminTabs` + `useTabUrlSync`, no form), next to a `config.tsx` |
+| `no-crud-pages` | error | `adicionar/page.tsx`, `[id]/editar/page.tsx`, or an `[id]/page.tsx` that is not a hub (`AdminTabs` or `AdminPortal` + `useTabUrlSync`, no form), next to a `config.tsx` |
 | `portal-size` | warning | the `renderContent` component has more than 5 `ContentTabs` tabs |
 | `hub-tabs` | warning | a page calls `useTabUrlSync` with more than 5 tabs (use `AdminPortal`) |
 | `no-raw-link` | error | `<a>`/`<Link>` (next/link) whose direct JSX parent has no `asChild` — navigation is `<Button asChild><Link …/></Button>`; `<a target="_blank">`, `download` and `mailto:`/`tel:` pass |

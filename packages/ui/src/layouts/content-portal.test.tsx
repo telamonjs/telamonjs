@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
@@ -634,4 +634,44 @@ describe('ContentPortal', () => {
     })
   })
 
+  describe('AdminPortal as the rail of a detail hub (detail.layout: rail)', () => {
+    // the props the generated [id]/page.tsx passes: every section full-bleed, mounted only while open
+    const sections: PortalItem[] = [
+      makeItem({ value: 'data', label: 'Dados', icon: 'FileText', padded: false, content: <div>Campos</div> }),
+      makeItem({ value: 'visits', label: 'Visitas', icon: 'Home', color: 'green', padded: false, content: <div>Lista de visitas</div> }),
+    ]
+    const Hub = ({ value }: { value: string | null }) => (
+      <AdminPortal tabs={sections} value={value} onValueChange={() => {}} keepAlive={false} mobileFill />
+    )
+
+    it('no section (null) is the "All sections" launcher: a card per section, with its icon', () => {
+      render(<Hub value={null} />)
+      expect(within(screen.getByTestId('content-portal-item-data')).getByTestId('icon-filetext')).toBeInTheDocument()
+      expect(within(screen.getByTestId('content-portal-item-visits')).getByTestId('icon-home')).toBeInTheDocument()
+      expect(screen.queryByText('Campos')).not.toBeInTheDocument()
+    })
+
+    it('a section: the rail lists "All sections" and every section with its icon in its color; the panel is full-bleed', () => {
+      const { rerender } = render(<Hub value='data' />)
+      expect(screen.getByTestId('content-portal-item-all')).toBeInTheDocument()
+      const visits = screen.getByTestId('content-portal-item-visits')
+      expect(within(visits).getByTestId('icon-home').parentElement).toHaveClass('from-emerald-500')
+      // no color: blue
+      expect(within(screen.getByTestId('content-portal-item-data')).getByTestId('icon-filetext').parentElement).toHaveClass('from-blue-500')
+      expect(screen.getByTestId('content-portal-panel-data')).not.toHaveClass('p-4')
+      expect(screen.getByTestId('content-portal-panel-data')).toHaveClass('flex-1', 'min-h-0')
+
+      rerender(<Hub value='visits' />)
+      expect(screen.getByText('Lista de visitas')).toBeInTheDocument()
+      expect(screen.queryByTestId('content-portal-panel-data')).not.toBeInTheDocument()
+    })
+
+    it('"All sections" asks for null', async () => {
+      const user = userEvent.setup()
+      const onValueChange = vi.fn()
+      render(<AdminPortal tabs={sections} value='data' onValueChange={onValueChange} keepAlive={false} mobileFill />)
+      await user.click(screen.getByTestId('content-portal-item-all'))
+      expect(onValueChange).toHaveBeenCalledWith(null)
+    })
+  })
 })

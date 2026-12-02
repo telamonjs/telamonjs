@@ -54,6 +54,53 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visibleDefs.map((d) => d.val
 
 ---
 
+## Icons
+
+Every tab can carry an `icon`: a Lucide name resolved through the app's icon registry
+(`setIconResolver()`), or an icon component. A tab without one shows its label alone. The detail
+hubs that `generate module` writes pass the `icon` of each line of their `[id]/tabs.ts`.
+
+---
+
+## A rail instead of tabs
+
+`AdminPortal` draws the same sections on a vertical rail (a horizontal strip below `md`), each
+with its icon in a gradient of its `color` (a `PortalItem`: `TabItem` plus `color`, `padded`,
+`description` and `group`). With `value={null}` it shows an "All sections" launcher of cards; the
+rail's first entry leads back to it. A detail hub generated with `detail.layout: 'rail'` renders it
+like this:
+
+```tsx
+import { AdminPortal, DetailHeader, ShellPage, useTabUrlSync } from '@telamonjs/ui'
+
+const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), allowNone: true })
+
+<ShellPage>
+  <DetailHeader item={data ?? null} config={header} maximizable />
+  <AdminPortal
+    tabs={visible.map(({ id: value, label, icon, color, component: Tab }) => ({
+      value,
+      label,
+      icon,
+      color,
+      padded: false,
+      content: <Tab id={id} />,
+    }))}
+    value={activeTab}
+    onValueChange={setTab}
+    keepAlive={false}
+    mobileFill
+  />
+</ShellPage>
+```
+
+- `allowNone: true`: no (or an unknown) `?tab` resolves to `null`, the launcher, instead of the first tab.
+- `keepAlive={false}`: only the open section is mounted, so two embedded lists never keep their dialogs open at once.
+- `mobileFill`: below `md` the open section is a bounded flex column, so an infinite list scrolls inside it.
+- `padded: false`: a section that pads itself (the generated data tab) or is a list goes full-bleed.
+
+---
+
 ## Accessibility
 
 The default variant renders its own buttons with the WAI-ARIA tabs pattern, like the Radix

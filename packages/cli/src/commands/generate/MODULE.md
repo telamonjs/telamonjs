@@ -101,10 +101,44 @@ with one line gated by its read permission:
 
 ```ts
 export const tabs: DetailTab[] = [
-  { id: 'data', label: msg('projects.tabs.data'), order: 10, component: DataTab },
+  { id: 'data', label: msg('projects.tabs.data'), order: 10, icon: 'FileText', component: DataTab },
   { id: 'notes', label: msg('projects.tabs.notes'), order: 90, component: NotesTab },
-  { id: 'tasks', label: msg('tasks.tab'), order: 20, permission: 'tasks.read', component: TasksTab },
+  { id: 'tasks', label: msg('tasks.tab'), order: 20, icon: 'FolderKanban', permission: 'tasks.read', component: TasksTab },
 ]
+```
+
+Each generated line carries an `icon`: `FileText` for `data`, the child's
+module icon for a sub-resource (`tasks` has no `menu.icon`, so its parent's).
+The `notes` stub has none until you add one (`DetailTab` also takes `color`, the
+icon's color on the rail). A `tabs.ts` created before icons receives its new
+lines without an `icon`, so it keeps type-checking.
+
+With `detail: { tabs, layout: 'rail' }`, `[id]/page.tsx` renders the same tabs
+as a vertical rail with icons under the same one-line header, opening on the
+"All sections" launcher:
+
+```tsx
+  const { activeTab, setTab } = useTabUrlSync({
+    tabs: visible.map((t) => t.id),
+    allowNone: true,
+  })
+  ...
+      <AdminPortal
+        tabs={visible.map(
+          ({ id: value, label, icon, color, component: Tab }) => ({
+            value,
+            label,
+            icon,
+            color,
+            padded: false,
+            content: <Tab id={id} />,
+          })
+        )}
+        value={activeTab}
+        onValueChange={setTab}
+        keepAlive={false}
+        mobileFill
+      />
 ```
 
 `apps/web/messages/en.json` (the source locale; `pt-BR` and `es` got the same
@@ -284,8 +318,8 @@ its two parents:
 
 ```ts
 export const tabs: DetailTab[] = [
-  { id: 'data', label: msg('tasks.tabs.data'), order: 10, component: DataTab },
-  { id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, permission: 'project-tasks.read', component: ProjectTasksForTaskTab },
+  { id: 'data', label: msg('tasks.tabs.data'), order: 10, icon: 'FileText', component: DataTab },
+  { id: 'project-tasks', label: msg('project-tasks.tabFor.task'), order: 20, icon: 'FileText', permission: 'project-tasks.read', component: ProjectTasksForTaskTab },
 ]
 ```
 
