@@ -47,10 +47,9 @@ vi.mock('../stores/menu-store', () => ({
   }),
 }))
 
-// Mock toast (must be hoisted, so use vi.fn() directly in factory)
-vi.mock('../hooks/use-toast', () => ({
-  toast: vi.fn(),
-  useToast: () => ({ toast: vi.fn() }),
+// Mock sonner's toast (must be hoisted, so use vi.fn() directly in factory)
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
 }))
 
 describe('ModernSidebar - Impersonation Error Handling', () => {
@@ -153,7 +152,7 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
   describe('Error Handling', () => {
     it('should show error toast when stop impersonation fails', async () => {
       const user = userEvent.setup()
-      const { toast } = await import('../hooks/use-toast')
+      const { toast } = await import('sonner')
       const onStopImpersonation = vi
         .fn()
         .mockRejectedValue(new Error('API error'))
@@ -172,10 +171,8 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
       await user.click(stopButton)
 
       await waitFor(() => {
-        expect(toast).toHaveBeenCalledWith({
-          title: 'Erro',
+        expect(toast.error).toHaveBeenCalledWith('Erro', {
           description: 'Erro ao parar impersonificação. Tente novamente.',
-          variant: 'destructive',
         })
       })
     })
@@ -213,7 +210,7 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
 
     it('should reset loading state after error', async () => {
       const user = userEvent.setup()
-      const { toast } = await import('../hooks/use-toast')
+      const { toast } = await import('sonner')
       const onStopImpersonation = vi
         .fn()
         .mockRejectedValue(new Error('API error'))
@@ -233,7 +230,7 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
 
       // Wait for error handling
       await waitFor(() => {
-        expect(toast).toHaveBeenCalled()
+        expect(toast.error).toHaveBeenCalled()
       })
 
       // Menu stays open: button returns to its normal state (not loading)
@@ -247,7 +244,7 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
   describe('Success Handling', () => {
     it('should show success toast when stop impersonation succeeds', async () => {
       const user = userEvent.setup()
-      const { toast } = await import('../hooks/use-toast')
+      const { toast } = await import('sonner')
       const onStopImpersonation = vi.fn().mockResolvedValue(undefined)
 
       render(
@@ -264,8 +261,7 @@ describe('ModernSidebar - Impersonation Error Handling', () => {
       await user.click(stopButton)
 
       await waitFor(() => {
-        expect(toast).toHaveBeenCalledWith({
-          title: 'Sucesso',
+        expect(toast.success).toHaveBeenCalledWith('Sucesso', {
           description: 'Você voltou ao seu usuário original',
         })
       })

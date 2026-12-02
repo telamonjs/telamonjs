@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { toast } from '../../hooks/use-toast'
+import { toast } from 'sonner'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT } from '../../i18n/use-t'
 
@@ -33,18 +33,15 @@ export function useStopImpersonation(
     setIsPending(true)
     try {
       await onStopImpersonation()
-      toast({
-        title: t('common.success'),
+      toast.success(t('common.success'), {
         description: t('impersonation.stopSuccessDescription'),
       })
     } catch (error) {
       logger.error(`[${scope}] Error stopping impersonation`, {
         error: error instanceof Error ? error : String(error),
       })
-      toast({
-        title: t('common.error'),
+      toast.error(t('common.error'), {
         description: t('impersonation.stopErrorDescription'),
-        variant: 'destructive',
       })
     } finally {
       setIsPending(false)
