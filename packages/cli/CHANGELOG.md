@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+### Minor Changes
+
+- c968d73: `telamonjs lint` warns with `prefer-notify` when `toast`, `useToast` or `Toaster` is imported from `@telamonjs/ui`: that toast never shows under the `Sonner` toaster generated apps mount; use `notify`. The generated `AGENTS.md` shows `Sonner` in `LayoutProviders` and the `telamonjs-ui` skill names `notify` for notifications.
+
 ## 1.17.0
 
 ### Minor Changes
