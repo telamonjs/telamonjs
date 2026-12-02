@@ -8,6 +8,16 @@ export const business = {
     priorityLow: 'Baixa',
     priorityMedium: 'Média',
     priorityHigh: 'Alta',
+    loadMore: 'Carregar mais',
+    loadingMore: 'Carregando...',
+    empty: 'Nenhum card',
+    instructions:
+      'Para pegar um card, pressione espaço ou enter. Use as setas para movê-lo entre as colunas. Pressione espaço ou enter de novo para soltá-lo, ou escape para cancelar.',
+    dragStart: 'Card {card} selecionado.',
+    dragOver: 'Card {card} sobre a coluna {column}.',
+    dragOverNone: 'Card {card} fora das colunas.',
+    dragEnd: 'Card {card} solto na coluna {column}.',
+    dragCancel: 'Movimento do card {card} cancelado.',
   },
   selector: {
     searchPlaceholder: 'Buscar...',

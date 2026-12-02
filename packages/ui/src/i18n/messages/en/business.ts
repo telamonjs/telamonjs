@@ -11,6 +11,16 @@ export const business = {
     priorityLow: 'Low',
     priorityMedium: 'Medium',
     priorityHigh: 'High',
+    loadMore: 'Load more',
+    loadingMore: 'Loading...',
+    empty: 'No cards',
+    instructions:
+      'To pick up a card, press space or enter. Use the arrow keys to move it between columns. Press space or enter again to drop it, or escape to cancel.',
+    dragStart: 'Picked up card {card}.',
+    dragOver: 'Card {card} is over column {column}.',
+    dragOverNone: 'Card {card} is no longer over a column.',
+    dragEnd: 'Card {card} was dropped in column {column}.',
+    dragCancel: 'Moving card {card} was cancelled.',
   },
   selector: {
     searchPlaceholder: 'Search...',
