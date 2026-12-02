@@ -198,6 +198,8 @@ export default defineModule({
   sections" launcher first) instead of horizontal tabs (`'tabs'`, the default). Every tab carries an icon
   either way: the generator writes `icon` on each line it adds to `tabs.ts` (`FileText` for `data`, the
   child's module icon for a sub-resource); give an owned tab its own `icon` (and `color` for the rail) there.
+  `detail.defaultTab: 'data'` (rail only) opens the hub on that section instead of the launcher, which stays on
+  the rail at `?tab=all` (a declared or sub-resource tab id; never a tab named `all`).
 - **`menu`**: `icon` is a name from `apps/web/src/lib/icons.ts`; add the icon there, or it renders as a
   circle. `group` and `order` place the entry. The icon also heads the module's dialogs.
 - **The dialogs come with the list.** A row click opens the view dialog, edit and delete in its footer

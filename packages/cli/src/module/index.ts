@@ -331,8 +331,11 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
    * owned `_components/<Id>Tab.tsx` to fill. Sub-resources add their own tab.
    * `layout`: `'tabs'` (default) draws them as horizontal tabs; `'rail'` as a
    * vertical rail with icons (`AdminPortal`), plus an "All sections" launcher.
+   * `defaultTab` (rail only): the section a URL without `?tab` opens, e.g.
+   * `'data'`, a declared tab or a sub-resource's; the launcher moves to
+   * `?tab=all`. Default: the launcher.
    */
-  detail?: { tabs: ModuleTab[]; layout?: 'tabs' | 'rail' }
+  detail?: { tabs: ModuleTab[]; layout?: 'tabs' | 'rail'; defaultTab?: string }
   /** One parent, or several (a join module listed in a tab of each). */
   parent?: ModuleParent<Extract<keyof F, string>> | Array<ModuleParent<Extract<keyof F, string>>>
   /** Default `<name>.read` / `<name>.write`; a code set here replaces it in every generated place, the catalog included. */
@@ -468,7 +471,7 @@ export interface NormalizedModule {
     empty: { title?: string; description?: string; icon: string }
   }
   /** `layout` defaulted to `'tabs'`. */
-  detail?: { tabs: ModuleTab[]; layout: 'tabs' | 'rail' }
+  detail?: { tabs: ModuleTab[]; layout: 'tabs' | 'rail'; defaultTab?: string }
   /** The first of `parents`. */
   parent?: NormalizedModule['parents'][number]
   /** Every parent, in definition order (`[]` without one). */

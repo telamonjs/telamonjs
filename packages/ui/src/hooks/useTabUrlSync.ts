@@ -3,6 +3,9 @@
 import { useCallback } from 'react'
 import { useUrlSync } from './useUrlSync'
 
+/** The URL value of the no-tab stage when `allowNone` and `defaultTab` are both set. */
+const NONE_TOKEN = 'all'
+
 export interface UseTabUrlSyncOptions {
   /**
    * Valid tab values, in order. The first entry is the fallback when the URL has
@@ -23,12 +26,16 @@ export interface UseTabUrlSyncOptions {
 }
 
 /**
- * Same options, but with no fallback: a missing/invalid URL tab resolves to
- * `null` (a "no tab active" stage — e.g. `ContentPortal`'s grid launcher)
- * instead of `tabs[0]`.
+ * Same options, plus a "no tab active" stage (`null`, e.g. `ContentPortal`'s
+ * grid launcher).
+ *
+ * Without `defaultTab`, a missing/invalid URL tab resolves to `null` and
+ * `setTab(null)` removes the param. With `defaultTab`, a missing/invalid URL
+ * tab resolves to `defaultTab` (or `null` when it is not in `tabs`), and the
+ * no-tab stage is written as `?<paramKey>=all`, so `all` is reserved: never
+ * use it as a tab value.
  */
-export interface UseTabUrlSyncOptionsAllowNone
-  extends Omit<UseTabUrlSyncOptions, 'defaultTab'> {
+export interface UseTabUrlSyncOptionsAllowNone extends UseTabUrlSyncOptions {
   allowNone: true
 }
 
@@ -45,7 +52,10 @@ export interface UseTabUrlSyncResult {
 export interface UseTabUrlSyncNoneResult {
   /** The active tab value, or `null` when the URL has no valid tab. */
   activeTab: string | null
-  /** Set the active tab, or `null` to clear the param (no-tab stage). */
+  /**
+   * Set the active tab, or `null` for the no-tab stage: removes the param, or
+   * writes `?<paramKey>=all` when a `defaultTab` is set.
+   */
   setTab: (value: string | null) => void
 }
 
@@ -73,6 +83,9 @@ export interface UseTabUrlSyncNoneResult {
  * const { activeTab, setTab } = useTabUrlSync({ tabs: sectionValues, allowNone: true })
  * <ContentPortal tabs={tabs} value={activeTab} onValueChange={setTab} />
  * ```
+ *
+ * Add `defaultTab` to open on a section instead, the launcher still reachable
+ * (`?tab=all`): `useTabUrlSync({ tabs, allowNone: true, defaultTab: 'data' })`.
  */
 export function useTabUrlSync(
   options: UseTabUrlSyncOptionsAllowNone
@@ -93,20 +106,30 @@ export function useTabUrlSync({
 }): UseTabUrlSyncResult | UseTabUrlSyncNoneResult {
   const { getParam, setParam } = useUrlSync()
 
+  // allowNone + defaultTab: the no-tab stage needs its own URL value, since a
+  // missing param now means the default tab
+  const noneToken = allowNone && defaultTab !== undefined ? NONE_TOKEN : null
   const urlTab = getParam(paramKey)
-  const isValid = urlTab !== null && tabs.includes(urlTab)
-  const fallback = defaultTab ?? tabs[0]
-  const activeTab = isValid ? urlTab : allowNone ? null : fallback
+  const isNone = noneToken !== null && urlTab === noneToken
+  const isValid = urlTab !== null && !isNone && tabs.includes(urlTab)
+  // the fallback for a missing/invalid tab; with allowNone, only a visible defaultTab
+  const fallback = allowNone
+    ? defaultTab !== undefined && tabs.includes(defaultTab)
+      ? defaultTab
+      : null
+    : (defaultTab ?? tabs[0])
+  const activeTab = isValid ? urlTab : isNone ? null : fallback
 
   const setTab = useCallback(
     (value: string | null) => {
+      const next = value ?? noneToken
       // Re-selecting the tab already in the URL is a no-op (no history entry,
       // no navigation that could race a dialog's ?view/?edit). An implicit
       // default (no param yet) still gets written.
-      if (getParam(paramKey) === value) return
-      setParam(paramKey, value, { replace: history === 'replace' })
+      if (getParam(paramKey) === next) return
+      setParam(paramKey, next, { replace: history === 'replace' })
     },
-    [getParam, setParam, paramKey, history]
+    [getParam, setParam, paramKey, history, noneToken]
   )
 
   return { activeTab, setTab }

@@ -132,7 +132,8 @@ Each tab carries an icon: `FileText` for Details, the child's module icon for Ta
 Below the header the tabs run horizontally. With `detail: { tabs, layout: 'rail' }` the same
 sections sit on a vertical rail with their icons ([`AdminPortal`](/docs/components/admin-tabs#a-rail-instead-of-tabs)):
 the page opens on an "All sections" launcher, `?tab=` picks a section, and only the open section
-is mounted. The header stays the same in both layouts.
+is mounted. `detail: { tabs, layout: 'rail', defaultTab: 'data' }` opens on that section instead
+(a declared tab or a sub-resource's); the launcher stays on the rail, at `?tab=all`. The header stays the same in both layouts.
 
 ## 4. Customize without editing generated files
 

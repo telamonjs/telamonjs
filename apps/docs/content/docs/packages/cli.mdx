@@ -245,7 +245,7 @@ makes a partial unique, which needs the `partialIndexes` preview feature in the
 schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
 `list: { columns, search, sort, filters }` (a `json` field or a `multiple` enum
 is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
-`detail: { tabs, layout }` (`layout`: `'tabs'`, the default, or `'rail'`), `parent: { field, tab, standalone }` or an array of them (a
+`detail: { tabs, layout, defaultTab }` (`layout`: `'tabs'`, the default, or `'rail'`; `defaultTab`, rail only: the section a URL without `?tab` opens instead of the launcher, which moves to `?tab=all`), `parent: { field, tab, standalone }` or an array of them (a
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
 is also the dialog headers'), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up

@@ -9,7 +9,7 @@
  * messages by `messagesBlock`), chrome text comes from the library's own
  * `telamonjs.*` messages.
  */
-import type { NormalizedField, NormalizedModule } from '../load.js'
+import { childTabId, type NormalizedField, type NormalizedModule } from '../load.js'
 import { camelCase, capitalize, kebabCase, lowerFirst } from '../../utils/formatters.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { domainImport, enums } from '../domain.js'
@@ -764,8 +764,7 @@ export function parentView(mod: NormalizedModule, fieldName: string = (mod.paren
     component: tabComponent(multi ? `${mod.name}-for-${kebabCase(fieldName)}` : mod.name),
     message: multi ? `${mod.name}.tabFor.${fieldName}` : `${mod.name}.tab`,
     hide: multi ? `hide${capitalize(fieldName)}` : 'hideParent',
-    // two parents in one module would collide in its tabs.ts: the field tells them apart
-    tabId: mod.parents.filter(x => x.module === p.module).length > 1 ? `${mod.name}-${kebabCase(fieldName)}` : mod.name,
+    tabId: childTabId(mod, fieldName),
   }
 }
 
@@ -1305,7 +1304,7 @@ ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor co
   const visible = (tabs as Array<(typeof tabs)[number] & { icon?: string${rail ? "; color?: PortalItem['color']" : ''} }>)
     .filter((t) => !t.permission || can(user, t.permission))
     .sort((a, b) => a.order - b.order)
-  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id)${rail ? ', allowNone: true' : ''} })
+  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id)${rail ? ', allowNone: true' : ''}${rail && mod.detail?.defaultTab ? `, defaultTab: ${q(mod.detail.defaultTab)}` : ''} })
 
   return (
     <ShellPage>
@@ -1319,7 +1318,7 @@ ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor co
         actions={${actions}}` : ''}
         maximizable
       />
-${rail ? `      {/* no ?tab: the "All sections" launcher. A section mounts only while open, a list scrolls
+${rail ? `      {/* no ?tab: ${mod.detail?.defaultTab ? `the ${mod.detail.defaultTab} section, the "All sections" launcher at ?tab=all` : 'the "All sections" launcher'}. A section mounts only while open, a list scrolls
           inside it on mobile; full-bleed panels: the tab components pad themselves or are lists */}
       <AdminPortal
         tabs={visible.map(({ id: value, label, icon, color, component: Tab }) => ({ value, label, icon, color, padded: false, content: <Tab id={id} /> }))}

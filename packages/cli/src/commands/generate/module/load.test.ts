@@ -118,6 +118,31 @@ describe('loadModules', () => {
       await expect(loadModules(root)).rejects.toThrow(/plots\.ts: parent\.tab: territories has no detail page/)
     })
 
+    it('a detail.defaultTab that names no tab of the hub (declared or a sub-resource\'s)', async () => {
+      const hub = (defaultTab: string) =>
+        def(
+          `{ name: 'territories', model: 'Territory', label: { one: 'T', other: 'Ts' }, fields: { name: { type: 'text', label: 'Nome' } }, detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }], layout: 'rail', defaultTab: '${defaultTab}' } }`
+        )
+      const plots = def(
+        `{ name: 'plots', model: 'Plot', label: { one: 'P', other: 'Ps' }, parent: { field: 'territory', tab: { label: 'Lotes', order: 20 } }, fields: { name: { type: 'text', label: 'Nome' }, territory: { type: 'ref', module: 'territories', label: 'T' } }, list: { filters: ['territory'] } }`
+      )
+      await expect(loadModules(tempApp({ 'telamonjs/modules/territories.ts': hub('history'), 'telamonjs/modules/plots.ts': plots }))).rejects.toThrow(
+        /territories\.ts: detail\.defaultTab: "history" is not a tab of territories \(expected one of: data, plots\)/
+      )
+      // the data tab and a sub-resource's tab both qualify
+      await expect(loadModules(tempApp({ 'telamonjs/modules/territories.ts': hub('data'), 'telamonjs/modules/plots.ts': plots }))).resolves.toBeDefined()
+      await expect(loadModules(tempApp({ 'telamonjs/modules/territories.ts': hub('plots'), 'telamonjs/modules/plots.ts': plots }))).resolves.toBeDefined()
+    })
+
+    it('a detail.defaultTab beside a tab with the reserved id "all"', async () => {
+      const root = tempApp({
+        'telamonjs/modules/territories.ts': def(
+          `{ name: 'territories', model: 'Territory', label: { one: 'T', other: 'Ts' }, fields: { name: { type: 'text', label: 'Nome' } }, detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }, { id: 'all', label: 'Tudo', order: 20 }], layout: 'rail', defaultTab: 'data' } }`
+        ),
+      })
+      await expect(loadModules(root)).rejects.toThrow(/territories\.ts: detail\.defaultTab: the tab id "all" is reserved/)
+    })
+
     it('a field a preset reserves', async () => {
       const root = tempApp({
         'telamonjs.config.ts': `import { defineConfig } from '@telamonjs/cli/module'\nexport default defineConfig({ presets: [{ name: 'tenant', reserved: ['tenantId'] }] })\n`,

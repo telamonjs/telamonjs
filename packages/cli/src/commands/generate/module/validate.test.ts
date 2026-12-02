@@ -286,8 +286,15 @@ describe('validateModule', () => {
       expect(issuesOf(d => (d.detail.layout = 'rail'))).toEqual([])
       expect(issuesOf(d => (d.detail.layout = 'tabs'))).toEqual([])
       expectIssue(d => (d.detail.layout = 'portal'), 'detail.layout', /'tabs' \| 'rail'/)
-      expectIssue(d => (d.detail.layot = 'rail'), 'detail', /unknown key "layot" \(expected one of: tabs, layout\)/)
+      expectIssue(d => (d.detail.layot = 'rail'), 'detail', /unknown key "layot" \(expected one of: tabs, layout, defaultTab\)/)
       expectIssue(d => (d.layout = 'rail'), 'layout', /unknown key "layout"/)
+    })
+
+    it("detail.defaultTab: only with layout 'rail', a non-empty string", () => {
+      expect(issuesOf(d => Object.assign(d.detail, { layout: 'rail', defaultTab: 'data' }))).toEqual([])
+      expectIssue(d => (d.detail.defaultTab = 'data'), 'detail.defaultTab', /only with layout: 'rail'/)
+      expectIssue(d => Object.assign(d.detail, { layout: 'tabs', defaultTab: 'data' }), 'detail.defaultTab', /only with layout: 'rail'/)
+      expectIssue(d => Object.assign(d.detail, { layout: 'rail', defaultTab: '' }), 'detail.defaultTab', /must be a tab id/)
     })
 
     it('parent.field must be a ref field', () => {

@@ -115,6 +115,87 @@ describe('useTabUrlSync', () => {
     })
   })
 
+  describe('allowNone + defaultTab (opens on a section, launcher at ?tab=all)', () => {
+    const opts = { tabs: TABS, allowNone: true, defaultTab: 'produtos' } as const
+
+    it('a missing tab resolves to defaultTab', () => {
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      expect(result.current.activeTab).toBe('produtos')
+    })
+
+    it('?tab=all resolves to null (the launcher)', () => {
+      currentSearch = 'tab=all'
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      expect(result.current.activeTab).toBeNull()
+    })
+
+    it('an invalid tab resolves to defaultTab', () => {
+      currentSearch = 'tab=naoexiste'
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      expect(result.current.activeTab).toBe('produtos')
+    })
+
+    it('a valid tab still wins over defaultTab', () => {
+      currentSearch = 'tab=fornecedores'
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      expect(result.current.activeTab).toBe('fornecedores')
+    })
+
+    it('a defaultTab not in tabs (hidden) resolves to null', () => {
+      const { result } = renderHook(() =>
+        useTabUrlSync({ tabs: ['clientes'], allowNone: true, defaultTab: 'produtos' })
+      )
+      expect(result.current.activeTab).toBeNull()
+    })
+
+    it('setTab(null) writes ?tab=all, merging other params', () => {
+      currentSearch = 'tab=produtos&view=42'
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      act(() => result.current.setTab(null))
+      expect(routerPushSpy).toHaveBeenCalledWith(
+        '/admin/cadastro?tab=all&view=42',
+        { scroll: false }
+      )
+    })
+
+    it('setTab(null) on the launcher already is a no-op', () => {
+      currentSearch = 'tab=all'
+      const { result } = renderHook(() => useTabUrlSync(opts))
+      act(() => result.current.setTab(null))
+      expect(routerPushSpy).not.toHaveBeenCalled()
+    })
+
+    it('all is reserved: a tab named all cannot be selected from the URL', () => {
+      currentSearch = 'tab=all'
+      const { result } = renderHook(() =>
+        useTabUrlSync({ tabs: ['all', 'produtos'], allowNone: true, defaultTab: 'produtos' })
+      )
+      expect(result.current.activeTab).toBeNull()
+    })
+
+    it('back/forward: the active tab follows the URL', () => {
+      const { result, rerender } = renderHook(() => useTabUrlSync(opts))
+      expect(result.current.activeTab).toBe('produtos')
+      currentSearch = 'tab=all' // forward to the launcher
+      rerender()
+      expect(result.current.activeTab).toBeNull()
+      currentSearch = '' // back to the entry URL
+      rerender()
+      expect(result.current.activeTab).toBe('produtos')
+    })
+
+    it('without defaultTab, ?tab=all is just an invalid tab (null) and no token is written', () => {
+      currentSearch = 'tab=produtos'
+      const { result } = renderHook(() =>
+        useTabUrlSync({ tabs: TABS, allowNone: true })
+      )
+      act(() => result.current.setTab(null))
+      expect(routerPushSpy).toHaveBeenCalledWith('/admin/cadastro', {
+        scroll: false,
+      })
+    })
+  })
+
   it('supports a custom param key', () => {
     currentSearch = 'aba=produtos'
     const { result } = renderHook(() =>

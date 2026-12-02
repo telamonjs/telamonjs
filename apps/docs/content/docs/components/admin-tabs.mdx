@@ -95,6 +95,8 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), al
 ```
 
 - `allowNone: true`: no (or an unknown) `?tab` resolves to `null`, the launcher, instead of the first tab.
+  Add `defaultTab: 'data'` to open on that section instead: the launcher is then `?tab=all`
+  (`detail.defaultTab` in the definition).
 - `keepAlive={false}`: only the open section is mounted, so two embedded lists never keep their dialogs open at once.
 - `mobileFill`: below `md` the open section is a bounded flex column, so an infinite list scrolls inside it.
 - `padded: false`: a section that pads itself (the generated data tab) or is a list goes full-bleed.

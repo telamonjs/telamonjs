@@ -9,7 +9,7 @@ import { basename, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createJiti } from 'jiti'
 import type { ModuleDefinition, ModuleParent, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
-import { camelCase, capitalize } from '../utils/formatters.js'
+import { camelCase, capitalize, kebabCase } from '../utils/formatters.js'
 import { assertValidPreset, composePresets, type ComposedPreset } from './presets.js'
 import { assertValidModule } from './validate.js'
 
@@ -32,6 +32,16 @@ export interface LoadedModules {
 /** The codes a module puts in the catalog: a read-only one has no write code. */
 export function catalogCodes(mod: NormalizedModule): string[] {
   return mod.readOnly ? [mod.permissions.read] : [mod.permissions.read, mod.permissions.write]
+}
+
+/** The URL value of the rail's launcher when `detail.defaultTab` is set (`useTabUrlSync`'s, in @telamonjs/ui). */
+const NONE_TAB = 'all'
+
+/** The id of a sub-resource's tab in the `tabs.ts` of the parent of `field`. */
+export function childTabId(child: NormalizedModule, field: string): string {
+  const parent = child.parents.find(x => x.field === field)?.module
+  // two parents in one module would collide in its tabs.ts: the field tells them apart
+  return child.parents.filter(x => x.module === parent).length > 1 ? `${child.name}-${kebabCase(field)}` : child.name
 }
 
 export const CONFIG_FILES =['telamonjs.config.ts', 'telamonjs.config.mts', 'telamonjs.config.js', 'telamonjs.config.mjs']
@@ -207,7 +217,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
           : {}),
         empty: { ...list.empty, icon: list.empty?.icon ?? icon },
       },
-      ...(d.detail ? { detail: { tabs: d.detail.tabs, layout: d.detail.layout ?? 'tabs' } } : {}),
+      ...(d.detail ? { detail: { tabs: d.detail.tabs, layout: d.detail.layout ?? 'tabs', ...(d.detail.defaultTab !== undefined ? { defaultTab: d.detail.defaultTab } : {}) } } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),
       parents,
       permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
@@ -247,6 +257,15 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
     }
   }
   for (const m of modules) m.inverse.sort((a, b) => a.name.localeCompare(b.name))
+
+  // detail.defaultTab names a tab of the hub: a declared one or a sub-resource's (`all` is the launcher's URL value)
+  for (const m of modules) {
+    const want = m.detail?.defaultTab
+    if (want === undefined) continue
+    const ids = [...(m.detail?.tabs ?? []).map(t => t.id), ...m.inverse.filter(i => i.tab).map(i => childTabId(index.get(i.module) as NormalizedModule, i.field))]
+    if (ids.includes(NONE_TAB)) throw new Error(`${m.file}: detail.defaultTab: the tab id "${NONE_TAB}" is reserved for the "All sections" launcher (?tab=${NONE_TAB}); rename that tab`)
+    if (!ids.includes(want)) throw new Error(`${m.file}: detail.defaultTab: "${want}" is not a tab of ${m.name} (expected one of: ${ids.join(', ')})`)
+  }
   return modules.sort((a, b) => a.name.localeCompare(b.name))
 }
 

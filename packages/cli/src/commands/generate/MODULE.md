@@ -115,7 +115,10 @@ lines without an `icon`, so it keeps type-checking.
 
 With `detail: { tabs, layout: 'rail' }`, `[id]/page.tsx` renders the same tabs
 as a vertical rail with icons under the same one-line header, opening on the
-"All sections" launcher:
+"All sections" launcher (with `defaultTab: 'data'` it opens on that section
+instead, the launcher moves to `?tab=all` and `useTabUrlSync` gets
+`defaultTab: 'data'`; only with `'rail'`, and the id must be a declared tab or a
+sub-resource's):
 
 ```tsx
   const { activeTab, setTab } = useTabUrlSync({

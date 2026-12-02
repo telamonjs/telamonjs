@@ -752,7 +752,7 @@ makes a partial unique, which needs the `partialIndexes` preview feature in the
 schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
 `list: { columns, search, sort, filters }` (a `json` field or a `multiple` enum
 is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
-`detail: { tabs, layout }` (`layout`: `'tabs'`, the default, or `'rail'`), `parent: { field, tab, standalone }` or an array of them (a
+`detail: { tabs, layout, defaultTab }` (`layout`: `'tabs'`, the default, or `'rail'`; `defaultTab`, rail only: the section a URL without `?tab` opens instead of the launcher, which moves to `?tab=all`), `parent: { field, tab, standalone }` or an array of them (a
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
 is also the dialog headers'), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up
@@ -5899,7 +5899,8 @@ Each tab carries an icon: `FileText` for Details, the child's module icon for Ta
 Below the header the tabs run horizontally. With `detail: { tabs, layout: 'rail' }` the same
 sections sit on a vertical rail with their icons ([`AdminPortal`](/docs/components/admin-tabs#a-rail-instead-of-tabs)):
 the page opens on an "All sections" launcher, `?tab=` picks a section, and only the open section
-is mounted. The header stays the same in both layouts.
+is mounted. `detail: { tabs, layout: 'rail', defaultTab: 'data' }` opens on that section instead
+(a declared tab or a sub-resource's); the launcher stays on the rail, at `?tab=all`. The header stays the same in both layouts.
 
 ## 4. Customize without editing generated files
 
@@ -9617,6 +9618,8 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), al
 ```
 
 - `allowNone: true`: no (or an unknown) `?tab` resolves to `null`, the launcher, instead of the first tab.
+  Add `defaultTab: 'data'` to open on that section instead: the launcher is then `?tab=all`
+  (`detail.defaultTab` in the definition).
 - `keepAlive={false}`: only the open section is mounted, so two embedded lists never keep their dialogs open at once.
 - `mobileFill`: below `md` the open section is a bounded flex column, so an infinite list scrolls inside it.
 - `padded: false`: a section that pads itself (the generated data tab) or is a list goes full-bleed.
@@ -22108,6 +22111,11 @@ interface UseTabUrlSyncOptions {
   paramKey?: string // default 'tab'
   history?: 'push' | 'replace' // default 'push'
 }
+
+// a "no tab" stage (null), e.g. a ContentPortal/AdminPortal launcher
+interface UseTabUrlSyncOptionsAllowNone extends UseTabUrlSyncOptions {
+  allowNone: true
+}
 ```
 
 | Option | Default | Description |
@@ -22116,6 +22124,7 @@ interface UseTabUrlSyncOptions {
 | `defaultTab` | `tabs[0]` | Fallback when the URL has no valid tab |
 | `paramKey` | `'tab'` | Query param name |
 | `history` | `'push'` | `'push'` creates a history entry on tab change (Back returns to the previous tab); `'replace'` keeps the URL in sync without history |
+| `allowNone` | - | `true`: the result can be `null`, the no-tab stage (a portal's launcher); see below |
 
 ## Return
 
@@ -22124,6 +22133,33 @@ interface UseTabUrlSyncResult {
   activeTab: string | undefined // URL is the single source of truth
   setTab: (value: string) => void // writes ?<paramKey>=<value>, merging other params
 }
+
+// with allowNone: true
+interface UseTabUrlSyncNoneResult {
+  activeTab: string | null
+  setTab: (value: string | null) => void // null: the no-tab stage
+}
+```
+
+## A launcher stage (`allowNone`)
+
+With `allowNone: true` the hook drives a [rail with a launcher](/docs/components/admin-tabs#a-rail-instead-of-tabs):
+
+| URL | Without `defaultTab` | With `defaultTab: 'data'` |
+| --- | --- | --- |
+| no `?tab` | `null` (the launcher) | `'data'` |
+| `?tab=<valid>` | that tab | that tab |
+| `?tab=<unknown>` | `null` | `'data'` |
+| `?tab=all` | `null` (an unknown tab) | `null` (the launcher) |
+| `setTab(null)` writes | no `?tab` | `?tab=all` |
+
+With both options, a missing tab means the default section, so the launcher needs its own URL
+value: `all`, **reserved** (a tab named `all` can never be selected; give it another value). A
+`defaultTab` that is not in `tabs` (hidden by permissions) resolves to the launcher.
+
+```tsx
+const { activeTab, setTab } = useTabUrlSync({ tabs: sections, allowNone: true, defaultTab: 'data' })
+<AdminPortal tabs={items} value={activeTab} onValueChange={setTab} />
 ```
 
 ---

@@ -15,8 +15,9 @@ export default defineModule({
   },
   unique: [{ fields: ['territory', 'name'], message: 'Já existe uma comunidade com este nome no território' }],
   list: { sort: { by: 'name', order: 'asc' }, filters: ['territory', 'kind'] },
-  // the sections on a vertical rail with icons (the other hubs keep the default horizontal tabs)
-  detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }], layout: 'rail' },
+  // the sections on a vertical rail with icons (the other hubs keep the default horizontal tabs),
+  // opening on the data section ("All sections" stays on the rail)
+  detail: { tabs: [{ id: 'data', label: 'Dados', order: 10 }], layout: 'rail', defaultTab: 'data' },
   // its sub-resources (no menu of their own) take this icon and color in their dialogs
   menu: { icon: 'Home' },
   color: 'teal',

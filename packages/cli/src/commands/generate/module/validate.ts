@@ -267,8 +267,13 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       })
     }
     if (isObj(d.detail)) {
-      for (const key of Object.keys(d.detail)) if (key !== 'tabs' && key !== 'layout') add('detail', `unknown key "${key}" (expected one of: tabs, layout)`)
+      for (const key of Object.keys(d.detail)) if (!['tabs', 'layout', 'defaultTab'].includes(key)) add('detail', `unknown key "${key}" (expected one of: tabs, layout, defaultTab)`)
       if (d.detail.layout !== undefined && d.detail.layout !== 'tabs' && d.detail.layout !== 'rail') add('detail.layout', "must be 'tabs' | 'rail'")
+      // with tabs the lowest order already opens first; the rail's default is the launcher
+      if (d.detail.defaultTab !== undefined) {
+        if (d.detail.layout !== 'rail') add('detail.defaultTab', "only with layout: 'rail' (with tabs, the tab with the lowest order opens first)")
+        else if (typeof d.detail.defaultTab !== 'string' || !d.detail.defaultTab) add('detail.defaultTab', "must be a tab id, e.g. 'data'")
+      }
     }
   }
 

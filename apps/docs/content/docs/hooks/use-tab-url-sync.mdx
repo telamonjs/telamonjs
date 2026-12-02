@@ -28,6 +28,11 @@ interface UseTabUrlSyncOptions {
   paramKey?: string // default 'tab'
   history?: 'push' | 'replace' // default 'push'
 }
+
+// a "no tab" stage (null), e.g. a ContentPortal/AdminPortal launcher
+interface UseTabUrlSyncOptionsAllowNone extends UseTabUrlSyncOptions {
+  allowNone: true
+}
 ```
 
 | Option | Default | Description |
@@ -36,6 +41,7 @@ interface UseTabUrlSyncOptions {
 | `defaultTab` | `tabs[0]` | Fallback when the URL has no valid tab |
 | `paramKey` | `'tab'` | Query param name |
 | `history` | `'push'` | `'push'` creates a history entry on tab change (Back returns to the previous tab); `'replace'` keeps the URL in sync without history |
+| `allowNone` | - | `true`: the result can be `null`, the no-tab stage (a portal's launcher); see below |
 
 ## Return
 
@@ -44,6 +50,33 @@ interface UseTabUrlSyncResult {
   activeTab: string | undefined // URL is the single source of truth
   setTab: (value: string) => void // writes ?<paramKey>=<value>, merging other params
 }
+
+// with allowNone: true
+interface UseTabUrlSyncNoneResult {
+  activeTab: string | null
+  setTab: (value: string | null) => void // null: the no-tab stage
+}
+```
+
+## A launcher stage (`allowNone`)
+
+With `allowNone: true` the hook drives a [rail with a launcher](/docs/components/admin-tabs#a-rail-instead-of-tabs):
+
+| URL | Without `defaultTab` | With `defaultTab: 'data'` |
+| --- | --- | --- |
+| no `?tab` | `null` (the launcher) | `'data'` |
+| `?tab=<valid>` | that tab | that tab |
+| `?tab=<unknown>` | `null` | `'data'` |
+| `?tab=all` | `null` (an unknown tab) | `null` (the launcher) |
+| `setTab(null)` writes | no `?tab` | `?tab=all` |
+
+With both options, a missing tab means the default section, so the launcher needs its own URL
+value: `all`, **reserved** (a tab named `all` can never be selected; give it another value). A
+`defaultTab` that is not in `tabs` (hidden by permissions) resolves to the launcher.
+
+```tsx
+const { activeTab, setTab } = useTabUrlSync({ tabs: sections, allowNone: true, defaultTab: 'data' })
+<AdminPortal tabs={items} value={activeTab} onValueChange={setTab} />
 ```
 
 ---

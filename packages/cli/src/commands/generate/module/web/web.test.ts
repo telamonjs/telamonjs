@@ -410,8 +410,8 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).not.toContain('AdminTabs')
     expect(page.indexOf('<DetailHeader')).toBeLessThan(page.indexOf('<AdminPortal'))
     const portal = page.slice(page.indexOf('<AdminPortal'), page.indexOf('/>', page.indexOf('mobileFill')))
-    // no ?tab: the "All sections" launcher (null); a list scrolls inside its panel on mobile
-    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),\s*allowNone: true,?\s*\}\)/)
+    // detail.defaultTab: no ?tab opens the data section, the "All sections" launcher is ?tab=all (null); a list scrolls inside its panel on mobile
+    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),\s*allowNone: true,\s*defaultTab: 'data',?\s*\}\)/)
     expect(portal).toContain('keepAlive={false}')
     expect(portal).toContain('mobileFill')
     // the tab components pad themselves (DataTab) or are lists: full-bleed panels
