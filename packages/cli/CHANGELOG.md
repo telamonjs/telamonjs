@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.1
+
+### Patch Changes
+
+- 1248961: The app template's `AGENTS.md` and the `telamonjs-ui` skill allow `TabsList variant="pill"` for segment or filter tabs inside a page; sections of a record stay `ContentTabs`/`AdminTabs`.
+
 ## 1.19.0
 
 ### Minor Changes

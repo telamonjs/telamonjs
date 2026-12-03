@@ -1,5 +1,13 @@
 # Changelog
 
+## ui 1.33.0, cli 1.19.1 (2026-12-03)
+
+- `@telamonjs/ui`:
+  - `TabsList` takes `variant="pill"` (rounded buttons with no background bar) and `size` (`sm` or `md`). Both reach the triggers through context.
+  - `TabsTrigger` takes `count` and `highlight`.
+  - The default variant is unchanged.
+- `@telamonjs/cli`: the app template's `AGENTS.md` and the `telamonjs-ui` skill allow pill tabs for segment or filter tabs inside a page.
+
 ## ui 1.32.0, cli 1.19.0 (2026-12-02)
 
 - `@telamonjs/ui`: `useTabUrlSync({ allowNone: true, defaultTab })` opens on `defaultTab` when the URL has no tab. The launcher (`null`) is written as `?tab=all`, which is reserved in that mode. Without `defaultTab`, nothing changes.
