@@ -252,6 +252,9 @@ A list is not done with a plain title on a white dialog. Every module gets:
   `description`. With two or more sections the labels render as headings (tabs with `useTabs`).
 - **Placeholders that show the format**: set `placeholder` (a `msg()`) where the format is not obvious
   (`'00000-000'`, `'name@example.com'`); the default "Enter {label}" adds nothing.
+- **Segment tabs inside a page** (mine / queue / all, a period switch): `TabsList variant="pill"`
+  (`size="sm"` in dense areas) with `count` on each `TabsTrigger`, `highlight` on the one that needs
+  attention. Sections of a record stay `ContentTabs`/`AdminTabs`; list status filters stay the toolbar's buttons.
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
   Edit and delete appear in the view's footer when the row allows them; do not add your own buttons.
 - **Row actions: one inline at most, the rest in the "..." menu.** With a detail hub, its arrow
