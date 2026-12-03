@@ -8907,10 +8907,22 @@ parts and accept the Radix props. The ones you use most:
   children: React.ReactNode
 }
 
+// TabsList (Radix Tabs.List)
+{
+  variant?: 'default' | 'pill' // default 'default' (the segmented bar)
+  size?: 'sm' | 'md' // pill height and text size (default 'md')
+  className?: string
+  children: React.ReactNode
+}
+
 // TabsTrigger (Radix Tabs.Trigger)
 {
   value: string // Tab identifier (required)
   disabled?: boolean // Disable tab
+  count?: number // Counter badge next to the label (0 renders, undefined doesn't)
+  highlight?: boolean // Emphasize the count (primary)
+  variant?: 'default' | 'pill' // Override the list's variant for this tab
+  size?: 'sm' | 'md' // Override the list's size for this tab
   className?: string
   children: React.ReactNode // Tab label — put icons and badges here
 }
@@ -8924,8 +8936,58 @@ parts and accept the Radix props. The ones you use most:
 }
 ```
 
-`TabsTrigger` has no `icon` or `badge` prop. For a data-driven tab bar with icons and badges,
-use [`ContentTabs`](/docs/components/admin-tabs) (`TabItem.icon` / `TabItem.badge`).
+`TabsTrigger` has no `icon` or `badge` prop (`count` is the one built-in counter). For a data-driven
+tab bar with icons and badges, use [`ContentTabs`](/docs/components/admin-tabs) (`TabItem.icon` / `TabItem.badge`).
+
+---
+
+## Pill Tabs
+
+`variant='pill'` on `TabsList` draws loose `rounded-full` tabs with no background bar: the active
+tab in a light primary tone with primary text, the others as text with a soft border and background
+on hover. Useful for filter or segment tabs across a panel. The triggers inherit `variant` and `size`
+from the list; a single trigger can override either.
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@telamonjs/ui'
+
+export function Inbox() {
+  const [tab, setTab] = useState('mine')
+
+  return (
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList variant='pill' size='sm'>
+        <TabsTrigger value='mine' count={9}>
+          Mine
+        </TabsTrigger>
+        <TabsTrigger value='queue' count={17} highlight>
+          Queue
+        </TabsTrigger>
+        <TabsTrigger value='done' count={0}>
+          Done
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value='mine'>{/* ... */}</TabsContent>
+      <TabsContent value='queue'>{/* ... */}</TabsContent>
+      <TabsContent value='done'>{/* ... */}</TabsContent>
+    </Tabs>
+  )
+}
+```
+
+| Prop | On | Type | Default | What it does |
+| --- | --- | --- | --- | --- |
+| `variant` | `TabsList`, `TabsTrigger` | `'default' \| 'pill'` | `'default'` | `'pill'`: rounded tabs, no bar |
+| `size` | `TabsList`, `TabsTrigger` | `'sm' \| 'md'` | `'md'` | pill height and text size |
+| `count` | `TabsTrigger` | `number` | — | small rounded badge after the label; `0` renders, `undefined` doesn't |
+| `highlight` | `TabsTrigger` | `boolean` | `false` | count in `bg-primary text-primary-foreground` instead of muted |
+
+The count is part of the tab's accessible name, so a screen reader announces "Queue 17". Arrow keys,
+focus ring and the disabled state work the same in both variants.
 
 ---
 
