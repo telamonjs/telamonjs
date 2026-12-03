@@ -64,7 +64,7 @@
     "@nestjs/throttler": "^6.5.0",
     "@prisma/client": "7.10.1",
     "@tanstack/react-query": "^5.108.4",
-    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-table": "^9.3.1",
     "@telamonjs/auth": "workspace:^",
     "@telamonjs/data": "workspace:^",
     "@telamonjs/permissions": "workspace:*",
