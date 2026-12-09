@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.0
+
+### Minor Changes
+
+- bf45089: `ScrollArea` takes `orientation="vertical"` for vertical lists: the content box becomes a block with `min-width: 0`, so items can `truncate` instead of widening the list and scrolling sideways. The default (`"both"`) keeps Radix's table layout.
+
 ## 1.34.0
 
 ### Minor Changes

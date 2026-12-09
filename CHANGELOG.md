@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.35.0 (2026-12-09)
+
+- `@telamonjs/ui`: `ScrollArea` takes `orientation="vertical"` for vertical lists. The content box becomes a block with `min-width: 0`, so items can `truncate` instead of widening the list. The default keeps Radix's table layout.
+
 ## ui 1.34.0 (2026-12-09)
 
 `@telamonjs/ui` `KanbanBoard` takes `variant="flush"` for a full-bleed work screen. In that variant:
