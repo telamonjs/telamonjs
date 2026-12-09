@@ -5,16 +5,32 @@ import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
 
 import { cn } from '../utils'
 
+export interface ScrollAreaProps
+  extends React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
+  /**
+   * `'both'` (default) keeps Radix's `display: table` content box, so wide
+   * content scrolls sideways. `'vertical'` makes the content box a block with
+   * `min-width: 0`, so list items can `truncate` instead of widening the list.
+   */
+  orientation?: 'both' | 'vertical'
+}
+
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+  ScrollAreaProps
+>(({ className, children, orientation = 'both', ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn('relative overflow-hidden', className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className='h-full w-full rounded-[inherit]'>
+    <ScrollAreaPrimitive.Viewport
+      className={cn(
+        'h-full w-full rounded-[inherit]',
+        // Radix sets an inline `display:table; min-width:100%` on this child
+        orientation === 'vertical' && '[&>div]:!block [&>div]:!min-w-0'
+      )}
+    >
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
