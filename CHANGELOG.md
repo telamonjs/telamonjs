@@ -1,5 +1,14 @@
 # Changelog
 
+## ui 1.34.0 (2026-12-09)
+
+`@telamonjs/ui` `KanbanBoard` takes `variant="flush"` for a full-bleed work screen. In that variant:
+- columns are full height and divided by a border, with no gaps and no card shell;
+- only the card list scrolls;
+- a sticky column header has a thin strip in the column color.
+
+The default `'card'` is unchanged.
+
 ## ui 1.33.0, cli 1.19.1 (2026-12-03)
 
 - `@telamonjs/ui`:
