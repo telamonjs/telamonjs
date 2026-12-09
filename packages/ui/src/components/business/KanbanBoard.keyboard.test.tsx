@@ -75,6 +75,21 @@ describe('KanbanBoard (keyboard)', () => {
       expect(said.at(-1)).toBe('Card Card 1 was dropped in column Doing.')
     })
 
+    it("works the same in variant 'flush'", async () => {
+      const onCardMove = vi.fn()
+      render(<KanbanBoard variant='flush' columns={columns} onCardMove={onCardMove} />, {
+        wrapper: withAppMessages({}),
+      })
+      const said = announcements()
+      ;(screen.getByText('Card 1').closest('[aria-roledescription]') as HTMLElement).focus()
+      await key('Space')
+      await key('ArrowRight')
+      expect(said).toContain('Card Card 1 is over column Doing.')
+      await key('Space')
+      expect(onCardMove).toHaveBeenCalledWith('c1', 'todo', 'doing')
+      expect(said.at(-1)).toBe('Card Card 1 was dropped in column Doing.')
+    })
+
     it('escape cancels the move', async () => {
       const onCardMove = vi.fn()
       render(<KanbanBoard columns={columns} onCardMove={onCardMove} />, { wrapper: withAppMessages({}) })

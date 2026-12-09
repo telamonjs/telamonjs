@@ -110,6 +110,13 @@ export interface KanbanBoardProps<
   onLoadMore?: (columnId: string) => void | Promise<unknown>
   /** Card name in screen-reader announcements. Default: `card.title`, else the id. */
   getCardLabel?: (card: CardOf<TColumn>) => string
+  /**
+   * `'card'` (default): each column is a card, the board has gaps. `'flush'`: a full-bleed work
+   * screen, with borderless columns side by side, filling the container's height (give the board
+   * `className="h-full"` inside a parent with a height); only each card list scrolls, under a
+   * sticky header with a strip in `column.color`.
+   */
+  variant?: 'card' | 'flush'
   className?: string
 }
 
@@ -288,6 +295,7 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
     columnSummary,
     onLoadMore,
     getCardLabel,
+    variant = 'card',
     className,
   } = props as unknown as KanbanBoardProps<Column> & {
     confirmOnDrop?: (from: Column, to: Column, card: Item) => boolean | Promise<boolean>
@@ -438,6 +446,7 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
   }
 
   const activeCard = activeId == null ? undefined : findCard(activeId)
+  const flush = variant === 'flush'
   const drawCard = (card: Item) =>
     renderCard ? renderCard(card) : <DefaultCardContent card={card as KanbanCard} />
 
@@ -453,67 +462,95 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
         screenReaderInstructions: { draggable: t('business.kanban.instructions') },
       }}
     >
-      <div className={cn('flex gap-4 overflow-x-auto pb-4', className)}>
-        {lanes.map(lane => {
+      <div
+        className={cn(
+          flush ? 'flex h-full gap-0 overflow-x-auto' : 'flex gap-4 overflow-x-auto pb-4',
+          className
+        )}
+      >
+        {lanes.map((lane, i) => {
           const { column, cards } = lane
           const summary = summaryOf(lane)
+          const header = renderColumnHeader ? (
+            renderColumnHeader(column, cards)
+          ) : (
+            <>
+              <div className='flex items-center justify-between'>
+                <CardTitle className='text-base flex items-center gap-2'>
+                  {column.color && !flush && (
+                    <div className='w-3 h-3 rounded-full' style={{ backgroundColor: column.color }} />
+                  )}
+                  {column.title}
+                </CardTitle>
+                <Badge variant='secondary'>
+                  {column.total?.count ?? cards.length}
+                  {column.limit && ` / ${column.limit}`}
+                </Badge>
+              </div>
+              {summary && <p className='text-sm font-medium text-muted-foreground'>{summary}</p>}
+            </>
+          )
+          const body = (
+            <>
+              <SortableContext id={column.id} items={cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
+                <ColumnDropZone columnId={column.id} disabled={column.droppable === false}>
+                  {cards.map(card => (
+                    <SortableCard
+                      key={card.id}
+                      card={card}
+                      draggable={column.draggable !== false}
+                      droppable={column.droppable !== false}
+                      pending={!!moves[card.id] && moves[card.id].phase !== 'done'}
+                      onClick={onCardClick}
+                    >
+                      {drawCard(card)}
+                    </SortableCard>
+                  ))}
+                  {cards.length === 0 && (
+                    <p className='py-8 text-center text-sm text-muted-foreground'>{t('business.kanban.empty')}</p>
+                  )}
+                </ColumnDropZone>
+              </SortableContext>
+              {column.hasMore && onLoadMore && (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  className='mt-2 w-full'
+                  data-testid='kanban-load-more'
+                  disabled={loading[column.id]}
+                  onClick={() => void loadMore(column.id)}
+                >
+                  {loading[column.id] ? t('business.kanban.loadingMore') : t('business.kanban.loadMore')}
+                </Button>
+              )}
+            </>
+          )
+          if (flush) {
+            return (
+              <div
+                key={column.id}
+                role='group'
+                aria-label={column.title}
+                className={cn(
+                  'flex h-full w-80 flex-shrink-0 flex-col bg-muted/30',
+                  i < lanes.length - 1 && 'border-r'
+                )}
+              >
+                <div className='sticky top-0 z-10 shrink-0 border-b bg-background'>
+                  {!renderColumnHeader && column.color && (
+                    <div aria-hidden='true' className='h-[3px]' style={{ backgroundColor: column.color }} />
+                  )}
+                  <div className='flex flex-col gap-1 px-3 py-2'>{header}</div>
+                </div>
+                <div className='min-h-0 flex-1 overflow-y-auto p-2'>{body}</div>
+              </div>
+            )
+          }
           return (
             <div key={column.id} role='group' aria-label={column.title} className='flex-shrink-0 w-80'>
               <Card>
-                <CardHeader className='pb-3'>
-                  {renderColumnHeader ? (
-                    renderColumnHeader(column, cards)
-                  ) : (
-                    <>
-                      <div className='flex items-center justify-between'>
-                        <CardTitle className='text-base flex items-center gap-2'>
-                          {column.color && (
-                            <div className='w-3 h-3 rounded-full' style={{ backgroundColor: column.color }} />
-                          )}
-                          {column.title}
-                        </CardTitle>
-                        <Badge variant='secondary'>
-                          {column.total?.count ?? cards.length}
-                          {column.limit && ` / ${column.limit}`}
-                        </Badge>
-                      </div>
-                      {summary && <p className='text-sm font-medium text-muted-foreground'>{summary}</p>}
-                    </>
-                  )}
-                </CardHeader>
-                <CardContent className='max-h-[70vh] overflow-y-auto'>
-                  <SortableContext id={column.id} items={cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
-                    <ColumnDropZone columnId={column.id} disabled={column.droppable === false}>
-                      {cards.map(card => (
-                        <SortableCard
-                          key={card.id}
-                          card={card}
-                          draggable={column.draggable !== false}
-                          droppable={column.droppable !== false}
-                          pending={!!moves[card.id] && moves[card.id].phase !== 'done'}
-                          onClick={onCardClick}
-                        >
-                          {drawCard(card)}
-                        </SortableCard>
-                      ))}
-                      {cards.length === 0 && (
-                        <p className='py-8 text-center text-sm text-muted-foreground'>{t('business.kanban.empty')}</p>
-                      )}
-                    </ColumnDropZone>
-                  </SortableContext>
-                  {column.hasMore && onLoadMore && (
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      className='mt-2 w-full'
-                      data-testid='kanban-load-more'
-                      disabled={loading[column.id]}
-                      onClick={() => void loadMore(column.id)}
-                    >
-                      {loading[column.id] ? t('business.kanban.loadingMore') : t('business.kanban.loadMore')}
-                    </Button>
-                  )}
-                </CardContent>
+                <CardHeader className='pb-3'>{header}</CardHeader>
+                <CardContent className='max-h-[70vh] overflow-y-auto'>{body}</CardContent>
               </Card>
             </div>
           )

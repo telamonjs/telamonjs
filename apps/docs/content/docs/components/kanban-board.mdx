@@ -129,6 +129,39 @@ inside the column's own scroll. Append the new page to that column's `cards` and
 
 ---
 
+## Flush (work screen)
+
+`variant="flush"` is for a full-bleed work screen: no page padding, a toolbar right above the board,
+and columns side by side with no gaps. Columns drop the card look and are separated by a border,
+on a muted background; cards keep their white shell. The board fills the height of its container,
+each column takes the full height and only its card list scrolls, down to the bottom. The column
+header stays at the top, with a thin strip in `column.color` instead of the dot.
+
+Give the board `className="h-full"` and give its parent a height (a flex child with `min-h-0`, or
+a fixed height). Without a height, the columns grow with their cards and the page scrolls.
+
+```tsx
+<div className='flex h-[calc(100vh-4rem)] flex-col'>
+  <OrdersToolbar />
+  <div className='min-h-0 flex-1'>
+    <KanbanBoard
+      variant='flush'
+      className='h-full'
+      columns={columns}
+      columnSummary={{ sum: 'amount', format: 'money' }}
+      renderCard={order => <OrderCard order={order} />}
+      onCardMove={moveOrder}
+    />
+  </div>
+</div>
+```
+
+Everything else works the same: `renderColumnHeader` replaces the header content (the strip
+included), and load more, the empty state, `draggable`/`droppable`, keyboard moves and announcements
+are unchanged.
+
+---
+
 ## Complete example: a sales pipeline
 
 Stages with server totals, a loss-reason dialog on drop, paging per stage and an optimistic move.
@@ -257,6 +290,12 @@ export function DealsPipeline({
       description: 'Card name in screen-reader announcements (default: card.title, else the id)',
       type: '(card: TCard) => string',
     },
+    variant: {
+      description:
+        "'card': each column is a card, with gaps between them. 'flush': borderless full-height columns for a work screen; pass className='h-full'",
+      type: "'card' | 'flush'",
+      default: "'card'",
+    },
     className: { description: 'Additional classes on the board', type: 'string' },
   }}
 />
@@ -268,7 +307,10 @@ export function DealsPipeline({
     id: { description: 'Unique column ID', type: 'string', required: true },
     title: { description: 'Column title', type: 'string', required: true },
     cards: { description: 'Cards in the column (any object with an id)', type: 'TCard[]', required: true },
-    color: { description: 'Accent dot color shown next to the title (any CSS color)', type: 'string' },
+    color: {
+      description: "Accent color (any CSS color): a dot next to the title, or a strip on top of the header in 'flush'",
+      type: 'string',
+    },
     limit: { description: 'WIP limit, display only ("3 / 5" in the header); it does not block moves', type: 'number' },
     draggable: { description: 'false: its cards cannot be picked up', type: 'boolean', default: 'true' },
     droppable: { description: 'false: the column does not accept drops', type: 'boolean', default: 'true' },
@@ -302,7 +344,7 @@ The shape the built-in card renders when there is no `renderCard`.
 
 Columns have a fixed width and the board scrolls horizontally, on any screen width. Each column
 body scrolls vertically, so a long column keeps its header in view. Pass `className` to size the
-board in your page.
+board in your page. For a board that fills the screen, see [Flush](#flush-work-screen).
 
 ---
 

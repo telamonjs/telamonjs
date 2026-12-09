@@ -12,7 +12,7 @@ import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { act, render, screen, within, fireEvent } from '../../test/test-utils'
 import { withAppMessages } from '../../test/intl'
-import { KanbanBoard, type KanbanColumn } from './KanbanBoard'
+import { KanbanBoard, type KanbanBoardProps, type KanbanColumn } from './KanbanBoard'
 
 expect.extend(axeMatchers)
 
@@ -186,6 +186,147 @@ describe('KanbanBoard', () => {
       expect(group).toHaveClass('w-80', 'flex-shrink-0')
       expect(group.parentElement).toHaveClass('overflow-x-auto')
       expect(dnd.droppables.get('todo')?.parentElement).toHaveClass('overflow-y-auto')
+    })
+  })
+
+  describe("Rendering: variant 'card' (default) keeps its exact classes", () => {
+    it('board, column, card shell, header and body carry the same class strings as before', () => {
+      const colored: KanbanColumn[] = [{ ...columns[0], color: '#3b82f6' }, columns[1]]
+      const { rerender } = render(<KanbanBoard columns={colored} onCardMove={vi.fn()} />)
+      const check = () => {
+        const group = column('A fazer')
+        expect(group.parentElement?.className).toBe('flex gap-4 overflow-x-auto pb-4')
+        expect(group.className).toBe('flex-shrink-0 w-80')
+        const card = group.firstElementChild as HTMLElement
+        expect(card.className).toBe('rounded-lg border bg-card text-card-foreground shadow-sm')
+        const [header, body] = [...card.children] as HTMLElement[]
+        expect(header.className).toBe('flex flex-col space-y-1.5 px-6 pt-6 pb-3')
+        expect(body.className).toBe('px-6 pb-6 pt-0 max-h-[70vh] overflow-y-auto')
+        const dot = within(header).getByText('A fazer').firstElementChild as HTMLElement
+        expect(dot.className).toBe('w-3 h-3 rounded-full')
+        expect(dot.style.backgroundColor).toBe('rgb(59, 130, 246)')
+      }
+      check()
+      rerender(<KanbanBoard variant='card' columns={colored} onCardMove={vi.fn()} />)
+      check()
+    })
+  })
+
+  describe("Rendering: variant 'flush'", () => {
+    const flushCols: Stage[] = [
+      { ...stages[0], color: '#3b82f6' },
+      { ...stages[1], color: '#10b981' },
+      stages[2],
+    ]
+    const renderFlush = (extra: Partial<KanbanBoardProps<Stage>> = {}) =>
+      render(
+        <KanbanBoard
+          variant='flush'
+          className='h-full'
+          columns={flushCols}
+          renderCard={renderDeal}
+          columnSummary={{ sum: 'amount', format: 'money' }}
+          onCardMove={vi.fn()}
+          {...extra}
+        />
+      )
+
+    it('the board fills its container with no gaps or bottom padding, and still scrolls sideways', () => {
+      renderFlush()
+      const board = column('Lead').parentElement
+      expect(board).toHaveClass('flex', 'h-full', 'gap-0', 'overflow-x-auto')
+      expect(board).not.toHaveClass('gap-4')
+      expect(board).not.toHaveClass('pb-4')
+    })
+
+    it('columns have no Card: a full-height flex column on bg-muted/30, a right border except the last', () => {
+      const { container } = renderFlush()
+      const groups = ['Lead', 'Won', 'Lost'].map(column)
+      for (const group of groups) {
+        expect(group).toHaveClass('flex', 'flex-col', 'h-full', 'w-80', 'flex-shrink-0', 'bg-muted/30')
+        expect(group).not.toHaveClass('rounded-lg')
+        expect(group.firstElementChild).not.toHaveClass('rounded-lg')
+      }
+      expect(groups[0]).toHaveClass('border-r')
+      expect(groups[1]).toHaveClass('border-r')
+      expect(groups[2]).not.toHaveClass('border-r')
+      // the only Card shells left are the cards themselves
+      expect(container.querySelectorAll('.shadow-sm')).toHaveLength(3)
+    })
+
+    it('only the card list scrolls, to the bottom, with no 70vh cap', () => {
+      const { container } = renderFlush()
+      const list = dnd.droppables.get('lead')?.parentElement as HTMLElement
+      expect(list).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
+      expect(container.innerHTML).not.toContain('70vh')
+      expect(column('Lead')).not.toHaveClass('overflow-y-auto')
+    })
+
+    it('the header is sticky and shows a thin strip in column.color instead of the dot', () => {
+      renderFlush()
+      const group = column('Lead')
+      const header = group.firstElementChild as HTMLElement
+      expect(header).toHaveClass('sticky', 'top-0')
+      const strip = header.firstElementChild as HTMLElement
+      expect(strip).toHaveClass('h-[3px]')
+      expect(strip).toHaveAttribute('aria-hidden', 'true')
+      expect(strip.style.backgroundColor).toBe('rgb(59, 130, 246)')
+      expect(group.querySelector('.w-3.h-3.rounded-full')).toBeNull()
+      // title, count and summary stay in the header
+      expect(within(header).getByText('Lead')).toBeInTheDocument()
+      expect(within(header).getByText('2')).toBeInTheDocument()
+      expect(within(header).getByText(/R\$\s1\.750,00/)).toBeInTheDocument()
+      // no color, no strip
+      expect(column('Lost').querySelector(String.raw`.h-\[3px\]`)).toBeNull()
+    })
+
+    it('renderColumnHeader replaces the header content inside the sticky header', () => {
+      const header = vi.fn((col: Stage, cards: Deal[]) => (
+        <span>
+          {col.title}: {cards.length} deals
+        </span>
+      ))
+      renderFlush({ renderColumnHeader: header })
+      const custom = screen.getByText('Lead: 2 deals')
+      expect(custom.closest('.sticky')).toBe(column('Lead').firstElementChild)
+      expect(header).toHaveBeenCalledWith(flushCols[0], flushCols[0].cards)
+      expect(within(column('Lead')).queryByText(/R\$/)).not.toBeInTheDocument()
+    })
+
+    it('load more and the empty state work inside the scrolling list', async () => {
+      const load = deferred()
+      const onLoadMore = vi.fn(() => load.promise)
+      renderFlush({ columns: [{ ...flushCols[0], hasMore: true }, flushCols[1], flushCols[2]], onLoadMore })
+      expect(within(column('Lost')).getByText('Nenhum card')).toBeInTheDocument()
+      const button = within(column('Lead')).getByRole('button', { name: 'Carregar mais' })
+      expect(dnd.droppables.get('lead')?.parentElement).toContainElement(button)
+      fireEvent.click(button)
+      expect(onLoadMore).toHaveBeenCalledWith('lead')
+      expect(within(column('Lead')).getByRole('button', { name: 'Carregando...' })).toBeDisabled()
+      await act(async () => load.resolve())
+      expect(within(column('Lead')).getByRole('button', { name: 'Carregar mais' })).toBeEnabled()
+    })
+
+    it('drops, droppable: false and draggable: false behave as in the card variant', () => {
+      const onCardMove = vi.fn()
+      renderFlush({
+        onCardMove,
+        columns: [{ ...flushCols[0], draggable: false }, { ...flushCols[1], droppable: false }, flushCols[2]],
+      })
+      expect(dnd.droppableArgs.get('won')?.disabled).toBe(true)
+      expect(cardOf('Deal 1')).toHaveAttribute('aria-disabled', 'true')
+      drop('d1', 'lost')
+      drop('d2', 'lead')
+      expect(onCardMove).toHaveBeenCalledTimes(1)
+      expect(onCardMove).toHaveBeenCalledWith('d2', 'won', 'lead')
+    })
+
+    it('has no axe violations (strip, summary, empty column, load more)', async () => {
+      const { container } = renderFlush({
+        columns: [{ ...flushCols[0], hasMore: true }, flushCols[1], flushCols[2]],
+        onLoadMore: vi.fn(),
+      })
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 
