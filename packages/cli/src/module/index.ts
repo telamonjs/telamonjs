@@ -338,8 +338,12 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   detail?: { tabs: ModuleTab[]; layout?: 'tabs' | 'rail'; defaultTab?: string }
   /** One parent, or several (a join module listed in a tab of each). */
   parent?: ModuleParent<Extract<keyof F, string>> | Array<ModuleParent<Extract<keyof F, string>>>
-  /** Default `<name>.read` / `<name>.write`; a code set here replaces it in every generated place, the catalog included. */
-  permissions?: { read?: string; write?: string }
+  /**
+   * Default `<name>.read` / `<name>.write`; a code set here replaces it in every generated place, the catalog included.
+   * `extra`: codes the module's hand-written code uses (a custom endpoint, a read-only module's own writes). Each
+   * gets a catalog line in `rbac.ts` and is never dropped as a stale default.
+   */
+  permissions?: { read?: string; write?: string; extra?: Array<{ code: string; description: string }> }
   /** `icon` is a name from the app's icon registry; also the icon of the dialog headers. */
   menu?: { icon?: string; group?: string; order?: number }
   /** The icon color of the dialog headers. Default: the first parent's, else `'blue'`. */
@@ -476,7 +480,8 @@ export interface NormalizedModule {
   parent?: NormalizedModule['parents'][number]
   /** Every parent, in definition order (`[]` without one). */
   parents: Array<{ field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }>
-  permissions: { read: string; write: string }
+  /** `extra`: `[]` without `permissions.extra`. */
+  permissions: { read: string; write: string; extra: Array<{ code: string; description: string }> }
   menu: { icon?: string; group?: string; order?: number }
   /** The dialog headers' icon: `menu.icon`, else the first parent's, else `'FileText'`. */
   icon: string

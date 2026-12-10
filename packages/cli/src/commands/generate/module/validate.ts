@@ -302,8 +302,17 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
 
   // ── permissions, menu, own, meta ──────────────────────────────────────────
   if (d.permissions !== undefined) {
-    if (!isObj(d.permissions)) add('permissions', 'must be { read?, write? }')
-    else for (const k of ['read', 'write']) if (d.permissions[k] !== undefined && !isText(d.permissions[k])) add(`permissions.${k}`, 'must be a non-empty string')
+    if (!isObj(d.permissions)) add('permissions', 'must be { read?, write?, extra? }')
+    else {
+      for (const k of ['read', 'write']) if (d.permissions[k] !== undefined && !isText(d.permissions[k])) add(`permissions.${k}`, 'must be a non-empty string')
+      const extra = d.permissions.extra
+      if (extra !== undefined) {
+        if (!Array.isArray(extra)) add('permissions.extra', 'must be an array of { code, description }')
+        else extra.forEach((p, i) => {
+          if (!isObj(p) || !isText(p.code) || !isText(p.description)) add(`permissions.extra[${i}]`, 'must be { code, description } with non-empty strings')
+        })
+      }
+    }
   }
   if (d.menu !== undefined) {
     if (!isObj(d.menu)) add('menu', 'must be { icon?, group?, order? }')

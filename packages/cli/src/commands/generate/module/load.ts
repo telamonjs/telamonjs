@@ -29,9 +29,10 @@ export interface LoadedModules {
   modules: NormalizedModule[]
 }
 
-/** The codes a module puts in the catalog: a read-only one has no write code. */
+/** The codes a module puts in the catalog: a read-only one has no write code; `permissions.extra` always. */
 export function catalogCodes(mod: NormalizedModule): string[] {
-  return mod.readOnly ? [mod.permissions.read] : [mod.permissions.read, mod.permissions.write]
+  const extra = mod.permissions.extra.map((p) => p.code)
+  return mod.readOnly ? [mod.permissions.read, ...extra] : [mod.permissions.read, mod.permissions.write, ...extra]
 }
 
 /** The URL value of the rail's launcher when `detail.defaultTab` is set (`useTabUrlSync`'s, in @telamonjs/ui). */
@@ -220,7 +221,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       ...(d.detail ? { detail: { tabs: d.detail.tabs, layout: d.detail.layout ?? 'tabs', ...(d.detail.defaultTab !== undefined ? { defaultTab: d.detail.defaultTab } : {}) } } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),
       parents,
-      permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write` },
+      permissions: { read: d.permissions?.read ?? `${d.name}.read`, write: d.permissions?.write ?? `${d.name}.write`, extra: d.permissions?.extra ?? [] },
       menu: d.menu ?? {},
       icon,
       color: d.color ?? parentDef?.color ?? 'blue',

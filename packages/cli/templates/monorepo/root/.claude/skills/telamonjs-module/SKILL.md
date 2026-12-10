@@ -157,7 +157,9 @@ export default defineModule({
   parents makes a join module listed under each.
 - **`readOnly: true`**: rows only the server writes (an audit-like log, events, imported data). The API
   has `GET` list and `GET /:id` only, there is no write permission, no form, no "New" button; your server
-  code writes the rows with Prisma (for example from another module's owned service:
+  code writes the rows with Prisma. A code your hand-written endpoints check (`orders.write` for an owned
+  `POST /orders/close`) goes in `permissions.extra: [{ code, description }]`, or the next run drops it from
+  `rbac.ts` as a stale default (for example from another module's owned service:
   `this.prisma.client.invoiceEvent.create(...)`). When the row records a change of the parent (a status
   history), write it in the SAME Prisma call as the change, so both are saved or neither: return a nested
   write from the parent's `beforeUpdate` (`{ ...data, events: { create: { from, to } } }`, comparing with

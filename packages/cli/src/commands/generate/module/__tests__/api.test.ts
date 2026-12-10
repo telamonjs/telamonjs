@@ -125,6 +125,26 @@ describe('generate module — monorepo API', () => {
     expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
   })
 
+  it('permissions.extra keeps hand-used codes in the catalog, even one named like a default (read-only module)', async () => {
+    makeMonorepo(root)
+    const territories = 'telamonjs/modules/territories.ts'
+    writeFileSync(
+      at(territories),
+      read(territories).replace(
+        "  menu: {",
+        "  readOnly: true,\n  permissions: { read: 'geo.read', extra: [{ code: 'territories.write', description: 'Open and close territories' }] },\n  menu: {"
+      )
+    )
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const rbac = () => read('packages/shared/src/rbac.ts')
+    expect(rbac()).toContain("code: 'geo.read'")
+    expect(rbac()).toMatch(/code: 'territories\.write', category: '[^']+', description: 'Open and close territories'/)
+    // a second run must not drop it as a stale default
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(rbac()).toContain("code: 'territories.write'")
+    expect((await generateModule([], { cwd: root, check: true })).exitCode).toBe(0)
+  })
+
   it('--check is red after a generated file is edited, and a run refuses it without --force', async () => {
     makeMonorepo(root)
     await generateModule([], { cwd: root })

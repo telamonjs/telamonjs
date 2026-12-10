@@ -114,6 +114,7 @@ function builtinSharedLines(mod: NormalizedModule, layout: Layout, root: string)
     { code: mod.permissions.read, description: `View ${words}` },
     // read-only: nothing is written through the API, so there is no write code
     ...(mod.readOnly ? [] : [{ code: mod.permissions.write, description: mod.insertOnly ? `Create ${words}` : `Create, edit and delete ${words}` }]),
+    ...mod.permissions.extra,
   ]
   const appModule = join(root, 'apps/api/src/app.module.ts')
   const { module: className } = nestNames(mod)

@@ -162,6 +162,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       "own": [],
       "parents": [],
       "permissions": {
+        "extra": [],
         "read": "communities.read",
         "write": "communities.write",
       },
@@ -297,6 +298,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
         },
       ],
       "permissions": {
+        "extra": [],
         "read": "communities.read",
         "write": "communities.write",
       },
@@ -408,6 +410,7 @@ exports[`loadModules > normalizes the fixture project (config, defaults, refs, i
       "own": [],
       "parents": [],
       "permissions": {
+        "extra": [],
         "read": "territories.read",
         "write": "territories.write",
       },

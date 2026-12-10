@@ -312,6 +312,11 @@ describe('validateModule', () => {
       expectIssue(d => (d.permissions = { read: '' }), 'permissions.read', /non-empty string/)
     })
 
+    it('permissions.extra is an array of { code, description }', () => {
+      expectIssue(d => (d.permissions = { extra: 'sales.write' }), 'permissions.extra', /array/)
+      expectIssue(d => (d.permissions = { extra: [{ code: '' }] }), 'permissions.extra[0]', /code, description/)
+    })
+
     it('menu keys are typed', () => {
       expectIssue(d => (d.menu = { icon: 3 }), 'menu.icon', /non-empty string/)
       expectIssue(d => (d.menu = { order: 'first' }), 'menu.order', /number/)
