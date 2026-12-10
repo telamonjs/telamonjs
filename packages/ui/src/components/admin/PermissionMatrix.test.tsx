@@ -1,5 +1,5 @@
 /**
- * PermissionMatrix against the REAL Checkbox, Input and Badge primitives.
+ * PermissionMatrix against the REAL Checkbox, Input, Badge and Select primitives.
  */
 
 import { useState } from 'react'
@@ -18,6 +18,7 @@ expect.extend(axeMatchers)
 vi.unmock('../../ui/checkbox')
 vi.unmock('../../ui/input')
 vi.unmock('../../ui/badge')
+vi.unmock('../../ui/select')
 
 const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }))
@@ -236,6 +237,134 @@ describe('PermissionMatrix', () => {
   describe('Accessibility', () => {
     it('has no axe violations', async () => {
       const { container } = render(<Harness />)
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
+})
+
+const levels = [
+  { value: 'own', label: 'Own records' },
+  { value: 'unit', label: 'Unit' },
+  { value: 'org', label: msg('telamonjs.common.details') },
+] as const
+
+const leveled: PermissionMatrixPermission[] = [
+  { id: 'p1', code: 'posts.read', label: 'Read posts', group: 'posts', levels: ['own', 'org'] },
+  { id: 'p2', code: 'posts.write', group: 'posts', levels: [] },
+]
+
+/** Harness with levels in state; onLevelChange updates them (sync by default). */
+function LevelHarness({ initial, ...props }: Partial<PermissionMatrixProps> & { initial?: Record<string, string> }) {
+  const [map, setMap] = useState<Record<string, string>>(initial ?? { 'editor:p1': 'own' })
+  return (
+    <Harness
+      permissions={leveled}
+      initial={['admin:p1', 'editor:p1', 'editor:p2']}
+      levels={levels}
+      level={(r, p) => map[`${r}:${p}`]}
+      onLevelChange={(r, p, l) => setMap(prev => ({ ...prev, [`${r}:${p}`]: l }))}
+      {...props}
+    />
+  )
+}
+
+const levelSelect = (permission: string, role: string) =>
+  screen.getByRole('combobox', { name: `Nível de ${permission} para ${role}` })
+
+describe('PermissionMatrix levels', () => {
+  describe('Rendering', () => {
+    it('shows a level select only on granted cells of a permission that takes levels', () => {
+      render(<LevelHarness />)
+      expect(levelSelect('Read posts', 'Editor')).toHaveTextContent('Own records')
+      // posts.write has no levels; viewer does not hold p1
+      expect(screen.getAllByRole('combobox')).toHaveLength(1)
+      expect(screen.queryByRole('combobox', { name: /Viewer/ })).not.toBeInTheDocument()
+    })
+
+    it('lists only the levels the permission allows, in catalog order', async () => {
+      render(<LevelHarness />)
+      await userEvent.click(levelSelect('Read posts', 'Editor'))
+      const options = (await screen.findAllByRole('option')).map(o => o.textContent)
+      expect(options).toEqual(['Own records', 'Detalhes'])
+    })
+
+    it('without the levels catalog the cells are plain checkboxes', () => {
+      render(<LevelHarness levels={undefined} />)
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(screen.queryByText('Own records')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Interactions', () => {
+    it('calls onLevelChange with role, permission and the picked level', async () => {
+      const onLevelChange = vi.fn()
+      render(<LevelHarness onLevelChange={onLevelChange} />)
+      await userEvent.click(levelSelect('Read posts', 'Editor'))
+      await userEvent.click(await screen.findByRole('option', { name: 'Detalhes' }))
+      expect(onLevelChange).toHaveBeenCalledWith('editor', 'p1', 'org')
+    })
+
+    it('granting a leveled cell reveals its select', async () => {
+      render(<LevelHarness />)
+      await userEvent.click(cell('Read posts', 'Viewer'))
+      expect(await screen.findByRole('combobox', { name: 'Nível de Read posts para Viewer' })).toBeInTheDocument()
+    })
+  })
+
+  describe('State Management', () => {
+    it('async onLevelChange: optimistic value and a busy, disabled select until it resolves', async () => {
+      let resolve!: () => void
+      const onLevelChange = vi.fn(() => new Promise<void>(r => (resolve = r)))
+      render(<LevelHarness onLevelChange={onLevelChange} />)
+      await userEvent.click(levelSelect('Read posts', 'Editor'))
+      await userEvent.click(await screen.findByRole('option', { name: 'Detalhes' }))
+      const select = levelSelect('Read posts', 'Editor')
+      expect(select).toHaveTextContent('Detalhes')
+      expect(select).toBeDisabled()
+      expect(select.closest('td')).toHaveAttribute('aria-busy', 'true')
+      resolve()
+      await waitFor(() => expect(levelSelect('Read posts', 'Editor')).toBeEnabled())
+    })
+
+    it('async onLevelChange rejecting: rolls back and toasts the error message', async () => {
+      toastError.mockClear()
+      render(<LevelHarness onLevelChange={() => Promise.reject(new Error('Denied'))} />)
+      await userEvent.click(levelSelect('Read posts', 'Editor'))
+      await userEvent.click(await screen.findByRole('option', { name: 'Detalhes' }))
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('Denied'))
+      expect(levelSelect('Read posts', 'Editor')).toHaveTextContent('Own records')
+      expect(levelSelect('Read posts', 'Editor')).toBeEnabled()
+    })
+  })
+
+  describe('Edge Cases', () => {
+    it('read-only cells show the level as text (system role, readOnly, no onLevelChange)', () => {
+      const { unmount } = render(<LevelHarness initial={{ 'admin:p1': 'org', 'editor:p1': 'own' }} />)
+      expect(screen.getByText('Detalhes')).toBeInTheDocument()
+      expect(screen.getAllByRole('combobox')).toHaveLength(1)
+      unmount()
+      render(<LevelHarness onLevelChange={undefined} />)
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(screen.getByText('Own records')).toBeInTheDocument()
+    })
+
+    it('readOnly={true} turns every select into text', () => {
+      render(<LevelHarness readOnly />)
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(screen.getByText('Own records')).toBeInTheDocument()
+    })
+
+    it('revoking a cell removes its level control', async () => {
+      render(<LevelHarness />)
+      await userEvent.click(cell('Read posts', 'Editor'))
+      await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
+      expect(screen.queryByText('Own records')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Accessibility', () => {
+    it('has no axe violations with level selects and level text', async () => {
+      const { container } = render(<LevelHarness initial={{ 'admin:p1': 'org', 'editor:p1': 'own' }} />)
       expect(await axe(container)).toHaveNoViolations()
     })
   })

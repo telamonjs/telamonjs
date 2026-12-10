@@ -16481,6 +16481,37 @@ export function RolesMatrix() {
   `readOnly={roleId => …}` decides per role and **replaces** the `system` default, so an app whose
   system roles are editable passes `readOnly={() => false}` (or locks only the ones it means to).
   Without `onToggle` or `onRoleChange` the whole matrix is read-only.
+- **Levels**: when a granted permission is scoped further (own records, a unit, the whole
+  organization), pass the level catalog in `levels`, list the values each permission accepts in
+  its own `levels`, read the current one with `level` and save with `onLevelChange`. A granted
+  cell of a leveled permission gets a small select of the levels that permission allows, labelled
+  like "Level of Read posts for Editor". `onLevelChange` follows the `onToggle` contract
+  (optimistic, busy, rollback and toast on rejection). Read-only cells, or a matrix without
+  `onLevelChange`, show the level as text. Permissions without `levels`, cells not granted and
+  matrices without the catalog render plain checkboxes, as before.
+
+```tsx
+<PermissionMatrix
+  roles={roles}
+  permissions={[
+    { id: 'p1', code: 'tickets.read', group: 'tickets', levels: ['own', 'unit', 'org'] },
+    { id: 'p2', code: 'tickets.export', group: 'tickets' },
+  ]}
+  levels={[
+    { value: 'own', label: 'Own records' },
+    { value: 'unit', label: 'Unit' },
+    { value: 'org', label: 'Whole organization' },
+  ]}
+  granted={(roleId, permissionId) => grants.has(`${roleId}:${permissionId}`)}
+  level={(roleId, permissionId) => grants.get(`${roleId}:${permissionId}`)}
+  onToggle={toggle}
+  onLevelChange={async (roleId, permissionId, level) => {
+    await rolesApi.setLevel(roleId, permissionId, level)
+    await qc.invalidateQueries({ queryKey: ['roles-matrix'] })
+  }}
+/>
+```
+
 - **Search** filters by code, label, description and group (case-insensitive). Hide it with
   `searchable={false}`.
 - **Accessibility**: a real `<table>` with a caption, column headers per role and row headers per
@@ -16495,7 +16526,7 @@ export function RolesMatrix() {
 | Prop | Type | Default |
 | --- | --- | --- |
 | `roles` | `PermissionMatrixRole[]`: `{ id, label: I18nText, system? }` | required |
-| `permissions` | `PermissionMatrixPermission[]`: `{ id, code, label?: I18nText, group, description?: I18nText, badge?: I18nText }` (`badge`: a short tag next to the name, e.g. the action) | required |
+| `permissions` | `PermissionMatrixPermission[]`: `{ id, code, label?: I18nText, group, description?: I18nText, badge?: I18nText, levels?: string[] }` (`badge`: a short tag next to the name, e.g. the action; `levels`: the level values it accepts) | required |
 | `granted` | `(roleId, permissionId) => boolean` | required |
 | `onToggle` | `(roleId, permissionId, next) => void \| Promise<unknown>` | read-only |
 | `onRoleChange` | `(roleId, grantedPermissionIds: string[]) => Promise<unknown>`, exclusive with `onToggle` | read-only |
@@ -16503,6 +16534,9 @@ export function RolesMatrix() {
 | `groupLabels` | `Record<string, I18nText>`, display names of `group` values | the raw group |
 | `selectAllInGroup` | `boolean` | `true` |
 | `searchable` | `boolean` | `true` |
+| `levels` | `PermissionMatrixLevel[]`: `{ value, label: I18nText }`, the level catalog in display order | no levels |
+| `level` | `(roleId, permissionId) => string \| undefined`, the level of a granted cell | — |
+| `onLevelChange` | `(roleId, permissionId, level) => void \| Promise<unknown>` | levels as text |
 | `className` | `string`, classes of the scroll container | height `min(70vh, 720px)` |
 
 ## What stays in your app

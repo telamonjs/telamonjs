@@ -1,12 +1,13 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
 import { Badge } from '../../ui/badge'
 import { Checkbox } from '../../ui/checkbox'
 import { Input } from '../../ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { cn } from '../../utils'
 import { getErrorMessage } from '../../utils/error-message'
 import { wasToasted } from '../../utils/toasted-error'
@@ -29,6 +30,16 @@ export interface PermissionMatrixPermission {
   description?: I18nText
   /** Short tag shown next to the name, e.g. the action (Read / Write / Execute). */
   badge?: I18nText
+  /**
+   * Level values (from the matrix `levels` catalog) this permission accepts once granted.
+   * Absent or empty: the cell is a plain checkbox.
+   */
+  levels?: readonly string[]
+}
+
+export interface PermissionMatrixLevel {
+  value: string
+  label: I18nText
 }
 
 interface PermissionMatrixBaseProps {
@@ -55,6 +66,19 @@ interface PermissionMatrixBaseProps {
   searchable?: boolean
   /** Classes of the scroll container (default height `min(70vh, 720px)`). */
   className?: string
+  /**
+   * Level catalog, in display order. A granted cell of a permission with `levels`
+   * gets a select of the levels it allows (plain text when read-only).
+   */
+  levels?: readonly PermissionMatrixLevel[]
+  /** Current level of a granted cell. */
+  level?: (roleId: string, permissionId: string) => string | undefined
+  /**
+   * Called when a level is picked. Same contract as `onToggle`: a returned promise shows
+   * the level optimistically and busy until it settles; a rejection rolls it back and
+   * toasts the error. Without it, levels are shown as text.
+   */
+  onLevelChange?: (roleId: string, permissionId: string, level: string) => void | Promise<unknown>
 }
 
 /**
@@ -117,12 +141,17 @@ export function PermissionMatrix({
   selectAllInGroup = true,
   searchable = true,
   className,
+  levels,
+  level,
+  onLevelChange,
 }: PermissionMatrixProps) {
   const t = useTelamonjsT()
   const text = useText()
   const [search, setSearch] = useState('')
   // Optimistic values of cells whose async onToggle is in flight.
   const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // Optimistic levels of cells whose async onLevelChange is in flight.
+  const [pendingLevel, setPendingLevel] = useState<ReadonlyMap<string, string>>(new Map())
   // onRoleChange: optimistic set per role while a sync is in flight or queued (ref = latest, state = render).
   const desiredRef = useRef(new Map<string, ReadonlySet<string>>())
   const [desired, setDesired] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
@@ -192,26 +221,39 @@ export function PermissionMatrix({
     void flush(roleId)
   }
 
-  const run = async (roleId: string, ids: readonly string[], next: boolean) => {
-    if (ids.length === 0) return
-    if (onRoleChange) return changeRole(roleId, ids, next)
-    if (!onToggle) return
-    const keys = ids.map(id => cellKey(roleId, id))
-    const update = (fn: (m: Map<string, boolean>, k: string) => void) =>
-      setPending(prev => {
+  /** Shows `value` on `keys` while `write` is in flight; a rejection rolls back and toasts once. */
+  const optimistic = async <V,>(
+    setMap: Dispatch<SetStateAction<ReadonlyMap<string, V>>>,
+    keys: readonly string[],
+    value: V,
+    write: () => unknown
+  ) => {
+    const update = (fn: (m: Map<string, V>, k: string) => void) =>
+      setMap(prev => {
         const m = new Map(prev)
         keys.forEach(k => fn(m, k))
         return m
       })
-    update((m, k) => m.set(k, next))
+    update((m, k) => m.set(k, value))
     try {
-      await Promise.all(ids.map(id => onToggle(roleId, id, next)))
+      await write()
     } catch (err) {
       toastError(err)
     } finally {
       update((m, k) => m.delete(k))
     }
   }
+
+  const run = async (roleId: string, ids: readonly string[], next: boolean) => {
+    if (ids.length === 0) return
+    if (onRoleChange) return changeRole(roleId, ids, next)
+    if (!onToggle) return
+    await optimistic(setPending, ids.map(id => cellKey(roleId, id)), next, () =>
+      Promise.all(ids.map(id => onToggle(roleId, id, next)))
+    )
+  }
+
+  const levelLabel = (value: string) => text(levels?.find(l => l.value === value)?.label) ?? value
 
   const sticky = 'sticky left-0 bg-background'
 
@@ -304,7 +346,12 @@ export function PermissionMatrix({
                     )}
                   </th>
                   {roles.map(role => {
-                    const busy = isBusy(role.id, p.id)
+                    const key = cellKey(role.id, p.id)
+                    const busy = isBusy(role.id, p.id) || pendingLevel.has(key)
+                    const cellLabel = { permission: permName(p), role: text(role.label) ?? role.id }
+                    const allowed = levels?.filter(l => p.levels?.includes(l.value)) ?? []
+                    const current = pendingLevel.get(key) ?? level?.(role.id, p.id)
+                    const showLevel = allowed.length > 0 && value(role.id, p.id)
                     return (
                       <td
                         key={role.id}
@@ -316,11 +363,38 @@ export function PermissionMatrix({
                           // onRoleChange keeps cells clickable: the matrix queues the latest set
                           disabled={isLocked(role) || (busy && !onRoleChange)}
                           onCheckedChange={next => void run(role.id, [p.id], next === true)}
-                          aria-label={t('admin.permissionMatrix.cellLabel', {
-                            permission: permName(p),
-                            role: text(role.label) ?? role.id,
-                          })}
+                          aria-label={t('admin.permissionMatrix.cellLabel', cellLabel)}
                         />
+                        {showLevel &&
+                          (isLocked(role) || !onLevelChange ? (
+                            current !== undefined && (
+                              <span className='block text-xs text-muted-foreground'>{levelLabel(current)}</span>
+                            )
+                          ) : (
+                            <Select
+                              value={current ?? ''}
+                              disabled={busy}
+                              onValueChange={next =>
+                                void optimistic(setPendingLevel, [key], next, () =>
+                                  onLevelChange(role.id, p.id, next)
+                                )
+                              }
+                            >
+                              <SelectTrigger
+                                aria-label={t('admin.permissionMatrix.levelLabel', cellLabel)}
+                                className='mx-auto mt-1 h-7 w-auto max-w-40 gap-1 px-2 py-0 text-xs'
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {allowed.map(l => (
+                                  <SelectItem key={l.value} value={l.value} className='text-xs'>
+                                    {text(l.label)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ))}
                       </td>
                     )
                   })}

@@ -5,6 +5,7 @@
 
 export { PermissionMatrix } from '../components/admin/PermissionMatrix'
 export type {
+  PermissionMatrixLevel,
   PermissionMatrixProps,
   PermissionMatrixRole,
   PermissionMatrixPermission,

@@ -10,6 +10,7 @@ export const admin = {
     noResults: 'No permission found.',
     system: 'System',
     cellLabel: '{permission} for {role}',
+    levelLabel: 'Level of {permission} for {role}',
     groupLabel: 'All {group} permissions for {role}',
     toggleError: 'Could not update the permission.',
   },

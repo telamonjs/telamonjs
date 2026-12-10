@@ -550,6 +550,7 @@ Types:
 - `PagesConfig` (type)
 - `PaginatedResponse` (type)
 - `PaginationParams` (type)
+- `PermissionMatrixLevel` (type)
 - `PermissionMatrixPermission` (type)
 - `PermissionMatrixProps` (type)
 - `PermissionMatrixRole` (type)
