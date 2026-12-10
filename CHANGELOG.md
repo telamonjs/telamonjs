@@ -1,5 +1,16 @@
 # Changelog
 
+## ui 1.37.0 (2026-12-10)
+
+- `@telamonjs/ui` `AdminHeader` goes compact inside an `AdminTabs` or `AdminPortal` section, where the tab or rail label already names the page:
+  - it drops the icon, title, description, badges and fullscreen button;
+  - its `actions` and `status` move into the toolbar of the `ListPage` whose `header` holds it (infinite and paginated modes), or else render alone in a slim right-aligned row;
+  - with no actions it renders nothing.
+
+  `inSection="full"` keeps the full header. `DetailHeader` always keeps it, because the record's name is in no tab label. Outside a section nothing changes. Generated list pages pick this up with no regeneration.
+- `TabItem.description` is shown as the tab's tooltip. An `AdminPortal` item's `description` is also the rail tooltip.
+- `PermissionMatrix`: the level select keeps a minimum width and shows the full level as its title, so many role columns no longer cut the label.
+
 ## ui 1.36.0 (2026-12-10)
 
 - `@telamonjs/ui` `PermissionMatrix` can scope a granted permission to a level:
