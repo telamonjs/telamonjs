@@ -9474,6 +9474,7 @@ import { AdminHeader } from '@telamonjs/ui'
 | `allowFullscreen` | `boolean` | `true` | Show the fullscreen button (only when a toggle is available) |
 | `isFullscreen` | `boolean` | - | Manual override when used outside `ShellPage` |
 | `onFullscreenToggle` | `() => void` | - | Manual override when used outside `ShellPage` |
+| `inSection` | `'compact' \| 'full'` | `'compact'` | Inside an `AdminTabs`/`AdminPortal` section: `'compact'` keeps only the actions, `'full'` the whole header ([see below](#inside-a-section)) |
 | `className` | `string` | - | Extra classes |
 
 ---
@@ -9491,6 +9492,34 @@ import { AdminHeader } from '@telamonjs/ui'
   title='Reports'
   isFullscreen={isFs}
   onFullscreenToggle={() => setIsFs((v) => !v)}
+/>
+```
+
+---
+
+## Inside a section
+
+A hub is a `ShellPage` with its own `AdminHeader` above an [AdminTabs](/docs/components/admin-tabs)
+or an `AdminPortal`. When a section mounts a page that has an `AdminHeader` too (a list page,
+or a page with its own tabs), the tab or rail label already names it, so that header goes
+compact by default:
+
+- The icon, title, description, badges and the fullscreen button are not drawn (the hub's
+  header keeps the fullscreen button). A tab's `description` shows as its tooltip instead.
+- In the `header` of a [ListPage](/docs/components/list-page), the `actions` (and `status`) move
+  into the list's toolbar, beside the counter and refresh: one single row. This works in
+  infinite mode and in both paginated modes. The actions appear once the toolbar has mounted,
+  so they are not in the server-rendered HTML.
+- Anywhere else, the actions render alone in a slim right-aligned row; without actions the
+  header renders nothing, so a page's inner tabs sit right below the hub's tab strip.
+
+Pass `inSection='full'` to keep the full header in a section. Outside a section nothing changes.
+
+```tsx
+// Its own page: the full header. In a hub's tab: only the "New" button, in the list toolbar.
+<ListPage
+  config={config}
+  header={<AdminHeader title='Price rules' icon='Percent' actions={<TabToolbar.AddButton onClick={openCreate} />} />}
 />
 ```
 
@@ -9617,13 +9646,22 @@ export default function AlertsPage() {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, content) |
+| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, content); `description` is the tab's tooltip |
 | `value` | `string` | - | Controlled active tab |
 | `onValueChange` | `(value: string) => void` | - | Tab change callback |
 | `fillHeight` | `boolean` | `true` | Fill remaining height — use for full-height content like maps |
 | `compact` | `boolean` | `false` | Compact tab sizing |
 | `variant` | `ContentTabsVariant` | `'default'` | ContentTabs visual variant (`'default' \| 'underline' \| 'pill' \| 'glass' \| 'gradient'`) |
 | `className` | `string` | - | Extra classes |
+
+---
+
+## Sections
+
+Each tab's content is a section: an [AdminHeader](/docs/components/admin-header#inside-a-section)
+inside it goes compact (only its actions, in the list toolbar when it is a `ListPage` header), so a
+page mounted in a tab does not repeat the tab label under the strip. `AdminPortal` does the same,
+and shows an item's `description` as the rail tooltip.
 
 ---
 
@@ -10007,6 +10045,10 @@ Inside a tabbed dashboard (`ShellPage` + `AdminHeader` + `AdminTabs`), render th
 ```tsx
 <ListPage config={config} embedded />
 ```
+
+A list page that keeps its own `header` can also be mounted as is: in a section, its
+`AdminHeader` drops the title block and its actions move into the list toolbar
+([AdminHeader inside a section](/docs/components/admin-header#inside-a-section)).
 
 ---
 

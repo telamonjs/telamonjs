@@ -32,13 +32,22 @@ export default function AlertsPage() {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, content) |
+| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, content); `description` is the tab's tooltip |
 | `value` | `string` | - | Controlled active tab |
 | `onValueChange` | `(value: string) => void` | - | Tab change callback |
 | `fillHeight` | `boolean` | `true` | Fill remaining height — use for full-height content like maps |
 | `compact` | `boolean` | `false` | Compact tab sizing |
 | `variant` | `ContentTabsVariant` | `'default'` | ContentTabs visual variant (`'default' \| 'underline' \| 'pill' \| 'glass' \| 'gradient'`) |
 | `className` | `string` | - | Extra classes |
+
+---
+
+## Sections
+
+Each tab's content is a section: an [AdminHeader](/docs/components/admin-header#inside-a-section)
+inside it goes compact (only its actions, in the list toolbar when it is a `ListPage` header), so a
+page mounted in a tab does not repeat the tab label under the strip. `AdminPortal` does the same,
+and shows an item's `description` as the rail tooltip.
 
 ---
 

@@ -23,6 +23,7 @@ import { useHoverPopover } from '../../hooks/use-hover-popover'
 import { MoreHorizontal, RefreshCw, SlidersHorizontal, X } from 'lucide-react'
 import { resolveColumns } from './resolve-columns'
 import type { ActiveFilterChip } from './types'
+import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
 
 /**
  * Counter label → `TabToolbar.Counter` props. A MessageRef whose message uses `{count}` (ICU plural)
@@ -356,6 +357,9 @@ export function ListPageToolbar<TData>({
               className='h-8'
             />
           )}
+
+          {/* A compact AdminHeader's actions (ListPage inside a section) */}
+          <ListToolbarSlot />
 
           {showAddButton && list.toolbar?.showAdd !== false && (
             // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)

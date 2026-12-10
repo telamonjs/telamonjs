@@ -29,6 +29,12 @@ export interface TabItem {
    */
   icon?: string | IconComponent
   badge?: number | string
+  /**
+   * Short copy (I18nText): the tab's tooltip. In `AdminTabs` it keeps the
+   * description of a section whose own `AdminHeader` went compact. On a
+   * `ContentPortal`, also the text under the label on the grid card.
+   */
+  description?: I18nText
   content: React.ReactNode
 }
 
@@ -274,6 +280,7 @@ export function ContentTabs({
                   tabIndex={isActive ? 0 : -1}
                   data-tab-value={tab.value}
                   data-testid={`content-tab-${tab.value}`}
+                  title={text(tab.description)}
                   onClick={() => handleValueChange(tab.value)}
                   className={cn(
                     'flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition-all duration-200',
@@ -386,6 +393,7 @@ export function ContentTabs({
           <TabsTrigger
             key={tab.value}
             value={tab.value}
+            title={text(tab.description)}
             className={cn('flex items-center gap-2', triggerStyles[variant])}
           >
             {tab.icon &&

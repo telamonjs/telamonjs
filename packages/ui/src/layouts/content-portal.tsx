@@ -9,13 +9,10 @@ import { useTelamonjsT, useText } from '../i18n/use-t'
 import { cardColors } from '../components/cards/colors'
 import type { CardColor } from '../components/cards/types'
 import type { TabItem } from './content-tabs'
-import type { I18nText } from '../i18n/msg'
 
 export type PortalItem = TabItem & {
   /** Accent color for the icon/rail state. Default: 'blue'. */
   color?: CardColor
-  /** Short copy shown under the label on the grid launcher card (I18nText). */
-  description?: I18nText
   /**
    * Group label. Items sharing the same `group`, consecutively, render as one
    * visual block (grid heading + cluster, rail label + separator). Group
@@ -154,6 +151,7 @@ function PortalNavItem({
       type='button'
       onClick={onSelect}
       data-testid={`content-portal-item-${item.value}`}
+      title={text(item.description)}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex shrink-0 md:w-full items-center gap-3 rounded-xl px-2.5 py-1 text-left transition-all',

@@ -34,6 +34,11 @@ import { applyCrudPermissions } from './list-page/apply-crud-permissions'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
 import { toSortParam } from '../data/datatable/sort-field'
 import { toListQueryParams } from '../types/pagination'
+import {
+  ListToolbarSlotContext,
+  useInSection,
+  type ListToolbarSlotValue,
+} from '../layouts/shell/SectionContext'
 
 const logger = withComponent('ListPage')
 
@@ -354,6 +359,16 @@ export function ListPage<TData>({
   // (keep-alive tab dashboards co-mount several ListPages sharing one param).
   const rootRef = useRef<HTMLDivElement>(null)
 
+  // Inside an AdminTabs/AdminPortal section, a compact AdminHeader in `header`
+  // portals its actions into a slot at the end of the toolbar. Outside a
+  // section there is no slot at all (the DOM is unchanged).
+  const inSection = useInSection()
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null)
+  const toolbarSlotValue = useMemo<ListToolbarSlotValue | null>(
+    () => (inSection ? { node: toolbarSlot, register: setToolbarSlot } : null),
+    [inSection, toolbarSlot]
+  )
+
   // Dialog states + handlers (create/edit/view, view -> edit handoff)
   const {
     editDialogOpen,
@@ -432,69 +447,71 @@ export function ListPage<TData>({
   // Extract content to enable ErrorBoundary wrapping
   const content = (
     <>
-      <div ref={rootRef} className={rootClassName}>
-        {/* Bars/alerts above the list: inside the root, so in the flex column
-            the table below keeps filling only what is left (footer at the bottom) */}
-        {header ? (
-          <div className='shrink-0' data-testid='list-page-header'>
-            {header}
-          </div>
-        ) : null}
+      <ListToolbarSlotContext.Provider value={toolbarSlotValue}>
+        <div ref={rootRef} className={rootClassName}>
+          {/* Bars/alerts above the list: inside the root, so in the flex column
+              the table below keeps filling only what is left (footer at the bottom) */}
+          {header ? (
+            <div className='shrink-0' data-testid='list-page-header'>
+              {header}
+            </div>
+          ) : null}
 
-        {/* Toolbar for embedded mode AND standalone-infinite.
-            In paginated standalone the DataTable renders its own toolbar. */}
-        {(embedded || isInfiniteScroll) && (
-          <ListPageToolbar<TData>
+          {/* Toolbar for embedded mode AND standalone-infinite.
+              In paginated standalone the DataTable renders its own toolbar. */}
+          {(embedded || isInfiniteScroll) && (
+            <ListPageToolbar<TData>
+              list={list}
+              toolbarPrepend={toolbarPrepend}
+              toolbarContent={resolvedToolbarContent}
+              filtersPanel={filtersPanel}
+              activeFilters={activeFilters}
+              onClearFilters={onClearFilters}
+              localSearch={localSearch}
+              onSearchChange={handleToolbarSearch}
+              toolbarFilters={toolbarFilters}
+              onFilterChange={handleToolbarFilterChange}
+              total={effectiveTotal}
+              loading={effectiveLoading}
+              isFetching={effectiveIsFetching}
+              showAddButton={!!dialogs?.create}
+              onAdd={handleAdd}
+              onRefresh={handleRefresh}
+              exportData={isInfiniteScroll ? infiniteQuery.data : data}
+              exportFilename={module.name}
+              exportMenu={exportMenu}
+            />
+          )}
+
+          <ListPageTable<TData>
             list={list}
-            toolbarPrepend={toolbarPrepend}
-            toolbarContent={resolvedToolbarContent}
-            filtersPanel={filtersPanel}
-            activeFilters={activeFilters}
-            onClearFilters={onClearFilters}
-            localSearch={localSearch}
-            onSearchChange={handleToolbarSearch}
-            toolbarFilters={toolbarFilters}
-            onFilterChange={handleToolbarFilterChange}
-            total={effectiveTotal}
-            loading={effectiveLoading}
-            isFetching={effectiveIsFetching}
-            showAddButton={!!dialogs?.create}
-            onAdd={handleAdd}
+            footerContent={footerContent}
+            data={data}
+            total={total}
+            loading={loading}
+            error={error}
+            tableId={tableId}
+            page={page}
+            pageSize={pageSize}
+            isServerSidePagination={isServerSidePagination}
+            filterOptions={filterOptions}
+            enableBulkActions={enableBulkActions}
+            bulkActions={bulkActions}
+            headerActions={headerActions}
+            cardComponent={cardComponent}
+            embedded={embedded}
+            isInfiniteScroll={isInfiniteScroll}
+            infiniteQuery={infiniteQuery}
+            hasCreateDialog={!!dialogs?.create}
+            onRowClick={dialogs?.view ? handleRowClick : undefined}
+            actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
-            exportData={isInfiniteScroll ? infiniteQuery.data : data}
-            exportFilename={module.name}
             exportMenu={exportMenu}
+            onAdd={handleAdd}
+            hasActiveQuery={Boolean(search) || Object.keys(allFilters).length > 0}
           />
-        )}
-
-        <ListPageTable<TData>
-          list={list}
-          footerContent={footerContent}
-          data={data}
-          total={total}
-          loading={loading}
-          error={error}
-          tableId={tableId}
-          page={page}
-          pageSize={pageSize}
-          isServerSidePagination={isServerSidePagination}
-          filterOptions={filterOptions}
-          enableBulkActions={enableBulkActions}
-          bulkActions={bulkActions}
-          headerActions={headerActions}
-          cardComponent={cardComponent}
-          embedded={embedded}
-          isInfiniteScroll={isInfiniteScroll}
-          infiniteQuery={infiniteQuery}
-          hasCreateDialog={!!dialogs?.create}
-          onRowClick={dialogs?.view ? handleRowClick : undefined}
-          actionsConfig={finalActionsConfig}
-          onRefresh={handleRefresh}
-          exportMenu={exportMenu}
-          onAdd={handleAdd}
-          hasActiveQuery={Boolean(search) || Object.keys(allFilters).length > 0}
-        />
-      </div>
+        </div>
+      </ListToolbarSlotContext.Provider>
 
       {/* Integrated dialogs (Create/Edit/View) */}
       <ListPageDialogs<TData>

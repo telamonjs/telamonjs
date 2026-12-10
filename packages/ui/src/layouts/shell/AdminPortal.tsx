@@ -3,6 +3,7 @@
 import { cn } from '../../utils'
 import { ContentPortal } from '../content-portal'
 import type { ContentPortalProps } from '../content-portal'
+import { withinSection } from './SectionContext'
 
 export interface AdminPortalProps extends ContentPortalProps {
   /** Fill remaining height (default: true) — use for full-height content like embedded ListPage. */
@@ -18,6 +19,10 @@ export interface AdminPortalProps extends ContentPortalProps {
  * ContentPortal itself is NOT modified — ViewPortalDialog uses it directly
  * and already has its own (dialog-bounded) height chain.
  *
+ * Each section's content is a section: an `AdminHeader` inside it goes
+ * compact (the rail label already names the page; see
+ * `AdminHeaderProps.inSection`).
+ *
  * @example
  * ```tsx
  * <ShellPage>
@@ -31,11 +36,13 @@ export interface AdminPortalProps extends ContentPortalProps {
 export function AdminPortal({
   fillHeight = true,
   className,
+  tabs,
   ...props
 }: AdminPortalProps) {
   return (
     <ContentPortal
       {...props}
+      tabs={tabs.map(withinSection)}
       className={cn(fillHeight && 'flex-1 min-h-0', className)}
     />
   )

@@ -2,6 +2,7 @@
 
 import { cn } from '../../utils'
 import { ContentTabs, type TabItem, type ContentTabsVariant } from '../content-tabs'
+import { withinSection } from './SectionContext'
 
 export interface AdminTabsProps {
   tabs: TabItem[]
@@ -22,6 +23,9 @@ export interface AdminTabsProps {
  * Injects flex-1 min-h-0 so tab content fills the ShellPage container.
  * ContentTabs itself is NOT modified — 24+ dialogs use it directly.
  *
+ * Each tab's content is a section: an `AdminHeader` inside it goes compact
+ * (the tab label already names the page; see `AdminHeaderProps.inSection`).
+ *
  * @example
  * ```tsx
  * <ShellPage>
@@ -41,7 +45,7 @@ export function AdminTabs({
 }: AdminTabsProps) {
   return (
     <ContentTabs
-      tabs={tabs}
+      tabs={tabs.map(withinSection)}
       variant={variant}
       compact={compact}
       flush

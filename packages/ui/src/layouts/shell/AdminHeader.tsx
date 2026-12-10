@@ -1,12 +1,14 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Maximize2, Minimize2 } from 'lucide-react'
 import { cn } from '../../utils'
 import { Button } from '../../ui/button'
 import { StatusIndicator } from '../../dashboard/StatusIndicator'
 import { type DashboardStatus } from '../../types/dashboard'
 import { useShellPage } from './ShellPageContext'
+import { useInSection, useListToolbarSlot } from './SectionContext'
 import type { IconComponent } from '../../types/menu'
 import { getIcon } from '../../utils/icon'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
@@ -36,6 +38,16 @@ export interface AdminHeaderProps {
   isFullscreen?: boolean
   /** Manual override — use when AdminHeader is outside ShellPage */
   onFullscreenToggle?: () => void
+  /**
+   * Inside an `AdminTabs`/`AdminPortal` section, where the tab or rail label
+   * already names the page. `'compact'` (default) drops the icon, title,
+   * description, badges and fullscreen toggle: the `actions` (and `status`)
+   * move into the toolbar of the `ListPage` whose `header` holds this
+   * header, or else render alone in a slim right-aligned row (nothing at
+   * all without them). `'full'` keeps the full header. No effect outside a
+   * section.
+   */
+  inSection?: 'compact' | 'full'
   className?: string
 }
 
@@ -58,6 +70,9 @@ function renderAdminHeaderIcon(
  *
  * Consumes ShellPage context automatically. Falls back to manual props when used standalone.
  *
+ * Inside an `AdminTabs`/`AdminPortal` section it goes compact (only the
+ * actions; in the toolbar when it is a `ListPage` header) — see `inSection`.
+ *
  * @example
  * ```tsx
  * <AdminHeader title="Central de Alertas" description="Gerencie regras..." icon={Bell} />
@@ -74,11 +89,33 @@ export function AdminHeader({
   allowFullscreen = true,
   isFullscreen: isFullscreenProp,
   onFullscreenToggle: onFullscreenToggleProp,
+  inSection = 'compact',
   className,
 }: AdminHeaderProps) {
   const t = useTelamonjsT()
   const text = useText()
   const shell = useShellPage()
+  const compact = useInSection() && inSection === 'compact'
+  const listSlot = useListToolbarSlot()
+
+  if (compact) {
+    const trailing =
+      status || actions ? (
+        <>
+          {status && <StatusIndicator status={status} label={statusLabel} />}
+          {actions}
+        </>
+      ) : null
+    // In a ListPage header: one single row, the actions in its toolbar (the
+    // slot node exists after the toolbar mounts — nothing until then, SSR included)
+    if (listSlot) return trailing && listSlot.node ? createPortal(trailing, listSlot.node) : null
+    if (!trailing) return null
+    return (
+      <div className={cn('flex items-center justify-end gap-2 px-4 py-2 border-b shrink-0', className)}>
+        {trailing}
+      </div>
+    )
+  }
 
   const isFullscreen = isFullscreenProp ?? shell?.isFullscreen ?? false
   const onToggle = onFullscreenToggleProp ?? shell?.toggleFullscreen

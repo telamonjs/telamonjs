@@ -37,6 +37,7 @@ import { ExportMenu, type ExportMenuProps } from '../ExportMenu'
 import { ViewsMenu } from '../ViewsMenu'
 import { PDFExportOptions } from '../exportUtils'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
 import {
   DataTableExportMenuProps,
   DataTableHeaderActions,
@@ -467,6 +468,9 @@ export function TableToolbar<TData, TValue>({
             </Button>
           ))}
         </div>
+
+        {/* A compact AdminHeader's actions (ListPage inside a section) */}
+        <ListToolbarSlot className='flex items-center gap-2 empty:hidden' />
 
         {/* Refresh */}
         {enableRefresh && (
