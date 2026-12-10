@@ -288,6 +288,13 @@ describe('PermissionMatrix levels', () => {
       expect(options).toEqual(['Own records', 'Detalhes'])
     })
 
+    it('keeps the select readable in a narrow column: a minimum width and the full label as its title', () => {
+      render(<LevelHarness />)
+      const trigger = levelSelect('Read posts', 'Editor')
+      expect(trigger.className).toContain('min-w-24')
+      expect(trigger).toHaveAttribute('title', 'Own records')
+    })
+
     it('without the levels catalog the cells are plain checkboxes', () => {
       render(<LevelHarness levels={undefined} />)
       expect(screen.queryByRole('combobox')).not.toBeInTheDocument()

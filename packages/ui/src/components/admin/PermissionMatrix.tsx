@@ -382,7 +382,9 @@ export function PermissionMatrix({
                             >
                               <SelectTrigger
                                 aria-label={t('admin.permissionMatrix.levelLabel', cellLabel)}
-                                className='mx-auto mt-1 h-7 w-auto max-w-40 gap-1 px-2 py-0 text-xs'
+                                // a narrow column (many roles) would cut the label: the column grows, the title shows it whole
+                                title={current !== undefined ? levelLabel(current) : undefined}
+                                className='mx-auto mt-1 h-7 w-auto min-w-24 max-w-40 gap-1 px-2 py-0 text-xs'
                               >
                                 <SelectValue />
                               </SelectTrigger>
