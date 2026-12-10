@@ -1,5 +1,14 @@
 # Changelog
 
+## ui 1.36.0 (2026-12-10)
+
+- `@telamonjs/ui` `PermissionMatrix` can scope a granted permission to a level:
+  - `levels` is the catalog;
+  - `PermissionMatrixPermission.levels` lists the values each permission accepts;
+  - `level` reads the current value and `onLevelChange` saves it, with the same optimistic, busy and rollback behaviour as `onToggle`.
+
+  A granted cell of a leveled permission shows a small select of its allowed levels, or the level as text when read-only. Matrices without `levels` are unchanged.
+
 ## cli 1.19.2 (2026-12-10)
 
 - `@telamonjs/cli` `generate module`: the 409 of a unique now matches a constraint name longer than 63 bytes, for example a long model name plus a preset's tenant column. Postgres cuts identifiers at 63 bytes, so the generated service compares against the cut name. Regenerate to pick it up.
