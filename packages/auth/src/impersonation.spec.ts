@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import {
   createImpersonationToken,
   DEFAULT_IMPERSONATION_MAX_AGE,
@@ -84,6 +84,11 @@ describe('createImpersonationToken', () => {
   })
 
   it('default 1h TTL comes from maxAge (exp/iat are written by @auth/core, not the payload)', async () => {
+    // @auth/core reads the clock once for iat and again for exp: a frozen clock keeps a second
+    // ticking over between the two from turning 3600 into 3601
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-15T12:00:00.500Z'))
+    onTestFinished(() => { vi.useRealTimers() })
     const token = await createImpersonationToken(
       { target, actor, logId: 'l' },
       { secret: SECRET }
