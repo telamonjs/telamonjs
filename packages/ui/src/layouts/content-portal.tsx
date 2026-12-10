@@ -6,7 +6,7 @@ import { Badge } from '../ui/badge'
 import { cn } from '../utils'
 import { resolveIcon } from '../utils/icon'
 import { useTelamonjsT, useText } from '../i18n/use-t'
-import { cardColors } from '../components/cards/colors'
+import { cardColorStyles } from '../components/cards/colors'
 import type { CardColor } from '../components/cards/types'
 import type { TabItem } from './content-tabs'
 
@@ -130,7 +130,7 @@ function PortalNavItem({
   onSelect: () => void
 }) {
   const text = useText()
-  const styles = cardColors.accent[item.color ?? DEFAULT_COLOR]
+  const styles = cardColorStyles('accent', item.color ?? DEFAULT_COLOR)
   const ref = useRef<HTMLButtonElement>(null)
   // Mobile rail is a horizontal strip: keep the active section in view
   // (also on a deep-linked first render). Scrolls only the strip itself —
@@ -188,7 +188,7 @@ function PortalGridCard({
   onSelect: () => void
 }) {
   const text = useText()
-  const styles = cardColors.accent[item.color ?? DEFAULT_COLOR]
+  const styles = cardColorStyles('accent', item.color ?? DEFAULT_COLOR)
 
   return (
     <button

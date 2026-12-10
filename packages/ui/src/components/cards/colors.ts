@@ -165,3 +165,16 @@ const accent: Record<CardColor, AccentColorStyles> = {
 }
 
 export const cardColors = { tinted, outlined, accent } as const
+
+/**
+ * The styles of `color` in a palette variant, blue when the color is missing or outside
+ * the palette: configs read from JSON are not type-checked, and one bad color must not
+ * take the page down.
+ */
+export function cardColorStyles<V extends keyof typeof cardColors>(
+  variant: V,
+  color: CardColor | undefined
+): (typeof cardColors)[V][CardColor] {
+  const palette: Record<string, (typeof cardColors)[V][CardColor]> = cardColors[variant]
+  return (color && palette[color]) || palette.blue
+}

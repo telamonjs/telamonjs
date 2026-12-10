@@ -4,7 +4,7 @@ import { memo } from 'react'
 import Link from 'next/link'
 import { resolveIcon } from '../../utils/icon'
 import { cn } from '../../utils/cn'
-import { cardColors } from './colors'
+import { cardColorStyles } from './colors'
 import { useText } from '../../i18n/use-t'
 import type { QuickActionCardProps } from './types'
 
@@ -18,7 +18,7 @@ export const QuickActionCard = memo(function QuickActionCard({
 }: QuickActionCardProps) {
   const text = useText()
   const Icon = resolveIcon(icon)
-  const styles = cardColors.accent[color]
+  const styles = cardColorStyles('accent', color)
 
   const content = (
     <>

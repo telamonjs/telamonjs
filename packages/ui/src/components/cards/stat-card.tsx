@@ -5,7 +5,7 @@ import { useAnimatedCounter } from '../../dashboard/hooks/useAnimatedCounter'
 import { resolveIcon } from '../../utils/icon'
 import { cn } from '../../utils/cn'
 import { Badge } from '../../ui/badge'
-import { cardColors } from './colors'
+import { cardColorStyles } from './colors'
 import { useStatsGridDense } from './stats-grid'
 import { useFormat } from '../../i18n/use-format'
 import { useText } from '../../i18n/use-t'
@@ -59,7 +59,7 @@ const TintedCard = memo(function TintedCard({
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
-  const styles = cardColors.tinted[color]
+  const styles = cardColorStyles('tinted', color)
   const shownValue = formatValue(value, formatNumber, number)
   const isMini = size === 'mini'
   const isCompact = size === 'compact' || isMini
@@ -153,7 +153,7 @@ const OutlinedCard = memo(function OutlinedCard({
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
-  const styles = cardColors.outlined[color]
+  const styles = cardColorStyles('outlined', color)
 
   return (
     <div
@@ -239,7 +239,7 @@ const AccentCard = memo(function AccentCard({
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
-  const styles = cardColors.accent[color]
+  const styles = cardColorStyles('accent', color)
   const gridDense = useStatsGridDense()
   // Explicit size prop wins; otherwise auto-detect from StatsGrid context
   const isCompact = size === 'compact' || (size == null && gridDense)

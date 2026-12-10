@@ -415,6 +415,14 @@ describe('ContentPortal', () => {
   })
 
   describe('Edge Cases', () => {
+    it('a color outside the palette (an untyped config) falls back to blue instead of throwing', async () => {
+      const tabs = [makeItem({ color: 'teal' as PortalItem['color'] }), makeItem({ value: 'contato', label: 'Contato' })]
+      render(<ContentPortal tabs={tabs} />)
+      expect(screen.getByTestId('content-portal-item-dados')).toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('content-portal-item-dados'))
+      expect(screen.getByText('Conteúdo de Dados')).toBeInTheDocument()
+    })
+
     it('renders an empty grid without crashing when tabs is []', () => {
       render(<ContentPortal tabs={[]} />)
       expect(screen.queryByTestId(/^content-portal-item-/)).toBeNull()
