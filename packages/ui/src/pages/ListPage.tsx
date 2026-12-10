@@ -147,6 +147,12 @@ export function ListPage<TData>({
     useDataTableActions(tableId)
 
   const urlSeed = useUrlSync()
+  const { setParams } = urlSeed
+  const customRowClick = list.onRowClick
+  const rowClick = useMemo(
+    () => (customRowClick ? (row: TData) => customRowClick(row, { setParams }) : undefined),
+    [customRowClick, setParams]
+  )
   const pagination = list.infiniteScroll === false
 
   // The table follows the config defaults, under (with urlSync) the URL's
@@ -503,7 +509,7 @@ export function ListPage<TData>({
             isInfiniteScroll={isInfiniteScroll}
             infiniteQuery={infiniteQuery}
             hasCreateDialog={!!dialogs?.create}
-            onRowClick={list.onRowClick ?? (dialogs?.view ? handleRowClick : undefined)}
+            onRowClick={rowClick ?? (dialogs?.view ? handleRowClick : undefined)}
             actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
             exportMenu={exportMenu}

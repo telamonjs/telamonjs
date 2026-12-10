@@ -51,7 +51,10 @@ export interface PeriodOption {
 export interface StatPill {
   key: string
   label: string
-  value: number
+  /** A number is formatted for the locale; a text (`'2 h 08 min'`) is shown as is. Empty or null: the pill is skipped. */
+  value: number | string
+  /** Tooltip of the pill, e.g. what the value means or since when. */
+  title?: string
   icon: React.ComponentType<{ className?: string }>
   color: string
 }
@@ -172,7 +175,7 @@ function TabToolbarPeriodSelector({
 
 function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
   const format = useFormat()
-  const validItems = items.filter(item => item.value != null)
+  const validItems = items.filter(item => item.value != null && item.value !== '')
 
   if (validItems.length === 0) return null
 
@@ -184,12 +187,13 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
         return (
           <div
             key={item.key}
+            title={item.title}
             className='flex items-center gap-1.5 px-2 py-1 text-xs'
           >
             <Icon className={cn('h-3.5 w-3.5', item.color)} />
             <span className='text-muted-foreground'>{item.label}</span>
             <span className={cn('font-bold tabular-nums', item.color)}>
-              {format.number(item.value)}
+              {typeof item.value === 'number' ? format.number(item.value) : item.value}
             </span>
           </div>
         )

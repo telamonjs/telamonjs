@@ -198,7 +198,8 @@ detail link keep working:
 ```tsx title="config.tsx"
 list: {
   // ...
-  onRowClick: row => setParams({ order: row.id }),
+  // setParams is useUrlSync's: the config needs no hook
+  onRowClick: (row, { setParams }) => setParams({ order: row.id }),
 },
 ```
 

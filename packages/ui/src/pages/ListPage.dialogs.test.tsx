@@ -395,7 +395,7 @@ describe('ListPage - list.onRowClick replaces the view dialog', () => {
     await waitFor(() => expect(tableProps.onRowClick).toBeTypeOf('function'))
     const row = { id: '1', name: 'A', email: 'a@x.com' }
     await act(async () => tableProps.onRowClick(row))
-    expect(onRowClick).toHaveBeenCalledWith(row)
+    expect(onRowClick).toHaveBeenCalledWith(row, { setParams: expect.any(Function) })
     expect(viewDialogSpy).not.toHaveBeenCalled()
   })
 

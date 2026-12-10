@@ -127,3 +127,28 @@ describe('TabToolbar.FilterButtons', () => {
     })
   })
 })
+
+describe('TabToolbar.StatsPills', () => {
+  const Icon = ({ className }: { className?: string }) => <svg className={className} />
+
+  it('formats a number and shows a text value as is, with its title', () => {
+    render(
+      <TabToolbar.StatsPills
+        items={[
+          { key: 'queue', label: 'Na fila', value: 1234, icon: Icon, color: 'text-blue-600' },
+          { key: 'oldest', label: 'Espera mais antiga', value: '2 h 08 min', title: 'Desde 13:52', icon: Icon, color: 'text-amber-600' },
+        ]}
+      />
+    )
+    expect(screen.getByText('1.234')).toBeInTheDocument()
+    expect(screen.getByText('2 h 08 min')).toBeInTheDocument()
+    expect(screen.getByText('Espera mais antiga').parentElement).toHaveAttribute('title', 'Desde 13:52')
+  })
+
+  it('skips an empty text value like a missing number', () => {
+    const { container } = render(
+      <TabToolbar.StatsPills items={[{ key: 'x', label: 'X', value: '', icon: Icon, color: '' }]} />
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+})

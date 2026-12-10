@@ -274,10 +274,16 @@ export interface ListConfig<T> {
   emptyIcon?: string
   /**
    * What a row click does, instead of opening `dialogs.view` (e.g. an app's own
-   * dialog behind its own URL param). The row actions and the detail link keep
+   * dialog behind its own URL param: `(row, { setParams }) => setParams({ order: row.id })`).
+   * `setParams` is `useUrlSync`'s. The row actions and the detail link keep
    * working. Without it, a row click opens the view dialog when there is one.
    */
-  onRowClick?: (row: T) => void
+  onRowClick?: (
+    row: T,
+    helpers: {
+      setParams: (updates: Record<string, string | number | null | undefined>, options?: { replace?: boolean }) => void
+    }
+  ) => void
   /** Table columns definition */
   columns: CrudColumnDef<T>[]
   /** Default sort field: the column id or its data path (`'customer.name'`) */
