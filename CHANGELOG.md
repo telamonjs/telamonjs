@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.39.0 (2026-12-10)
+
+- `@telamonjs/ui` `list.onRowClick` receives `{ setParams }` (from `useUrlSync`) as its second argument, so a config can open its own URL param without a hook.
+- `TabToolbar.StatsPills`: `value` takes a text, shown as is, and a pill takes a `title` tooltip. Numbers are still formatted for the locale.
+
 ## ui 1.38.0, cli 1.20.0 (2026-12-10)
 
 - `@telamonjs/ui`: `ListConfig.onRowClick(row)` replaces what a row click does, which by default opens `dialogs.view`, for example to open an app's own dialog behind its own URL param. The row actions and the detail link keep working.

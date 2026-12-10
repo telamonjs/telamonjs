@@ -9825,6 +9825,8 @@ import { Wifi, WifiOff } from 'lucide-react'
     items={[
       { key: 'online', label: 'Online', value: stats.online, icon: Wifi, color: 'text-green-600' },
       { key: 'offline', label: 'Offline', value: stats.offline, icon: WifiOff, color: 'text-red-600' },
+      // a text value is shown as is; `title` is the pill's tooltip
+      { key: 'oldest', label: 'Oldest', value: '2 h 08 min', title: 'Waiting since 13:52', icon: Clock, color: 'text-amber-600' },
     ]}
   />
   <TabToolbar.Spacer />
@@ -10042,7 +10044,8 @@ detail link keep working:
 ```tsx title="config.tsx"
 list: {
   // ...
-  onRowClick: row => setParams({ order: row.id }),
+  // setParams is useUrlSync's: the config needs no hook
+  onRowClick: (row, { setParams }) => setParams({ order: row.id }),
 },
 ```
 
