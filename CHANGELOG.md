@@ -1,5 +1,9 @@
 # Changelog
 
+## cli 1.19.2 (2026-12-10)
+
+- `@telamonjs/cli` `generate module`: the 409 of a unique now matches a constraint name longer than 63 bytes, for example a long model name plus a preset's tenant column. Postgres cuts identifiers at 63 bytes, so the generated service compares against the cut name. Regenerate to pick it up.
+
 ## ui 1.35.0 (2026-12-09)
 
 - `@telamonjs/ui`: `ScrollArea` takes `orientation="vertical"` for vertical lists. The content box becomes a block with `min-width: 0`, so items can `truncate` instead of widening the list. The default keeps Radix's table layout.

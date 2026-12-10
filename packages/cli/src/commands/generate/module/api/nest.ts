@@ -318,8 +318,10 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
 
   const uniques = mod.unique.length && !mod.readOnly
     ? `[\n${mod.unique
-        // `index`: the name Prisma gives the constraint, what a driver adapter reports
-        .map((u) => `  { columns: [${u.columns.map(q).join(', ')}], index: ${q(`${snakeTable(mod.name)}_${u.columns.join('_')}_key`)}, message: ${q(u.message)} },`)
+        // `index`: the name Prisma gives the constraint, what a driver adapter reports.
+        // Postgres cuts identifiers at 63 bytes (NAMEDATALEN - 1), so a long name arrives cut.
+        // ponytail: model and column names are ASCII, so 63 chars = 63 bytes
+        .map((u) => `  { columns: [${u.columns.map(q).join(', ')}], index: ${q(`${snakeTable(mod.name)}_${u.columns.join('_')}_key`.slice(0, 63))}, message: ${q(u.message)} },`)
         .join('\n')}\n]`
     : '[]'
 

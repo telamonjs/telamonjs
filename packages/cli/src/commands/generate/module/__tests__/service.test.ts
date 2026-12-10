@@ -84,6 +84,21 @@ export default defineConfig({ presets: [definePreset({ name: 't', model: { uniqu
     await expect(service('territories', rejecting(other)).create({})).rejects.toBe(other)
   })
 
+  it('maps a constraint name Postgres cut at 63 bytes (long model + preset columns)', async () => {
+    makeMonorepo(root)
+    const tenant = 'organizationIdentifierColumnLongEnoughToPassTheLimit'
+    writeFileSync(
+      join(root, 'telamonjs.config.ts'),
+      `import { defineConfig, definePreset } from '@telamonjs/cli/module'
+export default defineConfig({ presets: [definePreset({ name: 't', model: { unique: (columns) => ['${tenant}', ...columns] } })] })
+`
+    )
+    expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
+    const cut = `territories_${tenant}_code_key`.slice(0, 63)
+    const hit = service('territories', rejecting(adapterP2002(cut, 'territories')))
+    await expect(hit.create({})).rejects.toMatchObject({ status: 409, message: 'Já existe um território com este código' })
+  })
+
   it('still maps meta.target (no driver adapter)', async () => {
     makeMonorepo(root)
     expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)

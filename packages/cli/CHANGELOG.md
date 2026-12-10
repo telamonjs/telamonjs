@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.2
+
+### Patch Changes
+
+- `generate module`: the 409 of a unique now matches a constraint name longer than 63 bytes. Postgres cuts identifiers at 63 bytes, so the generated service compares against the cut name. Regenerate to pick it up.
+
 ## 1.19.1
 
 ### Patch Changes
