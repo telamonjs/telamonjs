@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { DetailHeader } from './DetailHeader'
 import { ShellPage } from '../../layouts/shell/ShellPage'
+import { AdminTabs } from '../../layouts/shell/AdminTabs'
 import { msg } from '../../i18n/msg'
 import { withAppMessages } from '../../test/intl'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
@@ -132,6 +133,11 @@ describe('DetailHeader', () => {
     it('a long title truncates instead of pushing the actions off', () => {
       inShell(<DetailHeader config={config} item={{ ...owner, name: 'A'.repeat(200) }} />)
       expect(screen.getByRole('heading', { level: 1 })).toHaveClass('truncate')
+    })
+
+    it('keeps the record name inside an AdminTabs section (no tab label names the record)', () => {
+      inShell(<AdminTabs tabs={[{ value: 'a', label: 'Owners', content: <DetailHeader config={config} item={owner} /> }]} />)
+      expect(screen.getByRole('heading', { level: 1, name: 'Ana Lima' })).toBeInTheDocument()
     })
 
     it('variants keep working for a non-toned badge', () => {

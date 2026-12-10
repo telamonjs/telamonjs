@@ -66,6 +66,8 @@ export function DetailHeader<T>({ config, item, actions, maximizable = true, cla
         ) : undefined
       }
       allowFullscreen={maximizable}
+      // the record's name is not in any tab label: keep it inside a section too
+      inSection='full'
       className={className}
     />
   )
