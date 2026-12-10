@@ -503,7 +503,7 @@ export function ListPage<TData>({
             isInfiniteScroll={isInfiniteScroll}
             infiniteQuery={infiniteQuery}
             hasCreateDialog={!!dialogs?.create}
-            onRowClick={dialogs?.view ? handleRowClick : undefined}
+            onRowClick={list.onRowClick ?? (dialogs?.view ? handleRowClick : undefined)}
             actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
             exportMenu={exportMenu}

@@ -381,3 +381,28 @@ describe('ListPage - view footer delete inherits standard.delete (#11)', () => {
     expect(createDialogSpy.mock.calls.at(-1)![0].description).toBe('C desc')
   })
 })
+
+describe('ListPage - list.onRowClick replaces the view dialog', () => {
+  beforeEach(() => {
+    tableProps = {}
+    viewDialogSpy.mockClear()
+  })
+
+  it('a row click calls list.onRowClick with the row and does not open the view dialog', async () => {
+    const onRowClick = vi.fn()
+    const config = makeConfig({ view: { title: 'View' } })
+    renderListPage({ ...config, list: { ...config.list, onRowClick } })
+    await waitFor(() => expect(tableProps.onRowClick).toBeTypeOf('function'))
+    const row = { id: '1', name: 'A', email: 'a@x.com' }
+    await act(async () => tableProps.onRowClick(row))
+    expect(onRowClick).toHaveBeenCalledWith(row)
+    expect(viewDialogSpy).not.toHaveBeenCalled()
+  })
+
+  it('works without dialogs.view too: the rows become clickable', async () => {
+    const onRowClick = vi.fn()
+    const config = makeConfig({})
+    renderListPage({ ...config, list: { ...config.list, onRowClick } })
+    await waitFor(() => expect(tableProps.onRowClick).toBeTypeOf('function'))
+  })
+})

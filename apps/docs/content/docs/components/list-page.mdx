@@ -191,6 +191,17 @@ automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and
 [ListPage Pattern](/docs/patterns/listpage-pattern) for the full dialog configuration.
 
+A row click opens `dialogs.view` when there is one. `list.onRowClick` replaces it, for
+example to open the app's own dialog behind its own URL param; the row actions and the
+detail link keep working:
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  onRowClick: row => setParams({ order: row.id }),
+},
+```
+
 ---
 
 ## Embedded (Dashboard Tabs)
