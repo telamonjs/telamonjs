@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.38.0, cli 1.20.0 (2026-12-10)
+
+- `@telamonjs/ui`: `ListConfig.onRowClick(row)` replaces what a row click does, which by default opens `dialogs.view`, for example to open an app's own dialog behind its own URL param. The row actions and the detail link keep working.
+- `@telamonjs/cli` `generate module`: `permissions.extra: [{ code, description }]` declares codes the module's hand-written code uses, such as a custom endpoint or the writes of a `readOnly` module. Each gets a catalog line in `rbac.ts` and is never dropped as a stale default. Before this, a run removed a hand-added `<name>.write` from a read-only module. The `telamonjs-ui` and `telamonjs-module` skills mention both.
+
 ## ui 1.37.0 (2026-12-10)
 
 - `@telamonjs/ui` `AdminHeader` goes compact inside an `AdminTabs` or `AdminPortal` section, where the tab or rail label already names the page:
