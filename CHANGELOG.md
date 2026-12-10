@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.39.1 (2026-12-10)
+
+- `@telamonjs/ui`: `AdminPortal`/`ContentPortal` and the stat and quick-action cards fall back to blue for a color outside the card palette, instead of throwing and taking the page down.
+
 ## ui 1.39.0 (2026-12-10)
 
 - `@telamonjs/ui` `list.onRowClick` receives `{ setParams }` (from `useUrlSync`) as its second argument, so a config can open its own URL param without a hook.
