@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.39.2 (2026-12-11)
+
+- `@telamonjs/ui` `ListPage`: infinite scroll (the default) honors `query.refetchInterval` and `query.options.refetchIntervalInBackground`; before, only the paginated table polled.
+
 ## ui 1.39.1 (2026-12-10)
 
 - `@telamonjs/ui`: `AdminPortal`/`ContentPortal` and the stat and quick-action cards fall back to blue for a color outside the card palette, instead of throwing and taking the page down.

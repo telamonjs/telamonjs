@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.39.2
+
+### Patch Changes
+
+- 934e80a: ListPage: infinite scroll now honors `query.refetchInterval` and `query.options.refetchIntervalInBackground`, as the paginated table already did.
+
 ## 1.39.1
 
 ### Patch Changes
