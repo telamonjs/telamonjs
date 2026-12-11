@@ -234,7 +234,10 @@ export default defineModule({
   merged over the generated body `b` wherever this module is created (also as another module's parent);
   `change` replaces the PATCH body of the CRUD case. In scope: `api`, `b`, `uniq()`, `parent(module)` for
   `body`; `api`, `body`, `row`, `uniq()` for `change`. Example:
-  `spec: { body: '{ endsOn: b.startsOn }', change: '{ notes: "changed" }' }`.
+  `spec: { body: '{ endsOn: b.startsOn }', change: '{ notes: "changed" }' }`. A text whose `pattern`
+  the generator cannot sample also gets its value from `body`. `together: [['operator', 'product']]`:
+  refs that must match each other (a product of the chosen operator); the 409 case of a unique copies
+  the whole group from the first row.
 
 ## 5. Known pitfalls
 

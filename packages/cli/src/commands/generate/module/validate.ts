@@ -338,10 +338,13 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   if (d.readOnly === true && d.insertOnly === true) add('readOnly', 'cannot be combined with insertOnly: a read-only module has no create either (drop insertOnly, or readOnly)')
   if (d.form !== undefined) validateForm(d.form, d.readOnly === true, fields, fieldList, add)
   if (d.spec !== undefined) {
-    if (!isObj(d.spec)) add('spec', 'must be { body?, change? }: JS expression sources for the generated spec')
+    if (!isObj(d.spec)) add('spec', 'must be { body?, change?, together? }: JS expression sources and field groups for the generated spec')
     else
       for (const [k, v] of Object.entries(d.spec)) {
-        if (k !== 'body' && k !== 'change') add('spec', `unknown key "${k}" (expected one of: body, change)`)
+        if (k === 'together') {
+          if (!Array.isArray(v)) add('spec.together', "must be an array of field groups, e.g. [['operator', 'product']]")
+          else v.forEach((g: unknown, i) => fieldList(`spec.together[${i}]`, g))
+        } else if (k !== 'body' && k !== 'change') add('spec', `unknown key "${k}" (expected one of: body, change, together)`)
         else if (!isText(v)) add(`spec.${k}`, 'must be the source of a JS expression, e.g. "{ weekday: 3 }"')
       }
   }

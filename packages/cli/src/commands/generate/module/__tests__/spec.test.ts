@@ -81,6 +81,41 @@ describe('generate module — integration spec options', () => {
     }
   })
 
+  it('a value the pattern cannot give is checked after spec.body, so spec.body can provide it', async () => {
+    const path = at('telamonjs/modules/territories.ts')
+    writeFileSync(path, readFileSync(path, 'utf-8').replace("pattern: '^[A-Z]{2,4}$'", () => "pattern: '^(\\\\d{2}|\\\\d{4})$'"))
+    define('territories', "  spec: { body: '{ code: \\'12\\' }' },")
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const territories = spec('territories')
+    expect(territories).not.toContain('code: fail(')
+    expect(territories).toMatch(/const out: Body = \{ \.\.\.b, \.\.\.\(\{ code: '12' \}\) \}\n {6}if \(out\.code === undefined\) fail\('territories\.code: no value derived/)
+    expect(territories).toContain('      return out\n')
+  })
+
+  it('spec.together: the 409 case copies the whole group from the first row', async () => {
+    define('communities', "  spec: { together: [['territory', 'origin']] },")
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(spec('communities')).toContain('body: { ...(await bodies[MODULE]()), territoryId: first.territoryId, name: first.name, originId: first.originId },')
+  })
+
+  it('the delete-with-children case creates the child from its own body and deletes the parent it points at', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const territories = spec('territories')
+    expect(territories).toContain("const child = await create('communities', await bodies['communities']())")
+    expect(territories).toContain("expect((await api.request('DELETE', `/${MODULE}/${child.territoryId}`, { token: tokens.writer })).status).toBe(400)")
+  })
+
+  it('an optional field spec.body sets is not filtered by its first row (it may be empty): a todo', async () => {
+    const path = at('telamonjs/modules/communities.ts')
+    writeFileSync(path, readFileSync(path, 'utf-8').replace("filters: ['territory', 'kind']", "filters: ['territory', 'kind', 'origin']"))
+    define('communities', "  spec: { body: '{ originId: null }' },")
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const communities = spec('communities')
+    expect(communities).toContain("it.todo('filters by originId (spec.body sets it, so a row may leave it empty: test it in ../communities.spec.ts)')")
+    expect(communities).toContain("it('a originId the caller cannot see answers 404'")
+    expect(communities).toContain("it('filters by territoryId'")
+  })
+
   it("own takes the generated spec over: created once, never rewritten, --check ignores it", async () => {
     define('territories', "  own: ['territories.int.spec.ts'],")
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
@@ -206,6 +241,12 @@ describe('generate module — readOnly', () => {
     expect(visits).toContain("'community-visits': (id) => api.prisma.communityVisit.deleteMany({ where: { id } }),")
     // the parent is still created through the API
     expect(visits).toContain("const communityId = await parent('communities')")
+  })
+
+  it('the read of a seeded row leaves the server columns out (the API does not answer them)', async () => {
+    define('community-visits', "  server: { fields: [{ name: 'saleItemId', type: 'String' }] },")
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(spec('community-visits')).toContain("expect(read.body).toMatchObject(Object.fromEntries(Object.entries(body).filter(([k]) => !['saleItemId'].includes(k))))")
   })
 
   it('the parent spec seeds a readOnly child through Prisma', async () => {

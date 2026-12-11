@@ -455,4 +455,6 @@ module's rows are removed through Prisma after the suite.
 `spec: { body, change }` gives the spec values a business rule needs: `body`
 (an object expression, `b` is the generated body) is merged over the generated
 body in every spec that builds it, `change` replaces the PATCH body of the CRUD
-case. `own: ['<name>.int.spec.ts']` takes the whole spec over instead.
+case, and `together` (field groups, e.g. `[['operator', 'product']]`) makes the
+409 case of a unique copy the whole group from the first row.
+`own: ['<name>.int.spec.ts']` takes the whole spec over instead.

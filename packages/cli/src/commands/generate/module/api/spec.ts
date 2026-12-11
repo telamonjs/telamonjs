@@ -146,9 +146,18 @@ function valueOf(f: NormalizedField, mod: NormalizedModule): string {
 /** The `bodies` entry of a module: its parents first, then the body, then the definition's `spec.body` over it. */
 function bodyBuilder(mod: NormalizedModule, preset: ComposedPreset): string {
   const lines: string[] = []
+  /** Values the generator cannot give: checked after `spec.body`, which may provide them. */
+  const missing: Array<[string, string]> = []
   // a ref to the module itself is optional: left out, or each body would create its own parent forever
-  const props = mod.fields.filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).map((f) => {
-    if (f.type !== 'ref') return `${f.column}: ${valueOf(f, mod)},`
+  const props = mod.fields.filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).flatMap((f) => {
+    if (f.type !== 'ref') {
+      const value = valueOf(f, mod)
+      if (mod.spec?.body && value.startsWith('fail(')) {
+        missing.push([f.column, value])
+        return []
+      }
+      return `${f.column}: ${value},`
+    }
     if (f.ref.generated) lines.push(`const ${f.column} = await parent(${q(f.ref.module)})`)
     else {
       const what = `${mod.name}.${f.name}: no ${f.ref.model} row to point at; seed one, or replace bodies[${q(mod.name)}] in spec.setup`
@@ -160,7 +169,10 @@ function bodyBuilder(mod: NormalizedModule, preset: ComposedPreset): string {
   })
   const name = q(mod.name)
   if (mod.spec?.body) {
-    const body = `const b: Body = {\n${props.map((p) => `        ${p}\n`).join('')}      }\n      return { ...b, ...(${mod.spec.body}) }`
+    const b = `const b: Body = {\n${props.map((p) => `        ${p}\n`).join('')}      }\n      `
+    const merged = `{ ...b, ...(${mod.spec.body}) }`
+    const checks = missing.map(([column, fail]) => `      if (out.${column} === undefined) ${fail}\n`).join('')
+    const body = missing.length ? `${b}const out: Body = ${merged}\n${checks}      return out` : `${b}return ${merged}`
     return `    ${name}: async () => {\n${lines.map((l) => `      ${l}\n`).join('')}      ${body}\n    },`
   }
   if (!lines.length) return `    ${name}: async () => ({\n${props.map((p) => `      ${p}\n`).join('')}    }),`
@@ -264,12 +276,14 @@ export function specFile(
       .filter(([column]) => mod.fields.some((f) => f.column === column))
       .map(([column, value]) => `${column}: ${typeof value === 'string' ? q(value) : String(value)}`)
     const meet = where.map((w) => `, ${w}`).join('')
+    // fields the definition ties together (spec.together) are copied with the unique's, or the API refuses the mix
+    const copied = [...new Set([...u.fields, ...(mod.spec?.together ?? []).filter((g) => g.some((f) => u.fields.includes(f))).flat()])]
     return `
   it(${q(name)}, async () => {
     const first = await create(MODULE, ${meet ? `{ ...(await bodies[MODULE]())${meet} }` : 'await bodies[MODULE]()'})
     const res = await api.request('POST', \`/\${MODULE}\`, {
       token: tokens.writer,
-      body: { ...(await bodies[MODULE]())${meet}, ${u.fields.map((name) => `${field(name).column}: first.${field(name).column}`).join(', ')} },
+      body: { ...(await bodies[MODULE]())${meet}, ${copied.map((name) => `${field(name).column}: first.${field(name).column}`).join(', ')} },
     })
     expect(res.status).toBe(409)
     expect(res.body.message).toBe(${q(u.message)})
@@ -283,11 +297,22 @@ export function specFile(
     .map((i) => ({ i, column: byName.get(i.module)?.fields.find((f) => f.name === i.field)?.column }))
     .filter((c): c is { i: (typeof mod.inverse)[number]; column: string } => !!c.column)
     .map(
-      ({ i, column }) => `
+      ({ i, column }) =>
+        // the child's own body (spec.body included) points at a row of this module it created, so refs tied
+        // to it stay consistent; a ref to the module itself is left out of the bodies, so it is set here
+        i.module === mod.name
+          ? `
   it(${q(`refuses to delete a row that has ${i.module} (400)`)}, async () => {
     const row = await create(MODULE, await bodies[MODULE]())
     await create(${q(i.module)}, { ...(await bodies[${q(i.module)}]()), ${column}: row.id })
     expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(400)
+  })
+`
+          : `
+  it(${q(`refuses to delete a row that has ${i.module} (400)`)}, async () => {
+    const child = await create(${q(i.module)}, await bodies[${q(i.module)}]())
+    expect(child.${column}).toEqual(expect.any(String))
+    expect((await api.request('DELETE', \`/\${MODULE}/\${child.${column}}\`, { token: tokens.writer })).status).toBe(400)
   })
 `
     )
@@ -313,12 +338,14 @@ export function specFile(
     // a multiple enum: the rows that have the first value of the first row
     const value = isList(f) ? `rows[0].${c}[0]` : `rows[0].${c}`
     const match = isList(f) ? `r.${c}.includes(${value})` : `r.${c} === ${value}`
+    // ponytail: a textual match; spec.body may leave an optional field empty (two refs that never come together)
+    const maybeEmpty = f.optional && !!mod.spec?.body && new RegExp(`\\b${c}\\b`).test(mod.spec.body)
     return `
-    it(${q(`filters by ${c}`)}, async () => {
+    ${maybeEmpty ? `it.todo(${q(`filters by ${c} (spec.body sets it, so a row may leave it empty: test it in ../${mod.name}.spec.ts)`)})` : `it(${q(`filters by ${c}`)}, async () => {
       const res = await list(\`${c}=\${encodeURIComponent(${value})}&${NEWEST}\`)
       expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
       expect(res.body.data.every((r: Row) => ${match})).toBe(true)
-    })
+    })`}
 
     it(${q(bad[0] as string)}, async () => {
       expect((await list('${c}=${bad[1]}')).status).toBe(${bad[2]})
@@ -436,6 +463,10 @@ ${seedable.map(seedEntry).join('')}  }
     ? `{\n      if (module in insertOnly) await insertOnly[module](id).catch(() => undefined)\n      else ${httpDelete}\n    }`
     : httpDelete
 
+  // a read-only module's seeded body may carry server columns, which the API never answers
+  const serverColumns = mod.server.fields.map((f) => q(f.name))
+  const shown = serverColumns.length ? `Object.fromEntries(Object.entries(body).filter(([k]) => ![${serverColumns.join(', ')}].includes(k)))` : 'body'
+
   const imports = [...new Set(preset.fragments('spec.imports', mod).flatMap((t) => t.split('\n')))].map((l) => `${l}\n`).join('')
   const setup = slot(preset, 'spec.setup', mod, '  ')
   const extra = slot(preset, 'spec.cases', mod, '  ')
@@ -497,7 +528,7 @@ ${setup ? `\n${setup}` : ''}
 ${ro ? '' : '    expect(row).toMatchObject(body)\n'}
     const read = await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })
     expect(read.status).toBe(200)
-    expect(read.body).toMatchObject(body)
+    expect(read.body).toMatchObject(${shown})
 ${ro ? `
     const listed = await api.request('GET', \`/\${MODULE}?${NEWEST}\`, { token: tokens.reader })
     expect(listed.status).toBe(200)

@@ -94,7 +94,8 @@ export default defineConfig({ presets: [definePreset({ name: 't', model: { uniqu
 `
     )
     expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
-    const cut = `territories_${tenant}_code_key`.slice(0, 63)
+    // Prisma cuts the columns part and keeps the suffix
+    const cut = 'territories_organizationIdentifierColumnLongEnoughToPassThe_key'
     const hit = service('territories', rejecting(adapterP2002(cut, 'territories')))
     await expect(hit.create({})).rejects.toMatchObject({ status: 409, message: 'Já existe um território com este código' })
   })

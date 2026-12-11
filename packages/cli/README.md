@@ -182,7 +182,7 @@ validator); a definition uses the kind's name as `type`.
 | `form` | `{ sections?, tabs? }`: the create/edit form. `sections` (`[{ label, description?, icon?, fields }]`) groups the fields under titled headings, in the order each section lists them; `label` and `description` are source-language text like labels, `icon` a Lucide name (`'MapPin'`). Every form field (one not hidden from the form) goes in exactly one section: a field missing from all of them is refused. `tabs: true` shows a tab per section in both dialogs (two or more sections; default: tabs only past 20 fields). Without `sections`, one "Details" section with every field. Not with `readOnly` |
 | `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
 | `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations or form, only the view dialog. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
-| `spec` | `{ body?, change? }`, JS expression source for the generated spec: `body` (an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case (see [Integration specs](#integration-specs)) |
+| `spec` | `{ body?, change?, together? }` for the generated spec: `body` (JS expression source of an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case, `together` lists groups of fields that only go together (see [Integration specs](#integration-specs)) |
 | `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
 
@@ -275,7 +275,11 @@ module's spec seeds its rows through Prisma (the same bodies, dates as `Date`s;
 the module has no POST), tests list and read, and asserts that POST, PATCH and
 DELETE answer 404; it has no validation, unique or update cases. A column only
 the server fills (`server.fields`) or a preset column the body does not carry
-goes in `spec.body`. To own the whole file instead: `own: ['<name>.int.spec.ts']`.
+goes in `spec.body`, and so does a text whose `pattern` the generator cannot sample
+(the spec fails only if `spec.body` leaves it out). Refs that must match each
+other (a product of the chosen operator) go in `spec.together:
+[['operator', 'product']]`: the 409 case of a unique copies the whole group from
+the first row. To own the whole file instead: `own: ['<name>.int.spec.ts']`.
 
 ### Status buttons
 

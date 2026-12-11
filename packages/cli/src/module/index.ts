@@ -375,9 +375,11 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
    * parent or child); `change` replaces the PATCH body of its CRUD case. In
    * scope for `body`: `api`, `b` (the generated body), `uniq()`, `parent(module)`;
    * for `change`: `api`, `body` (the created body), `row` (the created row),
-   * `uniq()`. Both run inside an async function: `await` works.
+   * `uniq()`. Both run inside an async function: `await` works. `together`: groups
+   * of fields that only go together (a product and the operator it belongs to);
+   * the 409 case of a unique copies the whole group from the first row.
    */
-  spec?: { body?: string; change?: string }
+  spec?: { body?: string; change?: string; together?: Array<Array<Extract<keyof F, string>>> }
   /**
    * Generated files the app takes over (created once, never rewritten, ignored
    * by `--check`), e.g. `'page.tsx'` or `'<name>.int.spec.ts'`.
@@ -493,7 +495,7 @@ export interface NormalizedModule {
   form: { sections: ModuleFormSection[]; tabs?: boolean }
   insertOnly: boolean
   readOnly: boolean
-  spec?: { body?: string; change?: string }
+  spec?: { body?: string; change?: string; together?: string[][] }
   own: string[]
   meta: ModuleMeta
   /** Sorted by name. */
