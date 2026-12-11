@@ -1,5 +1,11 @@
 # Changelog
 
+## cli 1.21.0 (2026-12-11)
+
+- `@telamonjs/cli` `generate module`: the unique index name is cut the way Prisma cuts it (columns part shortened, `_key` kept), so a long unique answers 409 with its own message.
+- Generated spec: a value the `pattern` cannot sample is checked after `spec.body`; a read-only row is compared without its server columns; the delete-with-children case creates the child from its own body; the filter case of an optional field set by `spec.body` is a todo.
+- New `spec.together`: groups of fields (refs that must match each other) the 409 case copies from the first row.
+
 ## ui 1.39.2 (2026-12-11)
 
 - `@telamonjs/ui` `ListPage`: infinite scroll (the default) honors `query.refetchInterval` and `query.options.refetchIntervalInBackground`; before, only the paginated table polled.

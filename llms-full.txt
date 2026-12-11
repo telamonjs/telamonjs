@@ -768,7 +768,7 @@ list page header), `list.status` (an enum filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
 dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
-empty state's text and icon; the module's icon by default), `spec: { body, change }` (example values for the generated spec),
+empty state's text and icon; the module's icon by default), `spec: { body, change, together }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
@@ -829,8 +829,9 @@ slots (template id `api.spec`). The bodies use random values (dates, decimals
 and coordinates vary per call, so a unique holds for siblings); a business rule
 that needs specific values gets them from the definition's `spec.body`, an
 object expression merged over the generated body (`api`, `b`, `uniq()` and
-`parent(module)` in scope), and `spec.change` replaces the PATCH body of the
-CRUD case. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
+`parent(module)` in scope), `spec.change` replaces the PATCH body of the
+CRUD case, and `spec.together` (field groups such as `[['operator', 'product']]`)
+makes the 409 case of a unique copy the whole group from the first row. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
 refused and the row survives. A `readOnly` module's spec seeds its rows through
 Prisma and asserts that POST, PATCH and DELETE answer 404.
 
