@@ -405,9 +405,12 @@ export interface QueryConfig<T> {
   queryFn: (params: ListQueryParams) => Promise<PaginatedResponse<T>>
   /** Stale time in milliseconds (default: 5000) */
   staleTime?: number
-  /** Refetch interval in milliseconds (false to disable, default: false) */
+  /**
+   * Refetch interval in milliseconds (false to disable, default: false).
+   * Infinite scroll refetches every loaded page.
+   */
   refetchInterval?: number | false
-  /** Additional React Query options */
+  /** Additional React Query options. Infinite scroll reads only `refetchIntervalInBackground`. */
   options?: Omit<
     UseQueryOptions<PaginatedResponse<T>>,
     'queryKey' | 'queryFn' | 'staleTime' | 'refetchInterval'

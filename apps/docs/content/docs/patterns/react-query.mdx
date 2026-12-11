@@ -87,12 +87,12 @@ query: {
 | `queryKey` | Base key. `ListPage` appends the current page, search, sort and filters to it |
 | `queryFn` | Receives `ListQueryParams` (`page`, `pageSize`, `search?`, `sortBy?`, `sortOrder?`, `filters?`) and resolves `PaginatedResponse<T>` |
 | `staleTime` | Milliseconds before a cached page is refetched. Default `5_000` |
-| `refetchInterval` | Polling interval, or `false`. Paginated table only |
-| `options` | Extra `useQuery` options. Paginated table only |
+| `refetchInterval` | Polling interval, or `false`. Infinite scroll refetches every loaded page |
+| `options` | Extra `useQuery` options. Infinite scroll reads only `refetchIntervalInBackground` |
 
-<Callout type='warn' title='Infinite scroll ignores refetchInterval and options'>
-  The default infinite list only reads `queryKey`, `queryFn` and `staleTime`. For a polling list,
-  set `list.infiniteScroll: false`, or invalidate the key yourself on an interval.
+<Callout type='info' title='Polling pauses in background tabs'>
+  React Query stops polling while the tab is hidden. Set
+  `options: { refetchIntervalInBackground: true }` to keep it going.
 </Callout>
 
 `ListPage` always sends `sortBy` as a single column name (a string), so `ListQueryParams` is

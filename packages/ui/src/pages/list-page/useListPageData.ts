@@ -118,6 +118,8 @@ export function useListPageData<TData>({
     sortBy: sorting,
     filters: Object.keys(allFilters).length > 0 ? allFilters : undefined,
     staleTime: config.query.staleTime,
+    refetchInterval: config.query.refetchInterval,
+    refetchIntervalInBackground: config.query.options?.refetchIntervalInBackground,
     enabled: isInfiniteScroll,
   })
 

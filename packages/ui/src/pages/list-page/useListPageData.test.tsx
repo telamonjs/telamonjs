@@ -317,6 +317,18 @@ describe('useListPageData', () => {
       const calledParams = queryFn.mock.calls[0][0]
       expect(calledParams.filters).toBeUndefined()
     })
+    it('infinite scroll polls with query.refetchInterval and forwards refetchIntervalInBackground', async () => {
+      const params = makeBaseParams({ isInfiniteScroll: true })
+      const queryFn = params.config.query.queryFn as ReturnType<typeof makeQueryFn>
+      params.config.query.refetchInterval = 20
+      params.config.query.options = { refetchIntervalInBackground: true }
+      const { result } = renderHook(() => useListPageData(params), {
+        wrapper: makeWrapper(),
+      })
+      await waitFor(() => expect(result.current.effectiveLoading).toBe(false))
+      // jsdom's document is never focused: only refetchIntervalInBackground keeps polling
+      await waitFor(() => expect(queryFn.mock.calls.length).toBeGreaterThanOrEqual(3))
+    })
   })
 
   // ── Edge Cases ────────────────────────────────────────────────────────────

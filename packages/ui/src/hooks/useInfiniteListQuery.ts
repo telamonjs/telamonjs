@@ -20,6 +20,10 @@ interface UseInfiniteListQueryParams<T> {
   sortBy?: string | SortField[]
   filters?: Record<string, unknown>
   staleTime?: number
+  /** Polls every loaded page (React Query's option); default: no polling */
+  refetchInterval?: number | false
+  /** Keep polling while the tab is hidden */
+  refetchIntervalInBackground?: boolean
   enabled?: boolean
 }
 
@@ -52,6 +56,8 @@ export function useInfiniteListQuery<T>({
   sortBy,
   filters,
   staleTime = 5_000,
+  refetchInterval = false,
+  refetchIntervalInBackground,
   enabled = true,
 }: UseInfiniteListQueryParams<T>): UseInfiniteListQueryReturn<T> {
   const filtersKey = JSON.stringify(filters)
@@ -95,6 +101,8 @@ export function useInfiniteListQuery<T>({
       return undefined
     },
     staleTime,
+    refetchInterval,
+    refetchIntervalInBackground,
     enabled,
     // Keep the current rows while a new search/sort/filter key loads (same as
     // the paginated useCrudQuery) instead of flashing the skeleton.
