@@ -10,6 +10,8 @@ import type { ColumnFilterConfig } from '../../types/filters'
 import type { BulkAction } from '../../data/BulkActionsToolbar'
 import type { DataTableExportMenuProps } from '../../data/datatable/types'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { actionGranted } from '../../components/data/action-access'
+import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { resolveColumns } from './resolve-columns'
 import type { ListPageProps } from './types'
 
@@ -112,19 +114,38 @@ export function ListPageTable<TData>({
   )
   // A bulk action that succeeds changed server state: refetch the list so the
   // rows reflect it (same guarantee custom row actions already have). Handlers
-  // that return { success: false } or throw leave the list as is.
+  // that return { success: false } or throw leave the list as is; so does an
+  // `undo` that throws.
+  // `permission` is decided here with the row actions' checker (the config's
+  // `can`/`userPermissions`, else the PermissionsProvider) and then dropped,
+  // so the toolbar doesn't ask the provider again.
+  const providerCan = usePermissionChecker()
   const refreshingBulkActions = useMemo<BulkAction<TData>[]>(
     () =>
-      bulkActions.map((action) => ({
-        ...action,
-        handler: async (rows: TData[]) => {
-          const result = await action.handler(rows)
-          const failed = result !== undefined && result !== null && 'success' in result && result.success === false
-          if (!failed) await onRefresh()
-          return result
-        },
-      })),
-    [bulkActions, onRefresh]
+      bulkActions
+        .filter(action =>
+          actionGranted(
+            action.permission,
+            actionsConfig?.userPermissions,
+            actionsConfig?.can,
+            providerCan
+          )
+        )
+        .map(({ permission: _granted, undo, ...action }) => ({
+          ...action,
+          handler: async (rows: TData[]) => {
+            const result = await action.handler(rows)
+            if (result?.success !== false) await onRefresh()
+            return result
+          },
+          undo:
+            undo &&
+            (async (batchId: string | undefined, rows: TData[]) => {
+              await undo(batchId, rows)
+              await onRefresh()
+            }),
+        })),
+    [bulkActions, onRefresh, actionsConfig?.userPermissions, actionsConfig?.can, providerCan]
   )
 
   // DataTable props shared by the embedded and standalone renders

@@ -3051,6 +3051,48 @@ const bulkActions: BulkAction<Order>[] = [
   fetched are never part of the selection, and the status bar says "N selected of M loaded".
 - Selection is kept by row `id`; it is cleared after a successful action, and the list refetches.
 - The ids `delete` and `export` render as direct buttons; other actions go into a "more" menu.
+- `handler` resolves nothing, `{ success, message? }` or `{ message?, batchId? }`: only
+  `success: false` (or a throw) counts as a failure.
+
+### Permission, preview and undo
+
+Three optional fields cover the risky batches:
+
+```tsx
+const markPaid: BulkAction<Invoice> = {
+  id: 'mark-paid',
+  label: 'Mark as paid',
+  permission: 'invoices.pay',
+  preview: async rows => ({
+    summary: `${rows.length} invoices, ${formatMoney(sum(rows))} in total.`,
+    blocked: rows
+      .filter(r => r.status === 'cancelled')
+      .map(row => ({ row, reason: 'Cancelled invoices cannot be paid' })),
+  }),
+  rowLabel: row => row.number,
+  handler: async rows => {
+    const { batchId } = await invoicesApi.markPaid(rows.map(r => r.id))
+    return { batchId }
+  },
+  undo: async batchId => {
+    await invoicesApi.revertBatch(batchId!)
+  },
+}
+```
+
+- **`permission`** (one or several, any of them) hides the action when denied, with the same
+  checker as the row actions: `actionsConfig.can` / `permissions.can` / `userPermissions`, else the
+  `PermissionsProvider`.
+- **`preview`** runs on click, before anything else (the toolbar shows a loading state; a rejection
+  becomes an error toast and nothing runs). It opens a dialog with `summary` and the `blocked` rows
+  with their reasons (named by `rowLabel`, or "Row N" by their position in the selection). Confirm
+  runs `handler` with the selection **minus the blocked rows**; when every row is blocked, Confirm
+  is disabled and the dialog says why. `preview` takes precedence over `confirmDialog`: with both,
+  only the preview dialog shows.
+- **`undo`** turns the success toast into "Done on N items" with an **Undo** button for a few
+  seconds. Undo calls `undo(batchId, rows)` with the `batchId` the handler returned and the rows
+  that actually ran, toasts the outcome, and refetches the list again. Without `undo`, the success
+  toast is the usual one.
 
 ---
 

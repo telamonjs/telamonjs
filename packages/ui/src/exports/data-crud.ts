@@ -15,7 +15,7 @@ export type { UseInfiniteListQueryReturn } from '../hooks/useInfiniteListQuery'
 // Existing exports
 export { MobileCard } from '../data/MobileCard'
 
-export type { BulkAction } from '../data/BulkActionsToolbar'
+export type { BulkAction, BulkActionPreview } from '../data/BulkActionsToolbar'
 
 export { QueryBuilder } from '../data/QueryBuilder'
 export type {

@@ -411,6 +411,7 @@ Types:
 - `BreadcrumbCustomSegments` (type)
 - `BreadcrumbSegmentOverride` (type)
 - `BulkAction` (type)
+- `BulkActionPreview` (type)
 - `ButtonProps` (type)
 - `ButtonVariant` (type)
 - `CalendarEvent` (type) — deprecated here, import from `@telamonjs/ui/business`

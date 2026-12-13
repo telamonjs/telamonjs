@@ -2,11 +2,15 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { ListPageTable } from './ListPageTable'
 import type { ListConfig } from '../../types/crud'
+import type { BulkAction } from '../../data/BulkActionsToolbar'
+import type { DataTableActionsConfig } from '../../types/actions'
+import { PermissionsProvider } from '../../providers/PermissionsProvider'
 
-const tableColumns = vi.hoisted(() => ({ ids: [] as string[] }))
+const tableColumns = vi.hoisted(() => ({ ids: [] as string[], bulk: [] as BulkAction<unknown>[] }))
 vi.mock('../../data/DataTable', () => ({
-  DataTable: ({ columns }: { columns: { id: string }[] }) => {
+  DataTable: ({ columns, bulkActions }: { columns: { id: string }[]; bulkActions?: BulkAction<unknown>[] }) => {
     tableColumns.ids = columns.map(c => c.id)
+    tableColumns.bulk = bulkActions ?? []
     return <table />
   },
 }))
@@ -78,5 +82,112 @@ describe('ListPageTable embedded scroll container', () => {
       />
     )
     expect(tableColumns.ids).toEqual(['nome'])
+  })
+})
+
+describe('ListPageTable bulk actions', () => {
+  function renderBulk(
+    bulkActions: BulkAction<unknown>[],
+    {
+      actionsConfig,
+      onRefresh = vi.fn(async () => {}),
+      can,
+    }: {
+      actionsConfig?: DataTableActionsConfig<unknown>
+      onRefresh?: () => Promise<void>
+      can?: (perm: string) => boolean
+    } = {}
+  ) {
+    const table = (
+      <ListPageTable
+        list={{ columns: [] } as unknown as ListConfig<unknown>}
+        data={[]}
+        total={0}
+        loading={false}
+        error={undefined}
+        tableId='t'
+        page={1}
+        pageSize={10}
+        isServerSidePagination={false}
+        filterOptions={{}}
+        enableBulkActions
+        bulkActions={bulkActions}
+        headerActions={[]}
+        isInfiniteScroll={false}
+        infiniteQuery={{} as never}
+        hasCreateDialog={false}
+        onRowClick={undefined}
+        actionsConfig={actionsConfig}
+        onRefresh={onRefresh}
+        onAdd={() => {}}
+      />
+    )
+    render(can ? <PermissionsProvider can={can}>{table}</PermissionsProvider> : table)
+    return { onRefresh, ids: () => tableColumns.bulk.map(a => a.id) }
+  }
+
+  it('drops an action the actionsConfig.can denies, and the resolved permission', () => {
+    const { ids } = renderBulk(
+      [
+        { id: 'pay', label: 'Pay', permission: 'invoices.pay', handler: vi.fn() },
+        { id: 'void', label: 'Void', permission: ['invoices.admin', 'invoices.void'], handler: vi.fn() },
+      ],
+      { actionsConfig: { can: perm => perm === 'invoices.void' } }
+    )
+    expect(ids()).toEqual(['void'])
+    expect(tableColumns.bulk[0].permission).toBeUndefined()
+  })
+
+  it('the config checker wins over the PermissionsProvider', () => {
+    const { ids } = renderBulk([{ id: 'pay', label: 'Pay', permission: 'invoices.pay', handler: vi.fn() }], {
+      actionsConfig: { can: () => true },
+      can: () => false,
+    })
+    expect(ids()).toEqual(['pay'])
+  })
+
+  it('falls back to the PermissionsProvider without a config checker', () => {
+    const { ids } = renderBulk([{ id: 'pay', label: 'Pay', permission: 'invoices.pay', handler: vi.fn() }], {
+      can: () => false,
+    })
+    expect(ids()).toEqual([])
+  })
+
+  it('refreshes after a run, and again after undo', async () => {
+    const undo = vi.fn(async () => {})
+    const { onRefresh } = renderBulk([
+      { id: 'pay', label: 'Pay', handler: async () => ({ batchId: 'b1' }), undo },
+    ])
+    const [action] = tableColumns.bulk
+
+    await expect(action.handler([1])).resolves.toEqual({ batchId: 'b1' })
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+
+    await action.undo?.('b1', [1])
+    expect(undo).toHaveBeenCalledWith('b1', [1])
+    expect(onRefresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not refresh after a failed run or a rejected undo', async () => {
+    const { onRefresh } = renderBulk([
+      {
+        id: 'pay',
+        label: 'Pay',
+        handler: async () => ({ success: false }),
+        undo: async () => {
+          throw new Error('Too late')
+        },
+      },
+    ])
+    const [action] = tableColumns.bulk
+
+    await action.handler([1])
+    await expect(action.undo?.(undefined, [1])).rejects.toThrow('Too late')
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
+  it('an action without undo gets none', () => {
+    renderBulk([{ id: 'pay', label: 'Pay', handler: vi.fn() }])
+    expect(tableColumns.bulk[0].undo).toBeUndefined()
   })
 })
