@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.41.0 (2026-12-13)
+
+- `@telamonjs/ui` `AdminShell` rail navigation: `navigation.activeHref` names the active item (and its area) when the URL does not; `navigation.onSearch` makes the top bar's search button run the app's own search, while Cmd/Ctrl+K still opens the palette; a link in `panelTop` closes the overlay and the drawer.
+- New `SectionProvider`: a page that is one section gets the compact `AdminHeader` and the list-toolbar actions, without a one-tab `AdminTabs`.
+
 ## ui 1.40.1 (2026-12-13)
 
 - `@telamonjs/ui` `AdminShell` rail navigation: an item `href` with a query (`/admin/hub?tab=a`) is active only when the URL carries those params; sections that differ by `?tab` light up one at a time. With none in the URL, the first one of the path is active.
