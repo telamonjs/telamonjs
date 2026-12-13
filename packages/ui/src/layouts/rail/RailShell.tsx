@@ -102,10 +102,11 @@ export function RailShell({
   const search = useSearchParams()?.toString() ?? ''
   const railRef = useRef<HTMLElement>(null)
 
-  const activeHref = useMemo(
+  const matchedHref = useMemo(
     () => bestMatchHref(areas.flatMap(areaHrefs), pathname, search),
     [areas, pathname, search]
   )
+  const activeHref = navigation.activeHref ?? matchedHref
   const routeAreaId =
     navigation.activeAreaId ??
     areas.find(a => activeHref !== undefined && areaHrefs(a).includes(activeHref))?.id
@@ -242,7 +243,7 @@ export function RailShell({
             variant='outline'
             data-testid='rail-search'
             className='h-9 w-full max-w-md justify-start gap-2 font-normal text-muted-foreground'
-            onClick={onSearch}
+            onClick={navigation.onSearch ?? onSearch}
           >
             <Search className='h-4 w-4 shrink-0' />
             <span className='truncate'>{t('shell.search')}</span>
@@ -564,7 +565,17 @@ function AreaPanel({
           ))}
         </div>
       )}
-      {panelTop != null && <div className='shrink-0 px-3 pt-3'>{panelTop}</div>}
+      {panelTop != null && (
+        // A link the app renders here (a pinned page) closes the overlay/drawer like the panel's own
+        <div
+          className='shrink-0 px-3 pt-3'
+          onClick={e => {
+            if (e.target instanceof Element && e.target.closest('a[href]')) onNavigate()
+          }}
+        >
+          {panelTop}
+        </div>
+      )}
       <nav aria-label={text(area.title)} className='min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3'>
         <PanelItems items={items} activeHref={activeHref} onNavigate={onNavigate} />
       </nav>

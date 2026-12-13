@@ -12,6 +12,7 @@ import { AdminHeader } from './AdminHeader'
 import { AdminTabs } from './AdminTabs'
 import { AdminPortal } from './AdminPortal'
 import { ShellPage } from './ShellPage'
+import { SectionProvider } from './SectionProvider'
 
 expect.extend(axeMatchers as unknown as Parameters<typeof expect.extend>[0])
 declare module 'vitest' {
@@ -58,6 +59,17 @@ describe('AdminHeader in a section', () => {
         />
       )
       expect(screen.queryByRole('heading', { name: 'Rules page' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+    })
+
+    it('inside a SectionProvider (a page that is one section) it drops the title block', () => {
+      render(
+        <SectionProvider>
+          <AdminHeader title='Rules page' description='Price rules' actions={<button>Add</button>} />
+        </SectionProvider>
+      )
+      expect(screen.queryByRole('heading', { name: 'Rules page' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Price rules')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
     })
 

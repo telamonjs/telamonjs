@@ -9565,6 +9565,16 @@ compact by default:
 
 Pass `inSection='full'` to keep the full header in a section. Outside a section nothing changes.
 
+A page that is itself one section (its own route, with the app's heading above it, as with the
+rail navigation of `AdminShell`) gets the same compact header by wrapping its content in
+`SectionProvider`, without a one-tab `AdminTabs`:
+
+```tsx
+<SectionProvider>
+  <ListPage config={config} header={<AdminHeader title='Suppliers' actions={<TabToolbar.AddButton onClick={openCreate} />} />} />
+</SectionProvider>
+```
+
 ```tsx
 // Its own page: the full header. In a hub's tab: only the "New" button, in the list toolbar.
 <ListPage

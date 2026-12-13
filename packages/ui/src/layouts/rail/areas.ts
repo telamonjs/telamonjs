@@ -32,6 +32,10 @@ export interface AdminNavigation {
   areas: NavigationArea[]
   /** The highlighted area; without it, the area holding the longest href that matches the route */
   activeAreaId?: string
+  /** The active item's href, when the URL alone does not say it (e.g. a page with no `?tab` yet); also picks its area */
+  activeHref?: string
+  /** The top bar's search button runs this instead of opening the command palette (Cmd/Ctrl+K still opens it) */
+  onSearch?: () => void
   /** Rendered at the top of the area panel, above the items (pinned items, a filter) */
   panelTop?: ReactNode
   /** Footer, left block as wide as the rail and panel (the only footer content on mobile) */

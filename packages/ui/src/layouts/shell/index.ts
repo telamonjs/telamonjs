@@ -8,6 +8,7 @@ export { AdminHeader } from './AdminHeader'
 export type { AdminHeaderProps } from './AdminHeader'
 
 export { AdminTabs } from './AdminTabs'
+export { SectionProvider } from './SectionProvider'
 export type { AdminTabsProps } from './AdminTabs'
 
 export { AdminPortal } from './AdminPortal'

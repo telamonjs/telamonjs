@@ -168,14 +168,16 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   that matches the route. An `href` with a query (`/admin/hub?tab=a`) also needs those params in
   the URL, so sections of one page that differ only by `?tab` light up one at a time. With none of
   them in the URL, the first one in menu order is active (the page's default tab).
+  `activeHref` names the active item (and so its area) when the URL alone does not say it.
 - **Area panel** (264px): the area title, a Work / Configure switch when the area has
   `configItems`, the `panelTop` slot, then the items. A separator with a `title` heads a group;
   a group shows its children, always open. An item's `badge` takes the color of its `badgeTone`.
 - **Collapsed panel**: the content takes the width and the choice is saved in `localStorage`.
   A rail click then opens the panel as an overlay over the content, closed by Esc, an outside
-  click or navigation.
+  click, navigation or a click on a link in the panel (`panelTop` links included).
 - **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
-  with the compact logo while collapsed), a search button that opens the command palette, and
+  with the compact logo while collapsed), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
+  still opens the palette), and
   `headerActions`. There is no breadcrumb: the page title stays in the content.
 - **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
   block, `footer` in the rest.
@@ -287,7 +289,7 @@ global CSS, as HSL channels like the other tokens:
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
-        "Opt-in rail layout ({ mode: 'rail', areas, activeAreaId?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+        "Opt-in rail layout ({ mode: 'rail', areas, activeAreaId?, activeHref?, onSearch?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
       type: 'AdminNavigation',
     },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },

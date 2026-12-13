@@ -275,6 +275,25 @@ describe('AdminShell rail layout', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('a link in panelTop closes the overlay too', async () => {
+      const user = userEvent.setup()
+      renderRail({}, { panelTop: <a href='#pinned' onClick={e => e.preventDefault()}>Pinned report</a> })
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+      await user.click(railButton(/^Inventory/))
+      const overlay = screen.getByRole('dialog', { name: 'Inventory' })
+      await user.click(within(overlay).getByRole('link', { name: 'Pinned report' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('navigation.onSearch replaces the palette on the search button', async () => {
+      const user = userEvent.setup()
+      const searches: string[] = []
+      renderRail({}, { onSearch: () => searches.push('app') })
+      await user.click(screen.getByTestId('rail-search'))
+      expect(searches).toEqual(['app'])
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
     it('the overlay closes on navigation', async () => {
       const user = userEvent.setup()
       const { rerenderRail } = renderRail()
@@ -341,6 +360,13 @@ describe('AdminShell rail layout', () => {
       mockPathname = '/admin/sales/settings/prices'
       renderRail()
       expect(screen.getByRole('link', { name: 'Price lists' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('navigation.activeHref names the active item (and its area) when the URL does not', () => {
+      mockPathname = '/admin/elsewhere'
+      renderRail({}, { activeHref: '/admin/inventory/transfers' })
+      expect(railButton(/^Inventory/)).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
     })
 
     it('activeAreaId wins over the route', () => {

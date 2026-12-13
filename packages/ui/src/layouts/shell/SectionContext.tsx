@@ -6,9 +6,9 @@ import { createContext, useContext, type ReactNode } from 'react'
  * True inside the content of an `AdminTabs` / `AdminPortal` section, where the
  * tab or rail label already names the page: an `AdminHeader` there goes compact.
  *
- * @internal Not in the public barrel: `AdminHeader` and `ListPage` are its only readers.
+ * `AdminHeader` and `ListPage` read it; apps set it with `SectionProvider`.
  */
-const SectionContext = createContext(false)
+export const SectionContext = createContext(false)
 
 export function useInSection(): boolean {
   return useContext(SectionContext)

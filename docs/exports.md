@@ -225,6 +225,7 @@ Runtime:
 - `STATUS_TONE_DOT`
 - `ScrollArea`
 - `ScrollBar`
+- `SectionProvider`
 - `Select`
 - `SelectContent`
 - `SelectItem`
