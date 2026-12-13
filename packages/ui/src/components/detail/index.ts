@@ -15,7 +15,7 @@ export type { DetailCardProps } from './DetailCard'
 export type { DetailFieldProps } from './DetailField'
 export type { DetailAvatarProps } from './DetailAvatar'
 export type { StatConfig, DetailStatsGridProps } from './DetailStatsGrid'
-export type { DetailAlertProps } from './DetailAlert'
+export type { DetailAlertProps, DetailAlertItem } from './DetailAlert'
 export type { StatusConfig, DetailStatusProps } from './DetailStatus'
 export type { ActionButton, DetailActionsProps } from './DetailActions'
 

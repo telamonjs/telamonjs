@@ -12,5 +12,6 @@ export const detail = {
   createdAt: 'Created at',
   updatedAt: 'Updated at',
   createdBy: 'Created by',
+  alertMore: 'and {count, number} more',
   updatedBy: 'Updated by',
 } satisfies MessagesShape<typeof base>

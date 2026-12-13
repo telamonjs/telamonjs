@@ -767,6 +767,7 @@ Types:
 - `ActionButton` (type)
 - `CardColor` (type)
 - `DetailActionsProps` (type)
+- `DetailAlertItem` (type)
 - `DetailAlertProps` (type)
 - `DetailAvatarProps` (type)
 - `DetailCardProps` (type)

@@ -9,5 +9,6 @@ export const detail = {
   createdAt: 'Criado em',
   updatedAt: 'Atualizado em',
   createdBy: 'Criado por',
+  alertMore: 'e mais {count, number}',
   updatedBy: 'Atualizado por',
 } as const

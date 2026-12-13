@@ -15605,6 +15605,8 @@ interface DetailAlertProps {
   icon?: LucideIcon // Custom icon (overrides default)
   dismissible?: boolean // Show a close button (default: false)
   onDismiss?: () => void // Dismiss callback (the button renders only when set)
+  items?: DetailAlertItem[] // Short list under the message; adds role="status"
+  max?: number // Items shown before "and N more" (default: 3)
   className?: string // Additional classes
 }
 
@@ -15613,6 +15615,12 @@ type AlertVariant =
   | 'success' // Green - Success messages
   | 'warning' // Yellow - Warnings
   | 'danger' // Red - Errors
+
+interface DetailAlertItem {
+  id: string
+  title: I18nText
+  href?: string // The item becomes a link
+}
 ```
 
 ---
@@ -15663,6 +15671,31 @@ type AlertVariant =
 ```
 
 `title` is required; `message` is optional for simple notices.
+
+### Blocking Items Banner
+
+A short list of what blocks the page, at its top: each item links to where it is fixed, and only
+the first `max` (default 3) show, followed by "and N more". With `items` the alert has
+`role="status"`, so a list that appears later is announced. `DetailAlertItem` is exported from
+`@telamonjs/ui/detail`.
+
+```tsx
+import { DetailAlert } from '@telamonjs/ui/detail'
+
+<DetailAlert
+  variant='danger'
+  title='The new branch office cannot open yet'
+  items={[
+    { id: 'printer', title: 'Receipt printer not connected', href: '/admin/branches/new-office/devices' },
+    { id: 'tax', title: 'Tax id missing', href: '/admin/branches/new-office/tax' },
+    { id: 'hours', title: 'Opening hours not set' },
+    { id: 'staff', title: 'No staff assigned' },
+  ]}
+/>
+// shows the first three and "and 1 more"
+```
+
+Without `items` the alert renders exactly as before (no role, no list).
 
 ### Dismissible Alerts
 

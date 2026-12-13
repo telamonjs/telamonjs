@@ -10,6 +10,7 @@ import {
   LucideIcon,
 } from 'lucide-react'
 import { ReactNode } from 'react'
+import Link from 'next/link'
 import { getTestId } from '../../utils/test-ids'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
@@ -42,8 +43,25 @@ export interface DetailAlertProps {
   /** Callback function executed when user dismisses the alert. Required when `dismissible` is true. */
   onDismiss?: () => void
 
+  /**
+   * A short list under the message (blocking items at the top of a page, each a link when it has
+   * `href`). Only the first `max` show, followed by "and N more". With items the alert gets
+   * `role="status"`, so a list that appears is announced.
+   */
+  items?: DetailAlertItem[]
+
+  /** How many `items` to show before "and N more". Default: 3 */
+  max?: number
+
   /** Additional CSS classes for the card container */
   className?: string
+}
+
+/** One entry of `DetailAlert` `items`. */
+export interface DetailAlertItem {
+  id: string
+  title: I18nText
+  href?: string
 }
 
 const variantConfig = {
@@ -332,6 +350,8 @@ export function DetailAlert({
   icon,
   dismissible = false,
   onDismiss,
+  items,
+  max = 3,
   className = '',
 }: DetailAlertProps) {
   const t = useTelamonjsT()
@@ -344,6 +364,7 @@ export function DetailAlert({
     <Card
       className={`${config.containerClass} ${className}`}
       data-testid={getTestId({ entity: 'detail-alert', target: variant })}
+      role={items ? 'status' : undefined}
     >
       <CardContent className='p-4'>
         <div className='flex gap-3'>
@@ -356,6 +377,24 @@ export function DetailAlert({
             </p>
             {resolvedMessage && (
               <div className={`text-xs ${config.messageClass}`}>{resolvedMessage}</div>
+            )}
+            {items && items.length > 0 && (
+              <ul className={`list-disc space-y-0.5 pl-4 text-xs ${config.messageClass}`}>
+                {items.slice(0, Math.max(0, max)).map(item => (
+                  <li key={item.id}>
+                    {item.href ? (
+                      <Link href={item.href} className='underline underline-offset-2 hover:no-underline'>
+                        {text(item.title)}
+                      </Link>
+                    ) : (
+                      text(item.title)
+                    )}
+                  </li>
+                ))}
+                {items.length > max && (
+                  <li className='list-none'>{t('detail.alertMore', { count: items.length - Math.max(0, max) })}</li>
+                )}
+              </ul>
             )}
           </div>
           {dismissible && onDismiss && (
