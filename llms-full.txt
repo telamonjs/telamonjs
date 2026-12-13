@@ -7988,6 +7988,7 @@ Pure UI: your app fetches and persists.
 | [KanbanBoard](/docs/components/kanban-board) | Drag-and-drop workflow board |
 | [TriageQueue](/docs/components/triage-queue) | Keyboard review queue with undo |
 | [ReadinessChecklist](/docs/components/readiness-checklist) | Verified go-live checklist with a percentage |
+| [ReleaseNotesToast / ReleaseNotesList](/docs/components/release-notes) | Once-per-session "what's new" notice and the notes list |
 | [Calendar](/docs/components/calendar) | Date selection and events |
 | [ComparisonTable](/docs/components/comparison-table) | Metrics compared side by side with mini charts |
 | [ProgressTracker](/docs/components/progress-tracker) | Multi-step progress |
@@ -19497,6 +19498,133 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
     href: { description: 'Where to fix it; the title becomes a link', type: 'string' },
     blocking: { description: 'Blocks the go-live: sorted first among failing items and marked', type: 'boolean' },
     optional: { description: 'Marked, and left out of the percentage', type: 'boolean' },
+  }}
+/>
+
+---
+
+# ReleaseNotesToast / ReleaseNotesList
+
+> A once-per-session "what's new" notice and the release notes list it opens
+
+Source: apps/docs/content/docs/components/release-notes.mdx
+
+Two pieces for an app's release notes. `ReleaseNotesToast` is a small notice in the bottom corner
+when there are entries the user has not seen; `ReleaseNotesList` is the full list, grouped by day.
+Both take the same items and the same `seenAt`. Your app stores `seenAt` (per user) and moves it
+when the user opens or dismisses the notice.
+
+```tsx
+'use client'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@telamonjs/ui'
+import { ReleaseNotesList, ReleaseNotesToast, type ReleaseNoteItem } from '@telamonjs/ui/business'
+
+const notes: ReleaseNoteItem[] = [
+  { id: 'csv', date: '2026-12-01', kind: 'new', title: 'Export reports to CSV', href: '/changelog#csv' },
+  { id: 'search', date: '2026-12-01', kind: 'improved', title: 'Faster search', body: 'Results show while you type.' },
+  { id: 'calendar', date: '2026-11-20', kind: 'fixed', title: 'Events on the last day of the month' },
+]
+
+export function WhatsNew() {
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: profileApi.me })
+  const markSeen = useMutation({
+    mutationFn: profileApi.markReleaseNotesSeen,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  })
+
+  return (
+    <>
+      <ReleaseNotesToast
+        items={notes}
+        seenAt={me?.releaseNotesSeenAt}
+        onOpen={() => setOpen(true)}
+        onDismiss={() => markSeen.mutate()}
+      />
+      <Sheet
+        open={open}
+        onOpenChange={next => {
+          setOpen(next)
+          if (!next) markSeen.mutate()
+        }}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>What's new</SheetTitle>
+          </SheetHeader>
+          <ReleaseNotesList items={notes} seenAt={me?.releaseNotesSeenAt} className='mt-4' />
+        </SheetContent>
+      </Sheet>
+    </>
+  )
+}
+```
+
+---
+
+## ReleaseNotesToast
+
+- **When it shows**: there is at least one item dated after `seenAt` (all of them when `seenAt`
+  is omitted), it was not shown yet in this browser session, and no dialog is open. It waits
+  `delay` ms after mount (default 1000) before it may show, so it never pops over the first paint.
+- **Never over a dialog**: while any `[role="dialog"]` or `[role="alertdialog"]` with
+  `data-state="open"` (every Radix `Dialog`, `Sheet` and `AlertDialog`), any `aria-modal="true"`
+  element or a native `<dialog open>` is on the page, it stays hidden; a `MutationObserver` shows
+  it as soon as the last one closes, and hides it again if one opens over it.
+- **Once per session**: when it first becomes visible it writes `storageKey` (default
+  `'telamonjs-release-notes-toast'`) to `sessionStorage`; while that key exists it does not show
+  again. A deferred toast does not spend the session. Storage errors are ignored (private mode):
+  the toast then shows at most once per mount. Nothing renders on the server.
+- **Closing**: "Later", the X and `Esc` count as seen and call `onDismiss()`. The open button calls
+  `onOpen()`. All of them close the notice.
+- **Placement**: fixed in the bottom-right corner, portaled to `document.body`, non-modal (focus
+  stays where it was). It is a region named by its heading, with `aria-live="polite"`.
+
+<TypeTable
+  type={{
+    items: { description: 'The release notes', type: 'readonly ReleaseNoteItem[]', required: true },
+    seenAt: { description: 'When the user last saw them; later items are unseen. Omitted: all are', type: 'Date | string' },
+    onOpen: { description: 'The open button', type: '() => void', required: true },
+    onDismiss: { description: '"Later", the X and Esc', type: '() => void', required: true },
+    storageKey: { description: 'sessionStorage key of "already shown in this session"', type: 'string', default: "'telamonjs-release-notes-toast'" },
+    delay: { description: 'Milliseconds after mount before it may show', type: 'number', default: '1000' },
+    className: { description: 'Classes on the notice', type: 'string' },
+  }}
+/>
+
+## ReleaseNotesList
+
+- **Grouped by day**, newest first. The day is read as a date-only value with no time-zone shift
+  (`YYYY-MM-DD`, or a Date/ISO string at its UTC day, like `civilDate`), and printed in the long
+  localized form.
+- **Each entry**: a badge for its `kind` (New feature, Improvement, Fix), a "New" badge when it is
+  dated after `seenAt`, the title (a link when `href` is set) and the optional `body`.
+- Entries with an invalid date are left out. With no entries, `empty` renders (default: a
+  localized line).
+
+<TypeTable
+  type={{
+    items: { description: 'The release notes', type: 'readonly ReleaseNoteItem[]', required: true },
+    seenAt: { description: 'Items dated after it get "New". Omitted: all do', type: 'Date | string' },
+    label: { description: 'Accessible name of the list', type: 'I18nText', default: '"Release notes"' },
+    empty: { description: 'Shown with no items', type: 'ReactNode', default: 'localized line' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>
+
+### ReleaseNoteItem
+
+<TypeTable
+  type={{
+    id: { description: 'Unique id', type: 'string', required: true },
+    date: { description: 'The release day (date-only)', type: 'Date | string', required: true },
+    kind: { description: 'What kind of change', type: "'new' | 'improved' | 'fixed'", required: true },
+    title: { description: 'One line', type: 'I18nText', required: true },
+    body: { description: 'More detail, shown under the title', type: 'ReactNode' },
+    href: { description: 'Where to read more; the title becomes a link', type: 'string' },
   }}
 />
 

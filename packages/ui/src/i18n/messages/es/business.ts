@@ -90,6 +90,20 @@ export const business = {
     countAgain: 'Volver a contar',
     countAgainItem: 'Volver a contar: {item}',
   },
+  releaseNotes: {
+    toastTitle: 'Novedades',
+    toastCount: '{count, plural, one {# novedad} other {# novedades}} desde tu última visita',
+    open: 'Ver novedades',
+    later: 'Más tarde',
+    kind: {
+      new: 'Nueva función',
+      improved: 'Mejora',
+      fixed: 'Corrección',
+    },
+    unseen: 'Nuevo',
+    listLabel: 'Notas de la versión',
+    empty: 'Aún no hay notas de la versión',
+  },
   pagination: {
     active: 'Activo',
     inactive: 'Inactivo',

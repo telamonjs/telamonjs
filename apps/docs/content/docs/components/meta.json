@@ -62,6 +62,7 @@
     "kanban-board",
     "triage-queue",
     "readiness-checklist",
+    "release-notes",
     "calendar",
     "comparison-table",
     "progress-tracker",

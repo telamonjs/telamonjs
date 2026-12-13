@@ -87,6 +87,20 @@ export const business = {
     countAgain: 'Contar de novo',
     countAgainItem: 'Contar de novo: {item}',
   },
+  releaseNotes: {
+    toastTitle: 'Novidades',
+    toastCount: '{count, plural, one {# novidade} other {# novidades}} desde a sua última visita',
+    open: 'Ver novidades',
+    later: 'Depois',
+    kind: {
+      new: 'Novo recurso',
+      improved: 'Melhoria',
+      fixed: 'Correção',
+    },
+    unseen: 'Novo',
+    listLabel: 'Notas de versão',
+    empty: 'Nenhuma nota de versão ainda',
+  },
   pagination: {
     active: 'Ativo',
     inactive: 'Inativo',

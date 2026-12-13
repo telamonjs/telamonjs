@@ -22,3 +22,11 @@ export type {
   ReadinessItem,
   ReadinessStatus,
 } from './ReadinessChecklist'
+
+export { ReleaseNotesToast, ReleaseNotesList } from './ReleaseNotes'
+export type {
+  ReleaseNoteItem,
+  ReleaseNoteKind,
+  ReleaseNotesToastProps,
+  ReleaseNotesListProps,
+} from './ReleaseNotes'

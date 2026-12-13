@@ -727,6 +727,8 @@ Runtime:
 - `CalendarWithEvents`
 - `KanbanBoard`
 - `ReadinessChecklist`
+- `ReleaseNotesList`
+- `ReleaseNotesToast`
 - `Timeline`
 - `TriageQueue`
 
@@ -741,6 +743,10 @@ Types:
 - `ReadinessGroup` (type)
 - `ReadinessItem` (type)
 - `ReadinessStatus` (type)
+- `ReleaseNoteItem` (type)
+- `ReleaseNoteKind` (type)
+- `ReleaseNotesListProps` (type)
+- `ReleaseNotesToastProps` (type)
 - `TimelineItem` (type)
 - `TimelineProps` (type)
 - `TriageAction` (type)
