@@ -163,7 +163,7 @@ async function runAction<TData>({
       : err.message || fallbackError
 
     // useCrudMutations already toasted it (standard delete) — unless a custom errorMessage is set
-    const message = text(errorMessage)
+    const message = text(errorMessage) ?? fallbackError
     if (action.errorMessage || !wasToasted(err)) toast.error(message)
     // The message, for a confirm dialog to keep on screen after the toast is gone
     return message
