@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.40.1 (2026-12-13)
+
+- `@telamonjs/ui` `AdminShell` rail navigation: an item `href` with a query (`/admin/hub?tab=a`) is active only when the URL carries those params; sections that differ by `?tab` light up one at a time. With none in the URL, the first one of the path is active.
+
 ## ui 1.40.0 (2026-12-13)
 
 - `@telamonjs/ui` `AdminShell`: opt-in `navigation={{ mode: 'rail', areas }}` layout. It has an icon rail of areas with badges, tooltips and Alt+N shortcuts, a collapsible area panel with an optional Work/Configure switch and a `panelTop` slot, a top bar with the logo, search and `headerActions`, a footer with `footerStart`/`footer` slots, and a drawer below `lg`. Without `navigation` the shell renders exactly as before.
