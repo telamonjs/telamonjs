@@ -29,6 +29,7 @@ import {
   type AdminNavigation,
   type NavigationArea,
 } from './areas'
+import { ActiveNavigationContext } from './active-navigation'
 
 // String names go through getIcon (the app's setIconResolver), like the sidebar
 const iconNode = (icon: string | IconComponent | undefined, className: string): ReactNode =>
@@ -110,6 +111,8 @@ export function RailShell({
   const routeAreaId =
     navigation.activeAreaId ??
     areas.find(a => activeHref !== undefined && areaHrefs(a).includes(activeHref))?.id
+  // useActiveNavigation(): the route's area and item, not the area merely picked in the panel
+  const active = useMemo(() => ({ areaId: routeAreaId, href: activeHref }), [routeAreaId, activeHref])
 
   // What the user picked (area in the panel, Work/Configure) and the open
   // layers last until the route changes; adjusted during render, not in an effect.
@@ -197,7 +200,7 @@ export function RailShell({
     )
   const panelHeadingClass = 'truncate text-sm font-semibold text-foreground'
 
-  return (
+  const layout = (
     <div className='relative flex h-screen flex-col overflow-hidden bg-background'>
       {bannerOnTop && banner}
 
@@ -442,6 +445,8 @@ export function RailShell({
       {palette}
     </div>
   )
+
+  return <ActiveNavigationContext.Provider value={active}>{layout}</ActiveNavigationContext.Provider>
 }
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────

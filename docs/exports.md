@@ -237,6 +237,7 @@ Runtime:
 - `Sheet`
 - `SheetClose`
 - `SheetContent`
+- `SheetDescription`
 - `SheetFooter`
 - `SheetHeader`
 - `SheetTitle`
@@ -337,6 +338,7 @@ Runtime:
 - `toggleVariants`
 - `uniqueCNPJ`
 - `uniqueCPF`
+- `useActiveNavigation`
 - `useAnimatedCounter`
 - `useCrudMutations`
 - `useDateFnsLocale` — deprecated here, import from `@telamonjs/ui/i18n`
@@ -384,6 +386,7 @@ Types:
 - `ActionsDisplayConfig` (type)
 - `ActiveFilterChip` (type)
 - `ActiveFilterOptions` (type)
+- `ActiveNavigation` (type)
 - `AdminFormField` (type)
 - `AdminFormProps` (type)
 - `AdminFormRendererProps` (type)
@@ -725,6 +728,7 @@ Types:
 Runtime:
 
 - `CalendarWithEvents`
+- `HelpDrawer`
 - `KanbanBoard`
 - `ReadinessChecklist`
 - `ReleaseNotesList`
@@ -736,6 +740,8 @@ Types:
 
 - `CalendarEvent` (type)
 - `CalendarWithEventsProps` (type)
+- `HelpArticle` (type)
+- `HelpDrawerProps` (type)
 - `KanbanBoardProps` (type)
 - `KanbanCard` (type)
 - `KanbanColumn` (type)

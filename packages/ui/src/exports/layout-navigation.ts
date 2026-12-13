@@ -17,6 +17,9 @@ export type { AppShellProps } from '../layouts'
 // Canonical Admin Shell — replaces hand-rolled AdminLayout boilerplate in consumer apps
 export { AdminShell } from '../layouts'
 export type { AdminShellProps, AdminShellBreadcrumbProps, AdminNavigation, NavigationArea } from '../layouts'
+// The rail layout's active area and item ({} outside the rail layout)
+export { useActiveNavigation } from '../layouts/rail/active-navigation'
+export type { ActiveNavigation } from '../layouts/rail/active-navigation'
 // Light/dark switch (next-themes) — AdminShell `themeToggle` or standalone
 export { ThemeToggle } from '../layouts'
 export type { ThemeToggleProps } from '../layouts'

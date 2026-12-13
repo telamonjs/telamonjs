@@ -101,6 +101,17 @@ export const business = {
     listLabel: 'Notas de versão',
     empty: 'Nenhuma nota de versão ainda',
   },
+  help: {
+    title: 'Guia de uso',
+    description: 'Guias do que você está vendo',
+    onThisScreen: 'Nesta tela',
+    tips: 'Dicas',
+    related: 'Veja também',
+    reviewed: 'Revisado em {date}',
+    markRead: 'Marcar como lido',
+    markReadItem: 'Marcar como lido: {item}',
+    empty: 'Ainda não há guia para esta tela.',
+  },
   pagination: {
     active: 'Ativo',
     inactive: 'Inativo',

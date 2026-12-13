@@ -1,0 +1,122 @@
+---
+title: HelpDrawer
+description: Help articles in a right-side drawer opened by a URL param, with an optional second tab
+---
+
+import { TypeTable } from 'fumadocs-ui/components/type-table'
+
+A right-side drawer with your app's help articles for the screen the user is on. It opens when the
+URL has the param (`?help=<key>`, so a link can open it and it survives a reload), shows the
+articles you return for that key under "On this screen", and closing it removes the param.
+Articles are structured data, not markdown: a title, a summary, numbered steps, tips, related
+links and the day the article was last reviewed.
+
+```tsx
+'use client'
+import { CircleHelp } from 'lucide-react'
+import { Button, useActiveNavigation, useUrlSync } from '@telamonjs/ui'
+import { HelpDrawer, type HelpArticle } from '@telamonjs/ui/business'
+
+const articles: Record<string, HelpArticle[]> = {
+  orders: [
+    {
+      id: 'create-order',
+      title: 'Create an order',
+      summary: 'From a customer record or from scratch.',
+      steps: [
+        { title: 'Open New order', body: 'Use the button at the top right of the list.' },
+        { title: 'Pick the customer', body: 'Search by name or tax id.' },
+        { title: 'Add the items', body: 'Quantities and discounts are per line.' },
+      ],
+      tips: ['Press N on the list to start a new order.'],
+      related: [{ title: 'Refund an order', href: '/admin/orders?help=refunds' }],
+      checkedAt: '2026-11-03',
+    },
+  ],
+}
+
+// In AdminShell headerActions, next to the search
+export function HelpButton() {
+  const { areaId } = useActiveNavigation()
+  const { setParam } = useUrlSync()
+  return (
+    <Button variant='ghost' size='icon' aria-label='Help' onClick={() => setParam('help', areaId ?? 'general')}>
+      <CircleHelp className='h-5 w-5' />
+    </Button>
+  )
+}
+
+// Once, in the admin layout
+export function Help() {
+  const { mutate: markRead } = useMarkArticleRead()
+  return (
+    <HelpDrawer
+      getArticles={key => articles[key] ?? []}
+      onRead={id => markRead(id)}
+      extraTab={{ label: 'Contact', content: <ContactForm /> }}
+    />
+  )
+}
+```
+
+---
+
+## Behavior
+
+- **Opening**: the drawer is open while the URL has `param` (default `'help'`); its value is the
+  key passed to `getArticles`. Set it with `useUrlSync().setParam`, a `Link` or any navigation.
+- **Closing** (X, Esc, a click outside) removes the param with `router.replace`, keeping the
+  other params.
+- **Articles**: `getArticles(key)` returns the articles for that key, already in display order.
+  It is a plain function, so keep the lookup cheap (a map, or data your page already loaded).
+  With none, a localized line says there is no guide for the screen yet.
+- **Tabs**: with `extraTab`, the drawer has two tabs, "On this screen" and yours. Without it, the
+  articles render with no tab bar.
+- **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
+  title and a body), "Tips", "Related" links, and "Reviewed on" the `checkedAt` day (date-only,
+  no time-zone shift). "Mark as read" shows only with `onRead`, and calls it with the article id.
+- **Help button**: put it in `AdminShell` `headerActions`, which already sits at the right of the
+  top bar next to the search; there is no separate slot for it. `useActiveNavigation()` gives the
+  rail's active area (and item href) to pick the key; outside the rail layout it returns `{}`, so
+  fall back to a key of your own, as above.
+- **Accessibility**: the drawer is a dialog named by its title and described by its description
+  (`SheetDescription`, now exported from `@telamonjs/ui`); each article is an `article` named by
+  its heading; "Mark as read" is named with the article ("Mark as read: Create an order").
+
+## Props
+
+<TypeTable
+  type={{
+    getArticles: { description: 'The articles for the key in the URL param', type: '(key: string) => readonly HelpArticle[]', required: true },
+    param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
+    extraTab: { description: 'A second tab after "On this screen"', type: '{ label: I18nText; content: ReactNode }' },
+    onRead: { description: 'Shows "Mark as read" on each article and receives its id', type: '(articleId: string) => void' },
+    title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
+  }}
+/>
+
+### HelpArticle
+
+<TypeTable
+  type={{
+    id: { description: 'Unique id, passed to onRead', type: 'string', required: true },
+    title: { description: 'Article heading', type: 'I18nText', required: true },
+    summary: { description: 'One or two lines under the title', type: 'I18nText' },
+    steps: { description: 'Numbered steps', type: 'Array<{ title: I18nText; body: ReactNode }>', required: true },
+    tips: { description: 'Shown under "Tips"', type: 'ReactNode[]' },
+    related: { description: 'Shown under "Related" as links', type: 'Array<{ title: I18nText; href: string }>' },
+    checkedAt: { description: 'Day the article was last reviewed (date-only)', type: 'Date | string' },
+  }}
+/>
+
+## useActiveNavigation
+
+```ts
+function useActiveNavigation(): { areaId?: string; href?: string }
+```
+
+The rail layout's active area and item, by the rule the rail uses to highlight them:
+`navigation.activeAreaId` / `navigation.activeHref` when given, else the longest menu `href`
+matching the route (query included) and the area holding it. An area merely picked in the panel
+does not change it. It is provided by `AdminShell` in rail mode to its content and
+`headerActions`; in the default sidebar layout, or outside `AdminShell`, it returns `{}`.

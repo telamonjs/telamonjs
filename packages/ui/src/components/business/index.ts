@@ -30,3 +30,6 @@ export type {
   ReleaseNotesToastProps,
   ReleaseNotesListProps,
 } from './ReleaseNotes'
+
+export { HelpDrawer } from './HelpDrawer'
+export type { HelpArticle, HelpDrawerProps } from './HelpDrawer'

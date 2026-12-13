@@ -169,6 +169,10 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   the URL, so sections of one page that differ only by `?tab` light up one at a time. With none of
   them in the URL, the first one in menu order is active (the page's default tab).
   `activeHref` names the active item (and so its area) when the URL alone does not say it.
+  `useActiveNavigation()` (from `@telamonjs/ui`) returns `{ areaId, href }` by this same rule to
+  anything rendered inside the shell, `headerActions` included (a help button that opens
+  [HelpDrawer](/docs/components/help-drawer) on the current area, for instance). An area merely
+  picked in the panel does not change it. Outside the rail layout it returns `{}`.
 - **Area panel** (264px): the area title, a Work / Configure switch when the area has
   `configItems`, the `panelTop` slot, then the items. A separator with a `title` heads a group;
   a group shows its children, always open. An item's `badge` takes the color of its `badgeTone`.

@@ -88,6 +88,7 @@ export {
   SheetTrigger,
   SheetFooter,
   SheetClose,
+  SheetDescription,
 } from '../ui/sheet'
 export { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 export {

@@ -104,6 +104,17 @@ export const business = {
     listLabel: 'Release notes',
     empty: 'No release notes yet',
   },
+  help: {
+    title: 'Help',
+    description: 'Guides for what you are looking at',
+    onThisScreen: 'On this screen',
+    tips: 'Tips',
+    related: 'Related',
+    reviewed: 'Reviewed on {date}',
+    markRead: 'Mark as read',
+    markReadItem: 'Mark as read: {item}',
+    empty: 'There is no guide for this screen yet.',
+  },
   pagination: {
     active: 'Active',
     inactive: 'Inactive',
