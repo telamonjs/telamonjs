@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.40.0 (2026-12-13)
+
+- `@telamonjs/ui` `AdminShell`: opt-in `navigation={{ mode: 'rail', areas }}` layout. It has an icon rail of areas with badges, tooltips and Alt+N shortcuts, a collapsible area panel with an optional Work/Configure switch and a `panelTop` slot, a top bar with the logo, search and `headerActions`, a footer with `footerStart`/`footer` slots, and a drawer below `lg`. Without `navigation` the shell renders exactly as before.
+- New types `AdminNavigation` and `NavigationArea`; `BaseMenuItem.badgeTone` (`'warning' | 'info'`), used by the rail panel.
+
 ## ui 1.39.3 (2026-12-13)
 
 - `@telamonjs/ui` fields: a cleared `float` emits `null`, like `number`, instead of `0`; an optional decimal is no longer saved as zero.
