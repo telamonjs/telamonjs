@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.43.0 (2026-12-13)
+
+- `@telamonjs/ui` bulk actions (`ListPage` `bulkActions`, `BulkActionsToolbar`): optional `permission` (checked like the row actions), `preview` (a dialog with a summary and the blocked rows with their reasons, which leave the batch; it takes precedence over `confirmDialog`), `rowLabel`, and batch `undo`: a `handler` that resolves `{ batchId }` gets a "Done on N items · Undo" toast, and the list refreshes after the run and after the undo. New type `BulkActionPreview`. Existing actions behave as before.
+
 ## ui 1.42.0 (2026-12-13)
 
 - `@telamonjs/ui/business`: new `TriageQueue`, a keyboard triage queue. One item is in focus, one key per action (J/K or the arrows move), the item leaves optimistically and comes back with a toast when `onAct` fails, Z or Ctrl/Cmd+Z undoes the last action that has `undo`, `?` lists the keys. It shows an "N of M" counter, an empty state and an aria-live announcement.
