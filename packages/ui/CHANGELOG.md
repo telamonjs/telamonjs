@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.43.1
+
+### Patch Changes
+
+- e06831b: A row action confirmed through a dialog (the standard delete of `ListPage` included) that fails now shows its error message inside the dialog, which stays open for a retry or cancel, instead of only in a toast.
+
 ## 1.43.0
 
 ### Minor Changes

@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.43.1 (2026-12-13)
+
+- `@telamonjs/ui` row actions with `confirmDialog` (the `ListPage` delete included): a failure keeps the dialog open and shows the error message inside it, not only in a passing toast.
+
 ## ui 1.43.0 (2026-12-13)
 
 - `@telamonjs/ui` bulk actions (`ListPage` `bulkActions`, `BulkActionsToolbar`): optional `permission` (checked like the row actions), `preview` (a dialog with a summary and the blocked rows with their reasons, which leave the batch; it takes precedence over `confirmDialog`), `rowLabel`, and batch `undo`: a `handler` that resolves `{ batchId }` gets a "Done on N items · Undo" toast, and the list refreshes after the run and after the undo. New type `BulkActionPreview`. Existing actions behave as before.
