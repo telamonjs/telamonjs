@@ -361,7 +361,7 @@ describe('Field Renderers', () => {
 
         await user.clear(input)
 
-        expect(mockField.onChange).toHaveBeenCalledWith(0)
+        expect(mockField.onChange).toHaveBeenCalledWith(null)
       })
 
       it('handles trailing comma/dot', async () => {
