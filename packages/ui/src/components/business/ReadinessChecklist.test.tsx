@@ -87,6 +87,23 @@ describe('ReadinessChecklist', () => {
       expect(within(screen.getByTestId('readiness-item-b')).getByText('Optional')).toBeInTheDocument()
     })
 
+    it('countOptional counts optional items on both sides and keeps the marker', () => {
+      // counted: a, c, d, f, g, h (b notUsed, e notApplicable) → 2 of 6
+      render(<ReadinessChecklist groups={groups} countOptional />, { wrapper })
+      expect(screen.getByTestId('readiness-percent')).toHaveTextContent('33%')
+      expect(screen.getByTestId('readiness-count')).toHaveTextContent('2 of 6 checks passing')
+      expect(within(screen.getByTestId('readiness-item-h')).getByText('Optional')).toBeInTheDocument()
+    })
+
+    it('countOptional counts a failing optional item in the denominator only', () => {
+      const optionalFailing = [{ id: 'g', title: 'G', items: [item('a', 'passing'), item('b', 'failing', { optional: true })] }]
+      const { rerender } = render(<ReadinessChecklist groups={optionalFailing} />, { wrapper })
+      expect(screen.getByTestId('readiness-count')).toHaveTextContent('1 of 1 checks passing')
+      rerender(<ReadinessChecklist groups={optionalFailing} countOptional />)
+      expect(screen.getByTestId('readiness-count')).toHaveTextContent('1 of 2 checks passing')
+      expect(screen.getByTestId('readiness-percent')).toHaveTextContent('50%')
+    })
+
     it('localizes in pt-BR (default test locale)', () => {
       render(<ReadinessChecklist groups={groups} />)
       expect(screen.getByTestId('readiness-count')).toHaveTextContent('1 de 5 verificações aprovadas')
@@ -100,6 +117,31 @@ describe('ReadinessChecklist', () => {
       expect(screen.getAllByRole('button', { name: /^Not used:/ })).toHaveLength(4) // c, d, f, g
       fireEvent.click(screen.getByRole('button', { name: 'Not used: Check d' }))
       expect(onNotUsed).toHaveBeenCalledWith('d')
+    })
+
+    it('canMarkNotUsed: true offers "Not used" on a passing item too', () => {
+      const onNotUsed = vi.fn()
+      render(
+        <ReadinessChecklist
+          groups={[{ id: 'g', title: 'G', items: [item('a', 'passing', { canMarkNotUsed: true }), item('b', 'passing')] }]}
+          onNotUsed={onNotUsed}
+        />,
+        { wrapper }
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Not used: Check a' }))
+      expect(onNotUsed).toHaveBeenCalledWith('a')
+      expect(screen.queryByRole('button', { name: 'Not used: Check b' })).not.toBeInTheDocument()
+    })
+
+    it('canMarkNotUsed: false hides "Not used" on a failing item', () => {
+      render(
+        <ReadinessChecklist
+          groups={[{ id: 'g', title: 'G', items: [item('a', 'failing', { canMarkNotUsed: false }), item('b', 'unknown', { canMarkNotUsed: false })] }]}
+          onNotUsed={() => {}}
+        />,
+        { wrapper }
+      )
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
 
     it('calls onCountAgain from notUsed items only', () => {
@@ -146,6 +188,28 @@ describe('ReadinessChecklist', () => {
       expect(screen.getByTestId('readiness-count')).toHaveTextContent('No checks to count')
     })
 
+    it('canMarkNotUsed: true never shows on notUsed or notApplicable items, nor without onNotUsed', () => {
+      const flagged = [
+        {
+          id: 'g',
+          title: 'G',
+          items: [item('a', 'notUsed', { canMarkNotUsed: true }), item('b', 'notApplicable', { canMarkNotUsed: true })],
+        },
+      ]
+      const { rerender } = render(<ReadinessChecklist groups={flagged} onNotUsed={() => {}} />, { wrapper })
+      expect(screen.queryByRole('button', { name: /^Not used:/ })).not.toBeInTheDocument()
+      rerender(<ReadinessChecklist groups={[{ id: 'g', title: 'G', items: [item('c', 'passing', { canMarkNotUsed: true })] }]} />)
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('countOptional with only optional items still has something to count', () => {
+      render(<ReadinessChecklist groups={[{ id: 'g', title: 'G', items: [item('a', 'passing', { optional: true })] }]} countOptional />, {
+        wrapper,
+      })
+      expect(screen.getByTestId('readiness-count')).toHaveTextContent('1 of 1 checks passing')
+      expect(screen.getByTestId('readiness-percent')).toHaveTextContent('100%')
+    })
+
     it('ignores an invalid checkedAt', () => {
       render(<ReadinessChecklist groups={[{ id: 'g', title: 'G', items: [item('a', 'passing', { checkedAt: 'not a date' })] }]} />, { wrapper })
       expect(screen.getByTestId('readiness-item-a')).not.toHaveTextContent('checked')
@@ -164,6 +228,18 @@ describe('ReadinessChecklist', () => {
           groups={[...groups, { id: 'ops', title: 'Operations', items: [item('x', 'failing', { href: '/x', checkedAt: new Date() })] }]}
           onNotUsed={() => {}}
           onCountAgain={() => {}}
+        />,
+        { wrapper }
+      )
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('has no axe violations with countOptional and per-item "Not used"', async () => {
+      const { container } = render(
+        <ReadinessChecklist
+          groups={[{ id: 'g', title: 'G', items: [item('a', 'passing', { canMarkNotUsed: true, optional: true }), item('b', 'failing')] }]}
+          onNotUsed={() => {}}
+          countOptional
         />,
         { wrapper }
       )

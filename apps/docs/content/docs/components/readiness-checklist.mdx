@@ -71,7 +71,9 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
 
 - **Percentage**: passing ÷ the checks that count. A check counts unless it is `notUsed`,
   `notApplicable` or `optional`; an optional check is left out of both sides, even when it
-  passes. The header also says "N of M checks passing". With nothing to count (M = 0) it shows a
+  passes. With `countOptional`, optional checks count like any other (still marked "Optional"):
+  passing ÷ (passing + failing + not checked). The header also says "N of M checks passing", over
+  the same checks as the percentage. With nothing to count (M = 0) it shows a
   dash and "No checks to count", and no progress bar.
 - **Order** inside each group: failing and `blocking`, failing, not checked (`unknown`), passing,
   not used, not applicable. Checks of the same class keep the order you gave.
@@ -80,7 +82,9 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
   the tooltip), the estimated minutes, and the Blocking / Optional markers.
 - **Actions**, each shown only when you pass its callback:
   - `onNotUsed(id)` on failing and not-checked items: "we do not use this". Your app stores it
-    and sends the item back as `notUsed`, which takes it out of the count.
+    and sends the item back as `notUsed`, which takes it out of the count. An item's
+    `canMarkNotUsed` overrides that rule for the item: `true` offers it in any status but
+    `notUsed` / `notApplicable` (a passing item too), `false` never offers it.
   - `onCountAgain(id)` on `notUsed` items: puts the item back in the count. Your app sends it
     back with its real status.
 - **Text**: every label comes from the library messages (`telamonjs.business.readiness.*`), in
@@ -89,13 +93,37 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
   heading, the progress bar is labelled, and each action button is named with its item ("Not
   used: Receipt printer").
 
+### Per-item "Not used" and counting optional checks
+
+```tsx
+<ReadinessChecklist
+  countOptional
+  groups={[
+    {
+      id: 'payments',
+      title: 'Payments',
+      items: [
+        // Passing, but a branch may still decide it does not take cards
+        { id: 'cards', title: 'Card terminal', status: 'passing', canMarkNotUsed: true, checkSentence: 'The card terminal is paired' },
+        // Required by law: never offer "Not used"
+        { id: 'tax', title: 'Tax registration', status: 'failing', canMarkNotUsed: false, checkSentence: 'The branch has a tax id on file' },
+        // Counts in the percentage because of countOptional
+        { id: 'tips', title: 'Tips', status: 'unknown', optional: true, checkSentence: 'Tips are enabled on the terminal' },
+      ],
+    },
+  ]}
+  onNotUsed={id => markNotUsed(id)}
+/>
+```
+
 ## Props
 
 <TypeTable
   type={{
     groups: { description: 'Groups of checks, in display order', type: 'ReadinessGroup[]', required: true },
-    onNotUsed: { description: 'Action on failing and unknown items; the button shows only with it', type: '(id: string) => void' },
+    onNotUsed: { description: 'Action on failing and unknown items (or per item canMarkNotUsed); the button shows only with it', type: '(id: string) => void' },
     onCountAgain: { description: 'Action on notUsed items; the button shows only with it', type: '(id: string) => void' },
+    countOptional: { description: 'Optional items count in the percentage like any other (still marked)', type: 'boolean', default: 'false' },
     label: { description: 'Accessible name of the checklist', type: 'I18nText', default: '"Readiness checklist"' },
     className: { description: 'Classes on the root', type: 'string' },
   }}
@@ -123,6 +151,7 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
     estimatedMinutes: { description: 'How long fixing it usually takes', type: 'number' },
     href: { description: 'Where to fix it; the title becomes a link', type: 'string' },
     blocking: { description: 'Blocks the go-live: sorted first among failing items and marked', type: 'boolean' },
-    optional: { description: 'Marked, and left out of the percentage', type: 'boolean' },
+    optional: { description: 'Marked, and left out of the percentage unless countOptional', type: 'boolean' },
+    canMarkNotUsed: { description: 'Overrides where "Not used" shows: true in any status but notUsed/notApplicable, false never. Default: failing and unknown', type: 'boolean' },
   }}
 />

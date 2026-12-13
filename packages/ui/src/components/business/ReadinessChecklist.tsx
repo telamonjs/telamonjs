@@ -29,8 +29,14 @@ export interface ReadinessItem {
   href?: string
   /** Blocks the go-live: sorted first among the failing ones and marked. */
   blocking?: boolean
-  /** Nice to have: marked, and left out of the percentage. */
+  /** Nice to have: marked, and left out of the percentage (unless the checklist sets `countOptional`). */
   optional?: boolean
+  /**
+   * Whether this item offers "Not used" (still needs `onNotUsed`). When set, it decides alone: `true`
+   * shows it in any status but `notUsed`/`notApplicable` (a passing item too), `false` hides it.
+   * Default: shown on failing and unknown items.
+   */
+  canMarkNotUsed?: boolean
 }
 
 export interface ReadinessGroup {
@@ -41,10 +47,15 @@ export interface ReadinessGroup {
 
 export interface ReadinessChecklistProps {
   groups: ReadinessGroup[]
-  /** Shown on failing and unknown items: "we do not use this", which moves it out of the count. */
+  /**
+   * Shown on failing and unknown items (or per `ReadinessItem.canMarkNotUsed`): "we do not use this",
+   * which moves it out of the count.
+   */
   onNotUsed?: (id: string) => void
   /** Shown on notUsed items: puts the item back in the count. */
   onCountAgain?: (id: string) => void
+  /** Optional items count like any other in the percentage (still marked "Optional"). Default: `false`. */
+  countOptional?: boolean
   /** Accessible name of the checklist. Default: "Readiness checklist". */
   label?: I18nText
   className?: string
@@ -67,29 +78,42 @@ const sortReadinessItems = (items: readonly ReadinessItem[]): ReadinessItem[] =>
   [...items].sort((a, b) => rank(a) - rank(b))
 
 /**
- * passing ÷ counted, where counted leaves out notUsed, notApplicable and optional items
- * (optional ones count in neither side).
+ * passing ÷ counted, where counted leaves out notUsed, notApplicable and, unless `countOptional`,
+ * optional items (optional ones then count in neither side).
  */
-function readinessScore(groups: readonly ReadinessGroup[]): { passing: number; total: number } {
+function readinessScore(groups: readonly ReadinessGroup[], countOptional: boolean): { passing: number; total: number } {
   const counted = groups
     .flatMap(g => g.items)
-    .filter(i => !i.optional && i.status !== 'notUsed' && i.status !== 'notApplicable')
+    .filter(i => (countOptional || !i.optional) && i.status !== 'notUsed' && i.status !== 'notApplicable')
   return { passing: counted.filter(i => i.status === 'passing').length, total: counted.length }
 }
 
 const toDate = (v: Date | string) => (v instanceof Date ? v : new Date(v))
+
+/** `canMarkNotUsed`, when set, decides alone; otherwise failing and unknown items offer it. */
+const offersNotUsed = (item: ReadinessItem): boolean =>
+  item.canMarkNotUsed === undefined
+    ? item.status === 'failing' || item.status === 'unknown'
+    : item.canMarkNotUsed && item.status !== 'notUsed' && item.status !== 'notApplicable'
 
 /**
  * A verified go-live checklist: groups of checks, each passing, failing, unknown, not used or not
  * applicable, with a percentage over the checks that count. Not a linear stepper: any check can be
  * fixed in any order, and the app re-runs the checks.
  */
-export function ReadinessChecklist({ groups, onNotUsed, onCountAgain, label, className }: ReadinessChecklistProps) {
+export function ReadinessChecklist({
+  groups,
+  onNotUsed,
+  onCountAgain,
+  countOptional = false,
+  label,
+  className,
+}: ReadinessChecklistProps) {
   const t = useTelamonjsT()
   const text = useText()
   const format = useFormat()
   const now = useTickingNow()
-  const { passing, total } = readinessScore(groups)
+  const { passing, total } = readinessScore(groups, countOptional)
   const ratio = total > 0 ? passing / total : 0
   const name = text(label) ?? t('business.readiness.label')
   const uid = useId()
@@ -136,7 +160,7 @@ export function ReadinessChecklist({ groups, onNotUsed, onCountAgain, label, cla
             )}
           </p>
         </div>
-        {onNotUsed && (it.status === 'failing' || it.status === 'unknown') && (
+        {onNotUsed && offersNotUsed(it) && (
           <Button
             type='button'
             variant='ghost'
