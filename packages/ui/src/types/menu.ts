@@ -22,6 +22,8 @@ export interface BaseMenuItem {
   isBeta?: boolean
   isFavorite?: boolean
   badge?: string
+  /** Color of `badge` in the `AdminShell` rail layout's panel; the default sidebar ignores it */
+  badgeTone?: 'warning' | 'info'
   shortcut?: string
   /**
    * Permission(s) needed to see this item (any of them grants, like an action's

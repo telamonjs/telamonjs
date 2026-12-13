@@ -43,4 +43,12 @@ export const shell = {
   scrollTabsRight: 'Desplazar pestañas a la derecha',
   tabsNav: 'Tabs',
   sidebarNav: 'Navegación lateral',
+  rail: {
+    areas: 'Áreas',
+    work: 'Trabajo',
+    configure: 'Configurar',
+    panelMode: 'Modo del panel',
+    collapsePanel: 'Contraer panel',
+    expandPanel: 'Expandir panel',
+  },
 } satisfies MessagesShape<typeof base>

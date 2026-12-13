@@ -40,4 +40,12 @@ export const shell = {
   scrollTabsRight: 'Rolar abas para a direita',
   tabsNav: 'Tabs',
   sidebarNav: 'Navegação lateral',
+  rail: {
+    areas: 'Áreas',
+    work: 'Trabalho',
+    configure: 'Configurar',
+    panelMode: 'Modo do painel',
+    collapsePanel: 'Recolher painel',
+    expandPanel: 'Expandir painel',
+  },
 } as const

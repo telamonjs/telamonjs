@@ -16,7 +16,7 @@ export type { AppShellProps } from '../layouts'
 
 // Canonical Admin Shell — replaces hand-rolled AdminLayout boilerplate in consumer apps
 export { AdminShell } from '../layouts'
-export type { AdminShellProps, AdminShellBreadcrumbProps } from '../layouts'
+export type { AdminShellProps, AdminShellBreadcrumbProps, AdminNavigation, NavigationArea } from '../layouts'
 // Light/dark switch (next-themes) — AdminShell `themeToggle` or standalone
 export { ThemeToggle } from '../layouts'
 export type { ThemeToggleProps } from '../layouts'

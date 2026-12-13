@@ -43,4 +43,12 @@ export const shell = {
   scrollTabsRight: 'Scroll tabs right',
   tabsNav: 'Tabs',
   sidebarNav: 'Sidebar navigation',
+  rail: {
+    areas: 'Areas',
+    work: 'Work',
+    configure: 'Configure',
+    panelMode: 'Panel mode',
+    collapsePanel: 'Collapse panel',
+    expandPanel: 'Expand panel',
+  },
 } satisfies MessagesShape<typeof base>

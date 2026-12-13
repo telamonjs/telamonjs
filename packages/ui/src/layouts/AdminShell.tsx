@@ -30,6 +30,8 @@ import { cn } from '../utils'
 import { filterMenuByPermission } from '../utils/menu-helpers'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
 import { getIcon } from '../utils/icon'
+import { RailShell } from './rail/RailShell'
+import { visibleAreas, type AdminNavigation } from './rail/areas'
 import type {
   MenuItem,
   SingleMenuItem,
@@ -152,6 +154,18 @@ export interface AdminShellProps {
 
   // ── Breadcrumb ──────────────────────────────────────────────────────────
   breadcrumbProps?: AdminShellBreadcrumbProps
+
+  // ── Navigation layout (opt-in) ──────────────────────────────────────────
+  /**
+   * OPT-IN navigation layout. Without it the shell renders the sidebar layout
+   * above, unchanged. `{ mode: 'rail', areas }`: an icon rail of areas, a
+   * collapsible panel with the selected area's menu, a top bar (logo, search,
+   * `headerActions`) and an optional footer; below `lg` they become a drawer.
+   * In this mode the command palette lists the areas' items, `menuConfig`,
+   * the breadcrumb, `session`, the user menu and `sidebarFooter` are not
+   * rendered, and `can` filters the areas.
+   */
+  navigation?: AdminNavigation
 }
 
 // ─── Menu flattening ─────────────────────────────────────────────────────────
@@ -288,6 +302,7 @@ export function AdminShell({
   commandActions,
   commandPlaceholder,
   breadcrumbProps,
+  navigation,
 }: AdminShellProps) {
   const router = useRouter()
   const text = useText()
@@ -333,10 +348,27 @@ export function AdminShell({
     [menuConfig, menuCan]
   )
 
-  // Flatten menu into CommandPaletteItems for navigation
+  // Opt-in rail layout: its areas, filtered like the menu
+  const areas = useMemo(
+    () => navigation && visibleAreas(navigation.areas, menuCan),
+    [navigation, menuCan]
+  )
+
+  // Flatten menu (or, in the rail layout, each area's items) into CommandPaletteItems
   const navigationItems = useMemo(
-    () => flattenMenuToCommandItems(visibleMenu, resolveIcon, router, text),
-    [visibleMenu, resolveIcon, router, text]
+    () =>
+      areas
+        ? areas.flatMap(area =>
+            flattenMenuToCommandItems(
+              [...area.items, ...(area.configItems ?? [])],
+              resolveIcon,
+              router,
+              text,
+              text(area.title)
+            )
+          )
+        : flattenMenuToCommandItems(visibleMenu, resolveIcon, router, text),
+    [areas, visibleMenu, resolveIcon, router, text]
   )
 
   // Merge navigation items with app-provided command actions
@@ -356,6 +388,48 @@ export function AdminShell({
     />
   )
   const bannerOnTop = impersonationBannerPlacement === 'top'
+
+  // Global Cmd+K Command Palette — rendered outside the flex layout to avoid clipping
+  const palette = paletteMounted && (
+    <Suspense fallback={null}>
+      <CommandPalette
+        items={allCommandItems}
+        placeholder={commandPlaceholder}
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        enableShortcut={false}
+        className='max-w-2xl'
+      />
+    </Suspense>
+  )
+
+  if (navigation && areas) {
+    return (
+      <RailShell
+        navigation={navigation}
+        areas={areas}
+        className={className}
+        contentClassName={contentClassName}
+        innerClassName={innerClassName}
+        afterContent={afterContent}
+        systemName={systemName}
+        logoUrl={logoUrl}
+        compactLogoUrl={compactLogoUrl}
+        logoClassName={logoClassName}
+        headerActions={headerActions}
+        themeToggle={themeToggle}
+        banner={banner}
+        bannerOnTop={bannerOnTop}
+        palette={palette}
+        onSearch={() => {
+          setPaletteMounted(true)
+          setPaletteOpen(true)
+        }}
+      >
+        {children}
+      </RailShell>
+    )
+  }
 
   const sidebarAndColumn = (
     <>
@@ -454,19 +528,7 @@ export function AdminShell({
         sidebarAndColumn
       )}
 
-      {/* Global Cmd+K Command Palette — rendered outside the flex layout to avoid clipping */}
-      {paletteMounted && (
-        <Suspense fallback={null}>
-          <CommandPalette
-            items={allCommandItems}
-            placeholder={commandPlaceholder}
-            open={paletteOpen}
-            onOpenChange={setPaletteOpen}
-            enableShortcut={false}
-            className='max-w-2xl'
-          />
-        </Suspense>
-      )}
+      {palette}
     </div>
   )
 }

@@ -113,6 +113,91 @@ barrel pulls in `next/navigation`.
 
 ---
 
+## Rail navigation (opt-in)
+
+For apps with many modules, `navigation={{ mode: 'rail', areas }}` swaps the sidebar for an icon
+rail of **areas**. Each area has its own menu, shown in a panel beside the rail. Without
+`navigation`, the shell renders the sidebar layout above, unchanged.
+
+```tsx title="src/components/providers/LayoutProviders.tsx"
+'use client'
+import { AdminShell, type AdminNavigation } from '@telamonjs/ui'
+
+const navigation: AdminNavigation = {
+  mode: 'rail',
+  areas: [
+    {
+      id: 'sales',
+      title: 'Sales',
+      icon: 'ShoppingCart',
+      badge: { count: 3, tone: 'warning' },
+      shortcut: 'Alt+1',
+      items: [
+        { id: 'daily', type: 'separator', title: 'Daily' },
+        { id: 'orders', type: 'single', title: 'Orders', href: '/admin/orders', badge: '5', badgeTone: 'warning' },
+        { id: 'quotes', type: 'single', title: 'Quotes', href: '/admin/quotes' },
+      ],
+      configItems: [
+        { id: 'price-lists', type: 'single', title: 'Price lists', href: '/admin/price-lists' },
+      ],
+    },
+    {
+      id: 'inventory',
+      title: 'Inventory',
+      icon: 'Package',
+      permission: 'inventory.read',
+      items: [{ id: 'stock', type: 'single', title: 'Stock', href: '/admin/stock' }],
+    },
+  ],
+  footerStart: <span>Support: ext. 2041</span>,
+}
+
+export function LayoutProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <AdminShell menuConfig={[]} navigation={navigation} logoUrl='/logo.svg' compactLogoUrl='/icon.svg'>
+      {children}
+    </AdminShell>
+  )
+}
+```
+
+- **Rail** (64px): one icon per area, with an instant tooltip (title, badge, `shortcut`) on hover
+  and keyboard focus. The shown area gets a light background and a bar on its left. Alt+1…9 switch
+  to the Nth area. The button at the foot collapses the panel (also Ctrl+B or Cmd+B).
+- **Active area**: `activeAreaId` when given, else the area holding the longest `href` that
+  matches the route.
+- **Area panel** (264px): the area title, a Work / Configure switch when the area has
+  `configItems`, the `panelTop` slot, then the items. A separator with a `title` heads a group;
+  a group shows its children, always open. An item's `badge` takes the color of its `badgeTone`.
+- **Collapsed panel**: the content takes the width and the choice is saved in `localStorage`.
+  A rail click then opens the panel as an overlay over the content, closed by Esc, an outside
+  click or navigation.
+- **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
+  with the compact logo while collapsed), a search button that opens the command palette, and
+  `headerActions`. There is no breadcrumb: the page title stays in the content.
+- **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
+  block, `footer` in the rest.
+- **Below `lg`** (1024px): a menu button in the top bar opens a drawer with the area names written
+  and the selected area's items. The footer shows only `footerStart`.
+- **Permissions**: `can` (or the `PermissionsProvider`) filters each area's `permission` and its
+  items; an area left without items disappears.
+
+In this mode the command palette lists the areas' items (`Sales > Orders`) plus `commandActions`.
+`menuConfig`, the breadcrumb, `session`, the user menu and `sidebarFooter` are not rendered: put
+the user menu in `headerActions`.
+
+The rail has its own dark colors, so it reads the same in light and dark themes. Set them in your
+global CSS, as HSL channels like the other tokens:
+
+```css
+:root {
+  --rail-background: 222 47% 11%; /* default */
+  --rail-foreground: 210 40% 98%; /* default: icons, and the hover/selected tints */
+}
+```
+
+---
+
 ## Props
 
 <TypeTable
@@ -198,6 +283,11 @@ barrel pulls in `next/navigation`.
       type: 'I18nText',
     },
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
+    navigation: {
+      description:
+        "Opt-in rail layout ({ mode: 'rail', areas, activeAreaId?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+      type: 'AdminNavigation',
+    },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },
     contentClassName: {
       description: 'Extra CSS classes on the scrollable <main> content area',
@@ -246,6 +336,7 @@ interface AdminShellProps {
   commandActions?: CommandPaletteItem[]
   commandPlaceholder?: I18nText
   breadcrumbProps?: AdminShellBreadcrumbProps
+  navigation?: AdminNavigation
   className?: string
   contentClassName?: string
   innerClassName?: string

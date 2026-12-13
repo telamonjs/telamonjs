@@ -5471,6 +5471,7 @@ Tailwind's opacity modifiers (`bg-muted/30`) work on top.
 | `ContentTabs` `pill` / `gradient` / `glass` lists | `bg-muted`; `glass` uses `bg-foreground/5`, `border-border/50` | `--muted`, `--foreground`, `--border` |
 | `Tabs` primitive (`TabsList`) | `bg-border` | `--border` |
 | Sidebar | `bg-sidebar`, `text-sidebar-foreground`… | `--sidebar-*` |
+| `AdminShell` rail (`navigation`) | rail colors set by variable, panel `bg-background`, `border-border` | `--rail-background`, `--rail-foreground` ([defaults](/docs/components/admin-shell#rail-navigation-opt-in)) |
 
 ## Charts
 
@@ -8035,6 +8036,53 @@ export const menuConfig: MenuItem[] = [
 ```tsx
 <AdminShell menuConfig={serverFilteredMenu} can={() => true}>
 ```
+```tsx title="src/components/providers/LayoutProviders.tsx"
+'use client'
+import { AdminShell, type AdminNavigation } from '@telamonjs/ui'
+
+const navigation: AdminNavigation = {
+  mode: 'rail',
+  areas: [
+    {
+      id: 'sales',
+      title: 'Sales',
+      icon: 'ShoppingCart',
+      badge: { count: 3, tone: 'warning' },
+      shortcut: 'Alt+1',
+      items: [
+        { id: 'daily', type: 'separator', title: 'Daily' },
+        { id: 'orders', type: 'single', title: 'Orders', href: '/admin/orders', badge: '5', badgeTone: 'warning' },
+        { id: 'quotes', type: 'single', title: 'Quotes', href: '/admin/quotes' },
+      ],
+      configItems: [
+        { id: 'price-lists', type: 'single', title: 'Price lists', href: '/admin/price-lists' },
+      ],
+    },
+    {
+      id: 'inventory',
+      title: 'Inventory',
+      icon: 'Package',
+      permission: 'inventory.read',
+      items: [{ id: 'stock', type: 'single', title: 'Stock', href: '/admin/stock' }],
+    },
+  ],
+  footerStart: <span>Support: ext. 2041</span>,
+}
+
+export function LayoutProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <AdminShell menuConfig={[]} navigation={navigation} logoUrl='/logo.svg' compactLogoUrl='/icon.svg'>
+      {children}
+    </AdminShell>
+  )
+}
+```
+```css
+:root {
+  --rail-background: 222 47% 11%; /* default */
+  --rail-foreground: 210 40% 98%; /* default: icons, and the hover/selected tints */
+}
+```
 ```typescript
 interface AdminShellProps {
   children: React.ReactNode
@@ -8061,6 +8109,7 @@ interface AdminShellProps {
   commandActions?: CommandPaletteItem[]
   commandPlaceholder?: I18nText
   breadcrumbProps?: AdminShellBreadcrumbProps
+  navigation?: AdminNavigation
   className?: string
   contentClassName?: string
   innerClassName?: string
