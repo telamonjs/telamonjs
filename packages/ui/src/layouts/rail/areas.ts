@@ -70,14 +70,29 @@ export function menuHrefs(items: MenuItem[]): string[] {
   })
 }
 
-/** The longest href the pathname is at or under (ModernSidebar's active-item rule). */
-export function bestMatchHref(hrefs: string[], pathname: string): string | undefined {
-  let best: string | undefined
+/**
+ * The href of the current page: the longest path the pathname is at or under
+ * (ModernSidebar's active-item rule). An href with a query (`/hub?tab=a`)
+ * also needs those params in `search`, and beats the same path without them.
+ * When only hrefs whose query differs match the path (`/hub` with no `?tab`),
+ * the first of them in menu order wins: usually the hub's default tab.
+ */
+export function bestMatchHref(hrefs: string[], pathname: string, search = ''): string | undefined {
+  const current = new URLSearchParams(search)
+  let best: { href: string; path: number; query: number } | undefined
+  let fallback: { href: string; path: number } | undefined
   for (const href of hrefs) {
-    const matches = pathname === href || pathname.startsWith(href + '/')
-    if (matches && (!best || href.length > best.length)) best = href
+    const [path = '', query = ''] = href.split('?')
+    if (pathname !== path && !pathname.startsWith(path + '/')) continue
+    const wanted = [...new URLSearchParams(query)]
+    if (wanted.every(([k, v]) => current.get(k) === v)) {
+      if (!best || path.length > best.path || (path.length === best.path && wanted.length > best.query))
+        best = { href, path: path.length, query: wanted.length }
+    } else if (!fallback || path.length > fallback.path) {
+      fallback = { href, path: path.length }
+    }
   }
-  return best
+  return best?.href ?? fallback?.href
 }
 
 export const areaHrefs = (area: NavigationArea): string[] =>

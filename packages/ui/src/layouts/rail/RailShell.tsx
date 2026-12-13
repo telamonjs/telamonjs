@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Menu, PanelLeftClose, PanelLeftOpen, Search, X, type LucideIcon } from 'lucide-react'
 import { cn } from '../../utils'
@@ -99,11 +99,12 @@ export function RailShell({
   const t = useTelamonjsT()
   const text = useText()
   const pathname = usePathname()
+  const search = useSearchParams()?.toString() ?? ''
   const railRef = useRef<HTMLElement>(null)
 
   const activeHref = useMemo(
-    () => bestMatchHref(areas.flatMap(areaHrefs), pathname),
-    [areas, pathname]
+    () => bestMatchHref(areas.flatMap(areaHrefs), pathname, search),
+    [areas, pathname, search]
   )
   const routeAreaId =
     navigation.activeAreaId ??
@@ -114,7 +115,7 @@ export function RailShell({
   const [picked, setPicked] = useState<{ areaId?: string; config?: boolean }>({})
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const routeKey = `${pathname}|${navigation.activeAreaId ?? ''}`
+  const routeKey = `${pathname}?${search}|${navigation.activeAreaId ?? ''}`
   const [prevRouteKey, setPrevRouteKey] = useState(routeKey)
   if (routeKey !== prevRouteKey) {
     setPrevRouteKey(routeKey)

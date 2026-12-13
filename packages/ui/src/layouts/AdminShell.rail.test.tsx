@@ -26,10 +26,11 @@ vi.unmock('../ui/button')
 vi.unmock('../ui/badge')
 
 let mockPathname = '/admin/sales/orders'
+let mockSearch = ''
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => mockPathname,
-  useSearchParams: () => new URLSearchParams(''),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
 const sales: NavigationArea = {
@@ -312,6 +313,28 @@ describe('AdminShell rail layout', () => {
       expect(railButton(/^Inventory/)).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('link', { name: 'Transfers' })).toHaveAttribute('aria-current', 'page')
       expect(screen.getByRole('link', { name: 'Stock' })).not.toHaveAttribute('aria-current')
+    })
+
+    it('items that differ only by query: the one whose params match is active, alone', () => {
+      mockPathname = '/admin/hub'
+      mockSearch = 'tab=b'
+      const hub: NavigationArea = {
+        id: 'hub',
+        title: 'Hub',
+        icon: 'Home',
+        items: [
+          { id: 'a', type: 'single', title: 'Section A', href: '/admin/hub?tab=a' },
+          { id: 'b', type: 'single', title: 'Section B', href: '/admin/hub?tab=b' },
+        ],
+      }
+      try {
+        renderRail({}, { areas: [sales, hub] })
+        expect(railButton(/^Hub/)).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('link', { name: 'Section B' })).toHaveAttribute('aria-current', 'page')
+        expect(screen.getByRole('link', { name: 'Section A' })).not.toHaveAttribute('aria-current')
+      } finally {
+        mockSearch = ''
+      }
     })
 
     it('a route under an area configItem opens the Configure side', () => {
