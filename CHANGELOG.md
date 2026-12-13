@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.39.3 (2026-12-13)
+
+- `@telamonjs/ui` fields: a cleared `float` emits `null`, like `number`, instead of `0`; an optional decimal is no longer saved as zero.
+- `ListPage` dialogs: the deferred URL cleanup after a dialog closes is skipped when the app navigated to another route during the close delay.
+
 ## cli 1.21.0 (2026-12-11)
 
 - `@telamonjs/cli` `generate module`: the unique index name is cut the way Prisma cuts it (columns part shortened, `_key` kept), so a long unique answers 409 with its own message.
