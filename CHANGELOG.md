@@ -1,5 +1,15 @@
 # Changelog
 
+## ui 1.45.0 (2026-12-13)
+
+- `@telamonjs/ui/business` `ReadinessChecklist`: `canMarkNotUsed` per item (decides where "Not used" shows, passing items included) and `countOptional` (optional items count in the percentage).
+- `@telamonjs/ui/business` `HelpDrawer`:
+  - `searchable` (title search, accent-insensitive);
+  - `readAt` on the article with `onUnread`;
+  - article sections `before`, `troubleshooting` and `media` (video link);
+  - optional step titles;
+  - `getArticle(id)` to open one article by its id, with a "Copy link" action on it.
+
 ## ui 1.44.0 (2026-12-13)
 
 - `@telamonjs/ui/business`: `ReadinessChecklist`, a verified go-live checklist. It has groups, statuses, a percentage over the counted checks, the blocking failures first and `onNotUsed`/`onCountAgain`.
