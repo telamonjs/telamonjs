@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.42.0 (2026-12-13)
+
+- `@telamonjs/ui/business`: new `TriageQueue`, a keyboard triage queue. One item is in focus, one key per action (J/K or the arrows move), the item leaves optimistically and comes back with a toast when `onAct` fails, Z or Ctrl/Cmd+Z undoes the last action that has `undo`, `?` lists the keys. It shows an "N of M" counter, an empty state and an aria-live announcement.
+
 ## ui 1.41.0 (2026-12-13)
 
 - `@telamonjs/ui` `AdminShell` rail navigation: `navigation.activeHref` names the active item (and its area) when the URL does not; `navigation.onSearch` makes the top bar's search button run the app's own search, while Cmd/Ctrl+K still opens the palette; a link in `panelTop` closes the overlay and the drawer.
