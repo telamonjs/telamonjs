@@ -283,6 +283,22 @@ describe('DataTableActions overflow menu confirmation', () => {
       await waitFor(() => expect(screen.getByTestId('modal-confirm')).toBeEnabled())
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
       expect(screen.getByRole('textbox', { name: 'Reason' })).toHaveValue('x')
+      expect(screen.getByTestId('confirm-action-error')).toHaveTextContent('boom')
+    })
+
+    it('a rejected standard delete shows the business error inside the dialog, not only in a toast', async () => {
+      const handler = vi.fn().mockRejectedValue(new Error('Item has open orders'))
+      const { user, openMenu } = renderMenu({
+        standard: { delete: { handler } },
+        display: { mode: 'dropdown' },
+      })
+
+      await openMenu()
+      await user.click(await screen.findByRole('menuitem', { name: 'delete' }))
+      await user.click(await screen.findByTestId('modal-confirm'))
+
+      expect(await screen.findByTestId('confirm-action-error')).toHaveTextContent('Item has open orders')
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     })
   })
 

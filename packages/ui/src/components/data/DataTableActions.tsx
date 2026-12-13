@@ -103,7 +103,7 @@ async function runAction<TData>({
   ctx?: ActionContext
   text: ReturnType<typeof useText>
   fallbackError: string
-}): Promise<boolean> {
+}): Promise<true | string> {
   onLoadingChange?.(true)
   // Handlers written before `inputs` keep being called with the row alone
   const args = (arg: unknown): [TData, ActionContext?] =>
@@ -163,8 +163,10 @@ async function runAction<TData>({
       : err.message || fallbackError
 
     // useCrudMutations already toasted it (standard delete) — unless a custom errorMessage is set
-    if (action.errorMessage || !wasToasted(err)) toast.error(text(errorMessage))
-    return false
+    const message = text(errorMessage)
+    if (action.errorMessage || !wasToasted(err)) toast.error(message)
+    // The message, for a confirm dialog to keep on screen after the toast is gone
+    return message
   } finally {
     onLoadingChange?.(false)
   }
@@ -176,8 +178,9 @@ async function runAction<TData>({
  * ActionButton (as its trigger) and the overflow menu (controlled, rendered
  * outside the menu content so it survives the menu closing).
  *
- * `onRun` resolves false on failure (already toasted): the dialog then stays
- * open so the user can retry or cancel without retyping the inputs.
+ * `onRun` resolves the error message on failure (also toasted): the dialog
+ * then stays open showing it, so the user can retry or cancel without
+ * retyping the inputs.
  */
 function RowConfirmDialog<TData>({
   action,
@@ -191,7 +194,7 @@ function RowConfirmDialog<TData>({
   row: TData & { id: string | number | BigInt }
   open: boolean
   onOpenChange: (open: boolean) => void
-  onRun: (ctx?: ActionContext) => Promise<boolean>
+  onRun: (ctx?: ActionContext) => Promise<true | string>
   children?: React.ReactNode
 }) {
   const t = useTelamonjsT()
@@ -216,7 +219,10 @@ function RowConfirmDialog<TData>({
       variant={config?.variant}
       inputs={inputs}
       disableUntilValid={config?.disableUntilValid}
-      onConfirm={values => onRun(inputs ? { inputs: values } : undefined)}
+      onConfirm={async values => {
+        const result = await onRun(inputs ? { inputs: values } : undefined)
+        if (result !== true) throw new Error(result)
+      }}
     >
       {children}
     </ConfirmActionDialog>
