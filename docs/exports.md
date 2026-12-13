@@ -726,6 +726,7 @@ Runtime:
 - `CalendarWithEvents`
 - `KanbanBoard`
 - `Timeline`
+- `TriageQueue`
 
 Types:
 
@@ -736,6 +737,8 @@ Types:
 - `KanbanColumn` (type)
 - `TimelineItem` (type)
 - `TimelineProps` (type)
+- `TriageAction` (type)
+- `TriageQueueProps` (type)
 
 ### `@telamonjs/ui/detail`
 

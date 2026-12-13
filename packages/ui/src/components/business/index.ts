@@ -11,3 +11,6 @@ export type {
   CalendarEvent,
   CalendarWithEventsProps,
 } from './CalendarWithEvents'
+
+export { TriageQueue } from './TriageQueue'
+export type { TriageAction, TriageQueueProps } from './TriageQueue'

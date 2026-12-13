@@ -7944,6 +7944,7 @@ Pure UI: your app fetches and persists.
 | --- | --- |
 | [Timeline](/docs/components/timeline) | Chronological events |
 | [KanbanBoard](/docs/components/kanban-board) | Drag-and-drop workflow board |
+| [TriageQueue](/docs/components/triage-queue) | Keyboard review queue with undo |
 | [Calendar](/docs/components/calendar) | Date selection and events |
 | [ComparisonTable](/docs/components/comparison-table) | Metrics compared side by side with mini charts |
 | [ProgressTracker](/docs/components/progress-tracker) | Multi-step progress |
@@ -19180,6 +19181,118 @@ board in your page. For a board that fills the screen, see [Flush](#flush-work-s
 - [Timeline](/docs/components/timeline) - Linear event tracking
 - [DataTable](/docs/components/data-table) - Tabular view
 - [Calendar](/docs/components/calendar) - Time-based planning
+
+---
+
+# TriageQueue
+
+> Keyboard-driven review queue with one key per decision, optimistic removal and undo
+
+Source: apps/docs/content/docs/components/triage-queue.mdx
+
+A queue for deciding items one at a time: one item in focus, one key per decision, `Z` to undo the
+last one. It is pure UI: your page loads the items and persists each decision.
+
+```tsx
+'use client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { TriageQueue } from '@telamonjs/ui/business'
+
+export function ReceiptReview() {
+  const qc = useQueryClient()
+  const { data = [] } = useQuery({ queryKey: ['receipts', 'pending'], queryFn: receiptsApi.pending })
+  const refresh = () => qc.invalidateQueries({ queryKey: ['receipts', 'pending'] })
+
+  return (
+    <TriageQueue
+      items={data}
+      getId={r => r.id}
+      renderItem={r => (
+        <div>
+          <p className='font-medium'>{r.vendor}</p>
+          <p className='text-muted-foreground'>{r.amount}</p>
+        </div>
+      )}
+      renderListItem={r => r.vendor}
+      actions={[
+        {
+          id: 'approve',
+          label: 'Approve',
+          key: 'a',
+          tone: 'success',
+          onAct: r => receiptsApi.approve(r.id).then(refresh),
+          undo: r => receiptsApi.reopen(r.id).then(refresh),
+        },
+        {
+          id: 'reject',
+          label: 'Reject',
+          key: 'r',
+          tone: 'danger',
+          onAct: r => receiptsApi.reject(r.id).then(refresh),
+          undo: r => receiptsApi.reopen(r.id).then(refresh),
+        },
+      ]}
+    />
+  )
+}
+```
+
+---
+
+## Behavior
+
+- **Keys**: `J`/`↓` and `K`/`↑` move the focus. An action's `key` runs it on the focused item and
+  the focus moves to the next one. `Z` (or `Ctrl`/`Cmd`+`Z`) undoes the last decision whose action
+  has `undo`, then the one before it. `?` opens the list of shortcuts. Keys are ignored while
+  typing in an input, textarea, select or contenteditable element, and when `Ctrl`, `Cmd`, `Alt` or
+  `Shift` is held (except `Ctrl`/`Cmd`+`Z`). `j`, `k`, `z` and `?` belong to the queue: do not use
+  them as action keys.
+- **Where keys are read**: on the component root, not on the document. The root is focusable
+  (`Tab` to it, or click anywhere inside it), and a click on an action button hands the focus back
+  to it, so several queues on one page never react to the same key.
+- **Optimistic**: a decided item leaves the queue at once. If `onAct` rejects, the item returns
+  to its place, takes the focus again and a toast shows the error's message (or a localized
+  fallback). An item cannot be decided again while its `onAct` or `undo` is in flight.
+- **Undo** calls `undo` and puts the item back where it was, even when a refetch has already
+  dropped it from `items`. If `undo` rejects, a toast shows and the item stays out.
+- **Refetches**: when `items` changes, an item decided here stays hidden while its promise is
+  pending, and after it resolves until `items` stops listing it. Ids that leave `items` simply
+  drop; new ones appear in place.
+- **Counter**: "N of M", where M is the number of items still in the queue and N the position of
+  the focused one among them.
+- **Empty**: with no items left, `empty` renders, or a localized empty state when it is omitted.
+- **Accessibility**: the focused root has a visible ring; every action is also a button whose
+  `title` and `aria-keyshortcuts` carry its key; the side list marks the focused row with
+  `aria-current`; a polite live region announces each decision with the item's id and the new
+  position ("Approve: r-102. Item 3 of 7.").
+
+## Props
+
+<TypeTable
+  type={{
+    items: { description: 'Items still to decide, in queue order', type: 'readonly T[]', required: true },
+    getId: { description: 'Stable id of an item; also what the live region announces', type: '(item: T) => string', required: true },
+    renderItem: { description: 'The focused item, shown large', type: '(item: T) => ReactNode', required: true },
+    renderListItem: { description: 'Its row in the side list. Omit for no side list', type: '(item: T) => ReactNode' },
+    actions: { description: 'The decisions, each a button and a single-key shortcut', type: 'readonly TriageAction<T>[]', required: true },
+    empty: { description: 'Shown when no items remain', type: 'ReactNode', default: 'localized empty state' },
+    label: { description: 'Accessible name of the queue, for several on one page', type: 'I18nText', default: '"Triage queue"' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>
+
+### TriageAction
+
+<TypeTable
+  type={{
+    id: { description: 'Unique id of the action', type: 'string', required: true },
+    label: { description: 'Button text, also used in the announcement', type: 'I18nText', required: true },
+    key: { description: 'One character, case-insensitive', type: 'string', required: true },
+    tone: { description: 'Colors the dot on the button', type: 'StatusTone' },
+    onAct: { description: 'Runs on the focused item; a rejection brings it back', type: '(item: T) => Promise<void>', required: true },
+    undo: { description: 'Reverts onAct; without it the decision cannot be undone', type: '(item: T) => Promise<void>' },
+  }}
+/>
 
 ---
 

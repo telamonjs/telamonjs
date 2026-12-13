@@ -21,6 +21,7 @@ import { useDebounce } from '../../hooks/use-debounce'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { LIB_QUERY_META } from '../../utils/query-meta'
+import { isEditable } from '../../utils/is-editable'
 
 export type RichSelectorValue = string | number
 
@@ -184,10 +185,6 @@ const defaultFilter = <V extends RichSelectorValue>(
       item.searchText ?? '',
     ].join(' ')
   ).includes(normalize(search))
-
-const isEditable = (element: Element | null) =>
-  element instanceof HTMLElement &&
-  (element.isContentEditable || element.matches('input, textarea, select'))
 
 const toArray = <V extends RichSelectorValue>(
   value: V | V[] | null | undefined
