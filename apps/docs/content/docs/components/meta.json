@@ -61,6 +61,7 @@
     "timeline",
     "kanban-board",
     "triage-queue",
+    "readiness-checklist",
     "calendar",
     "comparison-table",
     "progress-tracker",

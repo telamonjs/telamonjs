@@ -7987,6 +7987,7 @@ Pure UI: your app fetches and persists.
 | [Timeline](/docs/components/timeline) | Chronological events |
 | [KanbanBoard](/docs/components/kanban-board) | Drag-and-drop workflow board |
 | [TriageQueue](/docs/components/triage-queue) | Keyboard review queue with undo |
+| [ReadinessChecklist](/docs/components/readiness-checklist) | Verified go-live checklist with a percentage |
 | [Calendar](/docs/components/calendar) | Date selection and events |
 | [ComparisonTable](/docs/components/comparison-table) | Metrics compared side by side with mini charts |
 | [ProgressTracker](/docs/components/progress-tracker) | Multi-step progress |
@@ -19333,6 +19334,136 @@ export function ReceiptReview() {
     tone: { description: 'Colors the dot on the button', type: 'StatusTone' },
     onAct: { description: 'Runs on the focused item; a rejection brings it back', type: '(item: T) => Promise<void>', required: true },
     undo: { description: 'Reverts onAct; without it the decision cannot be undone', type: '(item: T) => Promise<void>' },
+  }}
+/>
+
+---
+
+# ReadinessChecklist
+
+> Verified go-live checklist with a percentage over the checks that count
+
+Source: apps/docs/content/docs/components/readiness-checklist.mdx
+
+A checklist of verified checks before something goes live: each check is passing, failing, not
+checked yet, not used or not applicable, and the header shows how many of the checks that count
+are passing. It is not a stepper: checks can be fixed in any order, and your app runs them and
+passes the results in.
+
+```tsx
+'use client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ReadinessChecklist } from '@telamonjs/ui/business'
+
+export function BranchGoLive({ branchId }: { branchId: string }) {
+  const qc = useQueryClient()
+  const { data = [] } = useQuery({
+    queryKey: ['branches', branchId, 'readiness'],
+    queryFn: () => branchesApi.readiness(branchId),
+  })
+  const refresh = () => qc.invalidateQueries({ queryKey: ['branches', branchId, 'readiness'] })
+
+  return (
+    <ReadinessChecklist
+      label='Go-live of the new branch office'
+      groups={[
+        {
+          id: 'setup',
+          title: 'Branch setup',
+          items: [
+            {
+              id: 'address',
+              title: 'Address and opening hours',
+              status: 'passing',
+              checkSentence: 'The branch has an address and opening hours on file',
+              checkedAt: '2026-12-01T14:20:00Z',
+            },
+            {
+              id: 'printer',
+              title: 'Receipt printer',
+              status: 'failing',
+              blocking: true,
+              href: '/admin/branches/new-office/devices',
+              checkSentence: 'A receipt printer answered the test page',
+              estimatedMinutes: 15,
+            },
+            {
+              id: 'loyalty',
+              title: 'Loyalty program',
+              status: 'unknown',
+              optional: true,
+              checkSentence: 'The loyalty program is linked to the branch',
+            },
+          ],
+        },
+        ...data,
+      ]}
+      onNotUsed={id => branchesApi.markNotUsed(branchId, id).then(refresh)}
+      onCountAgain={id => branchesApi.countAgain(branchId, id).then(refresh)}
+    />
+  )
+}
+```
+
+---
+
+## Behavior
+
+- **Percentage**: passing ÷ the checks that count. A check counts unless it is `notUsed`,
+  `notApplicable` or `optional`; an optional check is left out of both sides, even when it
+  passes. The header also says "N of M checks passing". With nothing to count (M = 0) it shows a
+  dash and "No checks to count", and no progress bar.
+- **Order** inside each group: failing and `blocking`, failing, not checked (`unknown`), passing,
+  not used, not applicable. Checks of the same class keep the order you gave.
+- **Each check** shows its status (icon and tone), its title (a link when `href` is set), the
+  check sentence, when it was checked as relative time ("checked 5 minutes ago", the full date in
+  the tooltip), the estimated minutes, and the Blocking / Optional markers.
+- **Actions**, each shown only when you pass its callback:
+  - `onNotUsed(id)` on failing and not-checked items: "we do not use this". Your app stores it
+    and sends the item back as `notUsed`, which takes it out of the count.
+  - `onCountAgain(id)` on `notUsed` items: puts the item back in the count. Your app sends it
+    back with its real status.
+- **Text**: every label comes from the library messages (`telamonjs.business.readiness.*`), in
+  each supported locale.
+- **Accessibility**: the checklist is a named region (`label`), each group a region named by its
+  heading, the progress bar is labelled, and each action button is named with its item ("Not
+  used: Receipt printer").
+
+## Props
+
+<TypeTable
+  type={{
+    groups: { description: 'Groups of checks, in display order', type: 'ReadinessGroup[]', required: true },
+    onNotUsed: { description: 'Action on failing and unknown items; the button shows only with it', type: '(id: string) => void' },
+    onCountAgain: { description: 'Action on notUsed items; the button shows only with it', type: '(id: string) => void' },
+    label: { description: 'Accessible name of the checklist', type: 'I18nText', default: '"Readiness checklist"' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>
+
+### ReadinessGroup
+
+<TypeTable
+  type={{
+    id: { description: 'Unique id of the group', type: 'string', required: true },
+    title: { description: 'Group heading', type: 'I18nText', required: true },
+    items: { description: 'Its checks (sorted by status for display)', type: 'ReadinessItem[]', required: true },
+  }}
+/>
+
+### ReadinessItem
+
+<TypeTable
+  type={{
+    id: { description: 'Unique id, passed to the callbacks', type: 'string', required: true },
+    title: { description: 'Name of the check', type: 'I18nText', required: true },
+    status: { description: 'Result of the check', type: "'passing' | 'failing' | 'notUsed' | 'notApplicable' | 'unknown'", required: true },
+    checkSentence: { description: 'What was verified, in one sentence', type: 'I18nText', required: true },
+    checkedAt: { description: 'When the check last ran, shown as relative time', type: 'Date | string' },
+    estimatedMinutes: { description: 'How long fixing it usually takes', type: 'number' },
+    href: { description: 'Where to fix it; the title becomes a link', type: 'string' },
+    blocking: { description: 'Blocks the go-live: sorted first among failing items and marked', type: 'boolean' },
+    optional: { description: 'Marked, and left out of the percentage', type: 'boolean' },
   }}
 />
 
