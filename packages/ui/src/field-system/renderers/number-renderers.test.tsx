@@ -140,6 +140,17 @@ describe('number renderers', () => {
       expect(last(onValue)).toBe('12.5')
     })
 
+    it('emits null when cleared (an optional decimal is not stored as 0)', async () => {
+      const onValue = vi.fn()
+      render(
+        <Harness renderer={FloatRenderer} initial='12.34' onValue={onValue} />
+      )
+      const input = screen.getByPlaceholderText('valor')
+      await userEvent.clear(input)
+      expect(input).toHaveValue('')
+      expect(last(onValue)).toBeNull()
+    })
+
     it('formats the stored value with the locale on blur', async () => {
       render(
         <Harness renderer={FloatRenderer} initial='12.34' onValue={vi.fn()} />

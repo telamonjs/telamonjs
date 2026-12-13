@@ -34,7 +34,7 @@ interface NumericInputProps {
    * `number`: integer, emits a number and `null` when empty — `null` (not `undefined`)
    * because react-hook-form's `useController` falls back to the field's default value
    * for `undefined`, so clearing an edit form would silently restore the old value.
-   * `float`: decimal, keeps the legacy dot-decimal string (`0` when empty).
+   * `float`: decimal, keeps the legacy dot-decimal string and also emits `null` when empty.
    */
   mode: 'number' | 'float'
 }
@@ -79,7 +79,7 @@ function NumericInput({ field, mode }: NumericInputProps) {
       setDraft(raw)
       const n = parseLocaleNumber(raw)
       if (n !== undefined) field.onChange(mode === 'number' ? n : String(n))
-      else if (raw === '') field.onChange(mode === 'number' ? null : 0)
+      else if (raw === '') field.onChange(null)
       // partial without digits (`-`, `,`): keep the draft, emit nothing yet
     },
   })

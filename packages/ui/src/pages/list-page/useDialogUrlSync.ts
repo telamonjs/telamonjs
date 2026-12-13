@@ -200,11 +200,13 @@ export function useDialogUrlSync({
       }
       // Closing: clear the param only after the exit animation. If the state
       // moves again (reopen, another row) before that, the cleanup cancels it
-      // and the next run writes the new state instead.
-      const timer = setTimeout(
-        () => setParamsRef.current(updates, { replace: true }),
-        DIALOG_CLOSE_URL_DELAY_MS
-      )
+      // and the next run writes the new state instead. A navigation to another
+      // route inside the delay wins: replacing now would send the user back.
+      const fromPath = window.location.pathname
+      const timer = setTimeout(() => {
+        if (window.location.pathname !== fromPath) return
+        setParamsRef.current(updates, { replace: true })
+      }, DIALOG_CLOSE_URL_DELAY_MS)
       return () => clearTimeout(timer)
     }
     // getParam/setParams come from useUrlSync, whose identity changes on every

@@ -603,6 +603,32 @@ describe('ListPage - dialog URL sync (v4.28.0)', () => {
     }
   })
 
+  it('a navigation to another route during the close delay is not undone by the deferred replace', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const startPath = window.location.pathname
+    try {
+      currentSearch = 'view=42'
+      renderFull(
+        makeFullConfig({
+          view: { title: 'Detalhes', urlParam: 'view', renderContent: () => null },
+        })
+      )
+      await waitFor(() => expect(viewProps().open).toBe(true))
+      routerReplaceSpy.mockClear()
+
+      act(() => viewProps().onOpenChange(false))
+      // The app navigates elsewhere before the exit animation ends.
+      window.history.pushState(null, '', '/admin/other')
+      act(() => {
+        vi.advanceTimersByTime(DIALOG_CLOSE_URL_DELAY_MS + 50)
+      })
+      expect(routerReplaceSpy).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', startPath)
+      vi.useRealTimers()
+    }
+  })
+
   // Regression (consumer QA, ~3/40 runs): the session arrives while the close
   // is pending. `permissions` gate edit/create until the role is known, so the
   // set of configured dialog params grows from {view} to {view, edit, create}
