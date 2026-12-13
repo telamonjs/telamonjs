@@ -5,6 +5,7 @@ import { Command, defaultFilter } from 'cmdk'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Search } from 'lucide-react'
 import { cn } from '../utils'
+import { fold } from '../utils/fold'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
@@ -107,13 +108,6 @@ export interface CommandPaletteProps {
    */
   className?: string
 }
-
-/** Lowercase + strip diacritics: "manutencao" matches "Manutenção". */
-const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
 
 /** cmdk's fuzzy scoring, accent-insensitive. */
 const accentInsensitiveFilter = (

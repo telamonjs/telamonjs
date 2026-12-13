@@ -2,7 +2,7 @@
  * HelpDrawer against the REAL Sheet, Tabs and Button primitives.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
@@ -14,6 +14,7 @@ expect.extend(axeMatchers)
 
 vi.unmock('../../ui/button')
 vi.unmock('../../ui/tabs')
+vi.unmock('../../ui/input')
 
 let mockSearch = ''
 const replace = vi.fn()
@@ -42,7 +43,27 @@ const articles: Record<string, HelpArticle[]> = {
     },
     { id: 'statuses', title: 'Order statuses', steps: [] },
   ],
+  billing: [
+    { id: 'invoice', title: 'Issue an invoice', steps: [] },
+    { id: 'credit', title: 'Créditos e devoluções', steps: [] },
+    { id: 'taxes', title: 'Tax settings', steps: [] },
+  ],
 }
+
+const rich: HelpArticle = {
+  id: 'import-products',
+  title: 'Import products',
+  before: ['Export the sheet as CSV.', <strong key='b'>Have the supplier codes at hand.</strong>],
+  steps: [{ body: 'Drop the file on the page.' }, { title: 'Review', body: 'Check the preview.' }],
+  troubleshooting: [{ problem: 'The file is rejected', fix: 'Save it as UTF-8 and try again.' }],
+  media: { kind: 'video', href: 'https://video.example.org/import', title: 'Watch the walkthrough' },
+}
+
+const byId: Record<string, HelpArticle> = {
+  [rich.id]: rich,
+  ...Object.fromEntries(Object.values(articles).flat().map(a => [a.id, a])),
+}
+const getArticle = (id: string) => byId[id]
 
 function renderDrawer(search: string, props: Partial<HelpDrawerProps> = {}) {
   mockSearch = search
@@ -81,6 +102,48 @@ describe('HelpDrawer', () => {
       expect(within(dialog).getByRole('article', { name: 'Order statuses' })).toBeInTheDocument()
     })
 
+    it('renders before, steps without a title, troubleshooting and the video link', () => {
+      renderDrawer('help=import-products', { getArticle })
+      const article = screen.getByRole('article', { name: 'Import products' })
+      const before = within(article).getByRole('region', { name: 'Before you start' })
+      expect(within(before).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+        'Export the sheet as CSV.',
+        'Have the supplier codes at hand.',
+      ])
+      const steps = article.querySelector('ol')!
+      expect(within(steps).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Drop the file on the page.', 'ReviewCheck the preview.'])
+      const trouble = within(article).getByRole('region', { name: 'If something goes wrong' })
+      expect(within(trouble).getByRole('term')).toHaveTextContent('The file is rejected')
+      expect(within(trouble).getByRole('definition')).toHaveTextContent('Save it as UTF-8 and try again.')
+      const video = within(article).getByRole('link', { name: 'Watch the walkthrough (opens in a new tab)' })
+      expect(video).toHaveAttribute('href', 'https://video.example.org/import')
+      expect(video).toHaveAttribute('target', '_blank')
+      expect(video).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(within(video).getByTestId('icon-playcircle')).toBeInTheDocument()
+      // "Before you start" comes before the steps, troubleshooting after them
+      const order = [before, steps, trouble]
+      expect(order.every((el, i) => i === 0 || order[i - 1]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    })
+
+    it('shows "Read on" a date-only readAt as the civil day, and an instant with the date formatter', () => {
+      renderDrawer('help=x', {
+        getArticles: () => [
+          { id: 'a', title: 'A', steps: [], readAt: '2026-11-03' },
+          { id: 'b', title: 'B', steps: [], readAt: new Date(2026, 10, 5, 12) },
+        ],
+      })
+      expect(screen.getByRole('article', { name: 'A' })).toHaveTextContent('Read on Nov 03, 2026')
+      expect(screen.getByRole('article', { name: 'B' })).toHaveTextContent('Read on Nov 05, 2026')
+    })
+
+    it('without new props: no search, no copy link, no read line', () => {
+      renderDrawer('help=orders')
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Copy link/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Read on')
+    })
+
     it('has no tabs without extraTab', () => {
       renderDrawer('help=orders')
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
@@ -101,6 +164,50 @@ describe('HelpDrawer', () => {
       expect(onRead).toHaveBeenCalledWith('create-order')
     })
 
+    it('"Mark as unread" replaces "Mark as read" on an article with readAt', () => {
+      const onRead = vi.fn()
+      const onUnread = vi.fn()
+      renderDrawer('help=x', {
+        getArticles: () => [
+          { id: 'a', title: 'A', steps: [], readAt: '2026-11-03' },
+          { id: 'b', title: 'B', steps: [] },
+        ],
+        onRead,
+        onUnread,
+      })
+      expect(screen.queryByRole('button', { name: 'Mark as read: A' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as unread: A' }))
+      expect(onUnread).toHaveBeenCalledWith('a')
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as read: B' }))
+      expect(onRead).toHaveBeenCalledWith('b')
+      expect(screen.queryByRole('button', { name: 'Mark as unread: B' })).not.toBeInTheDocument()
+    })
+
+    it('search filters the articles by title, ignoring case and accents', async () => {
+      const user = userEvent.setup()
+      renderDrawer('help=billing', { searchable: true })
+      const search = screen.getByRole('searchbox', { name: 'Search articles' })
+      expect(search).toHaveAttribute('placeholder', 'Search')
+      await user.type(search, 'CREDITOS')
+      expect(screen.getAllByRole('article').map(a => a.getAttribute('data-testid'))).toEqual(['help-article-credit'])
+      await user.clear(search)
+      await user.type(search, 'xyz')
+      expect(screen.queryByRole('article')).not.toBeInTheDocument()
+      expect(screen.getByText('No article matches your search.')).toBeInTheDocument()
+      await user.clear(search)
+      expect(screen.getAllByRole('article')).toHaveLength(3)
+    })
+
+    it('"Copy link" writes the page URL with the param set to the article id, other params kept', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      renderDrawer('page=2&help=orders', { getArticle })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link: Create an order' }))
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/admin/orders?page=2&help=create-order`)
+      expect(await screen.findByText('Link copied')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Link to this article' })).not.toBeInTheDocument()
+    })
+
     it('switches to the extra tab', async () => {
       const user = userEvent.setup()
       renderDrawer('help=orders', { extraTab: { label: 'Contact', content: <p>Write to the team.</p> } })
@@ -116,6 +223,45 @@ describe('HelpDrawer', () => {
       expect(getArticles).toHaveBeenCalledWith('orders')
       fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(replace).toHaveBeenCalledWith('/admin/orders', { scroll: false })
+    })
+
+    it('getArticle finds an article id: shows it alone, without calling getArticles', () => {
+      const { getArticles } = renderDrawer('help=create-order', { getArticle })
+      expect(getArticles).not.toHaveBeenCalled()
+      expect(screen.getAllByRole('article').map(a => a.getAttribute('data-testid'))).toEqual(['help-article-create-order'])
+    })
+
+    it('getArticle finds nothing: falls back to getArticles(key)', () => {
+      const lookup = vi.fn(getArticle)
+      const { getArticles } = renderDrawer('help=orders', { getArticle: lookup })
+      expect(lookup).toHaveBeenCalledWith('orders')
+      expect(getArticles).toHaveBeenCalledWith('orders')
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+
+    it('"Copied" goes away after a moment', async () => {
+      vi.useFakeTimers()
+      try {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
+        renderDrawer('help=statuses', { getArticle })
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link: Order statuses' }))
+        await act(async () => {})
+        expect(screen.getByRole('status')).toHaveTextContent('Link copied')
+        act(() => vi.advanceTimersByTime(2000))
+        expect(screen.getByRole('status')).toHaveTextContent('')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('the search resets when the key changes', async () => {
+      const user = userEvent.setup()
+      const { rerender, getArticles } = renderDrawer('help=billing', { searchable: true })
+      await user.type(screen.getByRole('searchbox'), 'tax')
+      mockSearch = 'help=orders'
+      rerender(<HelpDrawer getArticles={getArticles} searchable />)
+      expect(screen.getByRole('searchbox')).toHaveValue('')
+      expect(screen.getAllByRole('article')).toHaveLength(2)
     })
 
     it('follows the param when it changes', () => {
@@ -139,6 +285,49 @@ describe('HelpDrawer', () => {
       expect(screen.getByRole('article', { name: 'Order statuses' })).not.toHaveTextContent('Reviewed')
     })
 
+    it('"Copy link" falls back to a selectable link when the clipboard API is missing', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+      renderDrawer('help=statuses', { getArticle })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link: Order statuses' }))
+      expect(await screen.findByText('Could not copy. Copy the link below.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Link to this article' })).toHaveValue(`${window.location.origin}/admin/orders?help=statuses`)
+    })
+
+    it('"Copy link" falls back when writeText rejects', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })
+      renderDrawer('help=statuses', { getArticle })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link: Order statuses' }))
+      expect(await screen.findByRole('textbox', { name: 'Link to this article' })).toBeInTheDocument()
+    })
+
+    it('readAt without onUnread hides "Mark as read"; an invalid readAt shows no read line', () => {
+      renderDrawer('help=x', {
+        getArticles: () => [
+          { id: 'a', title: 'A', steps: [], readAt: '2026-11-03' },
+          { id: 'b', title: 'B', steps: [], readAt: 'not a date' },
+        ],
+        onRead: () => {},
+      })
+      expect(screen.queryByRole('button', { name: /Mark as/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('article', { name: 'B' })).not.toHaveTextContent('Read on')
+    })
+
+    it('search with nothing typed beyond spaces shows every article', async () => {
+      const user = userEvent.setup()
+      renderDrawer('help=billing', { searchable: true })
+      await user.type(screen.getByRole('searchbox'), '   ')
+      expect(screen.getAllByRole('article')).toHaveLength(3)
+    })
+
+    it('localizes the new labels in pt-BR', () => {
+      mockSearch = 'help=import-products'
+      render(<HelpDrawer getArticles={() => []} getArticle={getArticle} searchable onUnread={() => {}} />)
+      expect(screen.getByRole('region', { name: 'Antes de começar' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Se der errado' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Copiar link: Import products' })).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Buscar artigos' })).toHaveAttribute('placeholder', 'Buscar')
+    })
+
     it('uses a custom title and localizes in pt-BR', () => {
       mockSearch = 'help=nothing'
       render(<HelpDrawer getArticles={() => []} />)
@@ -155,6 +344,20 @@ describe('HelpDrawer', () => {
         extraTab: { label: 'Contact', content: <p>Write to the team.</p> },
       })
       expect(screen.getByRole('dialog', { name: 'Orders help' })).toBeInTheDocument()
+      expect(await axe(document.body)).toHaveNoViolations()
+    })
+
+    it('has no axe violations with search, copy link, read state and the named sections', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+      renderDrawer('help=billing', {
+        getArticles: () => [{ ...rich, readAt: '2026-11-03' }, ...articles.orders!],
+        getArticle: () => undefined,
+        searchable: true,
+        onRead: () => {},
+        onUnread: () => {},
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link: Import products' }))
+      await screen.findByRole('textbox', { name: 'Link to this article' })
       expect(await axe(document.body)).toHaveNoViolations()
     })
   })

@@ -1,12 +1,16 @@
 'use client'
 
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { Link2, PlayCircle } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
 import type { I18nText } from '../../i18n/msg'
 import { useUrlSync } from '../../hooks/useUrlSync'
+import { fold } from '../../utils/fold'
 import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs'
 
@@ -15,66 +19,210 @@ export interface HelpArticle {
   id: string
   title: I18nText
   summary?: I18nText
-  steps: Array<{ title: I18nText; body: ReactNode }>
+  /** Rendered under "Before you start", ahead of the steps. */
+  before?: ReactNode[]
+  /** Numbered steps; a step without `title` is a single text. */
+  steps: Array<{ title?: I18nText; body: ReactNode }>
+  /** Rendered under "If something goes wrong", after the steps. */
+  troubleshooting?: Array<{ problem: ReactNode; fix: ReactNode }>
+  /** A video, as an external link that opens in a new tab (not embedded). */
+  media?: { kind: 'video'; href: string; title: I18nText }
   tips?: ReactNode[]
   related?: Array<{ title: I18nText; href: string }>
   /** The day the article was last reviewed (date-only, no time-zone shift). */
   checkedAt?: Date | string
+  /** When the user read it: shows "Read on <date>" and replaces "Mark as read" (with `onUnread`, by "Mark as unread"). */
+  readAt?: Date | string
 }
 
 export interface HelpDrawerProps {
   /** The articles for a key (the URL param's value: a screen, area or section of your app). */
   getArticles: (key: string) => readonly HelpArticle[]
+  /**
+   * One article by id, tried before `getArticles`: when it finds one, the drawer shows that article
+   * alone. Also turns on "Copy link" on each article (`?<param>=<article id>`).
+   */
+  getArticle?: (id: string) => HelpArticle | undefined
   /** URL param that opens the drawer; its value is the key. Default: `'help'`. */
   param?: string
   /** A second tab after "On this screen" (a search, a contact form, a glossary). */
   extraTab?: { label: I18nText; content: ReactNode }
-  /** Shows "Mark as read" on each article. */
+  /** A search box over the "On this screen" articles, by title (case- and accent-insensitive). */
+  searchable?: boolean
+  /** Shows "Mark as read" on each article not yet read (no `readAt`). */
   onRead?: (articleId: string) => void
+  /** Shows "Mark as unread" on each article with `readAt`. */
+  onUnread?: (articleId: string) => void
   /** Drawer title. Default: "Help". */
   title?: I18nText
 }
 
-function Article({ article, onRead }: { article: HelpArticle; onRead?: (id: string) => void }) {
+/** A bare `YYYY-MM-DD` is a civil day; anything else is an instant. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+type CopyState = { status: 'idle' } | { status: 'copied' } | { status: 'failed'; url: string }
+
+function CopyLink({ title, url }: { title: string; url: () => string }) {
+  const t = useTelamonjsT()
+  const [copy, setCopy] = useState<CopyState>({ status: 'idle' })
+
+  useEffect(() => {
+    if (copy.status !== 'copied') return
+    const timer = setTimeout(() => setCopy({ status: 'idle' }), 2000)
+    return () => clearTimeout(timer)
+  }, [copy])
+
+  const onCopy = async () => {
+    const href = url()
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard API unavailable')
+      await navigator.clipboard.writeText(href)
+      setCopy({ status: 'copied' })
+    } catch {
+      setCopy({ status: 'failed', url: href })
+    }
+  }
+
+  return (
+    <div className='flex shrink-0 flex-col items-end gap-1'>
+      <div className='flex items-center gap-2'>
+        <span role='status' className='text-xs text-muted-foreground'>
+          {copy.status === 'copied' ? t('business.help.linkCopied') : copy.status === 'failed' ? t('business.help.copyFailed') : null}
+        </span>
+        <Button type='button' variant='ghost' size='sm' aria-label={t('business.help.copyLinkItem', { item: title })} onClick={onCopy}>
+          <Link2 aria-hidden='true' className='h-4 w-4' />
+          {t('business.help.copyLink')}
+        </Button>
+      </div>
+      {copy.status === 'failed' && (
+        <Input
+          readOnly
+          value={copy.url}
+          aria-label={t('business.help.link')}
+          onFocus={e => e.currentTarget.select()}
+          className='h-8 text-xs'
+        />
+      )}
+    </div>
+  )
+}
+
+function Article({
+  article,
+  onRead,
+  onUnread,
+  linkTo,
+}: {
+  article: HelpArticle
+  onRead?: (id: string) => void
+  onUnread?: (id: string) => void
+  linkTo?: (id: string) => string
+}) {
   const t = useTelamonjsT()
   const text = useText()
   const format = useFormat()
   const headingId = useId()
   const title = text(article.title) ?? article.id
   const reviewed = format.civilDate(article.checkedAt, 'medium')
+  const readAt = article.readAt
+  const readDate =
+    readAt === undefined
+      ? ''
+      : typeof readAt === 'string' && DATE_ONLY.test(readAt)
+        ? format.civilDate(readAt, 'medium')
+        : Number.isNaN(new Date(readAt).getTime())
+          ? ''
+          : format.date(readAt, 'medium')
+  const isRead = readAt !== undefined
+  const action = isRead
+    ? onUnread && { onClick: () => onUnread(article.id), label: 'markUnread' as const }
+    : onRead && { onClick: () => onRead(article.id), label: 'markRead' as const }
+  const section = (key: string, label: string, children: ReactNode) => (
+    <section aria-labelledby={`${headingId}-${key}`} className='space-y-1'>
+      <h4 id={`${headingId}-${key}`} className='text-sm font-medium text-foreground'>
+        {label}
+      </h4>
+      {children}
+    </section>
+  )
   return (
     <article aria-labelledby={headingId} data-testid={`help-article-${article.id}`} className='space-y-3'>
-      <h3 id={headingId} className='text-base font-semibold text-foreground'>
-        {title}
-      </h3>
+      {linkTo ? (
+        <div className='flex items-start justify-between gap-2'>
+          <h3 id={headingId} className='text-base font-semibold text-foreground'>
+            {title}
+          </h3>
+          <CopyLink title={title} url={() => linkTo(article.id)} />
+        </div>
+      ) : (
+        <h3 id={headingId} className='text-base font-semibold text-foreground'>
+          {title}
+        </h3>
+      )}
       {article.summary && <p className='text-sm text-muted-foreground'>{text(article.summary)}</p>}
+      {article.media && (
+        <a
+          href={article.media.href}
+          target='_blank'
+          rel='noopener noreferrer'
+          className='inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline'
+        >
+          <PlayCircle aria-hidden='true' className='h-4 w-4' />
+          {text(article.media.title)}{' '}
+          <span className='sr-only'>{t('business.help.newTab')}</span>
+        </a>
+      )}
+      {article.before &&
+        article.before.length > 0 &&
+        section(
+          'before',
+          t('business.help.before'),
+          <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
+            {article.before.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
+          </ul>
+        )}
       {article.steps.length > 0 && (
         <ol className='list-decimal space-y-2 pl-5 text-sm'>
           {article.steps.map((step, i) => (
             <li key={i}>
-              <p className='font-medium text-foreground'>{text(step.title)}</p>
+              {step.title !== undefined && <p className='font-medium text-foreground'>{text(step.title)}</p>}
               <div className='text-muted-foreground'>{step.body}</div>
             </li>
           ))}
         </ol>
       )}
-      {article.tips && article.tips.length > 0 && (
-        <section aria-labelledby={`${headingId}-tips`} className='space-y-1'>
-          <h4 id={`${headingId}-tips`} className='text-sm font-medium text-foreground'>
-            {t('business.help.tips')}
-          </h4>
+      {article.troubleshooting &&
+        article.troubleshooting.length > 0 &&
+        section(
+          'troubleshooting',
+          t('business.help.troubleshooting'),
+          <dl className='space-y-2 text-sm'>
+            {article.troubleshooting.map((item, i) => (
+              <div key={i}>
+                <dt className='font-medium text-foreground'>{item.problem}</dt>
+                <dd className='text-muted-foreground'>{item.fix}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      {article.tips &&
+        article.tips.length > 0 &&
+        section(
+          'tips',
+          t('business.help.tips'),
           <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
             {article.tips.map((tip, i) => (
               <li key={i}>{tip}</li>
             ))}
           </ul>
-        </section>
-      )}
-      {article.related && article.related.length > 0 && (
-        <section aria-labelledby={`${headingId}-related`} className='space-y-1'>
-          <h4 id={`${headingId}-related`} className='text-sm font-medium text-foreground'>
-            {t('business.help.related')}
-          </h4>
+        )}
+      {article.related &&
+        article.related.length > 0 &&
+        section(
+          'related',
+          t('business.help.related'),
           <ul className='space-y-1 text-sm'>
             {article.related.map(r => (
               <li key={r.href}>
@@ -84,20 +232,22 @@ function Article({ article, onRead }: { article: HelpArticle; onRead?: (id: stri
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {(reviewed || onRead) && (
+        )}
+      {(reviewed || readDate || action) && (
         <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>
-          <span>{reviewed && t('business.help.reviewed', { date: reviewed })}</span>
-          {onRead && (
+          <span className='flex flex-col'>
+            {reviewed && <span>{t('business.help.reviewed', { date: reviewed })}</span>}
+            {readDate && <span>{t('business.help.readOn', { date: readDate })}</span>}
+          </span>
+          {action && (
             <Button
               type='button'
               variant='outline'
               size='sm'
-              aria-label={t('business.help.markReadItem', { item: title })}
-              onClick={() => onRead(article.id)}
+              aria-label={t(`business.help.${action.label}Item`, { item: title })}
+              onClick={action.onClick}
             >
-              {t('business.help.markRead')}
+              {t(`business.help.${action.label}`)}
             </Button>
           )}
         </div>
@@ -106,28 +256,85 @@ function Article({ article, onRead }: { article: HelpArticle; onRead?: (id: stri
   )
 }
 
+/** The "On this screen" content; keyed by the URL value so the search resets with the screen. */
+function OnScreen({
+  articles,
+  searchable,
+  ...articleProps
+}: {
+  articles: readonly HelpArticle[]
+  searchable?: boolean
+  onRead?: (id: string) => void
+  onUnread?: (id: string) => void
+  linkTo?: (id: string) => string
+}) {
+  const t = useTelamonjsT()
+  const text = useText()
+  const [query, setQuery] = useState('')
+  const q = fold(query.trim())
+  const shown = q ? articles.filter(a => fold(text(a.title) ?? a.id).includes(q)) : articles
+
+  if (articles.length === 0) return <p className='text-sm text-muted-foreground'>{t('business.help.empty')}</p>
+  const list =
+    shown.length > 0 ? (
+      <div className='space-y-8'>
+        {shown.map(a => (
+          <Article key={a.id} article={a} {...articleProps} />
+        ))}
+      </div>
+    ) : (
+      <p className='text-sm text-muted-foreground'>{t('business.help.noResults')}</p>
+    )
+  if (!searchable) return list
+  return (
+    <div className='space-y-4'>
+      <Input
+        type='search'
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder={t('business.help.search')}
+        aria-label={t('business.help.searchLabel')}
+      />
+      {list}
+    </div>
+  )
+}
+
 /**
  * Help in a right-side drawer, opened by a URL param (`?help=<key>`): the app's articles for that
  * key under "On this screen", and an optional second tab. Closing removes the param. Open it from
  * a button in `AdminShell` `headerActions` (see `useActiveNavigation()` for the current area).
  */
-export function HelpDrawer({ getArticles, param = 'help', extraTab, onRead, title }: HelpDrawerProps) {
+export function HelpDrawer({
+  getArticles,
+  getArticle,
+  param = 'help',
+  extraTab,
+  searchable,
+  onRead,
+  onUnread,
+  title,
+}: HelpDrawerProps) {
   const t = useTelamonjsT()
   const text = useText()
   const { getParam, setParam } = useUrlSync()
+  const searchParams = useSearchParams()
+  const pathname = usePathname()
   const key = getParam(param)
-  const articles = key ? getArticles(key) : []
+  const single = key && getArticle ? getArticle(key) : undefined
+  const articles = single ? [single] : key ? getArticles(key) : []
+  // The current page with `param` pointing at the article, other params kept.
+  const linkTo = getArticle
+    ? (id: string) => {
+        const params = new URLSearchParams(searchParams.toString())
+        params.set(param, id)
+        return `${window.location.origin}${pathname}?${params.toString()}`
+      }
+    : undefined
 
-  const onScreen =
-    articles.length > 0 ? (
-      <div className='space-y-8'>
-        {articles.map(a => (
-          <Article key={a.id} article={a} onRead={onRead} />
-        ))}
-      </div>
-    ) : (
-      <p className='text-sm text-muted-foreground'>{t('business.help.empty')}</p>
-    )
+  const onScreen = (
+    <OnScreen key={key ?? ''} articles={articles} searchable={searchable} onRead={onRead} onUnread={onUnread} linkTo={linkTo} />
+  )
 
   return (
     <Sheet open={!!key} onOpenChange={open => !open && setParam(param, null, { replace: true })}>

@@ -8,8 +8,9 @@ import { TypeTable } from 'fumadocs-ui/components/type-table'
 A right-side drawer with your app's help articles for the screen the user is on. It opens when the
 URL has the param (`?help=<key>`, so a link can open it and it survives a reload), shows the
 articles you return for that key under "On this screen", and closing it removes the param.
-Articles are structured data, not markdown: a title, a summary, numbered steps, tips, related
-links and the day the article was last reviewed.
+Articles are structured data, not markdown: a title, a summary, "Before you start", numbered
+steps, "If something goes wrong", a video link, tips, related links, the day the article was last
+reviewed and the day the user read it.
 
 ```tsx
 'use client'
@@ -75,22 +76,67 @@ export function Help() {
 - **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
   title and a body), "Tips", "Related" links, and "Reviewed on" the `checkedAt` day (date-only,
   no time-zone shift). "Mark as read" shows only with `onRead`, and calls it with the article id.
+- **Sections** (each shown only when given): a video `media` link under the summary (opens in a new
+  tab, `rel="noopener noreferrer"`, not embedded), "Before you start" (`before`), the steps (a step
+  without `title` renders its body alone), "If something goes wrong" (`troubleshooting`, each a
+  problem and its fix), "Tips" and "Related".
+- **Read state**: with `readAt`, the article shows "Read on" that day (a bare `YYYY-MM-DD` as the
+  civil day, with no time-zone shift; a full date and time in the user's time zone) and no "Mark as
+  read"; with `onUnread`, "Mark as unread" calls it with the article id.
+- **Search**: with `searchable`, a search box above the "On this screen" articles filters them by
+  title, ignoring case and accents, with a line when nothing matches. It clears when the key
+  changes.
+- **One article by id**: with `getArticle`, the drawer first tries `getArticle(value)`; when it
+  returns an article, the drawer shows that article alone, otherwise it falls back to
+  `getArticles(value)`. It also adds "Copy link" to each article header: the current page's
+  absolute URL with `param` set to the article id (`?help=create-order`, other params kept), so
+  the link opens that article. It confirms with an inline "Link copied"; when the clipboard is not
+  available or refuses, it shows the link in a read-only field to copy by hand.
 - **Help button**: put it in `AdminShell` `headerActions`, which already sits at the right of the
   top bar next to the search; there is no separate slot for it. `useActiveNavigation()` gives the
   rail's active area (and item href) to pick the key; outside the rail layout it returns `{}`, so
   fall back to a key of your own, as above.
 - **Accessibility**: the drawer is a dialog named by its title and described by its description
   (`SheetDescription`, now exported from `@telamonjs/ui`); each article is an `article` named by
-  its heading; "Mark as read" is named with the article ("Mark as read: Create an order").
+  its heading; "Mark as read", "Mark as unread" and "Copy link" are named with the article ("Mark as
+  read: Create an order"); the search box is labelled; "Link copied" is announced from a status
+  region; the video link says it opens in a new tab.
+
+### Search, read state, sections and links to an article
+
+```tsx
+const all: HelpArticle[] = Object.values(articles).flat()
+
+const importProducts: HelpArticle = {
+  id: 'import-products',
+  title: 'Import products',
+  media: { kind: 'video', href: 'https://videos.example.org/import', title: 'Watch the walkthrough' },
+  before: ['Export the sheet as CSV.', 'Have the supplier codes at hand.'],
+  steps: [{ body: 'Drop the file on the page and check the preview.' }],
+  troubleshooting: [{ problem: 'The file is rejected', fix: 'Save it as UTF-8 and try again.' }],
+  readAt: '2026-11-03',
+}
+
+<HelpDrawer
+  getArticles={key => articles[key] ?? []}
+  getArticle={id => all.find(a => a.id === id)}
+  searchable
+  onRead={id => markRead(id)}
+  onUnread={id => markUnread(id)}
+/>
+```
 
 ## Props
 
 <TypeTable
   type={{
     getArticles: { description: 'The articles for the key in the URL param', type: '(key: string) => readonly HelpArticle[]', required: true },
+    getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link"', type: '(id: string) => HelpArticle | undefined' },
     param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
     extraTab: { description: 'A second tab after "On this screen"', type: '{ label: I18nText; content: ReactNode }' },
-    onRead: { description: 'Shows "Mark as read" on each article and receives its id', type: '(articleId: string) => void' },
+    searchable: { description: 'A search box filtering the "On this screen" articles by title', type: 'boolean', default: 'false' },
+    onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void' },
+    onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
   }}
 />
@@ -99,13 +145,17 @@ export function Help() {
 
 <TypeTable
   type={{
-    id: { description: 'Unique id, passed to onRead', type: 'string', required: true },
+    id: { description: 'Unique id, passed to onRead / onUnread and used by "Copy link"', type: 'string', required: true },
     title: { description: 'Article heading', type: 'I18nText', required: true },
     summary: { description: 'One or two lines under the title', type: 'I18nText' },
-    steps: { description: 'Numbered steps', type: 'Array<{ title: I18nText; body: ReactNode }>', required: true },
+    before: { description: 'Shown under "Before you start", ahead of the steps', type: 'ReactNode[]' },
+    steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>', required: true },
+    troubleshooting: { description: 'Shown under "If something goes wrong", after the steps', type: 'Array<{ problem: ReactNode; fix: ReactNode }>' },
+    media: { description: 'A video as an external link (new tab), not embedded', type: "{ kind: 'video'; href: string; title: I18nText }" },
     tips: { description: 'Shown under "Tips"', type: 'ReactNode[]' },
     related: { description: 'Shown under "Related" as links', type: 'Array<{ title: I18nText; href: string }>' },
     checkedAt: { description: 'Day the article was last reviewed (date-only)', type: 'Date | string' },
+    readAt: { description: 'When the user read it: "Read on <date>", and "Mark as unread" instead of "Mark as read"', type: 'Date | string' },
   }}
 />
 
