@@ -102,7 +102,7 @@ export const business = {
     empty: 'Nenhuma nota de versão ainda',
   },
   help: {
-    title: 'Guia de uso',
+    title: 'Ajuda',
     description: 'Guias do que você está vendo',
     onThisScreen: 'Nesta tela',
     tips: 'Dicas',

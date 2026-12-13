@@ -142,7 +142,7 @@ describe('HelpDrawer', () => {
     it('uses a custom title and localizes in pt-BR', () => {
       mockSearch = 'help=nothing'
       render(<HelpDrawer getArticles={() => []} />)
-      expect(screen.getByRole('dialog', { name: 'Guia de uso' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Ajuda' })).toBeInTheDocument()
       expect(screen.getByText('Ainda não há guia para esta tela.')).toBeInTheDocument()
     })
   })
