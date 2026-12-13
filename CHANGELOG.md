@@ -1,5 +1,13 @@
 # Changelog
 
+## ui 1.44.0 (2026-12-13)
+
+- `@telamonjs/ui/business`: `ReadinessChecklist`, a verified go-live checklist. It has groups, statuses, a percentage over the counted checks, the blocking failures first and `onNotUsed`/`onCountAgain`.
+- `@telamonjs/ui/business`: `ReleaseNotesToast` and `ReleaseNotesList`. The toast is a non-modal notice, shown once per session and never over an open dialog. The list groups notes by day and marks the ones after `seenAt` as new.
+- `@telamonjs/ui/business`: `HelpDrawer`, a help side panel opened by a URL param. It renders structured articles (no markdown) and accepts an optional second tab.
+- `@telamonjs/ui/detail`: `DetailAlert` takes `items` (with links) and `max`, then shows "and N more", with `role="status"`.
+- Root: `useActiveNavigation()` (the rail's active area and item; `{}` outside rail mode) and `SheetDescription`.
+
 ## ui 1.43.1 (2026-12-13)
 
 - `@telamonjs/ui` row actions with `confirmDialog` (the `ListPage` delete included): a failure keeps the dialog open and shows the error message inside it, not only in a passing toast.
