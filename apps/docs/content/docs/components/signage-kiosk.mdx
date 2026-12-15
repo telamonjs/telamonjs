@@ -1,0 +1,112 @@
+---
+title: SignagePanel / KioskLayout
+description: A full-screen call display for a TV and a touch kiosk layout with an idle timeout
+---
+
+import { TypeTable } from 'fumadocs-ui/components/type-table'
+
+Two full-screen, shell-less components for screens nobody sits in front of. `SignagePanel` is a
+call display on a TV (a queue, a pharmacy counter, a waiting room); `KioskLayout` wraps a touch
+kiosk (self check-in, a ticket dispenser). Both render outside `AdminShell`: give them their own
+route, with no navigation around them.
+
+```tsx
+'use client'
+import { KioskLayout, SignagePanel } from '@telamonjs/ui/business'
+
+export function CallScreen({ calls, online }: { calls: Call[]; online: boolean }) {
+  const [current, ...history] = calls
+  return (
+    <SignagePanel
+      title='Front desk'
+      current={current}
+      history={history}
+      connected={online}
+      chime='/sounds/chime.mp3'
+      clock
+    />
+  )
+}
+
+export function CheckIn() {
+  const router = useRouter()
+  return (
+    <KioskLayout idleTimeoutSeconds={60} onIdle={() => router.replace('/kiosk')}>
+      <CheckInSteps />
+    </KioskLayout>
+  )
+}
+```
+
+---
+
+## SignagePanel
+
+- **Layout**: the root is `min-h-dvh w-full` on `bg-background`. The current call is in a card,
+  its `code` huge, then `label` and `place` below. Earlier calls are a list beside it from the `lg`
+  breakpoint (a 16:9 TV) and below it on narrower screens. Text sizes use `clamp()` with `vw`
+  units, so they scale with the screen and stay readable from a distance.
+- **History**: shown in the order you pass it, capped at `historySize` (default 5). With no
+  entries, the current call takes the whole width.
+- **Announcements**: the current call region is `aria-live="polite"` and `aria-atomic`, so a new
+  call is announced once. Its content is keyed by `id`: a re-call of the same code (a new `id`) is
+  announced again.
+- **Offline**: `connected={false}` shows a banner ("Offline. Reconnecting...") with `role="status"`.
+  The component only shows the state; reconnecting (a WebSocket, polling) is the app's job.
+- **Clock**: `clock` shows `HH:mm` in the top corner, formatted with the app's locale and time zone.
+  It reads the same page clock as [`ElapsedTime` and `Countdown`](/docs/components/time-display)
+  and re-renders once a minute.
+- With no `current`, the localized "Waiting for calls".
+
+### Chime and the sound button
+
+`chime` is an audio URL played each time `current.id` changes. It does not play for the call
+already there on the first render, nor when only `history` changes.
+
+Browsers block audio until the user interacts with the page, and a TV usually has nobody
+touching it. So, with `chime`, a large "Tap to enable sound" button sits in the bottom corner
+until a play succeeds. Tapping it plays the audio muted, inside the gesture, which counts as
+permission for the plays that follow, then hides the button. If a later play is blocked (the
+browser was restarted, the page reloaded), the button shows again. In a browser that allows
+autoplay, the first chime succeeds and hides it on its own. Without `chime`, there is no button.
+
+One `HTMLAudioElement` is created on the first play and reused.
+
+<TypeTable
+  type={{
+    current: { description: 'The latest call, shown big', type: 'SignageCall' },
+    history: { description: 'Earlier calls, in the order to show them', type: 'readonly SignageCall[]' },
+    historySize: { description: 'How many history entries to show', type: 'number', default: '5' },
+    connected: { description: 'False shows the offline banner', type: 'boolean', default: 'true' },
+    chime: { description: 'Audio URL played when `current.id` changes', type: 'string' },
+    clock: { description: 'Shows an HH:mm clock in the corner', type: 'boolean' },
+    title: { description: "Heading area: the unit's name or logo", type: 'ReactNode' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>
+
+`SignageCall` is `{ id: string; code: string; label?: string; place?: string }`. `id` tells calls
+apart, so calling the same `code` again needs a new `id`.
+
+## KioskLayout
+
+- **Layout**: the root is `min-h-dvh w-full` with a larger base font (`text-xl`), `select-none`,
+  `touch-manipulation` (no double-tap zoom delay) and no context menu on long press. There is no
+  navigation and no on-screen keyboard.
+- **Touch targets**: every `button` and `a` inside gets a minimum of 64px in height and width
+  (`[&_button]:min-h-16 [&_button]:min-w-16`, same for `a`). An inline link ignores
+  `min-height`: give links you use as targets `block` or `flex` display.
+- **Idle**: with both `idleTimeoutSeconds` and `onIdle`, one timer starts on mount and restarts on
+  every `pointerdown`, `keydown` and `touchstart` anywhere in the document (dialogs rendered in a
+  portal count too). When it runs out, `onIdle` is called once; the next interaction arms it
+  again. A new `onIdle` function does not restart the timer (the latest one is called); a new
+  `idleTimeoutSeconds` does.
+
+<TypeTable
+  type={{
+    children: { description: 'The kiosk screens', type: 'ReactNode' },
+    idleTimeoutSeconds: { description: 'Seconds without input before `onIdle`', type: 'number' },
+    onIdle: { description: 'Called once when the kiosk goes idle (reset to the start screen, sign out)', type: '() => void' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>

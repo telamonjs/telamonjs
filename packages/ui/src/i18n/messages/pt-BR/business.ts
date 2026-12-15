@@ -131,6 +131,13 @@ export const business = {
     minutesLeft: '{count, plural, one {Falta # minuto} other {Faltam # minutos}}',
     secondsLeft: '{count, plural, one {Falta # segundo} other {Faltam # segundos}}',
   },
+  signage: {
+    current: 'Chamada atual',
+    history: 'Chamadas anteriores',
+    waiting: 'Aguardando chamadas',
+    offline: 'Sem conexão. Reconectando...',
+    enableSound: 'Toque para ativar o som',
+  },
   pagination: {
     active: 'Ativo',
     inactive: 'Inativo',

@@ -39,3 +39,9 @@ export type { ElapsedTimeProps, ElapsedTimeThreshold } from './ElapsedTime'
 
 export { Countdown } from './Countdown'
 export type { CountdownProps } from './Countdown'
+
+export { SignagePanel } from './SignagePanel'
+export type { SignageCall, SignagePanelProps } from './SignagePanel'
+
+export { KioskLayout } from './KioskLayout'
+export type { KioskLayoutProps } from './KioskLayout'

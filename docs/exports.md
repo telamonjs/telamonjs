@@ -732,9 +732,11 @@ Runtime:
 - `ElapsedTime`
 - `HelpDrawer`
 - `KanbanBoard`
+- `KioskLayout`
 - `ReadinessChecklist`
 - `ReleaseNotesList`
 - `ReleaseNotesToast`
+- `SignagePanel`
 - `Timeline`
 - `TriageQueue`
 
@@ -750,6 +752,7 @@ Types:
 - `KanbanBoardProps` (type)
 - `KanbanCard` (type)
 - `KanbanColumn` (type)
+- `KioskLayoutProps` (type)
 - `ReadinessChecklistProps` (type)
 - `ReadinessGroup` (type)
 - `ReadinessItem` (type)
@@ -758,6 +761,8 @@ Types:
 - `ReleaseNoteKind` (type)
 - `ReleaseNotesListProps` (type)
 - `ReleaseNotesToastProps` (type)
+- `SignageCall` (type)
+- `SignagePanelProps` (type)
 - `TimelineItem` (type)
 - `TimelineProps` (type)
 - `TriageAction` (type)
