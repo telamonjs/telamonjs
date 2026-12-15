@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.45.2 (2026-12-15)
+
+- `@telamonjs/ui` popovers no longer freeze the page on touch devices. A tap no longer counts as a hover, and popovers inside a `Dialog` or `Sheet` stay non-modal, so nothing outside them stops responding. A mouse hover still opens hover popovers before any click, and lists inside dialogs keep scrolling by touch and by wheel.
+
 ## ui 1.45.1 (2026-12-15)
 
 - `@telamonjs/ui` bulk actions: a `handler` that resolves `{ cancelled: true }` (the user closed a dialog it opened) ends quietly. There is no error toast and no refresh, and the selection stays.
