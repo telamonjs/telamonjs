@@ -16,6 +16,12 @@ export const MOBILE_FULLSCREEN_SHEET =
   '[&>[data-slot=sheet-close]]:h-10 [&>[data-slot=sheet-close]]:w-10 ' +
   '[&>[data-slot=sheet-close]]:inline-flex [&>[data-slot=sheet-close]]:items-center [&>[data-slot=sheet-close]]:justify-center'
 
+/** Any other Sheet on a phone: its close button as a 40px target. @internal */
+export const SHEET_CLOSE_TARGET =
+  '[&>[data-slot=sheet-close]]:top-2 [&>[data-slot=sheet-close]]:right-2 ' +
+  '[&>[data-slot=sheet-close]]:h-10 [&>[data-slot=sheet-close]]:w-10 ' +
+  '[&>[data-slot=sheet-close]]:inline-flex [&>[data-slot=sheet-close]]:items-center [&>[data-slot=sheet-close]]:justify-center'
+
 /** Header slot: never scrolls, below the iOS status bar/notch. @internal */
 export const MOBILE_DIALOG_HEADER = 'shrink-0 pt-[env(safe-area-inset-top)]'
 /** Body slot: the only part that scrolls. @internal */

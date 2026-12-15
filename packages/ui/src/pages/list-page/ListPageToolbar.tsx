@@ -1,7 +1,7 @@
 'use client'
 
 import { prefetchCreateDialog } from './prefetch-create-dialog'
-import { Fragment, useMemo, useRef, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { TabToolbar } from '../../components/toolbar/TabToolbar'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
@@ -20,10 +20,25 @@ import { DropdownMenuItem } from '../../ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { cn } from '../../utils'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
-import { MoreHorizontal, RefreshCw, SlidersHorizontal, X } from 'lucide-react'
+import { useIsMobile } from '../../hooks/use-mobile'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '../../ui/sheet'
+import {
+  Download,
+  MoreHorizontal,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { resolveColumns } from './resolve-columns'
 import type { ActiveFilterChip } from './types'
 import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
+import { SHEET_CLOSE_TARGET } from '../../components/dialog/mobile-fullscreen'
 
 /**
  * Counter label → `TabToolbar.Counter` props. A MessageRef whose message uses `{count}` (ICU plural)
@@ -158,9 +173,11 @@ export function ListPageToolbar<TData>({
     open: filtersOpen,
     setOpen: setFiltersOpen,
     triggerProps: filtersTriggerProps,
-    contentProps: filtersContentProps
+    contentProps: filtersContentProps,
   } = filtersHover
   const counter = useCounterLabel(list.toolbar?.counterLabel)
+  // Phone: the filters live in a sheet opened by the Filters icon button
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState(false)
   // `onExport` alone shows the menu too (the app exports; no rows needed)
   const exportEnabled = Boolean(list.enableExport || list.onExport)
   const exportColumns = useMemo(
@@ -191,6 +208,279 @@ export function ListPageToolbar<TData>({
   const chips = [...moreChips, ...activeFilters]
   const showFiltersButton = Boolean(filtersPanel) || moreFilters.length > 0
   const actionsMenu = list.toolbar?.actionsMenu && exportEnabled
+  const isMobile = useIsMobile()
+
+  // Active filters: what is cutting the list, removable one by one
+  const activeChips = chips.length > 0 && (
+    <div
+      className='flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b'
+      data-testid='list-active-filters'
+    >
+      {chips.map(c => (
+        <Badge
+          key={c.key}
+          variant='secondary'
+          className='gap-1 pr-1 font-normal'
+        >
+          {c.label}
+          <button
+            type='button'
+            onClick={c.onRemove}
+            aria-label={`${t('list.clearFilters')}: ${c.label}`}
+            className='rounded-sm p-0.5 hover:bg-muted-foreground/20'
+          >
+            <X className='h-3 w-3' />
+          </button>
+        </Badge>
+      ))}
+      <Button
+        data-testid='list-clear-filters'
+        variant='link'
+        size='sm'
+        className='h-6 px-1 text-xs'
+        onClick={() => {
+          moreChips.forEach(c => c.onRemove())
+          onClearFilters?.()
+        }}
+      >
+        {t('list.clearFilters')}
+      </Button>
+    </div>
+  )
+
+  // `more` options of the button filters: the Filters panel (popover or sheet)
+  const moreFiltersContent = moreFilters.map(({ f, more }) => {
+    const current = valueOf(f)
+    return (
+      <div key={f.key} className='space-y-1.5'>
+        <div className='text-xs font-medium text-muted-foreground'>
+          {text(f.label)}
+        </div>
+        <div className='flex flex-wrap gap-1.5'>
+          {more.map(o => (
+            <Button
+              key={o.value}
+              data-testid={`list-filter-option-${f.key}-${o.value}`}
+              variant='outline'
+              size='sm'
+              className={cn(
+                'h-7 gap-1.5',
+                current === o.value &&
+                  (o.activeClass || 'bg-muted font-semibold')
+              )}
+              onClick={() =>
+                onFilterChange(
+                  f.key,
+                  current === o.value ? resetOf(f) : o.value
+                )
+              }
+            >
+              {o.dot && <span className={cn('h-2 w-2 rounded-full', o.dot)} />}
+              {text(o.label)}
+            </Button>
+          ))}
+        </div>
+      </div>
+    )
+  })
+
+  if (isMobile) {
+    const selectFilters = (list.toolbar?.filters ?? []).filter(
+      f => f.displayMode === 'select'
+    )
+    const statusFilters = (list.toolbar?.filters ?? []).filter(
+      f => f.displayMode !== 'select'
+    )
+    const hasSheet =
+      showFiltersButton || Boolean(toolbarPrepend) || selectFilters.length > 0
+    const activeCount =
+      chips.length + selectFilters.filter(f => valueOf(f) !== resetOf(f)).length
+    const iconButton = 'h-10 w-10 shrink-0 p-0'
+    const exportMenuNode = (trigger: ReactNode, children?: ReactNode) => (
+      <ExportMenu<TData>
+        data={exportData ?? []}
+        columns={exportColumns}
+        currentPageRows={exportData ?? []}
+        filename={list.exportFilename || exportFilename}
+        formats={list.exportFormats}
+        {...exportMenu}
+        trigger={trigger}
+      >
+        {children}
+      </ExportMenu>
+    )
+
+    return (
+      <>
+        <div
+          data-slot='list-toolbar-mobile'
+          className='flex flex-col gap-2 border-b bg-background px-3 py-2'
+        >
+          {/* Row 1: search + Filters */}
+          <div data-slot='list-toolbar-row' className='flex items-center gap-2'>
+            {list.toolbar?.showSearch !== false && (
+              <TabToolbar.Search
+                placeholder={text(list.searchPlaceholder) || t('list.search')}
+                value={localSearch}
+                onChange={onSearchChange}
+                // text-base: iOS zooms into a focused field under 16px
+                className='w-auto min-w-0 flex-1 [&_input]:h-10 [&_input]:text-base [&_svg]:top-3'
+              />
+            )}
+            {hasSheet && (
+              <Sheet open={filtersSheetOpen} onOpenChange={setFiltersSheetOpen}>
+                <SheetTrigger asChild>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className={cn(
+                      'relative',
+                      iconButton,
+                      list.toolbar?.showSearch === false && 'ml-auto'
+                    )}
+                    aria-label={t('list.filters')}
+                    data-testid='list-filters-trigger'
+                  >
+                    <SlidersHorizontal className='h-4 w-4' />
+                    {activeCount > 0 && (
+                      <Badge className='absolute -right-1.5 -top-1.5 h-5 min-w-5 justify-center px-1'>
+                        {activeCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent
+                  side='bottom'
+                  className={cn(
+                    'max-h-[85dvh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]',
+                    SHEET_CLOSE_TARGET
+                  )}
+                  aria-describedby={undefined}
+                >
+                  <SheetHeader className='pr-8 text-left'>
+                    <SheetTitle>{t('list.filters')}</SheetTitle>
+                  </SheetHeader>
+                  <div className='mt-4 flex flex-col items-stretch gap-4'>
+                    {toolbarPrepend}
+                    {selectFilters.map(filter => (
+                      <TabToolbar.FilterSelect
+                        key={filter.key}
+                        options={filter.options.map(o => ({
+                          ...o,
+                          label: text(o.label) ?? '',
+                        }))}
+                        value={valueOf(filter)}
+                        onChange={value => onFilterChange(filter.key, value)}
+                        label={text(filter.label)}
+                        className={cn(
+                          'h-10 w-full justify-start',
+                          filter.className
+                        )}
+                      />
+                    ))}
+                    {moreFiltersContent}
+                    {filtersPanel}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            )}
+          </div>
+
+          {/* Row 2: status buttons, then the actions */}
+          <div data-slot='list-toolbar-row' className='flex items-center gap-2'>
+            <div className='flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-hide'>
+              {statusFilters.map(filter => (
+                // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid internally (TabToolbar.tsx)
+                <TabToolbar.FilterButtons
+                  key={filter.key}
+                  options={filter.options
+                    .filter(o => !o.more)
+                    .map(o => ({ ...o, label: text(o.label) ?? '' }))}
+                  value={valueOf(filter)}
+                  onChange={value => onFilterChange(filter.key, value)}
+                  className={cn('h-10 [&>button]:h-10', filter.className)}
+                  allValue={filter.allValue}
+                  showAll={filter.showAll}
+                />
+              ))}
+              {toolbarContent}
+            </div>
+
+            {exportEnabled &&
+              !actionsMenu &&
+              exportMenuNode(
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className={iconButton}
+                  aria-label={t('data.export')}
+                  data-testid='export-menu-trigger'
+                >
+                  <Download className='h-4 w-4' />
+                </Button>
+              )}
+
+            <ListToolbarSlot />
+
+            {list.toolbar?.showRefresh !== false && !actionsMenu && (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => void onRefresh()}
+                disabled={isFetching}
+                className={iconButton}
+                aria-label={t('list.refresh')}
+              >
+                <RefreshCw
+                  className={cn('h-4 w-4', isFetching && 'animate-spin')}
+                />
+              </Button>
+            )}
+
+            {actionsMenu &&
+              exportMenuNode(
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className={iconButton}
+                  aria-label={t('list.moreActions')}
+                  data-testid='list-actions-menu'
+                >
+                  <MoreHorizontal className='h-4 w-4' />
+                </Button>,
+                list.toolbar?.showRefresh !== false && (
+                  <DropdownMenuItem onClick={() => void onRefresh()}>
+                    <RefreshCw
+                      className={cn('h-4 w-4', isFetching && 'animate-spin')}
+                    />
+                    <span className='ml-2'>{t('list.refresh')}</span>
+                  </DropdownMenuItem>
+                )
+              )}
+
+            {showAddButton && list.toolbar?.showAdd !== false && (
+              // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
+              <TabToolbar.AddButton
+                onClick={onAdd}
+                onPrefetch={prefetchCreateDialog}
+                className='h-10 shrink-0'
+              />
+            )}
+          </div>
+
+          {list.toolbar?.showCounter !== false && !loading && (
+            <TabToolbar.Counter
+              count={total}
+              label={counter.label}
+              countIncluded={counter.countIncluded}
+              className='ml-0 -mt-1 leading-none'
+            />
+          )}
+        </div>
+        {activeChips}
+      </>
+    )
+  }
 
   return (
     <>
@@ -287,44 +577,7 @@ export function ListPageToolbar<TData>({
                 filtersTouched.current = true
               }}
             >
-              {moreFilters.map(({ f, more }) => {
-                const current = valueOf(f)
-                return (
-                  <div key={f.key} className='space-y-1.5'>
-                    <div className='text-xs font-medium text-muted-foreground'>
-                      {text(f.label)}
-                    </div>
-                    <div className='flex flex-wrap gap-1.5'>
-                      {more.map(o => (
-                        <Button
-                          key={o.value}
-                          data-testid={`list-filter-option-${f.key}-${o.value}`}
-                          variant='outline'
-                          size='sm'
-                          className={cn(
-                            'h-7 gap-1.5',
-                            current === o.value &&
-                              (o.activeClass || 'bg-muted font-semibold')
-                          )}
-                          onClick={() =>
-                            onFilterChange(
-                              f.key,
-                              current === o.value ? resetOf(f) : o.value
-                            )
-                          }
-                        >
-                          {o.dot && (
-                            <span
-                              className={cn('h-2 w-2 rounded-full', o.dot)}
-                            />
-                          )}
-                          {text(o.label)}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
+              {moreFiltersContent}
               {filtersPanel}
             </PopoverContent>
           </Popover>
@@ -408,43 +661,7 @@ export function ListPageToolbar<TData>({
         </div>
       </TabToolbar>
 
-      {/* Active filters: what is cutting the list, removable one by one */}
-      {chips.length > 0 && (
-        <div
-          className='flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b'
-          data-testid='list-active-filters'
-        >
-          {chips.map(c => (
-            <Badge
-              key={c.key}
-              variant='secondary'
-              className='gap-1 pr-1 font-normal'
-            >
-              {c.label}
-              <button
-                type='button'
-                onClick={c.onRemove}
-                aria-label={`${t('list.clearFilters')}: ${c.label}`}
-                className='rounded-sm p-0.5 hover:bg-muted-foreground/20'
-              >
-                <X className='h-3 w-3' />
-              </button>
-            </Badge>
-          ))}
-          <Button
-            data-testid='list-clear-filters'
-            variant='link'
-            size='sm'
-            className='h-6 px-1 text-xs'
-            onClick={() => {
-              moreChips.forEach(c => c.onRemove())
-              onClearFilters?.()
-            }}
-          >
-            {t('list.clearFilters')}
-          </Button>
-        </div>
-      )}
+      {activeChips}
     </>
   )
 }
