@@ -8,6 +8,7 @@ import { Button } from '../../ui/button'
 import { StatusIndicator } from '../../dashboard/StatusIndicator'
 import { type DashboardStatus } from '../../types/dashboard'
 import { useShellPage } from './ShellPageContext'
+import { useIsMobile } from '../../hooks/use-mobile'
 import { useInSection, useListToolbarSlot } from './SectionContext'
 import type { IconComponent } from '../../types/menu'
 import { getIcon } from '../../utils/icon'
@@ -97,6 +98,8 @@ export function AdminHeader({
   const shell = useShellPage()
   const compact = useInSection() && inSection === 'compact'
   const listSlot = useListToolbarSlot()
+  // Phone: one tight line — no description, no fullscreen (the page already fills the screen)
+  const isMobile = useIsMobile()
 
   if (compact) {
     const trailing =
@@ -108,10 +111,18 @@ export function AdminHeader({
       ) : null
     // In a ListPage header: one single row, the actions in its toolbar (the
     // slot node exists after the toolbar mounts — nothing until then, SSR included)
-    if (listSlot) return trailing && listSlot.node ? createPortal(trailing, listSlot.node) : null
+    if (listSlot)
+      return trailing && listSlot.node
+        ? createPortal(trailing, listSlot.node)
+        : null
     if (!trailing) return null
     return (
-      <div className={cn('flex items-center justify-end gap-2 px-4 py-2 border-b shrink-0', className)}>
+      <div
+        className={cn(
+          'flex items-center justify-end gap-2 px-4 py-2 border-b shrink-0',
+          className
+        )}
+      >
         {trailing}
       </div>
     )
@@ -119,12 +130,13 @@ export function AdminHeader({
 
   const isFullscreen = isFullscreenProp ?? shell?.isFullscreen ?? false
   const onToggle = onFullscreenToggleProp ?? shell?.toggleFullscreen
-  const showFullscreen = allowFullscreen && !!onToggle
+  const showFullscreen = allowFullscreen && !!onToggle && !isMobile
 
   return (
     <div
       className={cn(
-        'flex items-center justify-between px-4 py-3 border-b bg-background/95 backdrop-blur-sm shrink-0',
+        'flex items-center justify-between border-b bg-background/95 backdrop-blur-sm shrink-0',
+        isMobile ? 'gap-2 px-3 py-2' : 'px-4 py-3',
         className
       )}
     >
@@ -141,12 +153,15 @@ export function AdminHeader({
             </h1>
             {badges}
           </div>
-          {description != null && description !== false && description !== '' && (
-            // div, not p: a ReactNode description may hold block elements
-            <div className='text-xs text-muted-foreground truncate'>
-              {isMessageRef(description) ? text(description) : description}
-            </div>
-          )}
+          {!isMobile &&
+            description != null &&
+            description !== false &&
+            description !== '' && (
+              // div, not p: a ReactNode description may hold block elements
+              <div className='text-xs text-muted-foreground truncate'>
+                {isMessageRef(description) ? text(description) : description}
+              </div>
+            )}
         </div>
       </div>
       <div className='flex items-center gap-2 shrink-0'>
@@ -158,8 +173,14 @@ export function AdminHeader({
             size='sm'
             onClick={onToggle}
             className='h-7 w-7 p-0'
-            title={isFullscreen ? t('shell.exitFullscreenHint') : t('shell.fullscreen')}
-            aria-label={isFullscreen ? t('shell.exitFullscreen') : t('shell.fullscreen')}
+            title={
+              isFullscreen
+                ? t('shell.exitFullscreenHint')
+                : t('shell.fullscreen')
+            }
+            aria-label={
+              isFullscreen ? t('shell.exitFullscreen') : t('shell.fullscreen')
+            }
           >
             {isFullscreen ? (
               <Minimize2 className='h-3.5 w-3.5' />
