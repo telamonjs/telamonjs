@@ -220,6 +220,42 @@ A list page that keeps its own `header` can also be mounted as is: in a section,
 
 ---
 
+## Lists on mobile
+
+Below `md` (768px) an infinite list keeps its table by default. To fit a phone:
+
+- **Give it a height.** Inside `AdminPortal`/`ContentPortal`, pass `mobileFill`: the open section
+  becomes a bounded column that scrolls on its own, so the list scrolls inside its own container
+  and any other section (a report, a form) scrolls inside the panel. No scroll wrapper of yours is
+  needed.
+- **Cards instead of rows**, opt-in: `list.mobile: 'cards'`. Each row becomes a card; a tap does
+  what a row click does, the row actions go to the card's "..." menu and, with bulk actions, each
+  card keeps its checkbox. Pass `cardComponent` to draw the card yourself; otherwise it is built
+  from the columns' `meta.mobile`:
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  mobile: 'cards',
+  columns: [
+    { accessorKey: 'number', header: 'Order', meta: { mobile: 'title' } },
+    { accessorKey: 'customer.name', header: 'Customer', meta: { mobile: 'subtitle' } },
+    { accessorKey: 'status', header: 'Status', meta: { mobile: 'detail' }, cell: statusCell },
+    { accessorKey: 'total', header: 'Total', meta: { mobile: 'detail' } },
+    { accessorKey: 'notes', header: 'Notes', meta: { mobile: false } },
+  ],
+},
+```
+
+`'title'` is the bold first line, `'subtitle'` the line under it, `'detail'` a "label: value"
+line (up to three), `false` leaves the column out. Cells render with the column's own `cell`.
+Without any `meta.mobile`, the first column is the title and the next two are details.
+
+If the list keeps its table on phones, `actionsConfig.display.mode: 'auto'` moves every row
+action into the "..." menu below 768px and keeps them inline on larger screens.
+
+---
+
 ## Features
 
 **Built-in:**
@@ -230,7 +266,7 @@ A list page that keeps its own `header` can also be mounted as is: in a section,
 - ✅ Filtering (column filters and `list.toolbar.filters`)
 - ✅ Row actions (contextual menu) and header actions (toolbar buttons)
 - ✅ Create/edit/view/delete dialogs from `config.dialogs` + `config.mutations`
-- ✅ Mobile-responsive (switches to cards)
+- ✅ Mobile-responsive: the paginated table switches to cards; an infinite list does with `list.mobile: 'cards'` ([Lists on mobile](#lists-on-mobile))
 - ✅ Loading, empty, and error states
 - ✅ Excel/CSV/PDF export (`list.enableExport`): the loaded rows, every matching row (`list.exportAll`) or your backend (`list.onExport`) — see [exporting every row](/docs/patterns/listpage-pattern#exporting-every-row-or-exporting-on-the-server)
 
