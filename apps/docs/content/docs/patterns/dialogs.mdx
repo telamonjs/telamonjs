@@ -118,13 +118,24 @@ dialogs: {
 
 - `dialogHeight: 'auto'` sizes to the content, capped at 90vh. Use `'full'` instead of
   hand-written `h-[90vh]`-style classes when the height must stay fixed.
-- `dialogClassName` also reaches the mobile Sheet, minus width/height utilities.
+- `dialogClassName` also reaches the mobile full-screen dialog, minus width/height utilities.
 
 ### Desktop and mobile
 
-Create and edit render a centered `Dialog` on desktop and a bottom `Sheet` (90vh, slide-up)
-below the Tailwind `md` breakpoint (768px, via `useIsMobile()`). The config-driven view
-dialog always stays a centered dialog.
+Create, edit and view render a centered `Dialog` on desktop and fill the screen below the
+Tailwind `md` breakpoint (768px, via `useIsMobile()`); `DialogFrame` and `SplitDialogFrame`
+do the same. On a phone:
+
+- The header (title, close button) and the footer never scroll; only the body does. The
+  height follows the visible viewport (`h-dvh`) and the iOS safe areas pad the top and bottom.
+- A rich `headerConfig` header shows the record first, then its stats as a compact strip
+  (up to three side by side, more scroll sideways).
+- The view footer is `[trash] [Edit ......]`: Delete is an icon whose `aria-label` is the
+  full delete text (the confirmation is unchanged) and Close goes away (the close button,
+  Esc and back close). Forms drop Cancel and the submit button takes the row.
+
+`forceDesktopMode` on `ViewDialog`, `DialogFrame` or `SplitDialogFrame` keeps the centered
+dialog on a phone.
 
 ### Tabs and the form footer
 
@@ -660,7 +671,7 @@ The library dialogs share one footer look. If you build your own around `AdminFo
 - Rich header via `headerConfig` (stats only matter on view); `renderHeader` only when needed
 - Sections have an `icon`; nested collections sit in `editOnly` sections
 - View content: `ContentTabs` with `flush` and a fixed tab height up to ~5 areas, `portal` beyond
-- ESC closes, focus is trapped, a dirty form asks before discarding; mobile shows a Sheet for create/edit
+- ESC closes, focus is trapped, a dirty form asks before discarding; on a phone the dialogs fill the screen
 
 ---
 

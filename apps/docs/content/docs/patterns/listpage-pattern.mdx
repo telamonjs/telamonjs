@@ -168,7 +168,7 @@ export default function UsersPage() {
 | `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra toolbar buttons |
 | `toolbarPrepend` / `toolbarContent` | `ReactNode` | Custom toolbar content before search / after filters |
 | `filtersPanel`, `activeFilters`, `onClearFilters`, `footerContent` | | Second toolbar level (see below) |
-| `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view of the paginated table (the infinite list has no mobile cards) |
+| `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view: the paginated table, and an infinite list with `list.mobile: 'cards'` |
 | `embedded` | `boolean` | Render inside a container that owns the toolbar (e.g. a tab) |
 | `header` | `ReactNode` | Bars, alerts or status panels above the toolbar, inside the list (see [Content above the list](#content-above-the-list)) |
 | `dialogUrlSync` | `boolean` | Set `false` for a ListPage inside another ListPage's dialog (see [Dialogs](#dialogs)) |

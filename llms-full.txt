@@ -2878,7 +2878,7 @@ export default function UsersPage() {
 | `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra toolbar buttons |
 | `toolbarPrepend` / `toolbarContent` | `ReactNode` | Custom toolbar content before search / after filters |
 | `filtersPanel`, `activeFilters`, `onClearFilters`, `footerContent` | | Second toolbar level (see below) |
-| `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view of the paginated table (the infinite list has no mobile cards) |
+| `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view: the paginated table, and an infinite list with `list.mobile: 'cards'` |
 | `embedded` | `boolean` | Render inside a container that owns the toolbar (e.g. a tab) |
 | `header` | `ReactNode` | Bars, alerts or status panels above the toolbar, inside the list (see [Content above the list](#content-above-the-list)) |
 | `dialogUrlSync` | `boolean` | Set `false` for a ListPage inside another ListPage's dialog (see [Dialogs](#dialogs)) |
@@ -3599,13 +3599,24 @@ dialogs: {
 
 - `dialogHeight: 'auto'` sizes to the content, capped at 90vh. Use `'full'` instead of
   hand-written `h-[90vh]`-style classes when the height must stay fixed.
-- `dialogClassName` also reaches the mobile Sheet, minus width/height utilities.
+- `dialogClassName` also reaches the mobile full-screen dialog, minus width/height utilities.
 
 ### Desktop and mobile
 
-Create and edit render a centered `Dialog` on desktop and a bottom `Sheet` (90vh, slide-up)
-below the Tailwind `md` breakpoint (768px, via `useIsMobile()`). The config-driven view
-dialog always stays a centered dialog.
+Create, edit and view render a centered `Dialog` on desktop and fill the screen below the
+Tailwind `md` breakpoint (768px, via `useIsMobile()`); `DialogFrame` and `SplitDialogFrame`
+do the same. On a phone:
+
+- The header (title, close button) and the footer never scroll; only the body does. The
+  height follows the visible viewport (`h-dvh`) and the iOS safe areas pad the top and bottom.
+- A rich `headerConfig` header shows the record first, then its stats as a compact strip
+  (up to three side by side, more scroll sideways).
+- The view footer is `[trash] [Edit ......]`: Delete is an icon whose `aria-label` is the
+  full delete text (the confirmation is unchanged) and Close goes away (the close button,
+  Esc and back close). Forms drop Cancel and the submit button takes the row.
+
+`forceDesktopMode` on `ViewDialog`, `DialogFrame` or `SplitDialogFrame` keeps the centered
+dialog on a phone.
 
 ### Tabs and the form footer
 
@@ -4141,7 +4152,7 @@ The library dialogs share one footer look. If you build your own around `AdminFo
 - Rich header via `headerConfig` (stats only matter on view); `renderHeader` only when needed
 - Sections have an `icon`; nested collections sit in `editOnly` sections
 - View content: `ContentTabs` with `flush` and a fixed tab height up to ~5 areas, `portal` beyond
-- ESC closes, focus is trapped, a dirty form asks before discarding; mobile shows a Sheet for create/edit
+- ESC closes, focus is trapped, a dirty form asks before discarding; on a phone the dialogs fill the screen
 
 ---
 
@@ -9547,6 +9558,8 @@ Source: apps/docs/content/docs/components/admin-header.mdx
 
 Pure header bar for admin pages: icon + title + description on the left, status indicator, custom actions, and a fullscreen toggle on the right. Designed to sit at the top of a [ShellPage](/docs/components/shell-page).
 
+Below `md` (768px) it is one tight line: the description and the fullscreen toggle are hidden and the title truncates.
+
 ```tsx
 import { AdminHeader } from '@telamonjs/ui'
 
@@ -10177,7 +10190,22 @@ A list page that keeps its own `header` can also be mounted as is: in a section,
 
 ## Lists on mobile
 
-Below `md` (768px) an infinite list keeps its table by default. To fit a phone:
+Below `md` (768px) the page itself is compact, on every list:
+
+- **Toolbar in two rows.** Row 1: the search and a Filters icon button with the number of active
+  filters; it opens a bottom sheet holding every filter that is not a status button
+  (`toolbarPrepend`, `displayMode: 'select'` filters, the `more` options, `filtersPanel`). Row 2:
+  the status buttons, then Export and Refresh as icons (their name is the `aria-label` and the
+  tooltip) and the create button with its label. The counter is a small line under them.
+- **Page header in one line.** `AdminHeader` hides its description and the fullscreen toggle;
+  the title truncates.
+- **Dialogs fill the screen.** Create, edit and view dialogs (the row click's view dialog
+  included) open full screen: the header with the title and the close button never scrolls,
+  the footer stays at the bottom, and the iOS safe areas are respected. The view footer is a
+  trash icon plus a full-width Edit; forms drop Cancel (the close button does it). See
+  [dialogs](/docs/patterns/dialogs#desktop-and-mobile).
+
+The table rows stay rows by default. To fit them to a phone:
 
 - **Give it a height.** Inside `AdminPortal`/`ContentPortal`, pass `mobileFill`: the open section
   becomes a bounded column that scrolls on its own, so the list scrolls inside its own container
@@ -10195,16 +10223,19 @@ list: {
   columns: [
     { accessorKey: 'number', header: 'Order', meta: { mobile: 'title' } },
     { accessorKey: 'customer.name', header: 'Customer', meta: { mobile: 'subtitle' } },
-    { accessorKey: 'status', header: 'Status', meta: { mobile: 'detail' }, cell: statusCell },
+    { accessorKey: 'status', header: 'Status', meta: { mobile: 'badge' }, cell: statusCell },
     { accessorKey: 'total', header: 'Total', meta: { mobile: 'detail' } },
     { accessorKey: 'notes', header: 'Notes', meta: { mobile: false } },
   ],
 },
 ```
 
-`'title'` is the bold first line, `'subtitle'` the line under it, `'detail'` a "label: value"
-line (up to three), `false` leaves the column out. Cells render with the column's own `cell`.
-Without any `meta.mobile`, the first column is the title and the next two are details.
+`'title'` is the bold first line, `'subtitle'` the small line under it, `'detail'` a compact
+row with the muted label at the left and the value at the right (up to three), `'badge'` a short
+status (a `StatusBadge` cell) in the card's top row, before the "..." menu, and `false` leaves the
+column out. Cells render with the column's own `cell`. Without any `meta.mobile`, the first column
+is the title and the next two are details, with no badge. The card is tight enough for about four
+on a phone screen.
 
 If the list keeps its table on phones, `actionsConfig.display.mode: 'auto'` moves every row
 action into the "..." menu below 768px and keeps them inline on larger screens.

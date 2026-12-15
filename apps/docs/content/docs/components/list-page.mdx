@@ -222,7 +222,22 @@ A list page that keeps its own `header` can also be mounted as is: in a section,
 
 ## Lists on mobile
 
-Below `md` (768px) an infinite list keeps its table by default. To fit a phone:
+Below `md` (768px) the page itself is compact, on every list:
+
+- **Toolbar in two rows.** Row 1: the search and a Filters icon button with the number of active
+  filters; it opens a bottom sheet holding every filter that is not a status button
+  (`toolbarPrepend`, `displayMode: 'select'` filters, the `more` options, `filtersPanel`). Row 2:
+  the status buttons, then Export and Refresh as icons (their name is the `aria-label` and the
+  tooltip) and the create button with its label. The counter is a small line under them.
+- **Page header in one line.** `AdminHeader` hides its description and the fullscreen toggle;
+  the title truncates.
+- **Dialogs fill the screen.** Create, edit and view dialogs (the row click's view dialog
+  included) open full screen: the header with the title and the close button never scrolls,
+  the footer stays at the bottom, and the iOS safe areas are respected. The view footer is a
+  trash icon plus a full-width Edit; forms drop Cancel (the close button does it). See
+  [dialogs](/docs/patterns/dialogs#desktop-and-mobile).
+
+The table rows stay rows by default. To fit them to a phone:
 
 - **Give it a height.** Inside `AdminPortal`/`ContentPortal`, pass `mobileFill`: the open section
   becomes a bounded column that scrolls on its own, so the list scrolls inside its own container
@@ -240,16 +255,19 @@ list: {
   columns: [
     { accessorKey: 'number', header: 'Order', meta: { mobile: 'title' } },
     { accessorKey: 'customer.name', header: 'Customer', meta: { mobile: 'subtitle' } },
-    { accessorKey: 'status', header: 'Status', meta: { mobile: 'detail' }, cell: statusCell },
+    { accessorKey: 'status', header: 'Status', meta: { mobile: 'badge' }, cell: statusCell },
     { accessorKey: 'total', header: 'Total', meta: { mobile: 'detail' } },
     { accessorKey: 'notes', header: 'Notes', meta: { mobile: false } },
   ],
 },
 ```
 
-`'title'` is the bold first line, `'subtitle'` the line under it, `'detail'` a "label: value"
-line (up to three), `false` leaves the column out. Cells render with the column's own `cell`.
-Without any `meta.mobile`, the first column is the title and the next two are details.
+`'title'` is the bold first line, `'subtitle'` the small line under it, `'detail'` a compact
+row with the muted label at the left and the value at the right (up to three), `'badge'` a short
+status (a `StatusBadge` cell) in the card's top row, before the "..." menu, and `false` leaves the
+column out. Cells render with the column's own `cell`. Without any `meta.mobile`, the first column
+is the title and the next two are details, with no badge. The card is tight enough for about four
+on a phone screen.
 
 If the list keeps its table on phones, `actionsConfig.display.mode: 'auto'` moves every row
 action into the "..." menu below 768px and keeps them inline on larger screens.
