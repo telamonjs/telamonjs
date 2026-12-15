@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.45.1
+
+### Patch Changes
+
+- a730093: Bulk actions: a `handler` may resolve `{ cancelled: true }` (the user dismissed a dialog the handler opened). It closes quietly: no toast, no list refresh, and the selection stays.
+
 ## 1.45.0
 
 ### Minor Changes

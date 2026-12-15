@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.45.1 (2026-12-15)
+
+- `@telamonjs/ui` bulk actions: a `handler` that resolves `{ cancelled: true }` (the user closed a dialog it opened) ends quietly. There is no error toast and no refresh, and the selection stays.
+
 ## ui 1.45.0 (2026-12-13)
 
 - `@telamonjs/ui/business` `ReadinessChecklist`: `canMarkNotUsed` per item (decides where "Not used" shows, passing items included) and `countOptional` (optional items count in the percentage).
