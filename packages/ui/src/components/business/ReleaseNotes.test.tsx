@@ -3,7 +3,7 @@
  */
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 
@@ -96,7 +96,8 @@ describe('ReleaseNotesToast', () => {
     it('shows at most once per session', async () => {
       const first = renderToast()
       await screen.findByTestId('release-notes-toast')
-      expect(sessionStorage.getItem(KEY)).toBe('1')
+      // The flag is written by an effect after the toast commits: wait for it, do not race it
+      await waitFor(() => expect(sessionStorage.getItem(KEY)).toBe('1'))
       first.unmount()
       renderToast()
       await act(() => new Promise(r => setTimeout(r, 20)))
@@ -120,7 +121,7 @@ describe('ReleaseNotesToast', () => {
       sessionStorage.setItem(KEY, '1')
       renderToast({ storageKey: 'app-notes' })
       await screen.findByTestId('release-notes-toast')
-      expect(sessionStorage.getItem('app-notes')).toBe('1')
+      await waitFor(() => expect(sessionStorage.getItem('app-notes')).toBe('1'))
     })
 
     it('waits while a dialog is open and shows once it closes', async () => {
