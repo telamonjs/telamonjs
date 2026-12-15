@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.50.0 (2026-12-15)
+
+- `@telamonjs/ui` `FileUpload` `presigned`: direct-to-storage multipart uploads (S3-style presigned part URLs). The app's server creates, completes and aborts the upload and signs one URL per part; the browser PUTs the parts straight to the bucket, a few at a time (`concurrency`, default 3), with real progress. A failed part, or a failed signing call, is retried with backoff and a fresh URL, waiting for the browser to come back online; removing the file, unmounting or a final failure aborts the multipart upload. `onComplete` receives what `completeUpload` resolved. The bucket's CORS must allow `PUT` and expose `ETag`. The `Progress` primitive now passes `value` through, so progress bars expose `aria-valuenow`.
+
 ## ui 1.49.0 (2026-12-15)
 
 - `@telamonjs/ui/business` `SignagePanel` and `KioskLayout`, full-screen and shell-less. `SignagePanel` is a call display for a TV: the `current` call huge (code, label, place), the last `historySize` calls beside it, an offline banner while `connected` is false, an optional clock and a `chime` on each new call, with a "Tap to enable sound" button while the browser blocks audio. `KioskLayout` is a touch kiosk: larger text, 64px touch targets, no text selection or context menu, and `onIdle` after `idleTimeoutSeconds` without input.
