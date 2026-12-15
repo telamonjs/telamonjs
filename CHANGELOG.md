@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.46.0 (2026-12-15)
+
+- `@telamonjs/ui` rail navigation: an opt-in `navigation.layout: 'columns'`. On desktop the rail runs the full height, the logo sits in a cell above the area panel, and search and header actions sit above the content. Collapsed, the panel stays as a 64px column of item icons (tooltips, corner badges, an expand button with Ctrl+B) instead of opening as an overlay, and the footer's start block follows the columns. `footerStart` also accepts `({ collapsed }) => ReactNode`. The default `'bar'` layout is unchanged.
+
 ## ui 1.45.2 (2026-12-15)
 
 - `@telamonjs/ui` popovers no longer freeze the page on touch devices. A tap no longer counts as a hover, and popovers inside a `Dialog` or `Sheet` stay non-modal, so nothing outside them stops responding. A mouse hover still opens hover popovers before any click, and lists inside dialogs keep scrolling by touch and by wheel.
