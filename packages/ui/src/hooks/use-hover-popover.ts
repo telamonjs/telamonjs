@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, type PointerEvent } from 'react'
 
 const CLOSE_DELAY = 300
 /** Window in which a pointerdown on the trigger counts as the click behind onOpenChange */
@@ -27,6 +27,7 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openedByHover = useRef(false)
   const lastPointerDown = useRef(0)
+  const lastPointerType = useRef<string | undefined>(undefined)
   const keepOpenRef = useRef(keepOpen)
   useEffect(() => {
     keepOpenRef.current = keepOpen
@@ -57,6 +58,11 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
 
   const handleEnter = useCallback(() => {
     if (disabled) return
+    // Hover só existe com mouse: em touch o mouse synthetic (toque) disparava
+    // o hover, e um popover dentro de Dialog/Sheet modal abre como modal no
+    // touch (Radix) — o DismissableLayer seta body{pointer-events:none} e a
+    // página inteira (mapa, formulário) deixa de responder.
+    if (lastPointerType.current !== 'mouse') return
     clearTimer()
     setOpenState(prev => {
       if (!prev) openedByHover.current = true
@@ -78,7 +84,8 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   const triggerProps = {
     onMouseEnter: handleEnter,
     onMouseLeave: handleLeave,
-    onPointerDown: () => {
+    onPointerDown: (event?: PointerEvent) => {
+      lastPointerType.current = event?.pointerType
       lastPointerDown.current = Date.now()
     }
   }

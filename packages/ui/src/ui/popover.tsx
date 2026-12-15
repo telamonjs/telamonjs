@@ -4,20 +4,15 @@ import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 
 import { cn } from '../utils'
-import { ModalContext } from './modal-context'
 
-// A mouse (hover-capable, fine pointer) scrolls the list via onWheel below.
-const hasMouse = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
-
-// Inside a Dialog/Sheet on touch devices, defaults to `modal` so touch scrolling
-// works in the list (see ./modal-context). Not with a mouse: a modal popover sets
-// pointer-events: none outside its content, the trigger included, so a
-// hover-opened popover (useHoverPopover) saw mouseleave, closed, got the events
-// back, reopened — a loop. An explicit `modal` prop always wins.
+// A modal popover inside a Dialog/Sheet kills the page on touch: the Radix
+// DismissableLayer sets body{pointer-events:none} and a touch synthetic hover
+// (useHoverPopover's mouseenter) opens it without any click — the map, the
+// form, everything outside stops responding. Non-modal keeps the list working
+// (Radix's own overlay doesn't block scroll) and never touches body styles.
+// An explicit `modal` prop still wins.
 const Popover = ({ modal, ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) => {
-  const inModal = React.useContext(ModalContext)
-  return <PopoverPrimitive.Root modal={modal ?? (inModal && !hasMouse())} {...props} />
+  return <PopoverPrimitive.Root modal={modal ?? false} {...props} />
 }
 
 const PopoverTrigger = PopoverPrimitive.Trigger
