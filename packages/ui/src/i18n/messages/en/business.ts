@@ -129,6 +129,11 @@ export const business = {
     copyFailed: 'Could not copy. Copy the link below.',
     link: 'Link to this article',
   },
+  countdown: {
+    expired: 'Expired',
+    minutesLeft: '{count, plural, one {# minute left} other {# minutes left}}',
+    secondsLeft: '{count, plural, one {# second left} other {# seconds left}}',
+  },
   pagination: {
     active: 'Active',
     inactive: 'Inactive',

@@ -728,6 +728,8 @@ Types:
 Runtime:
 
 - `CalendarWithEvents`
+- `Countdown`
+- `ElapsedTime`
 - `HelpDrawer`
 - `KanbanBoard`
 - `ReadinessChecklist`
@@ -740,6 +742,9 @@ Types:
 
 - `CalendarEvent` (type)
 - `CalendarWithEventsProps` (type)
+- `CountdownProps` (type)
+- `ElapsedTimeProps` (type)
+- `ElapsedTimeThreshold` (type)
 - `HelpArticle` (type)
 - `HelpDrawerProps` (type)
 - `KanbanBoardProps` (type)

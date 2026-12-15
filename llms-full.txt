@@ -7991,6 +7991,7 @@ Pure UI: your app fetches and persists.
 | [ReadinessChecklist](/docs/components/readiness-checklist) | Verified go-live checklist with a percentage |
 | [ReleaseNotesToast / ReleaseNotesList](/docs/components/release-notes) | Once-per-session "what's new" notice and the notes list |
 | [HelpDrawer](/docs/components/help-drawer) | Help articles in a drawer opened by a URL param |
+| [ElapsedTime / Countdown](/docs/components/time-display) | Live time since an event and a countdown, on one shared clock |
 | [Calendar](/docs/components/calendar) | Date selection and events |
 | [ComparisonTable](/docs/components/comparison-table) | Metrics compared side by side with mini charts |
 | [ProgressTracker](/docs/components/progress-tracker) | Multi-step progress |
@@ -19868,6 +19869,90 @@ The rail layout's active area and item, by the rule the rail uses to highlight t
 matching the route (query included) and the area holding it. An area merely picked in the panel
 does not change it. It is provided by `AdminShell` in rail mode to its content and
 `headerActions`; in the default sidebar layout, or outside `AdminShell`, it returns `{}`.
+
+---
+
+# ElapsedTime / Countdown
+
+> Live time since an event, colored by thresholds, and a countdown with milestone announcements
+
+Source: apps/docs/content/docs/components/time-display.mdx
+
+Two small live time displays. `ElapsedTime` shows how long ago something started (a ticket waiting
+in a queue, an order in preparation); `Countdown` shows how long is left until a deadline (a
+reservation hold, a session timeout).
+
+```tsx
+'use client'
+import { Countdown, ElapsedTime } from '@telamonjs/ui/business'
+
+export function TicketRow({ ticket }: { ticket: { openedAt: string; holdUntil: string } }) {
+  return (
+    <div className='flex items-center gap-2'>
+      <ElapsedTime
+        since={ticket.openedAt}
+        thresholds={[
+          { afterMinutes: 15, tone: 'warning' },
+          { afterMinutes: 60, tone: 'danger' },
+        ]}
+      />
+      <Countdown until={ticket.holdUntil} onExpire={() => releaseHold(ticket)} />
+    </div>
+  )
+}
+```
+
+**One clock for the page.** Every `ElapsedTime` and `Countdown` reads the same 1-second interval,
+started by the first one that mounts and cleared when the last one unmounts. Each component
+re-renders only when its own text changes: an `ElapsedTime` once a minute, a `Countdown` once a
+second. A queue of a hundred rows is still one interval.
+
+**Server rendering.** The server renders the real value at request time. The element holding the
+text has `suppressHydrationWarning`, since the browser may be a tick ahead when it hydrates.
+
+---
+
+## ElapsedTime
+
+- **Text**: under an hour `7 min` (`0 min` at the start), under a day `1 h 05`, from a day on
+  `2 d 3 h`. The units are the same in every built-in locale.
+- **Tone**: a pill colored like `StatusBadge` tones, with `data-tone`. The threshold with the highest
+  `afterMinutes` that has passed wins; below all of them it is `neutral`.
+- **Semantics**: a `<time>` element whose `dateTime` is the start, and whose `title` is the start
+  formatted with the app's locale and time zone.
+- A `since` in the future (clock skew between server and browser) reads `0 min`. An invalid date
+  renders nothing.
+
+<TypeTable
+  type={{
+    since: { description: 'When it started (a Date or an ISO string)', type: 'Date | string', required: true },
+    thresholds: { description: 'Tones by elapsed minutes; the highest passed `afterMinutes` wins', type: 'readonly ElapsedTimeThreshold[]' },
+    className: { description: 'Classes on the pill', type: 'string' },
+  }}
+/>
+
+`ElapsedTimeThreshold` is `{ afterMinutes: number; tone: StatusTone }`, where `StatusTone` is
+`'neutral' | 'info' | 'success' | 'warning' | 'danger'`.
+
+## Countdown
+
+- **Text**: under an hour `04:07`, from an hour on `1:04:07`. At or after `until`, the localized
+  "Expired".
+- **`onExpire`**: called once per `until` value when the countdown reaches zero, or right after
+  mount when `until` has already passed. A new `until` arms it again; a new function identity does
+  not (the latest one is called).
+- **Accessibility**: the ticking text has `role="timer"`, which screen readers do not announce on
+  every change. A separate, visually hidden `aria-live="polite"` region announces only milestones:
+  each whole minute left ("5 minutes left"), then 30 seconds, 10 seconds, and the expired text.
+- An invalid date renders nothing and never calls `onExpire`.
+
+<TypeTable
+  type={{
+    until: { description: 'When it ends (a Date or an ISO string)', type: 'Date | string', required: true },
+    onExpire: { description: 'Called once per `until` when it reaches zero', type: '() => void' },
+    className: { description: 'Classes on the root', type: 'string' },
+  }}
+/>
 
 ---
 
