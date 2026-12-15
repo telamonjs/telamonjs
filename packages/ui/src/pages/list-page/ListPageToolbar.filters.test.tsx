@@ -38,7 +38,12 @@ function renderToolbar(panel: React.ReactNode) {
 const trigger = () => screen.getByTestId('list-filters-trigger')
 const panelOpen = () => screen.queryByTestId('panel') !== null
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-const open = () => fireEvent.mouseEnter(trigger())
+/** A real mouse hover: pointerenter (pointerType mouse), then mouseenter */
+const mouseEnter = (el: HTMLElement) => {
+  fireEvent.pointerEnter(el, { pointerType: 'mouse' })
+  fireEvent.mouseEnter(el)
+}
+const open = () => mouseEnter(trigger())
 const leave = async () => {
   fireEvent.mouseLeave(trigger())
   await wait(400)

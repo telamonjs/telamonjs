@@ -11,11 +11,23 @@ const click = (h: Hook, pointerType: string | undefined = 'mouse') =>
     h.current.setOpen(!h.current.open)
   })
 
-/** A real mouse hover is preceded by a mouse pointerdown on the trigger */
+/** A mouse hover: pointerenter (pointerType mouse), then mouseenter — no click before it */
 const hover = (h: Hook) =>
   act(() => {
-    h.current.triggerProps.onPointerDown({ pointerType: 'mouse' } as React.PointerEvent)
+    h.current.triggerProps.onPointerEnter({ pointerType: 'mouse' } as React.PointerEvent)
     h.current.triggerProps.onMouseEnter()
+  })
+
+/**
+ * A tap: pointerenter/pointerdown with pointerType touch, then the browser's
+ * compatibility mouseenter, then the click
+ */
+const tap = (h: Hook) =>
+  act(() => {
+    h.current.triggerProps.onPointerEnter({ pointerType: 'touch' } as React.PointerEvent)
+    h.current.triggerProps.onPointerDown({ pointerType: 'touch' } as React.PointerEvent)
+    h.current.triggerProps.onMouseEnter()
+    h.current.setOpen(!h.current.open)
   })
 
 describe('useHoverPopover (hover + click)', () => {
@@ -29,7 +41,21 @@ describe('useHoverPopover (hover + click)', () => {
     expect(result.current.open).toBe(false)
   })
 
-  it('touch synthetic hover (no pointerType) does not open — inside a modal it would kill the page', () => {
+  it('a mouse hover opens before any click on the trigger', () => {
+    const { result } = renderHook(() => useHoverPopover())
+    hover(result)
+    expect(result.current.open).toBe(true)
+  })
+
+  it("a tap's compatibility mouseenter is not a hover: the tap opens, the next one closes", () => {
+    const { result } = renderHook(() => useHoverPopover())
+    tap(result)
+    expect(result.current.open).toBe(true)
+    tap(result)
+    expect(result.current.open).toBe(false)
+  })
+
+  it('mouseenter without a pointerenter (no pointer type known) does not open', () => {
     const { result } = renderHook(() => useHoverPopover())
     act(() => result.current.triggerProps.onMouseEnter())
     expect(result.current.open).toBe(false)
@@ -45,14 +71,15 @@ describe('useHoverPopover (hover + click)', () => {
 
   it('closing away from the trigger (Esc, outside click, selection) closes even when hover-opened', () => {
     const { result } = renderHook(() => useHoverPopover())
-    act(() => result.current.triggerProps.onMouseEnter())
+    hover(result)
+    expect(result.current.open).toBe(true)
     act(() => result.current.setOpen(false))
     expect(result.current.open).toBe(false)
   })
 
   it('disabled ignores hover', () => {
     const { result } = renderHook(() => useHoverPopover({ disabled: true }))
-    act(() => result.current.triggerProps.onMouseEnter())
+    hover(result)
     expect(result.current.open).toBe(false)
   })
 })

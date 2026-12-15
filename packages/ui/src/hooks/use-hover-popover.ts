@@ -58,10 +58,9 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
 
   const handleEnter = useCallback(() => {
     if (disabled) return
-    // Hover só existe com mouse: em touch o mouse synthetic (toque) disparava
-    // o hover, e um popover dentro de Dialog/Sheet modal abre como modal no
-    // touch (Radix) — o DismissableLayer seta body{pointer-events:none} e a
-    // página inteira (mapa, formulário) deixa de responder.
+    // Only a mouse hovers. A tap fires a compatibility mouseenter after the
+    // touch: treated as hover it opened the popover with no click and fought the
+    // tap's own toggle. pointerenter, which precedes mouseenter, says which.
     if (lastPointerType.current !== 'mouse') return
     clearTimer()
     setOpenState(prev => {
@@ -81,7 +80,12 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
     }, CLOSE_DELAY)
   }, [clearTimer, onOpenChange])
 
+  const trackPointer = useCallback((event: PointerEvent) => {
+    lastPointerType.current = event.pointerType
+  }, [])
+
   const triggerProps = {
+    onPointerEnter: trackPointer,
     onMouseEnter: handleEnter,
     onMouseLeave: handleLeave,
     onPointerDown: (event?: PointerEvent) => {
@@ -91,6 +95,7 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   }
 
   const contentProps = {
+    onPointerEnter: trackPointer,
     onMouseEnter: handleEnter,
     onMouseLeave: handleLeave
   }

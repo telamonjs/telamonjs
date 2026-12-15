@@ -25,6 +25,12 @@ const ITEMS: RichSelectorItem<number>[] = [
 const trigger = () => screen.getByRole('combobox')
 const panelOpen = () => screen.queryByRole('listbox') !== null
 
+/** A real mouse hover: pointerenter (pointerType mouse), then mouseenter */
+const mouseEnter = (el: HTMLElement) => {
+  fireEvent.pointerEnter(el, { pointerType: 'mouse' })
+  fireEvent.mouseEnter(el)
+}
+
 describe('RichSelector with the real popover', () => {
   describe('focus', () => {
     it('click: focus lands on the search', async () => {
@@ -68,7 +74,7 @@ describe('RichSelector with the real popover', () => {
 
     it('closes when the pointer leaves with an empty search', async () => {
       render(<RichSelector items={ITEMS} value={null} onChange={vi.fn()} />)
-      fireEvent.mouseEnter(trigger())
+      mouseEnter(trigger())
       expect(panelOpen()).toBe(true)
       await leaveAndWait()
       expect(panelOpen()).toBe(false)
@@ -76,7 +82,7 @@ describe('RichSelector with the real popover', () => {
 
     it('stays open with text in the search, keeping the text', async () => {
       render(<RichSelector items={ITEMS} value={null} onChange={vi.fn()} />)
-      fireEvent.mouseEnter(trigger())
+      mouseEnter(trigger())
       fireEvent.change(screen.getByRole('searchbox'), {
         target: { value: 'be' },
       })
@@ -89,7 +95,7 @@ describe('RichSelector with the real popover', () => {
 
     it('stays open when typing starts inside the close delay', async () => {
       render(<RichSelector items={ITEMS} value={null} onChange={vi.fn()} />)
-      fireEvent.mouseEnter(trigger())
+      mouseEnter(trigger())
       fireEvent.mouseLeave(trigger())
       fireEvent.change(screen.getByRole('searchbox'), {
         target: { value: 'be' },

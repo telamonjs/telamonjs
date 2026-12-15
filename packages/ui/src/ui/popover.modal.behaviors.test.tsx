@@ -15,30 +15,47 @@ const pop = (modal?: boolean) => (
   </Popover>
 )
 
-// Radix modal popovers hide siblings from assistive tech (aria-hidden) and block outside pointer events.
-const isModal = () => document.body.style.pointerEvents === 'none'
+// A modal popover hides everything but itself from assistive tech (aria-hidden),
+// the Dialog it sits in included — the observable sign that it went modal.
+const dialogHidden = () =>
+  (document.querySelector('[role="dialog"]') as HTMLElement).getAttribute('aria-hidden') === 'true'
+
+// jsdom drops plain objects passed as `touches` on TouchEvent init, and
+// react-remove-scroll reads `touches[0].clientX` in its document listener.
+// A drag needs movement: a touchmove at the touchstart position is never cancelled.
+const touch = (type: string, clientY: number) => {
+  const ev = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(ev, 'touches', { value: [{ clientX: 0, clientY }] })
+  Object.defineProperty(ev, 'changedTouches', { value: [{ clientX: 0, clientY }] })
+  return ev
+}
+
+const inDialog = (node: React.ReactNode) =>
+  render(
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>T</DialogTitle>
+        {node}
+      </DialogContent>
+    </Dialog>
+  )
 
 describe('Popover inside modals', () => {
-  it('outside a modal it stays non-modal and portalled to body', () => {
+  it('outside a modal it is non-modal and portalled to body', () => {
     render(pop())
-    expect(isModal()).toBe(false)
+    expect(document.body.style.pointerEvents).not.toBe('none')
     expect(screen.getByTestId('pc').parentElement?.parentElement).toBe(document.body)
   })
 
-  it('inside a Dialog it becomes modal, content still portalled to body (not clipped)', () => {
-    render(
-      <Dialog open>
-        <DialogContent>
-          <DialogTitle>T</DialogTitle>
-          {pop()}
-        </DialogContent>
-      </Dialog>
-    )
-    expect(isModal()).toBe(true)
-    expect(document.querySelector('[aria-labelledby]') as HTMLElement).not.toContainElement(screen.getByTestId('pc'))
+  // Modal popovers inside a Dialog/Sheet left body{pointer-events:none} behind on
+  // touch devices: the page stopped responding with nothing visible open.
+  it('inside a Dialog it stays non-modal, portalled to body (not clipped)', () => {
+    inDialog(pop())
+    expect(dialogHidden()).toBe(false)
+    expect(document.querySelector('[role="dialog"]')).not.toContainElement(screen.getByTestId('pc'))
   })
 
-  it('inside a Sheet it becomes modal', () => {
+  it('inside a Sheet it stays non-modal', () => {
     render(
       <Sheet open>
         <SheetContent side='bottom'>
@@ -47,66 +64,22 @@ describe('Popover inside modals', () => {
         </SheetContent>
       </Sheet>
     )
-    expect(isModal()).toBe(true)
+    expect(dialogHidden()).toBe(false)
   })
 
-  it('inside a Dialog with a mouse it stays non-modal (hover-opened popovers would loop)', () => {
-    const original = window.matchMedia
-    window.matchMedia = ((q: string) => ({ matches: q.includes('hover: hover'), media: q })) as never
-    try {
-      render(
-        <Dialog open>
-          <DialogContent>
-            <DialogTitle>T</DialogTitle>
-            {pop()}
-          </DialogContent>
-        </Dialog>
-      )
-      // a modal popover hides everything but itself (the dialog and its trigger included)
-      expect(document.querySelector('[aria-labelledby]')).not.toHaveAttribute('aria-hidden')
-    } finally {
-      window.matchMedia = original
-    }
+  it('an explicit modal prop still wins inside a Dialog', () => {
+    inDialog(pop(true))
+    expect(dialogHidden()).toBe(true)
   })
 
-  it('an explicit modal={false} wins inside a Dialog', () => {
-    render(
-      <Dialog open>
-        <DialogContent>
-          <DialogTitle>T</DialogTitle>
-          {pop(false)}
-        </DialogContent>
-      </Dialog>
-    )
-    // the Dialog itself locks pointer events; the popover adds no second lock
-    expect(screen.getByTestId('pc')).toBeInTheDocument()
-  })
-
-  it('touch/wheel events inside the popover content are not default-prevented', () => {
-    render(
-      <Dialog open>
-        <DialogContent>
-          <DialogTitle>T</DialogTitle>
-          {pop()}
-        </DialogContent>
-      </Dialog>
-    )
+  // The Dialog's scroll lock (react-remove-scroll, on document) cancels wheel and
+  // touchmove on body-portalled content: the content stops them first, so the
+  // list scrolls by mouse and by touch.
+  it('wheel and touch scrolling inside the content reach the list, not the Dialog lock', () => {
+    inDialog(pop())
     const el = screen.getByTestId('pc')
     expect(fireEvent.wheel(el, { deltaY: 10 })).toBe(true)
-    // jsdom drops plain objects passed as `touches` on TouchEvent init, and
-    // react-remove-scroll reads `touches[0].clientX` in its document listener
-    // (uncaught TypeError before). Define the list on the event instead.
-    const touch = (type: string) => {
-      const ev = new Event(type, { bubbles: true, cancelable: true })
-      Object.defineProperty(ev, 'touches', { value: [{ clientX: 0, clientY: 5 }] })
-      Object.defineProperty(ev, 'changedTouches', { value: [{ clientX: 0, clientY: 5 }] })
-      return ev
-    }
-    expect(fireEvent(el, touch('touchstart'))).toBe(true)
-    // jsdom has no layout (scrollHeight === clientHeight), so react-remove-scroll
-    // cannot see the content as scrollable and prevents the move; the browser
-    // behaviour is covered by the shards wiring asserted above. What matters
-    // here is that the listener no longer throws.
-    expect(() => fireEvent(el, touch('touchmove'))).not.toThrow()
+    expect(fireEvent(el, touch('touchstart', 5))).toBe(true)
+    expect(fireEvent(el, touch('touchmove', 40))).toBe(true)
   })
 })

@@ -43,21 +43,16 @@ describe('Combobox popover background (lacuna 11)', () => {
   })
 })
 
-describe('Combobox closing inside a Dialog (modal popover)', () => {
+describe('Combobox closing', () => {
   it('does not reopen when the list closes with the field still empty', async () => {
-    const { ModalContext } = await import('../../ui/modal-context')
     const user = userEvent.setup()
-    render(
-      <ModalContext.Provider value={true}>
-        <Combobox field={field} loadOptions={loadOptions} />
-      </ModalContext.Provider>
-    )
+    render(<Combobox field={field} loadOptions={loadOptions} />)
     const trigger = screen.getByRole('combobox')
 
     await user.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
-    // Escape closes; Radix returns focus to the trigger (modal popover)
+    // Escape closes; Radix returns focus to the trigger
     await user.keyboard('{Escape}')
     await new Promise(r => setTimeout(r, 20))
     expect(trigger).toHaveFocus()
