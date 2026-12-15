@@ -28,6 +28,11 @@ export interface AdminFormButtonsProps {
   onCancel?: () => void
   /** Hide buttons completely */
   hide?: boolean
+  /**
+   * Full-screen dialog on a phone: no Cancel (the header's close button does
+   * it) and the submit button takes the whole row.
+   */
+  fullWidth?: boolean
 }
 
 /**
@@ -74,6 +79,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
   cancelLabel,
   onCancel,
   hide = false,
+  fullWidth = false,
 }: AdminFormButtonsProps) {
   const t = useTelamonjsT()
 
@@ -84,25 +90,27 @@ export const AdminFormButtons = memo(function AdminFormButtons({
   const resolvedCancelLabel = cancelLabel || t('common.cancel')
 
   return (
-    <div className='flex justify-end space-x-3'>
-      <Button
-        type='button'
-        variant='outline'
-        onClick={handleCancel}
-        disabled={isPending}
-        className='h-10 px-6 gap-2'
-        data-testid={TEST_IDS.FORM.CANCEL}
-        aria-label={t('form.cancelForm')}
-      >
-        <X className='h-4 w-4' />
-        {resolvedCancelLabel}
-      </Button>
+    <div className={fullWidth ? 'flex flex-1' : 'flex justify-end space-x-3'}>
+      {!fullWidth && (
+        <Button
+          type='button'
+          variant='outline'
+          onClick={handleCancel}
+          disabled={isPending}
+          className='h-10 px-6 gap-2'
+          data-testid={TEST_IDS.FORM.CANCEL}
+          aria-label={t('form.cancelForm')}
+        >
+          <X className='h-4 w-4' />
+          {resolvedCancelLabel}
+        </Button>
+      )}
 
       <Button
         type='submit'
         disabled={isPending}
         loading={isPending}
-        className='h-10 px-6 gap-2'
+        className={fullWidth ? 'h-10 flex-1 gap-2' : 'h-10 px-6 gap-2'}
         data-testid={TEST_IDS.FORM.SUBMIT}
         aria-label={isPending ? t('form.savingForm') : t('form.saveForm')}
         aria-busy={isPending}

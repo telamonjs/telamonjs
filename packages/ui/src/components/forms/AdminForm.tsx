@@ -958,6 +958,7 @@ export function AdminForm<T extends Record<string, unknown>>({
               isPending={isPending}
               submitLabel={text(submitText)}
               onCancel={cancelAction}
+              fullWidth={inMobileDialog}
             />
           </div>
         </form>
@@ -1071,6 +1072,7 @@ export function AdminForm<T extends Record<string, unknown>>({
                 isPending={isPending}
                 submitLabel={text(submitText)}
                 onCancel={cancelAction}
+                fullWidth={inMobileDialog}
               />
             </div>
           )}

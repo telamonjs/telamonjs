@@ -31,6 +31,7 @@ import { logger } from '../../utils/logger'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { CrudDialogShell } from './CrudDialogShell'
+import { useIsMobile } from '../../hooks/use-mobile'
 import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 export interface ViewDialogProps<T extends Record<string, unknown>> {
@@ -201,6 +202,8 @@ export function ViewDialog<T extends Record<string, unknown>>({
   deleteIcon: DeleteIcon = Trash2,
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
+  // Same rule as CrudDialogShell: full screen on a phone unless forced
+  const isMobile = useIsMobile() && !forceDesktopMode
   // Use renderHeader prop if provided, otherwise create from headerConfig
   const renderHeader =
     renderHeaderProp ||
@@ -310,9 +313,15 @@ export function ViewDialog<T extends Record<string, unknown>>({
     const deleteText = resolve(deleteLabel) || t('common.delete')
 
     return (
-      <div className='flex items-center justify-between border-t bg-muted/50 px-6 py-4'>
+      <div
+        className={cn(
+          'flex items-center border-t bg-muted/50',
+          // Phone: one row that fits — [trash] [ Edit ...... ]
+          isMobile ? 'gap-2 px-4 py-3' : 'justify-between px-6 py-4'
+        )}
+      >
         {/* Delete button (left) */}
-        <div>
+        <div className={cn(isMobile && !showDelete && 'hidden')}>
           {showDelete ? (
             <AlertDialog
               open={confirmDialogOpen}
@@ -323,8 +332,18 @@ export function ViewDialog<T extends Record<string, unknown>>({
                 onClick={handleDeleteClick}
                 disabled={isDeleting || isLoading}
                 data-testid='view-dialog-delete-button'
+                {...(isMobile && {
+                  'aria-label': deleteText,
+                  className: 'h-10 w-10 shrink-0 p-0',
+                })}
               >
-                {isDeleting ? (
+                {isMobile ? (
+                  isDeleting ? (
+                    <Loader2 className='h-4 w-4 animate-spin' />
+                  ) : (
+                    <DeleteIcon className='h-4 w-4' />
+                  )
+                ) : isDeleting ? (
                   <>
                     <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                     {t('dialog.deleting')}
@@ -359,18 +378,25 @@ export function ViewDialog<T extends Record<string, unknown>>({
           )}
         </div>
 
-        {/* Close and Edit buttons (right) */}
-        <div className='flex gap-2'>
-          <Button
-            variant='outline'
-            onClick={handleClose}
-            data-testid='view-dialog-close-button'
-          >
-            <X className='mr-2 h-4 w-4' />
-            {t('common.close')}
-          </Button>
+        {/* Close and Edit buttons (right). No Close on a phone: the header's
+            close button and Esc/back do it. */}
+        <div className={cn('flex gap-2', isMobile && 'flex-1')}>
+          {!isMobile && (
+            <Button
+              variant='outline'
+              onClick={handleClose}
+              data-testid='view-dialog-close-button'
+            >
+              <X className='mr-2 h-4 w-4' />
+              {t('common.close')}
+            </Button>
+          )}
           {showEdit && (
-            <Button onClick={handleEdit} data-testid='view-dialog-edit-button'>
+            <Button
+              onClick={handleEdit}
+              data-testid='view-dialog-edit-button'
+              className={cn(isMobile && 'h-10 flex-1')}
+            >
               <Pencil className='mr-2 h-4 w-4' />
               {t('common.edit')}
             </Button>
