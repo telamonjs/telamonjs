@@ -128,7 +128,7 @@ describe('BaseForm', () => {
 
       const form = container.querySelector('form')
       expect(form).toBeInTheDocument()
-      const gridContainer = form!.querySelector('.grid-cols-1.sm\\:grid-cols-3')
+      const gridContainer = form!.querySelector('.grid-cols-1.sm\\:grid-cols-2.md\\:grid-cols-3')
       expect(gridContainer).toBeInTheDocument()
     })
 
