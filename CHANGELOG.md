@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.49.0 (2026-12-15)
+
+- `@telamonjs/ui/business` `SignagePanel` and `KioskLayout`, full-screen and shell-less. `SignagePanel` is a call display for a TV: the `current` call huge (code, label, place), the last `historySize` calls beside it, an offline banner while `connected` is false, an optional clock and a `chime` on each new call, with a "Tap to enable sound" button while the browser blocks audio. `KioskLayout` is a touch kiosk: larger text, 64px touch targets, no text selection or context menu, and `onIdle` after `idleTimeoutSeconds` without input.
+
 ## ui 1.48.0 (2026-12-15)
 
 - `@telamonjs/ui/business` `ElapsedTime` and `Countdown`. `ElapsedTime` is a pill with the time since `since` ("7 min", "1 h 05", "2 d 3 h"), colored by `thresholds` (`{ afterMinutes, tone }`), with the start time in its title. `Countdown` ticks `mm:ss` to `until`, then shows the expired text and calls `onExpire` once; a polite live region announces only the milestones. Every instance on the page shares one 1 s clock and re-renders only when its own value changes; both render on the server without hydration errors.
