@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.47.0 (2026-12-15)
+
+- `@telamonjs/ui` lists on phones: an infinite list without a height limit no longer fetches every page on its own (it loads as its end nears the screen, with a development warning); `mobileFill` on `AdminPortal`/`ContentPortal` makes the open section scroll by itself, so lists and other content can share a portal without per-panel wrappers; new opt-in `list.mobile: 'cards'` with column `meta.mobile` (cards below 768px, actions in a "..." menu, `cardComponent` now honoured by infinite lists); form grids of 3+ columns show two columns between 640 and 767px.
+
 ## ui 1.46.0 (2026-12-15)
 
 - `@telamonjs/ui` rail navigation: an opt-in `navigation.layout: 'columns'`. On desktop the rail runs the full height, the logo sits in a cell above the area panel, and search and header actions sit above the content. Collapsed, the panel stays as a 64px column of item icons (tooltips, corner badges, an expand button with Ctrl+B) instead of opening as an overlay, and the footer's start block follows the columns. `footerStart` also accepts `({ collapsed }) => ReactNode`. The default `'bar'` layout is unchanged.
