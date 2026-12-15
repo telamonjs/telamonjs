@@ -1,6 +1,13 @@
 'use client'
 
-import { useRef, useEffect, useMemo, useCallback, useState } from 'react'
+import {
+  useRef,
+  useEffect,
+  useMemo,
+  useCallback,
+  useState,
+  type ComponentType,
+} from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   type ColumnDef,
@@ -35,6 +42,8 @@ import { Button } from '../ui/button'
 import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
 import { isOwnRowClick } from './row-click'
+import { InfiniteListCard } from './InfiniteListCard'
+import { useIsMobile } from '../hooks/use-mobile'
 import { useTranslations } from 'next-intl'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import { isMessageRef, msg } from '../i18n/msg'
@@ -95,6 +104,18 @@ export interface InfiniteListProps<TData> {
    * Selection is cleared after a successful action.
    */
   bulkActions?: BulkAction<TData>[]
+  /**
+   * Below 768px, render each row as a card instead of a table row
+   * (`list.mobile: 'cards'` in ListPage). The default card takes its lines
+   * from the columns' `meta.mobile`; row actions collapse into the "..."
+   * menu; a tap does what a row click does. Desktop unchanged.
+   */
+  mobileCards?: boolean
+  /** Card used instead of the default one when `mobileCards` is on (ListPage `cardComponent`). */
+  cardComponent?: ComponentType<{
+    data: TData
+    onClick?: (data: TData) => void
+  }>
 }
 
 export function InfiniteList<TData>({
@@ -120,6 +141,8 @@ export function InfiniteList<TData>({
   estimatedRowHeight = 36,
   enableSelection = false,
   bulkActions = [],
+  mobileCards = false,
+  cardComponent,
 }: InfiniteListProps<TData>) {
   const t = useTelamonjsT()
   const text = useText()
@@ -161,6 +184,20 @@ export function InfiniteList<TData>({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
+  const isMobile = useIsMobile()
+  const cardMode = mobileCards && isMobile
+  // A card has room for one control: every row action goes to the "..." menu
+  const rowActionsConfig = useMemo(
+    () =>
+      cardMode && actionsConfig
+        ? {
+            ...actionsConfig,
+            display: { ...actionsConfig.display, mode: 'dropdown' as const },
+          }
+        : actionsConfig,
+    [cardMode, actionsConfig]
+  )
+
   // Auto-inject selection (first) + actions (last) columns — shared with DataTable
   const finalColumns = useSpecialColumns({
     columns,
@@ -169,7 +206,7 @@ export function InfiniteList<TData>({
     enableSelection,
     enableExpandableRows: false,
     enableActions: true,
-    actionsConfig,
+    actionsConfig: rowActionsConfig,
   })
 
   // ponytail: local state, not the datatable-store — nothing outside reads it
@@ -228,7 +265,7 @@ export function InfiniteList<TData>({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: () => estimatedRowHeight,
+    estimateSize: () => (cardMode ? 112 : estimatedRowHeight),
     overscan: 10,
     // Measures the real height of each rendered row (via ref on the <tr>s).
     // Without this, rows taller than the estimate make the browser's scroll
@@ -257,7 +294,11 @@ export function InfiniteList<TData>({
       },
       // scrollMargin: the 200px head start inside the scroll container too
       // (rootMargin only grows the viewport); ignored where unsupported
-      { root: null, rootMargin: '200px', scrollMargin: '200px' } as IntersectionObserverInit
+      {
+        root: null,
+        rootMargin: '200px',
+        scrollMargin: '200px',
+      } as IntersectionObserverInit
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -363,101 +404,138 @@ export function InfiniteList<TData>({
         // conflicts with the virtual paddings and causes scrollbar jitter
         style={{ overflowAnchor: 'none' }}
       >
-        {/* border-separate fixes position:sticky on thead in Chrome (border-collapse breaks it) */}
-        <Table className='border-separate border-spacing-0'>
-          <TableHeader className='sticky top-0 z-10 bg-background [&_tr]:border-b-0'>
-            {table.getHeaderGroups().map(headerGroup => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map(header => (
-                  <TableHead
-                    key={header.id}
-                    className={cn(
-                      'h-8 px-3 text-xs uppercase tracking-wider font-medium text-muted-foreground border-b border-border/50',
-                      tableId &&
-                        header.column.getCanSort() &&
-                        'cursor-pointer select-none hover:text-foreground'
-                    )}
-                    onClick={
-                      tableId
-                        ? header.column.getToggleSortingHandler()
-                        : undefined
-                    }
-                  >
-                    {header.isPlaceholder ? null : (
-                      <div className='flex items-center gap-1'>
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {tableId &&
-                          header.column.getCanSort() &&
-                          (header.column.getIsSorted() === 'desc' ? (
-                            <ArrowDown className='h-3 w-3' />
-                          ) : header.column.getIsSorted() === 'asc' ? (
-                            <ArrowUp className='h-3 w-3' />
-                          ) : (
-                            <ArrowUpDown className='h-3 w-3 opacity-30' />
-                          ))}
-                      </div>
-                    )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {/* Virtual padding top */}
+        {cardMode ? (
+          <div className='px-3 pt-2'>
             {virtualRows.length > 0 && virtualRows[0].start > 0 && (
-              <tr>
-                <td style={{ height: virtualRows[0].start }} />
-              </tr>
+              <div style={{ height: virtualRows[0].start }} />
             )}
-
             {virtualRows.map(virtualRow => {
               const row = rows[virtualRow.index]
               return (
-                <TableRow
+                <div
                   key={row.id}
                   ref={virtualizer.measureElement}
                   data-index={virtualRow.index}
-                  className={cn(
-                    'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
-                    onRowClick && 'cursor-pointer'
-                  )}
-                  onClick={e => {
-                    if (isOwnRowClick(e)) onRowClick?.(row.original)
-                  }}
+                  className='pb-2'
                 >
-                  {row.getVisibleCells().map(cell => (
-                    <TableCell
-                      key={cell.id}
-                      className='py-1.5 px-3 text-xs whitespace-nowrap tabular-nums'
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
+                  <InfiniteListCard
+                    row={row}
+                    onRowClick={onRowClick}
+                    cardComponent={cardComponent}
+                  />
+                </div>
               )
             })}
-
-            {/* Virtual padding bottom */}
             {virtualRows.length > 0 && (
-              <tr>
-                <td
-                  style={{
-                    height: totalSize - virtualRows[virtualRows.length - 1].end,
-                  }}
-                />
-              </tr>
+              <div
+                style={{
+                  height: totalSize - virtualRows[virtualRows.length - 1].end,
+                }}
+              />
             )}
-          </TableBody>
-        </Table>
+          </div>
+        ) : (
+          /* border-separate fixes position:sticky on thead in Chrome (border-collapse breaks it) */
+          <Table className='border-separate border-spacing-0'>
+            <TableHeader className='sticky top-0 z-10 bg-background [&_tr]:border-b-0'>
+              {table.getHeaderGroups().map(headerGroup => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map(header => (
+                    <TableHead
+                      key={header.id}
+                      className={cn(
+                        'h-8 px-3 text-xs uppercase tracking-wider font-medium text-muted-foreground border-b border-border/50',
+                        tableId &&
+                          header.column.getCanSort() &&
+                          'cursor-pointer select-none hover:text-foreground'
+                      )}
+                      onClick={
+                        tableId
+                          ? header.column.getToggleSortingHandler()
+                          : undefined
+                      }
+                    >
+                      {header.isPlaceholder ? null : (
+                        <div className='flex items-center gap-1'>
+                          {flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                          {tableId &&
+                            header.column.getCanSort() &&
+                            (header.column.getIsSorted() === 'desc' ? (
+                              <ArrowDown className='h-3 w-3' />
+                            ) : header.column.getIsSorted() === 'asc' ? (
+                              <ArrowUp className='h-3 w-3' />
+                            ) : (
+                              <ArrowUpDown className='h-3 w-3 opacity-30' />
+                            ))}
+                        </div>
+                      )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {/* Virtual padding top */}
+              {virtualRows.length > 0 && virtualRows[0].start > 0 && (
+                <tr>
+                  <td style={{ height: virtualRows[0].start }} />
+                </tr>
+              )}
+
+              {virtualRows.map(virtualRow => {
+                const row = rows[virtualRow.index]
+                return (
+                  <TableRow
+                    key={row.id}
+                    ref={virtualizer.measureElement}
+                    data-index={virtualRow.index}
+                    className={cn(
+                      'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
+                      onRowClick && 'cursor-pointer'
+                    )}
+                    onClick={e => {
+                      if (isOwnRowClick(e)) onRowClick?.(row.original)
+                    }}
+                  >
+                    {row.getVisibleCells().map(cell => (
+                      <TableCell
+                        key={cell.id}
+                        className='py-1.5 px-3 text-xs whitespace-nowrap tabular-nums'
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                )
+              })}
+
+              {/* Virtual padding bottom */}
+              {virtualRows.length > 0 && (
+                <tr>
+                  <td
+                    style={{
+                      height:
+                        totalSize - virtualRows[virtualRows.length - 1].end,
+                    }}
+                  />
+                </tr>
+              )}
+            </TableBody>
+          </Table>
+        )}
 
         {/* Sentinel for IntersectionObserver + loading indicator */}
-        <div ref={sentinelRef} data-testid='infinite-list-sentinel' className='h-1' />
+        <div
+          ref={sentinelRef}
+          data-testid='infinite-list-sentinel'
+          className='h-1'
+        />
         {isFetchingNextPage && (
           <div className='flex items-center justify-center py-4'>
             <Loader2 className='h-5 w-5 animate-spin text-muted-foreground' />

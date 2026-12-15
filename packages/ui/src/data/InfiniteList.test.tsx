@@ -66,8 +66,16 @@ vi.mock('../stores/datatable-store', () => ({
 
 // ── DataTableActions mock ──────────────────────────────────────────────────
 vi.mock('../components/data/DataTableActions', () => ({
-  DataTableActions: ({ config }: { config: unknown }) =>
-    config ? <button data-testid='row-action'>action</button> : null,
+  DataTableActions: ({
+    config,
+  }: {
+    config?: { display?: { mode?: string } }
+  }) =>
+    config ? (
+      <button data-testid='row-action' data-mode={config.display?.mode}>
+        action
+      </button>
+    ) : null,
 }))
 
 // ── SkeletonTable mock ─────────────────────────────────────────────────────
@@ -387,6 +395,9 @@ describe('InfiniteList', () => {
   // only sees the sentinel when it is really near the screen.
   describe('Infinite scroll — unbounded container', () => {
     let lastInit: IntersectionObserverInit | undefined
+    // restore only our own spies: restoreAllMocks would also wipe the
+    // global matchMedia mock of the test setup
+    const spies: { mockRestore: () => void }[] = []
 
     beforeEach(() => {
       lastInit = undefined
@@ -419,7 +430,7 @@ describe('InfiniteList', () => {
         disconnect() {}
         unobserve() {}
       } as unknown as typeof IntersectionObserver
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      spies.push(vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
         function (this: Element) {
           // container: as tall as its 3,000px of rows; sentinel at its bottom
           if (this.getAttribute('role') === 'region')
@@ -428,11 +439,11 @@ describe('InfiniteList', () => {
             return { top: 2996, bottom: 3000, height: 4 } as DOMRect
           return { top: 0, bottom: 0, height: 0 } as DOMRect
         }
-      )
+      ))
     })
 
     afterEach(() => {
-      vi.restoreAllMocks()
+      spies.splice(0).forEach(s => s.mockRestore())
     })
 
     it('observes against the implicit root (viewport), keeping the margin', () => {
@@ -463,9 +474,12 @@ describe('InfiniteList', () => {
       ['an unbounded container (as tall as its rows, taller than the screen)', 3000, 1],
       ['a bounded container (scrolls its rows)', 400, 0],
     ])('development warning, once: %s', (_, clientHeight, warnings) => {
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight)
-      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      spies.push(
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight),
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000),
+        warn
+      )
       const props = {
         columns: defaultColumns,
         total: 300,
@@ -789,4 +803,161 @@ describe('InfiniteList sort field round-trip', () => {
       ])
     }
   )
+})
+
+// ── list.mobile: 'cards' ────────────────────────────────────────────────────
+describe('InfiniteList mobile cards', () => {
+  const desktop = vi.mocked(window.matchMedia).getMockImplementation()
+  const setMobile = (mobile: boolean) =>
+    vi.mocked(window.matchMedia).mockImplementation(
+      query =>
+        ({
+          matches: mobile,
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    )
+  beforeEach(() => setMobile(true))
+  afterEach(() => {
+    if (desktop) vi.mocked(window.matchMedia).mockImplementation(desktop)
+  })
+
+  type Props = Partial<React.ComponentProps<typeof InfiniteList<Item>>>
+  const renderCards = (props: Props = {}) =>
+    render(
+      <InfiniteList<Item>
+        columns={defaultColumns}
+        data={defaultItems}
+        total={defaultItems.length}
+        isLoading={false}
+        isFetchingNextPage={false}
+        hasNextPage={false}
+        fetchNextPage={vi.fn()}
+        mobileCards
+        {...props}
+      />
+    )
+
+  describe('Rendering', () => {
+    it('renders a card per row instead of a table on mobile', () => {
+      renderCards()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(screen.getAllByTestId('infinite-list-card')).toHaveLength(3)
+    })
+
+    it('keeps the table on desktop', () => {
+      setMobile(false)
+      renderCards()
+      expect(screen.getByRole('table')).toBeInTheDocument()
+      expect(screen.queryByTestId('infinite-list-card')).not.toBeInTheDocument()
+    })
+
+    it('keeps the table on mobile without mobileCards (opt-in)', () => {
+      renderCards({ mobileCards: false })
+      expect(screen.getByRole('table')).toBeInTheDocument()
+    })
+
+    it('default card: first column is the title, the next ones details with their label', () => {
+      renderCards()
+      const card = screen.getAllByTestId('infinite-list-card')[0]
+      expect(within(card).getByTestId('infinite-list-card-title')).toHaveTextContent('Alice')
+      expect(within(card).getByText('Email:')).toBeInTheDocument()
+      expect(within(card).getByText('alice@example.com')).toBeInTheDocument()
+    })
+
+    it('meta.mobile places title, subtitle and details, and false hides a column', () => {
+      interface Order { id: string; number: string; customer: string; total: string; note: string; status: string }
+      const columns: ColumnDef<Order>[] = [
+        { accessorKey: 'note', header: 'Note', meta: { mobile: false } },
+        { accessorKey: 'total', header: 'Total', meta: { mobile: 'detail' } },
+        { accessorKey: 'customer', header: 'Customer', meta: { mobile: 'subtitle' } },
+        { accessorKey: 'number', header: 'Number', meta: { mobile: 'title' } },
+        {
+          accessorKey: 'status',
+          meta: { mobile: 'detail', label: 'Status' },
+          header: () => <span>Status</span>,
+          cell: ({ getValue }) => <span data-testid='status-badge'>{String(getValue())}</span>,
+        },
+      ]
+      render(
+        <InfiniteList<Order>
+          columns={columns}
+          data={[{ id: '1', number: 'ORD-1', customer: 'Acme', total: '10.00', note: 'internal', status: 'open' }]}
+          total={1}
+          isLoading={false}
+          isFetchingNextPage={false}
+          hasNextPage={false}
+          fetchNextPage={vi.fn()}
+          mobileCards
+        />
+      )
+      const card = screen.getByTestId('infinite-list-card')
+      expect(within(card).getByTestId('infinite-list-card-title')).toHaveTextContent('ORD-1')
+      expect(within(card).getByTestId('infinite-list-card-subtitle')).toHaveTextContent('Acme')
+      expect(within(card).getByText('Total:')).toBeInTheDocument()
+      // the column's own cell renderer, label from meta.label
+      expect(within(card).getByText('Status:')).toBeInTheDocument()
+      expect(within(card).getByTestId('status-badge')).toHaveTextContent('open')
+      expect(within(card).queryByText('internal')).not.toBeInTheDocument()
+    })
+
+    it('uses cardComponent when given', () => {
+      const Card = ({ data }: { data: Item }) => <div data-testid='custom-card'>{data.name}</div>
+      renderCards({ cardComponent: Card })
+      expect(screen.getAllByTestId('custom-card')).toHaveLength(3)
+    })
+  })
+
+  describe('Interactions', () => {
+    it('tapping a card does what a row click does', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      renderCards({ onRowClick })
+      await user.click(screen.getAllByTestId('infinite-list-card')[1])
+      expect(onRowClick).toHaveBeenCalledWith(defaultItems[1])
+    })
+
+    it('cardComponent receives the row-click handler', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      const Card = ({ data, onClick }: { data: Item; onClick?: (d: Item) => void }) => (
+        <div data-testid='custom-card' onClick={() => onClick?.(data)}>{data.name}</div>
+      )
+      renderCards({ cardComponent: Card, onRowClick })
+      await user.click(screen.getAllByTestId('custom-card')[0])
+      expect(onRowClick).toHaveBeenCalledWith(defaultItems[0])
+    })
+
+    it('row actions are one menu in the card, and a tap on it is not a card tap', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      renderCards({
+        onRowClick,
+        actionsConfig: { standard: { view: true }, display: { mode: 'inline', maxInline: 3 } },
+      })
+      const actions = screen.getAllByTestId('row-action')
+      expect(actions).toHaveLength(3)
+      expect(actions[0]).toHaveAttribute('data-mode', 'dropdown')
+      expect(within(screen.getAllByTestId('infinite-list-card')[0]).getByTestId('row-action')).toBeInTheDocument()
+      await user.click(actions[0])
+      expect(onRowClick).not.toHaveBeenCalled()
+    })
+
+    it('keeps a selection checkbox on each card for bulk actions', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      renderCards({
+        onRowClick,
+        enableSelection: true,
+        bulkActions: [{ id: 'export', label: 'Export', handler: vi.fn(async () => undefined) }],
+      })
+      const boxes = screen
+        .getAllByTestId('infinite-list-card')
+        .map(card => within(card).getByLabelText('Selecionar linha'))
+      await user.click(boxes[0])
+      expect(onRowClick).not.toHaveBeenCalled()
+      expect(screen.getByTestId('bulk-action-export')).toBeInTheDocument()
+    })
+  })
 })

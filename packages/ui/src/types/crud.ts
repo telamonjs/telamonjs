@@ -111,6 +111,13 @@ export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
     exportFormat?: ExportColumn<T>['format']
     /** Excel column width, in characters. Default: fitted to the content (10–50). CSV and PDF ignore it */
     exportWidth?: number
+    /**
+     * Place of the column in the mobile card of an infinite list (`list.mobile: 'cards'`):
+     * `'title'` (bold first line), `'subtitle'`, `'detail'` (a "label: value" line, up to 3)
+     * or `false` (left out). The cell renders with the column's own `cell`. Without it, the
+     * first column is the title and the next two are details.
+     */
+    mobile?: 'title' | 'subtitle' | 'detail' | false
   }
 }
 
@@ -353,6 +360,13 @@ export interface ListConfig<T> {
    * @default true
    */
   infiniteScroll?: boolean
+  /**
+   * Infinite scroll below 768px: `'cards'` renders each row as a card instead of a table
+   * row: ListPage's `cardComponent` when given, else a card built from the columns'
+   * `meta.mobile`. Row actions go to the card's "..." menu and a tap does what a row click
+   * does. Default: the table on every screen.
+   */
+  mobile?: 'cards'
 }
 
 /**

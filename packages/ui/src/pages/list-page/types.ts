@@ -37,7 +37,10 @@ export interface ListPageProps<TData> {
    */
   urlFilters?: Record<string, 'string' | 'number'>
 
-  /** Custom card component for mobile view */
+  /**
+   * Custom card component for mobile view: the paginated list's cards, and an infinite
+   * list's with `list.mobile: 'cards'`.
+   */
   cardComponent?: ComponentType<{
     data: TData
     onClick?: (data: TData) => void

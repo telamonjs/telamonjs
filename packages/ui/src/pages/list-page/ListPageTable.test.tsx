@@ -14,8 +14,12 @@ vi.mock('../../data/DataTable', () => ({
     return <table />
   },
 }))
+const infiniteProps = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 vi.mock('../../data/InfiniteList', () => ({
-  InfiniteList: () => <div />,
+  InfiniteList: (props: Record<string, unknown>) => {
+    infiniteProps.current = props
+    return <div />
+  },
 }))
 
 describe('ListPageTable embedded scroll container', () => {
@@ -195,5 +199,47 @@ describe('ListPageTable bulk actions', () => {
   it('an action without undo gets none', () => {
     renderBulk([{ id: 'pay', label: 'Pay', handler: vi.fn() }])
     expect(tableColumns.bulk[0].undo).toBeUndefined()
+  })
+})
+
+describe('ListPageTable infinite mobile cards', () => {
+  const Card = () => <div />
+  const renderInfinite = (list: Partial<ListConfig<unknown>>) =>
+    render(
+      <ListPageTable
+        list={{ columns: [], ...list } as unknown as ListConfig<unknown>}
+        data={[]}
+        total={0}
+        loading={false}
+        error={undefined}
+        tableId='t'
+        page={1}
+        pageSize={10}
+        isServerSidePagination={false}
+        filterOptions={{}}
+        enableBulkActions={false}
+        bulkActions={[]}
+        headerActions={[]}
+        cardComponent={Card}
+        embedded={false}
+        isInfiniteScroll
+        infiniteQuery={{ data: [], total: 0 } as never}
+        hasCreateDialog={false}
+        onRowClick={undefined}
+        actionsConfig={undefined}
+        onRefresh={async () => {}}
+        onAdd={() => {}}
+      />
+    )
+
+  it("list.mobile: 'cards' turns the cards on and passes cardComponent", () => {
+    renderInfinite({ mobile: 'cards' })
+    expect(infiniteProps.current.mobileCards).toBe(true)
+    expect(infiniteProps.current.cardComponent).toBe(Card)
+  })
+
+  it('without list.mobile the cards stay off', () => {
+    renderInfinite({})
+    expect(infiniteProps.current.mobileCards).toBe(false)
   })
 })

@@ -215,6 +215,8 @@ export function ListPageTable<TData>({
         onRetry={retry}
         enableSelection={enableBulkActions}
         bulkActions={refreshingBulkActions}
+        mobileCards={list.mobile === 'cards'}
+        cardComponent={cardComponent}
       />
     )
   }
