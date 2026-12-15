@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.51.0 (2026-12-15)
+
+- `@telamonjs/ui`: admin screens fit a phone (below 768px) by default; desktop is unchanged. Create, edit and view dialogs (including the ListPage row-click view), `DialogFrame` and `SplitDialogFrame` fill the screen with a header and footer that never scroll and respect the iOS safe areas. A `headerConfig` header shows the record first and its stats as a compact strip. Dialog footers fit one row (trash icon plus full-width Edit; forms drop Cancel). The ListPage toolbar is two rows, with the non-status filters in a sheet and icon-only Export and Refresh. `AdminHeader` drops the description and the fullscreen toggle. Mobile cards are more compact and take a `meta.mobile: 'badge'` status in the top row.
+
 ## ui 1.50.0 (2026-12-15)
 
 - `@telamonjs/ui` `FileUpload` `presigned`: direct-to-storage multipart uploads (S3-style presigned part URLs). The app's server creates, completes and aborts the upload and signs one URL per part; the browser PUTs the parts straight to the bucket, a few at a time (`concurrency`, default 3), with real progress. A failed part, or a failed signing call, is retried with backoff and a fresh URL, waiting for the browser to come back online; removing the file, unmounting or a final failure aborts the multipart upload. `onComplete` receives what `completeUpload` resolved. The bucket's CORS must allow `PUT` and expose `ETag`. The `Progress` primitive now passes `value` through, so progress bars expose `aria-valuenow`.
