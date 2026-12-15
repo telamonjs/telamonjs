@@ -20,6 +20,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { Button } from '../../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 import { ThemeToggle } from '../ThemeToggle'
+import { useMediaQuery } from '../../hooks/use-mobile'
 import type { IconComponent, MenuItem, SingleMenuItem } from '../../types/menu'
 import {
   areaHrefs,
@@ -102,6 +103,8 @@ export function RailShell({
   const pathname = usePathname()
   const search = useSearchParams()?.toString() ?? ''
   const railRef = useRef<HTMLElement>(null)
+  const columns = navigation.layout === 'columns'
+  const desktop = useMediaQuery('(min-width: 1024px)')
 
   const matchedHref = useMemo(
     () => bestMatchHref(areas.flatMap(areaHrefs), pathname, search),
@@ -150,13 +153,14 @@ export function RailShell({
     }
   }, [collapsed])
 
-  // A rail click shows the area; while collapsed it opens (or, on the shown area, closes) the overlay
+  // A rail click shows the area; while collapsed it opens (or, on the shown area, closes) the
+  // overlay, except in columns, where the compact column just shows the area's icons
   const selectArea = useCallback(
     (id: string) => {
       setPicked({ areaId: id })
-      if (collapsed) setOverlayOpen(open => !(open && shownArea?.id === id))
+      if (collapsed && !columns) setOverlayOpen(open => !(open && shownArea?.id === id))
     },
-    [collapsed, shownArea?.id]
+    [collapsed, columns, shownArea?.id]
   )
 
   // Ctrl/Cmd+B collapses the panel; Alt+1..9 switch areas
@@ -204,12 +208,22 @@ export function RailShell({
     <div className='relative flex h-screen flex-col overflow-hidden bg-background'>
       {bannerOnTop && banner}
 
-      {/* Top bar: logo block as wide as what is visible of rail + panel, search, actions */}
-      <header className='relative z-20 flex h-16 shrink-0 items-center border-b border-border/60 bg-card'>
+      {/* Top bar: logo block as wide as what is visible of rail + panel, search, actions.
+          Columns (lg+): an empty rail cell, the logo above the panel, each cell draws its line */}
+      <header
+        className={cn(
+          'relative z-20 flex h-16 shrink-0 items-center border-b border-border/60 bg-card',
+          columns && 'lg:border-b-0'
+        )}
+      >
+        {columns && (
+          <div className='hidden h-full w-16 shrink-0 lg:block bg-[hsl(var(--rail-background,222_47%_11%))]' />
+        )}
         <div
           className={cn(
             'flex h-full shrink-0 items-center gap-2 pl-2 pr-4 lg:justify-center lg:px-0',
-            collapsed ? 'lg:w-16' : 'lg:w-[328px]'
+            collapsed ? 'lg:w-16' : columns ? 'lg:w-[264px]' : 'lg:w-[328px]',
+            columns && 'lg:border-b lg:border-r lg:border-border'
           )}
         >
           <Button
@@ -241,7 +255,13 @@ export function RailShell({
           )}
         </div>
 
-        <div className='flex min-w-0 flex-1 justify-center px-2 lg:px-4'>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 justify-center px-2 lg:px-4',
+            columns && cellLine,
+            columns && 'lg:items-center'
+          )}
+        >
           <Button
             variant='outline'
             data-testid='rail-search'
@@ -254,7 +274,7 @@ export function RailShell({
         </div>
 
         {(headerActions || themeToggle) && (
-          <div className='flex shrink-0 items-center gap-2 pr-4 lg:pr-6'>
+          <div className={cn('flex shrink-0 items-center gap-2 pr-4 lg:pr-6', columns && cellLine)}>
             {headerActions}
             {themeToggle && <ThemeToggle mode={themeToggle === 'menu' ? 'menu' : 'toggle'} />}
           </div>
@@ -294,18 +314,13 @@ export function RailShell({
                     )}
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side='right' sideOffset={8} className='flex items-center gap-2'>
-                  <span>{t(collapsed ? 'shell.rail.expandPanel' : 'shell.rail.collapsePanel')}</span>
-                  <kbd className='rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground'>
-                    Ctrl+B
-                  </kbd>
-                </TooltipContent>
+                {shortcutTooltip(t(collapsed ? 'shell.rail.expandPanel' : 'shell.rail.collapsePanel'))}
               </Tooltip>
             </div>
           </nav>
         </TooltipProvider>
 
-        {/* Area panel, 264px; collapsed, it opens as an overlay over the content */}
+        {/* Area panel, 264px; collapsed, it opens as an overlay over the content (columns: an icon column) */}
         {!collapsed && shownArea && (
           <div className='hidden w-[264px] shrink-0 flex-col border-r border-border bg-background lg:flex'>
             {panel(
@@ -322,7 +337,39 @@ export function RailShell({
             )}
           </div>
         )}
-        {collapsed && shownArea && (
+        {collapsed && columns && shownArea && (
+          <TooltipProvider>
+            <div className='hidden w-16 shrink-0 flex-col border-r border-border bg-background lg:flex'>
+              <div className='flex h-12 shrink-0 items-center justify-center border-b border-border'>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      className='h-8 w-8 text-muted-foreground'
+                      aria-label={t('shell.rail.expandPanel')}
+                      aria-keyshortcuts='Control+B'
+                      onClick={toggleCollapsed}
+                    >
+                      <PanelLeftOpen className='h-4 w-4' />
+                    </Button>
+                  </TooltipTrigger>
+                  {shortcutTooltip(t('shell.rail.expandPanel'))}
+                </Tooltip>
+              </div>
+              <nav
+                aria-label={text(shownArea.title)}
+                className='flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-3'
+              >
+                <CompactItems
+                  items={configMode ? shownArea.configItems ?? [] : shownArea.items}
+                  activeHref={activeHref}
+                />
+              </nav>
+            </div>
+          </TooltipProvider>
+        )}
+        {collapsed && !columns && shownArea && (
           <DialogPrimitive.Root open={overlayOpen} onOpenChange={setOverlayOpen} modal={false}>
             {overlayOpen && (
               <div
@@ -382,8 +429,16 @@ export function RailShell({
             footerHeight === 56 ? 'lg:h-14' : 'lg:h-10'
           )}
         >
-          <div className='flex h-full min-w-0 items-center px-4 lg:w-[328px] lg:shrink-0'>
-            {navigation.footerStart}
+          <div
+            className={cn(
+              'flex h-full min-w-0 items-center px-4',
+              columns && collapsed ? 'lg:w-32' : 'lg:w-[328px]',
+              'lg:shrink-0'
+            )}
+          >
+            {typeof navigation.footerStart === 'function'
+              ? navigation.footerStart({ collapsed: collapsed && desktop })
+              : navigation.footerStart}
           </div>
           <div className='hidden h-full min-w-0 flex-1 items-center px-4 lg:flex'>
             {navigation.footer}
@@ -451,6 +506,21 @@ export function RailShell({
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────
 
+// Columns: the line under a header cell (the header itself draws none on lg)
+const cellLine = 'lg:h-full lg:border-b lg:border-border'
+
+const cornerBadgeClass =
+  'absolute -right-1 -top-1 min-w-[18px] rounded-full border px-1 text-center text-[10px] font-semibold leading-4'
+
+const shortcutTooltip = (label: string) => (
+  <TooltipContent side='right' sideOffset={8} className='flex items-center gap-2'>
+    <span>{label}</span>
+    <kbd className='rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground'>
+      Ctrl+B
+    </kbd>
+  </TooltipContent>
+)
+
 function railButtonClass(selected: boolean, wide = false): string {
   return cn(
     'relative flex items-center justify-center rounded-lg transition-colors',
@@ -491,10 +561,7 @@ function RailArea({
             <span
               aria-hidden='true'
               data-tone={area.badge.tone}
-              className={cn(
-                'absolute -right-1 -top-1 min-w-[18px] rounded-full border px-1 text-center text-[10px] font-semibold leading-4',
-                STATUS_TONE_BADGE[area.badge.tone]
-              )}
+              className={cn(cornerBadgeClass, STATUS_TONE_BADGE[area.badge.tone])}
             >
               {badgeText(area.badge.count)}
             </span>
@@ -698,5 +765,90 @@ function PanelLink({
     >
       {body}
     </Link>
+  )
+}
+
+/** The collapsed panel in columns: each item as an icon, separators and plain group heads as rules */
+function CompactItems({ items, activeHref }: { items: MenuItem[]; activeHref?: string }) {
+  const rule = (key: string) => <hr key={key} className='my-1 w-7 border-border' />
+  return (
+    <>
+      {items.flatMap(item => {
+        if (item.type === 'separator') return [rule(item.id)]
+        if (item.type === 'group') {
+          return [
+            item.href ? (
+              <CompactLink key={item.id} item={{ ...item, href: item.href }} active={item.href === activeHref} />
+            ) : (
+              rule(item.id)
+            ),
+            ...item.children.map(child => (
+              <CompactLink key={child.id} item={child} active={child.href === activeHref} />
+            )),
+          ]
+        }
+        return [<CompactLink key={item.id} item={item} active={item.href === activeHref} />]
+      })}
+    </>
+  )
+}
+
+function CompactLink({
+  item,
+  active,
+}: {
+  item: Pick<SingleMenuItem, 'title' | 'href' | 'icon' | 'badge' | 'badgeTone' | 'isDisabled'>
+  active: boolean
+}) {
+  const text = useText()
+  const title = text(item.title) ?? ''
+  const body = (
+    <>
+      {iconNode(item.icon, 'h-5 w-5') ?? (
+        <span aria-hidden='true' className='text-sm font-semibold'>
+          {title.charAt(0).toUpperCase()}
+        </span>
+      )}
+      {item.badge && (
+        <span
+          aria-hidden='true'
+          data-tone={item.badgeTone ?? 'neutral'}
+          className={cn(cornerBadgeClass, STATUS_TONE_BADGE[item.badgeTone ?? 'neutral'])}
+        >
+          {item.badge}
+        </span>
+      )}
+    </>
+  )
+  const base = 'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md'
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {item.isDisabled ? (
+          // ponytail: no aria-label on a role-less span (axe); the title is in sr-only text
+          <span aria-disabled='true' className={cn(base, 'cursor-default opacity-40')}>
+            {body}
+            <span className='sr-only'>{title}</span>
+          </span>
+        ) : (
+          <Link
+            href={item.href}
+            aria-label={item.badge ? `${title} (${item.badge})` : title}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              base,
+              'text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active && 'bg-accent text-primary'
+            )}
+          >
+            {body}
+          </Link>
+        )}
+      </TooltipTrigger>
+      <TooltipContent side='right' sideOffset={8}>
+        {title}
+      </TooltipContent>
+    </Tooltip>
   )
 }

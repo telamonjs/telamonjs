@@ -481,3 +481,213 @@ describe('AdminShell rail layout', () => {
     })
   })
 })
+
+describe('AdminShell rail layout: columns', () => {
+  const collapsedAtStart = () => localStorage.setItem(RAIL_PANEL_STORAGE_KEY, 'collapsed')
+  const renderColumns = (nav: Partial<AdminNavigation> = {}) => renderRail({}, { layout: 'columns', ...nav })
+  /** The compact column: the icon nav of the shown area and its expand strip */
+  const compactColumn = (area = 'Sales') =>
+    screen.getByRole('navigation', { name: area }).parentElement as HTMLElement
+  const footerStartBlock = () => screen.getByRole('contentinfo').firstElementChild as HTMLElement
+  /** matchMedia answers as on a desktop (lg and up); returns the restore */
+  const onDesktop = () => {
+    const original = window.matchMedia
+    const desktop = original('(min-width: 0px)')
+    window.matchMedia = query => ({ ...desktop, media: query, matches: query === '(min-width: 1024px)' })
+    return () => {
+      window.matchMedia = original
+    }
+  }
+
+  beforeEach(() => {
+    mockPathname = '/admin/sales/orders'
+    localStorage.clear()
+  })
+
+  // ── Rendering ──────────────────────────────────────────────────────────────
+
+  describe('Rendering', () => {
+    it('puts the logo in a cell above the panel, after an empty rail cell, apart from the search', () => {
+      renderColumns()
+      const logoCell = screen.getByRole('img', { name: 'Acme' }).parentElement as HTMLElement
+      expect(logoCell).toHaveClass('lg:w-[264px]', 'lg:border-r', 'lg:border-b')
+      expect(within(logoCell).queryByTestId('rail-search')).not.toBeInTheDocument()
+      const railCell = logoCell.previousElementSibling as HTMLElement
+      expect(railCell.className).toContain('--rail-background')
+      expect(railCell).toBeEmptyDOMElement()
+      // the header line is drawn by the cells on desktop, not under the rail cell
+      expect(screen.getByRole('banner')).toHaveClass('lg:border-b-0')
+    })
+
+    it('collapsed, the logo cell shrinks to 64px with the compact logo', () => {
+      collapsedAtStart()
+      renderColumns()
+      const compact = screen
+        .getAllByRole('img', { name: 'Acme' })
+        .find(l => l.getAttribute('src') === '/logo-compact.svg')
+      expect(compact?.parentElement).toHaveClass('lg:w-16', 'lg:border-r')
+    })
+
+    it('collapsed, the panel becomes a column of icon links named by their titles', () => {
+      collapsedAtStart()
+      renderColumns()
+      expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
+      const column = compactColumn()
+      expect(column).toHaveClass('w-16', 'border-r')
+      const links = within(column).getAllByRole('link')
+      expect(links.map(l => l.getAttribute('aria-label'))).toEqual(['Orders (5)', 'Quotes (2)', 'By region', 'Refunds'])
+      expect(links[0]).toHaveAttribute('aria-current', 'page')
+      expect(links[0]).toHaveClass('bg-accent', 'text-primary')
+      expect(links[1]).not.toHaveAttribute('aria-current')
+    })
+
+    it('collapsed, item badges sit in the icon corner in their tone', () => {
+      collapsedAtStart()
+      renderColumns()
+      const badge = within(compactColumn()).getByRole('link', { name: 'Orders (5)' }).querySelector('[data-tone]')
+      expect(badge).toHaveTextContent('5')
+      expect(badge).toHaveAttribute('data-tone', 'warning')
+      expect(badge?.className).toContain(STATUS_TONE_BADGE.warning)
+    })
+
+    it('collapsed, separators and a group head without href become thin rules', () => {
+      collapsedAtStart()
+      renderColumns()
+      const nav = screen.getByRole('navigation', { name: 'Sales' })
+      expect(nav.querySelectorAll('hr')).toHaveLength(2)
+      expect(within(nav).queryByText('Daily')).not.toBeInTheDocument()
+      expect(within(nav).queryByText('Reports')).not.toBeInTheDocument()
+    })
+
+    it('collapsed, a disabled item is not a link and an item without icon shows its initial', () => {
+      collapsedAtStart()
+      mockPathname = '/admin/inventory'
+      renderColumns({
+        areas: [
+          {
+            ...inventory,
+            items: [
+              { id: 'stock', type: 'single', title: 'Stock', href: '/admin/inventory', icon: 'Package' },
+              { id: 'soon', type: 'single', title: 'Soon', href: '/x', icon: 'Clock', isDisabled: true },
+              { id: 'plain', type: 'single', title: 'transfers', href: '/admin/inventory/transfers' },
+            ],
+          },
+        ],
+      })
+      const column = compactColumn('Inventory')
+      expect(within(column).queryByRole('link', { name: 'Soon' })).not.toBeInTheDocument()
+      expect(within(column).getByText('Soon').closest('[aria-disabled]')).toBeInTheDocument()
+      expect(within(column).getByRole('link', { name: 'transfers' })).toHaveTextContent('T')
+    })
+
+    it('collapsed, panelTop and the Work | Configure switch are hidden', () => {
+      collapsedAtStart()
+      renderColumns({ panelTop: <div>Pinned</div> })
+      expect(screen.queryByText('Pinned')).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Panel mode' })).not.toBeInTheDocument()
+    })
+
+    it('collapsed, a route under a configItem shows the configure items', () => {
+      collapsedAtStart()
+      mockPathname = '/admin/sales/settings/prices'
+      renderColumns()
+      expect(within(compactColumn()).getByRole('link', { name: 'Price lists' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('expanded, shows the normal panel with panelTop', () => {
+      renderColumns({ panelTop: <div>Pinned</div> })
+      expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
+      expect(screen.getByText('Pinned')).toBeInTheDocument()
+    })
+  })
+
+  // ── Interactions ───────────────────────────────────────────────────────────
+
+  describe('Interactions', () => {
+    it('collapsed, a rail click switches the icons to that area without an overlay', async () => {
+      const user = userEvent.setup()
+      collapsedAtStart()
+      renderColumns()
+      await user.click(railButton(/^Inventory/))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(within(compactColumn('Inventory')).getByRole('link', { name: 'Stock' })).toBeInTheDocument()
+      expect(railButton(/^Inventory/)).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('the expand button of the compact column opens the panel; Ctrl+B compacts it again', async () => {
+      const user = userEvent.setup()
+      collapsedAtStart()
+      renderColumns()
+      await user.click(within(compactColumn()).getByRole('button', { name: 'Expand panel' }))
+      expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
+      expect(localStorage.getItem(RAIL_PANEL_STORAGE_KEY)).toBe('expanded')
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+      expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
+      expect(within(compactColumn()).getByRole('link', { name: 'Orders (5)' })).toBeInTheDocument()
+    })
+  })
+
+  // ── State Management ───────────────────────────────────────────────────────
+
+  describe('State Management', () => {
+    it('footerStart as a function gets the collapsed state and follows the toggle', () => {
+      const restore = onDesktop()
+      try {
+        renderRail({}, { footerStart: ({ collapsed }) => <span>{collapsed ? 'compact' : 'wide'}</span> })
+        expect(footerStartBlock()).toHaveTextContent('wide')
+        fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+        expect(footerStartBlock()).toHaveTextContent('compact')
+      } finally {
+        restore()
+      }
+    })
+
+    it('below lg the footerStart function always gets collapsed: false', () => {
+      collapsedAtStart()
+      renderColumns({ footerStart: ({ collapsed }) => <span>{collapsed ? 'compact' : 'wide'}</span> })
+      expect(footerStartBlock()).toHaveTextContent('wide')
+    })
+
+    it('the footer start block follows the columns: 328px open, 128px compact', () => {
+      const { unmount } = renderColumns({ footerStart: <span>v1</span> })
+      expect(footerStartBlock()).toHaveClass('lg:w-[328px]')
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+      expect(footerStartBlock()).toHaveClass('lg:w-32')
+      unmount()
+
+      // the bar layout keeps 328px when collapsed
+      collapsedAtStart()
+      renderRail({}, { footerStart: <span>v1</span> })
+      expect(footerStartBlock()).toHaveClass('lg:w-[328px]')
+    })
+  })
+
+  // ── Accessibility ──────────────────────────────────────────────────────────
+
+  describe('Accessibility', () => {
+    it('has no axe violations, open and compact', async () => {
+      const { container } = renderColumns({ footerStart: <span>v1</span> })
+      expect(await axe(container)).toHaveNoViolations()
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('the expand button names its shortcut and shows it in its tooltip', async () => {
+      collapsedAtStart()
+      renderColumns()
+      const expand = within(compactColumn()).getByRole('button', { name: 'Expand panel' })
+      expect(expand).toHaveAttribute('aria-keyshortcuts', 'Control+B')
+      act(() => expand.focus())
+      const tooltip = await screen.findByRole('tooltip')
+      expect(tooltip).toHaveTextContent('Expand panel')
+      expect(tooltip).toHaveTextContent('Ctrl+B')
+    })
+
+    it('an icon link shows its title in a tooltip on focus', async () => {
+      collapsedAtStart()
+      renderColumns()
+      act(() => within(compactColumn()).getByRole('link', { name: 'Quotes (2)' }).focus())
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Quotes')
+    })
+  })
+})

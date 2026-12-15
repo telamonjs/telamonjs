@@ -184,7 +184,19 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   still opens the palette), and
   `headerActions`. There is no breadcrumb: the page title stays in the content.
 - **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
-  block, `footer` in the rest.
+  block, `footer` in the rest. `footerStart` may be a function, `({ collapsed }) => ReactNode`,
+  called with the panel state (always `collapsed: false` below `lg`), to show a shorter text
+  while collapsed.
+- **Columns layout** (`layout: 'columns'`, desktop only): the rail runs from the top of the screen
+  to the footer, with an empty cell at the top. The logo sits in a cell above the panel, its right
+  border in line with the panel's, and the search and `headerActions` take the rest of the top,
+  above the content. Collapsed, the panel does not disappear: it stays as a 64px column with an
+  expand button at the top (Ctrl+B) and the area's items as icons, each with its name in a tooltip
+  and its `badge` in the corner (an item without an icon shows its initial). Separators and group
+  heads become thin rules, `panelTop` and the Work / Configure switch are hidden, and the logo
+  cell shrinks to the compact logo. A rail click while collapsed switches the column to that area,
+  with no overlay. The `footerStart` block follows the columns: 328px open, 128px collapsed.
+  The default, `'bar'`, is the layout described above.
 - **Below `lg`** (1024px): a menu button in the top bar opens a drawer with the area names written
   and the selected area's items. The footer shows only `footerStart`.
 - **Permissions**: `can` (or the `PermissionsProvider`) filters each area's `permission` and its
@@ -293,7 +305,7 @@ global CSS, as HSL channels like the other tokens:
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
-        "Opt-in rail layout ({ mode: 'rail', areas, activeAreaId?, activeHref?, onSearch?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
       type: 'AdminNavigation',
     },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },

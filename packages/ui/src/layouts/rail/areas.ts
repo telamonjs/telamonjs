@@ -36,10 +36,20 @@ export interface AdminNavigation {
   activeHref?: string
   /** The top bar's search button runs this instead of opening the command palette (Cmd/Ctrl+K still opens it) */
   onSearch?: () => void
-  /** Rendered at the top of the area panel, above the items (pinned items, a filter) */
+  /**
+   * Desktop (`lg` and up) arrangement. `'bar'` (default): the top bar runs the
+   * full width and the collapsed panel opens as an overlay. `'columns'`: the
+   * rail runs from the top of the screen, the logo sits above the panel, and the
+   * collapsed panel stays as a 64px column of item icons. Below `lg` both are the same.
+   */
+  layout?: 'bar' | 'columns'
+  /** Rendered at the top of the area panel, above the items (pinned items, a filter); hidden in the compact column */
   panelTop?: ReactNode
-  /** Footer, left block as wide as the rail and panel (the only footer content on mobile) */
-  footerStart?: ReactNode
+  /**
+   * Footer, left block as wide as the rail and panel (the only footer content on
+   * mobile). A function gets the panel state on desktop (`collapsed: false` below `lg`).
+   */
+  footerStart?: ReactNode | ((state: { collapsed: boolean }) => ReactNode)
   /** Footer, the rest of the width */
   footer?: ReactNode
   /** Footer height in px on desktop. Default: 56 */
