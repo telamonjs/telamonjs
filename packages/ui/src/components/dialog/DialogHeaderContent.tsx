@@ -8,7 +8,8 @@ import {
   getColorClasses,
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
-import { StatsRow } from './StatsGrid'
+import { StatsRow, StatsStrip } from './StatsGrid'
+import { useIsMobile } from '../../hooks/use-mobile'
 import { HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
@@ -71,6 +72,49 @@ export function DialogHeaderContent<T>({
   // config.actions, else the DialogDefaultsProvider default
   const actions = resolveActions(config.actions, { mode, title, item })
   const hasStats = Boolean(config.stats && item)
+  const isMobile = useIsMobile()
+  const heading =
+    title || (mode === 'create' ? t('common.create') : t('common.loading'))
+
+  // Phone: identity first (never pushed out by the stats), then a compact strip
+  if (isMobile) {
+    return (
+      <div
+        className={cn(
+          'border-b bg-gradient-to-r px-4 py-3',
+          'dark:bg-none dark:bg-card',
+          gradient,
+          config.className
+        )}
+      >
+        {/* pr-10 clears the dialog's close button */}
+        <div className='flex items-center gap-3 pr-10'>
+          <div className={cn('rounded-full p-2 flex-shrink-0', iconColors.bg)}>
+            {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
+          </div>
+          <div className='min-w-0 flex-1'>
+            <div className='flex min-w-0 items-center gap-2'>
+              <h2 className='min-w-0 truncate text-base font-semibold text-foreground'>
+                {heading}
+              </h2>
+              {config.badge && item && (
+                <HeaderBadge item={item} badge={config.badge} text={text} className='shrink-0' />
+              )}
+            </div>
+            {subtitle && (
+              <div className='truncate text-xs text-muted-foreground'>{subtitle}</div>
+            )}
+          </div>
+          {actions != null && actions !== false && (
+            <div data-slot='dialog-header-actions' className='flex flex-shrink-0 items-center gap-1'>
+              {actions}
+            </div>
+          )}
+        </div>
+        {config.stats && item && <StatsStrip item={item} stats={config.stats} />}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -94,10 +138,7 @@ export function DialogHeaderContent<T>({
           <div className='min-w-0'>
             <div className='flex items-center flex-wrap gap-1'>
               <h2 className='text-lg font-semibold text-foreground truncate'>
-                {title ||
-                  (mode === 'create'
-                    ? t('common.create')
-                    : t('common.loading'))}
+                {heading}
               </h2>
               {config.badge && item && (
                 <HeaderBadge item={item} badge={config.badge} text={text} className='ml-2' />

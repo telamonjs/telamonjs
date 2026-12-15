@@ -82,6 +82,49 @@ export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
 }
 
 /**
+ * StatsStrip - the stats of a dialog header on a phone: value over a small
+ * label, no icon boxes. Up to 3 share the width in equal columns; more scroll
+ * sideways with snap (never clipped).
+ *
+ * @internal
+ */
+export function StatsStrip<T>({ item, stats }: StatsGridProps<T>) {
+  const text = useText()
+  const visibleItems = stats.items.filter(s => !isHidden(item, s.hidden))
+  if (visibleItems.length === 0) return null
+  const fits = visibleItems.length <= 3
+  const cols = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' }[visibleItems.length]
+
+  return (
+    <div
+      data-slot='dialog-header-stats'
+      className={cn(
+        'mt-3 gap-2',
+        fits ? cn('grid', cols) : 'flex overflow-x-auto snap-x snap-mandatory scrollbar-hide'
+      )}
+    >
+      {visibleItems.map((stat, i) => (
+        <StatLink
+          key={i}
+          item={item}
+          stat={stat}
+          className={cn(
+            'min-w-0 rounded-md border-l-[3px] bg-card px-2.5 py-1.5',
+            getColorClasses(stat.color).accentBorder,
+            !fits && 'snap-start shrink-0 min-w-[6.5rem]'
+          )}
+        >
+          <p className='truncate text-base font-bold leading-tight text-foreground'>
+            {resolveValue(item, stat.value, text)}
+          </p>
+          <p className='truncate text-[11px] text-muted-foreground'>{text(stat.label)}</p>
+        </StatLink>
+      ))}
+    </div>
+  )
+}
+
+/**
  * StatBadges - each visible stat as one compact badge ("2 pets": icon, value,
  * label), for a one-line page header (`DetailHeader`). Same `value`, `hidden`
  * and `href` resolution as the cards.
