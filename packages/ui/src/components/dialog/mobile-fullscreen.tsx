@@ -1,0 +1,37 @@
+'use client'
+
+import { createContext, useContext } from 'react'
+
+/**
+ * SheetContent of a dialog on a phone (< 768px): the whole screen (dynamic
+ * viewport height, so iOS Safari's toolbars never hide the header), no
+ * rounded sheet. The built-in close button becomes a 40px target below the
+ * notch.
+ *
+ * @internal
+ */
+export const MOBILE_FULLSCREEN_SHEET =
+  'inset-0 h-dvh w-full max-w-none rounded-none border-0 p-0 gap-0 flex flex-col ' +
+  '[&>[data-slot=sheet-close]]:top-[calc(env(safe-area-inset-top)+0.5rem)] [&>[data-slot=sheet-close]]:right-2 ' +
+  '[&>[data-slot=sheet-close]]:h-10 [&>[data-slot=sheet-close]]:w-10 ' +
+  '[&>[data-slot=sheet-close]]:inline-flex [&>[data-slot=sheet-close]]:items-center [&>[data-slot=sheet-close]]:justify-center'
+
+/** Header slot: never scrolls, below the iOS status bar/notch. @internal */
+export const MOBILE_DIALOG_HEADER = 'shrink-0 pt-[env(safe-area-inset-top)]'
+/** Body slot: the only part that scrolls. @internal */
+export const MOBILE_DIALOG_BODY = 'flex-1 min-h-0 overflow-y-auto flex flex-col'
+/** Last element of the screen: clears the iOS home indicator. @internal */
+export const SAFE_AREA_BOTTOM = 'pb-[env(safe-area-inset-bottom)]'
+
+/**
+ * True inside a CRUD dialog shown full screen on a phone: the form inside
+ * pins its footer and drops Cancel (the header's close button does it).
+ *
+ * @internal
+ */
+export const MobileDialogContext = createContext(false)
+
+/** @internal */
+export function useInMobileDialog(): boolean {
+  return useContext(MobileDialogContext)
+}

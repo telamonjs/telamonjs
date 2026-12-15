@@ -10,7 +10,6 @@ import type { FormSection, FormActionResult } from '../forms/AdminForm'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { useDialogData } from '../../hooks/useDialogData'
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
-import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
 import {
   DialogSize,
@@ -419,16 +418,9 @@ export function EditDialog<T extends Record<string, unknown>>({
             <>{renderHeader(headerSource)}</>
           ) : undefined
         }
-        sheetContentClassName={cn(
-          'h-[95vh] pb-0 flex flex-col',
-          hasCustomHeader ? 'px-0 pt-0' : 'px-4 pt-3',
-          getSheetClassName(dialogClassName)
-        )}
-        sheetBodyClassName={cn(
-          'flex-1 overflow-y-auto',
-          !hasCustomHeader && '-mx-4 px-4'
-        )}
-        sheetHeaderClassName='flex-shrink-0 pb-2'
+        sheetContentClassName={getSheetClassName(dialogClassName)}
+        // The form brings its own padding; loading/error states get some
+        sheetBodyClassName={data ? undefined : 'px-4'}
         sheetTitleClassName='text-base'
         sheetSrOnlyTitle
         dialogContentClassName={finalDialogClassName}

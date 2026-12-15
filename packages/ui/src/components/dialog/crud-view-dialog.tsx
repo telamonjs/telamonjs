@@ -102,7 +102,6 @@ export function CrudViewDialog<TData>({
     dialogClassName: view.dialogClassName,
     dialogHeight: view.dialogHeight,
     size: view.size || 'full',
-    forceDesktopMode: true,
   } as const
 
   return (

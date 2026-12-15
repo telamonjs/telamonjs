@@ -244,12 +244,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
         description={description}
         actionsMode='create'
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
-        sheetContentClassName={cn(
-          'h-[95vh] px-4 pt-3 pb-0 flex flex-col',
-          getSheetClassName(dialogClassName)
-        )}
-        sheetBodyClassName='flex-1 overflow-y-auto -mx-4 px-4'
-        sheetHeaderClassName='flex-shrink-0 pb-2'
+        sheetContentClassName={getSheetClassName(dialogClassName)}
         sheetTitleClassName='text-base'
         dialogContentClassName={finalDialogClassName}
         dialogBodyClassName={cn(

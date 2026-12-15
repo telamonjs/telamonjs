@@ -18,6 +18,12 @@ import {
 } from '../../ui/sheet'
 import { cn } from '../../utils'
 import { DialogSize, DIALOG_SIZES, resolveDialogSize } from '../../utils/spacing'
+import {
+  MOBILE_DIALOG_BODY,
+  MOBILE_DIALOG_HEADER,
+  MOBILE_FULLSCREEN_SHEET,
+  SAFE_AREA_BOTTOM,
+} from './mobile-fullscreen'
 
 export interface DialogFrameProps {
   /** Whether the dialog is open */
@@ -52,7 +58,7 @@ export interface DialogFrameProps {
 /**
  * DialogFrame - Encapsulates mobile/desktop detection and rendering logic
  *
- * Automatically renders as Dialog on desktop, Sheet on mobile for optimal UX.
+ * Automatically renders as Dialog on desktop, full screen on mobile (< 768px).
  * Eliminates duplicated useIsMobile and conditional rendering logic across dialogs.
  *
  * @example
@@ -82,26 +88,41 @@ export function DialogFrame({
   const isMobileDetected = useIsMobile()
   const isMobile = isMobileDetected && !forceDesktopMode
 
-  // Mobile: Use Sheet (bottom panel)
+  // Mobile: the whole screen; header and footer never scroll
   if (isMobile) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         {/* No description in sheet mode: tell Radix explicitly (a11y warning otherwise) */}
-        <SheetContent side='bottom' className='h-[90vh] px-6 flex flex-col' aria-describedby={undefined}>
-          {renderHeader ? (
-            <>
-              {/* Keep an accessible title in sheet mode too, so custom headers
-                  don't need their own DialogTitle (which duplicates the id on desktop) */}
-              <SheetTitle className='sr-only'>{title}</SheetTitle>
-              {renderHeader()}
-            </>
-          ) : (
-            <SheetHeader>
-              <SheetTitle>{title}</SheetTitle>
-            </SheetHeader>
+        <SheetContent side='bottom' className={MOBILE_FULLSCREEN_SHEET} aria-describedby={undefined}>
+          <div data-slot='mobile-dialog-header' className={MOBILE_DIALOG_HEADER}>
+            {renderHeader ? (
+              <>
+                {/* Keep an accessible title in sheet mode too, so custom headers
+                    don't need their own DialogTitle (which duplicates the id on desktop) */}
+                <SheetTitle className='sr-only'>{title}</SheetTitle>
+                {renderHeader()}
+              </>
+            ) : (
+              // pr-12 clears the close button
+              <SheetHeader className='px-4 pt-4 pb-3 pr-12 text-left'>
+                <SheetTitle className='truncate'>{title}</SheetTitle>
+              </SheetHeader>
+            )}
+          </div>
+          <div
+            data-slot='mobile-dialog-body'
+            className={cn(MOBILE_DIALOG_BODY, 'px-4', !footer && SAFE_AREA_BOTTOM)}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div
+              data-slot='mobile-dialog-footer'
+              className={cn('shrink-0 border-t bg-muted/50', SAFE_AREA_BOTTOM)}
+            >
+              <SheetFooter className='gap-2 px-4 py-3'>{footer}</SheetFooter>
+            </div>
           )}
-          <div className='flex-1 mt-6 overflow-y-auto'>{children}</div>
-          {footer && <SheetFooter className='mt-6'>{footer}</SheetFooter>}
         </SheetContent>
       </Sheet>
     )

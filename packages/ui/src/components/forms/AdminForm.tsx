@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'react'
 import { useIsMobile } from '../../hooks/use-mobile'
+import { MobileDialogContext, useInMobileDialog } from '../dialog/mobile-fullscreen'
 import { useScrollableNav } from '../../hooks/use-scrollable-nav'
 import {
   FieldErrors,
@@ -238,7 +239,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   grid,
   useTabs,
   hideButtons,
-  flush = false,
+  flush: flushProp = false,
   footerClassName,
   contentClassName,
   onFieldChange,
@@ -267,6 +268,9 @@ export function AdminForm<T extends Record<string, unknown>>({
   } = useScrollableNav()
   const formRef = useRef<ReturnType<typeof useForm> | null>(null)
   const isMobile = useIsMobile()
+  // Full-screen CRUD dialog on a phone: pinned footer, like a custom header's
+  const inMobileDialog = useInMobileDialog()
+  const flush = flushProp || inMobileDialog
 
   // Compute boolean defaults: boolean fields should default to false if not provided
   const booleanDefaults = useMemo(() => {
@@ -850,11 +854,14 @@ export function AdminForm<T extends Record<string, unknown>>({
                   : ''
               )}
             >
-              {renderFieldGroup(
-                renderCtx,
-                currentSection.fields,
-                currentSection
-              )}
+              {/* A form nested in a field is not the dialog's own form */}
+              <MobileDialogContext.Provider value={false}>
+                {renderFieldGroup(
+                  renderCtx,
+                  currentSection.fields,
+                  currentSection
+                )}
+              </MobileDialogContext.Provider>
             </div>
 
             {error && (
@@ -986,6 +993,8 @@ export function AdminForm<T extends Record<string, unknown>>({
                 flush && contentClassName
               )}
             >
+              {/* A form nested in a field is not the dialog's own form */}
+              <MobileDialogContext.Provider value={false}>
               {renderFields && renderFieldGroup(renderCtx, renderFields)}
 
               {renderSections && renderSections.length > 0 && (
@@ -1041,6 +1050,8 @@ export function AdminForm<T extends Record<string, unknown>>({
                   })}
                 </>
               )}
+
+              </MobileDialogContext.Provider>
 
               {error && <ValidationErrors error={error} className='mt-4' />}
             </div>

@@ -19,6 +19,13 @@ import {
 } from '../../ui/sheet'
 import { cn } from '../../utils'
 import { DialogLoadingState } from './DialogLoadingState'
+import {
+  MOBILE_DIALOG_BODY,
+  MOBILE_DIALOG_HEADER,
+  MOBILE_FULLSCREEN_SHEET,
+  MobileDialogContext,
+  SAFE_AREA_BOTTOM,
+} from './mobile-fullscreen'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
   useHeaderActionsResolver,
@@ -79,11 +86,11 @@ export interface CrudDialogShellProps {
   /** The dialog's own header actions, replacing the provider default (ViewDialog `actions`) */
   actions?: HeaderActionsOverride<unknown>
 
-  // --- Mobile (Sheet) configuration ---
-  /** SheetContent className (side is always 'bottom') */
-  sheetContentClassName: string
-  /** className of the body wrapper inside the Sheet */
-  sheetBodyClassName: string
+  // --- Mobile (full-screen Sheet) configuration ---
+  /** Extra SheetContent classes over the full-screen frame (the app's dialogClassName minus sizes) */
+  sheetContentClassName?: string
+  /** Extra classes of the scrolling body (padding) */
+  sheetBodyClassName?: string
   /** className for the default SheetHeader (when no custom header) */
   sheetHeaderClassName?: string
   /** className for the default SheetTitle (when no custom header) */
@@ -118,7 +125,7 @@ export interface CrudDialogShellProps {
  *
  * Consolidates the structure previously duplicated across the three CRUD
  * dialogs:
- * - Mobile Sheet (bottom) vs desktop Dialog branching via useIsMobile
+ * - Mobile full-screen Sheet vs desktop Dialog branching via useIsMobile
  * - Header precedence: custom header (with a11y sr-only title) > default header
  * - Desktop centered loading/error status dialog
  * - Body wrapper + optional footer
@@ -174,33 +181,53 @@ export function CrudDialogShell({
     )
   }
 
-  // Mobile: Use Sheet (bottom panel)
+  // Mobile: the whole screen (Sheet keeps Radix focus trap, Esc and aria).
+  // Header and footer never scroll; only the body does.
   if (isMobile) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side='bottom' className={sheetContentClassName}>
-          {hasCustomHeader ? (
-            <>
-              {sheetSrOnlyTitle && (
-                <SheetTitle className='sr-only'>{title}</SheetTitle>
+        <SheetContent
+          side='bottom'
+          className={cn(MOBILE_FULLSCREEN_SHEET, sheetContentClassName)}
+        >
+          <MobileDialogContext.Provider value>
+            <div data-slot='mobile-dialog-header' className={MOBILE_DIALOG_HEADER}>
+              {hasCustomHeader ? (
+                <>
+                  {sheetSrOnlyTitle && (
+                    <SheetTitle className='sr-only'>{title}</SheetTitle>
+                  )}
+                  {description && (
+                    <SheetDescription className='sr-only'>
+                      {description}
+                    </SheetDescription>
+                  )}
+                  {customHeader}
+                </>
+              ) : (
+                // pr-12 clears the close button
+                <SheetHeader className={cn('px-4 pt-4 pb-3 pr-12 text-left', sheetHeaderClassName)}>
+                  {withActions(
+                    <SheetTitle className={cn('truncate', sheetTitleClassName)}>{title}</SheetTitle>
+                  )}
+                  {description && (
+                    <SheetDescription>{description}</SheetDescription>
+                  )}
+                </SheetHeader>
               )}
-              {description && (
-                <SheetDescription className='sr-only'>
-                  {description}
-                </SheetDescription>
-              )}
-              {customHeader}
-            </>
-          ) : (
-            <SheetHeader className={sheetHeaderClassName}>
-              {withActions(<SheetTitle className={sheetTitleClassName}>{title}</SheetTitle>)}
-              {description && (
-                <SheetDescription>{description}</SheetDescription>
-              )}
-            </SheetHeader>
-          )}
-          <div className={sheetBodyClassName}>{children}</div>
-          {footer}
+            </div>
+            <div
+              data-slot='mobile-dialog-body'
+              className={cn(MOBILE_DIALOG_BODY, !footer && SAFE_AREA_BOTTOM, sheetBodyClassName)}
+            >
+              {children}
+            </div>
+            {footer && (
+              <div data-slot='mobile-dialog-footer' className={cn('shrink-0', SAFE_AREA_BOTTOM)}>
+                {footer}
+              </div>
+            )}
+          </MobileDialogContext.Provider>
         </SheetContent>
       </Sheet>
     )

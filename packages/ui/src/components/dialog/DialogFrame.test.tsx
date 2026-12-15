@@ -438,7 +438,7 @@ describe('DialogFrame', () => {
       // Unmount before re-rendering (Radix portals into document.body)
       unmount()
 
-      // Mobile rendering: bottom sheet with mobile height class
+      // Mobile rendering: full-screen sheet
       vi.mocked(useIsMobile).mockReturnValue(true)
       render(
         <DialogFrame
@@ -452,7 +452,7 @@ describe('DialogFrame', () => {
 
       const sheetElement = screen.getByRole('dialog')
       expect(sheetElement).toBeInTheDocument()
-      expect(sheetElement).toHaveClass('h-[90vh]')
+      expect(sheetElement).toHaveClass('h-dvh')
     })
 
     it('applies mobile-specific classes on mobile', () => {
@@ -468,8 +468,8 @@ describe('DialogFrame', () => {
         </DialogFrame>
       )
 
-      // Sheet should have h-[90vh] for mobile
-      expect(screen.getByRole('dialog')).toHaveClass('h-[90vh]')
+      // Full screen on mobile
+      expect(screen.getByRole('dialog')).toHaveClass('inset-0', 'h-dvh', 'rounded-none')
     })
   })
 })

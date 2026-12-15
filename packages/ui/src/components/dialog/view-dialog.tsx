@@ -408,11 +408,9 @@ export function ViewDialog<T extends Record<string, unknown>>({
         renderHeader && data ? <>{renderHeader(data)}</> : undefined
       }
       forceDesktopMode={forceDesktopMode}
-      sheetContentClassName={cn(
-        'h-[90vh] px-6 flex flex-col',
-        getSheetClassName(dialogClassName)
-      )}
-      sheetBodyClassName='flex-1 mt-0 overflow-y-auto'
+      sheetContentClassName={getSheetClassName(dialogClassName)}
+      // Same as desktop: a custom header's content brings its own padding
+      sheetBodyClassName={hasCustomHeader ? undefined : 'px-4 pt-4 pb-6'}
       dialogContentClassName={cn(
         // Always remove padding to allow full-width header/footer
         'flex flex-col !p-0 !gap-0 overflow-hidden',

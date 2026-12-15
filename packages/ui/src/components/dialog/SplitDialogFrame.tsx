@@ -16,6 +16,12 @@ import {
 } from '../../ui/sheet'
 import { cn } from '../../utils'
 import { DialogSize, DIALOG_SIZES, resolveDialogSize } from '../../utils/spacing'
+import {
+  MOBILE_DIALOG_BODY,
+  MOBILE_DIALOG_HEADER,
+  MOBILE_FULLSCREEN_SHEET,
+  SAFE_AREA_BOTTOM,
+} from './mobile-fullscreen'
 
 export interface SplitDialogFrameProps {
   /** Whether the dialog is open */
@@ -62,7 +68,7 @@ export interface SplitDialogFrameProps {
  * and a flexible main panel (map, preview, rich content). Includes consistent
  * header and footer styling from the telamonjs design system.
  *
- * On mobile, falls back to a stacked layout in a Sheet.
+ * On mobile (< 768px), falls back to a stacked layout on the whole screen.
  *
  * @example
  * ```tsx
@@ -104,25 +110,31 @@ export function SplitDialogFrame({
   const isMobileDetected = useIsMobile()
   const isMobile = isMobileDetected && !forceDesktopMode
 
-  // Mobile: stacked layout in Sheet
+  // Mobile: stacked layout, the whole screen; header and footer never scroll
   if (isMobile) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="h-[95vh] px-0 flex flex-col" aria-describedby={undefined}>
-          {renderHeader ? (
-            <>
-              {/* Same as DialogFrame: accessible title even with a custom header */}
-              <SheetTitle className="sr-only">{title}</SheetTitle>
-              {renderHeader()}
-            </>
-          ) : (
-            <div className="px-6 py-4 border-b">
-              <SheetTitle>{title}</SheetTitle>
-            </div>
-          )}
-          <div className="flex-1 overflow-y-auto">
-            <div className="p-6 space-y-4 border-b">{sidePanel}</div>
-            <div className="h-[300px]">{children}</div>
+        <SheetContent side="bottom" className={MOBILE_FULLSCREEN_SHEET} aria-describedby={undefined}>
+          <div data-slot="mobile-dialog-header" className={MOBILE_DIALOG_HEADER}>
+            {renderHeader ? (
+              <>
+                {/* Same as DialogFrame: accessible title even with a custom header */}
+                <SheetTitle className="sr-only">{title}</SheetTitle>
+                {renderHeader()}
+              </>
+            ) : (
+              // pr-12 clears the close button
+              <div className="px-4 py-4 pr-12 border-b">
+                <SheetTitle className="truncate">{title}</SheetTitle>
+              </div>
+            )}
+          </div>
+          <div
+            data-slot="mobile-dialog-body"
+            className={cn(MOBILE_DIALOG_BODY, !footer && SAFE_AREA_BOTTOM)}
+          >
+            <div className="p-4 space-y-4 border-b">{sidePanel}</div>
+            <div className="h-[300px] shrink-0">{children}</div>
             {mainPanelHint && (
               <div className="px-4 py-2.5 bg-muted/50 border-t text-sm text-muted-foreground text-center">
                 {mainPanelHint}
@@ -130,9 +142,12 @@ export function SplitDialogFrame({
             )}
           </div>
           {footer && (
-            <SheetFooter className="border-t bg-muted/50 px-6 py-4">
-              {footer}
-            </SheetFooter>
+            <div
+              data-slot="mobile-dialog-footer"
+              className={cn('shrink-0 border-t bg-muted/50', SAFE_AREA_BOTTOM)}
+            >
+              <SheetFooter className="gap-2 px-4 py-3">{footer}</SheetFooter>
+            </div>
           )}
         </SheetContent>
       </Sheet>
