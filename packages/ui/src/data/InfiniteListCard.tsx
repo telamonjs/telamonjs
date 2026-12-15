@@ -2,13 +2,13 @@
 
 import type { ComponentType, ReactNode } from 'react'
 import { flexRender, type Cell, type Row } from '@tanstack/react-table'
-import { Card, CardContent, CardHeader } from '../ui/card'
+import { Card } from '../ui/card'
 import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
 import { isOwnRowClick } from './row-click'
 
 /** `meta.mobile` of a column: its place in the mobile card (`false` hides it). */
-type MobileRole = 'title' | 'subtitle' | 'detail' | false
+type MobileRole = 'title' | 'subtitle' | 'detail' | 'badge' | false
 
 const roleOf = <TData,>(cell: Cell<TData, unknown>): MobileRole | undefined =>
   (cell.column.columnDef.meta as { mobile?: MobileRole } | undefined)?.mobile
@@ -19,6 +19,7 @@ const SPECIAL = new Set(['select', 'actions'])
  * Where each cell goes in the default card. `meta.mobile` wins; a column
  * without it fills the free places: the title when no column claims it, and
  * the two details after it when no column claims `'detail'`. At most 3 details.
+ * `'badge'` (one column) sits in the top row, before the "..." menu.
  */
 function cardSlots<TData>(cells: Cell<TData, unknown>[]) {
   const data = cells.filter(
@@ -27,11 +28,12 @@ function cardSlots<TData>(cells: Cell<TData, unknown>[]) {
   const free = data.filter(c => roleOf(c) === undefined)
   const title = data.find(c => roleOf(c) === 'title') ?? free[0]
   const subtitle = data.find(c => roleOf(c) === 'subtitle')
+  const badge = data.find(c => roleOf(c) === 'badge')
   const claimed = data.filter(c => roleOf(c) === 'detail')
   const details = (
     claimed.length > 0 ? claimed : free.filter(c => c !== title).slice(0, 2)
   ).slice(0, 3)
-  return { title, subtitle, details }
+  return { title, subtitle, badge, details }
 }
 
 const renderCell = <TData,>(cell: Cell<TData, unknown>): ReactNode =>
@@ -74,12 +76,13 @@ export function InfiniteListCard<TData>({
     )
   }
 
-  const { title, subtitle, details } = cardSlots(cells)
+  const { title, subtitle, badge, details } = cardSlots(cells)
+  // Compact: ~4 cards on a 390x844 screen
   return (
     <Card
       data-testid='infinite-list-card'
       className={cn(
-        'relative shadow-none',
+        'relative flex flex-col gap-1 p-3 shadow-none',
         onRowClick && 'cursor-pointer',
         row.getIsSelected() && 'ring-2 ring-primary'
       )}
@@ -87,13 +90,13 @@ export function InfiniteListCard<TData>({
         if (isOwnRowClick(e)) onRowClick?.(row.original)
       }}
     >
-      <CardHeader className='flex-row items-start gap-2 space-y-0 p-3 pb-2'>
+      <div data-slot='card-top' className='flex items-start gap-2'>
         {select && <div className='pt-0.5'>{renderCell(select)}</div>}
         <div className='min-w-0 flex-1'>
           {title && (
             <div
               data-testid='infinite-list-card-title'
-              className='truncate text-sm font-semibold'
+              className='truncate text-sm font-semibold leading-5'
             >
               {renderCell(title)}
             </div>
@@ -101,30 +104,38 @@ export function InfiniteListCard<TData>({
           {subtitle && (
             <div
               data-testid='infinite-list-card-subtitle'
-              className='mt-0.5 truncate text-xs text-muted-foreground'
+              className='truncate text-xs leading-4 text-muted-foreground'
             >
               {renderCell(subtitle)}
             </div>
           )}
         </div>
-        {actions && <div className='-mr-1 -mt-1'>{renderCell(actions)}</div>}
-      </CardHeader>
+        {badge && (
+          <div
+            data-testid='infinite-list-card-badge'
+            className='max-w-[45%] shrink-0 truncate'
+          >
+            {renderCell(badge)}
+          </div>
+        )}
+        {actions && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
+      </div>
       {details.length > 0 && (
-        <CardContent className='space-y-1 px-3 pb-3'>
+        <dl className='space-y-0.5'>
           {details.map(cell => (
             <div
               key={cell.id}
-              className='flex items-center justify-between gap-2 text-xs'
+              className='flex items-baseline justify-between gap-3 text-xs leading-5'
             >
-              <span className='shrink-0 font-medium text-muted-foreground'>
-                {`${getColumnLabel(cell.column.columnDef) ?? cell.column.id}:`}
-              </span>
-              <span className='min-w-0 truncate text-right tabular-nums'>
+              <dt className='shrink-0 text-muted-foreground'>
+                {getColumnLabel(cell.column.columnDef) ?? cell.column.id}
+              </dt>
+              <dd className='min-w-0 truncate text-right tabular-nums'>
                 {renderCell(cell)}
-              </span>
+              </dd>
             </div>
           ))}
-        </CardContent>
+        </dl>
       )}
     </Card>
   )

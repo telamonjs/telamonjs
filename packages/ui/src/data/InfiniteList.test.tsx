@@ -862,7 +862,7 @@ describe('InfiniteList mobile cards', () => {
       renderCards()
       const card = screen.getAllByTestId('infinite-list-card')[0]
       expect(within(card).getByTestId('infinite-list-card-title')).toHaveTextContent('Alice')
-      expect(within(card).getByText('Email:')).toBeInTheDocument()
+      expect(within(card).getByText('Email')).toBeInTheDocument()
       expect(within(card).getByText('alice@example.com')).toBeInTheDocument()
     })
 
@@ -895,11 +895,59 @@ describe('InfiniteList mobile cards', () => {
       const card = screen.getByTestId('infinite-list-card')
       expect(within(card).getByTestId('infinite-list-card-title')).toHaveTextContent('ORD-1')
       expect(within(card).getByTestId('infinite-list-card-subtitle')).toHaveTextContent('Acme')
-      expect(within(card).getByText('Total:')).toBeInTheDocument()
+      expect(within(card).getByText('Total')).toBeInTheDocument()
       // the column's own cell renderer, label from meta.label
-      expect(within(card).getByText('Status:')).toBeInTheDocument()
+      expect(within(card).getByText('Status')).toBeInTheDocument()
       expect(within(card).getByTestId('status-badge')).toHaveTextContent('open')
       expect(within(card).queryByText('internal')).not.toBeInTheDocument()
+    })
+
+    it("meta.mobile 'badge': a short status in the card's top row, next to the actions", () => {
+      interface Order { id: string; number: string; total: string; status: string }
+      const columns: ColumnDef<Order>[] = [
+        { accessorKey: 'number', header: 'Number' },
+        { accessorKey: 'total', header: 'Total' },
+        {
+          accessorKey: 'status',
+          header: 'Status',
+          meta: { mobile: 'badge' },
+          cell: ({ getValue }) => <span data-testid='status-badge'>{String(getValue())}</span>,
+        },
+      ]
+      render(
+        <InfiniteList<Order>
+          columns={columns}
+          data={[{ id: '1', number: 'ORD-1', total: '10.00', status: 'open' }]}
+          total={1}
+          isLoading={false}
+          isFetchingNextPage={false}
+          hasNextPage={false}
+          fetchNextPage={vi.fn()}
+          actionsConfig={{ standard: { view: true } }}
+          mobileCards
+        />
+      )
+      const card = screen.getByTestId('infinite-list-card')
+      const badge = within(card).getByTestId('infinite-list-card-badge')
+      expect(badge).toContainElement(within(card).getByTestId('status-badge'))
+      // same row as the title and the "..." menu, not a detail line
+      const top = within(card).getByTestId('infinite-list-card-title').closest('[data-slot="card-top"]')!
+      expect(top).toContainElement(badge)
+      expect(top).toContainElement(within(card).getByTestId('row-action'))
+      expect(within(card).queryByText('Status')).not.toBeInTheDocument()
+    })
+
+    it('compact card: tight padding, details as muted label / value rows', () => {
+      renderCards()
+      const card = screen.getAllByTestId('infinite-list-card')[0]
+      expect(card).toHaveClass('p-3', 'gap-1')
+      const label = within(card).getByText('Email')
+      expect(label.tagName).toBe('DT')
+      expect(label).toHaveClass('text-muted-foreground')
+      const value = within(card).getByText('alice@example.com').closest('dd')!
+      expect(value).toHaveClass('text-right', 'truncate')
+      // no meta.mobile: no badge slot
+      expect(within(card).queryByTestId('infinite-list-card-badge')).not.toBeInTheDocument()
     })
 
     it('uses cardComponent when given', () => {
