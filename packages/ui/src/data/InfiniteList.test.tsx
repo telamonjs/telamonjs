@@ -380,6 +380,107 @@ describe('InfiniteList', () => {
     })
   })
 
+  // An unbounded scroll container (no height limit, e.g. a mobile panel)
+  // grows with its rows: with it as the root, the sentinel always
+  // "intersected" and every re-created observer fetched again until the last
+  // page. The implicit root (viewport, clipped by every scrolling ancestor)
+  // only sees the sentinel when it is really near the screen.
+  describe('Infinite scroll — unbounded container', () => {
+    let lastInit: IntersectionObserverInit | undefined
+
+    beforeEach(() => {
+      lastInit = undefined
+      // Geometry-aware mock: like a real browser, the callback fires on
+      // observe() with the intersection computed against the root.
+      global.IntersectionObserver = class {
+        constructor(
+          private cb: IntersectionObserverCallback,
+          private init?: IntersectionObserverInit
+        ) {
+          lastInit = init
+        }
+        observe(el: Element) {
+          const root = this.init?.root as Element | null | undefined
+          const r = root
+            ? root.getBoundingClientRect()
+            : { top: 0, bottom: window.innerHeight }
+          const t = el.getBoundingClientRect()
+          const margin = 200
+          this.cb(
+            [
+              {
+                isIntersecting:
+                  t.bottom >= r.top - margin && t.top <= r.bottom + margin,
+              } as IntersectionObserverEntry,
+            ],
+            this as unknown as IntersectionObserver
+          )
+        }
+        disconnect() {}
+        unobserve() {}
+      } as unknown as typeof IntersectionObserver
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          // container: as tall as its 3,000px of rows; sentinel at its bottom
+          if (this.getAttribute('role') === 'region')
+            return { top: 0, bottom: 3000, height: 3000 } as DOMRect
+          if (this.getAttribute('data-testid') === 'infinite-list-sentinel')
+            return { top: 2996, bottom: 3000, height: 4 } as DOMRect
+          return { top: 0, bottom: 0, height: 0 } as DOMRect
+        }
+      )
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('observes against the implicit root (viewport), keeping the margin', () => {
+      renderInfiniteList({ hasNextPage: true })
+      expect(lastInit?.root ?? null).toBeNull()
+      expect(lastInit?.rootMargin).toBe('200px')
+    })
+
+    it('a re-created observer with the sentinel out of view does not fetch', () => {
+      const fetchNextPage = vi.fn()
+      const props = {
+        columns: defaultColumns,
+        data: defaultItems,
+        total: 300,
+        isLoading: false,
+        hasNextPage: true,
+        fetchNextPage,
+      }
+      const { rerender } = render(
+        <InfiniteList {...props} isFetchingNextPage />
+      )
+      // the page arrives: the effect re-creates the observer
+      rerender(<InfiniteList {...props} isFetchingNextPage={false} />)
+      expect(fetchNextPage).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['an unbounded container (as tall as its rows, taller than the screen)', 3000, 1],
+      ['a bounded container (scrolls its rows)', 400, 0],
+    ])('development warning, once: %s', (_, clientHeight, warnings) => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight)
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(3000)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const props = {
+        columns: defaultColumns,
+        total: 300,
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: true,
+        fetchNextPage: vi.fn(),
+      }
+      const { rerender } = render(<InfiniteList {...props} data={defaultItems} />)
+      rerender(<InfiniteList {...props} data={[...defaultItems, { id: '4', name: 'Dan' }]} />)
+      const ours = warn.mock.calls.filter(c => String(c[0]).includes('InfiniteList'))
+      expect(ours).toHaveLength(warnings)
+    })
+  })
+
   describe('actionsConfig', () => {
     it('renders action buttons in each row when actionsConfig is provided', () => {
       renderInfiniteList({ actionsConfig: { standard: {} } })

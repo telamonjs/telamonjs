@@ -239,7 +239,12 @@ export function InfiniteList<TData>({
   const virtualRows = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
 
-  // IntersectionObserver for sentinel element
+  // IntersectionObserver for sentinel element. Implicit root (viewport): it is
+  // clipped by every scrolling ancestor, the list's own container included, so
+  // a bounded list behaves as before. With the container as root, a container
+  // without a height limit (it grows with its rows) always "contained" the
+  // sentinel, and each observer re-created after a fetch fetched again, down
+  // to the last page.
   useEffect(() => {
     const sentinel = sentinelRef.current
     if (!sentinel) return
@@ -250,14 +255,32 @@ export function InfiniteList<TData>({
           fetchNextPage()
         }
       },
-      {
-        root: scrollContainerRef.current,
-        rootMargin: '200px',
-      }
+      // scrollMargin: the 200px head start inside the scroll container too
+      // (rootMargin only grows the viewport); ignored where unsupported
+      { root: null, rootMargin: '200px', scrollMargin: '200px' } as IntersectionObserverInit
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  // Development only: a container as tall as its rows and taller than the
+  // screen has no height limit, so the virtualizer renders every row.
+  const warnedUnboundedRef = useRef(false)
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production' || warnedUnboundedRef.current)
+      return
+    const el = scrollContainerRef.current
+    if (
+      el &&
+      el.clientHeight > window.innerHeight &&
+      el.scrollHeight <= el.clientHeight
+    ) {
+      warnedUnboundedRef.current = true
+      console.warn(
+        '[telamonjs] InfiniteList: the scroll container has no height limit, so every loaded row is rendered. Give the list a height-bounded parent (a flex column with min-h-0, or mobileFill on AdminPortal/ContentPortal).'
+      )
+    }
+  }, [data.length])
 
   if (isLoading) {
     return (
@@ -434,7 +457,7 @@ export function InfiniteList<TData>({
         </Table>
 
         {/* Sentinel for IntersectionObserver + loading indicator */}
-        <div ref={sentinelRef} className='h-1' />
+        <div ref={sentinelRef} data-testid='infinite-list-sentinel' className='h-1' />
         {isFetchingNextPage && (
           <div className='flex items-center justify-center py-4'>
             <Loader2 className='h-5 w-5 animate-spin text-muted-foreground' />
