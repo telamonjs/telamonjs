@@ -443,11 +443,13 @@ export function ListPage<TData>({
   // - Infinite (embedded or standalone): flex column, full height, min-h-0 so
   //   InfiniteList's internal scroll container works correctly. In a shell with
   //   <main class="flex-1 overflow-auto">, the page takes up the available
-  //   height and the list becomes the scroll-root (not the window).
+  //   height and the list becomes the scroll-root (not the window). flex-1:
+  //   fills a flex-column parent too, where h-full fails on a flex item
+  //   (WebKit; the `mobileFill` panel of ContentPortal/AdminPortal).
   // - Paginated standalone: classic container with spacing (unchanged layout).
   const rootClassName =
     isInfiniteScroll || embedded
-      ? `flex flex-col h-full min-h-0 ${className || ''}`
+      ? `flex flex-1 flex-col h-full min-h-0 ${className || ''}`
       : `container mx-auto space-y-6 p-4 lg:p-6 ${className || ''}`
 
   // Extract content to enable ErrorBoundary wrapping

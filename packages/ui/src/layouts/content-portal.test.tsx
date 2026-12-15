@@ -545,20 +545,25 @@ describe('ContentPortal', () => {
       expect(panel.className).toContain('block md:h-full')
     })
 
-    it('mobileFill makes the active panel a bounded flex column below md', () => {
+    it('mobileFill makes the active panel a bounded flex column that scrolls below md', () => {
       render(<ContentPortal tabs={tabs} defaultValue='dados' mobileFill />)
       const panel = screen.getByTestId('content-portal-panel-dados')
       expect(panel).toHaveClass('flex', 'min-h-0', 'flex-1', 'flex-col')
+      // mixed content (a report, a form) scrolls inside the panel; a list
+      // (flex-1 min-h-0) stays bounded and scrolls in its own container
+      expect(panel).toHaveClass('max-md:overflow-y-auto')
       expect(panel).toHaveClass('md:block', 'md:h-full')
       expect(panel.parentElement).toHaveClass(
         'flex',
         'min-h-0',
         'flex-col',
-        'max-md:overflow-hidden',
         'md:overflow-y-auto'
       )
-      // md+ unchanged: no unprefixed overflow clipping
+      // the wrapper no longer clips what does not fit
+      expect(panel.parentElement).not.toHaveClass('max-md:overflow-hidden')
+      // md+ unchanged: no unprefixed overflow on either
       expect(panel.parentElement).not.toHaveClass('overflow-hidden')
+      expect(panel).not.toHaveClass('overflow-y-auto')
     })
 
     it.each([

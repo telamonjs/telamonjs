@@ -93,6 +93,8 @@ describe('ListPage - header slot', () => {
       expect(root.firstElementChild).toBe(header)
       // The root stays the bounded flex column: the table below fills what is left
       expect(root).toHaveClass('flex', 'flex-col', 'h-full', 'min-h-0')
+      // flex-1: fills a flex-column parent even where h-full does not resolve (WebKit, mobile panel)
+      expect(root).toHaveClass('flex-1')
 
       const searchInput = root.querySelector('input')
       expect(searchInput).not.toBeNull()

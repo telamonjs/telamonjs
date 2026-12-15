@@ -90,11 +90,13 @@ export interface ContentPortalProps {
   keepAlive?: boolean
   /**
    * Below `md`, make the active panel a height-bounded flex column
-   * (`flex-1 min-h-0 flex-col`) instead of a plain `block`, so content such
-   * as an infinite list can be its own scroll container on mobile. Needs a
-   * height-bounded parent (e.g. `AdminPortal` in a `ShellPage`); the content
-   * should take the space with `flex-1 min-h-0`. Default `false` (panel
-   * grows with its content and the page scrolls). `md+` is unchanged.
+   * (`flex-1 min-h-0 flex-col`) that scrolls on its own, instead of a plain
+   * `block`. A `ListPage` in it fills the panel and scrolls in its own
+   * infinite-list container; any other content (a report, a dashboard, a
+   * form) scrolls inside the panel, so sections can mix both without a
+   * per-panel scroll wrapper. Needs a height-bounded parent (e.g.
+   * `AdminPortal` in a `ShellPage`). Default `false` (panel grows with its
+   * content and the page scrolls). `md+` is unchanged.
    */
   mobileFill?: boolean
   /**
@@ -388,7 +390,7 @@ export function ContentPortal({
       <div
         className={cn(
           'min-w-0 flex-1 md:overflow-y-auto',
-          mobileFill && 'flex min-h-0 flex-col max-md:overflow-hidden md:block'
+          mobileFill && 'flex min-h-0 flex-col md:block'
         )}
       >
         {tabs.map(item => {
@@ -405,7 +407,7 @@ export function ContentPortal({
                 !isActive
                   ? 'hidden'
                   : mobileFill
-                    ? 'flex min-h-0 flex-1 flex-col md:block md:h-full'
+                    ? 'flex min-h-0 flex-1 flex-col max-md:overflow-y-auto md:block md:h-full'
                     : 'block md:h-full',
                 isActive && item.padded !== false && 'p-4 lg:p-6'
               )}
