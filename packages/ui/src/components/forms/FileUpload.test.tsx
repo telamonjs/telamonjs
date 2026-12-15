@@ -1,7 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act } from 'react'
 import { render, screen, waitFor, fireEvent } from '../../test/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileUpload } from './FileUpload'
+import { uploadMultipart, MissingETagError, type UploadMultipartOptions } from './multipart-upload'
+
+vi.mock('./multipart-upload', async importOriginal => ({
+  ...(await importOriginal<typeof import('./multipart-upload')>()),
+  uploadMultipart: vi.fn(),
+}))
+const mockedUploadMultipart = vi.mocked(uploadMultipart)
 
 describe('FileUpload', () => {
   const mockOnChange = vi.fn()
@@ -369,5 +377,108 @@ describe('FileUpload default value stability', () => {
     }
     expect(() => render(<Probe />)).not.toThrow()
     expect(renders).toBeLessThan(5)
+  })
+})
+
+describe('FileUpload direct-to-storage (presigned)', () => {
+  const presigned = {
+    createUpload: vi.fn(),
+    completeUpload: vi.fn(),
+    abortUpload: vi.fn(),
+    onComplete: vi.fn(),
+  }
+  let options: UploadMultipartOptions
+  let settle: { resolve: (r: unknown) => void; reject: (e: unknown) => void }
+
+  beforeEach(() => {
+    presigned.onComplete.mockClear()
+    mockedUploadMultipart.mockReset()
+    mockedUploadMultipart.mockImplementation(
+      (_file, _adapter, opts) =>
+        new Promise((resolve, reject) => {
+          options = opts ?? {}
+          settle = { resolve, reject }
+        })
+    )
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  const video = new File(['0123456789'], 'video.mp4', { type: 'video/mp4' })
+  const pick = (file: File = video) =>
+    fireEvent.change(screen.getByLabelText('File upload input'), { target: { files: [file] } })
+
+  it('uploads through the adapter instead of the endpoint, and reports the result', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<FileUpload presigned={presigned} uploadEndpoint='/api/upload' />)
+    pick()
+
+    expect(mockedUploadMultipart).toHaveBeenCalledWith(
+      video,
+      presigned,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await act(async () => settle.resolve({ key: 'videos/video.mp4' }))
+    expect(screen.getByText('Enviado')).toBeInTheDocument()
+    expect(presigned.onComplete).toHaveBeenCalledWith({ key: 'videos/video.mp4' }, video)
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('moves the progress bar as bytes go, at most ~10 updates per second', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000)
+    render(<FileUpload presigned={presigned} />)
+    pick()
+
+    act(() => options.onProgress?.(25, 100))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25')
+
+    act(() => options.onProgress?.(50, 100)) // same instant: throttled
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25')
+
+    now.mockReturnValue(10_100)
+    act(() => options.onProgress?.(60, 100))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
+  })
+
+  it('shows an error when the upload fails', async () => {
+    render(<FileUpload presigned={presigned} />)
+    pick()
+    await act(async () => settle.reject(new Error('HTTP 403')))
+    expect(screen.getByText('Erro ao fazer upload do arquivo')).toBeInTheDocument()
+    expect(presigned.onComplete).not.toHaveBeenCalled()
+  })
+
+  it('explains the bucket CORS when the ETag cannot be read', async () => {
+    render(<FileUpload presigned={presigned} />)
+    pick()
+    await act(async () => settle.reject(new MissingETagError()))
+    expect(screen.getByText(/ETag/)).toBeInTheDocument()
+  })
+
+  it('does not upload a file that fails validation', () => {
+    render(<FileUpload presigned={presigned} maxSize={5} />)
+    pick()
+    expect(mockedUploadMultipart).not.toHaveBeenCalled()
+    expect(screen.getByText(/Arquivo muito grande/)).toBeInTheDocument()
+  })
+
+  it('aborts the upload when the file is removed', async () => {
+    render(<FileUpload presigned={presigned} />)
+    pick()
+    const signal = options.signal!
+    expect(signal.aborted).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Remover arquivo' }))
+    expect(signal.aborted).toBe(true)
+    await act(async () => settle.reject(new DOMException('aborted', 'AbortError')))
+    expect(screen.queryByText('Erro ao fazer upload do arquivo')).not.toBeInTheDocument()
+  })
+
+  it('aborts the upload on unmount', () => {
+    const { unmount } = render(<FileUpload presigned={presigned} />)
+    pick()
+    unmount()
+    expect(options.signal!.aborted).toBe(true)
   })
 })

@@ -146,6 +146,44 @@ The `type` of each field picks its renderer:
 - `'file'` - File upload
 - `'fileupload'` - Advanced file upload
 
+#### Direct-to-storage uploads (`FileUpload`)
+
+For large files, the `FileUpload` component can send each file straight to an S3-compatible bucket (AWS S3, MinIO, R2) as a multipart upload, without passing the bytes through your server. Pass a `presigned` adapter (it takes precedence over `uploadEndpoint`); your server only creates, signs, completes and aborts the multipart upload:
+
+```tsx
+'use client'
+
+import { FileUpload, type PresignedUpload } from '@telamonjs/ui'
+
+const videos: PresignedUpload<{ key: string }> = {
+  createUpload: async file => {
+    // Your endpoint runs CreateMultipartUpload and returns { uploadId, key, partSize }
+    const { uploadId, key, partSize } = await api.createVideoUpload(file.name, file.type)
+    return {
+      uploadId,
+      partSize, // >= 5 MiB, the last part may be smaller
+      // Called again on each retry: presigned URLs expire
+      partUrl: partNumber => api.signVideoPart(key, uploadId, partNumber),
+    }
+  },
+  completeUpload: ({ uploadId, parts }) => api.completeVideoUpload(uploadId, parts),
+  abortUpload: uploadId => api.abortVideoUpload(uploadId),
+  onComplete: (result, file) => console.log('stored', file.name, 'at', result.key),
+  concurrency: 3, // parts in flight per file (default 3)
+}
+
+export function VideoField() {
+  return <FileUpload presigned={videos} accept='video/*' maxSize={5 * 1024 ** 3} />
+}
+```
+
+Each part is a `PUT` sent with `XMLHttpRequest`, so the file's progress bar follows the bytes. A part is retried (up to 5 times, with exponential backoff and a fresh URL) on a network error, a timeout, a 5xx, 408 or 429; while the browser is offline it waits for the connection to come back. Any other 4xx fails at once. Removing the file or unmounting the component aborts the upload, and on an abort or a final failure the component calls `abortUpload` so the bucket does not keep the orphan parts.
+
+<Callout type='warn' title='Bucket requirements'>
+  - **CORS**: allow `PUT` from the app's origin and **expose the `ETag` header** (S3: `"ExposeHeaders": ["ETag"]`; MinIO: the same in the bucket CORS rules). Without it the browser cannot read the part's ETag, and the upload fails with a message that says so.
+  - **Part size**: every part except the last must be at least 5 MiB (S3 rejects `CompleteMultipartUpload` otherwise), and S3 allows at most 10,000 parts per upload.
+</Callout>
+
 ### HTML5 Native
 
 - `'url'` - URL input

@@ -569,6 +569,9 @@ Types:
 - `PopoverSelectorSingleProps` (type)
 - `PortalItem` (type)
 - `PortalSectionEdit` (type)
+- `PresignedUpload` (type)
+- `PresignedUploadPart` (type)
+- `PresignedUploadSession` (type)
 - `ProgressStep` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ProgressTrackerProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ProvidersConfig` (type)

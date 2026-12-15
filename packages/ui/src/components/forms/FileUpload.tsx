@@ -31,6 +31,9 @@ import { Progress } from '../../ui/progress'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { MissingETagError, uploadMultipart, type PresignedUpload } from './multipart-upload'
+
+export type { PresignedUpload, PresignedUploadPart, PresignedUploadSession } from './multipart-upload'
 
 export interface FileUploadProps {
   /** Current files (File[], string[] URLs, or single string URL) */
@@ -64,6 +67,12 @@ export interface FileUploadProps {
   uploadParams?: Record<string, unknown>
   /** Callback when upload completes successfully */
   onUploadComplete?: (metadata: { url: string; key: string }) => void
+  /**
+   * Direct-to-storage multipart upload (S3-style presigned part URLs): each valid
+   * file goes in parts straight to the bucket, with real progress, retries and
+   * abort on remove/unmount. Takes precedence over `uploadEndpoint`.
+   */
+  presigned?: PresignedUpload
 }
 
 interface FileWithPreview extends File {
@@ -298,6 +307,7 @@ export function FileUpload({
   uploadEndpoint,
   uploadParams,
   onUploadComplete,
+  presigned,
 }: FileUploadProps) {
   const t = useTelamonjsT()
   const [files, setFiles] = useState<FileItem[]>(
@@ -310,9 +320,15 @@ export function FileUpload({
   const fileInputRef = useRef<HTMLInputElement>(null)
   // Pending simulated uploads, cancelled on unmount so none fires afterwards
   const simulatedUploads = useRef(new Set<ReturnType<typeof setTimeout>>())
+  // Direct-to-storage uploads in flight, aborted on remove and on unmount
+  const presignedUploads = useRef(new Map<File, AbortController>())
   useEffect(() => {
     const timers = simulatedUploads.current
-    return () => timers.forEach(clearTimeout)
+    const uploads = presignedUploads.current
+    return () => {
+      timers.forEach(clearTimeout)
+      uploads.forEach(controller => controller.abort())
+    }
   }, [])
 
   // Convert value to files on change (React "adjusting state when a prop
@@ -392,6 +408,43 @@ export function FileUpload({
 
         if (validationErr) {
           fileWithPreview.error = validationErr
+        } else if (presigned) {
+          fileWithPreview.progress = 0
+          const controller = new AbortController()
+          presignedUploads.current.set(file, controller)
+          let lastRender = 0
+          uploadMultipart(file, presigned, {
+            signal: controller.signal,
+            onProgress: (loaded, total) => {
+              // At most ~10 renders per second per file
+              const now = Date.now()
+              if (now - lastRender < 100) return
+              lastRender = now
+              fileWithPreview.progress = total ? Math.round((loaded / total) * 100) : 0
+              setFiles(prev => [...prev])
+            },
+          })
+            .then(
+              result => {
+                fileWithPreview.progress = 100
+                fileWithPreview.uploaded = true
+                presigned.onComplete?.(result, file)
+              },
+              (uploadError: unknown) => {
+                if (controller.signal.aborted) return
+                logger.error('[FileUpload] Upload error', {
+                  error: uploadError instanceof Error ? uploadError : String(uploadError),
+                })
+                fileWithPreview.error =
+                  uploadError instanceof MissingETagError
+                    ? t('form.uploadMissingETag')
+                    : t('form.uploadFileError')
+              }
+            )
+            .finally(() => {
+              presignedUploads.current.delete(file)
+              if (!controller.signal.aborted) setFiles(prev => [...prev])
+            })
         } else if (uploadEndpoint) {
           // Real upload to endpoint
           fileWithPreview.progress = 0
@@ -482,6 +535,7 @@ export function FileUpload({
       uploadEndpoint,
       uploadParams,
       onUploadComplete,
+      presigned,
       validateFile,
       t,
     ]
@@ -541,6 +595,8 @@ export function FileUpload({
         onChange?.([])
         return
       }
+
+      presignedUploads.current.get(fileToRemove as File)?.abort()
 
       // If it is a new File, revoke the object URL
       if ((fileToRemove as FileWithPreview).preview) {

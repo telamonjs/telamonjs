@@ -90,6 +90,7 @@ export const form = {
   sending: 'Enviando...',
   processFileError: 'Error al procesar el archivo',
   uploadFileError: 'Error al subir el archivo',
+  uploadMissingETag: 'Error al subir: el CORS del bucket debe exponer la cabecera ETag',
   fileFieldTooBig: 'Archivo muy grande. Máximo: {size}MB',
 
   correctFields: 'Corrija los siguientes campos:',

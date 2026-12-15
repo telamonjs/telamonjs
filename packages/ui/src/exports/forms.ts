@@ -36,7 +36,12 @@ export { AdminFormRenderer } from '../components/forms/AdminFormRenderer'
 export type { AdminFormRendererProps } from '../components/forms/AdminFormRenderer'
 
 export { FileUpload } from '../components/forms/FileUpload'
-export type { FileUploadProps } from '../components/forms/FileUpload'
+export type {
+  FileUploadProps,
+  PresignedUpload,
+  PresignedUploadPart,
+  PresignedUploadSession,
+} from '../components/forms/FileUpload'
 export { DateRangePicker } from '../components/forms/DateRangePicker'
 export type {
   DateRangePickerProps,
