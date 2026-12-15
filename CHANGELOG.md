@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.48.0 (2026-12-15)
+
+- `@telamonjs/ui/business` `ElapsedTime` and `Countdown`. `ElapsedTime` is a pill with the time since `since` ("7 min", "1 h 05", "2 d 3 h"), colored by `thresholds` (`{ afterMinutes, tone }`), with the start time in its title. `Countdown` ticks `mm:ss` to `until`, then shows the expired text and calls `onExpire` once; a polite live region announces only the milestones. Every instance on the page shares one 1 s clock and re-renders only when its own value changes; both render on the server without hydration errors.
+
 ## ui 1.47.0 (2026-12-15)
 
 - `@telamonjs/ui` lists on phones: an infinite list without a height limit no longer fetches every page on its own (it loads as its end nears the screen, with a development warning); `mobileFill` on `AdminPortal`/`ContentPortal` makes the open section scroll by itself, so lists and other content can share a portal without per-panel wrappers; new opt-in `list.mobile: 'cards'` with column `meta.mobile` (cards below 768px, actions in a "..." menu, `cardComponent` now honoured by infinite lists); form grids of 3+ columns show two columns between 640 and 767px.
