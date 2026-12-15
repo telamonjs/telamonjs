@@ -268,6 +268,17 @@ describe('BulkActionsToolbar', () => {
       expect(onClearSelection).not.toHaveBeenCalled()
     })
 
+    it('{ cancelled: true } closes quietly: no toast and the selection stays', async () => {
+      const handler = vi.fn(async () => ({ cancelled: true }))
+      const { user, onClearSelection } = renderToolbar([{ id: 'delete', label: 'Delete', handler }])
+      await user.click(screen.getByTestId('bulk-action-delete'))
+      await waitFor(() => expect(handler).toHaveBeenCalled())
+      await waitFor(() => expect(screen.getByTestId('bulk-action-delete')).toBeEnabled())
+      expect(toastError).not.toHaveBeenCalled()
+      expect(toastSuccess).not.toHaveBeenCalled()
+      expect(onClearSelection).not.toHaveBeenCalled()
+    })
+
     it('{ batchId } without success counts as success; without undo it keeps the plain toast', async () => {
       const { user, onClearSelection } = renderToolbar([
         { id: 'delete', label: 'Delete', handler: async () => ({ batchId: 'b-1' }) },

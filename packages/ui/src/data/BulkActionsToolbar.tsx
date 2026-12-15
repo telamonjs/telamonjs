@@ -66,11 +66,13 @@ export interface BulkAction<TData = unknown> {
   }
   /**
    * Runs the batch. `{ success: false }` (or a throw) is a failure; anything
-   * else is a success. `batchId` is handed to `undo`.
+   * else is a success. `batchId` is handed to `undo`. `{ cancelled: true }`
+   * (the user dismissed a dialog the handler opened) is neither: no toast, no
+   * refresh, and the selection stays.
    */
   handler: (
     selectedRows: TData[]
-  ) => Promise<void | { success?: boolean; message?: string; batchId?: string }>
+  ) => Promise<void | { success?: boolean; message?: string; batchId?: string; cancelled?: boolean }>
   /**
    * Called on click, before anything runs: its `summary` and `blocked` rows
    * open a Confirm / Cancel dialog, and only the rows not blocked reach
@@ -143,6 +145,7 @@ export function BulkActionsToolbar<TData>({
     try {
       const result = await action.handler(rows)
 
+      if (result?.cancelled) return
       if (result?.success === false) {
         toast.error(result.message || t('list.bulkActionError'))
       } else {

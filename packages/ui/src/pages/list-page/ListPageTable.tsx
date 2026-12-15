@@ -135,7 +135,7 @@ export function ListPageTable<TData>({
           ...action,
           handler: async (rows: TData[]) => {
             const result = await action.handler(rows)
-            if (result?.success !== false) await onRefresh()
+            if (result?.success !== false && !result?.cancelled) await onRefresh()
             return result
           },
           undo:

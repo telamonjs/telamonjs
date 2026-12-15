@@ -186,6 +186,12 @@ describe('ListPageTable bulk actions', () => {
     expect(onRefresh).not.toHaveBeenCalled()
   })
 
+  it('does not refresh after a cancelled run', async () => {
+    const { onRefresh } = renderBulk([{ id: 'sign', label: 'Sign', handler: async () => ({ cancelled: true }) }])
+    await tableColumns.bulk[0].handler([1])
+    expect(onRefresh).not.toHaveBeenCalled()
+  })
+
   it('an action without undo gets none', () => {
     renderBulk([{ id: 'pay', label: 'Pay', handler: vi.fn() }])
     expect(tableColumns.bulk[0].undo).toBeUndefined()
