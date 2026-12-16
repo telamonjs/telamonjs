@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52.0
+
+### Minor Changes
+
+- 7af2686: `RichTextEditor`, `RichTextEditorLazy` and `RichTextEditorProps` are exported from the root, for a rich text editor outside a form field.
+
 ## 1.51.0
 
 ### Minor Changes

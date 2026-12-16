@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.52.0 (2026-12-15)
+
+- `@telamonjs/ui` exports `RichTextEditor`, `RichTextEditorLazy` and `RichTextEditorProps` from the root, for a rich text editor outside a form field (`<RichTextEditorLazy value={html} onChange={setHtml} />`). The lazy one loads Tiptap in its own chunk.
+
 ## ui 1.51.0 (2026-12-15)
 
 - `@telamonjs/ui`: admin screens fit a phone (below 768px) by default; desktop is unchanged. Create, edit and view dialogs (including the ListPage row-click view), `DialogFrame` and `SplitDialogFrame` fill the screen with a header and footer that never scroll and respect the iOS safe areas. A `headerConfig` header shows the record first and its stats as a compact strip. Dialog footers fit one row (trash icon plus full-width Edit; forms drop Cancel). The ListPage toolbar is two rows, with the non-status filters in a sheet and icon-only Export and Refresh. `AdminHeader` drops the description and the fullscreen toggle. Mobile cards are more compact and take a `meta.mobile: 'badge'` status in the top row.
