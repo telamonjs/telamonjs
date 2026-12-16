@@ -86,6 +86,8 @@ describe('ReleaseNotesToast', () => {
     it('Esc closes and counts as seen', async () => {
       const { onDismiss } = renderToast()
       await screen.findByTestId('release-notes-toast')
+      // The Esc listener is attached by an effect in the same flush that writes the flag
+      await waitFor(() => expect(sessionStorage.getItem(KEY)).toBe('1'))
       fireEvent.keyDown(document, { key: 'Escape' })
       expect(onDismiss).toHaveBeenCalledTimes(1)
       expect(toast()).not.toBeInTheDocument()
