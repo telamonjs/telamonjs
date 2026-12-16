@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.53.0 (2026-12-16)
+
+- `@telamonjs/ui` `TabToolbar.Select` takes `aria-label`, so a dropdown without a visible label gets an accessible name (the trigger shows only the value). `TabToolbar.PeriodSelector` takes `aria-label` for its group and marks the chosen period with `aria-pressed`. The pt-BR kanban texts say "cartão" instead of "card", and an empty column says "Nada nesta coluna".
+
 ## ui 1.52.0 (2026-12-15)
 
 - `@telamonjs/ui` exports `RichTextEditor`, `RichTextEditorLazy` and `RichTextEditorProps` from the root, for a rich text editor outside a form field (`<RichTextEditorLazy value={html} onChange={setHtml} />`). The lazy one loads Tiptap in its own chunk.

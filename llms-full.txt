@@ -9892,8 +9892,8 @@ import { TabToolbar } from '@telamonjs/ui'
 
 | Sub-component | Purpose | Main props |
 | --- | --- | --- |
-| `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange` |
-| `TabToolbar.PeriodSelector` | Period buttons | `options`, `value`, `onChange`, `loading?`, `icon?` |
+| `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange`, `aria-label?` (what it filters: the trigger shows only the value) |
+| `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `aria-label?` (names the group) |
 | `TabToolbar.StatsPills` | Inline stat badges | `items: TabToolbarStatPill[]` |
 | `TabToolbar.Search` | Search input with icon | `placeholder`, `value`, `onChange` |
 | `TabToolbar.Refresh` | Refresh button with spin | `onClick`, `loading?` |
