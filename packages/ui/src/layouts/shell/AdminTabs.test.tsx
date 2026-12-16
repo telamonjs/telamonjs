@@ -42,6 +42,13 @@ describe('AdminTabs', () => {
       const { container } = render(<AdminTabs tabs={tabs} />)
       expect(container.firstElementChild).toHaveClass('flex-1', 'min-h-0')
     })
+
+    it('scrolls inside the tab panel, so the header and the tab strip stay put', () => {
+      const { container } = render(<AdminTabs tabs={tabs} value='data' />)
+      // jsdom does not apply the arbitrary variant: the class on the root is what reaches the panel
+      expect(container.firstElementChild).toHaveClass('[&>div:last-child>div]:overflow-y-auto')
+      expect(screen.getByRole('tabpanel').parentElement).toBe(container.firstElementChild?.lastElementChild)
+    })
   })
 
   describe('Interactions', () => {

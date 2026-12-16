@@ -28,6 +28,11 @@ describe('ContentTabs', () => {
       expect(screen.getByText('Tab 2')).toBeInTheDocument()
     })
 
+    it('fillHeight scrolls the panel instead of clipping what does not fit', () => {
+      render(<ContentTabs tabs={[makeTab()]} fillHeight />)
+      expect(screen.getByRole('tabpanel')).toHaveClass('h-full', 'overflow-y-auto')
+    })
+
     it('renders without icon when no icon provided', () => {
       const tabs = [makeTab()]
       render(<ContentTabs tabs={tabs} />)

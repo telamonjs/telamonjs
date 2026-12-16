@@ -20,7 +20,8 @@ export interface AdminTabsProps {
 /**
  * AdminTabs — ContentTabs wrapper for page layouts with height-filling CSS.
  *
- * Injects flex-1 min-h-0 so tab content fills the ShellPage container.
+ * Injects flex-1 min-h-0 so tab content fills the ShellPage container, and the
+ * active panel scrolls on its own (a list with its own scroller fits, so it never scrolls twice).
  * ContentTabs itself is NOT modified — 24+ dialogs use it directly.
  *
  * Each tab's content is a section: an `AdminHeader` inside it goes compact
@@ -55,7 +56,8 @@ export function AdminTabs({
         fillHeight && [
           'flex flex-col flex-1 min-h-0',
           '[&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:mt-0',
-          '[&>div:last-child>div]:h-full',
+          // The panel scrolls, not the page: the header and the tab strip stay on screen
+          '[&>div:last-child>div]:h-full [&>div:last-child>div]:overflow-y-auto',
         ],
         className
       )}

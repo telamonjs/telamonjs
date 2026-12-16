@@ -368,7 +368,7 @@ export function ContentTabs({
                 tabIndex={0}
                 className={cn(
                   isActive ? 'block' : 'hidden',
-                  fillHeight && 'h-full'
+                  fillHeight && 'h-full overflow-y-auto'
                 )}
               >
                 {tab.content}
