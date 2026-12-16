@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { TabToolbar } from './TabToolbar'
 
+// The real Radix trigger, so the accessible name is checked on the actual combobox
+vi.unmock('../../ui/select')
+
 describe('TabToolbar.AutoRefresh', () => {
   it('shows "Ao vivo" with the last update time and never spins', () => {
     const { container } = render(
@@ -150,5 +153,36 @@ describe('TabToolbar.StatsPills', () => {
       <TabToolbar.StatsPills items={[{ key: 'x', label: 'X', value: '', icon: Icon, color: '' }]} />
     )
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('TabToolbar.Select', () => {
+  const options = [
+    { value: 'all', label: 'Retirada e entrega' },
+    { value: 'pickup', label: 'Retirada' },
+  ]
+
+  it('names the combobox with aria-label', () => {
+    render(
+      <TabToolbar.Select aria-label='Entrega' options={options} value='all' onChange={vi.fn()} />
+    )
+    expect(screen.getByRole('combobox', { name: 'Entrega' })).toHaveTextContent(
+      'Retirada e entrega'
+    )
+  })
+})
+
+describe('TabToolbar.PeriodSelector', () => {
+  it('names the group with aria-label and marks the chosen period', () => {
+    const options = [
+      { value: '7d', label: '7 dias' },
+      { value: '30d', label: '30 dias' },
+    ]
+    render(
+      <TabToolbar.PeriodSelector aria-label='Período' options={options} value='30d' onChange={vi.fn()} />
+    )
+    expect(screen.getByRole('group', { name: 'Período' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

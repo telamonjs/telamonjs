@@ -132,8 +132,8 @@ describe('KanbanBoard', () => {
 
     it('an empty column says so', () => {
       render(<KanbanBoard columns={columns} onCardMove={vi.fn()} />)
-      expect(within(column('Feito')).getByText('Nenhum card')).toBeInTheDocument()
-      expect(within(column('A fazer')).queryByText('Nenhum card')).not.toBeInTheDocument()
+      expect(within(column('Feito')).getByText('Nada nesta coluna')).toBeInTheDocument()
+      expect(within(column('A fazer')).queryByText('Nada nesta coluna')).not.toBeInTheDocument()
     })
 
     it('the summary shows the count and the money sum of the loaded cards, in cents', () => {
@@ -297,7 +297,7 @@ describe('KanbanBoard', () => {
       const load = deferred()
       const onLoadMore = vi.fn(() => load.promise)
       renderFlush({ columns: [{ ...flushCols[0], hasMore: true }, flushCols[1], flushCols[2]], onLoadMore })
-      expect(within(column('Lost')).getByText('Nenhum card')).toBeInTheDocument()
+      expect(within(column('Lost')).getByText('Nada nesta coluna')).toBeInTheDocument()
       const button = within(column('Lead')).getByRole('button', { name: 'Carregar mais' })
       expect(dnd.droppables.get('lead')?.parentElement).toContainElement(button)
       fireEvent.click(button)

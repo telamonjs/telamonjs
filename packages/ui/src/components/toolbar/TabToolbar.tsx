@@ -93,15 +93,21 @@ function TabToolbarSelect({
   value,
   onChange,
   className,
+  'aria-label': ariaLabel,
 }: {
   options: SelectOption[]
   value: string
   onChange: (value: string) => void
   className?: string
+  /** Accessible name of the combobox: what it filters (the trigger only shows the value) */
+  'aria-label'?: string
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={cn('w-32 h-8 text-xs', className)}>
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className={cn('w-32 h-8 text-xs', className)}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -126,6 +132,7 @@ function TabToolbarPeriodSelector({
   loading = false,
   icon: Icon = Calendar,
   className,
+  'aria-label': ariaLabel,
 }: {
   options: PeriodOption[]
   value: string
@@ -133,9 +140,15 @@ function TabToolbarPeriodSelector({
   loading?: boolean
   icon?: React.ComponentType<{ className?: string }>
   className?: string
+  /** Accessible name of the group of period buttons */
+  'aria-label'?: string
 }) {
   return (
-    <div className={cn('flex items-center gap-1 ml-auto', className)}>
+    <div
+      role='group'
+      aria-label={ariaLabel}
+      className={cn('flex items-center gap-1 ml-auto', className)}
+    >
       <Icon className='h-4 w-4 text-muted-foreground mr-1' />
       {loading ? (
         <>
@@ -156,6 +169,7 @@ function TabToolbarPeriodSelector({
               key={opt.value}
               variant={value === opt.value ? 'default' : 'outline'}
               size='sm'
+              aria-pressed={value === opt.value}
               onClick={() => onChange(opt.value)}
               className='h-8'
               data-testid={`period-option-${opt.value}`}
