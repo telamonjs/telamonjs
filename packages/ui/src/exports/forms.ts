@@ -49,6 +49,11 @@ export type {
   DateRangePreset,
 } from '../components/forms/DateRangePicker'
 
+// Rich text outside a form field; the lazy one splits Tiptap into its own chunk
+export { RichTextEditor } from '../components/forms/RichTextEditor'
+export { RichTextEditorLazy } from '../components/forms/RichTextEditorLazy'
+export type { RichTextEditorProps } from '../components/forms/RichTextEditor'
+
 export { Stepper } from '../components/forms/Stepper'
 export type { StepperProps, StepConfig } from '../components/forms/Stepper'
 

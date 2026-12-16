@@ -194,7 +194,9 @@ Each part is a `PUT` sent with `XMLHttpRequest`, so the file's progress bar foll
 
 ### Advanced
 
-- `'richtext'` - WYSIWYG editor
+- `'richtext'` - WYSIWYG editor. Outside a form, use the editor itself:
+  `<RichTextEditorLazy value={html} onChange={setHtml} />` (Tiptap loads in its own chunk)
+  or `RichTextEditor`, both from `@telamonjs/ui`. The incoming HTML is sanitized unless `sanitize={false}`.
 - `'wizard'` - Multi-step form
 
 ### Special

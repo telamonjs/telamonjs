@@ -222,6 +222,8 @@ Runtime:
 - `ResponsiveBreadcrumb`
 - `RichSelector`
 - `RichSelectorField`
+- `RichTextEditor`
+- `RichTextEditorLazy`
 - `STATUS_TONE_DOT`
 - `ScrollArea`
 - `ScrollBar`
@@ -605,6 +607,7 @@ Types:
 - `RichSelectorRemoteSource` (type)
 - `RichSelectorSingleProps` (type)
 - `RichSelectorValue` (type)
+- `RichTextEditorProps` (type)
 - `SelectorGroup` (type)
 - `SelectorItem` (type)
 - `SemanticCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`

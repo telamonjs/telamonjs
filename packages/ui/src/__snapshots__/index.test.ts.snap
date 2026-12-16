@@ -211,6 +211,8 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "ResponsiveBreadcrumb",
   "RichSelector",
   "RichSelectorField",
+  "RichTextEditor",
+  "RichTextEditorLazy",
   "STATUS_TONE_DOT",
   "ScrollArea",
   "ScrollBar",
