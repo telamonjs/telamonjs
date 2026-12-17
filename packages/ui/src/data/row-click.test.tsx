@@ -319,6 +319,13 @@ describe('row click and portaled content', () => {
       expect(within(table).queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
       expect(within(table).queryByRole('columnheader', { name: 'Ações' })).not.toBeInTheDocument()
     })
+
+    it.each(surfaces.slice(0, 2))('%s: no actions column when no action is enabled', (_, Surface) => {
+      render(
+        <Surface onRowClick={vi.fn()} config={{ standard: { view: false, edit: false, delete: false } }} />
+      )
+      expect(within(screen.getByRole('table')).queryByRole('columnheader', { name: 'Ações' })).not.toBeInTheDocument()
+    })
   })
 
   describe('Edge Cases', () => {

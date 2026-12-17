@@ -304,7 +304,7 @@ describe('InfiniteList', () => {
       const onRowClick = vi.fn()
 
       // Render with actionsConfig to get the action button inside a row
-      const actionsConfig = { standard: {} }
+      const actionsConfig = { standard: { edit: true } }
       renderInfiniteList({ onRowClick, actionsConfig })
 
       const actionBtn = screen.getAllByTestId('row-action')[0]
@@ -497,7 +497,7 @@ describe('InfiniteList', () => {
 
   describe('actionsConfig', () => {
     it('renders action buttons in each row when actionsConfig is provided', () => {
-      renderInfiniteList({ actionsConfig: { standard: {} } })
+      renderInfiniteList({ actionsConfig: { standard: { edit: true } } })
       const actions = screen.getAllByTestId('row-action')
       expect(actions).toHaveLength(defaultItems.length)
     })

@@ -130,13 +130,14 @@ export function useSpecialColumns<TData, TValue>({
 
     // 3. Add actions column (last) if enabled and not already present
     const hasActionsColumn = finalColumns.some(col => col.id === 'actions')
-    // A lone view the row click already opens leaves the column empty: drop it
-    const onlyLoneView =
-      actionsConfig?.hideLoneView &&
-      !actionsConfig.standard?.edit &&
-      !actionsConfig.standard?.delete &&
-      !actionsConfig.custom?.length
-    if (!hasActionsColumn && enableActions && actionsConfig && !onlyLoneView) {
+    // No action enabled, or only a view hideLoneView leaves out: the column would be empty
+    const standard = actionsConfig?.standard
+    const noActions =
+      !standard?.edit &&
+      !standard?.delete &&
+      !actionsConfig?.custom?.length &&
+      (!standard?.view || actionsConfig?.hideLoneView)
+    if (!hasActionsColumn && enableActions && actionsConfig && !noActions) {
       const actionsColumn: ColumnDef<TData, TValue> = {
         id: 'actions',
         // Screen-reader-only header: an empty <th> fails the axe rule
