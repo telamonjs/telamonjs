@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.55.0 (2026-12-17)
+
+- `@telamonjs/ui` clickable rows and mobile cards are reachable from the keyboard: Tab focuses the row, Enter or Space does what the click does, and keys on a control inside the row (checkbox, buttons, the "..." menu) keep their own meaning. `rowLabel` on `DataTable`, `InfiniteList` and `VirtualDataTable` names the row; `ListPage` names it "Open <view title>" when the view title is a function of the item. A row that does nothing on click is no longer focusable or styled as clickable.
+- `@telamonjs/ui` `actionsConfig.hideLoneView` leaves out the view action of a row where it is the only one shown. `ListPage` turns it on when the row click opens `dialogs.view`, so a list with only a view dialog shows no "..." menu and no empty actions column; with edit, delete or a custom action visible, the menu keeps them all. `hideLoneView: false` keeps the view.
+
 ## ui 1.54.0 (2026-12-16)
 
 - `@telamonjs/ui` `AdminTabs`: a tab taller than the screen scrolls inside its panel, so the header (`DetailHeader`, `AdminHeader`) and the tab strip stay on screen; before, the whole page scrolled them away (the record page generated for `detail.layout: 'tabs'`). A list with its own scroller still scrolls once. `ContentTabs` with `fillHeight` scrolls the panel too, where it used to clip what did not fit.

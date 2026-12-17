@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.55.0
+
+### Minor Changes
+
+- Clickable rows and mobile cards are reachable from the keyboard: in the tab order, Enter or Space does what the click does, and keys on controls inside the row keep their meaning. `rowLabel` (DataTable, InfiniteList, VirtualDataTable) names the row; ListPage names it "Open <view title>" when the view title is per item. New `actionsConfig.hideLoneView` leaves out a view that is a row's only action; ListPage turns it on when the row click opens `dialogs.view` (`false` keeps it), and drops the empty actions column.
+
 ## 1.54.0
 
 ### Minor Changes
