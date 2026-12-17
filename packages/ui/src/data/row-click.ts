@@ -24,7 +24,7 @@ export const ROW_FOCUS_CLASS =
 
 /**
  * Keyboard access for a clickable row (or card): in the tab order, Enter or
- * Space does what the click does, and `label` names it ("Abrir EX-26").
+ * Space does what the click does, and `label` names it ("Open INV-42").
  * Keys pressed on a control inside the row (checkbox, buttons, the "..." menu)
  * keep their own meaning. Without `onActivate` the row is not focusable.
  */

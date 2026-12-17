@@ -275,7 +275,7 @@ describe('ListPageTable row label', () => {
 
   it('names the row "Abrir <view title>"', () => {
     renderWithTitle(r => r.code!)
-    expect(label({ code: 'EX-CE-26' })).toBe('Abrir EX-CE-26')
+    expect(label({ code: 'INV-42' })).toBe('Abrir INV-42')
   })
 
   it('a title fn that needs fields the list row lacks gives no label instead of throwing', () => {
