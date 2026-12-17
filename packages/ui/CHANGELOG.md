@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.55.1
+
+### Patch Changes
+
+- An `actionsConfig` with no action enabled (view, edit and delete off or absent, no custom actions) no longer draws an empty actions column, with or without `hideLoneView`.
+
 ## 1.55.0
 
 ### Minor Changes

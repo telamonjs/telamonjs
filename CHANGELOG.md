@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.55.1 (2026-12-17)
+
+- `@telamonjs/ui` an `actionsConfig` with no action enabled (view, edit and delete off or absent, no custom actions) no longer draws an empty actions column, with or without `hideLoneView`. Seen in a list whose own `list.onRowClick` replaces the view action.
+
 ## ui 1.55.0 (2026-12-17)
 
 - `@telamonjs/ui` clickable rows and mobile cards are reachable from the keyboard: Tab focuses the row, Enter or Space does what the click does, and keys on a control inside the row (checkbox, buttons, the "..." menu) keep their own meaning. `rowLabel` on `DataTable`, `InfiniteList` and `VirtualDataTable` names the row; `ListPage` names it "Open <view title>" when the view title is a function of the item. A row that does nothing on click is no longer focusable or styled as clickable.
