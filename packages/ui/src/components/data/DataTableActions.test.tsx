@@ -474,6 +474,35 @@ describe('DataTableActions', () => {
       expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
     })
 
+    describe('hideLoneView', () => {
+      it('drops the view when it is the only action of the row: no button, no menu', () => {
+        const { container } = renderActions({ standard: { view: true }, display: { mode: 'dropdown' }, hideLoneView: true })
+        expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+        expect(container.querySelectorAll('button')).toHaveLength(0)
+      })
+
+      it('keeps the view next to another visible action', () => {
+        renderActions({ standard: { view: true, edit: true }, hideLoneView: true })
+        expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(1))).toBeInTheDocument()
+        expect(screen.getByTestId(TEST_IDS.ROW_ACTION.edit(1))).toBeInTheDocument()
+      })
+
+      it('counts only what this row shows: a hidden or denied action leaves the view alone', () => {
+        const { container } = renderActions({
+          standard: { view: true, edit: { permission: 'items.edit' } },
+          custom: [{ id: 'archive', label: 'Archive', onClick: vi.fn(), visible: row => row.id !== 1 }],
+          userPermissions: [],
+          hideLoneView: true,
+        })
+        expect(container.querySelectorAll('button')).toHaveLength(0)
+      })
+
+      it('without it the lone view stays', () => {
+        renderActions({ standard: { view: true } })
+        expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(1))).toBeInTheDocument()
+      })
+    })
+
     it('display.mode=auto keeps actions inline on desktop', () => {
       renderActions({
         standard: { view: true, edit: true },

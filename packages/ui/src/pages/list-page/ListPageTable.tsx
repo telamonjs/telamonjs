@@ -14,6 +14,7 @@ import { actionGranted } from '../../components/data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { resolveColumns } from './resolve-columns'
 import type { ListPageProps } from './types'
+import type { I18nText } from '../../i18n/msg'
 
 interface ListPageTableProps<TData> {
   list: ListConfig<TData>
@@ -44,6 +45,8 @@ interface ListPageTableProps<TData> {
   hasCreateDialog: boolean
   /** Already resolved: undefined when no view dialog is configured */
   onRowClick: ((row: TData) => void) | undefined
+  /** Per-row title of what the row click opens; names the row "Open <title>" */
+  rowTitle?: (row: TData) => I18nText
   actionsConfig: DataTableActionsConfig<TData> | undefined
   onRefresh: () => Promise<void>
   /** Export menu props (`useListPageExport`); undefined = no export */
@@ -86,6 +89,7 @@ export function ListPageTable<TData>({
   infiniteQuery,
   hasCreateDialog,
   onRowClick,
+  rowTitle,
   actionsConfig,
   onRefresh,
   exportMenu,
@@ -148,6 +152,18 @@ export function ListPageTable<TData>({
     [bulkActions, onRefresh, actionsConfig?.userPermissions, actionsConfig?.can, providerCan]
   )
 
+  // ponytail: try/catch because the title fn is written for the fetched item; a list row may lack its fields
+  const rowLabel = rowTitle
+    ? (row: TData) => {
+        try {
+          const title = text(rowTitle(row))
+          return title ? t('list.openRow', { title }) : undefined
+        } catch {
+          return undefined
+        }
+      }
+    : undefined
+
   // DataTable props shared by the embedded and standalone renders
   const sharedTableProps = {
     columns,
@@ -185,6 +201,7 @@ export function ListPageTable<TData>({
     currentPage: isServerSidePagination ? page : undefined,
     totalItems: isServerSidePagination ? total : undefined,
     onRowClick,
+    rowLabel,
     rowClickNavigation: list.rowClickNavigation,
     enableActions: true,
     actionsConfig,
@@ -204,6 +221,7 @@ export function ListPageTable<TData>({
         hasNextPage={infiniteQuery.hasNextPage}
         fetchNextPage={infiniteQuery.fetchNextPage}
         onRowClick={onRowClick}
+        rowLabel={rowLabel}
         actionsConfig={actionsConfig}
         tableId={tableId}
         emptyTitle={emptyTitle}

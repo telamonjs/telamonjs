@@ -31,6 +31,7 @@ import { isOwnRowClick } from './row-click'
 expect.extend(axeMatchers)
 
 vi.unmock('../ui/button')
+vi.unmock('../ui/table')
 vi.unmock('../ui/badge')
 vi.unmock('../ui/card')
 vi.unmock('../ui/dialog')
@@ -101,15 +102,17 @@ function actionsConfig(position: 'after' | 'dropdown'): DataTableActionsConfig<I
 }
 
 type Surface = (props: {
-  onRowClick: (row: Item) => void
+  onRowClick?: (row: Item) => void
   config: DataTableActionsConfig<Item>
+  rowLabel?: (row: Item) => string
 }) => ReactNode
 
 const surfaces: Array<[string, Surface]> = [
   [
     'InfiniteList',
-    ({ onRowClick, config }) => (
+    ({ onRowClick, config, rowLabel }) => (
       <InfiniteList
+        rowLabel={rowLabel}
         columns={columns}
         data={items}
         total={items.length}
@@ -124,8 +127,9 @@ const surfaces: Array<[string, Surface]> = [
   ],
   [
     'DataTable',
-    ({ onRowClick, config }) => (
+    ({ onRowClick, config, rowLabel }) => (
       <DataTable
+        rowLabel={rowLabel}
         tableId='row-click-datatable'
         columns={columns}
         data={items}
@@ -136,8 +140,9 @@ const surfaces: Array<[string, Surface]> = [
   ],
   [
     'VirtualDataTable',
-    ({ onRowClick, config }) => (
+    ({ onRowClick, config, rowLabel }) => (
       <VirtualDataTable
+        rowLabel={rowLabel}
         data={items}
         columns={[
           ...columns,
@@ -253,6 +258,69 @@ describe('row click and portaled content', () => {
     })
   })
 
+  describe('Keyboard', () => {
+    const rowOf = () => screen.getByText('Alpha').closest('tr')!
+
+    it.each(surfaces)('%s: the row is in the tab order and Enter opens the view', async (_, Surface) => {
+      const { user } = renderSurface(Surface, 'after')
+      expect(rowOf()).toHaveAttribute('tabindex', '0')
+      rowOf().focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('dialog', { name: 'Viewing Alpha' })).toBeInTheDocument()
+    })
+
+    it.each(surfaces)('%s: Space opens the view too', async (_, Surface) => {
+      const { user } = renderSurface(Surface, 'after')
+      rowOf().focus()
+      await user.keyboard(' ')
+      expect(await screen.findByRole('dialog', { name: 'Viewing Alpha' })).toBeInTheDocument()
+    })
+
+    it.each(surfaces)('%s: Enter on a control inside the row keeps its own meaning', async (_, Surface) => {
+      const { user } = renderSurface(Surface, 'dropdown')
+      within(rowOf()).getByRole('button', { name: 'Mais ações' }).focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('menuitem', { name: 'Reject' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: /Viewing/ })).not.toBeInTheDocument()
+    })
+
+    it.each(surfaces)('%s: rowLabel names the row', (_, Surface) => {
+      render(<Surface onRowClick={vi.fn()} config={actionsConfig('after')} rowLabel={r => `Abrir ${r.name}`} />)
+      expect(screen.getByRole('row', { name: 'Abrir Alpha' })).toBe(rowOf())
+    })
+
+    it('a row with nothing to open stays out of the tab order', () => {
+      render(<InfiniteList columns={columns} data={items} total={1} isLoading={false} isFetchingNextPage={false} hasNextPage={false} fetchNextPage={vi.fn()} />)
+      expect(rowOf()).not.toHaveAttribute('tabindex')
+      render(<DataTable tableId='row-click-none' columns={columns} data={[{ id: '2', name: 'Beta' }]} rowClickNavigation={false} />)
+      expect(screen.getByText('Beta').closest('tr')).not.toHaveAttribute('tabindex')
+    })
+
+    it('MobileCard: Enter on the focused card selects it', async () => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      render(<MobileCard data={items[0]} columns={columns} onSelect={onSelect} />)
+      const card = screen.getByText('Alpha').closest('[tabindex="0"]') as HTMLElement
+      card.focus()
+      await user.keyboard('{Enter}')
+      expect(onSelect).toHaveBeenCalledWith(items[0])
+    })
+  })
+
+  describe('Lone view action', () => {
+    it.each(surfaces.slice(0, 2))('%s: no actions column when the view is the only action', (_, Surface) => {
+      render(
+        <Surface
+          onRowClick={vi.fn()}
+          config={{ standard: { view: { handler: vi.fn() } }, display: { mode: 'dropdown' }, hideLoneView: true }}
+        />
+      )
+      const table = screen.getByRole('table')
+      expect(within(table).queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+      expect(within(table).queryByRole('columnheader', { name: 'Ações' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('Edge Cases', () => {
     function clickOn(target: Element, row: Element) {
       let result: boolean | undefined
@@ -293,6 +361,13 @@ describe('row click and portaled content', () => {
       const { user, container } = renderSurface(surfaces[0][1], 'after')
       await openConfirm(user, 'after')
       expect(await axe(container.ownerDocument.body)).toHaveNoViolations()
+    })
+
+    it.each(surfaces)('%s: a focusable, labelled row has no axe violations', async (_, Surface) => {
+      const { container } = render(
+        <Surface onRowClick={vi.fn()} config={actionsConfig('after')} rowLabel={r => `Abrir ${r.name}`} />
+      )
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 })

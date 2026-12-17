@@ -41,7 +41,7 @@ import {
 import { Button } from '../ui/button'
 import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
-import { isOwnRowClick } from './row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useTranslations } from 'next-intl'
@@ -65,6 +65,8 @@ export interface InfiniteListProps<TData> {
   hasNextPage: boolean
   fetchNextPage: () => void
   onRowClick?: (row: TData) => void
+  /** Accessible name of a clickable row, e.g. `row => \`Open ${row.code}\``. Default: the row's text. */
+  rowLabel?: (row: TData) => string | undefined
   actionsConfig?: DataTableActionsConfig<TData>
   tableId?: string
   emptyTitle?: string
@@ -127,6 +129,7 @@ export function InfiniteList<TData>({
   hasNextPage,
   fetchNextPage,
   onRowClick,
+  rowLabel,
   actionsConfig,
   tableId,
   emptyTitle: emptyTitleProp,
@@ -421,6 +424,7 @@ export function InfiniteList<TData>({
                   <InfiniteListCard
                     row={row}
                     onRowClick={onRowClick}
+                    rowLabel={rowLabel}
                     cardComponent={cardComponent}
                   />
                 </div>
@@ -494,11 +498,15 @@ export function InfiniteList<TData>({
                     data-index={virtualRow.index}
                     className={cn(
                       'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
-                      onRowClick && 'cursor-pointer'
+                      onRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
                     )}
                     onClick={e => {
                       if (isOwnRowClick(e)) onRowClick?.(row.original)
                     }}
+                    {...rowKeyboardProps(
+                      onRowClick && (() => onRowClick(row.original)),
+                      rowLabel?.(row.original)
+                    )}
                   >
                     {row.getVisibleCells().map(cell => (
                       <TableCell

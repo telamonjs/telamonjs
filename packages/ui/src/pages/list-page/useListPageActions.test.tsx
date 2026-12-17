@@ -135,6 +135,34 @@ describe('useListPageActions', () => {
 
   // ── Interactions (calling returned callbacks) ──────────────────────────
 
+  describe('hideLoneView (the row click already opens the view)', () => {
+    const viewOnly = { standard: {} } as DataTableActionsConfig<TestEntity>
+    const dialogs = { view: { title: 'V' } } as never
+
+    it('is on by default when the row click opens the view dialog', () => {
+      const { result } = renderHook(() =>
+        useListPageActions(makeBaseParams({ actionsConfig: viewOnly, dialogs, rowOpensView: true }))
+      )
+      expect(result.current!.hideLoneView).toBe(true)
+    })
+
+    it('actionsConfig.hideLoneView: false keeps the view', () => {
+      const { result } = renderHook(() =>
+        useListPageActions(
+          makeBaseParams({ actionsConfig: { ...viewOnly, hideLoneView: false }, dialogs, rowOpensView: true })
+        )
+      )
+      expect(result.current!.hideLoneView).toBe(false)
+    })
+
+    it('stays off when the row click does something else (list.onRowClick)', () => {
+      const { result } = renderHook(() =>
+        useListPageActions(makeBaseParams({ actionsConfig: viewOnly, dialogs, rowOpensView: false }))
+      )
+      expect(result.current!.hideLoneView).toBeFalsy()
+    })
+  })
+
   describe('Interactions', () => {
     it('onAfterAction calls handleRefresh when result is undefined', async () => {
       const handleRefresh = vi.fn().mockResolvedValue(undefined)

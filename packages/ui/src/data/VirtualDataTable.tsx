@@ -34,7 +34,7 @@ import {
   TableRow,
 } from '../ui/table'
 import { cn } from '../utils'
-import { isOwnRowClick } from './row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
 interface VirtualDataTableProps<TData> {
   data: TData[]
@@ -46,6 +46,8 @@ interface VirtualDataTableProps<TData> {
   enableSorting?: boolean
   enableFiltering?: boolean
   onRowClick?: (row: TData) => void
+  /** Accessible name of a clickable row, e.g. `row => \`Open ${row.code}\``. Default: the row's text. */
+  rowLabel?: (row: TData) => string | undefined
 }
 
 /**
@@ -82,6 +84,7 @@ export function VirtualDataTable<TData>({
   enableSorting = true,
   enableFiltering = false,
   onRowClick,
+  rowLabel,
 }: VirtualDataTableProps<TData>) {
   const parentRef = useRef<HTMLDivElement>(null)
 
@@ -163,11 +166,15 @@ export function VirtualDataTable<TData>({
                 data-index={virtualRow.index}
                 className={cn(
                   'border-b transition-colors hover:bg-muted/50',
-                  onRowClick && 'cursor-pointer'
+                  onRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
                 )}
                 onClick={e => {
                   if (isOwnRowClick(e)) onRowClick?.(row.original)
                 }}
+                {...rowKeyboardProps(
+                  onRowClick && (() => onRowClick(row.original)),
+                  rowLabel?.(row.original)
+                )}
               >
                 {row.getVisibleCells().map(cell => (
                   <TableCell key={cell.id} className='py-2'>

@@ -135,6 +135,9 @@ export interface DataTableProps<TData, TValue> {
    */
   onRowClick?: (row: TData) => void
 
+  /** Accessible name of a clickable row, e.g. `row => \`Open ${row.code}\``. Default: the row's text. */
+  rowLabel?: (row: TData) => string | undefined
+
   /**
    * Default row-click navigation to `${pathname}/${row.id}` when there is no `onRowClick`.
    * Set `false` for lists without a detail route (e.g. hub tabs). Default: `true`.

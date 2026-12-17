@@ -70,6 +70,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     actionsConfig: { description: 'Row actions column configuration', type: 'DataTableActionsConfig<TData>' },
     onRowClick: { description: 'Fired when a row is clicked', type: '(row: TData) => void', default: "router.push('${pathname}/${id}')" },
     rowClickNavigation: { description: 'Default row-click navigation when there is no onRowClick; false for lists without a detail route', type: 'boolean', default: 'true' },
+    rowLabel: { description: 'Accessible name of a clickable row (default: its text)', type: '(row: TData) => string | undefined' },
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
     error: { description: 'Error message to display', type: 'string' },
@@ -161,6 +162,12 @@ column — there is no `rowActions` render-prop.
 the rest to the row's "..." menu, `{ mode: 'dropdown' }` moves every action there
 (`'auto'`: the menu on mobile only). The menu trigger appears only when the row has
 a menu action to show: actions hidden by `visible` for that row leave no empty menu.
+`hideLoneView: true` also leaves out a view that is the only action a row would show,
+for when the row click opens the same view; with nothing else, the column is dropped.
+
+A clickable row (or mobile card) is in the tab order: Enter or Space does what the click
+does, while keys on a control inside the row (checkbox, buttons, the "..." menu) keep
+their own meaning. A row that does nothing on click is not focusable.
 
 ### Custom Cell Rendering
 

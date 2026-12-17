@@ -966,6 +966,23 @@ describe('InfiniteList mobile cards', () => {
       expect(onRowClick).toHaveBeenCalledWith(defaultItems[1])
     })
 
+    it('a focused card opens with Enter, named by rowLabel', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      renderCards({ onRowClick, rowLabel: r => `Abrir ${r.name}` })
+      const card = screen.getAllByTestId('infinite-list-card')[1]
+      expect(card).toHaveAttribute('tabindex', '0')
+      expect(card).toHaveAccessibleName(`Abrir ${defaultItems[1].name}`)
+      card.focus()
+      await user.keyboard('{Enter}')
+      expect(onRowClick).toHaveBeenCalledWith(defaultItems[1])
+    })
+
+    it('a card with nothing to open is not focusable', () => {
+      renderCards()
+      expect(screen.getAllByTestId('infinite-list-card')[0]).not.toHaveAttribute('tabindex')
+    })
+
     it('cardComponent receives the row-click handler', async () => {
       const user = userEvent.setup()
       const onRowClick = vi.fn()

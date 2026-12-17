@@ -552,19 +552,29 @@ export function DataTableActions<TData>({
   // every row; the Set makes each lookup O(1). The PermissionsProvider checker
   // applies when the config has neither `can` nor `userPermissions`.
   const providerCan = usePermissionChecker()
-  const { filteredInlineActions, filteredDropdownActions } = useMemo(() => {
+  const { grantedInline, grantedDropdown } = useMemo(() => {
     const granted = config.userPermissions
       ? new Set(config.userPermissions)
       : undefined
     const allowed = (action: ActionConfig<TData>) =>
       actionGranted(action.permission, granted, config.can, providerCan)
     return {
-      filteredInlineActions: allActions.inline.filter(a => allowed(a.config)),
-      filteredDropdownActions: allActions.dropdown.filter(a =>
-        allowed(a.config)
-      ),
+      grantedInline: allActions.inline.filter(a => allowed(a.config)),
+      grantedDropdown: allActions.dropdown.filter(a => allowed(a.config)),
     }
   }, [allActions, config.userPermissions, config.can, providerCan])
+
+  // hideLoneView: a view that is all this row would show repeats the row click
+  const { filteredInlineActions, filteredDropdownActions } = useMemo(() => {
+    const shown = [...grantedInline, ...grantedDropdown].filter(a =>
+      actionVisible(a.config, row.original)
+    )
+    const loneView =
+      config.hideLoneView && shown.length === 1 && shown[0].id === 'view'
+    return loneView
+      ? { filteredInlineActions: [], filteredDropdownActions: [] }
+      : { filteredInlineActions: grantedInline, filteredDropdownActions: grantedDropdown }
+  }, [grantedInline, grantedDropdown, config.hideLoneView, row.original])
 
   // Menu action awaiting confirmation. Its dialog lives outside the
   // DropdownMenu: the menu unmounts its content as soon as an item is picked.

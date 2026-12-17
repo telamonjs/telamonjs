@@ -422,7 +422,18 @@ export function ListPage<TData>({
     handleRefresh,
     openEditForRow,
     openViewForRow,
+    rowOpensView: !rowClick && Boolean(dialogs?.view),
   })
+
+  // The row's accessible name: "Open <view title>", when the view title is per item
+  const viewTitle =
+    !rowClick && dialogs?.view
+      ? typeof dialogs.view.headerConfig?.title === 'function'
+        ? dialogs.view.headerConfig.title
+        : typeof dialogs.view.title === 'function'
+          ? dialogs.view.title
+          : undefined
+      : undefined
 
   // Load filter options dynamically if loader function provided
   useEffect(() => {
@@ -512,6 +523,7 @@ export function ListPage<TData>({
             infiniteQuery={infiniteQuery}
             hasCreateDialog={!!dialogs?.create}
             onRowClick={rowClick ?? (dialogs?.view ? handleRowClick : undefined)}
+            rowTitle={viewTitle}
             actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
             exportMenu={exportMenu}

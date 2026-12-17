@@ -15,7 +15,7 @@ import { ColumnDef, flexRender } from '@tanstack/react-table'
 import type { CellContext } from '@tanstack/react-table'
 import { useTelamonjsT } from '../i18n/use-t'
 import { getColumnLabel } from './column-label'
-import { isOwnRowClick } from './row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
 /**
  * MobileCardProps - Configuration for MobileCard component
@@ -35,6 +35,9 @@ interface MobileCardProps<TData, TValue = unknown> {
 
   /** Callback when card is clicked. Used for row selection. */
   onSelect?: (data: TData) => void
+
+  /** Accessible name of the card when it is clickable. Default: its text. */
+  label?: string
 
   /** Whether the card is currently selected. Shows ring border when true. */
   isSelected?: boolean
@@ -258,6 +261,7 @@ function MobileCardImpl<TData, TValue = unknown>({
   data,
   columns,
   onSelect,
+  label,
   isSelected,
   actions,
 }: MobileCardProps<TData, TValue>) {
@@ -320,12 +324,13 @@ function MobileCardImpl<TData, TValue = unknown>({
 
   return (
     <Card
-      className={`relative transition-all hover:shadow-md cursor-pointer ${
+      className={`relative transition-all hover:shadow-md cursor-pointer ${ROW_FOCUS_CLASS} ${
         isSelected ? 'ring-2 ring-primary' : ''
       }`}
       onClick={e => {
         if (isOwnRowClick(e)) onSelect?.(data)
       }}
+      {...rowKeyboardProps(onSelect && (() => onSelect(data)), label)}
     >
       <CardHeader className='pb-2'>
         <div className='flex items-start justify-between'>

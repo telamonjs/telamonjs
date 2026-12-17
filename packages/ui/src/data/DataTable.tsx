@@ -255,6 +255,7 @@ export function DataTable<TData, TValue>({
   onRefresh,
   onExport,
   onRowClick,
+  rowLabel,
   rowClickNavigation = true,
   className,
   enableDensity = true,
@@ -415,6 +416,8 @@ export function DataTable<TData, TValue>({
     },
     [onRowClick, readOnly, rowClickNavigation, router, pathname]
   )
+  // A row that does nothing on click is not offered to the keyboard either
+  const rowClick = onRowClick || (!readOnly && rowClickNavigation) ? handleRowClick : undefined
 
   // Clear all filters
   const clearFilters = useCallback(() => {
@@ -559,7 +562,8 @@ export function DataTable<TData, TValue>({
                 expandedRows={expandedRows}
                 enableExpandableRows={enableExpandableRows}
                 expandableRowContent={expandableRowContent}
-                handleRowClick={handleRowClick}
+                handleRowClick={rowClick}
+                rowLabel={rowLabel}
                 emptyTitle={emptyTitle}
                 emptyDescription={emptyDescription}
                 emptyIcon={emptyIcon}
@@ -582,7 +586,8 @@ export function DataTable<TData, TValue>({
                 onRefresh={onRefresh}
                 cardComponent={cardComponent}
                 cardActions={cardActions}
-                handleRowClick={handleRowClick}
+                handleRowClick={rowClick}
+                rowLabel={rowLabel}
               />
             )}
 

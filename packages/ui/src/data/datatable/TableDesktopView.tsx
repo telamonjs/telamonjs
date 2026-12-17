@@ -23,7 +23,7 @@ import { renderIcon } from '../../utils/icon'
 import type { HeadingLevel } from '../../ui/heading-level'
 import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
-import { isOwnRowClick } from '../row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from '../row-click'
 import { ViewMode } from './types'
 
 export interface TableDesktopViewProps<TData, TValue> {
@@ -39,7 +39,9 @@ export interface TableDesktopViewProps<TData, TValue> {
   expandedRows: Record<string, boolean>
   enableExpandableRows: boolean
   expandableRowContent?: (row: TData) => React.ReactNode
-  handleRowClick: (row: TData) => void
+  /** Absent: the rows are not clickable. */
+  handleRowClick?: (row: TData) => void
+  rowLabel?: (row: TData) => string | undefined
   emptyTitle: string
   emptyDescription: string
   /** Empty-state icon (a Lucide icon name); default a list icon. */
@@ -71,6 +73,7 @@ export function TableDesktopView<TData, TValue>({
   enableExpandableRows,
   expandableRowContent,
   handleRowClick,
+  rowLabel,
   emptyTitle,
   emptyDescription,
   emptyIcon,
@@ -170,12 +173,17 @@ export function TableDesktopView<TData, TValue>({
                     {/* Main row */}
                     <tr
                       className={cn(
-                        'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted cursor-pointer group'
+                        'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
+                        handleRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
                       )}
                       data-state={row.getIsSelected() && 'selected'}
                       onClick={e => {
-                        if (isOwnRowClick(e)) handleRowClick(row.original)
+                        if (handleRowClick && isOwnRowClick(e)) handleRowClick(row.original)
                       }}
+                      {...rowKeyboardProps(
+                        handleRowClick && (() => handleRowClick(row.original)),
+                        rowLabel?.(row.original)
+                      )}
                     >
                       {row.getVisibleCells().map(cell => (
                         <TableCell

@@ -105,6 +105,7 @@ export const list = {
   enterFullscreenLong: 'Entrar em tela cheia',
   actionsColumn: 'Ações',
   moreActions: 'Mais ações',
+  openRow: 'Abrir {title}',
   all: 'Todos',
   resultsCount: '{count, plural, one {# resultado} other {# resultados}}',
   autoRefreshAuto: 'Auto',

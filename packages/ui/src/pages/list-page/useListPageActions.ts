@@ -19,6 +19,8 @@ interface UseListPageActionsParams<TData> {
   openEditForRow: (row: TData) => void
   /** Opens the integrated ViewDialog for a row */
   openViewForRow: (row: TData) => void
+  /** The row click opens the view dialog (no `list.onRowClick` of its own) */
+  rowOpensView?: boolean
 }
 
 /**
@@ -39,6 +41,7 @@ export function useListPageActions<TData>({
   handleRefresh,
   openEditForRow,
   openViewForRow,
+  rowOpensView = false,
 }: UseListPageActionsParams<TData>): DataTableActionsConfig<TData> | undefined {
   // mutateAsync is stable in react-query; the wrapper object is not
   const { mutateAsync: deleteAsync } = deleteMutation
@@ -146,6 +149,8 @@ export function useListPageActions<TData>({
         ...viewConfig,
         handler: viewHandler,
       }
+      // The row click opens this same view: a lone "View" item repeats it
+      if (rowOpensView) modified.hideLoneView = baseConfig.hideLoneView ?? true
     }
 
     return modified
@@ -161,6 +166,7 @@ export function useListPageActions<TData>({
     deleteActionWrapper,
     openEditForRow,
     openViewForRow,
+    rowOpensView,
   ])
 
   return finalActionsConfig

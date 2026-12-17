@@ -5,7 +5,7 @@ import { flexRender, type Cell, type Row } from '@tanstack/react-table'
 import { Card } from '../ui/card'
 import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
-import { isOwnRowClick } from './row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
 /** `meta.mobile` of a column: its place in the mobile card (`false` hides it). */
 type MobileRole = 'title' | 'subtitle' | 'detail' | 'badge' | false
@@ -42,6 +42,7 @@ const renderCell = <TData,>(cell: Cell<TData, unknown>): ReactNode =>
 export interface InfiniteListCardProps<TData> {
   row: Row<TData>
   onRowClick?: (row: TData) => void
+  rowLabel?: (row: TData) => string | undefined
   cardComponent?: ComponentType<{
     data: TData
     onClick?: (data: TData) => void
@@ -58,6 +59,7 @@ export interface InfiniteListCardProps<TData> {
 export function InfiniteListCard<TData>({
   row,
   onRowClick,
+  rowLabel,
   cardComponent: CustomCard,
 }: InfiniteListCardProps<TData>) {
   const cells = row.getVisibleCells()
@@ -83,12 +85,13 @@ export function InfiniteListCard<TData>({
       data-testid='infinite-list-card'
       className={cn(
         'relative flex flex-col gap-1 p-3 shadow-none',
-        onRowClick && 'cursor-pointer',
+        onRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS),
         row.getIsSelected() && 'ring-2 ring-primary'
       )}
       onClick={e => {
         if (isOwnRowClick(e)) onRowClick?.(row.original)
       }}
+      {...rowKeyboardProps(onRowClick && (() => onRowClick(row.original)), rowLabel?.(row.original))}
     >
       <div data-slot='card-top' className='flex items-start gap-2'>
         {select && <div className='pt-0.5'>{renderCell(select)}</div>}

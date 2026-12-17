@@ -253,6 +253,13 @@ export interface DataTableActionsConfig<TData = any> {
   // Display configuration
   display?: ActionsDisplayConfig
 
+  /**
+   * Leave the view action out of a row where it is the only action shown,
+   * because the row click already opens the same view. ListPage turns it on
+   * when `dialogs.view` opens on the row click; `false` keeps the view.
+   */
+  hideLoneView?: boolean
+
   // Global callbacks
   /** Called before any action is executed */
   onBeforeAction?: (actionId: string, row: TData) => boolean | Promise<boolean>

@@ -30,7 +30,8 @@ export interface TableCardsViewProps<TData, TValue> {
     onClick?: (data: TData) => void
   }>
   cardActions: DataTableCardActions<TData, TValue>
-  handleRowClick: (row: TData) => void
+  handleRowClick?: (row: TData) => void
+  rowLabel?: (row: TData) => string | undefined
 }
 
 /**
@@ -54,6 +55,7 @@ export function TableCardsView<TData, TValue>({
   cardComponent: CustomCard,
   cardActions,
   handleRowClick,
+  rowLabel,
 }: TableCardsViewProps<TData, TValue>) {
   const Heading = `h${headingLevel}` as const
   return (
@@ -103,6 +105,7 @@ export function TableCardsView<TData, TValue>({
                 data={row.original}
                 columns={columns}
                 onSelect={handleRowClick}
+                label={rowLabel?.(row.original)}
                 isSelected={row.getIsSelected()}
                 actions={cardActions}
               />

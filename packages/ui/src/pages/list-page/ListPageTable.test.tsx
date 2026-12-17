@@ -243,3 +243,48 @@ describe('ListPageTable infinite mobile cards', () => {
     expect(infiniteProps.current.mobileCards).toBe(false)
   })
 })
+
+describe('ListPageTable row label', () => {
+  const renderWithTitle = (rowTitle?: (row: { code?: string; nested?: { x: string } }) => string) =>
+    render(
+      <ListPageTable
+        list={{ columns: [] } as unknown as ListConfig<unknown>}
+        data={[]}
+        total={0}
+        loading={false}
+        error={undefined}
+        tableId='t'
+        page={1}
+        pageSize={10}
+        isServerSidePagination={false}
+        filterOptions={{}}
+        enableBulkActions={false}
+        bulkActions={[]}
+        headerActions={[]}
+        isInfiniteScroll
+        infiniteQuery={{ data: [], total: 0 } as never}
+        hasCreateDialog={false}
+        onRowClick={vi.fn()}
+        rowTitle={rowTitle as never}
+        actionsConfig={undefined}
+        onRefresh={async () => {}}
+        onAdd={() => {}}
+      />
+    )
+  const label = (row: unknown) => (infiniteProps.current.rowLabel as (r: unknown) => string | undefined)(row)
+
+  it('names the row "Abrir <view title>"', () => {
+    renderWithTitle(r => r.code!)
+    expect(label({ code: 'EX-CE-26' })).toBe('Abrir EX-CE-26')
+  })
+
+  it('a title fn that needs fields the list row lacks gives no label instead of throwing', () => {
+    renderWithTitle(r => r.nested!.x)
+    expect(label({})).toBeUndefined()
+  })
+
+  it('no rowTitle, no rowLabel', () => {
+    renderWithTitle()
+    expect(infiniteProps.current.rowLabel).toBeUndefined()
+  })
+})
