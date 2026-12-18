@@ -1,5 +1,10 @@
 # Changelog
 
+## cli 1.22.0 (2026-12-18)
+
+- `@telamonjs/cli` `generate module`: `list.status` accepts a boolean field (an `active` flag). `labels: { true, false }` names its two buttons and the badge, `default` and `tones` take `'true'` and `'false'`; the list gets the status buttons with counts, the toned column and the dialog header badge, as with an enum, without migrating the column.
+- `@telamonjs/cli` `generate module`: when a definition text changes, its untranslated copies in the other locales follow the new source text (so `i18n-untranslated` keeps flagging them); translated values are never touched.
+
 ## ui 1.55.1 (2026-12-17)
 
 - `@telamonjs/ui` an `actionsConfig` with no action enabled (view, edit and delete off or absent, no custom actions) no longer draws an empty actions column, with or without `hideLoneView`. Seen in a list whose own `list.onRowClick` replaces the view action.

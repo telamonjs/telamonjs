@@ -764,7 +764,7 @@ delete in the service base, controller, REST client and list; PATCH and DELETE
 answer 404), `readOnly` (rows only the server writes: `GET` list and `GET /:id`
 only, no DTOs, no `write` permission code, no create, edit or delete in the web;
 cannot be combined with `insertOnly`), `description` (text under the title of the
-list page header), `list.status` (an enum filter drawn as buttons with row
+list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
 dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
@@ -6026,7 +6026,9 @@ a group id in `?<field>=`. `tones` becomes one tone map in `config.tsx` (`status
 takes its group's tone, an untoned one is neutral) that colors the buttons' dots, the status column
 (a `StatusBadge`) and the dialog header badge alike. The list header shows the title, the
 definition's `description`, the icon and the "New" button, the same `TabToolbar.AddButton` as the
-library's own lists.
+library's own lists. The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
+names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
+`groups` nor `more`.
 
 **Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
 adds the module's own text (source language, like labels; written to every locale as

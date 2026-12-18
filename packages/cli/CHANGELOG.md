@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.0
+
+### Minor Changes
+
+- `generate module`: `list.status` accepts a boolean field (an `active` flag). `labels: { true: 'Active', false: 'Inactive' }` names its two buttons and the badge, `default` and `tones` take `'true'` and `'false'`. The list gets the status buttons with counts, the toned status column and the dialog header badge, as with an enum, with no schema change.
+
+  Translations: when a definition text changes, the copies of the old text in the other locales (still untranslated) follow the new source text, so `i18n-untranslated` keeps flagging them. Translated values are never touched.
+
 ## 1.21.0
 
 ### Minor Changes
