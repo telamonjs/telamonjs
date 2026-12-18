@@ -176,8 +176,8 @@ export default defineModule({
 - **`index`**: the columns your list filters and sorts by on large tables (`[['status', 'dueOn']]`).
   Every `ref` column is already indexed; add the composite ones your real queries need.
 - **`list.columns`** (default every field but `json`), **`search`** (text fields only), **`sort`** (one
-  field, or `createdAt` / `updatedAt`; default `createdAt desc`), **`filters`** (`ref` and `enum` fields
-  only; each becomes a URL parameter and a control).
+  field, or `createdAt` / `updatedAt`; default `createdAt desc`), **`filters`** (`ref` and `enum` fields,
+  and a `boolean` that is `list.status.field`; each becomes a URL parameter and a control).
 - **`list.status`**: a short single enum the user switches between (open / paid / cancelled). Buttons with
   a row count each, then "All" last; the field must be in `list.filters`. `groups` when several values make
   one slice (`{ active: { label: 'In progress', values: ['draft', 'sent'] } }`; the id is neither a value
@@ -186,7 +186,10 @@ export default defineModule({
   `info`, `success`, `warning`, `danger`; a value takes its group's). The tones become one map in
   `config.tsx` (`statusTones`) that colors the buttons' dots, the status column (a `StatusBadge`) and the
   dialog header badge; an untoned value is neutral. Do not hand-write a second color map. The API gets
-  `GET /<name>/<field>-counts`; do not write a counts endpoint or count loaded rows by hand.
+  `GET /<name>/<field>-counts`; do not write a counts endpoint or count loaded rows by hand. A `boolean`
+  (an `active` flag) works too: `labels: { true: 'Active', false: 'Inactive' }` names its two buttons and
+  the badge, `default`/`tones` use `'true'`/`'false'`, no `groups` nor `more`. Do not migrate a boolean to
+  an enum just to get the buttons.
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.

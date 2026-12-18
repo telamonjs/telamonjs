@@ -176,8 +176,10 @@ export interface ModuleUnique<K extends string = string> {
 export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
 /**
- * A status-like `enum` filter drawn as buttons with a row count each, instead
- * of a select. The URL keeps the choice (`?<field>=<group or value>`).
+ * A status-like `enum` (or `boolean`) filter drawn as buttons with a row count
+ * each, instead of a select. The URL keeps the choice (`?<field>=<group or value>`).
+ * A boolean's values are `'true'` and `'false'`, named by `labels`, with no
+ * `groups` nor `more`.
  *
  * The buttons are, in order: every group, then every value that is in no group
  * and not in `more`, then "All" LAST. A `more` value is listed in the Filters
@@ -186,8 +188,10 @@ export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'dan
  * a group's count is the sum of its values.
  */
 export interface ModuleListStatus<K extends string = string> {
-  /** A single (not `multiple`) `enum` field, also listed in `list.filters`. */
+  /** A single (not `multiple`) `enum` field or a `boolean`, also listed in `list.filters`. */
   field: K
+  /** A boolean only (required there): the label of each value, e.g. `{ true: 'Active', false: 'Inactive' }`. */
+  labels?: { true: string; false: string }
   /**
    * Named slices of values, one button each: group id → label and values, e.g.
    * `{ active: { label: 'In progress', values: ['draft', 'sent'] } }`. The id
@@ -466,8 +470,12 @@ export interface NormalizedModule {
     /** The status buttons, normalized: every group as `{ id, label, values }`, `more` and `tones` defaulted. */
     status?: {
       field: string
-      /** The enum column. */
+      /** The enum (or boolean) column. */
       column: string
+      /** The values, in button order: the enum's, or `'true'` and `'false'`. */
+      values: string[]
+      /** A boolean's value labels (`list.status.labels`); undefined for an enum, whose labels are its values'. */
+      labels?: { true: string; false: string }
       groups: Array<{ id: string; label: string; values: string[] }>
       default?: string
       more: string[]

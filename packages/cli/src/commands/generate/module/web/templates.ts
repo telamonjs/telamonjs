@@ -60,7 +60,12 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   const sections = Object.fromEntries(
     mod.form.sections.map(s => [s.fields[0], { label: s.label, ...(s.description ? { description: s.description } : {}) }])
   )
-  const options = Object.fromEntries(mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])))
+  // a boolean status names its two values too (`list.status.labels`)
+  const status = mod.list.status
+  const options = Object.fromEntries([
+    ...mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])),
+    ...(status?.labels ? [[status.field, status.labels]] : []),
+  ])
   return {
     title: mod.label.other,
     one: mod.label.one,
@@ -292,7 +297,9 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
   const v = `row.original.${f.column}`
   const guard = (expr: string, empty = 'null') => (f.optional ? `${v} === null ? ${empty} : ${expr}` : expr)
   if (isStatusColumn(mod, f)) {
-    const badge = `<StatusBadge tone={statusTones[${v}] ?? 'neutral'} label={msg(\`${mod.name}.options.${f.name}.\${${v}}\`)} />`
+    // a boolean indexes the tone map as 'true'/'false'
+    const toneKey = f.type === 'boolean' ? `String(${v})` : v
+    const badge = `<StatusBadge tone={statusTones[${toneKey}] ?? 'neutral'} label={msg(\`${mod.name}.options.${f.name}.\${${v}}\`)} />`
     return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(badge)},\n  },`
   }
   switch (f.type) {
@@ -343,7 +350,7 @@ const key = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : q(k))
 function statusTonesConst(mod: NormalizedModule): string {
   const status = mod.list.status
   if (!status) return ''
-  const values = Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
+  const values = status.values
   const toneOf = (v: string) => status.tones[v] ?? status.tones[status.groups.find(g => g.values.includes(v))?.id ?? '']
   const entries = [
     ...status.groups.flatMap(g => (status.tones[g.id] ? [`  ${key(g.id)}: ${q(status.tones[g.id])},`] : [])),
@@ -874,7 +881,7 @@ export function renderPage(mod: NormalizedModule, sharedPackage: string, preset:
   const statusButtons = status
     ? [
         ...status.groups.map(g => buttonLine({ value: g.id, label: `msg(${q(`${mod.name}.statusGroups.${g.id}`)})`, values: `${groupsConst}[${q(g.id)}]` }, g.id)),
-        ...Object.keys((field(mod, status.field) as Extract<NormalizedField, { type: 'enum' }>).values)
+        ...status.values
           .filter(v => !grouped.has(v) && !status.more.includes(v))
           .map(v => buttonLine({ value: v, label: optionMsg(v), values: `[${q(v)}]` }, v)),
       ]

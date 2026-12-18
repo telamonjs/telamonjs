@@ -203,7 +203,9 @@ a group id in `?<field>=`. `tones` becomes one tone map in `config.tsx` (`status
 takes its group's tone, an untoned one is neutral) that colors the buttons' dots, the status column
 (a `StatusBadge`) and the dialog header badge alike. The list header shows the title, the
 definition's `description`, the icon and the "New" button, the same `TabToolbar.AddButton` as the
-library's own lists.
+library's own lists. The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
+names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
+`groups` nor `more`.
 
 **Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
 adds the module's own text (source language, like labels; written to every locale as

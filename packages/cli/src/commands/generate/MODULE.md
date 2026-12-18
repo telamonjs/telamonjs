@@ -359,6 +359,11 @@ header badge all read it, an untoned value is neutral. The list page header
 carries the title, the definition's `description`, the menu icon and the "New"
 button (`TabToolbar.AddButton`, as the library's own lists).
 
+The field may also be a `boolean` (an `active` flag) of `list.filters`, the only
+place a boolean filter is accepted: `labels: { true, false }` names its two
+buttons (and the badge, as `<name>.options.<field>.true|false`), it takes no
+`groups` nor `more`, and `default`/`tones` use `'true'` and `'false'`.
+
 `list.empty: { title, description?, icon? }` gives the empty list the module's
 own text (`<name>.empty.*` messages, source language like labels) and icon.
 Without it the library's texts stay, with the module's icon (`menu.icon`, else

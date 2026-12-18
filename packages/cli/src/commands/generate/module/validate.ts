@@ -233,7 +233,12 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       if (l.columns !== undefined) fieldList('list.columns', l.columns)
       if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
       if (l.filters !== undefined) {
-        fieldList('list.filters', l.filters, (n, t) => (t === 'ref' || t === 'enum' ? undefined : `"${n}" is a ${t} field; filters accept ref or enum fields only`))
+        const statusField = isObj(l.status) ? l.status.field : undefined
+        fieldList('list.filters', l.filters, (n, t) =>
+          t === 'ref' || t === 'enum' || (t === 'boolean' && n === statusField)
+            ? undefined
+            : `"${n}" is a ${t} field; filters accept ref or enum fields, and a boolean only as list.status.field`
+        )
       }
       if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
       if (l.sort !== undefined) {
@@ -490,19 +495,27 @@ export function assertValidModule(input: unknown, options: ValidateModuleOptions
 
 const TONES = ['neutral', 'info', 'success', 'warning', 'danger']
 
-/** `list.status`: one single enum of `list.filters`, groups over its values, a default, `more` and `tones`. */
+/** `list.status`: one single enum (or a boolean) of `list.filters`, groups over its values, a default, `more` and `tones`. */
 function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (key: string, message: string) => void): void {
-  if (!isObj(status)) return add('list.status', 'must be { field, groups?, default?, more?, tones? }')
-  for (const key of Object.keys(status)) if (!['field', 'groups', 'default', 'more', 'tones'].includes(key)) add('list.status', `unknown key "${key}"`)
+  if (!isObj(status)) return add('list.status', 'must be { field, groups?, default?, more?, tones?, labels? }')
+  for (const key of Object.keys(status)) if (!['field', 'groups', 'default', 'more', 'tones', 'labels'].includes(key)) add('list.status', `unknown key "${key}"`)
   const field = isObj(fields[String(status.field)]) ? (fields[String(status.field)] as Obj) : undefined
-  if (!field || field.type !== 'enum' || field.multiple === true || !isObj(field.values)) {
-    return add('list.status.field', `${JSON.stringify(status.field)} must be a single (not multiple) enum field`)
+  const flag = field?.type === 'boolean'
+  if (!field || (!flag && (field.type !== 'enum' || field.multiple === true || !isObj(field.values)))) {
+    return add('list.status.field', `${JSON.stringify(status.field)} must be a single (not multiple) enum field or a boolean`)
   }
   if (!filters.includes(status.field)) add('list.status.field', `add "${String(status.field)}" to list.filters: the buttons filter through it`)
-  const values = Object.keys(field.values)
+  // a boolean's buttons are its two values, named by `labels` (the enum's come from its values)
+  if (flag) {
+    const l = status.labels
+    if (!isObj(l) || !isText(l.true) || !isText(l.false) || Object.keys(l).length !== 2) add('list.status.labels', 'a boolean needs { true: label, false: label }')
+    if (status.groups !== undefined) add('list.status.groups', 'a boolean has two values: no groups')
+    if (status.more !== undefined) add('list.status.more', 'a boolean has two values: no more')
+  } else if (status.labels !== undefined) add('list.status.labels', 'only for a boolean: an enum names its values in the field')
+  const values = flag ? ['true', 'false'] : Object.keys(field.values as Obj)
   const grouped = new Set<string>()
   const ids: string[] = []
-  if (status.groups !== undefined) {
+  if (status.groups !== undefined && !flag) {
     if (!isObj(status.groups)) add('list.status.groups', 'must be { id: { label, values } }')
     else {
       for (const [id, g] of Object.entries(status.groups)) {
@@ -521,8 +534,8 @@ function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (
       }
     }
   }
-  const more = Array.isArray(status.more) ? (status.more as unknown[]) : []
-  if (status.more !== undefined && !Array.isArray(status.more)) add('list.status.more', 'must be an array of values')
+  const more = !flag && Array.isArray(status.more) ? (status.more as unknown[]) : []
+  if (!flag && status.more !== undefined && !Array.isArray(status.more)) add('list.status.more', 'must be an array of values')
   for (const v of more) {
     if (typeof v !== 'string' || !values.includes(v)) add('list.status.more', `${JSON.stringify(v)} is not a value of ${String(status.field)}`)
     else if (grouped.has(v)) add('list.status.more', `"${v}" is in a group: a group is always a button`)

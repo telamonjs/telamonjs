@@ -283,7 +283,7 @@ the first row. To own the whole file instead: `own: ['<name>.int.spec.ts']`.
 
 ### Status buttons
 
-`list.status` draws one `enum` filter as buttons with a row count each, instead
+`list.status` draws one `enum` (or `boolean`) filter as buttons with a row count each, instead
 of a select, and keeps the list state in the URL:
 
 ```ts
@@ -310,6 +310,17 @@ the column and the header, and its button has no dot. The other `list.filters` g
 each active one is a removable chip. Without `status` each filter stays a toolbar
 select. Either way the page sets `urlSync` and the filters are query parameters,
 so a reload or a pasted link keeps them.
+
+A `boolean` works too (an `active` flag): its buttons are its two values, named
+by `labels`, with no `groups` nor `more`; `default` and `tones` take `'true'` and
+`'false'`:
+
+```ts
+list: {
+  filters: ['active'],
+  status: { field: 'active', labels: { true: 'Active', false: 'Inactive' }, default: 'true', tones: { true: 'success' } },
+},
+```
 
 The API answers `?<field>=<group id or value>` (a group expands to `in`) and
 `GET /<name>/<field>-counts`, a `groupBy` under the list's other conditions but

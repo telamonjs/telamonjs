@@ -355,8 +355,18 @@ ${mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column)
       ]
     }`
     : undefined
-  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...(searchLine ? [searchLine] : [])]
-  // the counts of the status buttons: the list's conditions but its own status filter
+  // a boolean status: ?active=true|false
+  const flag = filters.find((f) => f.type === 'boolean')
+  const flagLine = flag
+    ? [
+        `    if (query.${flag.column}) {
+      if (query.${flag.column} !== 'true' && query.${flag.column} !== 'false') throw new BadRequestException('${flag.column} must be one of: true, false')
+      where.${flag.column} = query.${flag.column} === 'true'
+    }`,
+      ]
+    : []
+  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...flagLine, ...(searchLine ? [searchLine] : [])]
+  // the counts of the status buttons: the list's conditions but its own status filter (a boolean filter is always the status)
   const countWhere = [...refFilters.map(refLine), ...enumFilters.filter((f) => f.name !== status?.field).map(enumLine), ...(searchLine ? [searchLine] : [])]
 
   // dates travel as 'YYYY-MM-DD' strings, date-times as ISO strings, decimals as numbers
@@ -428,7 +438,7 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 
   const enumImports = [...enumFilters.map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
   const nestImports = mod.readOnly
-    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length ? ['BadRequestException'] : [])].sort()
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag ? ['BadRequestException'] : [])].sort()
     : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
@@ -494,7 +504,7 @@ ${
     const where: Prisma.${M}WhereInput = { AND: [this.scope(), await this.listWhere(query)] }
 ${countWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const rows = await this.prisma.client.${n.delegate}.groupBy({ by: [${q(status.column)}], where, _count: { _all: true } })
-    return Object.fromEntries(rows.map((row) => [row.${status.column}, row._count._all]))
+    return Object.fromEntries(rows.map((row) => [${flag ? `String(row.${status.column})` : `row.${status.column}`}, row._count._all]))
   }
 `
     : ''

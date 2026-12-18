@@ -257,7 +257,7 @@ delete in the service base, controller, REST client and list; PATCH and DELETE
 answer 404), `readOnly` (rows only the server writes: `GET` list and `GET /:id`
 only, no DTOs, no `write` permission code, no create, edit or delete in the web;
 cannot be combined with `insertOnly`), `description` (text under the title of the
-list page header), `list.status` (an enum filter drawn as buttons with row
+list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
 dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the

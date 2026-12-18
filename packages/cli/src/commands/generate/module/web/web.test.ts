@@ -232,6 +232,22 @@ describe('planWeb — single-file messages and menu', () => {
     expect(plots).not.toMatch(/statusTones|StatusBadge/)
   })
 
+  it('a boolean status: buttons true/false with the labels as options messages, a badge column, counts by value', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/territories/page.tsx'), 'utf-8')
+    expect(page).toMatch(/value: 'true',\s+label: msg\('territories\.options\.active\.true'\),\s+values: \['true'\],\s+dot: toneDot\('true'\),/)
+    expect(page).toMatch(/value: 'false',\s+label: msg\('territories\.options\.active\.false'\),\s+values: \['false'\],\s+dot: toneDot\('false'\),/)
+    expect(page).toContain("defaultValue: 'true'")
+    expect(page).toContain('queryFn: () => territoriesApi.activeCounts()')
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/territories/config.tsx'), 'utf-8')
+    expect(config).toMatch(/export const statusTones: Record<string, StatusTone> = \{\s+true: 'success',\s+false: 'neutral',\s+\}/)
+    expect(config).toMatch(/tone=\{statusTones\[String\(row\.original\.active\)\] \?\? 'neutral'\}/)
+    expect(config).toContain('getLabel: (item) => msg(`territories.options.active.${item.active}`),')
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      const messages = JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf-8'))
+      expect(messages.territories.options, locale).toEqual({ active: { true: 'Ativo', false: 'Inativo' } })
+    }
+  })
+
   it('a readOnly module has a header without actions and keeps the toolbar free of New', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/access-entries/page.tsx'), 'utf-8')
     expect(page).toContain('<AdminHeader title={msg(\'access-entries.title\')} />')

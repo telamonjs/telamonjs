@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createJiti } from 'jiti'
-import type { ModuleDefinition, ModuleParent, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
+import type { ModuleDefinition, ModuleField, ModuleListStatus, ModuleParent, ModulePreset, NormalizedField, NormalizedModule, RefField, ResolvedRef } from '../../../module/index.js'
 import { camelCase, capitalize, kebabCase } from '../utils/formatters.js'
 import { assertValidPreset, composePresets, type ComposedPreset } from './presets.js'
 import { assertValidModule } from './validate.js'
@@ -209,6 +209,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
               status: {
                 field: list.status.field,
                 column: columnOf(list.status.field),
+                ...statusValues(list.status, d.fields[list.status.field]),
                 groups: Object.entries(list.status.groups ?? {}).map(([id, g]) => ({ id, label: g.label, values: g.values })),
                 ...(list.status.default !== undefined ? { default: list.status.default } : {}),
                 more: list.status.more ?? [],
@@ -299,4 +300,10 @@ function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
   }
   // validateModule guarantees all three when the module has no definition.
   return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }
+}
+
+/** The values of the status buttons: a boolean's `'true'`/`'false'` with its labels, else the enum's. */
+function statusValues(status: ModuleListStatus, f: ModuleField | undefined): { values: string[]; labels?: { true: string; false: string } } {
+  if (f?.type === 'boolean' && status.labels) return { values: ['true', 'false'], labels: status.labels }
+  return { values: f?.type === 'enum' ? Object.keys(f.values) : [] }
 }

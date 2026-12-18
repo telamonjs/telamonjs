@@ -263,8 +263,8 @@ describe('validateModule', () => {
       expectIssue(d => (d.list.search = ['kind']), 'list.search', /"kind" is a enum field; search accepts text fields only/)
     })
 
-    it('filters accept ref and enum fields only', () => {
-      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref or enum fields only/)
+    it('filters accept ref and enum fields (and the boolean of list.status)', () => {
+      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref or enum fields, and a boolean only as list.status.field/)
     })
 
     it('sort: a scalar field or a timestamp, asc|desc', () => {
@@ -365,6 +365,33 @@ describe('validateModule', () => {
         expectIssue(status({ more: ['c'], default: 'c' }), 'list.status.default', /group id or a value/)
         expectIssue(status({ groups: { g: { label: 'G', values: ['a'] } }, more: ['a'] }), 'list.status.more', /in a group/)
         expectIssue(status({ tones: { a: 'pink' } }), 'list.status.tones.a', /one of: neutral/)
+      })
+
+      describe('on a boolean', () => {
+        const flag = (over: Obj = {}) => (d: Obj) => {
+          Object.assign(d.fields as Obj, { active: { type: 'boolean', label: 'Active', default: true } })
+          d.list = { filters: ['active'], status: { field: 'active', labels: { true: 'Active', false: 'Inactive' }, ...over } }
+        }
+        it('accepts labels for true and false, a default and tones', () => {
+          expect(issuesOf(flag({ default: 'true', tones: { true: 'success', false: 'neutral' } }))).toEqual([])
+        })
+        it('needs both labels, and labels only on a boolean', () => {
+          expectIssue(flag({ labels: undefined }), 'list.status.labels', /\{ true: label, false: label \}/)
+          expectIssue(flag({ labels: { true: 'Active' } }), 'list.status.labels', /\{ true: label, false: label \}/)
+          expectIssue(status({ labels: { true: 'A', false: 'B' } }), 'list.status.labels', /only for a boolean/)
+        })
+        it('has no groups nor more, and its values are true and false', () => {
+          expectIssue(flag({ groups: { g: { label: 'G', values: ['true'] } } }), 'list.status.groups', /boolean/)
+          expectIssue(flag({ more: ['false'] }), 'list.status.more', /boolean/)
+          expectIssue(flag({ default: 'yes' }), 'list.status.default', /group id or a value/)
+          expectIssue(flag({ tones: { yes: 'success' } }), 'list.status.tones', /neither a group id nor a value/)
+        })
+        it('a boolean filter is the status field only', () => {
+          expectIssue((d) => {
+            flag()(d)
+            d.list = { filters: ['active'] }
+          }, 'list.filters', /a boolean only as list.status.field/)
+        })
       })
     })
 

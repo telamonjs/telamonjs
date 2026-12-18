@@ -209,6 +209,27 @@ describe('generated service base — list hook, server columns, self refs', () =
     expect((calls.findMany[1] as { where: unknown }).where).toEqual({ AND: [{}, {}] })
   })
 
+  it('a boolean list.status: ?active=true|false filters, another value is a 400, the counts are keyed true/false', async () => {
+    makeMonorepo(root)
+    const def = join(root, 'telamonjs/modules/territories.ts')
+    writeFileSync(
+      def,
+      readFileSync(def, 'utf-8').replace(
+        "  menu:",
+        "  list: { filters: ['active'], status: { field: 'active', labels: { true: 'Ativo', false: 'Inativo' }, default: 'true' } },\n  menu:"
+      )
+    )
+    expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
+    const { calls, delegate } = recorder({ id: 't1' })
+    const groupBy = async () => [{ active: true, _count: { _all: 3 } }, { active: false, _count: { _all: 1 } }]
+    const territories = service('territories', { territory: { ...delegate, groupBy } })
+    await territories.list({ active: 'false' })
+    expect((calls.findMany[0] as { where: { AND: unknown[] } }).where).toEqual({ AND: [{}, {}], active: false })
+    await expect(territories.list({ active: 'yes' })).rejects.toMatchObject({ status: 400 })
+    // the counts leave out their own filter
+    expect(await territories.activeCounts({ active: 'true' })).toEqual({ true: 3, false: 1 })
+  })
+
   it('server columns: every read and write omits them, so toOutput never sees them', async () => {
     makeMonorepo(root)
     cpSync(OPTIONS, join(root, 'telamonjs/modules'), { recursive: true })
