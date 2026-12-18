@@ -207,10 +207,29 @@ function overwriteExisting(target: Record<string, unknown>, source: Record<strin
 }
 
 /**
+ * In `target` (another locale), the values still equal to the previous source
+ * text (`before`) take the new one: an untranslated copy follows the source, a
+ * translation (any other value) stays.
+ */
+function followSource(target: Record<string, unknown>, before: Record<string, unknown>, block: Record<string, unknown>): boolean {
+  let changed = false
+  for (const [k, v] of Object.entries(block)) {
+    if (isRecord(v) && isRecord(target[k]) && isRecord(before[k])) {
+      changed = followSource(target[k] as Record<string, unknown>, before[k] as Record<string, unknown>, v) || changed
+    } else if (!isRecord(v) && target[k] === before[k] && target[k] !== undefined && target[k] !== v) {
+      target[k] = v
+      changed = true
+    }
+  }
+  return changed
+}
+
+/**
  * The module's namespace in every locale the app has. The source locale follows
  * the definition (a changed label is rewritten in place); the other locales get
- * missing keys only, as a copy of the source text that `i18n-untranslated` flags
- * until someone translates it. Keys of removed fields are left alone.
+ * missing keys as a copy of the source text that `i18n-untranslated` flags until
+ * someone translates it, and a copy follows a changed source text. A translated
+ * value is never touched. Keys of removed fields are left alone.
  */
 function planMessages(plan: GenerationPlan, mod: NormalizedModule, ctx: WebContext): void {
   const dir = join(ctx.layout.web, 'messages')
@@ -221,14 +240,20 @@ function planMessages(plan: GenerationPlan, mod: NormalizedModule, ctx: WebConte
   const source = ctx.config.i18n.source
   const block = messagesBlock(mod)
   const perNamespace = isPerNamespace(dir)
+  const scopeOf = (data: Record<string, unknown>) => (perNamespace ? data : data[mod.name])
+  // the source text before this run: what an untranslated copy still equals
+  const sourceText = plan.read(perNamespace ? join(dir, source, `${mod.name}.json`) : join(dir, `${source}.json`))
+  const before = sourceText === undefined ? undefined : scopeOf(JSON.parse(sourceText) as Record<string, unknown>)
   for (const locale of [source, ...LOCALES.filter(l => l !== source)]) {
     const updated = new Map<string, string>()
     const read = (path: string) => {
       const text = plan.read(path)
-      if (locale !== source || text === undefined) return text
+      if (text === undefined) return text
       const data = JSON.parse(text) as Record<string, unknown>
-      const scope = perNamespace ? data : data[mod.name]
-      if (!isRecord(scope) || !overwriteExisting(scope, block)) return text
+      const scope = scopeOf(data)
+      const changed =
+        locale === source ? isRecord(scope) && overwriteExisting(scope, block) : isRecord(scope) && isRecord(before) && followSource(scope, before, block)
+      if (!changed) return text
       const next = `${JSON.stringify(data, null, 2)}\n`
       updated.set(path, next)
       return next

@@ -456,14 +456,20 @@ describe('planWeb — single-file messages and menu', () => {
     expect([...(await plan(root)).files.keys()]).not.toContain(menu)
   })
 
-  it('follows a changed label in the source locale only, keeping other locales and keys', async () => {
+  it('follows a changed label in the source locale and in its untranslated copies, keeping translations and keys', async () => {
+    const read = (l: string) => JSON.parse(readFileSync(join(root, `apps/web/messages/${l}.json`), 'utf-8'))
+    // en was translated by hand; es still holds the copy of the source text
+    const en = read('en')
+    en.plots.fields.households = 'Households'
+    writeFileSync(join(root, 'apps/web/messages/en.json'), `${JSON.stringify(en, null, 2)}\n`)
     const def = join(root, 'telamonjs/modules/plots.ts')
     writeFileSync(def, readFileSync(def, 'utf-8').replace("label: 'Famílias'", "label: 'Núcleos familiares'"))
     const p = await plan(root)
     p.apply()
-    const read = (l: string) => JSON.parse(readFileSync(join(root, `apps/web/messages/${l}.json`), 'utf-8'))
     expect(read('pt-BR').plots.fields.households).toBe('Núcleos familiares')
-    expect(read('en').plots.fields.households).toBe('Famílias')
+    expect(read('en').plots.fields.households).toBe('Households')
+    // a stale copy would no longer be flagged as untranslated
+    expect(read('es').plots.fields.households).toBe('Núcleos familiares')
     expect(Object.keys(read('pt-BR'))).toEqual(['nav', 'access-entries', 'communities', 'community-visits', 'orders', 'plots', 'territories'])
     expect(p.refused).toEqual([])
   })
