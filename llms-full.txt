@@ -8381,6 +8381,25 @@ interface AdminShellProps {
 }
 ```
 ```tsx
+import { AdminShell, HeaderAction } from '@telamonjs/ui'
+import { Bell, HelpCircle, Star } from 'lucide-react'
+
+<AdminShell
+  headerActions={
+    <>
+      <HeaderAction label='Pin page' icon={Star} onClick={togglePin} priority='low' />
+      <HeaderAction label='Help' icon={HelpCircle} onClick={openHelp} />
+      <HeaderAction label='Session' priority='low'>
+        <SessionClock />
+      </HeaderAction>
+      <HeaderAction label='Notifications'>
+        <NotificationsBell />
+      </HeaderAction>
+    </>
+  }
+/>
+```
+```tsx
 'use client'
 import { ShellPage, AdminHeader, AdminTabs, useTabUrlSync, type TabItem } from '@telamonjs/ui'
 

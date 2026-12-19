@@ -182,7 +182,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 - **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
   with the compact logo while collapsed), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
   still opens the palette), and
-  `headerActions`. There is no breadcrumb: the page title stays in the content.
+  `headerActions`. There is no breadcrumb: the page title stays in the content. Below `sm`
+  (640px) the search is an icon button with the same action.
 - **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
   block, `footer` in the rest. `footerStart` may be a function, `({ collapsed }) => ReactNode`,
   called with the panel state (always `collapsed: false` below `lg`), to show a shorter text
@@ -285,7 +286,7 @@ global CSS, as HSL channels like the other tokens:
       type: 'React.ReactNode',
     },
     headerActions: {
-      description: 'Slot for header right-side actions (notifications, settings buttons, etc.)',
+      description: "Slot for header right-side actions (notifications, settings buttons, etc.); wrap each in HeaderAction so a narrow top bar never overflows (see Header actions)",
       type: 'React.ReactNode',
     },
     themeToggle: {
@@ -365,6 +366,51 @@ interface AdminShellProps {
 ```
 
 </details>
+
+---
+
+## Header actions
+
+Wrap each item of `headerActions` in `HeaderAction`, so the top bar never overflows on a phone:
+
+```tsx
+import { AdminShell, HeaderAction } from '@telamonjs/ui'
+import { Bell, HelpCircle, Star } from 'lucide-react'
+
+<AdminShell
+  headerActions={
+    <>
+      <HeaderAction label='Pin page' icon={Star} onClick={togglePin} priority='low' />
+      <HeaderAction label='Help' icon={HelpCircle} onClick={openHelp} />
+      <HeaderAction label='Session' priority='low'>
+        <SessionClock />
+      </HeaderAction>
+      <HeaderAction label='Notifications'>
+        <NotificationsBell />
+      </HeaderAction>
+    </>
+  }
+/>
+```
+
+- With `icon` and no `children` it is a button: the label shows from `sm` (640px) up; below,
+  only the icon, with the label as `aria-label` and tooltip. `href` makes it a link.
+- `children` renders your own control instead (a clock, a bell with its popover); `label` names it.
+- `priority='low'`: while the bar is wider than the screen, the action leaves the bar for a "⋯"
+  menu at its end (as a row with its icon and label, or `label` beside your control), and comes
+  back once there is room. Default `'high'`: always in the bar. Nothing is removed.
+
+Both layouts (sidebar and rail) measure the bar the same way. Plain elements in `headerActions`
+still render as before, but do not move or drop their labels.
+
+| Prop       | Type                       | Default  | Description                                       |
+| ---------- | -------------------------- | -------- | ------------------------------------------------- |
+| `label`    | `I18nText`                 | -        | Text, `aria-label` and tooltip, the menu row name |
+| `icon`     | `string \| IconComponent`  | -        | Icon (component or `getIcon` name)                |
+| `onClick`  | `() => void`               | -        | Click handler                                     |
+| `href`     | `string`                   | -        | Navigates instead of `onClick`                    |
+| `priority` | `'high' \| 'low'`          | `'high'` | `'low'` moves into the "⋯" menu when it overflows |
+| `children` | `ReactNode`                | -        | Your own control instead of the button            |
 
 ---
 

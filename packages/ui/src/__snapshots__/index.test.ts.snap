@@ -160,6 +160,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "FormItem",
   "FormLabel",
   "FormMessage",
+  "HeaderAction",
   "HoverCard",
   "HoverCardContent",
   "HoverCardTrigger",

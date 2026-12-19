@@ -64,6 +64,8 @@ export { AdminPortal } from '../layouts/shell'
 export type { AdminPortalProps } from '../layouts/shell'
 export { ShellContent } from '../layouts/shell'
 export type { ShellContentProps } from '../layouts/shell'
+export { HeaderAction } from '../layouts/header-actions'
+export type { HeaderActionProps } from '../layouts/header-actions'
 export type { PageHeaderConfig } from '../types/shell'
 
 // ============================================================================

@@ -7,7 +7,7 @@
  * controls (Spacer, Counter, Add, Refresh) must therefore live in a single
  * `col-span-2 lg:contents` flex group, same pattern as the filters row.
  */
-import { render, screen, cleanup } from '@testing-library/react'
+import { act, render, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ListPageToolbar } from './ListPageToolbar'
 import { msg } from '../../i18n/msg'
@@ -393,5 +393,42 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
     const row = screen.getByPlaceholderText('Buscar').closest('[data-collapsed]')!
     expect(row).toHaveAttribute('data-collapsed', 'wrap')
     expect(row.className).toContain('lg:flex-wrap')
+  })
+
+  it('measures the row after the actions left it: stops at "actions" when that fits, and comes back', () => {
+    // Width from what is really rendered: the actions in the row cost 300, status buttons 400 (130 as a dropdown)
+    let box = 900
+    const observers: Array<() => void> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: () => void) {}
+        observe() {
+          observers.push(this.cb)
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    spies.push(
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        if (!this.className.includes('lg:flex ')) return 0
+        const actions = this.querySelector('[data-testid="list-actions-menu"]') ? 40 : 300
+        const status = this.querySelector('[data-testid="filter-button-open"]') ? 400 : 130
+        return 300 + actions + status
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.className.includes('lg:flex ') ? box : 0
+      })
+    )
+    renderSelect({ ...selectList, columns: [], enableExport: true } as unknown as ListConfig<unknown>)
+    const row = () => screen.getByPlaceholderText('Buscar').closest('[data-collapsed]')
+    expect(row()).toHaveAttribute('data-collapsed', 'actions')
+    expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+    box = 1000
+    act(() => observers.forEach(cb => cb()))
+    expect(row()).toBeNull()
+    expect(screen.getByTestId('export-menu-trigger')).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

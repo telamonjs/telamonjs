@@ -101,12 +101,13 @@ function TabToolbarRoot({
   onCollapsedChange?: (collapsed: boolean, stage: TabToolbarCollapseStage | null) => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const level = useCollapse(ref, collapse === 'auto')
+  // Told in the same layout pass as the level change, so a parent that moves its
+  // own controls at a stage (ListPage's actions) re-renders before the next measure
+  const level = useCollapse(ref, collapse === 'auto', next =>
+    onCollapsedChange?.(next > 0, next > 0 ? COLLAPSE_STAGES[next - 1] : null)
+  )
   const collapsed = level > 0
   const stage = collapsed ? COLLAPSE_STAGES[level - 1] : null
-  // Only on a change of stage: a new callback each render must not call it again
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  React.useEffect(() => onCollapsedChange?.(collapsed, stage), [stage])
   const items = collapsed ? flattenFragments(children) : []
   const secondary = items.filter(isSecondary)
   const content =
@@ -150,7 +151,11 @@ function TabToolbarRoot({
  * content was at that stage. Measured after every render too, so content that
  * grows later (counts that load) collapses the row.
  */
-function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean): number {
+function useCollapse(
+  ref: React.RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+  onChange: (level: number) => void
+): number {
   const [level, setLevel] = React.useState(0)
   const current = React.useRef(0)
   // needed[l]: the width the row took at level l, when it stopped fitting
@@ -171,6 +176,7 @@ function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boole
       if (next === at) return
       current.current = next
       setLevel(next)
+      onChange(next)
     }
     measure.current()
   })

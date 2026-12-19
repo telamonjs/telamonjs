@@ -171,6 +171,7 @@ Runtime:
 - `FormItem`
 - `FormLabel`
 - `FormMessage`
+- `HeaderAction`
 - `HoverCard`
 - `HoverCardContent`
 - `HoverCardTrigger`
@@ -531,6 +532,7 @@ Types:
 - `FormSection` (type)
 - `GapSize` (type)
 - `GroupMenuItem` (type)
+- `HeaderActionProps` (type)
 - `HeaderBadgeConfig` (type)
 - `HeaderStatsConfig` (type)
 - `I18nText` (type) — deprecated here, import from `@telamonjs/ui/i18n`
