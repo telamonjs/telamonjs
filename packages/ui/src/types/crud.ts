@@ -293,6 +293,15 @@ export interface ListConfig<T> {
       setParams: (updates: Record<string, string | number | null | undefined>, options?: { replace?: boolean }) => void
     }
   ) => void
+  /**
+   * The page a row opens (a detail hub), as a real link: click or Enter navigates,
+   * Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open a new tab, and screen
+   * readers find a link. Wins over `onRowClick` and `dialogs.view` for the rows it answers;
+   * return `undefined` for a row without a page. On mobile cards a tap navigates.
+   *
+   * @example rowHref: row => `/admin/customers/${row.id}`
+   */
+  rowHref?: (row: T) => string | undefined
   /** Table columns definition */
   columns: CrudColumnDef<T>[]
   /** Default sort field: the column id or its data path (`'customer.name'`) */

@@ -41,3 +41,33 @@ export function rowKeyboardProps(onActivate: (() => void) | undefined, label?: s
     },
   }
 }
+
+/**
+ * A row (or card) that opens `href`, with what a link does: click or Enter
+ * navigates; Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open
+ * a new tab. Spread after the row's own click/keyboard props: these win.
+ * Pair it with `RowLinkAnchor` in the first cell so screen readers find a link.
+ */
+export function rowLinkProps(href: string, navigate: (href: string) => void, label?: string) {
+  const openTab = () => window.open(href, '_blank', 'noopener,noreferrer')
+  const follow = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
+    e.ctrlKey || e.metaKey || e.shiftKey ? openTab() : navigate(href)
+  return {
+    tabIndex: 0,
+    'aria-label': label || undefined,
+    'data-href': href,
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      if (isOwnRowClick(event)) follow(event)
+    },
+    onAuxClick: (event: MouseEvent<HTMLElement>) => {
+      if (event.button !== 1 || !isOwnRowClick(event)) return
+      event.preventDefault()
+      openTab()
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget || event.key !== 'Enter') return
+      event.preventDefault()
+      follow(event)
+    },
+  }
+}

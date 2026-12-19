@@ -241,6 +241,7 @@ export function ListPageTable<TData>({
     totalItems: isServerSidePagination ? total : undefined,
     onRowClick,
     rowLabel,
+    rowHref: list.rowHref,
     rowClickNavigation: list.rowClickNavigation,
     enableActions: true,
     actionsConfig,
@@ -262,6 +263,7 @@ export function ListPageTable<TData>({
         fetchNextPage={infiniteQuery.fetchNextPage}
         onRowClick={onRowClick}
         rowLabel={rowLabel}
+        rowHref={list.rowHref}
         actionsConfig={actionsConfig}
         tableId={tableId}
         emptyTitle={emptyTitle}

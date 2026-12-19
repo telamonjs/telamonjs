@@ -424,7 +424,7 @@ export function ListPage<TData>({
     handleRefresh,
     openEditForRow,
     openViewForRow,
-    rowOpensView: !rowClick && Boolean(dialogs?.view),
+    rowOpensView: !rowClick && !list.rowHref && Boolean(dialogs?.view),
   })
 
   // The row's accessible name: "Open <view title>", when the view title is per item

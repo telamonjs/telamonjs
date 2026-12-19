@@ -41,7 +41,9 @@ import {
 import { Button } from '../ui/button'
 import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
-import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
+import { useRouter } from 'next/navigation'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from './row-click'
+import { RowLinkAnchor } from './row-link-anchor'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useTranslations } from 'next-intl'
@@ -67,6 +69,12 @@ export interface InfiniteListProps<TData> {
   onRowClick?: (row: TData) => void
   /** Accessible name of a clickable row, e.g. `row => \`Open ${row.code}\``. Default: the row's text. */
   rowLabel?: (row: TData) => string | undefined
+  /**
+   * The page a row opens, as a link: click or Enter navigates, Ctrl/Cmd/Shift + click,
+   * Ctrl/Cmd + Enter or a middle click open a new tab, and screen readers find a real link.
+   * A row it answers `undefined` for keeps `onRowClick`. On cards, a tap navigates.
+   */
+  rowHref?: (row: TData) => string | undefined
   actionsConfig?: DataTableActionsConfig<TData>
   tableId?: string
   emptyTitle?: string
@@ -130,6 +138,7 @@ export function InfiniteList<TData>({
   fetchNextPage,
   onRowClick,
   rowLabel,
+  rowHref,
   actionsConfig,
   tableId,
   emptyTitle: emptyTitleProp,
@@ -148,6 +157,15 @@ export function InfiniteList<TData>({
   cardComponent,
 }: InfiniteListProps<TData>) {
   const t = useTelamonjsT()
+  const router = useRouter()
+  // Cards have no link semantics: a tap on a row with a page goes there, the others do the row click
+  const cardClick = rowHref
+    ? (row: TData) => {
+        const href = rowHref(row)
+        if (href) router.push(href)
+        else onRowClick?.(row)
+      }
+    : onRowClick
   const text = useText()
   const tAll = useTranslations()
   const Heading = `h${headingLevel}` as const
@@ -423,7 +441,7 @@ export function InfiniteList<TData>({
                 >
                   <InfiniteListCard
                     row={row}
-                    onRowClick={onRowClick}
+                    onRowClick={cardClick}
                     rowLabel={rowLabel}
                     cardComponent={cardComponent}
                   />
@@ -491,6 +509,8 @@ export function InfiniteList<TData>({
 
               {virtualRows.map(virtualRow => {
                 const row = rows[virtualRow.index]
+                const href = rowHref?.(row.original)
+                const label = rowLabel?.(row.original)
                 return (
                   <TableRow
                     key={row.id}
@@ -498,21 +518,25 @@ export function InfiniteList<TData>({
                     data-index={virtualRow.index}
                     className={cn(
                       'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
-                      onRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
+                      (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
                     )}
                     onClick={e => {
                       if (isOwnRowClick(e)) onRowClick?.(row.original)
                     }}
                     {...rowKeyboardProps(
                       onRowClick && (() => onRowClick(row.original)),
-                      rowLabel?.(row.original)
+                      label
                     )}
+                    {...(href && rowLinkProps(href, to => router.push(to), label ?? t('common.openRecord')))}
                   >
-                    {row.getVisibleCells().map(cell => (
+                    {row.getVisibleCells().map((cell, index) => (
                       <TableCell
                         key={cell.id}
                         className='py-1.5 px-3 text-xs whitespace-nowrap tabular-nums'
                       >
+                        {index === 0 && href && (
+                          <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
+                        )}
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()

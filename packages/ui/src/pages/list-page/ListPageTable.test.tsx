@@ -246,6 +246,12 @@ describe('ListPageTable infinite mobile cards', () => {
       />
     )
 
+  it('passes list.rowHref to the rows', () => {
+    const rowHref = (row: { id: string }) => `/admin/orders/${row.id}`
+    renderInfinite({ rowHref } as Partial<ListConfig<unknown>>)
+    expect(infiniteProps.current.rowHref).toBe(rowHref)
+  })
+
   it("list.mobile: 'cards' turns the cards on and passes cardComponent", () => {
     renderInfinite({ mobile: 'cards' })
     expect(infiniteProps.current.mobileCards).toBe(true)

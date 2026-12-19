@@ -218,6 +218,19 @@ list: {
 },
 ```
 
+When the record has its own page (a detail hub), `list.rowHref` makes the row a link to it:
+a click or Enter navigates, Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open a
+new tab, and screen readers find a real link in the row. It wins over `onRowClick` and
+`dialogs.view` for the rows it answers; return `undefined` for a row without a page. On mobile
+cards a tap navigates.
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  rowHref: row => `/admin/customers/${row.id}`,
+},
+```
+
 The row that opens `dialogs.view` is reachable from the keyboard (Tab, then Enter or
 Space) and, when the view's title is a function of the item (`headerConfig.title` or
 `title`), is named `Open <title>`. A "View" row action that would be the row's only

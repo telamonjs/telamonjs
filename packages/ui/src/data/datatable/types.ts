@@ -141,6 +141,14 @@ export interface DataTableProps<TData, TValue> {
   rowLabel?: (row: TData) => string | undefined
 
   /**
+   * The page a row opens, as a link: click or Enter navigates, Ctrl/Cmd/Shift + click,
+   * Ctrl/Cmd + Enter or a middle click open a new tab, and screen readers find a real link.
+   * A row it answers `undefined` for keeps `onRowClick`. Wins over `onRowClick` and the
+   * default `${pathname}/${row.id}` navigation.
+   */
+  rowHref?: (row: TData) => string | undefined
+
+  /**
    * Default row-click navigation to `${pathname}/${row.id}` when there is no `onRowClick`.
    * Set `false` for lists without a detail route (e.g. hub tabs). Default: `true`.
    */
