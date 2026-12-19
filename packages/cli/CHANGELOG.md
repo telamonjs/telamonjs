@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.2
+
+### Patch Changes
+
+- `generate module` `list.reorder`: the generated spec case "a subset takes the places it held" no longer fails on a module without `within`, where the group holds every row the suite made; it expects the rest of the group in place after the reordered rows. Regenerate.
+
 ## 1.23.1
 
 ### Patch Changes

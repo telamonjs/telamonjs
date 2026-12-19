@@ -1,5 +1,9 @@
 # Changelog
 
+## cli 1.23.2 (2026-12-19)
+
+- `@telamonjs/cli` `generate module` `list.reorder`: the generated spec case "a subset takes the places it held" holds for a module without `within` (the group is every row the suite made, not only the three the case reorders). Regenerate.
+
 ## ui 1.61.0, cli 1.23.1 (2026-12-19)
 
 - `@telamonjs/ui` a reorderable `ListPage` keeps its own toolbar (status buttons with counts, counter, `showAdd`); the table brings no toolbar, column sorts or pager of its own. Before, `list.reorder` lost the toolbar filters, added a second Add button and, with a status filter on by default, left dragging off with nothing to clear it. New `reorder.partial`: `onReorder` gets the rows on screen and the server keeps the hidden ones in place, so filters and search leave dragging on.
