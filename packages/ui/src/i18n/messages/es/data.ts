@@ -92,4 +92,12 @@ export const data = {
   pullToRefresh: 'Desliza para actualizar...',
   releaseToRefresh: 'Suelta para actualizar',
   refreshing: 'Actualizando...',
+  reorderHandle: 'Mover {item}',
+  reorderInstructions: 'Para reordenar, usa las flechas arriba y abajo, o arrastra.',
+  reorderPicked: '{item} seleccionado para mover',
+  reorderMoved: '{item}: posición {position} de {total}',
+  reorderCancelled: '{item}: movimiento cancelado',
+  reorderFailed: 'No se pudo guardar el nuevo orden',
+  moveUp: 'Subir',
+  moveDown: 'Bajar',
 } satisfies MessagesShape<typeof base>

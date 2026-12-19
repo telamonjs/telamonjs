@@ -9,6 +9,9 @@ export type {
 } from '../data/DataTable'
 export { InfiniteList } from '../data/InfiniteList'
 export type { InfiniteListProps } from '../data/InfiniteList'
+export { SortableList } from '../data/SortableList'
+export type { SortableListProps, SortableItemControls } from '../data/SortableList'
+export type { ReorderHandler } from '../data/use-reorder'
 export { useInfiniteListQuery } from '../hooks/useInfiniteListQuery'
 export type { UseInfiniteListQueryReturn } from '../hooks/useInfiniteListQuery'
 

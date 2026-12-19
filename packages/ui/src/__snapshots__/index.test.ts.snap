@@ -239,6 +239,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "Skeleton",
   "Slider",
   "Sonner",
+  "SortableList",
   "SplitDialogFrame",
   "StatCard",
   "StatsGrid",

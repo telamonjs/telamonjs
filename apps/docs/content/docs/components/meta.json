@@ -19,6 +19,7 @@
     "data-table",
     "query-builder",
     "report-table",
+    "sortable-list",
     "mobile-card",
     "confirm-action-dialog",
     "query-error-state",

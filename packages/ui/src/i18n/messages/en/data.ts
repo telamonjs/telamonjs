@@ -92,4 +92,12 @@ export const data = {
   pullToRefresh: 'Pull to refresh...',
   releaseToRefresh: 'Release to refresh',
   refreshing: 'Refreshing...',
+  reorderHandle: 'Move {item}',
+  reorderInstructions: 'To reorder, press the up and down arrow keys, or drag.',
+  reorderPicked: 'Picked up {item}',
+  reorderMoved: '{item}: position {position} of {total}',
+  reorderCancelled: '{item}: move cancelled',
+  reorderFailed: 'Could not save the new order',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
 } satisfies MessagesShape<typeof base>

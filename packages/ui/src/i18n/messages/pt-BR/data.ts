@@ -89,4 +89,12 @@ export const data = {
   pullToRefresh: 'Puxe para atualizar...',
   releaseToRefresh: 'Solte para atualizar',
   refreshing: 'Atualizando...',
+  reorderHandle: 'Mover {item}',
+  reorderInstructions: 'Para reordenar, use as setas para cima e para baixo, ou arraste.',
+  reorderPicked: '{item} selecionado para mover',
+  reorderMoved: '{item}: posição {position} de {total}',
+  reorderCancelled: '{item}: movimento cancelado',
+  reorderFailed: 'Não foi possível salvar a nova ordem',
+  moveUp: 'Subir',
+  moveDown: 'Descer',
 } as const
