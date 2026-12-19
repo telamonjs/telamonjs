@@ -214,6 +214,7 @@ Runtime:
 - `QuickActionGrid` — deprecated here, import from `@telamonjs/ui/cards`
 - `RadioGroup`
 - `RadioGroupItem`
+- `RecordLink`
 - `ReportLayout`
 - `ReportTable`
 - `ResetPasswordForm`
@@ -595,6 +596,7 @@ Types:
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
 - `QuickActionGridProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `RecordLinkProps` (type)
 - `ReorderHandler` (type)
 - `ReportLayoutProps` (type)
 - `ReportTableColumn` (type)

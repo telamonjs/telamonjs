@@ -203,6 +203,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "QuickActionGrid",
   "RadioGroup",
   "RadioGroupItem",
+  "RecordLink",
   "ReportLayout",
   "ReportTable",
   "ResetPasswordForm",

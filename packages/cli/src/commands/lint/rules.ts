@@ -284,6 +284,20 @@ const hubTabs: PageRule = (ctx) => {
 // JSX rules (pages + configs)
 // ---------------------------------------------------------------------------
 
+/**
+ * Inside the value of an object property named `a`: the element-override map of a markdown
+ * renderer (`<Markdown components={{ a: (p) => <a {...p} /> }}>`), which renders the links of
+ * help/markdown content, not the app's navigation.
+ */
+function inMarkdownAnchorOverride(n: ts.Node): boolean {
+  for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
+    if ((ts.isPropertyAssignment(p) || ts.isMethodDeclaration(p)) && ts.isObjectLiteralExpression(p.parent)) {
+      if (objPropName(p) === 'a') return true
+    }
+  }
+  return false
+}
+
 const noRawLink: PageRule = (ctx) => {
   // `Link` only counts when it is next/link (lucide also exports a `Link` icon).
   const isNextLink = imports(ctx.sf).get('Link') === 'next/link'
@@ -293,11 +307,12 @@ const noRawLink: PageRule = (ctx) => {
       if (tag === 'a') {
         if (jsxAttrString(n, 'target') === '_blank' || jsxAttr(n, 'download')) return false
         if (/^(mailto|tel):/.test(jsxAttrHead(n, 'href') ?? '')) return false
+        if (inMarkdownAnchorOverride(n)) return false
       } else if (!(tag === 'Link' && isNextLink)) return false
       const parent = jsxParent(n)
       return !(parent && jsxAttr(parent, 'asChild'))
     })
-    .map((n) => at(ctx, n, 'no-raw-link', 'error', 'navigation must be `<Button asChild><Link …/></Button>` — not a raw `<a>`/`<Link>`'))
+    .map((n) => at(ctx, n, 'no-raw-link', 'error', 'navigation must be `<Button asChild><Link …/></Button>` (a text link to a record: `<RecordLink>`) — not a raw `<a>`/`<Link>`'))
 }
 
 const buttonIconSize: PageRule = (ctx) =>

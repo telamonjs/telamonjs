@@ -480,7 +480,7 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `no-crud-pages` | error | `adicionar/page.tsx`, `[id]/editar/page.tsx`, or an `[id]/page.tsx` that is not a hub (`AdminTabs` or `AdminPortal` + `useTabUrlSync`, no form), next to a `config.tsx` |
 | `portal-size` | warning | the `renderContent` component has more than 5 `ContentTabs` tabs |
 | `hub-tabs` | warning | a page calls `useTabUrlSync` with more than 5 tabs (use `AdminPortal`) |
-| `no-raw-link` | error | `<a>`/`<Link>` (next/link) whose direct JSX parent has no `asChild` — navigation is `<Button asChild><Link …/></Button>`; `<a target="_blank">`, `download` and `mailto:`/`tel:` pass |
+| `no-raw-link` | error | `<a>`/`<Link>` (next/link) whose direct JSX parent has no `asChild` — navigation is `<Button asChild><Link …/></Button>`; `<a target="_blank">`, `download`, `mailto:`/`tel:` and an `<a>` inside the value of an object property named `a` (a markdown renderer's `components={{ a: … }}`) pass; a text link to a record is `<RecordLink href permission>` |
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` (type-only imports pass) — use `getIcon('Name')` from `@/lib/icons` |
 | `button-icon-size` | warning | a capitalized JSX child of `<Button>` (not `asChild`) with a literal `className` lacking `h-4 w-4`/`size-4` — icons in Button use `mr-2 h-4 w-4` |
 | `i18n-literal-in-config` | error | in an app with `messages/`, a `title`/`label`/`header`/`placeholder`/`description` in `config.tsx` is a pt-BR string literal — use `msg('<key>')` |

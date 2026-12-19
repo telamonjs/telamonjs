@@ -46,3 +46,19 @@ const cls = 'x'
 export function Mail({ email }: { email: string }) {
   return <a href={`mailto:${email}`}>{email}</a>
 }
+
+// ok: a text link to a record, and `<a>` inside a markdown renderer's `components` map
+export function Help({ body, id }: { body: string; id: string }) {
+  return (
+    <div>
+      <RecordLink href={`/admin/jobs/${id}`}>{id}</RecordLink>
+      <Markdown components={{ a: ({ href, children }) => <a href={href}>{children}</a> }}>{body}</Markdown>
+    </div>
+  )
+}
+
+const mdComponents = {
+  a(props: { href?: string }) {
+    return <a {...props} />
+  },
+}

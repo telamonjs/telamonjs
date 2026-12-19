@@ -1033,7 +1033,7 @@ Portuguese.
 | `no-fetch-in-config` | error | `fetch()` in `config.tsx`: only `src/lib/api/<module>-client.ts` calls `fetch` |
 | `no-crud-pages` | error | `adicionar/page.tsx`, `new/page.tsx`, `[id]/editar/page.tsx`, `[id]/edit/page.tsx`, or an `[id]/page.tsx` that is not a detail hub, next to a `config.tsx`: CRUD happens in the list's dialogs. A hub (renders `AdminTabs` or `AdminPortal`, calls `useTabUrlSync`, no form: no `<form>`, no `*Form` component, no `react-hook-form`) passes, as `generate module` writes it |
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` instead of using `getIcon('Name')` from `@/lib/icons` |
-| `no-raw-link` | error | A raw `<a>` or next/link `<Link>` for navigation instead of `<Button asChild><Link /></Button>` (external `target='_blank'`, downloads, `mailto:` and `tel:` are allowed) |
+| `no-raw-link` | error | A raw `<a>` or next/link `<Link>` for navigation instead of `<Button asChild><Link /></Button>` (external `target='_blank'`, downloads, `mailto:`, `tel:` and an `<a>` inside a markdown renderer's `components={{ a: … }}` override are allowed). A text link to a record is [`RecordLink`](/docs/components/record-link) |
 | `button-icon-size` | warning | An icon inside a `Button` whose `className` lacks `h-4 w-4` or `size-4` |
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
@@ -8003,6 +8003,7 @@ Not sure which one fits? See the [decision trees](/docs/reference).
 | [ListPage](/docs/components/list-page) | The list of a module, rendered from its `CrudConfig`, with its dialogs |
 | [DataTable](/docs/components/data-table) | Table with sorting, filtering, pagination and row selection |
 | [ReportTable](/docs/components/report-table) | Read-only report table with "load more" pagination |
+| [RecordLink](/docs/components/record-link) | Text link to a record that turns into plain text without permission |
 | [SortableList](/docs/components/sortable-list) | A list the user reorders by dragging or with the arrow keys |
 | [QueryBuilder](/docs/components/query-builder) | Rule editor: nested AND/OR groups of `field operator value` rules |
 | [MobileCard](/docs/components/mobile-card) | Card rendering of table rows on small screens |
@@ -11159,6 +11160,68 @@ is short enough that the count adds nothing.
 
 - [DataTable](/docs/components/data-table) - Sorting, filtering, selection and row actions
 - [ExportButtons](/docs/components/export-button) - Export the same rows to CSV, Excel or PDF
+
+---
+
+# RecordLink
+
+> Text link to a record (a name in a cell, a number in prose) that turns into plain text without permission
+
+Source: apps/docs/content/docs/components/record-link.mdx
+
+A text link to one record, for the places where a button does not fit: the customer's name in
+a list cell, an invoice number in a sentence. It renders a `next/link` styled as a text link
+(`text-primary`, underline on hover) and, when the user lacks `permission`, the same text
+without the link. The `no-raw-link` lint rule accepts it (navigation buttons stay
+`<Button asChild><Link /></Button>`).
+
+---
+
+## Basic Usage
+
+```tsx
+'use client'
+
+import { RecordLink } from '@telamonjs/ui'
+
+const columns = [
+  {
+    accessorKey: 'customer.name',
+    header: 'Customer',
+    cell: ({ row }) => (
+      <RecordLink href={`/admin/customers/${row.original.customerId}`} permission='customers.read'>
+        {row.original.customer.name}
+      </RecordLink>
+    ),
+  },
+]
+```
+
+Inside a clickable row (a row that opens the view dialog), a click on the link opens the link,
+not the row.
+
+---
+
+## Props
+
+<TypeTable
+  type={{
+    href: { description: 'Where the record opens', type: 'string', required: true },
+    permission: {
+      description: "Checked with PermissionsProvider's checker; denied: the text renders without the link. Without a provider the link is kept",
+      type: 'string',
+    },
+    children: { description: 'The link text', type: 'ReactNode', required: true },
+    className: { description: 'Extra classes, merged (also on the plain-text fallback)', type: 'string' },
+  }}
+/>
+
+---
+
+## Related
+
+- [StatCard](/docs/components/stats-card) - `href` + `permission` for a KPI that opens a list
+- [Provider setup](/docs/patterns/provider-setup#permissions-optional) - where the permission checker comes from
 
 ---
 
@@ -17757,6 +17820,11 @@ export function RevenueCard() {
     animationDuration: { description: 'Count-up duration in ms', type: 'number', default: '500' },
     formatNumber: { description: 'Locale-format numeric values', type: 'boolean', default: 'true' },
     onClick: { description: 'Renders the card inside a button', type: '() => void' },
+    href: { description: 'Renders the card as a real link (`next/link`). Wins over `onClick`', type: 'string' },
+    permission: {
+      description: "Permission needed to follow `href`, checked with PermissionsProvider's checker; denied: plain card (or `onClick`'s button)",
+      type: 'string',
+    },
     highlight: { description: 'Adds a colored ring', type: 'boolean' },
     pulse: { description: 'Pulsing dot next to the label while the value is above zero', type: 'boolean' },
     wrapLabel: { description: 'Wrap a long label instead of truncating (`outlined`/`accent`)', type: 'boolean', default: 'false' },
@@ -17818,6 +17886,25 @@ String icons are resolved by the resolver your app registers with `setIconResolv
 ```tsx
 <StatCard label='Open tickets' value={12} icon={Inbox} color='red' pulse onClick={() => router.push('/tickets')} />
 ```
+
+### Link to a filtered list
+
+```tsx
+<StatCard
+  label='Open orders'
+  value={12}
+  icon='ShoppingCart'
+  color='blue'
+  href='/admin/orders?status=open'
+  permission='orders.read'
+/>
+```
+
+With `href` the card is a real link: Ctrl/Cmd+click and middle click open a new tab, and it
+is reachable with Tab. `permission` is checked with the
+[`PermissionsProvider`](/docs/patterns/provider-setup#permissions-optional) checker: when it is denied the card renders
+plain (no link), so a user never lands on a page they cannot open. Without a provider the
+link is kept.
 
 ### Loading state
 
@@ -17894,6 +17981,7 @@ their compact size. The root `StatsGrid` is a different component, used inside d
 ## Accessibility
 
 - With `onClick`, the card renders inside a native `<button>`
+- With `href`, the card renders as a native link (`<a href>`)
 - Color is never the only signal: label and value are always text
 
 ---

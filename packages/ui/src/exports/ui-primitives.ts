@@ -9,6 +9,8 @@ export { LoadingSkeleton } from '../components/base/LoadingSkeleton'
 export type { LoadingSkeletonProps } from '../components/base/LoadingSkeleton'
 export { StatusBadge } from '../components/base/StatusBadge'
 export type { StatusBadgeProps } from '../components/base/StatusBadge'
+export { RecordLink } from '../components/base/RecordLink'
+export type { RecordLinkProps } from '../components/base/RecordLink'
 
 // ============================================================================
 // CORE UI COMPONENTS
