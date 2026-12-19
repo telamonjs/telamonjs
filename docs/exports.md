@@ -670,6 +670,7 @@ Types:
 - `ToolbarFilterConfig` (type)
 - `ToolbarFilterOption` (type)
 - `TooltipConfig` (type)
+- `UrlFilterDatePreset` (type)
 - `UrlFilterDateRangeDef` (type)
 - `UrlFilterDef` (type)
 - `UrlFilterLoadContext` (type)

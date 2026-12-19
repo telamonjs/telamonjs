@@ -31,6 +31,7 @@ export type {
   UrlFilterLocalOptionsDef,
   UrlFilterRemoteOptionsDef,
   UrlFilterDateRangeDef,
+  UrlFilterDatePreset,
   UrlFilterTextDef,
   UrlFilterOption,
   UrlFilterLoadContext,

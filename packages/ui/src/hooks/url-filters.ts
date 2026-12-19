@@ -6,6 +6,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { I18nText } from '../i18n/msg'
 import type { RichSelectorItem } from '../components/selectors/RichSelector'
+import { DEFAULT_TIME_ZONE } from '../i18n/locales'
 
 interface UrlFilterBase {
   /** URL query key, unique on the page (two lists on one page need different params). */
@@ -73,9 +74,32 @@ export interface UrlFilterRemoteOptionsDef extends UrlFilterOptionsCommon {
 
 export type UrlFilterOptionsDef = UrlFilterLocalOptionsDef | UrlFilterRemoteOptionsDef
 
-/** Date range, `YYYY-MM-DD` only (anything else in the URL is ignored). */
+/** Shortcut of a `dateRange` filter, computed in the user's time zone (the provider's `timeZone`). */
+export type UrlFilterDatePreset =
+  | 'today'
+  | 'yesterday'
+  | 'last7Days'
+  | 'last30Days'
+  | 'thisMonth'
+  | 'lastMonth'
+  | 'last3Months'
+
+/** Date range, `YYYY-MM-DD` only in the URL (anything else is ignored). */
 export interface UrlFilterDateRangeDef extends UrlFilterBase {
   kind: 'dateRange'
+  /**
+   * What the API receives. `'date'` (default): the days as `YYYY-MM-DD`.
+   * `'instant'`: ISO instants, the start of the first day and the end of the last
+   * day (`23:59:59.999`) in the user's time zone, for an API that filters timestamps.
+   */
+  apiValue?: 'date' | 'instant'
+  /**
+   * Shortcuts listed next to the calendar, in this order, computed in the user's
+   * time zone ("today" is the user's today). Default: the picker's own list.
+   * `last7Days`/`last30Days` end today; `last3Months` runs from the same day three
+   * months back to today.
+   */
+  presets?: readonly UrlFilterDatePreset[]
   /** Default `${param}From`. */
   fromParam?: string
   /** Default `${param}To`. */
@@ -119,7 +143,9 @@ const isoOrEmpty = (v: string | null) => (v && ISO_DATE.test(v) ? v : '')
  */
 export function readUrlFilters(
   defs: readonly UrlFilterDef[],
-  getParam: (param: string) => string | null
+  getParam: (param: string) => string | null,
+  /** Time zone of `apiValue: 'instant'` ranges. */
+  timeZone: string = DEFAULT_TIME_ZONE
 ): { values: Record<string, string>; active: ActiveUrlFilter[] } {
   const values: Record<string, string> = {}
   const active: ActiveUrlFilter[] = []
@@ -127,8 +153,9 @@ export function readUrlFilters(
     if (def.kind === 'dateRange') {
       const from = isoOrEmpty(getParam(fromParam(def)))
       const to = isoOrEmpty(getParam(toParam(def)))
-      if (from) values[def.apiFrom ?? `${filterApiKey(def)}From`] = from
-      if (to) values[def.apiTo ?? `${filterApiKey(def)}To`] = to
+      const instant = def.apiValue === 'instant'
+      if (from) values[def.apiFrom ?? `${filterApiKey(def)}From`] = instant ? zonedDayStart(from, timeZone) : from
+      if (to) values[def.apiTo ?? `${filterApiKey(def)}To`] = instant ? zonedDayEnd(to, timeZone) : to
       if (from || to) active.push({ def, value: from, to })
       continue
     }
@@ -251,5 +278,77 @@ export function chipText(active: ActiveUrlFilter, deps: ChipTextDeps): string {
         : `${label}: ${deps.until(formatDate(to ?? ''))}`
     case 'text':
       return `${label}: ${value}`
+  }
+}
+
+const ymdParts = (ymd: string) => ymd.split('-').map(Number) as [number, number, number]
+const utcYmd = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** Offset (ms) of `timeZone` from UTC at the instant `ms`. */
+function zoneOffset(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(ms))
+  const n = (type: string) => Number(parts.find(p => p.type === type)?.value)
+  const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'))
+  return wall - Math.floor(ms / 1000) * 1000
+}
+
+/** Epoch ms of 00:00 of the day `ymd` in `timeZone` (second pass settles a DST change). */
+function zonedMidnight(ymd: string, timeZone: string): number {
+  const [y, m, d] = ymdParts(ymd)
+  const wall = Date.UTC(y, m - 1, d)
+  const guess = wall - zoneOffset(wall, timeZone)
+  return wall - zoneOffset(guess, timeZone)
+}
+
+/** ISO instant of the start of the day `ymd` in `timeZone`. */
+export const zonedDayStart = (ymd: string, timeZone: string): string =>
+  new Date(zonedMidnight(ymd, timeZone)).toISOString()
+
+/** ISO instant of the last millisecond of the day `ymd` in `timeZone`. */
+export function zonedDayEnd(ymd: string, timeZone: string): string {
+  const [y, m, d] = ymdParts(ymd)
+  return new Date(zonedMidnight(utcYmd(Date.UTC(y, m - 1, d + 1)), timeZone) - 1).toISOString()
+}
+
+/** Today's `YYYY-MM-DD` in `timeZone`. */
+export const todayIn = (timeZone: string, now: Date = new Date()): string =>
+  utcYmd(now.getTime() + zoneOffset(now.getTime(), timeZone))
+
+/** `YYYY-MM-DD` days of a preset, in `timeZone`. */
+export function presetRange(
+  preset: UrlFilterDatePreset,
+  timeZone: string,
+  now: Date = new Date()
+): { from: string; to: string } {
+  const today = todayIn(timeZone, now)
+  const [y, m, d] = ymdParts(today)
+  const day = (dd: number, mm = m) => utcYmd(Date.UTC(y, mm - 1, dd))
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today }
+    case 'yesterday':
+      return { from: day(d - 1), to: day(d - 1) }
+    case 'last7Days':
+      return { from: day(d - 6), to: today }
+    case 'last30Days':
+      return { from: day(d - 29), to: today }
+    case 'thisMonth':
+      return { from: day(1), to: day(0, m + 1) }
+    case 'lastMonth':
+      return { from: day(1, m - 1), to: day(0) }
+    case 'last3Months': {
+      // same day three months back, clamped to that month's last day (May 31 → Feb 28)
+      const lastOfMonth = Number(day(0, m - 2).slice(8))
+      return { from: day(Math.min(d, lastOfMonth), m - 3), to: today }
+    }
   }
 }

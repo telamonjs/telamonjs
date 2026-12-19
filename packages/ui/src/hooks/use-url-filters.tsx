@@ -2,7 +2,7 @@
 
 import { useId, useMemo, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { useFormatter } from 'next-intl'
+import { useFormatter, useTimeZone } from 'next-intl'
 import { useUrlSync } from './useUrlSync'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { RichSelectorItem } from '../components/selectors/RichSelector'
@@ -29,6 +29,7 @@ export type {
   UrlFilterLocalOptionsDef,
   UrlFilterRemoteOptionsDef,
   UrlFilterDateRangeDef,
+  UrlFilterDatePreset,
   UrlFilterTextDef,
   UrlFilterOption,
   UrlFilterLoadContext,
@@ -80,6 +81,8 @@ export function useUrlFilters(
   const t = useTelamonjsT()
   const text = useText()
   const formatter = useFormatter()
+  // `apiValue: 'instant'` and presets follow the provider's time zone (else the browser's)
+  const timeZone = useTimeZone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const baseId = useId()
   const omitKey = omit.join('\u0000')
   const defs = useMemo(
@@ -89,7 +92,7 @@ export function useUrlFilters(
   )
   const params = useMemo(() => defs.flatMap(filterParams), [defs])
 
-  const { values, active } = readUrlFilters(defs, getParam)
+  const { values, active } = readUrlFilters(defs, getParam, timeZone)
   const valuesKey = JSON.stringify(values)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `valuesKey` serializes `values` (feeds the config useMemo)
   const stableValues = useMemo(() => values, [valuesKey])
@@ -189,6 +192,8 @@ export function useUrlFilters(
               <DateRangeFilter
                 from={current?.value ?? ''}
                 to={current?.to ?? ''}
+                presets={def.presets}
+                timeZone={timeZone}
                 onChange={(from, to) => change(def, from, to)}
               />
             ) : (

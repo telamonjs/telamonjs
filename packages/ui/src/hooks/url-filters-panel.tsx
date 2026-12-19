@@ -8,9 +8,15 @@ import {
   type RichSelectorItem,
   type RichSelectorLoadContext,
 } from '../components/selectors/RichSelector'
-import { DateRangePicker } from '../components/forms/DateRangePicker'
+import { DateRangePicker, type DateRangePreset } from '../components/forms/DateRangePicker'
 import { Input } from '../ui/input'
-import { dateFromIso, isoFromDate, type UrlFilterOptionsDef } from './url-filters'
+import {
+  dateFromIso,
+  isoFromDate,
+  presetRange,
+  type UrlFilterDatePreset,
+  type UrlFilterOptionsDef,
+} from './url-filters'
 
 export function OptionsFilter({
   def,
@@ -89,16 +95,36 @@ function valueWithTitle(items: RichSelectorItem<string>[]) {
   ))
 }
 
+const PRESET_LABEL = {
+  today: 'common.today',
+  yesterday: 'common.yesterday',
+  last7Days: 'pickers.last7Days',
+  last30Days: 'pickers.last30Days',
+  thisMonth: 'pickers.thisMonth',
+  lastMonth: 'pickers.lastMonth',
+  last3Months: 'pickers.last3Months',
+} as const satisfies Record<UrlFilterDatePreset, string>
+
 export function DateRangeFilter({
   from,
   to,
+  presets,
+  timeZone,
   onChange,
 }: {
   from: string
   to: string
+  /** Shortcuts in the user's time zone; undefined keeps the picker's own list */
+  presets?: readonly UrlFilterDatePreset[]
+  timeZone: string
   onChange: (from: string | null, to: string | null) => void
 }) {
   const t = useTelamonjsT()
+  // Computed on each render (cheap): "today" follows the clock while the page stays open
+  const pickerPresets: DateRangePreset[] | undefined = presets?.map(p => {
+    const r = presetRange(p, timeZone)
+    return { label: t(PRESET_LABEL[p]), value: { from: dateFromIso(r.from), to: dateFromIso(r.to) } }
+  })
   // Same object while the URL does not change: the picker resets its draft on a new `value`
   const range = useMemo(
     () => (from || to ? { from: dateFromIso(from), to: dateFromIso(to) } : undefined),
@@ -108,6 +134,7 @@ export function DateRangeFilter({
     <DateRangePicker
       className='w-full min-w-0'
       placeholder={t('list.filterAnyDate')}
+      presets={pickerPresets}
       value={range}
       onChange={r => onChange(isoFromDate(r.from), isoFromDate(r.to))}
     />

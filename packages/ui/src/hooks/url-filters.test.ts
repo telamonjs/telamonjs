@@ -10,7 +10,11 @@ import {
   paramsOnClear,
   paramsOnRemove,
   parentValue,
+  presetRange,
   readUrlFilters,
+  todayIn,
+  zonedDayEnd,
+  zonedDayStart,
   type ActiveUrlFilter,
   type ChipTextDeps,
   type UrlFilterDef,
@@ -234,5 +238,45 @@ describe('dates', () => {
     expect(isoFromDate(undefined)).toBeNull()
     expect(dateFromIso('2026-01-05')?.getDate()).toBe(5)
     expect(dateFromIso(undefined)).toBeUndefined()
+  })
+})
+
+describe('dateRange in the user time zone', () => {
+  const PERIOD: UrlFilterDef = { kind: 'dateRange', param: 'due', label: 'Due', apiValue: 'instant' }
+  const url = (q: Record<string, string>) => (k: string) => q[k] ?? null
+
+  it("apiValue 'instant' sends the start and the end of the days in the time zone", () => {
+    const { values } = readUrlFilters([PERIOD], url({ dueFrom: '2026-03-01', dueTo: '2026-03-31' }), 'America/Sao_Paulo')
+    expect(values).toEqual({ dueFrom: '2026-03-01T03:00:00.000Z', dueTo: '2026-04-01T02:59:59.999Z' })
+    expect(readUrlFilters([PERIOD], url({ dueFrom: '2026-07-01' }), 'Europe/Berlin').values).toEqual({
+      dueFrom: '2026-06-30T22:00:00.000Z',
+    })
+  })
+
+  it('handles a day with a DST change', () => {
+    // New York springs forward on 2026-03-08: the day has 23 hours
+    expect(zonedDayStart('2026-03-08', 'America/New_York')).toBe('2026-03-08T05:00:00.000Z')
+    expect(zonedDayEnd('2026-03-08', 'America/New_York')).toBe('2026-03-09T03:59:59.999Z')
+  })
+
+  it("the default stays the URL's YYYY-MM-DD", () => {
+    const def: UrlFilterDef = { ...PERIOD, apiValue: undefined }
+    expect(readUrlFilters([def], url({ dueFrom: '2026-03-01' }), 'Asia/Tokyo').values).toEqual({ dueFrom: '2026-03-01' })
+  })
+
+  it("presets are computed from the time zone's today", () => {
+    const now = new Date('2026-03-01T02:00:00Z') // still Feb 28 in Sao Paulo
+    const tz = 'America/Sao_Paulo'
+    expect(todayIn(tz, now)).toBe('2026-02-28')
+    expect(todayIn('UTC', now)).toBe('2026-03-01')
+    expect(presetRange('today', tz, now)).toEqual({ from: '2026-02-28', to: '2026-02-28' })
+    expect(presetRange('yesterday', tz, now)).toEqual({ from: '2026-02-27', to: '2026-02-27' })
+    expect(presetRange('last7Days', tz, now)).toEqual({ from: '2026-02-22', to: '2026-02-28' })
+    expect(presetRange('last30Days', tz, now)).toEqual({ from: '2026-01-30', to: '2026-02-28' })
+    expect(presetRange('thisMonth', tz, now)).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(presetRange('lastMonth', tz, now)).toEqual({ from: '2026-01-01', to: '2026-01-31' })
+    expect(presetRange('last3Months', tz, now)).toEqual({ from: '2025-11-28', to: '2026-02-28' })
+    expect(presetRange('last3Months', 'UTC', new Date('2026-05-31T12:00:00Z'))).toEqual({ from: '2026-02-28', to: '2026-05-31' })
+    expect(presetRange('lastMonth', 'UTC', new Date('2026-01-15T12:00:00Z'))).toEqual({ from: '2025-12-01', to: '2025-12-31' })
   })
 })
