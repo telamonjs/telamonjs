@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.0
+
+### Minor Changes
+
+- A reorderable `ListPage` keeps its own toolbar: the toolbar filters (status buttons and their counts), the counter and `showAdd` stay, and the table brings no toolbar, column sorts or pager of its own while every row fits on the page. `list.reorder.partial` (and `DataTable` `reorder.partial`): `onReorder` gets the rows on screen only and the server keeps the hidden ones in place, so a filter, a search or a partial page leave dragging on.
+
 ## 1.60.0
 
 ### Minor Changes

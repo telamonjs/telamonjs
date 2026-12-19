@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.23.1
+
+### Patch Changes
+
+- `generate module` `list.reorder`: the API takes the rows on screen of one group (they take the places they held, the rows a filter or a search hides keep theirs), and the generated list sets `partial: true`, so a list with a status filter on by default ("Active") can be dragged. Needs `@telamonjs/ui` 1.61.0 or later.
+- `generate module <names>` also refreshes the generated specs of the named modules' parents and children, which build their rows: adding `list.reorder` to one module and regenerating only it left the other specs sending its position (a 400).
+
 ## 1.23.0
 
 ### Minor Changes

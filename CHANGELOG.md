@@ -1,5 +1,11 @@
 # Changelog
 
+## ui 1.61.0, cli 1.23.1 (2026-12-19)
+
+- `@telamonjs/ui` a reorderable `ListPage` keeps its own toolbar (status buttons with counts, counter, `showAdd`); the table brings no toolbar, column sorts or pager of its own. Before, `list.reorder` lost the toolbar filters, added a second Add button and, with a status filter on by default, left dragging off with nothing to clear it. New `reorder.partial`: `onReorder` gets the rows on screen and the server keeps the hidden ones in place, so filters and search leave dragging on.
+- `@telamonjs/cli` `generate module` `list.reorder`: the API takes the rows on screen of one group (the rows a filter or a search hides keep their places) and the generated list sets `partial: true`. Needs `@telamonjs/ui` 1.61.0 or later.
+- `@telamonjs/cli` `generate module <names>` also refreshes the generated specs of the named modules' parents and children, which build their rows: adding `list.reorder` to one module and regenerating only it left the other specs sending its position (a 400).
+
 ## cli 1.23.0 (2026-12-19)
 
 - `@telamonjs/cli` `generate module`: `list.reorder: { field, within? }`, a list ordered by dragging. The `int` position is written by the server (out of the form and the bodies; a new row goes last), `within` keeps the order inside each parent, the API gets `PATCH /<name>/reorder { ids }` (every row of the group, one transaction, scope and parent checks, else 400), the list page drags once the parent filter is set and the parent's tab drags at once. Needs `@telamonjs/ui` 1.60.0 or later.
