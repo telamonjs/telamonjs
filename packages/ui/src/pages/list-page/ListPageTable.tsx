@@ -164,7 +164,13 @@ export function ListPageTable<TData>({
   const otherFilter = Object.keys(activeFilters).some(key => key !== listReorder?.within)
   const reorderOff =
     listReorder?.disabled ??
-    (otherFilter ? t('data.reorderOffFilters') : total > data.length ? t('data.reorderOffPage') : undefined)
+    (listReorder?.partial
+      ? undefined // the server keeps the rows a filter or the page hides
+      : otherFilter
+        ? t('data.reorderOffFilters')
+        : total > data.length
+          ? t('data.reorderOffPage')
+          : undefined)
   const reorder: DataTableReorder<TData> | undefined =
     listReorder && reorderGranted
       ? {
@@ -174,6 +180,7 @@ export function ListPageTable<TData>({
           },
           getLabel: listReorder.getLabel,
           disabled: reorderOff,
+          partial: listReorder.partial,
         }
       : undefined
 
@@ -189,9 +196,15 @@ export function ListPageTable<TData>({
       }
     : undefined
 
+  // a reorderable list shows the saved order: no column sort to click
+  const tableColumns = useMemo(
+    () => (listReorder ? columns.map(c => ({ ...c, enableSorting: false })) : columns),
+    [columns, listReorder]
+  )
+
   // DataTable props shared by the embedded and standalone renders
   const sharedTableProps = {
-    columns,
+    columns: tableColumns,
     data,
     tableId,
     title: text(list.title) ?? '',
@@ -211,7 +224,8 @@ export function ListPageTable<TData>({
     enableRefresh: true,
     enableColumnVisibility: true,
     enableSelection: enableBulkActions,
-    enablePagination: true,
+    // a reorderable list holds every row on one page: no pager unless some do not fit
+    enablePagination: !listReorder || total > data.length,
     enableDensity: true,
     enableBulkActions,
     pageSize,
@@ -265,8 +279,8 @@ export function ListPageTable<TData>({
     )
   }
 
-  // Paginated embedded: toolbar already rendered by ListPage above.
-  if (embedded) {
+  // Paginated embedded, and every reorderable list: ListPage renders the toolbar above.
+  if (embedded || listReorder) {
     return (
       <div
         tabIndex={0}

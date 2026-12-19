@@ -460,8 +460,10 @@ export function ListPage<TData>({
   //   fills a flex-column parent too, where h-full fails on a flex item
   //   (WebKit; the `mobileFill` panel of ContentPortal/AdminPortal).
   // - Paginated standalone: classic container with spacing (unchanged layout).
+  // a reorderable list keeps ListPage's own toolbar, as an infinite or embedded one
+  const ownToolbar = isInfiniteScroll || embedded || Boolean(list.reorder)
   const rootClassName =
-    isInfiniteScroll || embedded
+    ownToolbar
       ? `flex flex-1 flex-col h-full min-h-0 ${className || ''}`
       : `container mx-auto space-y-6 p-4 lg:p-6 ${className || ''}`
 
@@ -478,9 +480,9 @@ export function ListPage<TData>({
             </div>
           ) : null}
 
-          {/* Toolbar for embedded mode AND standalone-infinite.
+          {/* Toolbar for embedded mode, standalone-infinite and reorderable lists.
               In paginated standalone the DataTable renders its own toolbar. */}
-          {(embedded || isInfiniteScroll) && (
+          {ownToolbar && (
             <ListPageToolbar<TData>
               list={list}
               toolbarPrepend={toolbarPrepend}

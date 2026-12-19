@@ -113,6 +113,19 @@ describe('DataTable reorder', () => {
       expect(onReorder).not.toHaveBeenCalled()
     })
 
+    it('`partial`: a search or a partial page keeps dragging on (the server keeps the hidden rows)', async () => {
+      const user = userEvent.setup()
+      setup({
+        reorder: { onReorder: vi.fn(), getLabel: s => s.name, partial: true },
+        manualPagination: true,
+        totalItems: 30,
+        pageCount: 3,
+        currentPage: 1,
+      })
+      await user.type(screen.getByRole('textbox'), 'Le')
+      expect(handle('Lead')).not.toHaveAttribute('aria-disabled')
+    })
+
     it('a page that does not hold every row turns them off', () => {
       setup({ manualPagination: true, totalItems: 30, pageCount: 3, currentPage: 1 })
       expect(handle('Lead')).toHaveAttribute('title', 'Mostre todas as linhas numa página para ordenar')

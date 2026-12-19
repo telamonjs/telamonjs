@@ -339,15 +339,17 @@ export function DataTable<TData, TValue>({
     ? undefined
     : reorder.disabled
       ? (typeof reorder.disabled === 'boolean' ? undefined : text(reorder.disabled)) ?? ''
-      : searching
-        ? t('data.reorderOffSearch')
-        : filtering
-          ? t('data.reorderOffFilters')
-          : sorted
-            ? t('data.reorderOffSort')
-            : manualPagination && totalItems !== undefined && totalItems > data.length
-              ? t('data.reorderOffPage')
-              : undefined
+      : sorted
+        ? t('data.reorderOffSort')
+        : reorder.partial
+          ? undefined // the server keeps the rows a search, a filter or the page hides
+          : searching
+            ? t('data.reorderOffSearch')
+            : filtering
+              ? t('data.reorderOffFilters')
+              : manualPagination && totalItems !== undefined && totalItems > data.length
+                ? t('data.reorderOffPage')
+                : undefined
   const canMove = Boolean(reorder) && reorderOff === undefined
   // "Move up" / "Move down" in the row menu: a way to reorder without dragging
   // rebuilt only when the order changes (moveBy is stable)

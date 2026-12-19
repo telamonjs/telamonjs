@@ -282,7 +282,9 @@ rejects. Rows are identified by their `id`.
 
 Dragging turns itself off, with the reason as the handles' tooltip, while the rows are not the whole
 saved order: a search, a column filter, a column sort, or a server page that does not hold every
-row (`totalItems` above the rows passed). `reorder.disabled` turns it off for a reason of yours
+row (`totalItems` above the rows passed). With `reorder.partial`, `onReorder` gets the rows shown
+only and the server keeps the hidden ones in place, so only a column sort turns dragging off.
+`reorder.disabled` turns it off for a reason of yours
 (`disabled: 'Filter by pipeline to reorder'`). For a list outside a table, see
 [SortableList](/docs/components/sortable-list).
 

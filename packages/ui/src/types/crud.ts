@@ -843,4 +843,10 @@ export interface ListReorderConfig<T> {
   permission?: string | string[]
   /** Turns dragging off; a text says why ("Filter by pipeline to reorder"). */
   disabled?: boolean | I18nText
+  /**
+   * `onReorder` takes the rows on screen only, and the server keeps the rows a
+   * filter, a search or the page hides in their places (a generated
+   * `PATCH /<name>/reorder` does). Then only a column sort turns dragging off.
+   */
+  partial?: boolean
 }

@@ -246,13 +246,18 @@ list: {
 }
 ```
 
-A reorderable list is the paginated table, not infinite scroll, and refetches after each save. The
+A reorderable list is the paginated table, not infinite scroll, under the list's own toolbar (its
+filters, status buttons and counter); the table brings no toolbar, column sort nor pager of its own
+while every row fits on the page. It refetches after each save. The
 handles show only for users with `permission` (checked as the row actions are). Dragging is off,
 with the reason on the handles, while a search, a column sort or a toolbar filter other than
 `within` hides or moves rows, or while the page does not hold every row. `within` names the filter
 of the group the order lives in (the rows of one pipeline); whether it must be set is yours to say
 with `disabled` ("Filter by pipeline to reorder"), since the page may scope the rows another way
-(a tab of the parent's record). Leave `defaultSortBy` out of a reorderable list: the server's default
+(a tab of the parent's record). With `partial: true`, `onReorder` gets the rows on screen only and your server keeps the rows a
+filter, a search or the page hides in their places (the generated `PATCH /<name>/reorder` does):
+then only a column sort turns dragging off, so the active rows can be ordered under an "Active"
+default filter. Leave `defaultSortBy` out of a reorderable list: the server's default
 order should be the saved order, and a sort set on the list counts as a column sort, which turns
 dragging off.
 

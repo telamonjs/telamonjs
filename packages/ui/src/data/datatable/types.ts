@@ -289,7 +289,8 @@ export type DataTableCardActions<TData, TValue> = NonNullable<
 /**
  * `DataTable` `reorder`. Dragging turns itself off, with the reason on the
  * handles, while a search, a column filter or a column sort changes what the
- * rows show, and while a server page does not hold every row (`totalItems`).
+ * rows show, and while a server page does not hold every row (`totalItems`);
+ * with `partial`, only a column sort does.
  *
  * @category Data
  */
@@ -300,4 +301,10 @@ export interface DataTableReorder<TData> {
   getLabel?: (row: TData) => string
   /** Turns dragging off; a text says why (a filter of the page that hides rows, say). */
   disabled?: boolean | I18nText
+  /**
+   * `onReorder` takes the rows shown only (the server keeps the hidden ones in
+   * place): a search, a column filter or a partial page leave dragging on; a
+   * column sort still turns it off.
+   */
+  partial?: boolean
 }
