@@ -16,6 +16,8 @@ export { useTableSorting, useTableState } from '../stores'
 // All hooks explicitly exported (no wildcards)
 
 export { useUrlSync } from '../hooks/useUrlSync'
+export { useUrlState } from '../hooks/use-url-state'
+export type { UseUrlStateOptions } from '../hooks/use-url-state'
 export { useTabUrlSync } from '../hooks/useTabUrlSync'
 export type {
   UseTabUrlSyncOptions,

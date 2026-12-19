@@ -1,7 +1,16 @@
 'use client'
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
+
+/**
+ * The last query a `useUrlSync` asked for, and the `searchParams` snapshot it
+ * saw then: until `searchParams` changes, that write is still in flight, and
+ * the next write (from any component, in the same tick) builds on it instead
+ * of on the stale snapshot, so two setters do not overwrite each other.
+ * Module-level: every hook instance reads the same snapshot object.
+ */
+let pending: { from: URLSearchParams; query: string } | null = null
 
 /**
  * Hook to sync state with URL query params
@@ -12,9 +21,11 @@ export function useUrlSync() {
   const router = useRouter()
   const pathname = usePathname()
 
-  // The last query this hook asked for, and the searchParams it saw then.
-  // Until searchParams changes, that request is still in flight.
-  const pending = useRef<{ from: URLSearchParams; query: string } | null>(null)
+  // The query of the last write still in flight (see `pending` above)
+  const base = useCallback(
+    () => new URLSearchParams(pending?.from === searchParams ? pending.query : searchParams.toString()),
+    [searchParams]
+  )
 
   /**
    * Navigates to `params`, or does nothing when the query would not change.
@@ -27,12 +38,9 @@ export function useUrlSync() {
   const navigate = useCallback(
     (params: URLSearchParams, options?: { replace?: boolean }) => {
       const query = params.toString()
-      const current =
-        pending.current?.from === searchParams
-          ? pending.current.query
-          : searchParams.toString()
+      const current = pending?.from === searchParams ? pending.query : searchParams.toString()
       if (query === current) return
-      pending.current = { from: searchParams, query }
+      pending = { from: searchParams, query }
       const newUrl = query ? `${pathname}?${query}` : pathname
       if (options?.replace) {
         router.replace(newUrl, { scroll: false })
@@ -88,7 +96,7 @@ export function useUrlSync() {
       value: string | number | null | undefined,
       options?: { replace?: boolean }
     ) => {
-      const params = new URLSearchParams(searchParams.toString())
+      const params = base()
 
       if (value === null || value === undefined || value === '') {
         params.delete(key)
@@ -98,7 +106,7 @@ export function useUrlSync() {
 
       navigate(params, options)
     },
-    [searchParams, navigate]
+    [base, navigate]
   )
 
   /**
@@ -114,7 +122,7 @@ export function useUrlSync() {
       updates: Record<string, string | number | null | undefined>,
       options?: { replace?: boolean }
     ) => {
-      const params = new URLSearchParams(searchParams.toString())
+      const params = base()
 
       Object.entries(updates).forEach(([key, value]) => {
         if (value === null || value === undefined || value === '') {
@@ -126,7 +134,7 @@ export function useUrlSync() {
 
       navigate(params, options)
     },
-    [searchParams, navigate]
+    [base, navigate]
   )
 
   /**
@@ -134,11 +142,11 @@ export function useUrlSync() {
    */
   const clearParam = useCallback(
     (key: string) => {
-      const params = new URLSearchParams(searchParams.toString())
+      const params = base()
       params.delete(key)
       navigate(params)
     },
-    [searchParams, navigate]
+    [base, navigate]
   )
 
   /**

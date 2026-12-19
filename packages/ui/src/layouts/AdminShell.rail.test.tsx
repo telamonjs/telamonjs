@@ -123,6 +123,12 @@ describe('AdminShell rail layout', () => {
       expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument()
     })
 
+    it('gives each desktop area button a test id; the badge text is 11 px', () => {
+      renderRail()
+      expect(screen.getByTestId('rail-area-sales')).toBe(railButton(/^Sales/))
+      expect(screen.getByTestId('rail-area-inventory').querySelector('[data-tone]')).toHaveClass('text-[11px]')
+    })
+
     it('shows the full logo while the panel is expanded', () => {
       renderRail()
       const logos = screen.getAllByRole('img', { name: 'Acme' })

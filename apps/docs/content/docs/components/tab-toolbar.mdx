@@ -25,7 +25,7 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange`, `aria-label?` (what it filters: the trigger shows only the value) |
 | `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `aria-label?` (names the group) |
 | `TabToolbar.StatsPills` | Inline stat badges | `items: TabToolbarStatPill[]` |
-| `TabToolbar.Search` | Search input with icon | `placeholder`, `value`, `onChange` |
+| `TabToolbar.Search` | Search input with icon; `urlParam` keeps it in the URL instead | `placeholder`, `value`, `onChange`, or `urlParam`, `debounceMs?` (default 300) |
 | `TabToolbar.Refresh` | Refresh button with spin | `onClick`, `loading?` |
 | `TabToolbar.Counter` | Result counter | `count`, `label` (string or `(count) => string`), `loading?`, `countIncluded?` |
 | `TabToolbar.AutoRefresh` | Auto-refresh status toggle showing live/paused and the last update time (doesn't spin — pair with `Refresh`) | `enabled`, `onToggle: () => void`, `updatedAt?`, `loading?` |
@@ -38,6 +38,19 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
 Root props: `children`, `className?`.
+
+### Search in the URL
+
+On a work screen (a map, a live feed) the search can live in the URL, so a reload or a shared
+link keeps it: give `urlParam` instead of `value`/`onChange`. The URL follows the typing after
+`debounceMs` (with `replace`, no history entry per keystroke) and the field follows the URL on
+Back/Forward. Read it where the data is fetched with [`useUrlState`](/docs/hooks/use-url-state):
+
+```tsx
+<TabToolbar.Search placeholder='Search...' urlParam='q' />
+
+const [q] = useUrlState('q', { parse: v => v, default: '' })
+```
 
 **Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`. `DateRange` comes from `@telamonjs/ui/pickers`.
 

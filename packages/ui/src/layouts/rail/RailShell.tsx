@@ -510,7 +510,7 @@ export function RailShell({
 const cellLine = 'lg:h-full lg:border-b lg:border-border'
 
 const cornerBadgeClass =
-  'absolute -right-1 -top-1 min-w-[18px] rounded-full border px-1 text-center text-[10px] font-semibold leading-4'
+  'absolute -right-1 -top-1 min-w-[18px] rounded-full border px-1 text-center text-[11px] font-semibold leading-4'
 
 const shortcutTooltip = (label: string) => (
   <TooltipContent side='right' sideOffset={8} className='flex items-center gap-2'>
@@ -554,6 +554,7 @@ function RailArea({
           aria-label={area.badge ? `${title} (${area.badge.count})` : title}
           aria-pressed={selected}
           onClick={onSelect}
+          data-testid={`rail-area-${area.id}`}
           className={railButtonClass(selected)}
         >
           {iconNode(area.icon, 'h-5 w-5')}

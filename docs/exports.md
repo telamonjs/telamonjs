@@ -373,6 +373,7 @@ Runtime:
 - `useTickingNow` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useUnsavedChangesGuard`
 - `useUrlFilters`
+- `useUrlState`
 - `useUrlSync`
 - `useWatch`
 - `validateCEP`
@@ -684,6 +685,7 @@ Types:
 - `UseTabUrlSyncResult` (type)
 - `UseUrlFiltersOptions` (type)
 - `UseUrlFiltersResult` (type)
+- `UseUrlStateOptions` (type)
 - `User` (type)
 - `ViewDialogProps` (type)
 - `ViewPortalDialogProps` (type)
