@@ -4,6 +4,7 @@
     "index",
     "use-table-state",
     "use-url-sync",
+    "use-url-state",
     "use-tab-url-sync",
     "use-url-filters",
     "use-shell-page",

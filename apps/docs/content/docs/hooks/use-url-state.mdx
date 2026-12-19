@@ -1,0 +1,50 @@
+---
+title: useUrlState
+description: One piece of page state in a URL query param, with a parser, a default and history mode
+---
+
+Headless state in the URL for toolbars outside a `ListPage` (a map's layer, a live feed's period,
+a search): a reload or a shared link keeps it. For a `ListPage`, use its `urlSync` prop and
+[`useUrlFilters`](/docs/hooks/use-url-filters) instead.
+
+```tsx
+'use client'
+
+import { useUrlState } from '@telamonjs/ui'
+
+const [layer, setLayer] = useUrlState('layer', {
+  parse: v => (v === 'traffic' || v === 'satellite' ? v : null), // null: invalid, use the default
+  default: 'traffic',
+})
+const [hours, setHours] = useUrlState('hours', {
+  parse: v => (Number.isInteger(Number(v)) ? Number(v) : null),
+  default: 24,
+  history: 'push', // Back undoes a change
+})
+
+setLayer('satellite') // ?layer=satellite
+setHours(h => h * 2) // an updater gets the current value
+setLayer('traffic') // the default: the param leaves the URL
+```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `parse` | `(raw: string) => T \| null \| undefined` | required | Reads the URL value; `null`/`undefined` or a throw means invalid, so the default is used |
+| `serialize` | `(value: T) => string` | `String` | Writes the value |
+| `default` | `T` | required | Value when the param is absent or invalid; never written to the URL |
+| `history` | `'replace' \| 'push'` | `'replace'` | `push` adds a history entry per change |
+
+Returns `[value, setValue]`.
+
+## Several writes at once
+
+Setters called in the same tick, from this hook or from [`useUrlSync`](/docs/hooks/use-url-sync)
+in any component, build on each other: the second write keeps the first one's param instead of
+starting again from the URL the page had before.
+
+## Related
+
+- [`TabToolbar.Search`](/docs/components/tab-toolbar#search-in-the-url) with `urlParam` keeps a search in the URL
+- [useUrlSync](/docs/hooks/use-url-sync) — raw read/write of query params

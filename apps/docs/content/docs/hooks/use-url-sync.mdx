@@ -39,7 +39,8 @@ setParam('status', null) // removes the param
 | `clearParam` | `(key: string) => void` | Remove one param |
 | `clearAllParams` | `() => void` | Remove all params |
 
-All writes use `router.push(..., { scroll: false })` by default.
+All writes use `router.push(..., { scroll: false })` by default. Writes in the same tick, from
+any component, build on each other: the second keeps the first one's params.
 
 ---
 

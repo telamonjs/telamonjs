@@ -33,6 +33,8 @@ import type {
 } from '../pickers/DateRangePickerDialog'
 import { Popover, PopoverTrigger, PopoverContent } from '../../ui/popover'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
+import { useUrlSync } from '../../hooks/useUrlSync'
+import { useDebounce } from '../../hooks/use-debounce'
 
 // ============================================================================
 // TYPES
@@ -220,7 +222,23 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
 // SEARCH
 // ============================================================================
 
-function TabToolbarSearch({
+type TabToolbarSearchProps = { placeholder: string; className?: string } & (
+  | { value: string; onChange: (value: string) => void; urlParam?: never; debounceMs?: never }
+  | {
+      /**
+       * Keeps the search in this URL query param instead of `value`/`onChange`: typed
+       * text writes it (with `replace`, no history entry) after `debounceMs`, and the
+       * field follows the URL on Back/Forward. Read it with `useUrlState`/`useUrlSync`.
+       */
+      urlParam: string
+      /** Delay before the URL follows the typing. Default 300 ms. */
+      debounceMs?: number
+      value?: never
+      onChange?: never
+    }
+)
+
+function SearchInput({
   placeholder,
   value,
   onChange,
@@ -242,6 +260,35 @@ function TabToolbarSearch({
       />
     </div>
   )
+}
+
+function UrlSearch({
+  urlParam,
+  debounceMs = 300,
+  ...rest
+}: { urlParam: string; debounceMs?: number; placeholder: string; className?: string }) {
+  const { getParam, setParam } = useUrlSync()
+  const inUrl = getParam(urlParam) ?? ''
+  const [typed, setTyped] = React.useState(inUrl)
+  const debounced = useDebounce(typed, debounceMs)
+  // the URL changed from outside (Back, a link): the field follows
+  const lastUrl = React.useRef(inUrl)
+  React.useEffect(() => {
+    if (inUrl === lastUrl.current) return
+    lastUrl.current = inUrl
+    setTyped(inUrl)
+  }, [inUrl])
+  React.useEffect(() => {
+    if (debounced === lastUrl.current) return
+    lastUrl.current = debounced
+    setParam(urlParam, debounced.trim() ? debounced : null, { replace: true })
+  }, [debounced, urlParam, setParam])
+  return <SearchInput {...rest} value={typed} onChange={setTyped} />
+}
+
+function TabToolbarSearch(props: TabToolbarSearchProps) {
+  if (props.urlParam !== undefined) return <UrlSearch {...props} />
+  return <SearchInput {...props} />
 }
 
 // ============================================================================
