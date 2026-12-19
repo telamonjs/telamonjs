@@ -72,7 +72,7 @@ export const list = {
   sharedViewInvalid: 'Link de visualização inválido',
   duplicateSuffix: '(cópia)',
   filters: 'Filtros',
-  moreFilters: '{count, plural, =0 {Filtros} other {Filtros (#)}}',
+  moreFilters: 'Filtros{count, plural, =0 {} other { (#)}}',
   advancedFilters: 'Filtros Avançados',
   advancedFiltersDescription: 'Configure condições complexas de filtro para refinar sua busca',
   advanced: 'Avançado',
