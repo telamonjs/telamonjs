@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EmptyState } from './empty-state'
+import { msg } from '../../i18n/msg'
+import { withAppMessages } from '../../test/intl'
 
 describe('EmptyState headingLevel', () => {
   it('defaults to h2', () => {
@@ -11,5 +13,22 @@ describe('EmptyState headingLevel', () => {
   it('renders the requested level', () => {
     render(<EmptyState title='Nothing' headingLevel={4} />)
     expect(screen.getByRole('heading', { level: 4, name: 'Nothing' })).toBeInTheDocument()
+  })
+})
+
+describe('EmptyState i18n', () => {
+  it('resolves msg() in title, description and action label', () => {
+    const app = { orders: { empty: 'No orders', hint: 'Orders show up here', add: 'New order' } }
+    render(
+      <EmptyState
+        title={msg('orders.empty')}
+        description={msg('orders.hint')}
+        action={{ label: msg('orders.add'), onClick: vi.fn() }}
+      />,
+      { wrapper: withAppMessages(app) }
+    )
+    expect(screen.getByRole('heading', { name: 'No orders' })).toBeInTheDocument()
+    expect(screen.getByText('Orders show up here')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New order' })).toBeInTheDocument()
   })
 })

@@ -1,17 +1,20 @@
 'use client'
 
 import { Inbox, Plus } from 'lucide-react'
-import { useTelamonjsT } from '../../i18n/use-t'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
+import type { I18nText } from '../../i18n/msg'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 import type { HeadingLevel } from '../../ui/heading-level'
 
 export interface EmptyStateProps {
-  title?: string
-  description?: string
+  /** Default: localized "No items found". A `msg()` resolves in the active locale. */
+  title?: I18nText
+  /** Default: localized "Start by adding a new item". */
+  description?: I18nText
   icon?: React.ReactNode
   action?: {
-    label: string
+    label: I18nText
     onClick: () => void
   }
   className?: string
@@ -29,8 +32,9 @@ export function EmptyState({
 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const
   const t = useTelamonjsT()
-  const resolvedTitle = title ?? t('list.emptyItems')
-  const resolvedDescription = description ?? t('list.emptyItemsDescription')
+  const text = useText()
+  const resolvedTitle = text(title) ?? t('list.emptyItems')
+  const resolvedDescription = text(description) ?? t('list.emptyItemsDescription')
   return (
     <div
       className={cn(
@@ -72,7 +76,7 @@ export function EmptyState({
             data-testid='empty-state-action-button'
           >
             <Plus className='h-4 w-4' />
-            {action.label}
+            {text(action.label)}
           </Button>
         </div>
       )}

@@ -26,6 +26,7 @@ import { getDensityStyles } from './density'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from '../row-click'
 import { ViewMode } from './types'
 import { BodyRow } from './reorder-rows'
+import { useTelamonjsT } from '../../i18n/use-t'
 
 export interface TableDesktopViewProps<TData, TValue> {
   table: TanStackTable<TData>
@@ -83,6 +84,7 @@ export function TableDesktopView<TData, TValue>({
   readOnly,
   handleAdd,
 }: TableDesktopViewProps<TData, TValue>) {
+  const t = useTelamonjsT()
   const Heading = `h${headingLevel}` as const
   return (
     <div className='overflow-x-auto'>
@@ -250,7 +252,7 @@ export function TableDesktopView<TData, TValue>({
                         data-testid='table-empty-add-item'
                       >
                         <Plus className='mr-2 h-4 w-4' />
-                        Adicionar item
+                        {t('list.addItem')}
                       </Button>
                     )}
                   </div>

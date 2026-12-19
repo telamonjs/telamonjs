@@ -102,6 +102,7 @@ export const list = {
   bulkUndoError: 'Could not undo the action',
   itemsSelected: '{count, plural, one {# item selected} other {# items selected}}',
   add: 'Add',
+  addItem: 'Add item',
   refresh: 'Refresh',
   exitFullscreen: 'Exit fullscreen',
   enterFullscreen: 'Fullscreen',
