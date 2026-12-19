@@ -11,6 +11,9 @@ const alertVariants = cva(
         default: 'bg-background text-foreground',
         destructive:
           'border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive',
+        // needs attention but is not an error
+        warning:
+          'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400',
       },
     },
     defaultVariants: {
@@ -25,7 +28,8 @@ const Alert = React.forwardRef<
 >(({ className, variant, ...props }, ref) => (
   <div
     ref={ref}
-    role='alert'
+    // a warning is announced politely; an error or a plain alert interrupts
+    role={variant === 'warning' ? 'status' : 'alert'}
     className={cn(alertVariants({ variant }), className)}
     {...props}
   />
