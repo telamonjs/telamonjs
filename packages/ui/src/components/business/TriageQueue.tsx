@@ -43,6 +43,12 @@ export interface TriageQueueProps<T> {
   empty?: ReactNode
   /** Accessible name of the queue (several queues on one page). Default: "Triage queue". */
   label?: I18nText
+  /**
+   * The queue takes its parent's height (give the parent one) and the focused item the height
+   * left under the counter and above the actions, so `renderItem` can fill it (`h-full`, or a
+   * flex column). The item and the side list scroll on their own. Default: content height.
+   */
+  fill?: boolean
   className?: string
 }
 
@@ -69,6 +75,7 @@ export function TriageQueue<T>({
   actions,
   empty,
   label,
+  fill = false,
   className,
 }: TriageQueueProps<T>) {
   const t = useTelamonjsT()
@@ -230,11 +237,20 @@ export function TriageQueue<T>({
       className={cn(
         'grid gap-4 rounded-lg outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         renderListItem && 'md:grid-cols-[16rem_minmax(0,1fr)]',
+        // one row that takes the height; with a side list on mobile, the list on top and the item below
+        fill &&
+          cn(
+            'h-full min-h-0',
+            renderListItem ? 'grid-rows-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]' : 'grid-rows-[minmax(0,1fr)]'
+          ),
         className
       )}
     >
       {renderListItem && (
-        <ul aria-label={t('business.triage.list')} className='flex flex-col gap-1'>
+        <ul
+          aria-label={t('business.triage.list')}
+          className={cn('flex flex-col gap-1', fill && 'max-h-48 min-h-0 overflow-y-auto md:max-h-none')}
+        >
           {visible.map((item, i) => (
             <li key={getId(item)}>
               <button
@@ -258,7 +274,7 @@ export function TriageQueue<T>({
         </ul>
       )}
 
-      <div className='flex min-w-0 flex-col gap-4'>
+      <div className={cn('flex min-w-0 flex-col gap-4', fill && 'min-h-0')}>
         <div className='flex items-center justify-between gap-2 text-sm text-muted-foreground'>
           {current ? (
             <span data-testid='triage-counter'>
@@ -304,7 +320,12 @@ export function TriageQueue<T>({
 
         {current ? (
           <>
-            <div className='rounded-lg border border-border bg-card p-4 text-card-foreground'>
+            <div
+              className={cn(
+                'rounded-lg border border-border bg-card p-4 text-card-foreground',
+                fill && 'flex min-h-0 flex-1 flex-col overflow-auto'
+              )}
+            >
               {renderItem(current)}
             </div>
             <div className='flex flex-wrap gap-2'>

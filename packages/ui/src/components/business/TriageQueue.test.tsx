@@ -96,6 +96,21 @@ describe('TriageQueue', () => {
       setup({ renderListItem: undefined })
       expect(screen.queryByRole('list')).not.toBeInTheDocument()
     })
+
+    it('fill: the queue takes its parent height and the focused item the rest of it, each side scrolling', () => {
+      const { root } = setup({ fill: true })
+      expect(root).toHaveClass('h-full', 'min-h-0')
+      const card = screen.getByText('Receipt Taxi').parentElement!
+      expect(card).toHaveClass('flex', 'flex-col', 'flex-1', 'min-h-0', 'overflow-auto')
+      expect(card.parentElement).toHaveClass('min-h-0')
+      expect(screen.getByRole('list', { name: 'Queue items' })).toHaveClass('min-h-0', 'overflow-y-auto')
+    })
+
+    it('without fill the focused item keeps the height of its content', () => {
+      const { root } = setup()
+      expect(root).not.toHaveClass('h-full')
+      expect(screen.getByText('Receipt Taxi').parentElement).not.toHaveClass('flex-1')
+    })
   })
 
   describe('Interactions', () => {
