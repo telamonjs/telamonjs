@@ -75,6 +75,7 @@ export const list = {
   sharedViewInvalid: 'Invalid view link',
   duplicateSuffix: '(copy)',
   filters: 'Filters',
+  moreFilters: 'Filters{count, plural, =0 {} other { (#)}}',
   advancedFilters: 'Advanced Filters',
   advancedFiltersDescription: 'Configure complex filter conditions to refine your search',
   advanced: 'Advanced',
