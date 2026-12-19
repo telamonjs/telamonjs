@@ -328,6 +328,37 @@ its own status filter; the page sums a group's values. The groups live in the
 module's domain file (`<MODEL>_<FIELD>_GROUPS`), and the group labels in the
 messages (`<name>.statusGroups.<id>`).
 
+### Reordering rows
+
+`list.reorder` lets the user set the order of the rows by dragging them (the
+ListPage reordering of `@telamonjs/ui` >= 1.60.0, so the app needs that version),
+never by typing a number:
+
+```ts
+fields: {
+  pipeline: { type: 'ref', module: 'pipelines', label: 'Pipeline' },
+  name: { type: 'text', label: 'Name' },
+  position: { type: 'int', label: 'Order' },
+},
+list: { filters: ['pipeline'], reorder: { field: 'position', within: 'pipeline' } },
+```
+
+`field` is a required `int`, the stored position: the server writes it (0..n-1),
+so it leaves the form and the create/update DTOs, stays in the wire type, and is
+a list column only when `list.columns` names it. The list sorts by it unless
+`list.sort` says otherwise. `within` (optional) is a required `ref` of
+`list.filters`: the order lives inside each parent (the stages of one pipeline).
+
+The API gets `PATCH /<name>/reorder` (the write permission, 204) with
+`{ ids }`: every row of one group (the scope, and one parent with `within`) in the
+new order, each set to its index in one transaction. An unknown id, a partial
+list or rows of two parents answer 400. A new row goes last of its group. The
+web client gets `reorder(ids)`, the config `list.reorder` (with `permission` and
+`within`). On the list page dragging waits until the URL filters by the `within`
+parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once.
+Refused with `readOnly`, `insertOnly`, an optional field or a `unique` that
+includes it. The spec checks a new order, the 400s and that a new row lands last.
+
 ### The list header
 
 The generated list page has a header with the title, the definition's

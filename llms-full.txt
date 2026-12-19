@@ -768,7 +768,9 @@ list page header), `list.status` (an enum or boolean filter drawn as buttons wit
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
 dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
-empty state's text and icon; the module's icon by default), `spec: { body, change, together }` (example values for the generated spec),
+empty state's text and icon; the module's icon by default), `list.reorder` (`{ field, within? }`:
+rows ordered by dragging, `field` an `int` position the server writes, out of the form;
+`PATCH /<name>/reorder`; needs the ListPage reordering of `@telamonjs/ui`), `spec: { body, change, together }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
@@ -6037,6 +6039,28 @@ adds the module's own text (source language, like labels; written to every local
 ```ts
 list: { filters: ['status'], empty: { title: 'No project yet', description: 'Projects you create show up here.' } },
 ```
+
+**Reordering rows.** `list.reorder: { field, within? }` lets the user order the rows by dragging
+them, never by typing a number. It generates the ListPage's
+[reordering](/docs/components/list-page#reordering), so the app's `@telamonjs/ui` must have it:
+
+```ts
+fields: {
+  pipeline: { type: 'ref', module: 'pipelines', label: 'Pipeline' },
+  name: { type: 'text', label: 'Name' },
+  position: { type: 'int', label: 'Order' },
+},
+list: { filters: ['pipeline'], reorder: { field: 'position', within: 'pipeline' } },
+```
+
+`field` is a required `int` the server writes (0..n-1): it leaves the form and the create/update
+DTOs, stays in the wire type, is a column only when `list.columns` names it, and sorts the list
+unless `list.sort` says otherwise. `within` is a required `ref` of `list.filters`, the parent the
+order lives inside. The API gets `PATCH /<name>/reorder` (write permission, 204) with every id of
+one group in the new order, saved in one transaction; an unknown id, a partial list or rows of two
+parents answer 400, and a new row goes last. The list page keeps dragging off until it is filtered
+by the parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once. It is refused
+with `readOnly`, `insertOnly`, an optional field or a `unique` that holds the field.
 
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit

@@ -261,7 +261,9 @@ list page header), `list.status` (an enum or boolean filter drawn as buttons wit
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
 dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
-empty state's text and icon; the module's icon by default), `spec: { body, change, together }` (example values for the generated spec),
+empty state's text and icon; the module's icon by default), `list.reorder` (`{ field, within? }`:
+rows ordered by dragging, `field` an `int` position the server writes, out of the form;
+`PATCH /<name>/reorder`; needs the ListPage reordering of `@telamonjs/ui`), `spec: { body, change, together }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 

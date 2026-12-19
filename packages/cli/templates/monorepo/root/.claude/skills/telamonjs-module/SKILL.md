@@ -5,7 +5,7 @@ description: >-
   `pnpm telamonjs generate module` and the definitions in telamonjs/modules/*.ts, right the first time: the
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
-  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts, list.empty,
+  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.status buttons with counts, list.reorder by dragging, list.empty,
   description, detail tabs, menu, color and view stats of the dialogs, form sections and placeholders, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.reorder`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -190,6 +190,13 @@ export default defineModule({
   (an `active` flag) works too: `labels: { true: 'Active', false: 'Inactive' }` names its two buttons and
   the badge, `default`/`tones` use `'true'`/`'false'`, no `groups` nor `more`. Do not migrate a boolean to
   an enum just to get the buttons.
+- **`list.reorder: { field, within? }`**: rows the user orders (the stages of a pipeline, the lessons of a
+  course). Never give the user an "Order" number to type. `field` is a required `int` position the server
+  writes (0..n-1, a new row last): out of the form and the DTOs, a column only if `list.columns` names it,
+  the default sort. `within` is the required `ref` of `list.filters` the order lives inside. The API gets
+  `PATCH /<name>/reorder` (every id of one group, in order; 400 on a partial list or two parents); the list
+  page drags once filtered by the parent, its detail tab at once. Needs `@telamonjs/ui` >= 1.60.0 in the
+  app. Not with `readOnly`/`insertOnly`, an optional field or a `unique` holding it.
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.

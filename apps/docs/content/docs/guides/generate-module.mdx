@@ -215,6 +215,28 @@ adds the module's own text (source language, like labels; written to every local
 list: { filters: ['status'], empty: { title: 'No project yet', description: 'Projects you create show up here.' } },
 ```
 
+**Reordering rows.** `list.reorder: { field, within? }` lets the user order the rows by dragging
+them, never by typing a number. It generates the ListPage's
+[reordering](/docs/components/list-page#reordering), so the app's `@telamonjs/ui` must have it:
+
+```ts
+fields: {
+  pipeline: { type: 'ref', module: 'pipelines', label: 'Pipeline' },
+  name: { type: 'text', label: 'Name' },
+  position: { type: 'int', label: 'Order' },
+},
+list: { filters: ['pipeline'], reorder: { field: 'position', within: 'pipeline' } },
+```
+
+`field` is a required `int` the server writes (0..n-1): it leaves the form and the create/update
+DTOs, stays in the wire type, is a column only when `list.columns` names it, and sorts the list
+unless `list.sort` says otherwise. `within` is a required `ref` of `list.filters`, the parent the
+order lives inside. The API gets `PATCH /<name>/reorder` (write permission, 204) with every id of
+one group in the new order, saved in one transaction; an unknown id, a partial list or rows of two
+parents answer 400, and a new row goes last. The list page keeps dragging off until it is filtered
+by the parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once. It is refused
+with `readOnly`, `insertOnly`, an optional field or a `unique` that holds the field.
+
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit
 and create dialogs share a rich header: the menu icon in the definition's `color`, the `display`
