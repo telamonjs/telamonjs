@@ -1,0 +1,60 @@
+---
+title: RecordLink
+description: Text link to a record (a name in a cell, a number in prose) that turns into plain text without permission
+---
+
+import { TypeTable } from 'fumadocs-ui/components/type-table'
+
+A text link to one record, for the places where a button does not fit: the customer's name in
+a list cell, an invoice number in a sentence. It renders a `next/link` styled as a text link
+(`text-primary`, underline on hover) and, when the user lacks `permission`, the same text
+without the link. The `no-raw-link` lint rule accepts it (navigation buttons stay
+`<Button asChild><Link /></Button>`).
+
+---
+
+## Basic Usage
+
+```tsx
+'use client'
+
+import { RecordLink } from '@telamonjs/ui'
+
+const columns = [
+  {
+    accessorKey: 'customer.name',
+    header: 'Customer',
+    cell: ({ row }) => (
+      <RecordLink href={`/admin/customers/${row.original.customerId}`} permission='customers.read'>
+        {row.original.customer.name}
+      </RecordLink>
+    ),
+  },
+]
+```
+
+Inside a clickable row (a row that opens the view dialog), a click on the link opens the link,
+not the row.
+
+---
+
+## Props
+
+<TypeTable
+  type={{
+    href: { description: 'Where the record opens', type: 'string', required: true },
+    permission: {
+      description: "Checked with PermissionsProvider's checker; denied: the text renders without the link. Without a provider the link is kept",
+      type: 'string',
+    },
+    children: { description: 'The link text', type: 'ReactNode', required: true },
+    className: { description: 'Extra classes, merged (also on the plain-text fallback)', type: 'string' },
+  }}
+/>
+
+---
+
+## Related
+
+- [StatCard](/docs/components/stats-card) - `href` + `permission` for a KPI that opens a list
+- [Provider setup](/docs/patterns/provider-setup#permissions-optional) - where the permission checker comes from

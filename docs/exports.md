@@ -160,6 +160,7 @@ Runtime:
 - `ExportMenu`
 - `ExportPDFButton`
 - `FileUpload`
+- `FlatTable`
 - `Flex`
 - `FlexCol`
 - `ForgotPasswordForm`
@@ -214,6 +215,7 @@ Runtime:
 - `QuickActionGrid` — deprecated here, import from `@telamonjs/ui/cards`
 - `RadioGroup`
 - `RadioGroupItem`
+- `RecordLink`
 - `ReportLayout`
 - `ReportTable`
 - `ResetPasswordForm`
@@ -519,6 +521,8 @@ Types:
 - `FieldType` (type)
 - `FileUploadProps` (type)
 - `FilterOption` (type)
+- `FlatTableColumn` (type)
+- `FlatTableProps` (type)
 - `ForgotPasswordFormProps` (type)
 - `FormActionResult` (type)
 - `FormConfig` (type)
@@ -595,6 +599,7 @@ Types:
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
 - `QuickActionGridProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `RecordLinkProps` (type)
 - `ReorderHandler` (type)
 - `ReportLayoutProps` (type)
 - `ReportTableColumn` (type)

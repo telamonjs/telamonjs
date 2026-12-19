@@ -176,3 +176,7 @@ export type {
   ReportTableProps,
   ReportTableLabels,
 } from '../components/data/report-table'
+
+// FlatTable (plain table: no paging, keyboard row click, EmptyState)
+export { FlatTable } from '../components/data/flat-table'
+export type { FlatTableColumn, FlatTableProps } from '../components/data/flat-table'

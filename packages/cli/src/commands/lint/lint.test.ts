@@ -37,7 +37,8 @@ describe('telamonjs lint', () => {
     const report = lintProject(join(fixtures, 'bad', 'admin'))
     const lines = (rule: string) =>
       report.findings.filter((f) => f.rule === rule && f.file.endsWith('Foo.tsx')).map((f) => f.line)
-    // <Link className="underline"> (13) and <a href> (16); target=_blank, download and Button asChild pass
+    // <Link className="underline"> (13) and <a href> (16); target=_blank, download, Button asChild,
+    // RecordLink and <a> in a markdown `components={{ a }}` override pass
     expect(lines('no-raw-link')).toEqual([13, 16])
     // <Icon className="h-3 w-3"/> (29); h-4 w-4 and non-literal className pass
     expect(lines('button-icon-size')).toEqual([29])

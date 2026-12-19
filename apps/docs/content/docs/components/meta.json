@@ -19,6 +19,8 @@
     "data-table",
     "query-builder",
     "report-table",
+    "flat-table",
+    "record-link",
     "sortable-list",
     "mobile-card",
     "confirm-action-dialog",

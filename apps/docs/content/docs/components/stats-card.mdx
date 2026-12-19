@@ -62,6 +62,11 @@ export function RevenueCard() {
     animationDuration: { description: 'Count-up duration in ms', type: 'number', default: '500' },
     formatNumber: { description: 'Locale-format numeric values', type: 'boolean', default: 'true' },
     onClick: { description: 'Renders the card inside a button', type: '() => void' },
+    href: { description: 'Renders the card as a real link (`next/link`). Wins over `onClick`', type: 'string' },
+    permission: {
+      description: "Permission needed to follow `href`, checked with PermissionsProvider's checker; denied: plain card (or `onClick`'s button)",
+      type: 'string',
+    },
     highlight: { description: 'Adds a colored ring', type: 'boolean' },
     pulse: { description: 'Pulsing dot next to the label while the value is above zero', type: 'boolean' },
     wrapLabel: { description: 'Wrap a long label instead of truncating (`outlined`/`accent`)', type: 'boolean', default: 'false' },
@@ -123,6 +128,25 @@ String icons are resolved by the resolver your app registers with `setIconResolv
 ```tsx
 <StatCard label='Open tickets' value={12} icon={Inbox} color='red' pulse onClick={() => router.push('/tickets')} />
 ```
+
+### Link to a filtered list
+
+```tsx
+<StatCard
+  label='Open orders'
+  value={12}
+  icon='ShoppingCart'
+  color='blue'
+  href='/admin/orders?status=open'
+  permission='orders.read'
+/>
+```
+
+With `href` the card is a real link: Ctrl/Cmd+click and middle click open a new tab, and it
+is reachable with Tab. `permission` is checked with the
+[`PermissionsProvider`](/docs/patterns/provider-setup#permissions-optional) checker: when it is denied the card renders
+plain (no link), so a user never lands on a page they cannot open. Without a provider the
+link is kept.
 
 ### Loading state
 
@@ -199,6 +223,7 @@ their compact size. The root `StatsGrid` is a different component, used inside d
 ## Accessibility
 
 - With `onClick`, the card renders inside a native `<button>`
+- With `href`, the card renders as a native link (`<a href>`)
 - Color is never the only signal: label and value are always text
 
 ---
