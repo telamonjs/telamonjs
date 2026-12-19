@@ -186,6 +186,7 @@ Runtime:
 - `Label`
 - `LineChart` — deprecated here, import from `@telamonjs/ui/charts`
 - `LineChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
+- `ListDefaultsProvider`
 - `ListPage`
 - `LoadingSkeleton`
 - `LocaleSwitcher` — deprecated here, import from `@telamonjs/ui/i18n`
@@ -312,6 +313,7 @@ Runtime:
 - `colorStyles` — deprecated here, import from `@telamonjs/ui/detail`
 - `cpf`
 - `createPaginatedResponse` — deprecated here, import from `@telamonjs/ui/server`
+- `defineStatus`
 - `exportTableData`
 - `exportToCSV`
 - `exportToExcel`
@@ -475,6 +477,7 @@ Types:
 - `DateRangePreset` (type)
 - `DateTimeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateTimePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
+- `DefineStatusOptions` (type)
 - `Density` (type)
 - `DetailActionsProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
 - `DetailAlertProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
@@ -543,6 +546,7 @@ Types:
 - `KanbanColumn` (type) — deprecated here, import from `@telamonjs/ui/business`
 - `LineChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ListConfig` (type)
+- `ListDefaultsProviderProps` (type)
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
 - `ListReorderConfig` (type)
@@ -637,6 +641,7 @@ Types:
 - `StatsGridProps` (type)
 - `StatusBadgeProps` (type)
 - `StatusConfig` (type) — deprecated here, import from `@telamonjs/ui/detail`
+- `StatusDefinition` (type)
 - `StatusFilterProps` (type) — deprecated here, import from `@telamonjs/ui/filters`
 - `StatusOption` (type) — deprecated here, import from `@telamonjs/ui/filters`
 - `StatusTone` (type)
