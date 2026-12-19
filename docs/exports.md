@@ -657,6 +657,7 @@ Types:
 - `SubListProps` (type)
 - `SystemConfig` (type)
 - `TabItem` (type)
+- `TabToolbarCollapseStage` (type)
 - `TabToolbarFilterButtonOption` (type)
 - `TabToolbarPeriodOption` (type)
 - `TabToolbarSelectOption` (type)

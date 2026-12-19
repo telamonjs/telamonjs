@@ -253,6 +253,15 @@ describe('dateRange in the user time zone', () => {
     })
   })
 
+  it("apiValue 'utcDay' sends the whole UTC days, whatever the time zone", () => {
+    const def: UrlFilterDef = { ...PERIOD, apiValue: 'utcDay' }
+    for (const tz of ['America/Sao_Paulo', 'Asia/Tokyo'])
+      expect(readUrlFilters([def], url({ dueFrom: '2026-03-01', dueTo: '2026-03-31' }), tz).values).toEqual({
+        dueFrom: '2026-03-01T00:00:00.000Z',
+        dueTo: '2026-03-31T23:59:59.999Z',
+      })
+  })
+
   it('handles a day with a DST change', () => {
     // New York springs forward on 2026-03-08: the day has 23 hours
     expect(zonedDayStart('2026-03-08', 'America/New_York')).toBe('2026-03-08T05:00:00.000Z')

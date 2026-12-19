@@ -46,6 +46,7 @@ export type {
   PeriodOption as TabToolbarPeriodOption,
   StatPill as TabToolbarStatPill,
   FilterButtonOption as TabToolbarFilterButtonOption,
+  TabToolbarCollapseStage,
 } from '../components/toolbar/TabToolbar'
 
 // ============================================================================

@@ -3072,7 +3072,8 @@ const bulkActions: BulkAction<Order>[] = [
 - In the infinite list, the header checkbox selects every row **already loaded**. Rows not yet
   fetched are never part of the selection, and the status bar says "N selected of M loaded".
 - Selection is kept by row `id`; it is cleared after a successful action, and the list refetches.
-- The ids `delete` and `export` render as direct buttons; other actions go into a "more" menu.
+- The ids `delete` and `export` render as direct buttons, and so does a single other action;
+  two or more other actions go into a "more" menu.
 - `handler` resolves nothing, `{ success, message? }` or `{ message?, batchId? }`: only
   `success: false` (or a throw) counts as a failure.
 
@@ -3317,11 +3318,19 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
 
-The row never hides its actions sideways: on a desktop width where it does not fit (a side panel
-open, a narrow window), the `select` filters move into the "Filters" panel, its badge counting the
-ones in use, while search, status buttons, counter and actions stay in the row. The row measures
-itself, so this works at any width. `toolbar.collapse: false` turns it off (the row scrolls
-sideways, as before). Controls of your own in `toolbarPrepend`/`toolbarContent` can join with
+The row never scrolls sideways nor squeezes its controls: on a desktop width where it does not
+fit (a side panel open, a narrow window, a tablet), it collapses in stages, each one only while the
+row still does not fit:
+
+1. The `select` filters move into the "Filters" panel, its badge counting the ones in use.
+2. The counter, Export and Refresh move into the "⋯" menu (the counter as its first line).
+3. The status buttons become one dropdown ("Status: Open"), dots and counts kept.
+4. The row wraps onto a second line.
+
+Search, the active filter and the Add button stay in the row throughout. The row measures itself,
+so this works at any width, and again when its content grows (counts that load). `toolbar.collapse:
+false` turns it off (the row scrolls sideways, as before). Controls of your own in
+`toolbarPrepend`/`toolbarContent` can join with
 [`TabToolbar.Secondary`](/docs/components/tab-toolbar#when-the-row-does-not-fit).
 
 `footerContent` adds content to the list status bar, after "N of M" (infinite scroll), such as the
@@ -10119,21 +10128,30 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Fullscreen` | Fullscreen toggle | `isFullscreen`, `onToggle` |
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
-| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?` |
+| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row) |
 | `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option | `options`, `value`, `onChange`, `label?` |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
-Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed) => void`.
+Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed, stage) => void`.
 
 ### When the row does not fit
 
 By default a row wider than its box scrolls. With `collapse='auto'` the toolbar measures itself
-(at any width, not only on mobile) and, when the row does not fit, moves the controls wrapped in
-`TabToolbar.Secondary` into one "Filters (n)" popover button, `n` being the sum of their `active`.
-Search, status buttons and actions stay in the row; once the box is wide enough again, the
-controls come back:
+(at any width, not only on mobile, and again when its content grows) and its children never shrink
+below their content. While the row does not fit, it collapses one stage further
+(`TabToolbarCollapseStage`, also in the root's `data-collapsed` attribute):
+
+| Stage | What moves |
+| --- | --- |
+| `'filters'` | The controls wrapped in `TabToolbar.Secondary` go into one "Filters (n)" popover button, `n` being the sum of their `active` |
+| `'actions'` | Nothing in the toolbar itself: the page's turn, through `onCollapsedChange` (a `ListPage` moves its counter, Export and Refresh into a "⋯" menu) |
+| `'status'` | Each `TabToolbar.FilterButtons` becomes one dropdown, the "all" choice first, dots and counts kept, prefixed by its `label` |
+| `'wrap'` | The row breaks onto a second line |
+
+Search and the remaining actions stay in the row; once the box is wide enough again, the
+controls come back, one stage at a time:
 
 ```tsx
 <TabToolbar collapse='auto'>
@@ -10150,9 +10168,10 @@ controls come back:
 </TabToolbar>
 ```
 
-`Secondary` is found inside fragments too. `onCollapsedChange` tells the page when the row
-collapses, to move controls of its own (a `ListPage` moves its `select` filters into its Filters
-panel this way).
+`Secondary` is found inside fragments too. `onCollapsedChange(collapsed, stage)` tells the page
+when the row changes stage (`stage` is `null` when it is whole again), to move controls of its own
+(a `ListPage` moves its `select` filters into its Filters panel at `'filters'`, and its counter and
+actions into a "⋯" menu at `'actions'`).
 
 Every control has the same height (`h-8`), the stat pills included.
 
@@ -10169,7 +10188,7 @@ Back/Forward. Read it where the data is fetched with [`useUrlState`](/docs/hooks
 const [q] = useUrlState('q', { parse: v => v, default: '' })
 ```
 
-**Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`. `DateRange` comes from `@telamonjs/ui/pickers`.
+**Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`, `TabToolbarCollapseStage`. `DateRange` comes from `@telamonjs/ui/pickers`.
 
 ---
 
@@ -24229,7 +24248,7 @@ server search:
 | --- | --- | --- |
 | `fromParam`, `toParam` | `${param}From`, `${param}To` | URL keys. Set them to keep links that already exist |
 | `apiFrom`, `apiTo` | `${apiKey}From`, `${apiKey}To` | Keys in `values` |
-| `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone |
+| `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone. `'utcDay'`: the same days in UTC (`…T00:00:00.000Z` to `…T23:59:59.999Z`), for date-only values stored at midnight UTC |
 | `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'` |
 
 Dates travel in the URL as `YYYY-MM-DD`; anything else is ignored. Either end may be missing:
@@ -24244,6 +24263,16 @@ timestamps needs no offset written by hand:
   presets: ['today', 'last7Days', 'thisMonth', 'last3Months'] }
 // URL ?createdFrom=2026-03-01&createdTo=2026-03-31, time zone UTC-3
 // values: { createdFrom: '2026-03-01T03:00:00.000Z', createdTo: '2026-04-01T02:59:59.999Z' }
+```
+
+A date-only value kept in a timestamp column at midnight UTC (a due date, a birthday) is not an
+instant: `'instant'` would move the first day out of the range west of UTC. Use
+`apiValue: 'utcDay'` for it, or the default `'date'` when the API takes `YYYY-MM-DD`:
+
+```ts
+{ kind: 'dateRange', param: 'due', label: msg('invoices.due'), apiValue: 'utcDay' }
+// URL ?dueFrom=2026-03-01&dueTo=2026-03-31, any time zone
+// values: { dueFrom: '2026-03-01T00:00:00.000Z', dueTo: '2026-03-31T23:59:59.999Z' }
 ```
 
 `last7Days` and `last30Days` end today; `last3Months` runs from the same day three months back

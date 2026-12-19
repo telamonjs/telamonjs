@@ -189,11 +189,15 @@ describe('TabToolbar.PeriodSelector', () => {
 })
 
 describe("TabToolbar collapse='auto'", () => {
-  const box = { scroll: 0, client: 0 }
+  // `byStage`: the row's width at each stage (`data-collapsed`), else `scroll`
+  const box: { scroll: number; client: number; byStage?: Record<string, number> } = { scroll: 0, client: 0 }
   const observed = new Map<Element, () => void>()
   const resize = () => observed.get(screen.getByPlaceholderText('Search').parentElement!.parentElement!)?.()
   beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => box.scroll)
+    box.byStage = undefined
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return box.byStage?.[this.dataset.collapsed ?? 'none'] ?? box.scroll
+    })
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box.client)
     vi.stubGlobal(
       'ResizeObserver',
@@ -252,7 +256,7 @@ describe("TabToolbar collapse='auto'", () => {
   })
 
   it('finds Secondary inside a fragment and reports the state', () => {
-    box.scroll = 900
+    box.byStage = { none: 900, filters: 500 }
     box.client = 600
     const onCollapsedChange = vi.fn()
     render(
@@ -266,7 +270,80 @@ describe("TabToolbar collapse='auto'", () => {
       </TabToolbar>
     )
     expect(screen.getByTestId('toolbar-more-filters')).toBeInTheDocument()
-    expect(onCollapsedChange).toHaveBeenLastCalledWith(true)
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(true, 'filters')
+  })
+
+  const statuses = [
+    { value: 'all', label: 'All', count: 9 },
+    { value: 'open', label: 'Open', dot: 'bg-green-500', count: 4 },
+    { value: 'closed', label: 'Closed', count: 5 },
+  ]
+  const withStatus = () => (
+    <TabToolbar collapse='auto'>
+      <TabToolbar.Search placeholder='Search' value='' onChange={vi.fn()} />
+      <TabToolbar.FilterButtons label='Status' options={statuses} value='open' onChange={vi.fn()} />
+      <TabToolbar.Secondary>
+        <span>Region select</span>
+      </TabToolbar.Secondary>
+      <TabToolbar.Refresh onClick={vi.fn()} />
+    </TabToolbar>
+  )
+
+  it('keeps the status buttons while the Filters stage is enough', () => {
+    box.byStage = { none: 900, filters: 580 }
+    box.client = 600
+    render(withStatus())
+    expect(screen.getByRole('group', { name: 'Status' })).toBeInTheDocument()
+    expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+  })
+
+  it('turns the status buttons into a dropdown, dots and counts kept, when the row still does not fit', async () => {
+    box.byStage = { none: 900, filters: 800, actions: 800, status: 560 }
+    box.client = 600
+    const { container } = render(withStatus())
+    expect(container.firstElementChild).toHaveAttribute('data-collapsed', 'status')
+    expect(screen.queryByTestId('filter-button-open')).not.toBeInTheDocument()
+    const trigger = screen.getByTestId('toolbar-filter-select-trigger')
+    expect(trigger).toHaveTextContent('Status:')
+    expect(trigger).toHaveTextContent('Open')
+    await userEvent.hover(trigger)
+    expect(await screen.findByTestId('filter-select-option-all')).toHaveTextContent('9')
+    expect(screen.getByTestId('filter-select-option-open')).toHaveTextContent('4')
+  })
+
+  it('wraps onto a second line as the last stage, children never shrinking', () => {
+    box.scroll = 900
+    box.client = 600
+    const { container } = render(withStatus())
+    const row = container.firstElementChild!
+    expect(row).toHaveAttribute('data-collapsed', 'wrap')
+    expect(row.className).toContain('lg:flex-wrap')
+    expect(row.className).toContain('lg:[&>*]:shrink-0')
+  })
+
+  it('comes back one stage at a time as the box widens', () => {
+    box.byStage = { none: 900, filters: 800, actions: 800, status: 700, wrap: 600 }
+    box.client = 600
+    const { container } = render(withStatus())
+    const row = container.firstElementChild!
+    expect(row).toHaveAttribute('data-collapsed', 'wrap')
+    box.client = 750
+    act(() => resize())
+    expect(row).toHaveAttribute('data-collapsed', 'status')
+    box.client = 1000
+    act(() => resize())
+    expect(row).not.toHaveAttribute('data-collapsed')
+    expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+  })
+
+  it('collapses when content grows after mount (counts that load)', () => {
+    box.scroll = 500
+    box.client = 600
+    const { container, rerender } = render(withStatus())
+    expect(container.firstElementChild).not.toHaveAttribute('data-collapsed')
+    box.byStage = { none: 700, filters: 580 }
+    rerender(withStatus())
+    expect(container.firstElementChild).toHaveAttribute('data-collapsed', 'filters')
   })
 
   it('without collapse the row never collapses', () => {

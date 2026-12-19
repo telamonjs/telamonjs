@@ -9,7 +9,8 @@ import { LIB_QUERY_META } from '../../utils/query-meta'
 /**
  * Fills the buttons of every toolbar filter that declares `counts`: one
  * request per filter, with the list's search and filters minus its own key.
- * The "no filter" option (`allValue`, else the first) gets the sum. An
+ * The "no filter" option (`allValue`, else the first) gets its own key of the
+ * result when there is one, else the sum. An
  * option's own `count` wins. While a request loads, the counts stay off.
  *
  * @internal
@@ -47,7 +48,8 @@ export function useFilterCounts(
         ...filter,
         options: filter.options.map(o => ({
           ...o,
-          count: o.count ?? (o.value === allValue ? sum : (counts[o.value] ?? 0)),
+          // the "no filter" option: its own key when `counts` gives one (statuses that overlap), else the sum
+          count: o.count ?? (o.value === allValue ? (counts[o.value] ?? sum) : (counts[o.value] ?? 0)),
         })),
       }
     })

@@ -580,8 +580,8 @@ describe('InfiniteList', () => {
       expect(
         screen.getByText('1 selecionado de 3 carregados')
       ).toBeInTheDocument()
-      // Custom bulk actions live in the "Mais ações em lote" dropdown
-      expect(screen.getByLabelText('Mais ações em lote')).toBeInTheDocument()
+      // A single custom bulk action is a button of its own
+      expect(screen.getByRole('button', { name: 'Deferir selecionadas' })).toBeInTheDocument()
       expect(screen.getByText('1 item selecionado')).toBeInTheDocument()
     })
 
