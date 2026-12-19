@@ -52,6 +52,56 @@ export const toCalendarDay = (value: unknown): Date | undefined => {
     : new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** `YYYY-MM-DD` of a local-midnight day (as `toCalendarDay` returns). */
+export const ymdOf = (day: Date): string =>
+  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+
+/**
+ * A field value as a civil day `YYYY-MM-DD` (the value of a `civil: true` date
+ * field): a `YYYY-MM-DD`, a midnight-UTC instant (Prisma `@db.Date`) or a `Date`
+ * keep their calendar day; undefined when empty or invalid.
+ */
+export const toCivilDay = (value: unknown): string | undefined => {
+  const day = toCalendarDay(value)
+  return day ? ymdOf(day) : undefined
+}
+
+/** Field shape `civilDefaults` reads. */
+export interface CivilDateField {
+  name: string
+  type?: string
+  civil?: boolean
+}
+
+/**
+ * Initial form values with every `civil` date field turned into `YYYY-MM-DD`,
+ * so the schema and an untouched submit see the same string the field emits.
+ * Dotted names (`person.birthDate`) are followed; nothing else is copied.
+ */
+export function civilDefaults<V extends Record<string, unknown>>(
+  fields: readonly CivilDateField[],
+  values: V
+): V {
+  let out = values
+  for (const f of fields) {
+    if (!f.civil) continue
+    const path = f.name.split('.')
+    let cur: unknown = out
+    for (const key of path) cur = (cur as Record<string, unknown> | undefined)?.[key]
+    const civil = toCivilDay(cur)
+    if (civil === undefined || civil === cur) continue
+    // copy-on-write along the path
+    const set = (obj: Record<string, unknown>, i: number): Record<string, unknown> => ({
+      ...obj,
+      [path[i]]: i === path.length - 1 ? civil : set((obj[path[i]] ?? {}) as Record<string, unknown>, i + 1),
+    })
+    out = set(out, 0) as V
+  }
+  return out
+}
+
 /** The limit as a local-midnight day (undefined = no limit / not resolvable yet). */
 export function resolveDateLimit(
   limit: DateLimit | undefined,

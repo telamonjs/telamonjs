@@ -19,6 +19,7 @@ import {
   UseFormReturn,
 } from 'react-hook-form'
 import { getFieldRenderer } from '../../field-system/field-registry'
+import { civilDefaults } from '../../field-system/date-limits'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 import { colSpanClass, gridColsClass } from './grid-classes'
@@ -405,7 +406,11 @@ export function BaseForm<T extends Record<string, unknown>>({
           validation as typeof validation & { _def: { typeName: string } }
         )
       : undefined,
-    defaultValues: initialValues || {},
+    // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
+    defaultValues: civilDefaults(
+      (sections ?? [{ fields: fields ?? [] }]).flatMap(s => (s.fields as (FormField | FormField[])[]).flat()),
+      (initialValues || {}) as Record<string, unknown>
+    ),
   })
 
   // Date.now() is impure and can't be called during render. metadata.timestamp

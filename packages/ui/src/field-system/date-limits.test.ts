@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dateLimitViolations, resolveDateLimit } from './date-limits'
+import { civilDefaults, dateLimitViolations, resolveDateLimit, toCivilDay } from './date-limits'
 
 const now = new Date(2026, 9, 22, 15, 0, 0)
 
@@ -57,5 +57,27 @@ describe('date limits from another field ({ field, offsetDays })', () => {
       end: { kind: 'min', limit: new Date(2026, 9, 11) },
     })
     expect(dateLimitViolations(f, { start, end: new Date(2026, 9, 11, 12).toISOString() }, now)).toEqual({})
+  })
+})
+
+describe('civil days', () => {
+  it('toCivilDay keeps the calendar day of YYYY-MM-DD, midnight UTC and Date values', () => {
+    expect(toCivilDay('2026-03-05')).toBe('2026-03-05')
+    expect(toCivilDay('2026-03-05T00:00:00.000Z')).toBe('2026-03-05')
+    expect(toCivilDay(new Date('2026-03-05T00:00:00.000Z'))).toBe('2026-03-05')
+    expect(toCivilDay(new Date(2026, 2, 5, 12))).toBe('2026-03-05')
+    expect(toCivilDay('')).toBeUndefined()
+    expect(toCivilDay('nope')).toBeUndefined()
+  })
+
+  it('civilDefaults converts only civil fields, following dotted names, without mutating', () => {
+    const values = { due: new Date('2026-03-05T00:00:00.000Z'), other: '2026-03-05T00:00:00.000Z', person: { born: '1990-01-02T00:00:00.000Z', name: 'A' } }
+    const out = civilDefaults(
+      [{ name: 'due', civil: true }, { name: 'other' }, { name: 'person.born', civil: true }, { name: 'missing', civil: true }],
+      values
+    )
+    expect(out).toEqual({ due: '2026-03-05', other: '2026-03-05T00:00:00.000Z', person: { born: '1990-01-02', name: 'A' } })
+    expect(values.due).toBeInstanceOf(Date)
+    expect(civilDefaults([{ name: 'due', civil: true }], { due: '2026-03-05' })).toEqual({ due: '2026-03-05' })
   })
 })

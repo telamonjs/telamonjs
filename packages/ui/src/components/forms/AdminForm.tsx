@@ -29,7 +29,7 @@ import { ValidationErrors } from './ValidationErrors'
 import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
-import { dateLimitViolations } from '../../field-system/date-limits'
+import { civilDefaults, dateLimitViolations } from '../../field-system/date-limits'
 import { resolveFormSections, resolveFormFieldsList } from './i18n-fields'
 
 // Import and re-export extracted types
@@ -272,18 +272,22 @@ export function AdminForm<T extends Record<string, unknown>>({
   const inMobileDialog = useInMobileDialog()
   const flush = flushProp || inMobileDialog
 
+  const allFormFields = useMemo(
+    () =>
+      sections
+        ? sections.flatMap(s => {
+            const first = s.fields[0]
+            return Array.isArray(first)
+              ? (s.fields as FormField[][]).flat()
+              : (s.fields as FormField[])
+          })
+        : fields || [],
+    [sections, fields]
+  )
   // Compute boolean defaults: boolean fields should default to false if not provided
   const booleanDefaults = useMemo(() => {
     const defaults: Record<string, boolean> = {}
-    const allFields = sections
-      ? sections.flatMap(s => {
-          const first = s.fields[0]
-          return Array.isArray(first)
-            ? (s.fields as FormField[][]).flat()
-            : (s.fields as FormField[])
-        })
-      : fields || []
-    for (const field of allFields) {
+    for (const field of allFormFields) {
       if (field.type === 'boolean') {
         // respect the field's `default`; without one, keep false
         defaults[field.name] =
@@ -291,7 +295,7 @@ export function AdminForm<T extends Record<string, unknown>>({
       }
     }
     return defaults
-  }, [sections, fields])
+  }, [allFormFields])
 
   // React Hook Form with optional Zod validation
   // Note: zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
@@ -379,7 +383,8 @@ export function AdminForm<T extends Record<string, unknown>>({
         }
 
   const form = useForm<FieldValues>({
-    defaultValues: { ...booleanDefaults, ...(data || {}) },
+    // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
+    defaultValues: civilDefaults(allFormFields, { ...booleanDefaults, ...(data || {}) }),
     ...(resolverWithLimits && { resolver: resolverWithLimits }),
   })
 
@@ -455,7 +460,7 @@ export function AdminForm<T extends Record<string, unknown>>({
       !isInitialMount && !isFormRecreated && !hadDataRef.current && !isDirty
 
     if (data && (isInitialMount || isFormRecreated || dataJustArrived)) {
-      form.reset(data)
+      form.reset(civilDefaults(allFormFields, data))
 
       // Debug: Log form state after reset
       debugLogger.logFormState(form, 'After reset')
@@ -465,7 +470,7 @@ export function AdminForm<T extends Record<string, unknown>>({
 
     // Update ref for next render
     formRef.current = form
-  }, [data, form, debugLogger, isDirty])
+  }, [data, form, debugLogger, isDirty, allFormFields])
 
   // Helper: get all field names from a section
   const getSectionFieldNames = (section: FormSection): string[] => {
