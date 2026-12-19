@@ -38,7 +38,7 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
-Root props: `children`, `className?`, `collapse?: 'auto'`.
+Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed) => void`.
 
 ### When the row does not fit
 
@@ -62,6 +62,10 @@ controls come back:
   <TabToolbar.Refresh onClick={refetch} />
 </TabToolbar>
 ```
+
+`Secondary` is found inside fragments too. `onCollapsedChange` tells the page when the row
+collapses, to move controls of its own (a `ListPage` moves its `select` filters into its Filters
+panel this way).
 
 Every control has the same height (`h-8`), the stat pills included.
 

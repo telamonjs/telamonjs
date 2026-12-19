@@ -7,8 +7,8 @@
  * controls (Spacer, Counter, Add, Refresh) must therefore live in a single
  * `col-span-2 lg:contents` flex group, same pattern as the filters row.
  */
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ListPageToolbar } from './ListPageToolbar'
 import { msg } from '../../i18n/msg'
 import { withAppMessages } from '../../test/intl'
@@ -289,5 +289,67 @@ describe('ListPageToolbar (status buttons with counts)', () => {
     expect(screen.getByTestId('filter-count-sent')).toHaveTextContent('0')
     expect(screen.getByTestId('filter-count-all')).toHaveTextContent('4')
     expect(screen.queryByTestId('filter-button-void')).not.toBeInTheDocument()
+  })
+})
+
+describe('ListPageToolbar (row too narrow on desktop)', () => {
+  const selectList = {
+    searchPlaceholder: 'Buscar',
+    toolbar: {
+      filters: [
+        { key: 'status', label: 'Status', options: [{ value: 'all', label: 'Todas' }, { value: 'open', label: 'Abertas' }] },
+        { key: 'region', label: 'Região', displayMode: 'select', options: [{ value: 'all', label: 'Todas' }, { value: 'north', label: 'Norte' }] },
+      ],
+    },
+  } as unknown as ListConfig<unknown>
+  const box = { scroll: 0, client: 0 }
+  const spies: { mockRestore: () => void }[] = []
+  afterEach(() => spies.splice(0).forEach(s => s.mockRestore()))
+  function overflow(scroll: number, client: number) {
+    box.scroll = scroll
+    box.client = client
+    if (spies.length) return
+    spies.push(
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => box.scroll),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box.client)
+    )
+  }
+  function renderSelect(l: ListConfig<unknown> = selectList) {
+    render(
+      <ListPageToolbar
+        list={l}
+        localSearch=''
+        onSearchChange={vi.fn()}
+        toolbarFilters={{ region: 'north' }}
+        onFilterChange={vi.fn()}
+        total={3}
+        loading={false}
+        isFetching={false}
+        showAddButton
+        onAdd={vi.fn()}
+        onRefresh={vi.fn(async () => undefined)}
+      />
+    )
+  }
+
+  it('moves the select filters into the Filters panel; status buttons and actions stay', () => {
+    overflow(1600, 1100)
+    renderSelect()
+    const trigger = screen.getByTestId('list-filters-trigger')
+    expect(trigger).toHaveTextContent('1')
+    expect(screen.getAllByText('Região')[0].closest('[data-testid="popover-content"]')).not.toBeNull()
+    expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-add-button')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Atualizar' })).toBeInTheDocument()
+  })
+
+  it('keeps the select in the row when it fits, or with toolbar.collapse false', () => {
+    overflow(800, 1100)
+    renderSelect()
+    expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
+    cleanup()
+    overflow(1600, 1100)
+    renderSelect({ ...selectList, toolbar: { ...selectList.toolbar, collapse: false } } as ListConfig<unknown>)
+    expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
   })
 })

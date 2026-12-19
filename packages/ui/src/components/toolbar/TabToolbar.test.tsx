@@ -251,6 +251,24 @@ describe("TabToolbar collapse='auto'", () => {
     expect(screen.getByText('Region select')).toBeInTheDocument()
   })
 
+  it('finds Secondary inside a fragment and reports the state', () => {
+    box.scroll = 900
+    box.client = 600
+    const onCollapsedChange = vi.fn()
+    render(
+      <TabToolbar collapse='auto' onCollapsedChange={onCollapsedChange}>
+        <>
+          <TabToolbar.Secondary>
+            <span>Region select</span>
+          </TabToolbar.Secondary>
+        </>
+        <TabToolbar.Refresh onClick={vi.fn()} />
+      </TabToolbar>
+    )
+    expect(screen.getByTestId('toolbar-more-filters')).toBeInTheDocument()
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(true)
+  })
+
   it('without collapse the row never collapses', () => {
     box.scroll = 900
     box.client = 600
