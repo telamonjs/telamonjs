@@ -527,11 +527,19 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
     .filter(ref => ref.module !== mod.name)
     .map(ref => `import { ${ref.client} } from '@/lib/api/${clientFile(ref.client)}'`)
   const optionLoaders = parents(loaderFields).map(
-    ref => `/** Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}). */
-// ponytail: first 100 parents${ref.displayField ? '' : ` by ${ref.display}`}; a search-as-you-type select when a parent list outgrows it
-export const ${optionsVar(ref)} = async (): Promise<Array<{ value: string; label: string }>> => {
-  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
-  return data.map((row) => ({ value: row.id, label: String(row.${displayPath(ref)}) }))
+    ref => `/**
+ * Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}): the first 100
+ * matching the typed \`search\` (the parent's list.search)${ref.displayField ? '' : `, by ${ref.display}`}${ref.generated ? ', and the saved `id` when that page leaves it out' : ''}.
+ */
+export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: string }>> => {
+  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, search${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
+${ref.generated ? `  const rows = [...data]
+  if (id && !rows.some((row) => row.id === id)) {
+    const saved = await ${ref.client}.getById(id).catch(() => undefined)
+    if (saved) rows.unshift(saved)
+  }
+  return rows.map` : `  // ponytail: a client the generator did not write offers \`list\` only: a saved row past this page shows no label
+  return data.map`}((row) => ({ value: row.id, label: String(row.${displayPath(ref)}) }))
 }`
   )
 
@@ -916,7 +924,7 @@ ${statusMore.join('\n')}
     param: ${q(f.column)},
     label: ${fieldMsg(mod, f)},
     queryKey: [${q(f.ref.module)}, 'options'],
-    load: async (search) => matching(await ${optionsVar(f.ref)}(), search),
+    load: (search) => ${optionsVar(f.ref)}(search),
   },`
       : `  {
     kind: 'options',
@@ -927,10 +935,6 @@ ${statusMore.join('\n')}
   )
   const panelConsts = panel.length
     ? `
-/** Case-insensitive match of a loaded option list, for the panel's search box. */
-const matching = (items: Array<{ value: string; label: string }>, search: string) =>
-  items.filter(item => item.label.toLowerCase().includes(search.toLowerCase()))
-
 /** The Filters panel: URL-backed, each active filter is a removable chip. */
 const FILTERS: UrlFilterDef[] = [
 ${panelDefs.join('\n')}
@@ -1025,7 +1029,7 @@ ${toolbarFilters}
   const queries = [
     ...(status ? [] : parentRefs.map(ref => `  const ${queryVar(ref)} = useQuery({
     queryKey: [${q(ref.module)}, 'options'],
-    queryFn: ${optionsVar(ref)},
+    queryFn: () => ${optionsVar(ref)}(),
     staleTime: 60_000,
   })`)),
     ...(status

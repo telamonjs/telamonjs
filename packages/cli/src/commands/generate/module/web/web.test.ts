@@ -248,6 +248,22 @@ describe('planWeb — single-file messages and menu', () => {
     }
   })
 
+  it('a ref select searches the parent list as the user types and keeps the saved parent past the first page', () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    expect(config).toMatch(/export const territoriesOptions = async \(\s*search\?: string,\s*id\?: string\s*\)/)
+    expect(config).toMatch(/territoriesApi\.list\(\{\s*page: 1,\s*pageSize: 100,\s*search,/)
+    // the saved parent, outside the page (beyond 100 or not matching), still shows its label
+    expect(config).toMatch(/if \(id && !rows\.some\(\(row\) => row\.id === id\)\) \{\s*const saved = await territoriesApi\s*\.getById\(id\)\s*\.catch\(\(\) => undefined\)\s*if \(saved\) rows\.unshift\(saved\)/)
+    expect(config).not.toContain('first 100 parents')
+    // react-query passes its context to a queryFn: the toolbar select calls the loader without it
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/page.tsx'), 'utf-8')
+    expect(page).toContain('queryFn: () => territoriesOptions(),')
+    // the Filters panel searches on the server too
+    const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/page.tsx'), 'utf-8')
+    expect(orders).toContain('load: (search) => communitiesOptions(search),')
+    expect(orders).not.toContain('matching(')
+  })
+
   it('a readOnly module has a header without actions and keeps the toolbar free of New', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/access-entries/page.tsx'), 'utf-8')
     expect(page).toContain('<AdminHeader title={msg(\'access-entries.title\')} />')
@@ -651,7 +667,7 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
   it('a self ref: its options come from the module itself, imported once', () => {
     const config = web('app/admin/categories/config.tsx')
     expect(config.match(/from '@\/lib\/api\/categories-client'/g)).toHaveLength(1)
-    expect(config).toContain('export const categoriesOptions = async ()')
+    expect(config).toMatch(/export const categoriesOptions = async \(\s*search\?: string,\s*id\?: string\s*\)/)
   })
 
   it('compiles against @telamonjs/ui (tsc --noEmit)', () => {
