@@ -7920,6 +7920,7 @@ Not sure which one fits? See the [decision trees](/docs/reference).
 | [ListPage](/docs/components/list-page) | The list of a module, rendered from its `CrudConfig`, with its dialogs |
 | [DataTable](/docs/components/data-table) | Table with sorting, filtering, pagination and row selection |
 | [ReportTable](/docs/components/report-table) | Read-only report table with "load more" pagination |
+| [SortableList](/docs/components/sortable-list) | A list the user reorders by dragging or with the arrow keys |
 | [QueryBuilder](/docs/components/query-builder) | Rule editor: nested AND/OR groups of `field operator value` rules |
 | [MobileCard](/docs/components/mobile-card) | Card rendering of table rows on small screens |
 | [QueryErrorState](/docs/components/query-error-state) | Error state of your own `useQuery`, with a pending "Try again" |
@@ -10982,6 +10983,94 @@ is short enough that the count adds nothing.
 
 - [DataTable](/docs/components/data-table) - Sorting, filtering, selection and row actions
 - [ExportButtons](/docs/components/export-button) - Export the same rows to CSV, Excel or PDF
+
+---
+
+# SortableList
+
+> A list the user reorders by dragging a handle or with the arrow keys, saved optimistically
+
+Source: apps/docs/content/docs/components/sortable-list.mdx
+
+A list whose order the user changes by hand: the steps of a sequence, the lessons of a course, the
+sections of a template. Drag an item by its handle (mouse or touch), or focus the handle and press
+the up and down arrow keys. Each move is announced and saved through `onReorder`.
+
+```tsx
+'use client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { SortableList } from '@telamonjs/ui'
+
+export function StepOrder({ sequenceId }: { sequenceId: string }) {
+  const qc = useQueryClient()
+  const key = ['steps', sequenceId]
+  const { data = [] } = useQuery({ queryKey: key, queryFn: () => stepsApi.list(sequenceId) })
+
+  return (
+    <SortableList
+      label='Steps'
+      items={data}
+      getId={s => s.id}
+      getLabel={s => s.name}
+      onReorder={ids => stepsApi.reorder(sequenceId, ids).then(() => qc.invalidateQueries({ queryKey: key }))}
+      renderItem={(s, { handle }) => (
+        <div className='flex items-center gap-2 rounded-md border p-2'>
+          {handle}
+          <span>{s.name}</span>
+        </div>
+      )}
+    />
+  )
+}
+```
+
+---
+
+## Behavior
+
+- **Handle**: `renderItem` places `handle`, a grip button named `Move <label>`. Only the handle
+  starts a drag, so the rest of the item keeps its own clicks and text selection; on touch screens
+  dragging the handle does not scroll the page.
+- **Keyboard**: with the handle focused, `↑` and `↓` move the item one place and keep the focus on
+  it. A move past either end does nothing.
+- **Pointer-only alternative**: `renderItem` also gets `moveUp`, `moveDown`, `isFirst` and `isLast`,
+  for buttons of your own (a way to reorder without dragging).
+- **Optimistic**: the list shows the new order at once and calls `onReorder` with every id in the
+  new order. A rejection puts the order of `items` back and toasts the error's message (or a
+  localized fallback). New `items` from the parent (a refetch) replace the local order.
+- **Disabled**: `disabled` turns the handles off; a text says why, as their tooltip
+  (`disabled='Clear the search to reorder'`).
+- **Accessibility**: each keyboard move is announced in a polite live region ("Call: position 2 of
+  3"); drags are announced too, and the handle carries the localized instructions.
+
+## Props
+
+<TypeTable
+  type={{
+    items: { description: 'The items, in their saved order', type: 'readonly T[]', required: true },
+    getId: { description: 'Stable id of an item; what onReorder receives', type: '(item: T) => string', required: true },
+    getLabel: { description: "The item's name in the handle label and the announcements", type: '(item: T) => string', default: 'the id' },
+    renderItem: { description: 'An item, with its handle and move helpers', type: '(item: T, controls: SortableItemControls) => ReactNode', required: true },
+    onReorder: { description: 'Saves every id in the new order; a rejection puts the order back', type: '(ids: string[]) => Promise<void> | void', required: true },
+    disabled: { description: 'Turns reordering off; a text is the reason shown', type: 'boolean | I18nText' },
+    label: { description: 'Accessible name of the list', type: 'I18nText' },
+    className: { description: 'Classes on the list', type: 'string' },
+    itemClassName: { description: 'Classes on each item', type: 'string' },
+  }}
+/>
+
+### SortableItemControls
+
+<TypeTable
+  type={{
+    handle: { description: 'The drag handle to place in the item', type: 'ReactNode', required: true },
+    index: { description: 'Position of the item, from 0', type: 'number', required: true },
+    isFirst: { description: 'The item is first', type: 'boolean', required: true },
+    isLast: { description: 'The item is last', type: 'boolean', required: true },
+    moveUp: { description: 'Moves it one place up and saves', type: '() => void', required: true },
+    moveDown: { description: 'Moves it one place down and saves', type: '() => void', required: true },
+  }}
+/>
 
 ---
 

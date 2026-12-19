@@ -250,6 +250,7 @@ Runtime:
 - `Skeleton`
 - `Slider`
 - `Sonner`
+- `SortableList`
 - `SplitDialogFrame`
 - `StatCard` — deprecated here, import from `@telamonjs/ui/cards`
 - `StatsGrid`
@@ -588,6 +589,7 @@ Types:
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
 - `QuickActionGridProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `ReorderHandler` (type)
 - `ReportLayoutProps` (type)
 - `ReportTableColumn` (type)
 - `ReportTableLabels` (type)
@@ -623,6 +625,8 @@ Types:
 - `SignInFormValues` (type)
 - `SingleMenuItem` (type)
 - `SortField` (type)
+- `SortableItemControls` (type)
+- `SortableListProps` (type)
 - `SplitDialogFrameProps` (type)
 - `StandardActionsConfig` (type)
 - `StatCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`

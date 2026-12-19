@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.59.0 (2026-12-19)
+
+- `@telamonjs/ui` `SortableList`: a list the user reorders by dragging an item's handle (mouse or touch) or with the arrow keys while the handle has the focus. Each move is announced and saved through `onReorder(ids)` optimistically, with the order put back on a rejection; `renderItem` gets the handle and `moveUp`/`moveDown`.
+
 ## ui 1.58.0 (2026-12-18)
 
 - `@telamonjs/ui` `Alert` takes `variant='warning'`: amber in light and dark (border, background, text and the icon), for something that needs attention but is not an error, announced as `role='status'` instead of interrupting as an alert.

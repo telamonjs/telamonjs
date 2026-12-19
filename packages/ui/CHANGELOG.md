@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.59.0
+
+### Minor Changes
+
+- `SortableList`: a list the user reorders by dragging an item's handle (mouse or touch) or, with the handle focused, with the up and down arrow keys. Each move is announced and saved through `onReorder(ids)` optimistically; a rejection puts the order back and toasts the error. `renderItem` gets the handle plus `moveUp`/`moveDown` for buttons of your own, and `disabled` takes the reason shown on the handles.
+
 ## 1.58.0
 
 ### Minor Changes
