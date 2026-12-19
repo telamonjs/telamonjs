@@ -79,10 +79,8 @@ export function SortableList<T>({
     onDragStart: ({ active }) => t('data.reorderPicked', { item: labelOf(String(active.id)) }),
     onDragOver: ({ active, over }) =>
       over ? t('data.reorderMoved', { item: labelOf(String(active.id)), position: position(over.id), total: ids.length }) : undefined,
-    onDragEnd: ({ active, over }) =>
-      over
-        ? t('data.reorderMoved', { item: labelOf(String(active.id)), position: position(over.id), total: ids.length })
-        : t('data.reorderCancelled', { item: labelOf(String(active.id)) }),
+    // a drop is announced once, by the list's own live region (moveTo), as a keyboard move is
+    onDragEnd: ({ active, over }) => (over ? undefined : t('data.reorderCancelled', { item: labelOf(String(active.id)) })),
     onDragCancel: ({ active }) => t('data.reorderCancelled', { item: labelOf(String(active.id)) }),
   }
 
