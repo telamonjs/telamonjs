@@ -357,6 +357,8 @@ describe('generate module — list.reorder', () => {
     ]) {
       expect(s).toContain(`    it('${name}', async () => {`)
     }
+    // the group may hold more rows than the three the case made (no within: every row of the suite)
+    expect(s).toContain('expect(await order(query)).toEqual([ids[2], ids[1], ids[0], ...ids.slice(3)])')
   })
 
   it('without within the group is every row; within a hand-written parent, two parents are a todo', async () => {

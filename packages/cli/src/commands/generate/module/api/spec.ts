@@ -685,9 +685,10 @@ function reorderCases(mod: NormalizedModule): string {
 
     it('a subset takes the places it held; the rows it leaves out keep theirs', async () => {
       const { query, ids } = await group()
-      // the middle row hidden (a filter): the first and the last swap places
+      // the second row hidden (a filter): the first and the third swap places, the rest stay
+      // (without a parent the group is every row of the suite, more than the three made here)
       expect((await reorder([ids[2], ids[0]])).status).toBe(204)
-      expect(await order(query)).toEqual([ids[2], ids[1], ids[0]])
+      expect(await order(query)).toEqual([ids[2], ids[1], ids[0], ...ids.slice(3)])
     })
 ${twoGroups}
     it('validates the body: a non-empty list of distinct uuids (400)', async () => {
