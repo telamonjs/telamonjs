@@ -1,5 +1,9 @@
 # Changelog
 
+## cli 1.23.0 (2026-12-19)
+
+- `@telamonjs/cli` `generate module`: `list.reorder: { field, within? }`, a list ordered by dragging. The `int` position is written by the server (out of the form and the bodies; a new row goes last), `within` keeps the order inside each parent, the API gets `PATCH /<name>/reorder { ids }` (every row of the group, one transaction, scope and parent checks, else 400), the list page drags once the parent filter is set and the parent's tab drags at once. Needs `@telamonjs/ui` 1.60.0 or later.
+
 ## ui 1.60.0 (2026-12-19)
 
 - `@telamonjs/ui` reorderable rows: `DataTable` `reorder` (a drag handle per row, the arrow keys on it, "Move up"/"Move down" in the row menu; off with the reason while a search, filter, column sort or partial page hides part of the order) and `ListPage` `list.reorder` (the paginated table, a `permission`, a `within` filter, a refetch after each save).

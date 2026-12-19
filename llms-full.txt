@@ -10248,7 +10248,9 @@ with the reason on the handles, while a search, a column sort or a toolbar filte
 `within` hides or moves rows, or while the page does not hold every row. `within` names the filter
 of the group the order lives in (the rows of one pipeline); whether it must be set is yours to say
 with `disabled` ("Filter by pipeline to reorder"), since the page may scope the rows another way
-(a tab of the parent's record).
+(a tab of the parent's record). Leave `defaultSortBy` out of a reorderable list: the server's default
+order should be the saved order, and a sort set on the list counts as a column sort, which turns
+dragging off.
 
 ---
 

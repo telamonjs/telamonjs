@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0
+
+### Minor Changes
+
+- `generate module`: `list.reorder: { field, within? }` makes a list reorderable by dragging. `field` is the module's required `int` position: the server writes it (out of the form and the create/update bodies), a new row goes last, and the list is ordered by it. `within` (a required `ref` in `list.filters`) keeps the order inside each parent. The API gets `PATCH /<name>/reorder { ids }` (the write permission; every row of the group, in one transaction, within the scope and the parent's visibility, else 400), the list page turns dragging on once the parent filter is set, and the parent's tab drags at once. The integration spec covers it. Needs `@telamonjs/ui` 1.60.0 or later in the app.
+
 ## 1.22.2
 
 ### Patch Changes
