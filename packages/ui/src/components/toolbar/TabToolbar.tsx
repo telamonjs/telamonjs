@@ -68,12 +68,39 @@ export interface StatPill {
 function TabToolbarRoot({
   children,
   className,
+  collapse,
 }: {
   children: React.ReactNode
   className?: string
+  /**
+   * `'auto'`: when the row does not fit (at any width, measured), the
+   * `TabToolbar.Secondary` children move into one "Filters (n)" popover button;
+   * search, status buttons and actions stay. Without it the row scrolls.
+   */
+  collapse?: 'auto'
 }) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const collapsed = useCollapse(ref, collapse === 'auto')
+  const items = React.Children.toArray(children)
+  const secondary = items.filter(isSecondary)
+  const content =
+    collapsed && secondary.length > 0 ? (
+      <>
+        {items.map(child =>
+          child === secondary[0] ? (
+            <SecondaryPopover key='telamonjs-secondary' items={secondary} />
+          ) : isSecondary(child) ? null : (
+            child
+          )
+        )}
+      </>
+    ) : (
+      children
+    )
   return (
     <div
+      ref={ref}
+      data-collapsed={collapsed || undefined}
       className={cn(
         'grid grid-cols-2 gap-2 px-4 py-2 border-b bg-background',
         'lg:flex lg:items-center lg:flex-nowrap lg:overflow-x-auto',
@@ -81,8 +108,70 @@ function TabToolbarRoot({
         className
       )}
     >
-      {children}
+      {content}
     </div>
+  )
+}
+
+/**
+ * Whether the row is collapsed: it collapses when its content is wider than
+ * the box, and expands again once the box is as wide as the content was.
+ */
+function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean): boolean {
+  const [collapsed, setCollapsed] = React.useState(false)
+  const needed = React.useRef(0)
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!enabled || !el) return
+    const measure = () => {
+      if (!collapsed && el.scrollWidth > el.clientWidth + 1) {
+        needed.current = el.scrollWidth
+        setCollapsed(true)
+      } else if (collapsed && el.clientWidth >= needed.current) {
+        setCollapsed(false)
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, enabled, collapsed])
+  return enabled && collapsed
+}
+
+/**
+ * Controls that may leave the row: with `<TabToolbar collapse='auto'>`, when
+ * the row does not fit they move into a "Filters (n)" popover. `active` counts
+ * the ones in use (a select off its default), shown as the button's `n`.
+ */
+function TabToolbarSecondary({ children }: { children: React.ReactNode; active?: number }) {
+  return <>{children}</>
+}
+
+const isSecondary = (child: unknown): child is React.ReactElement<{ children: React.ReactNode; active?: number }> =>
+  React.isValidElement(child) && child.type === TabToolbarSecondary
+
+function SecondaryPopover({
+  items,
+}: {
+  items: React.ReactElement<{ children: React.ReactNode; active?: number }>[]
+}) {
+  const t = useTelamonjsT()
+  const count = items.reduce((sum, item) => sum + (item.props.active ?? 0), 0)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant='outline' size='sm' className='h-8 gap-1.5' data-testid='toolbar-more-filters'>
+          <Filter className='h-3.5 w-3.5' />
+          {t('list.moreFilters', { count })}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align='start' className='flex w-auto max-w-[90vw] flex-col items-stretch gap-2'>
+        {items.map((item, i) => (
+          <React.Fragment key={i}>{item.props.children}</React.Fragment>
+        ))}
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -204,7 +293,7 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
           <div
             key={item.key}
             title={item.title}
-            className='flex items-center gap-1.5 px-2 py-1 text-xs'
+            className='flex h-8 items-center gap-1.5 px-2 text-xs'
           >
             <Icon className={cn('h-3.5 w-3.5', item.color)} />
             <span className='text-muted-foreground'>{item.label}</span>
@@ -785,6 +874,7 @@ function TabToolbarDateRange({
 // ============================================================================
 
 export const TabToolbar = Object.assign(TabToolbarRoot, {
+  Secondary: TabToolbarSecondary,
   Select: TabToolbarSelect,
   PeriodSelector: TabToolbarPeriodSelector,
   StatsPills: TabToolbarStatsPills,

@@ -1,10 +1,11 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { TabToolbar } from './TabToolbar'
 
 // The real Radix trigger, so the accessible name is checked on the actual combobox
 vi.unmock('../../ui/select')
+vi.unmock('../../ui/popover')
 
 describe('TabToolbar.AutoRefresh', () => {
   it('shows "Ao vivo" with the last update time and never spins', () => {
@@ -184,5 +185,85 @@ describe('TabToolbar.PeriodSelector', () => {
     expect(screen.getByRole('group', { name: 'Período' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '30 dias' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: '7 dias' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe("TabToolbar collapse='auto'", () => {
+  const box = { scroll: 0, client: 0 }
+  const observed = new Map<Element, () => void>()
+  const resize = () => observed.get(screen.getByPlaceholderText('Search').parentElement!.parentElement!)?.()
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => box.scroll)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box.client)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: () => void) {}
+        observe(el: Element) {
+          observed.set(el, this.cb)
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const toolbar = (collapse?: 'auto') => (
+    <TabToolbar collapse={collapse}>
+      <TabToolbar.Search placeholder='Search' value='' onChange={vi.fn()} />
+      <TabToolbar.Secondary active={1}>
+        <span>Region select</span>
+      </TabToolbar.Secondary>
+      <TabToolbar.Secondary>
+        <span>Pills</span>
+      </TabToolbar.Secondary>
+      <TabToolbar.Refresh onClick={vi.fn()} />
+    </TabToolbar>
+  )
+
+  it('keeps every control in the row while it fits', () => {
+    box.scroll = 500
+    box.client = 800
+    render(toolbar('auto'))
+    expect(screen.getByText('Region select')).toBeInTheDocument()
+    expect(screen.queryByTestId('toolbar-more-filters')).not.toBeInTheDocument()
+  })
+
+  it('moves the secondary controls into "Filters (n)" when the row overflows, and back when it fits', async () => {
+    box.scroll = 900
+    box.client = 600
+    render(toolbar('auto'))
+    const more = screen.getByTestId('toolbar-more-filters')
+    expect(more).toHaveTextContent('Filtros (1)')
+    expect(screen.queryByText('Region select')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search')).toBeInTheDocument()
+    await userEvent.click(more)
+    expect(await screen.findByText('Region select')).toBeInTheDocument()
+    expect(screen.getByText('Pills')).toBeInTheDocument()
+
+    box.client = 950
+    act(() => resize())
+    expect(screen.queryByTestId('toolbar-more-filters')).not.toBeInTheDocument()
+    expect(screen.getByText('Region select')).toBeInTheDocument()
+  })
+
+  it('without collapse the row never collapses', () => {
+    box.scroll = 900
+    box.client = 600
+    render(toolbar())
+    expect(screen.queryByTestId('toolbar-more-filters')).not.toBeInTheDocument()
+    expect(screen.getByText('Pills')).toBeInTheDocument()
+  })
+})
+
+describe('TabToolbar.StatsPills', () => {
+  it('has the height of the other toolbar controls', () => {
+    const Icon = () => null
+    render(<TabToolbar.StatsPills items={[{ key: 'a', label: 'Online', value: 3, icon: Icon, color: '' }]} />)
+    expect(screen.getByText('Online').parentElement).toHaveClass('h-8')
   })
 })

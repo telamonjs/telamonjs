@@ -10031,9 +10031,35 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?` |
 | `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option | `options`, `value`, `onChange`, `label?` |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
+| `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
-Root props: `children`, `className?`.
+Root props: `children`, `className?`, `collapse?: 'auto'`.
+
+### When the row does not fit
+
+By default a row wider than its box scrolls. With `collapse='auto'` the toolbar measures itself
+(at any width, not only on mobile) and, when the row does not fit, moves the controls wrapped in
+`TabToolbar.Secondary` into one "Filters (n)" popover button, `n` being the sum of their `active`.
+Search, status buttons and actions stay in the row; once the box is wide enough again, the
+controls come back:
+
+```tsx
+<TabToolbar collapse='auto'>
+  <TabToolbar.Search placeholder='Search...' urlParam='q' />
+  <TabToolbar.FilterButtons options={statuses} value={status} onChange={setStatus} />
+  <TabToolbar.Secondary active={region !== 'all' ? 1 : 0}>
+    <TabToolbar.Select aria-label='Region' options={regions} value={region} onChange={setRegion} />
+  </TabToolbar.Secondary>
+  <TabToolbar.Secondary>
+    <TabToolbar.StatsPills items={pills} />
+  </TabToolbar.Secondary>
+  <TabToolbar.Spacer />
+  <TabToolbar.Refresh onClick={refetch} />
+</TabToolbar>
+```
+
+Every control has the same height (`h-8`), the stat pills included.
 
 ### Search in the URL
 
