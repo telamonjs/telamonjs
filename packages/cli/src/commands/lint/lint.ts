@@ -80,7 +80,7 @@ function lineOfJsonKey(raw: string, path: string): number {
 /**
  * `i18n-untranslated` (warning): a key whose value in en/es is byte-for-byte
  * the same as in pt-BR -- a stub `writeModuleMessages` wrote that nobody has
- * translated yet. Reads either layout: `messages/<locale>.json` or
+ * translated yet. A value with no words (`hasWords`) is skipped. Reads either layout: `messages/<locale>.json` or
  * `messages/<locale>/<namespace>.json` (the namespace prefixes the keys).
  */
 function i18nUntranslatedFindings(messagesDir: string): Finding[] {
@@ -95,7 +95,7 @@ function i18nUntranslatedFindings(messagesDir: string): Finding[] {
   for (const locale of targets) {
     for (const { file, raw, messages } of read(locale)) {
       for (const [path, value] of Object.entries(messages)) {
-        if (pt[path] === value) {
+        if (pt[path] === value && hasWords(value)) {
           out.push({
             rule: 'i18n-untranslated',
             severity: 'warning',
@@ -109,6 +109,14 @@ function i18nUntranslatedFindings(messagesDir: string): Finding[] {
   }
   return out
 }
+
+/**
+ * Whether a message has text to translate: a letter outside its innermost
+ * `{...}` groups. An ICU number format (`{value, number, ::currency/BRL}`) or
+ * `{n}/{total}` reads the same in every locale; a plural keeps its keywords
+ * (`one`, `other`) once its branches go, so it still counts.
+ */
+const hasWords = (value: string) => /\p{L}/u.test(value.replace(/\{[^{}]*\}/g, ''))
 
 /** eslint-stylish–like output. */
 export function printReport(report: LintReport, cwd = process.cwd()): void {

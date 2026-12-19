@@ -484,7 +484,7 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` (type-only imports pass) — use `getIcon('Name')` from `@/lib/icons` |
 | `button-icon-size` | warning | a capitalized JSX child of `<Button>` (not `asChild`) with a literal `className` lacking `h-4 w-4`/`size-4` — icons in Button use `mr-2 h-4 w-4` |
 | `i18n-literal-in-config` | error | in an app with `messages/`, a `title`/`label`/`header`/`placeholder`/`description` in `config.tsx` is a pt-BR string literal — use `msg('<key>')` |
-| `i18n-untranslated` | warning | a key in the `en` or `es` messages has the same value as in `pt-BR` (a stub nobody translated); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
+| `i18n-untranslated` | warning | a key in the `en` or `es` messages has the same value as in `pt-BR` (a stub nobody translated), unless it has no words outside its `{arguments}` (an ICU number format); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | a root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`); `telamonjs migrate` rewrites it |
 | `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the mounted `Sonner` — use `notify` (and `Sonner`) |
 

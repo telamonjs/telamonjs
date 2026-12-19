@@ -5,5 +5,11 @@
     "fields": {
       "nome": "Nome"
     }
+  },
+  "common": {
+    "money": "{value, number, ::currency/BRL}",
+    "percent": "{value, number, ::percent}",
+    "position": "{n}/{total}",
+    "items": "{count, plural, one {# item} other {# itens}}"
   }
 }

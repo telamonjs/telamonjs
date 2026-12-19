@@ -55,9 +55,17 @@ describe('i18n-untranslated', () => {
     const en = findings.filter((f) => f.file.endsWith('en.json'))
     const es = findings.filter((f) => f.file.endsWith('es.json'))
     // en.json only left `title` untranslated; es.json is a full untranslated stub.
+    // Both copy `common`: only its plural has words to translate.
     expect(en.map((f) => f.message).join()).toContain('produtos.title')
-    expect(en).toHaveLength(1)
-    expect(es).toHaveLength(3)
+    expect(en.map((f) => f.message)).toEqual([expect.stringContaining('produtos.title'), expect.stringContaining('common.items')])
+    expect(es).toHaveLength(4)
+  })
+
+  it('a value with no word outside its {arguments} (an ICU number format, "{n}/{total}") is the same in every locale: not flagged', () => {
+    const findings = lintProject(adminDir).findings.filter((f) => f.rule === 'i18n-untranslated')
+    for (const key of ['common.money', 'common.percent', 'common.position']) {
+      expect(findings.some((f) => f.message.includes(`\`${key}\``)), key).toBe(false)
+    }
   })
 
   it('a project with no messages/ dir gets no i18n-untranslated findings', () => {
