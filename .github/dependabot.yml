@@ -3,16 +3,28 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    # a PR is not rewritten on every push to main (the lockfile changes with each release);
+    # comment `@dependabot rebase` on it when it is time to merge
+    rebase-strategy: disabled
     groups:
       actions:
         patterns: ['*']
 
   - package-ecosystem: npm
-    directory: /
+    # apps/example is generated from the CLI's app template: both get the same bump in the
+    # same PR, or `pnpm example:generate --check` fails on the drift
+    directories:
+      - /
+      - /packages/cli/templates/app
     schedule:
-      interval: weekly
+      interval: monthly
+    rebase-strategy: disabled
     open-pull-requests-limit: 5
+    # a major version is a migration: planned work, not a weekly PR
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
