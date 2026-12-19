@@ -8,7 +8,7 @@ import { Checkbox } from '../../ui/checkbox'
 import { DataTableActions } from '../../components/data/DataTableActions'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
-import { RowReorderHandle } from './reorder-rows'
+import { ReorderCell } from './reorder-rows'
 
 /**
  * Expand state handed to the table through `useReactTable({ meta })` so the
@@ -169,7 +169,9 @@ export function useSpecialColumns<TData, TValue>({
         id: 'reorder',
         // an empty <th> fails axe's empty-table-header; export ignores it by id
         header: () => <span className='sr-only'>{t('data.reorderColumn')}</span>,
-        cell: ({ row }) => <RowReorderHandle id={row.id} />,
+        // a stable component: flexRender mounts a cell function as a component, so an inline
+        // one would remount the handle (and drop its focus) each time the columns rebuild
+        cell: ReorderCell,
         enableSorting: false,
         enableColumnFilter: false,
         enableHiding: false,

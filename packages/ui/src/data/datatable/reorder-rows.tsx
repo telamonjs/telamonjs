@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, type ComponentProps, type ReactNode
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import type { CellContext } from '@tanstack/react-table'
 import { cn } from '../../utils/cn'
 import { ReorderHandle } from '../reorder-handle'
 import { useReorderDnd, type useReorder } from '../use-reorder'
@@ -88,4 +89,13 @@ export function RowReorderHandle({ id }: { id: string }) {
       onArrow={delta => state.moveBy(id, delta)}
     />
   )
+}
+
+/**
+ * The cell of the reorder column, a stable component: flexRender mounts a cell
+ * function as a component, so an inline one would remount the handle (and drop
+ * its focus) each time the columns rebuild. @internal
+ */
+export function ReorderCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
+  return <RowReorderHandle id={row.id} />
 }

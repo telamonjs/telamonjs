@@ -91,6 +91,18 @@ describe('DataTable reorder', () => {
       expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c'])
     })
 
+    it('a keyboard move keeps the focus on the same handle, with the row menu on (the columns rebuild)', async () => {
+      setup({ actionsConfig: { standard: { view: false, edit: false, delete: false } } })
+      const lead = handle('Lead')
+      lead.focus()
+      await act(async () => {
+        fireEvent.keyDown(lead, { key: 'ArrowDown' })
+      })
+      expect(names()).toEqual(['Proposal', 'Lead', 'Won'])
+      expect(handle('Lead')).toBe(lead)
+      expect(lead).toHaveFocus()
+    })
+
     it('the row menu offers Move up and Move down, the first row no Move up', async () => {
       const user = userEvent.setup()
       const { onReorder } = setup({ actionsConfig: { standard: { view: false, edit: false, delete: false } } })
