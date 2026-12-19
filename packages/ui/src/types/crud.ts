@@ -187,6 +187,15 @@ export interface ToolbarFilterConfig {
   /** Display mode: 'buttons' (ButtonGroup) or 'select' (compact dropdown). Default: 'buttons' */
   displayMode?: 'buttons' | 'select'
   /**
+   * Row counts of the buttons, by option value: the list calls it with its
+   * search and filters minus this filter's own key (`page: 1`), and refetches
+   * when they change or the list's query is invalidated. The "no filter"
+   * option (`allValue`, else the first) gets the sum; an option's own `count`
+   * wins. E.g. `counts: params => api.statusCounts(params)` resolving
+   * `{ OPEN: 12, CLOSED: 30 }`.
+   */
+  counts?: (params: ListQueryParams) => Promise<Record<string, number>>
+  /**
    * Buttons only: show the "no filter" option (`allValue`, else the first
    * option) as the LAST button, with its label and `count`, instead of hiding
    * it. Default `false`: the reset is the active button toggled off.
