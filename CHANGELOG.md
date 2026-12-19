@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.56.0 (2026-12-18)
+
+- `@telamonjs/ui` `TriageQueue` takes `fill`: the queue takes its parent's height and the focused item the height left between the counter and the actions, so a `renderItem` with `h-full` (a document preview beside a decision form) fills it. The item and the side list scroll on their own; on small screens the side list stays short above the item.
+
 ## cli 1.22.1, ui 1.55.2 (2026-12-18)
 
 - `@telamonjs/cli` `generate module`: the select of a `ref` searches the parent list as the user types instead of offering only the first 100 parents, and a saved parent outside the returned page still shows its label (generated parents). The Filters panel's ref filters search the same way.

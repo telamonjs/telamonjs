@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.56.0
+
+### Minor Changes
+
+- `TriageQueue` takes `fill`: the queue takes its parent's height and the focused item the height left between the counter and the actions, so a `renderItem` with `h-full` (a document preview beside a decision form) fills it instead of a fixed height. The item and the side list scroll on their own; on small screens the side list stays short above the item.
+
 ## 1.55.2
 
 ### Patch Changes

@@ -19466,6 +19466,11 @@ export function ReceiptReview() {
   drop; new ones appear in place.
 - **Counter**: "N of M", where M is the number of items still in the queue and N the position of
   the focused one among them.
+- **Height**: by default the focused item is as tall as its content. With `fill`, the queue takes
+  its parent's height (give the parent one, e.g. `h-[calc(100dvh-8rem)]` or a flex child with
+  `min-h-0`) and the focused item takes what is left between the counter and the actions, so a
+  `renderItem` with `h-full` (a document preview next to a form, say) fills it. The item and the
+  side list scroll on their own; on small screens the side list stays short above the item.
 - **Empty**: with no items left, `empty` renders, or a localized empty state when it is omitted.
 - **Accessibility**: the focused root has a visible ring; every action is also a button whose
   `title` and `aria-keyshortcuts` carry its key; the side list marks the focused row with
@@ -19483,6 +19488,7 @@ export function ReceiptReview() {
     actions: { description: 'The decisions, each a button and a single-key shortcut', type: 'readonly TriageAction<T>[]', required: true },
     empty: { description: 'Shown when no items remain', type: 'ReactNode', default: 'localized empty state' },
     label: { description: 'Accessible name of the queue, for several on one page', type: 'I18nText', default: '"Triage queue"' },
+    fill: { description: "The queue takes its parent's height and the focused item the rest of it", type: 'boolean', default: 'false' },
     className: { description: 'Classes on the root', type: 'string' },
   }}
 />
