@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.57.0
+
+### Minor Changes
+
+- `maskType: 'cpfCnpj'` on a `masked` field: a CPF mask up to 11 digits that switches to the CNPJ mask at the 12th, for a field that takes either a person or a company (as `tel` switches between landline and mobile). A saved value of digits only shows formatted.
+
 ## 1.56.0
 
 ### Minor Changes

@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.57.0 (2026-12-18)
+
+- `@telamonjs/ui` `maskType: 'cpfCnpj'` on a `masked` field: a CPF mask up to 11 digits that switches to the CNPJ mask at the 12th, for a field that takes a person or a company. A saved value of digits only shows formatted.
+
 ## ui 1.56.0 (2026-12-18)
 
 - `@telamonjs/ui` `TriageQueue` takes `fill`: the queue takes its parent's height and the focused item the height left between the counter and the actions, so a `renderItem` with `h-full` (a document preview beside a decision form) fills it. The item and the side list scroll on their own; on small screens the side list stays short above the item.
