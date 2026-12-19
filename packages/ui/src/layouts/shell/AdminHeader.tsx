@@ -21,6 +21,17 @@ export interface AdminHeaderProps {
   /** Second line, small: a literal, a `msg()` or any ReactNode (rendered as is) */
   description?: I18nText | ReactNode
   /**
+   * A short line above the title, naming where the page sits (`'Sales · Setup'`):
+   * a literal or `msg()`.
+   */
+  eyebrow?: I18nText
+  /**
+   * `'compact'`: one slim row (about 48 px; 56 with an `eyebrow`) for a section
+   * header above a toolbar: smaller icon and title, the description on the title's
+   * line. Default `'default'`. Without the bottom border: `className='border-b-0'`.
+   */
+  density?: 'default' | 'compact'
+  /**
    * Badges right after the title (e.g. a `StatusBadge` and stat badges). They
    * wrap under the title on narrow screens; the actions stay at the right.
    */
@@ -82,6 +93,8 @@ function renderAdminHeaderIcon(
 export function AdminHeader({
   title,
   description,
+  eyebrow,
+  density = 'default',
   badges,
   icon,
   status,
@@ -132,36 +145,50 @@ export function AdminHeader({
   const onToggle = onFullscreenToggleProp ?? shell?.toggleFullscreen
   const showFullscreen = allowFullscreen && !!onToggle && !isMobile
 
+  const dense = density === 'compact'
+  const hasDescription =
+    !isMobile && description != null && description !== false && description !== ''
+  const descriptionNode = hasDescription && (
+    // div, not p: a ReactNode description may hold block elements
+    <div className='text-xs text-muted-foreground truncate'>
+      {isMessageRef(description) ? text(description) : description}
+    </div>
+  )
+
   return (
     <div
+      data-density={density}
       className={cn(
         'flex items-center justify-between border-b bg-background/95 backdrop-blur-sm shrink-0',
-        isMobile ? 'gap-2 px-3 py-2' : 'px-4 py-3',
+        isMobile ? 'gap-2 px-3 py-2' : dense ? 'gap-2 px-4 py-1.5 min-h-12' : 'px-4 py-3',
         className
       )}
     >
       <div className='flex items-center gap-2.5 min-w-0'>
         {icon && (
-          <div className='p-2 rounded-lg bg-primary/10 shrink-0'>
-            {renderAdminHeaderIcon(icon, 'h-5 w-5 text-primary')}
+          <div className={cn('rounded-lg bg-primary/10 shrink-0', dense ? 'p-1.5' : 'p-2')}>
+            {renderAdminHeaderIcon(icon, cn('text-primary', dense ? 'h-4 w-4' : 'h-5 w-5'))}
           </div>
         )}
         <div className='min-w-0'>
-          <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-            <h1 className='min-w-0 max-w-full text-lg font-semibold truncate leading-tight'>
+          {eyebrow != null && eyebrow !== '' && (
+            <div className='text-[11px] font-medium leading-tight text-muted-foreground truncate'>
+              {text(eyebrow)}
+            </div>
+          )}
+          <div className={cn('flex items-center gap-x-2 gap-y-1', dense ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
+            <h1
+              className={cn(
+                'min-w-0 max-w-full font-semibold truncate leading-tight',
+                dense ? 'text-base' : 'text-lg'
+              )}
+            >
               {text(title)}
             </h1>
             {badges}
+            {dense && descriptionNode}
           </div>
-          {!isMobile &&
-            description != null &&
-            description !== false &&
-            description !== '' && (
-              // div, not p: a ReactNode description may hold block elements
-              <div className='text-xs text-muted-foreground truncate'>
-                {isMessageRef(description) ? text(description) : description}
-              </div>
-            )}
+          {!dense && descriptionNode}
         </div>
       </div>
       <div className='flex items-center gap-2 shrink-0'>

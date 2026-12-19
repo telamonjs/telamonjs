@@ -1037,7 +1037,7 @@ Portuguese.
 | `button-icon-size` | warning | An icon inside a `Button` whose `className` lacks `h-4 w-4` or `size-4` |
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
-| `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`, unless it has no words outside its `{arguments}` (an ICU number format); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
+| `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`, unless it has no words outside its `{arguments}` (an ICU number format), its words are all acronyms (`IMEI`, `{n} SKU`), or `messages/identical.json` lists it ([see below](#values-that-stay-the-same)); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
 | `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the `Sonner` toaster apps mount. Use `notify` (and `Sonner`): see [Notifications](/docs/hooks#notifications) |
 
@@ -1049,6 +1049,25 @@ To silence a deliberate exception, add a comment to the flagged file:
 
 List several rules separated by commas, or name none to disable every rule in that
 file.
+
+### Values that stay the same
+
+Some texts are right as they are in another locale: a loanword the source already uses
+(`Status`, `Dashboard`), a unit (`{value} km/h`), a word spelled alike in a related language
+(`Cancelar` in Spanish). List them in `messages/identical.json`, next to the locale files (either
+layout), instead of disabling the rule for a whole messages file:
+
+```json
+{
+  "*": { "values": ["Status", "Dashboard", "{value} km/h"] },
+  "es": { "values": ["Cancelar", "Cliente"], "keys": ["units.*", "reports.codes.**"] }
+}
+```
+
+The top-level keys are target locales, `"*"` being every one. `values` are exact texts, matched
+in any key; `keys` are message keys or globs, where `*` is one segment and `**` any number of
+them. Values made only of acronyms (2 to 6 capitals or digits: `IMEI`, `{count} RFID`) are skipped
+without a list.
 
 ---
 
@@ -4022,6 +4041,13 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
             <SemanticCard title='Contact' icon={PhoneIcon} color='green'>
               <SemanticField label='Phone' value={customer.phone} icon={PhoneIcon} />
               <SemanticField label='E-mail' value={customer.email} />
+              {/* href (+ permission) makes the value a RecordLink; value may be any node */}
+              <SemanticField
+                label='Account manager'
+                value={customer.manager?.name}
+                href={`/admin/users/${customer.manager?.id}`}
+                permission='users.read'
+              />
             </SemanticCard>
           </div>
         </div>
@@ -5860,6 +5886,8 @@ import { fmtText } from '@telamonjs/ui/i18n'
 stats: {
   items: [
     { label: msg('orders.created'), value: (o) => fmtText.date(o.createdAt) },      // 'short' | 'medium' | 'long'
+    { label: msg('orders.sent'), value: (o) => fmtText.dateTime(o.sentAt) },        // with the time: '05/03/2026, 15:07'
+    { label: msg('orders.weight'), value: (o) => fmtText.number(o.kg, { maximumFractionDigits: 1 }) }, // Intl options
     { label: msg('orders.due'), value: (o) => fmtText.civilDate(o.dueDate, 'long') }, // date-only, no shift
     { label: msg('orders.total'), value: (o) => fmtText.currency(o.total) },         // or fmtText.currency(v, 'USD')
   ],
@@ -5868,10 +5896,44 @@ stats: {
 
 The refs are plain `{ key, values }` objects, so they cross the server → client boundary like any
 `msg()`. They need the library messages in the tree (`mergeTelamonjsMessages`), as every library text
-does. `fmtText.civilDate` of null, undefined or an invalid value is `''`.
+does. `fmtText.civilDate` of null, undefined or an invalid value is `''`. `fmtText.number` takes the
+same `Intl.NumberFormatOptions` as `useFormat().number` (`{ style: 'unit', unit: 'kilometer-per-hour' }`).
 
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.
+
+## In Server Components
+
+`@telamonjs/ui/i18n` is safe to import in a Server Component:
+its hooks and providers are client modules (`'use client'`), and the rest is plain code. On the
+server you can call `msg`, `isMessageRef`, `fmtText`, `telamonjsMessages`, `mergeTelamonjsMessages`,
+`TELAMONJS_LOCALES`, `DEFAULT_LOCALE`, `isTelamonjsLocale` and the `DEFAULT_*` constants, so a
+navigation config built with `msg()` can decide a `redirect()` on the server:
+
+```tsx
+// app/admin/reports/page.tsx (a Server Component)
+import { redirect } from 'next/navigation'
+import { menuFor } from '@/config/menu' // built with msg()
+
+export default async function Page() {
+  const first = menuFor(await getSessionPermissions())[0]
+  redirect(first?.href ?? '/admin')
+}
+```
+
+A text slot read on the server: a literal passes, a ref goes through next-intl:
+
+```tsx
+import { getTranslations } from 'next-intl/server'
+import { isMessageRef } from '@telamonjs/ui/i18n'
+
+const t = await getTranslations()
+const title = isMessageRef(item.title) ? t(item.title.key, item.title.values) : item.title
+```
+
+The hooks (`useText`, `useFormat`, `useTelamonjsT`) stay client-only. A `fmtText` ref is meant for an
+`I18nText` slot that a client component renders; to format on the server, use next-intl's
+`getFormatter()`.
 
 ## Validation (zod)
 
@@ -9720,6 +9782,8 @@ import { AdminHeader } from '@telamonjs/ui'
 | --- | --- | --- | --- |
 | `title` | `I18nText` | - | Page title (required) |
 | `description` | `I18nText \| ReactNode` | - | Secondary line under the title, small |
+| `eyebrow` | `I18nText` | - | A short line above the title, naming where the page sits (`'Sales · Setup'`) |
+| `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row (about 48 px, 56 with an `eyebrow`): smaller icon and title, the description on the title's line ([see below](#compact-density)) |
 | `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
 | `icon` | `string \| IconComponent` | - | Header icon — string key resolved via `getIcon()` (preferred) or a direct component |
 | `status` | `DashboardStatus` | - | Status indicator (`'online' \| 'offline' \| 'loading' \| 'error'`) |
@@ -9750,6 +9814,26 @@ import { AdminHeader } from '@telamonjs/ui'
 ```
 
 ---
+
+## Compact density
+
+A section header above a toolbar (a map and a list below it) should not cost a tall bar.
+`density='compact'` keeps the same parts in one slim row; `eyebrow` names where the page sits, and
+`className='border-b-0'` drops the bottom border when the toolbar below already draws one:
+
+```tsx
+<AdminHeader
+  eyebrow='Sales · Work'
+  title='Orders'
+  icon='ShoppingCart'
+  density='compact'
+  className='border-b-0'
+  actions={<Button size='sm'>New order</Button>}
+/>
+```
+
+`density` is how tall the header is; `inSection` (below) is what an `AdminTabs`/`AdminPortal`
+section keeps of it.
 
 ## Inside a section
 
@@ -20005,7 +20089,9 @@ export function ReceiptReview() {
   them as action keys.
 - **Where keys are read**: on the component root, not on the document. The root is focusable
   (`Tab` to it, or click anywhere inside it), and a click on an action button hands the focus back
-  to it, so several queues on one page never react to the same key.
+  to it, so several queues on one page never react to the same key. With `autoFocus`, the queue
+  takes the focus once its first items arrive (a page whose main task is the queue), unless the
+  user is typing in a field.
 - **Optimistic**: a decided item leaves the queue at once. If `onAct` rejects, the item returns
   to its place, takes the focus again and a toast shows the error's message (or a localized
   fallback). An item cannot be decided again while its `onAct` or `undo` is in flight.
@@ -20039,6 +20125,7 @@ export function ReceiptReview() {
     empty: { description: 'Shown when no items remain', type: 'ReactNode', default: 'localized empty state' },
     label: { description: 'Accessible name of the queue, for several on one page', type: 'I18nText', default: '"Triage queue"' },
     fill: { description: "The queue takes its parent's height and the focused item the rest of it", type: 'boolean', default: 'false' },
+    autoFocus: { description: 'Focus the queue once its first items arrive, so the shortcuts work without a click; never taken from a field the user is typing in', type: 'boolean', default: 'false' },
     className: { description: 'Classes on the root', type: 'string' },
   }}
 />
@@ -20414,8 +20501,12 @@ export function Help() {
 - **Closing** (X, Esc, a click outside) removes the param with `router.replace`, keeping the
   other params.
 - **Articles**: `getArticles(key)` returns the articles for that key, already in display order.
-  It is a plain function, so keep the lookup cheap (a map, or data your page already loaded).
-  With none, a localized line says there is no guide for the screen yet.
+  A synchronous lookup is called on every render, so keep it cheap (a map, or data your page
+  already loaded). It may instead return a Promise (articles from an API): the drawer shows a
+  skeleton (`role="status"`) until it resolves, an error line if it rejects, and calls it once per
+  key, again after an `onRead`/`onUnread` promise settles (keeping the articles on screen while it
+  reloads, so the new `readAt` shows). `getArticle` may be async the same way. With no articles, a
+  localized line says there is no guide for the screen yet.
 - **Tabs**: with `extraTab`, the drawer has two tabs, "On this screen" and yours. Without it, the
   articles render with no tab bar.
 - **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
@@ -20475,13 +20566,13 @@ const importProducts: HelpArticle = {
 
 <TypeTable
   type={{
-    getArticles: { description: 'The articles for the key in the URL param', type: '(key: string) => readonly HelpArticle[]', required: true },
-    getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link"', type: '(id: string) => HelpArticle | undefined' },
+    getArticles: { description: 'The articles for the key in the URL param; may return a Promise (skeleton while it resolves)', type: '(key: string) => readonly HelpArticle[] | Promise<readonly HelpArticle[]>', required: true },
+    getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link". May return a Promise', type: '(id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>' },
     param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
     extraTab: { description: 'A second tab after "On this screen"', type: '{ label: I18nText; content: ReactNode }' },
     searchable: { description: 'A search box filtering the "On this screen" articles by title', type: 'boolean', default: 'false' },
-    onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void' },
-    onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void' },
+    onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
+    onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
   }}
 />

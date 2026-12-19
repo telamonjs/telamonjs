@@ -473,6 +473,13 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
             <SemanticCard title='Contact' icon={PhoneIcon} color='green'>
               <SemanticField label='Phone' value={customer.phone} icon={PhoneIcon} />
               <SemanticField label='E-mail' value={customer.email} />
+              {/* href (+ permission) makes the value a RecordLink; value may be any node */}
+              <SemanticField
+                label='Account manager'
+                value={customer.manager?.name}
+                href={`/admin/users/${customer.manager?.id}`}
+                permission='users.read'
+              />
             </SemanticCard>
           </div>
         </div>

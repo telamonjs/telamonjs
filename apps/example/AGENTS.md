@@ -484,9 +484,11 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `icons-from-registry` | error | `config.tsx` imports from `lucide-react` (type-only imports pass) — use `getIcon('Name')` from `@/lib/icons` |
 | `button-icon-size` | warning | a capitalized JSX child of `<Button>` (not `asChild`) with a literal `className` lacking `h-4 w-4`/`size-4` — icons in Button use `mr-2 h-4 w-4` |
 | `i18n-literal-in-config` | error | in an app with `messages/`, a `title`/`label`/`header`/`placeholder`/`description` in `config.tsx` is a pt-BR string literal — use `msg('<key>')` |
-| `i18n-untranslated` | warning | a key in the `en` or `es` messages has the same value as in `pt-BR` (a stub nobody translated), unless it has no words outside its `{arguments}` (an ICU number format); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
+| `i18n-untranslated` | warning | a key in the `en` or `es` messages has the same value as in `pt-BR` (a stub nobody translated), unless it has no words outside its `{arguments}` (an ICU number format), its words are all acronyms (`IMEI`, `{n} SKU`), or `messages/identical.json` lists it; reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | a root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`); `telamonjs migrate` rewrites it |
 | `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the mounted `Sonner` — use `notify` (and `Sonner`) |
+
+A value meant to stay the same as `pt-BR` (a loanword such as `Status`, a unit, a word spelled alike in the target language) goes in `messages/identical.json`, by locale (`"*"` for every one): `{ "*": { "values": ["Status", "{value} km/h"] }, "es": { "values": ["Cancelar"], "keys": ["units.*"] } }` — `values` are exact texts, `keys` are keys or globs (`*` one segment, `**` any). Never disable `i18n-untranslated` for a whole messages file.
 
 The linter only reports what it can prove in the AST (spreads, computed values and unresolvable components are skipped, never flagged). Per-file escape for a justified exception: `// telamonjs-lint-disable-file <rule>[, <rule>]` at the top of the *flagged* file (no rule = all rules) — always with a one-line reason next to it (e.g. a legitimate `[id]/page.tsx` for a long timeline).
 

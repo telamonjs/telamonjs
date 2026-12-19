@@ -69,8 +69,12 @@ export function Help() {
 - **Closing** (X, Esc, a click outside) removes the param with `router.replace`, keeping the
   other params.
 - **Articles**: `getArticles(key)` returns the articles for that key, already in display order.
-  It is a plain function, so keep the lookup cheap (a map, or data your page already loaded).
-  With none, a localized line says there is no guide for the screen yet.
+  A synchronous lookup is called on every render, so keep it cheap (a map, or data your page
+  already loaded). It may instead return a Promise (articles from an API): the drawer shows a
+  skeleton (`role="status"`) until it resolves, an error line if it rejects, and calls it once per
+  key, again after an `onRead`/`onUnread` promise settles (keeping the articles on screen while it
+  reloads, so the new `readAt` shows). `getArticle` may be async the same way. With no articles, a
+  localized line says there is no guide for the screen yet.
 - **Tabs**: with `extraTab`, the drawer has two tabs, "On this screen" and yours. Without it, the
   articles render with no tab bar.
 - **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
@@ -130,13 +134,13 @@ const importProducts: HelpArticle = {
 
 <TypeTable
   type={{
-    getArticles: { description: 'The articles for the key in the URL param', type: '(key: string) => readonly HelpArticle[]', required: true },
-    getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link"', type: '(id: string) => HelpArticle | undefined' },
+    getArticles: { description: 'The articles for the key in the URL param; may return a Promise (skeleton while it resolves)', type: '(key: string) => readonly HelpArticle[] | Promise<readonly HelpArticle[]>', required: true },
+    getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link". May return a Promise', type: '(id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>' },
     param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
     extraTab: { description: 'A second tab after "On this screen"', type: '{ label: I18nText; content: ReactNode }' },
     searchable: { description: 'A search box filtering the "On this screen" articles by title', type: 'boolean', default: 'false' },
-    onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void' },
-    onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void' },
+    onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
+    onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
   }}
 />

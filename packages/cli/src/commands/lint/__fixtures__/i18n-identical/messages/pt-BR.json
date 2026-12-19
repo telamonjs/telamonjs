@@ -1,0 +1,12 @@
+{
+  "devices": {
+    "title": "Dispositivos",
+    "status": "Status",
+    "imei": "IMEI",
+    "tags": "{count} RFID / SKU",
+    "speed": "{value} km/h",
+    "cancel": "Cancelar",
+    "units": { "weight": "kg", "distance": "km" },
+    "ids": { "a": { "b": "Código interno" } }
+  }
+}

@@ -11,6 +11,7 @@ import { useUrlSync } from '../../hooks/useUrlSync'
 import { fold } from '../../utils/fold'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
+import { Skeleton } from '../../ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs'
 
@@ -36,13 +37,17 @@ export interface HelpArticle {
 }
 
 export interface HelpDrawerProps {
-  /** The articles for a key (the URL param's value: a screen, area or section of your app). */
-  getArticles: (key: string) => readonly HelpArticle[]
+  /**
+   * The articles for a key (the URL param's value: a screen, area or section of your app). May
+   * return a Promise (articles fetched from an API): the drawer shows a skeleton until it
+   * resolves, calls it again when the key changes and after `onRead`/`onUnread` settle.
+   */
+  getArticles: (key: string) => readonly HelpArticle[] | Promise<readonly HelpArticle[]>
   /**
    * One article by id, tried before `getArticles`: when it finds one, the drawer shows that article
-   * alone. Also turns on "Copy link" on each article (`?<param>=<article id>`).
+   * alone. Also turns on "Copy link" on each article (`?<param>=<article id>`). May return a Promise.
    */
-  getArticle?: (id: string) => HelpArticle | undefined
+  getArticle?: (id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>
   /** URL param that opens the drawer; its value is the key. Default: `'help'`. */
   param?: string
   /** A second tab after "On this screen" (a search, a contact form, a glossary). */
@@ -50,11 +55,59 @@ export interface HelpDrawerProps {
   /** A search box over the "On this screen" articles, by title (case- and accent-insensitive). */
   searchable?: boolean
   /** Shows "Mark as read" on each article not yet read (no `readAt`). */
-  onRead?: (articleId: string) => void
+  onRead?: (articleId: string) => void | Promise<void>
   /** Shows "Mark as unread" on each article with `readAt`. */
-  onUnread?: (articleId: string) => void
+  onUnread?: (articleId: string) => void | Promise<void>
   /** Drawer title. Default: "Help". */
   title?: I18nText
+}
+
+/** What "On this screen" shows: the articles, or a fetch still running or failed. */
+type Loaded = readonly HelpArticle[] | 'loading' | 'failed'
+
+const isPromise = <T,>(v: T | Promise<T>): v is Promise<T> =>
+  typeof (v as { then?: unknown } | null)?.then === 'function'
+
+/**
+ * The articles of `key`: a synchronous lookup renders on the spot (called each render, as
+ * before); a Promise is started once per key and `version` and awaited, the last result kept
+ * while a reload runs.
+ */
+function useArticles(
+  key: string | null,
+  version: number,
+  getArticles: HelpDrawerProps['getArticles'],
+  getArticle: HelpDrawerProps['getArticle']
+): Loaded {
+  const [started, setStarted] = useState<{
+    key: string
+    version: number
+    promise: Promise<readonly HelpArticle[]>
+  } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; articles: Loaded } | null>(null)
+  let now: readonly HelpArticle[] | Promise<readonly HelpArticle[]> = []
+  if (key && started?.key === key && started.version === version) {
+    now = started.promise
+  } else if (key) {
+    const one = getArticle?.(key)
+    now = isPromise(one) ? one.then(a => (a ? [a] : getArticles(key))) : one ? [one] : getArticles(key)
+    // a fetch must not start again on every render: kept until the key or version changes
+    if (isPromise(now)) setStarted({ key, version, promise: now })
+  }
+  const pending = isPromise(now) ? now : null
+  useEffect(() => {
+    if (!key || !pending) return
+    let live = true
+    pending.then(
+      articles => live && setLoaded({ key, articles }),
+      () => live && setLoaded({ key, articles: 'failed' })
+    )
+    return () => {
+      live = false
+    }
+  }, [key, pending])
+  if (!pending) return now as readonly HelpArticle[]
+  return loaded?.key === key ? loaded.articles : 'loading'
 }
 
 /** A bare `YYYY-MM-DD` is a civil day; anything else is an instant. */
@@ -262,7 +315,7 @@ function OnScreen({
   searchable,
   ...articleProps
 }: {
-  articles: readonly HelpArticle[]
+  articles: Loaded
   searchable?: boolean
   onRead?: (id: string) => void
   onUnread?: (id: string) => void
@@ -272,8 +325,19 @@ function OnScreen({
   const text = useText()
   const [query, setQuery] = useState('')
   const q = fold(query.trim())
-  const shown = q ? articles.filter(a => fold(text(a.title) ?? a.id).includes(q)) : articles
 
+  if (articles === 'loading')
+    return (
+      <div role='status' aria-label={t('business.help.loading')} className='space-y-3' data-testid='help-loading'>
+        <Skeleton className='h-5 w-2/3' />
+        <Skeleton className='h-4 w-full' />
+        <Skeleton className='h-4 w-5/6' />
+        <Skeleton className='h-4 w-3/4' />
+      </div>
+    )
+  if (articles === 'failed')
+    return <p role='alert' className='text-sm text-destructive'>{t('business.help.loadError')}</p>
+  const shown = q ? articles.filter(a => fold(text(a.title) ?? a.id).includes(q)) : articles
   if (articles.length === 0) return <p className='text-sm text-muted-foreground'>{t('business.help.empty')}</p>
   const list =
     shown.length > 0 ? (
@@ -321,8 +385,14 @@ export function HelpDrawer({
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const key = getParam(param)
-  const single = key && getArticle ? getArticle(key) : undefined
-  const articles = single ? [single] : key ? getArticles(key) : []
+  // bumped after onRead/onUnread settle: an async getArticles brings the new `readAt`
+  const [version, setVersion] = useState(0)
+  const articles = useArticles(key, version, getArticles, getArticle)
+  const reloading = (fn?: (id: string) => void | Promise<void>) =>
+    fn &&
+    ((id: string) => {
+      void Promise.resolve(fn(id)).then(() => setVersion(v => v + 1))
+    })
   // The current page with `param` pointing at the article, other params kept.
   const linkTo = getArticle
     ? (id: string) => {
@@ -333,7 +403,14 @@ export function HelpDrawer({
     : undefined
 
   const onScreen = (
-    <OnScreen key={key ?? ''} articles={articles} searchable={searchable} onRead={onRead} onUnread={onUnread} linkTo={linkTo} />
+    <OnScreen
+      key={key ?? ''}
+      articles={articles}
+      searchable={searchable}
+      onRead={reloading(onRead)}
+      onUnread={reloading(onUnread)}
+      linkTo={linkTo}
+    />
   )
 
   return (

@@ -350,6 +350,37 @@ describe('TriageQueue', () => {
     })
   })
 
+  describe('autoFocus', () => {
+    const base = (items: Receipt[], autoFocus?: boolean) => (
+      <TriageQueue
+        items={items}
+        getId={r => r.id}
+        renderItem={r => <p>Receipt {r.vendor}</p>}
+        actions={[{ id: 'approve', label: 'Approve', key: 'a', onAct: () => Promise.resolve() }]}
+        autoFocus={autoFocus}
+      />
+    )
+
+    it('focuses the queue when its first items arrive, so the keys work at once', () => {
+      const { rerender } = render(base([], true), { wrapper })
+      const root = screen.getByRole('region', { name: 'Triage queue' })
+      expect(document.activeElement).not.toBe(root)
+      rerender(base(receipts, true))
+      expect(document.activeElement).toBe(root)
+    })
+
+    it('never takes the focus from a field the user is typing in, and is off by default', () => {
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+      input.focus()
+      render(base(receipts, true), { wrapper })
+      expect(document.activeElement).toBe(input)
+      input.remove()
+      render(base(receipts), { wrapper })
+      expect(document.activeElement).toBe(document.body)
+    })
+  })
+
   describe('Accessibility', () => {
     it('announces the action and the next item, never arbitrary nodes', async () => {
       setup()

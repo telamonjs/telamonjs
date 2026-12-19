@@ -77,13 +77,53 @@ function lineOfJsonKey(raw: string, path: string): number {
   return idx < 0 ? 1 : raw.slice(0, idx).split('\n').length
 }
 
+/** File, in the messages dir, listing the values meant to stay identical to the source locale. */
+export const IDENTICAL_FILE = 'identical.json'
+
+/** One locale's entry of `identical.json` (`"*"` applies to every target locale). */
+interface IdenticalEntry {
+  /** Keys or globs: `*` is one key segment, `**` any number (`units.*`, `ids.**`). */
+  keys?: string[]
+  /** Exact values (`"Status"`, `"{value} km/h"`): any key holding one of them. */
+  values?: string[]
+}
+
+/** Whether `identical.json` marks `path`/`value` of `locale` as intentionally the same. */
+function identicalMatcher(messagesDir: string): (locale: string, path: string, value: string) => boolean {
+  const file = join(messagesDir, IDENTICAL_FILE)
+  if (!existsSync(file)) return () => false
+  let config: Record<string, IdenticalEntry>
+  try {
+    config = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, IdenticalEntry>
+  } catch (error) {
+    throw new Error(`${file}: invalid JSON (${(error as Error).message})`)
+  }
+  const glob = (pattern: string) =>
+    new RegExp(
+      `^${pattern
+        .split('**')
+        .map((part) => part.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^.]*'))
+        .join('.*')}$`
+    )
+  const of = (entry: IdenticalEntry | undefined) => ({
+    keys: (entry?.keys ?? []).map(glob),
+    values: new Set(entry?.values ?? []),
+  })
+  const all = of(config['*'])
+  const byLocale = new Map(Object.entries(config).map(([locale, entry]) => [locale, of(entry)]))
+  return (locale, path, value) =>
+    [all, byLocale.get(locale)].some((m) => !!m && (m.values.has(value) || m.keys.some((re) => re.test(path))))
+}
+
 /**
  * `i18n-untranslated` (warning): a key whose value in en/es is byte-for-byte
  * the same as in pt-BR -- a stub `writeModuleMessages` wrote that nobody has
- * translated yet. A value with no words (`hasWords`) is skipped. Reads either layout: `messages/<locale>.json` or
+ * translated yet. Skipped: a value with no words (`hasWords`), one made only of
+ * acronyms (`isAcronyms`), and what `messages/identical.json` lists. Reads either layout: `messages/<locale>.json` or
  * `messages/<locale>/<namespace>.json` (the namespace prefixes the keys).
  */
 function i18nUntranslatedFindings(messagesDir: string): Finding[] {
+  const identical = identicalMatcher(messagesDir)
   const [source, ...targets] = LOCALES
   const read = (locale: string) =>
     localeMessageFiles(messagesDir, locale).map(({ file, namespace }) => {
@@ -95,7 +135,7 @@ function i18nUntranslatedFindings(messagesDir: string): Finding[] {
   for (const locale of targets) {
     for (const { file, raw, messages } of read(locale)) {
       for (const [path, value] of Object.entries(messages)) {
-        if (pt[path] === value && hasWords(value)) {
+        if (pt[path] === value && hasWords(value) && !isAcronyms(value) && !identical(locale, path, value)) {
           out.push({
             rule: 'i18n-untranslated',
             severity: 'warning',
@@ -116,7 +156,19 @@ function i18nUntranslatedFindings(messagesDir: string): Finding[] {
  * `{n}/{total}` reads the same in every locale; a plural keeps its keywords
  * (`one`, `other`) once its branches go, so it still counts.
  */
-const hasWords = (value: string) => /\p{L}/u.test(value.replace(/\{[^{}]*\}/g, ''))
+const hasWords = (value: string) => /\p{L}/u.test(withoutArguments(value))
+
+const withoutArguments = (value: string) => value.replace(/\{[^{}]*\}/g, '')
+
+/**
+ * Whether every word outside the `{arguments}` is an acronym: 2 to 6 capitals
+ * or digits with a capital (`IMEI`, `RFID`, `CPF/CNPJ`, `{n} GPS`), which no
+ * locale translates.
+ */
+const isAcronyms = (value: string) => {
+  const words = withoutArguments(value).match(/[\p{L}\p{N}]+/gu) ?? []
+  return words.some((w) => /\p{L}/u.test(w)) && words.every((w) => /^[\p{Lu}\p{N}]{2,6}$/u.test(w) && /\p{Lu}/u.test(w))
+}
 
 /** eslint-stylish–like output. */
 export function printReport(report: LintReport, cwd = process.cwd()): void {

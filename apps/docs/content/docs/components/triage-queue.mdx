@@ -64,7 +64,9 @@ export function ReceiptReview() {
   them as action keys.
 - **Where keys are read**: on the component root, not on the document. The root is focusable
   (`Tab` to it, or click anywhere inside it), and a click on an action button hands the focus back
-  to it, so several queues on one page never react to the same key.
+  to it, so several queues on one page never react to the same key. With `autoFocus`, the queue
+  takes the focus once its first items arrive (a page whose main task is the queue), unless the
+  user is typing in a field.
 - **Optimistic**: a decided item leaves the queue at once. If `onAct` rejects, the item returns
   to its place, takes the focus again and a toast shows the error's message (or a localized
   fallback). An item cannot be decided again while its `onAct` or `undo` is in flight.
@@ -98,6 +100,7 @@ export function ReceiptReview() {
     empty: { description: 'Shown when no items remain', type: 'ReactNode', default: 'localized empty state' },
     label: { description: 'Accessible name of the queue, for several on one page', type: 'I18nText', default: '"Triage queue"' },
     fill: { description: "The queue takes its parent's height and the focused item the rest of it", type: 'boolean', default: 'false' },
+    autoFocus: { description: 'Focus the queue once its first items arrive, so the shortcuts work without a click; never taken from a field the user is typing in', type: 'boolean', default: 'false' },
     className: { description: 'Classes on the root', type: 'string' },
   }}
 />

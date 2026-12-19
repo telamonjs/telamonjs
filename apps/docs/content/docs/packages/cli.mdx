@@ -530,7 +530,7 @@ Portuguese.
 | `button-icon-size` | warning | An icon inside a `Button` whose `className` lacks `h-4 w-4` or `size-4` |
 | `i18n-literal-in-config` | error | A pt-BR literal in `title`, `label`, `header`, `placeholder` or `description` in `config.tsx`, in an app with i18n: use `msg('<key>')` |
 | `hub-tabs` | warning | A page with more than 5 tabs in `useTabUrlSync`: use `AdminPortal` |
-| `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`, unless it has no words outside its `{arguments}` (an ICU number format); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
+| `i18n-untranslated` | warning | A key in the `en` or `es` messages whose value is identical to `pt-BR`, unless it has no words outside its `{arguments}` (an ICU number format), its words are all acronyms (`IMEI`, `{n} SKU`), or `messages/identical.json` lists it ([see below](#values-that-stay-the-same)); reads `messages/<locale>.json` or `messages/<locale>/<namespace>.json` |
 | `prefer-subpath-import` | warning | A root `@telamonjs/ui` import of a name whose home is a subpath (`LineChart` → `@telamonjs/ui/charts`): see [Deprecations](/docs/reference/deprecations); `telamonjs migrate` rewrites it |
 | `prefer-notify` | warning | `toast`, `useToast` or `Toaster` imported from `@telamonjs/ui`: the shadcn toast, which never shows under the `Sonner` toaster apps mount. Use `notify` (and `Sonner`): see [Notifications](/docs/hooks#notifications) |
 
@@ -542,6 +542,25 @@ To silence a deliberate exception, add a comment to the flagged file:
 
 List several rules separated by commas, or name none to disable every rule in that
 file.
+
+### Values that stay the same
+
+Some texts are right as they are in another locale: a loanword the source already uses
+(`Status`, `Dashboard`), a unit (`{value} km/h`), a word spelled alike in a related language
+(`Cancelar` in Spanish). List them in `messages/identical.json`, next to the locale files (either
+layout), instead of disabling the rule for a whole messages file:
+
+```json
+{
+  "*": { "values": ["Status", "Dashboard", "{value} km/h"] },
+  "es": { "values": ["Cancelar", "Cliente"], "keys": ["units.*", "reports.codes.**"] }
+}
+```
+
+The top-level keys are target locales, `"*"` being every one. `values` are exact texts, matched
+in any key; `keys` are message keys or globs, where `*` is one segment and `**` any number of
+them. Values made only of acronyms (2 to 6 capitals or digits: `IMEI`, `{count} RFID`) are skipped
+without a list.
 
 ---
 

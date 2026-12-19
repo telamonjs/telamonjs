@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
@@ -49,6 +49,12 @@ export interface TriageQueueProps<T> {
    * flex column). The item and the side list scroll on their own. Default: content height.
    */
   fill?: boolean
+  /**
+   * Focus the queue once its first items arrive, so the shortcuts work without a
+   * click (a page whose main task is the queue). Never taken from a field the
+   * user is typing in. Default: false.
+   */
+  autoFocus?: boolean
   className?: string
 }
 
@@ -76,6 +82,7 @@ export function TriageQueue<T>({
   empty,
   label,
   fill = false,
+  autoFocus = false,
   className,
 }: TriageQueueProps<T>) {
   const t = useTelamonjsT()
@@ -216,6 +223,15 @@ export function TriageQueue<T>({
 
   /** A click hands the focus back to the root, so the next key still reaches the queue. */
   const focusRoot = () => rootRef.current?.focus()
+
+  // Once: the first time the queue has an item to work on
+  const hasItem = current !== undefined
+  const autoFocused = useRef(false)
+  useEffect(() => {
+    if (!autoFocus || !hasItem || autoFocused.current) return
+    autoFocused.current = true
+    if (!isEditable(document.activeElement)) rootRef.current?.focus({ preventScroll: true })
+  }, [autoFocus, hasItem])
 
   const currentBusy = current !== undefined && busy.has(getId(current))
   const canUndo = history.length > 0
