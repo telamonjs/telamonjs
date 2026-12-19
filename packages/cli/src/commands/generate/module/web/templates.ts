@@ -661,9 +661,13 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
       empty.title ? `\n    emptyTitle: msg(${q(`${mod.name}.empty.title`)}),` : ''
     }${empty.description ? `\n    emptyDescription: msg(${q(`${mod.name}.empty.description`)}),` : ''}
     emptyIcon: ${q(empty.icon)},
-    columns,
-    defaultSortBy: ${q(sortBy)},
-    defaultSortOrder: ${q(sort.order)},
+    columns,${
+      // a reorderable list: the server's default order is the position, and a sort here would be a
+      // column sort, which turns dragging off (ListPage itself makes it the paginated table)
+      mod.list.reorder
+        ? ''
+        : `\n    defaultSortBy: ${q(sortBy)},\n    defaultSortOrder: ${q(sort.order)},`
+    }
     serverSidePagination: true,
     infiniteScroll: true,
     defaultPageSize: 100,

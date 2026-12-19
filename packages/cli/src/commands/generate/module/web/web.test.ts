@@ -157,7 +157,9 @@ describe('planWeb — single-file messages and menu', () => {
     expect(config).not.toContain("name: 'position'")
     expect(config).not.toContain('position:')
     expect(config).not.toContain("accessorKey: 'position'")
-    expect(config).toContain("defaultSortBy: 'position', defaultSortOrder: 'asc',")
+    // the server lists them by position: a default sort here would be a column sort, which turns dragging off
+    expect(config).not.toContain('defaultSortBy')
+
     const page = read('app/admin/orders/page.tsx')
     expect(page).toContain(
       "reorder: ordersConfig.list.reorder && { ...ordersConfig.list.reorder, disabled: Object.keys(values).some((key) => key !== 'communityId') ? msg('telamonjs.data.reorderOffFilters') : !values.communityId ? msg('telamonjs.data.reorderOffWithin', { label: text(msg('orders.fields.community')) ?? '', }) : undefined, },"
@@ -698,8 +700,8 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
     const config = web('app/admin/milestones/config.tsx')
     expect(config).toContain("within: 'projectId',")
     expect(config).not.toContain('disabled')
-    expect(config).toContain("defaultSortBy: 'position',")
-    expect(config).toContain("defaultSortOrder: 'asc',")
+    // no default sort: the server lists by position, and a column sort would turn dragging off
+    expect(config).not.toContain('defaultSortBy')
     expect(web('app/admin/milestones/_components/MilestonesTab.tsx')).toContain('milestonesConfigFor(id)')
   })
 
