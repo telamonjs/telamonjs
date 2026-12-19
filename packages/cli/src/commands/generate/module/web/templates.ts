@@ -532,7 +532,8 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
  * matching the typed \`search\` (the parent's list.search)${ref.displayField ? '' : `, by ${ref.display}`}${ref.generated ? ', and the saved `id` when that page leaves it out' : ''}.
  */
 export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: string }>> => {
-  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, search${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
+  // a react-query queryFn passes its context first (queryFn: ${optionsVar(ref)}): only text is a search
+  const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, search: typeof search === 'string' ? search : undefined${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
 ${ref.generated ? `  const rows = [...data]
   if (id && !rows.some((row) => row.id === id)) {
     const saved = await ${ref.client}.getById(id).catch(() => undefined)

@@ -251,10 +251,12 @@ describe('planWeb — single-file messages and menu', () => {
   it('a ref select searches the parent list as the user types and keeps the saved parent past the first page', () => {
     const config = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
     expect(config).toMatch(/export const territoriesOptions = async \(\s*search\?: string,\s*id\?: string\s*\)/)
-    expect(config).toMatch(/territoriesApi\.list\(\{\s*page: 1,\s*pageSize: 100,\s*search,/)
+    expect(config).toMatch(/territoriesApi\.list\(\{\s*page: 1,\s*pageSize: 100,\s*search: typeof search/)
     // the saved parent, outside the page (beyond 100 or not matching), still shows its label
     expect(config).toMatch(/if \(id && !rows\.some\(\(row\) => row\.id === id\)\) \{\s*const saved = await territoriesApi\s*\.getById\(id\)\s*\.catch\(\(\) => undefined\)\s*if \(saved\) rows\.unshift\(saved\)/)
     expect(config).not.toContain('first 100 parents')
+    // passed straight as a react-query queryFn, it receives the query context: only text is a search
+    expect(config).toContain("search: typeof search === 'string' ? search : undefined,")
     // react-query passes its context to a queryFn: the toolbar select calls the loader without it
     const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/page.tsx'), 'utf-8')
     expect(page).toContain('queryFn: () => territoriesOptions(),')
