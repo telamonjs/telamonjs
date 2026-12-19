@@ -23,6 +23,7 @@ import {
   listParamKeys,
 } from './list-page/useListPageUrlSync'
 import { useListPageToolbar, toolbarQueryFilters } from './list-page/useListPageToolbar'
+import { useFilterCounts } from './list-page/useFilterCounts'
 import { useListPageData } from './list-page/useListPageData'
 import { useListPageDialogs } from './list-page/useListPageDialogs'
 import { useListPageActions } from './list-page/useListPageActions'
@@ -349,6 +350,19 @@ export function ListPage<TData>({
     }),
     [search, allFilters, sorting, paginationParams]
   )
+  // Status buttons with `counts`: one request per filter, minus its own key
+  const countedFilters = useFilterCounts(list.toolbar?.filters, {
+    queryKey: config.query.queryKey,
+    params: listQuery.params,
+    staleTime: config.query.staleTime,
+  })
+  const toolbarList = useMemo(
+    () =>
+      countedFilters === list.toolbar?.filters
+        ? list
+        : { ...list, toolbar: { ...list.toolbar, filters: countedFilters } },
+    [list, countedFilters]
+  )
   const resolvedToolbarContent =
     typeof toolbarContent === 'function'
       ? toolbarContent(listQuery)
@@ -424,7 +438,7 @@ export function ListPage<TData>({
     handleRefresh,
     openEditForRow,
     openViewForRow,
-    rowOpensView: !rowClick && Boolean(dialogs?.view),
+    rowOpensView: !rowClick && !list.rowHref && Boolean(dialogs?.view),
   })
 
   // The row's accessible name: "Open <view title>", when the view title is per item
@@ -484,7 +498,7 @@ export function ListPage<TData>({
               In paginated standalone the DataTable renders its own toolbar. */}
           {ownToolbar && (
             <ListPageToolbar<TData>
-              list={list}
+              list={toolbarList}
               toolbarPrepend={toolbarPrepend}
               toolbarContent={resolvedToolbarContent}
               filtersPanel={filtersPanel}

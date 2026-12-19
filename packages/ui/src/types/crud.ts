@@ -187,6 +187,15 @@ export interface ToolbarFilterConfig {
   /** Display mode: 'buttons' (ButtonGroup) or 'select' (compact dropdown). Default: 'buttons' */
   displayMode?: 'buttons' | 'select'
   /**
+   * Row counts of the buttons, by option value: the list calls it with its
+   * search and filters minus this filter's own key (`page: 1`), and refetches
+   * when they change or the list's query is invalidated. The "no filter"
+   * option (`allValue`, else the first) gets the sum; an option's own `count`
+   * wins. E.g. `counts: params => api.statusCounts(params)` resolving
+   * `{ OPEN: 12, CLOSED: 30 }`.
+   */
+  counts?: (params: ListQueryParams) => Promise<Record<string, number>>
+  /**
    * Buttons only: show the "no filter" option (`allValue`, else the first
    * option) as the LAST button, with its label and `count`, instead of hiding
    * it. Default `false`: the reset is the active button toggled off.
@@ -293,6 +302,15 @@ export interface ListConfig<T> {
       setParams: (updates: Record<string, string | number | null | undefined>, options?: { replace?: boolean }) => void
     }
   ) => void
+  /**
+   * The page a row opens (a detail hub), as a real link: click or Enter navigates,
+   * Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open a new tab, and screen
+   * readers find a link. Wins over `onRowClick` and `dialogs.view` for the rows it answers;
+   * return `undefined` for a row without a page. On mobile cards a tap navigates.
+   *
+   * @example rowHref: row => `/admin/customers/${row.id}`
+   */
+  rowHref?: (row: T) => string | undefined
   /** Table columns definition */
   columns: CrudColumnDef<T>[]
   /** Default sort field: the column id or its data path (`'customer.name'`) */

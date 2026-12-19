@@ -792,6 +792,7 @@ describe('ListPage - Focus Listener Error Handling', () => {
         error: null,
         refetch: () => options.queryFn(),
       })),
+      useQueries: vi.fn(() => []),
       useInfiniteQuery: vi.fn(() => ({
         data: undefined,
         isLoading: false,

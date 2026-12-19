@@ -3160,6 +3160,55 @@ as the LAST button, with its own `count`. A `more: true` option goes to the Filt
 removable chip. `toolbar.showAdd: false` hides the toolbar's "New" button when the page has its own
 primary action, e.g. a header button that opens the create dialog through `?create=1`.
 
+Counts that come from the server need no code in the page: `counts` on the filter is called with
+the list's search and filters minus its own key (`page: 1`), and its answer, a count per value,
+fills the buttons. The "no filter" option gets the sum, an option's own `count` wins, and the
+counts follow the search, the other filters and the list's invalidations:
+
+```tsx
+{
+  key: 'status',
+  label: 'Status',
+  allValue: 'all',
+  showAll: true,
+  counts: params => ordersApi.statusCounts(params), // resolves { OPEN: 12, CLOSED: 30 }
+  options: [
+    { value: 'OPEN', label: 'Open' },
+    { value: 'CLOSED', label: 'Closed' },
+    { value: 'all', label: 'All' },
+  ],
+}
+```
+
+### One status, three places (`defineStatus`)
+
+A status field shows up as the toolbar buttons (a dot per value), the column (a `StatusBadge`)
+and the dialog header badge. `defineStatus` builds the three from one tone map, so the same
+value has the same color everywhere:
+
+```tsx
+import { defineStatus } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+
+export const orderStatus = defineStatus({
+  field: 'status',
+  labels: { OPEN: msg('orders.status.OPEN'), CLOSED: msg('orders.status.CLOSED') },
+  tones: { OPEN: 'info', CLOSED: 'success' }, // a value without one is neutral
+  defaultValue: 'OPEN', // optional: the rows that need work
+  counts: params => ordersApi.statusCounts(params), // optional
+})
+
+list: {
+  columns: [{ accessorKey: 'status', header: 'Status', cell: orderStatus.cell }],
+  toolbar: { filters: [orderStatus.filter] }, // buttons in label order, "All" last
+},
+dialogs: { view: { title: 'Order', headerConfig: { badge: orderStatus.badge } } },
+```
+
+A boolean field keys its labels and tones by `'true'`/`'false'`. `allValue` (default `'all'`),
+`allLabel` and `label` (the filter's accessible name) are optional; `toneOf(value)` and
+`labelOf(value)` serve your own components.
+
 ### Active / inactive preset
 
 For a boolean "active" column, `activeFilter(key = 'active', overrides?)` returns that filter
@@ -5311,6 +5360,12 @@ built on `DialogHeaderContent`:
 
 See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
 
+### List defaults (optional)
+
+How row actions show when a list's `actionsConfig.display` leaves it out goes in
+`ListDefaultsProvider`, next to the shell: `<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>`.
+See [Row and Header Actions](/docs/components/list-page#row-and-header-actions).
+
 ---
 
 ## Provider Hierarchy
@@ -5321,8 +5376,9 @@ QueryClientProvider (the app's QueryClient)
        └── app/admin/layout.tsx (Server Component: session + redirect)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
-                      └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
-                           └── {children}
+                      └── ListDefaultsProvider (optional: row actions display in every list)
+                           └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
+                                └── {children}
 ```
 
 ---
@@ -5797,6 +5853,7 @@ of the item/row may return `msg()`.
 | `IOption.label`, `StatusOption.label` | resolved when the options load |
 | `AdminHeader.title/description`, `PageHeaderConfig`, `PortalItem.description` | |
 | `crudConfig.title/description/emptyTitle/emptyDescription` | header and empty state of the sub-CRUD |
+| `EmptyState` `title`/`description`/`action.label` | `<EmptyState title={msg('orders.empty')} />` |
 | `CrudColumnDef.meta.label` | the column name where a `header` function does not render (export, column selector, filters, mobile card) |
 
 ```tsx
@@ -10184,6 +10241,21 @@ export const config: CrudConfig<User, UserFormData> = {
 />
 ```
 
+By default every row action is a button on the row. `actionsConfig.display` changes that per
+list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
+app, wrap the shell in `ListDefaultsProvider`; a config's own `display` still wins, field by field:
+
+```tsx title="app/admin/layout.tsx"
+import { ListDefaultsProvider } from '@telamonjs/ui'
+
+<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</ListDefaultsProvider>
+```
+
+With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
+everything goes to the menu.
+
 `create`/`update`/`delete` row and header actions (edit/view/create dialogs) are wired
 automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and
@@ -10198,6 +10270,19 @@ list: {
   // ...
   // setParams is useUrlSync's: the config needs no hook
   onRowClick: (row, { setParams }) => setParams({ order: row.id }),
+},
+```
+
+When the record has its own page (a detail hub), `list.rowHref` makes the row a link to it:
+a click or Enter navigates, Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open a
+new tab, and screen readers find a real link in the row. It wins over `onRowClick` and
+`dialogs.view` for the rows it answers; return `undefined` for a row without a page. On mobile
+cards a tap navigates.
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  rowHref: row => `/admin/customers/${row.id}`,
 },
 ```
 

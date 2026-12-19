@@ -102,6 +102,7 @@ export const list = {
   bulkUndoError: 'No se pudo deshacer la acción',
   itemsSelected: '{count, plural, one {# elemento seleccionado} other {# elementos seleccionados}}',
   add: 'Agregar',
+  addItem: 'Agregar elemento',
   refresh: 'Actualizar',
   exitFullscreen: 'Salir de pantalla completa',
   enterFullscreen: 'Pantalla completa',

@@ -186,6 +186,21 @@ export const config: CrudConfig<User, UserFormData> = {
 />
 ```
 
+By default every row action is a button on the row. `actionsConfig.display` changes that per
+list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
+app, wrap the shell in `ListDefaultsProvider`; a config's own `display` still wins, field by field:
+
+```tsx title="app/admin/layout.tsx"
+import { ListDefaultsProvider } from '@telamonjs/ui'
+
+<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</ListDefaultsProvider>
+```
+
+With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
+everything goes to the menu.
+
 `create`/`update`/`delete` row and header actions (edit/view/create dialogs) are wired
 automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and
@@ -200,6 +215,19 @@ list: {
   // ...
   // setParams is useUrlSync's: the config needs no hook
   onRowClick: (row, { setParams }) => setParams({ order: row.id }),
+},
+```
+
+When the record has its own page (a detail hub), `list.rowHref` makes the row a link to it:
+a click or Enter navigates, Ctrl/Cmd/Shift + click, Ctrl/Cmd + Enter or a middle click open a
+new tab, and screen readers find a real link in the row. It wins over `onRowClick` and
+`dialogs.view` for the rows it answers; return `undefined` for a row without a page. On mobile
+cards a tap navigates.
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  rowHref: row => `/admin/customers/${row.id}`,
 },
 ```
 

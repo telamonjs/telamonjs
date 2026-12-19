@@ -35,6 +35,7 @@ import {
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
 import { TEST_IDS, getActionAccessibilityAttrs } from '../../utils/test-ids'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
@@ -600,11 +601,12 @@ export function DataTableActions<TData>({
 
   // Determine display mode: 'auto' is the menu on mobile, inline elsewhere
   const isMobile = useIsMobile()
-  const requestedMode = config.display?.mode || 'inline'
+  const display = useActionsDisplay(config.display)
+  const requestedMode = display?.mode || 'inline'
   const displayMode =
     requestedMode === 'auto' ? (isMobile ? 'dropdown' : 'inline') : requestedMode
-  const maxInline = config.display?.maxInline || 999
-  const spacing = config.display?.spacing || 'normal'
+  const maxInline = display?.maxInline || 999
+  const spacing = display?.spacing || 'normal'
 
   // Calculate which actions to show inline vs dropdown
   const { inlineActions, overflowActions } = useMemo(() => {
@@ -639,9 +641,9 @@ export function DataTableActions<TData>({
         ? 'space-x-3'
         : 'space-x-2'
   const alignmentClass =
-    config.display?.alignment === 'left'
+    display?.alignment === 'left'
       ? 'justify-start'
-      : config.display?.alignment === 'center'
+      : display?.alignment === 'center'
         ? 'justify-center'
         : 'justify-end'
 

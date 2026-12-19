@@ -23,9 +23,12 @@ import { renderIcon } from '../../utils/icon'
 import type { HeadingLevel } from '../../ui/heading-level'
 import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
-import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from '../row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from '../row-click'
+import { RowLinkAnchor } from '../row-link-anchor'
+import { useRowNavigate } from '../use-row-navigate'
 import { ViewMode } from './types'
 import { BodyRow } from './reorder-rows'
+import { useTelamonjsT } from '../../i18n/use-t'
 
 export interface TableDesktopViewProps<TData, TValue> {
   table: TanStackTable<TData>
@@ -43,6 +46,8 @@ export interface TableDesktopViewProps<TData, TValue> {
   /** Absent: the rows are not clickable. */
   handleRowClick?: (row: TData) => void
   rowLabel?: (row: TData) => string | undefined
+  /** The page a row opens, as a link (wins over `handleRowClick` for the rows it answers). */
+  rowHref?: (row: TData) => string | undefined
   emptyTitle: string
   emptyDescription: string
   /** Empty-state icon (a Lucide icon name); default a list icon. */
@@ -75,6 +80,7 @@ export function TableDesktopView<TData, TValue>({
   expandableRowContent,
   handleRowClick,
   rowLabel,
+  rowHref,
   emptyTitle,
   emptyDescription,
   emptyIcon,
@@ -83,6 +89,8 @@ export function TableDesktopView<TData, TValue>({
   readOnly,
   handleAdd,
 }: TableDesktopViewProps<TData, TValue>) {
+  const t = useTelamonjsT()
+  const navigate = useRowNavigate()
   const Heading = `h${headingLevel}` as const
   return (
     <div className='overflow-x-auto'>
@@ -168,6 +176,8 @@ export function TableDesktopView<TData, TValue>({
                   table.options.getRowId?.(row.original, row.index) ||
                   String(row.index)
                 const isExpanded = expandedRows[rowId]
+                const href = rowHref?.(row.original)
+                const label = rowLabel?.(row.original)
 
                 return (
                   <React.Fragment key={row.id}>
@@ -176,7 +186,7 @@ export function TableDesktopView<TData, TValue>({
                       id={row.id}
                       className={cn(
                         'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
-                        handleRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
+                        (handleRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
                       )}
                       data-state={row.getIsSelected() && 'selected'}
                       onClick={e => {
@@ -184,10 +194,11 @@ export function TableDesktopView<TData, TValue>({
                       }}
                       {...rowKeyboardProps(
                         handleRowClick && (() => handleRowClick(row.original)),
-                        rowLabel?.(row.original)
+                        label
                       )}
+                      {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
                     >
-                      {row.getVisibleCells().map(cell => (
+                      {row.getVisibleCells().map((cell, index) => (
                         <TableCell
                           key={cell.id}
                           className={cn(
@@ -195,6 +206,9 @@ export function TableDesktopView<TData, TValue>({
                             getDensityStyles(viewMode)
                           )}
                         >
+                          {index === 0 && href && (
+                            <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
+                          )}
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext()
@@ -250,7 +264,7 @@ export function TableDesktopView<TData, TValue>({
                         data-testid='table-empty-add-item'
                       >
                         <Plus className='mr-2 h-4 w-4' />
-                        Adicionar item
+                        {t('list.addItem')}
                       </Button>
                     )}
                   </div>

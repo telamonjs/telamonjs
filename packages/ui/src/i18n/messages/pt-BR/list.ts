@@ -99,6 +99,7 @@ export const list = {
   bulkUndoError: 'Não foi possível desfazer a ação',
   itemsSelected: '{count, plural, one {# item selecionado} other {# itens selecionados}}',
   add: 'Adicionar',
+  addItem: 'Adicionar item',
   refresh: 'Atualizar',
   exitFullscreen: 'Sair da tela cheia',
   enterFullscreen: 'Tela cheia',

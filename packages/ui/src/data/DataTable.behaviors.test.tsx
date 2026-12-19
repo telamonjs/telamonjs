@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/react'
 import { DataTable } from './DataTable'
 import { ColumnDef } from '@tanstack/react-table'
+import { withAppMessages } from '../test/intl'
 
 /**
  * Characterization tests for DataTable internals.
@@ -232,6 +233,14 @@ describe('DataTable characterization', () => {
       })
       await user.click(addItemButton)
       expect(onAdd).toHaveBeenCalledTimes(1)
+    })
+
+    it('labels the empty-state add button in the active locale', () => {
+      render(
+        <DataTable tableId='empty-add-en' data={[]} columns={mockColumns} onAdd={vi.fn()} />,
+        { wrapper: withAppMessages({}, 'en') }
+      )
+      expect(screen.getByTestId('table-empty-add-item')).toHaveTextContent('Add item')
     })
 
     it('hides "Adicionar item" empty-state button when readOnly', () => {

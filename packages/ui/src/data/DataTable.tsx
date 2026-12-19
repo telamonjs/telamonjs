@@ -261,6 +261,7 @@ export function DataTable<TData, TValue>({
   onExport,
   onRowClick,
   rowLabel,
+  rowHref,
   rowClickNavigation = true,
   className,
   enableDensity = true,
@@ -483,6 +484,18 @@ export function DataTable<TData, TValue>({
   )
   // A row that does nothing on click is not offered to the keyboard either
   const rowClick = onRowClick || (!readOnly && rowClickNavigation) ? handleRowClick : undefined
+  // Cards have no link semantics: a tap on a row with a page goes there, the others do the row click
+  const cardClick = useMemo(
+    () =>
+      rowHref
+        ? (row: TData) => {
+            const href = rowHref(row)
+            if (href) router.push(href)
+            else rowClick?.(row)
+          }
+        : rowClick,
+    [rowHref, rowClick, router]
+  )
 
   // Clear all filters
   const clearFilters = useCallback(() => {
@@ -631,6 +644,7 @@ export function DataTable<TData, TValue>({
                 expandableRowContent={expandableRowContent}
                 handleRowClick={rowClick}
                 rowLabel={rowLabel}
+                rowHref={rowHref}
                 emptyTitle={emptyTitle}
                 emptyDescription={emptyDescription}
                 emptyIcon={emptyIcon}
@@ -653,7 +667,7 @@ export function DataTable<TData, TValue>({
                 onRefresh={onRefresh}
                 cardComponent={cardComponent}
                 cardActions={cardActions}
-                handleRowClick={rowClick}
+                handleRowClick={cardClick}
                 rowLabel={rowLabel}
               />
             )}

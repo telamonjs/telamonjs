@@ -26,6 +26,7 @@ import type { AxeMatchers } from 'vitest-axe/matchers'
 
 import { DataTableActions } from './DataTableActions'
 import { PermissionsProvider } from '../../providers/PermissionsProvider'
+import { ListDefaultsProvider } from '../../providers/ListDefaultsProvider'
 import { TEST_IDS } from '../../utils/test-ids'
 import type { DataTableActionsConfig } from '../../types/actions'
 import { markToasted } from '../../utils/toasted-error'
@@ -460,6 +461,32 @@ describe('DataTableActions', () => {
 
       // First action stays inline; overflow trigger is present for the rest.
       expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
+    })
+
+    describe('ListDefaultsProvider', () => {
+      const all = { standard: { view: true, edit: true, delete: true } } as const
+      it('without a provider every action stays inline (no menu)', () => {
+        renderActions(all)
+        expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+      })
+
+      it('applies the app default when the config has no display', () => {
+        render(
+          <ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+            <DataTableActions<Item> row={makeRow(item)} config={all} />
+          </ListDefaultsProvider>
+        )
+        expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
+      })
+
+      it("the config's own display wins, field by field", () => {
+        render(
+          <ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+            <DataTableActions<Item> row={makeRow(item)} config={{ ...all, display: { maxInline: 3 } }} />
+          </ListDefaultsProvider>
+        )
+        expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+      })
     })
 
     it('hides the "..." trigger when every menu action is hidden for the row (no empty menu)', () => {

@@ -447,6 +447,55 @@ as the LAST button, with its own `count`. A `more: true` option goes to the Filt
 removable chip. `toolbar.showAdd: false` hides the toolbar's "New" button when the page has its own
 primary action, e.g. a header button that opens the create dialog through `?create=1`.
 
+Counts that come from the server need no code in the page: `counts` on the filter is called with
+the list's search and filters minus its own key (`page: 1`), and its answer, a count per value,
+fills the buttons. The "no filter" option gets the sum, an option's own `count` wins, and the
+counts follow the search, the other filters and the list's invalidations:
+
+```tsx
+{
+  key: 'status',
+  label: 'Status',
+  allValue: 'all',
+  showAll: true,
+  counts: params => ordersApi.statusCounts(params), // resolves { OPEN: 12, CLOSED: 30 }
+  options: [
+    { value: 'OPEN', label: 'Open' },
+    { value: 'CLOSED', label: 'Closed' },
+    { value: 'all', label: 'All' },
+  ],
+}
+```
+
+### One status, three places (`defineStatus`)
+
+A status field shows up as the toolbar buttons (a dot per value), the column (a `StatusBadge`)
+and the dialog header badge. `defineStatus` builds the three from one tone map, so the same
+value has the same color everywhere:
+
+```tsx
+import { defineStatus } from '@telamonjs/ui'
+import { msg } from '@telamonjs/ui/i18n'
+
+export const orderStatus = defineStatus({
+  field: 'status',
+  labels: { OPEN: msg('orders.status.OPEN'), CLOSED: msg('orders.status.CLOSED') },
+  tones: { OPEN: 'info', CLOSED: 'success' }, // a value without one is neutral
+  defaultValue: 'OPEN', // optional: the rows that need work
+  counts: params => ordersApi.statusCounts(params), // optional
+})
+
+list: {
+  columns: [{ accessorKey: 'status', header: 'Status', cell: orderStatus.cell }],
+  toolbar: { filters: [orderStatus.filter] }, // buttons in label order, "All" last
+},
+dialogs: { view: { title: 'Order', headerConfig: { badge: orderStatus.badge } } },
+```
+
+A boolean field keys its labels and tones by `'true'`/`'false'`. `allValue` (default `'all'`),
+`allLabel` and `label` (the filter's accessible name) are optional; `toneOf(value)` and
+`labelOf(value)` serve your own components.
+
 ### Active / inactive preset
 
 For a boolean "active" column, `activeFilter(key = 'active', overrides?)` returns that filter
