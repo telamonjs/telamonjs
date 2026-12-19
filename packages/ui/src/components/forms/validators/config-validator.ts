@@ -90,7 +90,7 @@ export function validateFormField(field: FormField): ValidationResult {
 
   if (field.type === 'masked') {
     if (!field.mask) {
-      // a maskType preset ('tel', 'cpf', 'cnpj', 'cep') brings its own mask
+      // a maskType preset ('tel', 'cpf', 'cnpj', 'cpfCnpj', 'cep') brings its own mask
       if (!isMaskPreset(field.maskType)) {
         errors.push(
           `Field '${field.name}' with type 'masked' requires 'mask' prop`

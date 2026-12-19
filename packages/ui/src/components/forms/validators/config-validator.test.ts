@@ -25,7 +25,7 @@ describe('validateFormField — masked', () => {
   it("aceita maskType: 'tel' sem mask", () => {
     expect(validateFormField({ ...masked, maskType: 'tel' }).errors).toEqual([])
   })
-  it.each(['cpf', 'cnpj', 'cep'])("accepts maskType: '%s' without mask", (maskType) => {
+  it.each(['cpf', 'cnpj', 'cpfCnpj', 'cep'])("accepts maskType: '%s' without mask", (maskType) => {
     expect(validateFormField({ ...masked, maskType }).errors).toEqual([])
   })
   it('still requires mask for an unknown maskType', () => {

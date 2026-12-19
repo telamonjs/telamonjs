@@ -17,12 +17,12 @@ import { MaskedRenderer } from './advanced-renderers'
 import { t } from '../../test/i18n'
 import { ptBR as dateFnsLocale } from 'date-fns/locale'
 
-function TelField() {
+function TelField({ maskType = 'tel' }: { maskType?: string }) {
   const [value, setValue] = useState('')
   return MaskedRenderer.render({
     field: {
       name: 'telefone',
-      maskType: 'tel',
+      maskType,
       value,
       onChange: (v: string) => setValue(v),
       onBlur: () => {},
@@ -74,5 +74,31 @@ describe('MaskedRenderer tel maskType (lacuna 13)', () => {
     await user.type(input, '{Backspace}')
 
     expect(input).toHaveValue('(84) 9999-9888')
+  })
+})
+
+describe('MaskedRenderer cpfCnpj maskType', () => {
+  afterEach(async () => {
+    await userEvent.click(document.body)
+  })
+
+  it('formats 11 digits as a CPF and switches to CNPJ on the 12th, keeping every digit', async () => {
+    const user = userEvent.setup()
+    render(<TelField maskType='cpfCnpj' />)
+    const input = screen.getByRole('textbox')
+
+    await user.type(input, '12345678901')
+    expect(input).toHaveValue('123.456.789-01')
+    await user.type(input, '234')
+    expect(input).toHaveValue('12.345.678/9012-34')
+  })
+
+  it('back to 11 digits is a CPF again', async () => {
+    const user = userEvent.setup()
+    render(<TelField maskType='cpfCnpj' />)
+    const input = screen.getByRole('textbox')
+
+    await user.type(input, '123456789012{Backspace}')
+    expect(input).toHaveValue('123.456.789-01')
   })
 })

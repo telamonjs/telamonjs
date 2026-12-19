@@ -142,12 +142,13 @@ export interface FormField<TValue = unknown> {
   mask?: string
   /**
    * `masked` fields: a built-in mask that wins over `mask` — `'tel'`
-   * (landline/mobile by digit count), `'cpf'`, `'cnpj'`, `'cep'`. Any other
+   * (landline/mobile by digit count), `'cpf'`, `'cnpj'`, `'cpfCnpj'` (CPF up
+   * to 11 digits, CNPJ from the 12th), `'cep'`. Any other
    * value falls back to `mask`
    */
   // The `string & Record<never, never>` member keeps any string assignable
   // (pre-preset configs) while the editor still suggests the presets.
-  maskType?: 'tel' | 'cpf' | 'cnpj' | 'cep' | (string & Record<never, never>)
+  maskType?: 'tel' | 'cpf' | 'cnpj' | 'cpfCnpj' | 'cep' | (string & Record<never, never>)
   /** `textarea` fields: visible text lines. Default: 4 */
   rows?: number
   dependsOn?: string

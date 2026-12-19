@@ -618,6 +618,8 @@ describe('Field Renderers', () => {
         ['cpf', '12345678901', '123.456.789-01'],
         ['cnpj', '12345678000195', '12.345.678/0001-95'],
         ['cep', '59600000', '59600-000'],
+        ['cpfCnpj', '12345678901', '123.456.789-01'],
+        ['cpfCnpj', '12345678000195', '12.345.678/0001-95'],
       ])('formats the %s maskType preset without a mask', (maskType, raw, shown) => {
         mockField.maskType = maskType
         mockField.value = raw

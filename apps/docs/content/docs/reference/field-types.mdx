@@ -96,6 +96,7 @@ A `'masked'` field formats digits as they are typed. Give it a `maskType` preset
 | `'tel'` | `(__) ____-____`, switching to `(__) _____-____` at the 11th digit |
 | `'cpf'` | `___.___.___-__` |
 | `'cnpj'` | `__.___.___/____-__` (digits only) |
+| `'cpfCnpj'` | `___.___.___-__` up to 11 digits, switching to `__.___.___/____-__` at the 12th (a person or a company) |
 | `'cep'` | `_____-___` |
 
 ```typescript
