@@ -14,6 +14,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Menu, PanelLeftClose, PanelLeftOpen, Search, X, type LucideIcon } from 'lucide-react'
 import { cn } from '../../utils'
+import { HeaderActionsBar } from '../header-actions'
 import { getIcon, renderIcon } from '../../utils/icon'
 import { STATUS_TONE_BADGE } from '../../utils/color-presets'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
@@ -240,7 +241,7 @@ export function RailShell({
               src={logoUrl}
               alt={logoAlt}
               className={cn(
-                'h-8 w-auto max-w-[200px] object-contain',
+                'h-8 w-auto max-w-[min(200px,30vw)] object-contain',
                 collapsed && (compactLogoUrl ? 'lg:hidden' : 'lg:max-w-12'),
                 logoClassName
               )}
@@ -255,9 +256,10 @@ export function RailShell({
           )}
         </div>
 
+        {/* Search: an icon button below `sm`, a bar that shrinks down to 9rem from `sm` */}
         <div
           className={cn(
-            'flex min-w-0 flex-1 justify-center px-2 lg:px-4',
+            'flex min-w-9 flex-1 justify-end px-2 sm:min-w-36 sm:justify-center lg:px-4',
             columns && cellLine,
             columns && 'lg:items-center'
           )}
@@ -265,19 +267,21 @@ export function RailShell({
           <Button
             variant='outline'
             data-testid='rail-search'
-            className='h-9 w-full max-w-md justify-start gap-2 font-normal text-muted-foreground'
+            aria-label={t('shell.search')}
+            title={t('shell.search')}
+            className='h-9 w-9 shrink-0 justify-center gap-2 px-0 font-normal text-muted-foreground sm:w-full sm:max-w-md sm:shrink sm:justify-start sm:px-3'
             onClick={navigation.onSearch ?? onSearch}
           >
             <Search className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{t('shell.search')}</span>
+            <span className='hidden truncate sm:inline'>{t('shell.search')}</span>
           </Button>
         </div>
 
         {(headerActions || themeToggle) && (
-          <div className={cn('flex shrink-0 items-center gap-2 pr-4 lg:pr-6', columns && cellLine)}>
+          <HeaderActionsBar className={cn('pr-2 sm:pr-4 lg:pr-6', columns && cellLine)}>
             {headerActions}
             {themeToggle && <ThemeToggle mode={themeToggle === 'menu' ? 'menu' : 'toggle'} />}
-          </div>
+          </HeaderActionsBar>
         )}
       </header>
 

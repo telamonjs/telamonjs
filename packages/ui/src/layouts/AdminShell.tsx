@@ -13,6 +13,7 @@ import { useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import { ModernSidebar } from './ModernSidebar'
 import { ThemeToggle } from './ThemeToggle'
+import { HeaderActionsBar } from './header-actions'
 import type { ModernSidebarProps } from './ModernSidebar'
 import type { CommandPaletteItem } from '../navigation/CommandPalette'
 
@@ -133,7 +134,11 @@ export interface AdminShellProps {
   sidebarFooter?: React.ReactNode
 
   // ── Header ──────────────────────────────────────────────────────────────
-  /** Slot for header right-side actions (notifications, settings buttons, etc.) */
+  /**
+   * Slot for header right-side actions (notifications, settings buttons, etc.).
+   * Use `HeaderAction` for each: its label drops to the icon below `sm`, and
+   * `priority='low'` ones move into a "⋯" menu while the bar does not fit.
+   */
   headerActions?: React.ReactNode
   /**
    * Shows a light/dark `ThemeToggle` at the right end of the header, after
@@ -476,10 +481,10 @@ export function AdminShell({
 
             {/* Right: header actions slot (+ opt-in theme toggle) */}
             {(headerActions || themeToggle) && (
-              <div className='ml-4 flex items-center space-x-2'>
+              <HeaderActionsBar className='ml-2 sm:ml-4'>
                 {headerActions}
                 {themeToggle && <ThemeToggle mode={themeToggle === 'menu' ? 'menu' : 'toggle'} />}
-              </div>
+              </HeaderActionsBar>
             )}
           </div>
         </header>
