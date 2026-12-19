@@ -50,4 +50,17 @@ describe('fmtText', () => {
     expect(plain(text()(fmtText.currency(1234.5, 'USD')))).toBe('US$ 1.234,50')
     expect(text('en', 'USD')(fmtText.currency(1234.5))).toBe('$1,234.50')
   })
+
+  it('dateTime formats an instant with its time in the provider time zone, per style', () => {
+    const v = '2026-03-06T01:30:00Z' // 22:30 of the 5th in America/Sao_Paulo
+    expect(text()(fmtText.dateTime(v))).toBe('05/03/2026, 22:30')
+    expect(text('en', 'BRL', 'UTC')(fmtText.dateTime(v, 'medium'))).toBe('Mar 06, 2026, 01:30 AM')
+  })
+
+  it('number formats in the locale, with Intl options', () => {
+    expect(text()(fmtText.number(1234.5))).toBe('1.234,5')
+    expect(text('en')(fmtText.number(1234.567, { maximumFractionDigits: 1 }))).toBe('1,234.6')
+    expect(text()(fmtText.number(80, { style: 'unit', unit: 'kilometer-per-hour' }))).toBe('80 km/h')
+    expect(isMessageRef(fmtText.number(1, { minimumFractionDigits: 2 }))).toBe(true)
+  })
 })

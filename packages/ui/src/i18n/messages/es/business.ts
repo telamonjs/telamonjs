@@ -128,6 +128,8 @@ export const business = {
     linkCopied: 'Enlace copiado',
     copyFailed: 'No se pudo copiar. Copia el enlace de abajo.',
     link: 'Enlace a este artículo',
+    loading: 'Cargando la ayuda…',
+    loadError: 'No se pudo cargar la ayuda. Inténtalo más tarde.',
   },
   countdown: {
     expired: 'Expirado',

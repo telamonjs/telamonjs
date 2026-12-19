@@ -25,6 +25,8 @@ import { AdminHeader } from '@telamonjs/ui'
 | --- | --- | --- | --- |
 | `title` | `I18nText` | - | Page title (required) |
 | `description` | `I18nText \| ReactNode` | - | Secondary line under the title, small |
+| `eyebrow` | `I18nText` | - | A short line above the title, naming where the page sits (`'Sales · Setup'`) |
+| `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row (about 48 px, 56 with an `eyebrow`): smaller icon and title, the description on the title's line ([see below](#compact-density)) |
 | `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
 | `icon` | `string \| IconComponent` | - | Header icon — string key resolved via `getIcon()` (preferred) or a direct component |
 | `status` | `DashboardStatus` | - | Status indicator (`'online' \| 'offline' \| 'loading' \| 'error'`) |
@@ -55,6 +57,26 @@ import { AdminHeader } from '@telamonjs/ui'
 ```
 
 ---
+
+## Compact density
+
+A section header above a toolbar (a map and a list below it) should not cost a tall bar.
+`density='compact'` keeps the same parts in one slim row; `eyebrow` names where the page sits, and
+`className='border-b-0'` drops the bottom border when the toolbar below already draws one:
+
+```tsx
+<AdminHeader
+  eyebrow='Sales · Work'
+  title='Orders'
+  icon='ShoppingCart'
+  density='compact'
+  className='border-b-0'
+  actions={<Button size='sm'>New order</Button>}
+/>
+```
+
+`density` is how tall the header is; `inSection` (below) is what an `AdminTabs`/`AdminPortal`
+section keeps of it.
 
 ## Inside a section
 

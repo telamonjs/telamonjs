@@ -88,3 +88,28 @@ describe('i18n-untranslated, per-namespace layout (messages/<locale>/<ns>.json)'
     expect(findings).toHaveLength(4)
   })
 })
+
+describe('i18n-untranslated, intentionally identical values', () => {
+  const findings = () =>
+    lintProject(join(fixtures, 'i18n-identical', 'src', 'app', 'admin')).findings.filter(
+      (f) => f.rule === 'i18n-untranslated'
+    )
+  const keysOf = (locale: string) =>
+    findings()
+      .filter((f) => f.file.endsWith(`${locale}.json`))
+      .map((f) => f.message.match(/`([^`]+)`/)?.[1])
+
+  it('skips values made only of acronyms (IMEI, "{count} RFID / SKU")', () => {
+    for (const locale of ['en', 'es']) {
+      expect(keysOf(locale)).not.toContain('devices.imei')
+      expect(keysOf(locale)).not.toContain('devices.tags')
+    }
+  })
+
+  it('messages/identical.json: values and key globs, for every locale ("*") or one', () => {
+    // en: "*" covers Status, the unit and devices.units.*; title and the nested id stay flagged
+    expect(keysOf('en')).toEqual(['devices.title', 'devices.ids.a.b'])
+    // es adds its own values (Cancelar, Dispositivos) and devices.ids.** (any depth)
+    expect(keysOf('es')).toEqual([])
+  })
+})

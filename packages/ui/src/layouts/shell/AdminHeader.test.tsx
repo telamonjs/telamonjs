@@ -46,6 +46,29 @@ describe('AdminHeader', () => {
     })
   })
 
+  describe('Eyebrow and density', () => {
+    it('renders the eyebrow above the title, resolving a msg()', () => {
+      render(<AdminHeader title='Orders' eyebrow={msg('area')} />, { wrapper: withAppMessages({ area: 'Sales · Work' }) })
+      const eyebrow = screen.getByText('Sales · Work')
+      const heading = screen.getByRole('heading', { level: 1, name: 'Orders' })
+      expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it("density 'compact' is one slim row: the description on the title's line", () => {
+      const { container } = render(<AdminHeader title='Orders' description='All orders' density='compact' />)
+      const root = container.firstElementChild!
+      expect(root).toHaveAttribute('data-density', 'compact')
+      expect(root.className).toContain('min-h-12')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-base')
+      expect(screen.getByRole('heading', { level: 1 }).parentElement).toContainElement(screen.getByText('All orders'))
+    })
+
+    it("className='border-b-0' drops the bottom border", () => {
+      const { container } = render(<AdminHeader title='Orders' density='compact' className='border-b-0' />)
+      expect(container.firstElementChild!.className).not.toMatch(/(^| )border-b( |$)/)
+    })
+  })
+
   describe('Icon — string (preferred in link-mode)', () => {
     it('resolves string icon via getIcon and renders it', () => {
       render(<AdminHeader title='Estoque' icon='Home' />)

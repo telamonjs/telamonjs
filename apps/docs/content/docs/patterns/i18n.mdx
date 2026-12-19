@@ -153,6 +153,8 @@ import { fmtText } from '@telamonjs/ui/i18n'
 stats: {
   items: [
     { label: msg('orders.created'), value: (o) => fmtText.date(o.createdAt) },      // 'short' | 'medium' | 'long'
+    { label: msg('orders.sent'), value: (o) => fmtText.dateTime(o.sentAt) },        // with the time: '05/03/2026, 15:07'
+    { label: msg('orders.weight'), value: (o) => fmtText.number(o.kg, { maximumFractionDigits: 1 }) }, // Intl options
     { label: msg('orders.due'), value: (o) => fmtText.civilDate(o.dueDate, 'long') }, // date-only, no shift
     { label: msg('orders.total'), value: (o) => fmtText.currency(o.total) },         // or fmtText.currency(v, 'USD')
   ],
@@ -161,10 +163,44 @@ stats: {
 
 The refs are plain `{ key, values }` objects, so they cross the server → client boundary like any
 `msg()`. They need the library messages in the tree (`mergeTelamonjsMessages`), as every library text
-does. `fmtText.civilDate` of null, undefined or an invalid value is `''`.
+does. `fmtText.civilDate` of null, undefined or an invalid value is `''`. `fmtText.number` takes the
+same `Intl.NumberFormatOptions` as `useFormat().number` (`{ style: 'unit', unit: 'kilometer-per-hour' }`).
 
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.
+
+## In Server Components
+
+`@telamonjs/ui/i18n` is safe to import in a Server Component:
+its hooks and providers are client modules (`'use client'`), and the rest is plain code. On the
+server you can call `msg`, `isMessageRef`, `fmtText`, `telamonjsMessages`, `mergeTelamonjsMessages`,
+`TELAMONJS_LOCALES`, `DEFAULT_LOCALE`, `isTelamonjsLocale` and the `DEFAULT_*` constants, so a
+navigation config built with `msg()` can decide a `redirect()` on the server:
+
+```tsx
+// app/admin/reports/page.tsx (a Server Component)
+import { redirect } from 'next/navigation'
+import { menuFor } from '@/config/menu' // built with msg()
+
+export default async function Page() {
+  const first = menuFor(await getSessionPermissions())[0]
+  redirect(first?.href ?? '/admin')
+}
+```
+
+A text slot read on the server: a literal passes, a ref goes through next-intl:
+
+```tsx
+import { getTranslations } from 'next-intl/server'
+import { isMessageRef } from '@telamonjs/ui/i18n'
+
+const t = await getTranslations()
+const title = isMessageRef(item.title) ? t(item.title.key, item.title.values) : item.title
+```
+
+The hooks (`useText`, `useFormat`, `useTelamonjsT`) stay client-only. A `fmtText` ref is meant for an
+`I18nText` slot that a client component renders; to format on the server, use next-intl's
+`getFormatter()`.
 
 ## Validation (zod)
 

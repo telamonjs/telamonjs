@@ -50,4 +50,7 @@ export const common = {
   formatCivilDate:
     '{style, select, medium {{v, date, tjCivilMedium}} long {{v, date, tjCivilLong}} other {{v, date, tjCivilShort}}}',
   formatCurrency: '{v, number, tjCurrency}',
+  formatNumber: '{v, number, tjNumber}',
+  formatDateTime:
+    '{style, select, medium {{v, date, tjDateTimeMedium}} long {{v, date, tjDateTimeLong}} other {{v, date, tjDateTimeShort}}}',
 } as const

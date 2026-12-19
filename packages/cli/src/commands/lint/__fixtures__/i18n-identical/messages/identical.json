@@ -1,0 +1,4 @@
+{
+  "*": { "values": ["Status", "{value} km/h"], "keys": ["devices.units.*"] },
+  "es": { "values": ["Cancelar", "Dispositivos"], "keys": ["devices.ids.**"] }
+}

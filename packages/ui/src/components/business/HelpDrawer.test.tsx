@@ -273,6 +273,57 @@ describe('HelpDrawer', () => {
     })
   })
 
+  describe('Async articles', () => {
+    function deferredArticles() {
+      let resolve!: (a: readonly HelpArticle[]) => void
+      let reject!: (e: unknown) => void
+      const promise = new Promise<readonly HelpArticle[]>((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { promise, resolve, reject }
+    }
+
+    it('shows a skeleton while getArticles resolves, then the articles; one call per key', async () => {
+      const d = deferredArticles()
+      const getArticles = vi.fn(() => d.promise)
+      const { rerender } = renderDrawer('help=orders', { getArticles })
+      expect(screen.getByTestId('help-loading')).toHaveAccessibleName('Loading help…')
+      rerender(<HelpDrawer getArticles={getArticles} />)
+      await act(async () => d.resolve(articles.orders))
+      expect(screen.queryByTestId('help-loading')).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Create an order' })).toBeInTheDocument()
+      expect(getArticles).toHaveBeenCalledTimes(1)
+    })
+
+    it('a rejected getArticles shows an error line', async () => {
+      const d = deferredArticles()
+      renderDrawer('help=orders', { getArticles: () => d.promise })
+      await act(async () => d.reject(new Error('down')))
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not load the help')
+    })
+
+    it('an async getArticle is tried first, then getArticles', async () => {
+      const getArticles = vi.fn(async () => articles.billing)
+      renderDrawer('help=billing', { getArticle: async () => undefined, getArticles })
+      expect(await screen.findByRole('heading', { name: 'Issue an invoice' })).toBeInTheDocument()
+      expect(getArticles).toHaveBeenCalledWith('billing')
+    })
+
+    it('reloads after onRead settles, keeping the articles on screen meanwhile', async () => {
+      let read = false
+      const getArticles = vi.fn(async () => [{ ...articles.orders[1], readAt: read ? '2026-11-03' : undefined }])
+      const onRead = vi.fn(async () => {
+        read = true
+      })
+      renderDrawer('help=orders', { getArticles, onRead })
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as read: Order statuses' }))
+      expect(await screen.findByText(/Read on/)).toBeInTheDocument()
+      expect(screen.queryByTestId('help-loading')).not.toBeInTheDocument()
+      expect(getArticles).toHaveBeenCalledTimes(2)
+    })
+  })
+
   describe('Edge Cases', () => {
     it('shows the empty line for a key without articles', () => {
       renderDrawer('help=nothing')
