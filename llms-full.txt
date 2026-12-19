@@ -10021,7 +10021,7 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange`, `aria-label?` (what it filters: the trigger shows only the value) |
 | `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `aria-label?` (names the group) |
 | `TabToolbar.StatsPills` | Inline stat badges | `items: TabToolbarStatPill[]` |
-| `TabToolbar.Search` | Search input with icon | `placeholder`, `value`, `onChange` |
+| `TabToolbar.Search` | Search input with icon; `urlParam` keeps it in the URL instead | `placeholder`, `value`, `onChange`, or `urlParam`, `debounceMs?` (default 300) |
 | `TabToolbar.Refresh` | Refresh button with spin | `onClick`, `loading?` |
 | `TabToolbar.Counter` | Result counter | `count`, `label` (string or `(count) => string`), `loading?`, `countIncluded?` |
 | `TabToolbar.AutoRefresh` | Auto-refresh status toggle showing live/paused and the last update time (doesn't spin — pair with `Refresh`) | `enabled`, `onToggle: () => void`, `updatedAt?`, `loading?` |
@@ -10034,6 +10034,19 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
 Root props: `children`, `className?`.
+
+### Search in the URL
+
+On a work screen (a map, a live feed) the search can live in the URL, so a reload or a shared
+link keeps it: give `urlParam` instead of `value`/`onChange`. The URL follows the typing after
+`debounceMs` (with `replace`, no history entry per keystroke) and the field follows the URL on
+Back/Forward. Read it where the data is fetched with [`useUrlState`](/docs/hooks/use-url-state):
+
+```tsx
+<TabToolbar.Search placeholder='Search...' urlParam='q' />
+
+const [q] = useUrlState('q', { parse: v => v, default: '' })
+```
 
 **Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`. `DateRange` comes from `@telamonjs/ui/pickers`.
 
@@ -23538,6 +23551,7 @@ file marked `'use client'`.
 | Hook | Use it for |
 | --- | --- |
 | [`useUrlSync`](/docs/hooks/use-url-sync) | Read/write query params (`getParam`, `setParam`, `setParams`) |
+| [`useUrlState`](/docs/hooks/use-url-state) | One value in a query param, parsed, with a default (`[value, setValue]`) |
 | [`useTabUrlSync`](/docs/hooks/use-tab-url-sync) | Active tab kept in the URL, with validation |
 | [`useUrlFilters`](/docs/hooks/use-url-filters) | `ListPage` "Filters" panel (selectors, date ranges, text) kept in the URL |
 
@@ -23764,7 +23778,8 @@ setParam('status', null) // removes the param
 | `clearParam` | `(key: string) => void` | Remove one param |
 | `clearAllParams` | `() => void` | Remove all params |
 
-All writes use `router.push(..., { scroll: false })` by default.
+All writes use `router.push(..., { scroll: false })` by default. Writes in the same tick, from
+any component, build on each other: the second keeps the first one's params.
 
 ---
 
@@ -23795,6 +23810,60 @@ setParams({ view: null, edit: item.id }, { replace: true })
 
 - [useTabUrlSync](/docs/hooks/use-tab-url-sync) — URL-driven tab state built on this hook
 - [useTableState](/docs/hooks/use-table-state) — in-memory table state
+
+---
+
+# useUrlState
+
+> One piece of page state in a URL query param, with a parser, a default and history mode
+
+Source: apps/docs/content/docs/hooks/use-url-state.mdx
+
+Headless state in the URL for toolbars outside a `ListPage` (a map's layer, a live feed's period,
+a search): a reload or a shared link keeps it. For a `ListPage`, use its `urlSync` prop and
+[`useUrlFilters`](/docs/hooks/use-url-filters) instead.
+
+```tsx
+'use client'
+
+import { useUrlState } from '@telamonjs/ui'
+
+const [layer, setLayer] = useUrlState('layer', {
+  parse: v => (v === 'traffic' || v === 'satellite' ? v : null), // null: invalid, use the default
+  default: 'traffic',
+})
+const [hours, setHours] = useUrlState('hours', {
+  parse: v => (Number.isInteger(Number(v)) ? Number(v) : null),
+  default: 24,
+  history: 'push', // Back undoes a change
+})
+
+setLayer('satellite') // ?layer=satellite
+setHours(h => h * 2) // an updater gets the current value
+setLayer('traffic') // the default: the param leaves the URL
+```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `parse` | `(raw: string) => T \| null \| undefined` | required | Reads the URL value; `null`/`undefined` or a throw means invalid, so the default is used |
+| `serialize` | `(value: T) => string` | `String` | Writes the value |
+| `default` | `T` | required | Value when the param is absent or invalid; never written to the URL |
+| `history` | `'replace' \| 'push'` | `'replace'` | `push` adds a history entry per change |
+
+Returns `[value, setValue]`.
+
+## Several writes at once
+
+Setters called in the same tick, from this hook or from [`useUrlSync`](/docs/hooks/use-url-sync)
+in any component, build on each other: the second write keeps the first one's param instead of
+starting again from the URL the page had before.
+
+## Related
+
+- [`TabToolbar.Search`](/docs/components/tab-toolbar#search-in-the-url) with `urlParam` keeps a search in the URL
+- [useUrlSync](/docs/hooks/use-url-sync) — raw read/write of query params
 
 ---
 
