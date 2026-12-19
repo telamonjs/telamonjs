@@ -90,7 +90,7 @@ above the shell filters instead, so one checker gates the menu and every list.
 
 - A group whose own `permission` is denied goes with its children. A group whose children are all
   denied goes too, unless it has its own `href` (then it stays as a link).
-- Separators left at the start, at the end or doubled by the filtering are dropped.
+- Untitled separators left at the start, at the end or doubled by the filtering are dropped. A titled separator (a group heading) stays at the top and replaces a separator right before it; a trailing one goes.
 - The breadcrumb keeps labeling routes from the full menu: a user can still land on a page by link.
 
 If the server already filtered the menu, pass `can={() => true}`. It wins over the provider's

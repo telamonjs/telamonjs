@@ -698,6 +698,31 @@ describe('filterMenuByPermission', () => {
     ])
   })
 
+  it('keeps a titled separator at the top: the first group keeps its heading', () => {
+    const heading = (id: string): MenuItem => ({ id, type: 'separator', title: id })
+    const menu: MenuItem[] = [
+      heading('live'),
+      single('map'),
+      heading('dashboards'),
+      single('fleet'),
+    ]
+    expect(ids(filterMenuByPermission(menu, can))).toEqual(['live', 'map', 'dashboards', 'fleet'])
+  })
+
+  it('a titled separator replaces one left before it; a trailing one goes', () => {
+    const heading = (id: string): MenuItem => ({ id, type: 'separator', title: id })
+    const menu: MenuItem[] = [
+      heading('billing-group'),
+      single('invoices', 'billing.read'),
+      heading('people'),
+      single('users', 'users.read'),
+      separator('s1'),
+      heading('audit-group'),
+      single('audit', 'audit.read'),
+    ]
+    expect(ids(filterMenuByPermission(menu, can))).toEqual(['people', 'users'])
+  })
+
   it('does not mutate the input', () => {
     const menu: MenuItem[] = [
       separator('s0'),

@@ -11,9 +11,10 @@ import { actionGranted } from '../components/data/action-access'
  * Same check as a CrudConfig action's `permission`; an item without one stays.
  *
  * A denied group goes with its children; a group whose children are all denied
- * goes too, unless it has its own `href` (then it stays as a link). Separators
- * left leading, trailing or doubled by the filtering are dropped. The input is
- * not mutated.
+ * goes too, unless it has its own `href` (then it stays as a link). Untitled
+ * separators left leading, trailing or doubled by the filtering are dropped; a
+ * titled one (a group heading) stays at the top, and replaces a separator
+ * right before it. A trailing separator always goes. The input is not mutated.
  *
  * @example
  * ```ts
@@ -37,7 +38,13 @@ export function filterMenuByPermission(
       const children = item.children.filter(granted) as SingleMenuItem[]
       if (children.length > 0 || item.href) kept.push({ ...item, children })
     } else if (item.type === 'separator') {
-      if (kept.length > 0 && kept[kept.length - 1].type !== 'separator') {
+      const afterSeparator = kept[kept.length - 1]?.type === 'separator'
+      if (item.title) {
+        // a titled separator heads the group below it, even at the top: it
+        // replaces a separator whose own group the filtering emptied
+        if (afterSeparator) kept.pop()
+        kept.push(item)
+      } else if (kept.length > 0 && !afterSeparator) {
         kept.push(item)
       }
     } else {
