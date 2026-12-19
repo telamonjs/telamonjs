@@ -75,3 +75,57 @@ describe('ListPage empty-state icon (list.emptyIcon)', () => {
     expect(empty.querySelector('[data-icon="List"]')).toBeInTheDocument()
   })
 })
+
+function renderConfig(config: CrudConfig<User, { name: string }>) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
+        <ListPage<User> config={config} />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('ListPage empty description by create permission (list.emptyDescriptionReadOnly)', () => {
+  const both = { emptyDescription: 'Add the first approval.', emptyDescriptionReadOnly: 'Approvals show up here.' }
+
+  it('without the "New" button it shows the read-only text', async () => {
+    renderPage(true, both)
+    expect(await screen.findByText('Approvals show up here.')).toBeInTheDocument()
+    expect(screen.queryByText('Add the first approval.')).not.toBeInTheDocument()
+  })
+
+  it('with the "New" button it shows emptyDescription', async () => {
+    const config = makeConfig(true, both)
+    renderConfig({ ...config, dialogs: { create: { title: 'New' } } } as typeof config)
+    expect(await screen.findByText('Add the first approval.')).toBeInTheDocument()
+    expect(screen.queryByText('Approvals show up here.')).not.toBeInTheDocument()
+  })
+})
+
+describe('ListPage empty state with a toolbar filter on its defaultValue', () => {
+  const status = (defaultValue: string) => ({
+    toolbar: {
+      filters: [
+        {
+          key: 'status',
+          label: 'Status',
+          allValue: 'all',
+          defaultValue,
+          options: [
+            { value: 'all', label: 'All' },
+            { value: 'PENDING', label: 'Pending' },
+            { value: 'DONE', label: 'Done' },
+          ],
+        },
+      ],
+    },
+  })
+
+  it('opening on the default is not "filtered": the custom empty texts show', async () => {
+    renderPage(true, status('PENDING'))
+    expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument()
+  })
+})

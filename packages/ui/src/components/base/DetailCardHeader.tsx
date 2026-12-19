@@ -82,7 +82,7 @@ export function DetailCardHeader({
                 titleClassName
               )}
             >
-              {renderIcon(icon, 'h-5 w-5')}
+              {icon && renderIcon(icon, 'h-5 w-5')}
               {title}
             </CardTitle>
           )}

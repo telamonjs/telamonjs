@@ -22,6 +22,9 @@ export function isOwnRowClick(event: MouseEvent<Element>): boolean {
 export const ROW_FOCUS_CLASS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
 
+/** Background of the row shown as selected (`isRowSelected`), over the striping and the hover */
+export const SELECTED_ROW_CLASS = 'bg-primary/10 even:bg-primary/10 hover:bg-primary/15'
+
 /**
  * Keyboard access for a clickable row (or card): in the tab order, Enter or
  * Space does what the click does, and `label` names it ("Open INV-42").

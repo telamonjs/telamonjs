@@ -41,7 +41,7 @@ import {
 import { Button } from '../ui/button'
 import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
-import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from './row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps, SELECTED_ROW_CLASS } from './row-click'
 import { RowLinkAnchor } from './row-link-anchor'
 import { useRowNavigate } from './use-row-navigate'
 import { InfiniteListCard } from './InfiniteListCard'
@@ -75,6 +75,12 @@ export interface InfiniteListProps<TData> {
    * A row it answers `undefined` for keeps `onRowClick`. On cards, a tap navigates.
    */
   rowHref?: (row: TData) => string | undefined
+  /**
+   * The row shown as selected (the open record of a master-detail list): it gets
+   * `aria-selected="true"`, `data-state="selected"` and the selected background.
+   * Not the checkbox selection (`enableSelection`).
+   */
+  isRowSelected?: (row: TData) => boolean
   actionsConfig?: DataTableActionsConfig<TData>
   tableId?: string
   emptyTitle?: string
@@ -139,6 +145,7 @@ export function InfiniteList<TData>({
   onRowClick,
   rowLabel,
   rowHref,
+  isRowSelected,
   actionsConfig,
   tableId,
   emptyTitle: emptyTitleProp,
@@ -511,14 +518,18 @@ export function InfiniteList<TData>({
                 const row = rows[virtualRow.index]
                 const href = rowHref?.(row.original)
                 const label = rowLabel?.(row.original)
+                const selected = isRowSelected?.(row.original) || undefined
                 return (
                   <TableRow
                     key={row.id}
                     ref={virtualizer.measureElement}
                     data-index={virtualRow.index}
+                    aria-selected={selected}
+                    data-state={selected && 'selected'}
                     className={cn(
                       'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
-                      (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
+                      (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS),
+                      selected && SELECTED_ROW_CLASS
                     )}
                     onClick={e => {
                       if (isOwnRowClick(e)) onRowClick?.(row.original)

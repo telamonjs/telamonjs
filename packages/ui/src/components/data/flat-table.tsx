@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../utils/cn'
 import { EmptyState, type EmptyStateProps } from '../crud/empty-state'
-import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from '../../data/row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, SELECTED_ROW_CLASS } from '../../data/row-click'
 import { isMessageRef, type MessageRef } from '../../i18n/msg'
 import { useText } from '../../i18n/use-t'
 
@@ -33,6 +33,11 @@ export interface FlatTableProps<T> {
   /** Accessible name of a clickable row ("Open INV-42"). Default: the row's text */
   rowLabel?: (row: T) => string
   rowClassName?: (row: T) => string | undefined
+  /**
+   * The row shown as selected (the open record of a master-detail list): it gets
+   * `aria-selected="true"`, `data-state="selected"` and the selected background.
+   */
+  isRowSelected?: (row: T) => boolean
   /** No rows: the `EmptyState` with these props. Without `empty`, an empty table renders nothing */
   empty?: EmptyStateProps
   /** Header stays visible while the table scrolls. Default: `true` */
@@ -61,6 +66,7 @@ export function FlatTable<T>({
   onRowClick,
   rowLabel,
   rowClassName,
+  isRowSelected,
   empty,
   stickyHeader = true,
   footer,
@@ -82,12 +88,17 @@ export function FlatTable<T>({
           </tr>
         </thead>
         <tbody>
-          {data.map((row, i) => (
+          {data.map((row, i) => {
+            const selected = isRowSelected?.(row) || undefined
+            return (
             <tr
               key={rowKey ? rowKey(row, i) : i}
+              aria-selected={selected}
+              data-state={selected && 'selected'}
               className={cn(
                 'border-b align-top last:border-0',
                 onRowClick && cn('cursor-pointer hover:bg-muted/40', ROW_FOCUS_CLASS),
+                selected && SELECTED_ROW_CLASS,
                 rowClassName?.(row)
               )}
               onClick={onRowClick && ((e) => isOwnRowClick(e) && onRowClick(row))}
@@ -99,7 +110,8 @@ export function FlatTable<T>({
                 </td>
               ))}
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
       {footer}

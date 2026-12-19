@@ -68,6 +68,10 @@ With `onRowClick`, every row is in the tab order and Enter or Space does what th
     onRowClick: { description: 'What a row click (or Enter/Space on the row) does', type: '(row: T) => void' },
     rowLabel: { description: 'Accessible name of a clickable row', type: '(row: T) => string' },
     rowClassName: { description: 'Extra classes per row', type: '(row: T) => string | undefined' },
+    isRowSelected: {
+      description: 'The row shown as selected (the open record of a master-detail list): aria-selected="true", data-state="selected" and the selected background. InfiniteList takes the same prop',
+      type: '(row: T) => boolean',
+    },
     empty: { description: 'No rows: the EmptyState with these props. Without it, an empty table renders nothing', type: 'EmptyStateProps' },
     stickyHeader: { description: 'Header stays visible while the table scrolls', type: 'boolean', default: 'true' },
     footer: { description: 'Below the rows, inside the box', type: 'ReactNode' },
