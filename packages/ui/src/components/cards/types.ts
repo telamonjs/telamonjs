@@ -30,6 +30,18 @@ export interface StatCardProps {
   badge?: StatCardBadge
   subtitle?: I18nText
   onClick?: () => void
+  /**
+   * Turns the card into a real link (Ctrl/Cmd+click and middle click open a
+   * new tab, keyboard focus, "link" for screen readers), e.g. a KPI that opens
+   * the filtered list: `href='/orders?status=open'`. Wins over `onClick`.
+   */
+  href?: string
+  /**
+   * Permission needed to follow `href`, checked with `PermissionsProvider`'s
+   * checker. Denied: the card renders plain, without the link. Without a
+   * provider the link is kept.
+   */
+  permission?: string
   formatNumber?: boolean
   highlight?: boolean
   pulse?: boolean

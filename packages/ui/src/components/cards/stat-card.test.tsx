@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { axe } from 'vitest-axe'
+import * as axeMatchers from 'vitest-axe/matchers'
 import { StatCard } from './stat-card'
+import { PermissionsProvider } from '../../providers/PermissionsProvider'
+
+expect.extend(axeMatchers)
 
 const baseProps = {
   label: 'Produtos',
@@ -96,5 +101,51 @@ describe('StatCard — full text on truncated elements', () => {
   it('tinted: the truncated value carries the formatted value as title', () => {
     render(<StatCard {...baseProps} value='R$ 1.234.567,89' variant='tinted' />)
     expect(screen.getByText('R$ 1.234.567,89')).toHaveAttribute('title', 'R$ 1.234.567,89')
+  })
+})
+
+describe('StatCard — href and permission', () => {
+  it('renders a real link with href', () => {
+    render(<StatCard {...baseProps} value={3} href='/orders?status=open' />)
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/orders?status=open')
+  })
+
+  it('href wins over onClick', () => {
+    render(<StatCard {...baseProps} value={3} href='/orders' onClick={() => {}} />)
+    expect(screen.getByRole('link')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('keeps the link when the PermissionsProvider grants the permission', () => {
+    render(
+      <PermissionsProvider can={(p) => p === 'orders.read'}>
+        <StatCard {...baseProps} value={3} href='/orders' permission='orders.read' />
+      </PermissionsProvider>
+    )
+    expect(screen.getByRole('link')).toBeInTheDocument()
+  })
+
+  it('renders a plain card when the permission is denied', () => {
+    render(
+      <PermissionsProvider can={() => false}>
+        <StatCard {...baseProps} value={3} href='/orders' permission='orders.read' />
+      </PermissionsProvider>
+    )
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+  })
+
+  it('denied permission falls back to onClick', () => {
+    render(
+      <PermissionsProvider can={() => false}>
+        <StatCard {...baseProps} value={3} href='/orders' permission='orders.read' onClick={() => {}} />
+      </PermissionsProvider>
+    )
+    expect(screen.getByRole('button')).toBeInTheDocument()
+  })
+
+  it('a linked card has no axe violations', async () => {
+    const { container } = render(<StatCard {...baseProps} value={3} href='/orders' />)
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

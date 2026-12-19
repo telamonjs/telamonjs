@@ -1,6 +1,7 @@
 'use client'
 
 import { memo } from 'react'
+import Link from 'next/link'
 import { useAnimatedCounter } from '../../dashboard/hooks/useAnimatedCounter'
 import { resolveIcon } from '../../utils/icon'
 import { cn } from '../../utils/cn'
@@ -9,6 +10,8 @@ import { cardColorStyles } from './colors'
 import { useStatsGridDense } from './stats-grid'
 import { useFormat } from '../../i18n/use-format'
 import { useText } from '../../i18n/use-t'
+import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import { actionGranted } from '../data/action-access'
 import type { StatCardProps, StatCardBadge } from './types'
 
 /** `StatCardProps` with `label`/`subtitle`/`badge.text` already resolved to
@@ -344,11 +347,14 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
   const {
     variant = 'outlined',
     onClick,
+    href,
+    permission,
     animate = false,
     animationDuration,
   } = props
   const CardComponent = variantMap[variant]
   const text = useText()
+  const providerCan = usePermissionChecker()
 
   // Animated count (optional): implemented here in the dispatcher so it
   // applies to all 3 variants; strings never animate (same semantics as the
@@ -372,6 +378,18 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
     badge: animatedProps.badge
       ? { ...animatedProps.badge, text: text(animatedProps.badge.text) ?? '' }
       : animatedProps.badge,
+  }
+
+  if (href && actionGranted(permission, undefined, undefined, providerCan)) {
+    return (
+      <Link
+        href={href}
+        className='block text-left w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        data-testid='stat-card-link'
+      >
+        <CardComponent {...cardProps} />
+      </Link>
+    )
   }
 
   if (onClick) {
