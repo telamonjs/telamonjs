@@ -6,7 +6,7 @@ import type { ListQueryParams } from '../types/pagination'
  * Parent context for a child CRUD (e.g. a client's contacts tab).
  */
 export interface CrudScope {
-  /** Merged into the queryFn's params.filters and appended to the queryKey. null/undefined/'' values are dropped. */
+  /** Merged into the params.filters of the queryFn and of every toolbar filter's `counts`, and appended to the queryKey. null/undefined/'' values are dropped. */
   filters: Record<string, unknown>
   /**
    * Fixed context values (e.g. the parent's clienteId): removed from the form (create AND edit), from columns (by accessorKey OR id) and from toolbar filters; added to dialogs.create.defaultValues and injected into the create payload.
@@ -111,9 +111,19 @@ export function withScope<C extends CrudConfig<any, any>>(
       }
     : config.dialogs
 
+  // the status buttons' `counts` get the scope too, like the queryFn
+  const scoped = (p: ListQueryParams): ListQueryParams => ({
+    ...p,
+    filters: { ...(p?.filters ?? {}), ...filters },
+  })
   const toolbar = config.list.toolbar && {
     ...config.list.toolbar,
-    filters: config.list.toolbar.filters?.filter(f => !lockedKeys.has(f.key)),
+    filters: config.list.toolbar.filters
+      ?.filter(f => !lockedKeys.has(f.key))
+      .map(f => {
+        const counts = f.counts
+        return counts ? { ...f, counts: (p: ListQueryParams) => counts(scoped(p)) } : f
+      }),
   }
 
   return {
@@ -137,11 +147,7 @@ export function withScope<C extends CrudConfig<any, any>>(
     query: {
       ...config.query,
       queryKey: [...config.query.queryKey, filters],
-      queryFn: (p: ListQueryParams) =>
-        config.query.queryFn({
-          ...p,
-          filters: { ...(p?.filters ?? {}), ...filters },
-        }),
+      queryFn: (p: ListQueryParams) => config.query.queryFn(scoped(p)),
     },
     mutations: {
       ...config.mutations,

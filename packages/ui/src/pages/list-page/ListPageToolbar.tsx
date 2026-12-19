@@ -1,9 +1,9 @@
 'use client'
 
 import { prefetchCreateDialog } from './prefetch-create-dialog'
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { TabToolbar } from '../../components/toolbar/TabToolbar'
+import { TabToolbar, type TabToolbarCollapseStage } from '../../components/toolbar/TabToolbar'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, msg } from '../../i18n/msg'
 import { usesCount } from '../../i18n/uses-count'
@@ -16,7 +16,13 @@ import { ExportMenu } from '../../data/ExportMenu'
 import type { DataTableExportMenuProps } from '../../data/datatable/types'
 import { Button } from '../../ui/button'
 import { Badge } from '../../ui/badge'
-import { DropdownMenuItem } from '../../ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '../../ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { cn } from '../../utils'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
@@ -206,9 +212,12 @@ export function ListPageToolbar<TData>({
       : []
   })
   const chips = [...moreChips, ...activeFilters]
-  // Desktop row too narrow (`TabToolbar collapse='auto'`): the select filters
-  // move into the Filters panel, so search, status buttons and actions stay visible
-  const [collapsed, setCollapsed] = useState(false)
+  // Desktop row too narrow (`TabToolbar collapse='auto'`), in stages: the select
+  // filters move into the Filters panel ('filters'), then the counter, Export and
+  // Refresh into the "⋯" menu ('actions'); TabToolbar does the status buttons and the wrap
+  const [stage, setStage] = useState<TabToolbarCollapseStage | null>(null)
+  const collapsed = stage !== null
+  const actionsCollapsed = collapsed && stage !== 'filters'
   const collapseOn = list.toolbar?.collapse !== false
   const panelSelects = collapsed
     ? (list.toolbar?.filters ?? []).filter(f => f.displayMode === 'select')
@@ -218,6 +227,10 @@ export function ListPageToolbar<TData>({
     Boolean(filtersPanel) || moreFilters.length > 0 || panelSelects.length > 0
   const actionsMenu = list.toolbar?.actionsMenu && exportEnabled
   const isMobile = useIsMobile()
+  // Desktop "⋯": `toolbar.actionsMenu`, or a row that still did not fit
+  const desktopMenu = actionsMenu || actionsCollapsed
+  const showRefresh = list.toolbar?.showRefresh !== false
+  const showCounter = list.toolbar?.showCounter !== false
 
   // Active filters: what is cutting the list, removable one by one
   const activeChips = chips.length > 0 && (
@@ -493,7 +506,10 @@ export function ListPageToolbar<TData>({
 
   return (
     <>
-      <TabToolbar collapse={collapseOn ? 'auto' : undefined} onCollapsedChange={setCollapsed}>
+      <TabToolbar
+        collapse={collapseOn ? 'auto' : undefined}
+        onCollapsedChange={(_, at) => setStage(at)}
+      >
         {toolbarPrepend}
 
         {list.toolbar?.showSearch !== false && (
@@ -535,6 +551,7 @@ export function ListPageToolbar<TData>({
                       className={filter.className}
                       allValue={filter.allValue}
                       showAll={filter.showAll}
+                      label={text(filter.label)}
                     />
                   )}
                 </Fragment>
@@ -613,7 +630,7 @@ export function ListPageToolbar<TData>({
         <div className='flex items-center gap-2 col-span-2 lg:contents'>
           <TabToolbar.Spacer />
 
-          {list.toolbar?.showCounter !== false && (
+          {showCounter && !actionsCollapsed && (
             <TabToolbar.Counter
               count={total}
               label={counter.label}
@@ -624,7 +641,7 @@ export function ListPageToolbar<TData>({
 
           {/* Export (Excel/CSV/PDF, locale-aware) — the TabToolbar path had none since
             infinite became the default; DataTable's paginated toolbar always had it. */}
-          {exportEnabled && !actionsMenu && (
+          {exportEnabled && !desktopMenu && (
             <ExportMenu<TData>
               data={exportData ?? []}
               columns={exportColumns}
@@ -647,19 +664,23 @@ export function ListPageToolbar<TData>({
             />
           )}
 
-          {list.toolbar?.showRefresh !== false && !actionsMenu && (
+          {showRefresh && !desktopMenu && (
             <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} />
           )}
 
-          {/* Third level: export + refresh in one "⋯" menu */}
-          {actionsMenu && (
-            <ExportMenu<TData>
-              data={exportData ?? []}
-              columns={exportColumns}
-              currentPageRows={exportData ?? []}
-              filename={list.exportFilename || exportFilename}
-              formats={list.exportFormats}
-              {...exportMenu}
+          {/* Third level: counter, export and refresh in one "⋯" menu */}
+          {desktopMenu && (
+            <ActionsMenu
+              exportMenu={
+                exportEnabled && {
+                  data: exportData ?? [],
+                  columns: exportColumns,
+                  currentPageRows: exportData ?? [],
+                  filename: list.exportFilename || exportFilename,
+                  formats: list.exportFormats,
+                  ...exportMenu,
+                }
+              }
               trigger={
                 <Button
                   variant='outline'
@@ -673,7 +694,17 @@ export function ListPageToolbar<TData>({
                 </Button>
               }
             >
-              {list.toolbar?.showRefresh !== false && (
+              {showCounter && actionsCollapsed && !loading && (
+                <DropdownMenuLabel className='font-normal'>
+                  <TabToolbar.Counter
+                    count={total}
+                    label={counter.label}
+                    countIncluded={counter.countIncluded}
+                    className='ml-0'
+                  />
+                </DropdownMenuLabel>
+              )}
+              {showRefresh && (
                 <DropdownMenuItem onClick={() => void onRefresh()}>
                   <RefreshCw
                     className={cn('h-4 w-4', isFetching && 'animate-spin')}
@@ -681,12 +712,42 @@ export function ListPageToolbar<TData>({
                   <span className='ml-2'>{t('list.refresh')}</span>
                 </DropdownMenuItem>
               )}
-            </ExportMenu>
+            </ActionsMenu>
           )}
         </div>
       </TabToolbar>
 
       {activeChips}
     </>
+  )
+}
+
+/**
+ * The desktop "⋯" menu: the export menu with `children` on top when the list
+ * exports, else a plain menu of `children` (nothing when they are all off).
+ */
+function ActionsMenu<TData>({
+  exportMenu,
+  trigger,
+  children,
+}: {
+  exportMenu: false | ComponentProps<typeof ExportMenu<TData>>
+  trigger: ReactNode
+  children: ReactNode
+}) {
+  if (exportMenu)
+    return (
+      <ExportMenu<TData> {...exportMenu} trigger={trigger}>
+        {children}
+      </ExportMenu>
+    )
+  if (!Children.toArray(children).length) return null
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-56'>
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

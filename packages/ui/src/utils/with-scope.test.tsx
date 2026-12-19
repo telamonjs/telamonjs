@@ -104,6 +104,18 @@ describe('withScope', () => {
     })
   })
 
+  it("sends the scope filters to every toolbar filter's counts too", async () => {
+    const base = makeConfig(flatSections)
+    const counts = vi.fn().mockResolvedValue({ OPEN: 2 })
+    base.list.toolbar!.filters![1].counts = counts
+    const scoped = withScope(base, { filters: { clienteId: 'c1' } })
+
+    const filter = scoped.list.toolbar!.filters!.find(f => f.key === 'ativo')!
+    await expect(filter.counts!({ page: 1, search: 'x', filters: { tipo: 'a' } })).resolves.toEqual({ OPEN: 2 })
+    expect(counts).toHaveBeenCalledWith({ page: 1, search: 'x', filters: { tipo: 'a', clienteId: 'c1' } })
+    expect(base.list.toolbar!.filters![1].counts).toBe(counts)
+  })
+
   it('merges create defaultValues: base + defaults + locked', () => {
     const scoped = withScope(makeConfig(flatSections), {
       filters: {},
