@@ -1,5 +1,10 @@
 # Changelog
 
+## cli 1.22.2 (2026-12-18)
+
+- `@telamonjs/cli` `generate module`: fixes a break of 1.22.1 for app code. The `<module>Options` loaders take `(search?, id?)` since then, so code that passes one straight as a React Query `queryFn` (`queryFn: unitsOptions`) handed it the query context as `search` and the select came back empty, often with no type error. The loader now uses `search` only when it is text; regenerate.
+- `@telamonjs/cli` `telamonjs lint`: `i18n-untranslated` no longer warns about a value with no words outside its `{arguments}`, such as an ICU number format (`{value, number, ::currency/BRL}`) or `{n}/{total}`.
+
 ## ui 1.57.0 (2026-12-18)
 
 - `@telamonjs/ui` `maskType: 'cpfCnpj'` on a `masked` field: a CPF mask up to 11 digits that switches to the CNPJ mask at the 12th, for a field that takes a person or a company. A saved value of digits only shows formatted.
@@ -10,7 +15,7 @@
 
 ## cli 1.22.1, ui 1.55.2 (2026-12-18)
 
-- `@telamonjs/cli` `generate module`: the select of a `ref` searches the parent list as the user types instead of offering only the first 100 parents, and a saved parent outside the returned page still shows its label (generated parents). The Filters panel's ref filters search the same way.
+- `@telamonjs/cli` `generate module` (with a break for app code passing a loader as `queryFn`, fixed in cli 1.22.2): the select of a `ref` searches the parent list as the user types instead of offering only the first 100 parents, and a saved parent outside the returned page still shows its label (generated parents). The Filters panel's ref filters search the same way.
 - `@telamonjs/ui` `FormField.loadField` is typed as what the select calls, `(search?, id?, dependsOn?) => Promise<IOption[]>`; the docs no longer describe a returned search function the select never called.
 
 ## cli 1.22.0 (2026-12-18)

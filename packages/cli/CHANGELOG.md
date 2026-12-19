@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.2
+
+### Patch Changes
+
+- `telamonjs lint`: `i18n-untranslated` no longer warns about a value with no words outside its `{arguments}`, such as an ICU number format (`{value, number, ::currency/BRL}`) or `{n}/{total}`, which reads the same in every locale.
+- `generate module`: the `<module>Options` loaders take `(search?, id?)` since 1.22.1, so app code that passes one straight as a React Query `queryFn` (`queryFn: unitsOptions`) handed it the query context as `search` and got an empty list. The loader now uses `search` only when it is text, so that code works again; regenerate. If you already changed those calls to `queryFn: () => unitsOptions()`, keep them.
+
 ## 1.22.1
 
 ### Patch Changes
