@@ -10199,6 +10199,35 @@ A list page that keeps its own `header` can also be mounted as is: in a section,
 
 ---
 
+## Reordering
+
+`list.reorder` lets the user set the order of the rows by dragging a handle, with the arrow keys on
+it, or with "Move up"/"Move down" in the row menu (the
+[DataTable behavior](/docs/components/data-table#reordering-rows)):
+
+```tsx
+list: {
+  columns,
+  defaultPageSize: 100, // every row of the order on one page
+  reorder: {
+    onReorder: ids => stagesApi.reorder(ids),
+    getLabel: s => s.name,
+    permission: 'stages.write',
+    within: 'pipelineId',
+  },
+}
+```
+
+A reorderable list is the paginated table, not infinite scroll, and refetches after each save. The
+handles show only for users with `permission` (checked as the row actions are). Dragging is off,
+with the reason on the handles, while a search, a column sort or a toolbar filter other than
+`within` hides or moves rows, or while the page does not hold every row. `within` names the filter
+of the group the order lives in (the rows of one pipeline); whether it must be set is yours to say
+with `disabled` ("Filter by pipeline to reorder"), since the page may scope the rows another way
+(a tab of the parent's record).
+
+---
+
 ## Lists on mobile
 
 Below `md` (768px) the page itself is compact, on every list:
@@ -10366,6 +10395,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     onRowClick: { description: 'Fired when a row is clicked', type: '(row: TData) => void', default: "router.push('${pathname}/${id}')" },
     rowClickNavigation: { description: 'Default row-click navigation when there is no onRowClick; false for lists without a detail route', type: 'boolean', default: 'true' },
     rowLabel: { description: 'Accessible name of a clickable row (default: its text)', type: '(row: TData) => string | undefined' },
+    reorder: { description: 'Rows the user reorders by dragging a handle, with the arrow keys or from the row menu (see below)', type: 'DataTableReorder<TData>' },
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
     error: { description: 'Error message to display', type: 'string' },
@@ -10553,6 +10583,32 @@ For server-side pagination, wire `onSearchChange` instead (debounced 300ms):
 
 `cardComponent` (type `React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>`)
 replaces the default mobile card renderer.
+
+### Reordering Rows
+
+```tsx
+<DataTable
+  columns={columns}
+  data={stages}
+  reorder={{
+    onReorder: ids => stagesApi.reorder(ids),
+    getLabel: s => s.name,
+  }}
+  actionsConfig={actions}
+/>
+```
+
+`reorder` adds a first column with a drag handle per row (mouse or touch). With the handle focused,
+the up and down arrow keys move the row; with an `actionsConfig`, the row menu also has "Move up"
+and "Move down", a way to reorder without dragging. Every move is announced and `onReorder` gets
+every row id in the new order: the table shows it at once and puts the old order back if the promise
+rejects. Rows are identified by their `id`.
+
+Dragging turns itself off, with the reason as the handles' tooltip, while the rows are not the whole
+saved order: a search, a column filter, a column sort, or a server page that does not hold every
+row (`totalItems` above the rows passed). `reorder.disabled` turns it off for a reason of yours
+(`disabled: 'Filter by pipeline to reorder'`). For a list outside a table, see
+[SortableList](/docs/components/sortable-list).
 
 ### Loading State
 

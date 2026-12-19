@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.0
+
+### Minor Changes
+
+- Reorderable rows. `DataTable` takes `reorder: { onReorder, getLabel?, disabled? }`: a drag handle per row (mouse or touch), the arrow keys on a focused handle, and "Move up"/"Move down" in the row menu, each move announced and saved optimistically. Dragging turns itself off, with the reason on the handles, while a search, a column filter, a column sort or a partial server page means the rows are not the whole order. `ListPage` takes `list.reorder: { onReorder, getLabel?, permission?, within?, disabled? }`: the paginated table, handles only for whoever has the permission, off while another toolbar filter or rows past the page hide part of the order, and a refetch after each save.
+
 ## 1.59.0
 
 ### Minor Changes

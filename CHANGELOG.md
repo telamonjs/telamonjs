@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.60.0 (2026-12-19)
+
+- `@telamonjs/ui` reorderable rows: `DataTable` `reorder` (a drag handle per row, the arrow keys on it, "Move up"/"Move down" in the row menu; off with the reason while a search, filter, column sort or partial page hides part of the order) and `ListPage` `list.reorder` (the paginated table, a `permission`, a `within` filter, a refetch after each save).
+
 ## ui 1.59.0 (2026-12-19)
 
 - `@telamonjs/ui` `SortableList`: a list the user reorders by dragging an item's handle (mouse or touch) or with the arrow keys while the handle has the focus. Each move is announced and saved through `onReorder(ids)` optimistically, with the order put back on a rejection; `renderItem` gets the handle and `moveUp`/`moveDown`.

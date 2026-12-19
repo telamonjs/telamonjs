@@ -467,6 +467,7 @@ Types:
 - `DataTableActionsConfig` (type)
 - `DataTableExportMenuProps` (type)
 - `DataTableProps` (type)
+- `DataTableReorder` (type)
 - `DateRange` (type)
 - `DateRangeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateRangePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
@@ -544,6 +545,7 @@ Types:
 - `ListConfig` (type)
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
+- `ListReorderConfig` (type)
 - `LoadingSkeletonProps` (type)
 - `LocaleSwitcherProps` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `MenuItem` (type)
