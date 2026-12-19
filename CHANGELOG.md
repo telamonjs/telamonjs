@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.63.0 (2026-12-19)
+
+- `@telamonjs/ui` a `ListPage` toolbar no longer hides Refresh, Add or Export off the right edge when the desktop row does not fit (a side panel open): its `select` filters move into the Filters panel, counted on its badge, while search, status buttons and actions stay; `list.toolbar.collapse: false` keeps the sideways scroll. `TabToolbar` adds `onCollapsedChange` and finds `TabToolbar.Secondary` inside fragments.
+
 ## ui 1.62.0, cli 1.24.0 (2026-12-19)
 
 - `@telamonjs/ui` lists: `list.rowHref` makes a row a real link to the record's page (Ctrl/Cmd/middle click open a new tab); `ToolbarFilterConfig.counts` fetches the counts of a filter's options; `defineStatus` builds the status buttons, the column cell and the dialog header badge from one tone map; `ListDefaultsProvider` sets an app-wide default for how row actions show. The empty list's "Add item" button follows the locale and `EmptyState` takes `msg()`.
