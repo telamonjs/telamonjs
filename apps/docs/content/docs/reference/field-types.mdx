@@ -26,10 +26,12 @@ Reference for all **36 field types** registered in the telamonjs-ui field system
 }
 ```
 
-`loadField` has the type `() => Promise<IOption[]> | ((search, id, dependsOn?) => Promise<IOption[]>)`:
-return the options directly (`IOption` is `{ value: string | number; label }`), or return a
-search function for server-side filtering of large lists. Pair it with `dependsOn` to reload
-options when another field changes.
+`loadField` has the type `(search?, id?, dependsOn?) => Promise<IOption[]>` (`IOption` is
+`{ value: string | number; label }`). The select calls it with the typed text (debounced), the saved
+value and the value of the `dependsOn` field. A short list can ignore them and return every option; a
+large one sends `search` to the server and, when the saved `id` is not in the page it got back, adds
+that option so the field still shows its label. Pair it with `dependsOn` to reload options when
+another field changes.
 
 ---
 

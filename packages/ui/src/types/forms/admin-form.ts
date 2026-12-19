@@ -117,13 +117,16 @@ export interface FormField<TValue = unknown> {
   // Layout properties
   span?: string
   // Advanced field properties
-  loadField?: () =>
-    | Promise<IOption[]>
-    | ((
-        search: string | undefined,
-        id: string,
-        dependsOn?: string
-      ) => Promise<IOption[]>)
+  /**
+   * Options of a `relationship`/`multiselect`. The select calls it with the
+   * typed text, the saved value and the dependent field's value; a loader that
+   * ignores them gives the same options whatever is typed.
+   */
+  loadField?: (
+    search?: string,
+    id?: string,
+    dependsOn?: string
+  ) => Promise<IOption[]>
   uploadFn?: (
     path: string,
     file: File | Blob
