@@ -1,5 +1,10 @@
 # Changelog
 
+## cli 1.22.1, ui 1.55.2 (2026-12-18)
+
+- `@telamonjs/cli` `generate module`: the select of a `ref` searches the parent list as the user types instead of offering only the first 100 parents, and a saved parent outside the returned page still shows its label (generated parents). The Filters panel's ref filters search the same way.
+- `@telamonjs/ui` `FormField.loadField` is typed as what the select calls, `(search?, id?, dependsOn?) => Promise<IOption[]>`; the docs no longer describe a returned search function the select never called.
+
 ## cli 1.22.0 (2026-12-18)
 
 - `@telamonjs/cli` `generate module`: `list.status` accepts a boolean field (an `active` flag). `labels: { true, false }` names its two buttons and the badge, `default` and `tones` take `'true'` and `'false'`; the list gets the status buttons with counts, the toned column and the dialog header badge, as with an enum, without migrating the column.

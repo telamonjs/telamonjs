@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.22.1
+
+### Patch Changes
+
+- `@telamonjs/cli` `generate module`: the select of a `ref` searches the parent list as the user types (it sends `search` to the parent's list) instead of offering only the first 100 parents, and a saved parent outside the returned page still shows its label (fetched with `getById`; parents written by the generator only). The Filters panel's ref filters search the same way. Regenerate to get it.
+
+  `@telamonjs/ui` `FormField.loadField` is typed as what the select calls: `(search?, id?, dependsOn?) => Promise<IOption[]>`. A loader that ignores the arguments still fits.
+
 ## 1.22.0
 
 ### Minor Changes
