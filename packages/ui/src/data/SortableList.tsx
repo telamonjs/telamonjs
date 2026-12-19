@@ -1,22 +1,14 @@
 'use client'
 
-import type { KeyboardEvent, ReactNode } from 'react'
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragEndEvent,
-} from '@dnd-kit/core'
+import type { ReactNode } from 'react'
+import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical } from 'lucide-react'
-import { useTelamonjsT, useText } from '../i18n/use-t'
+import { useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import { cn } from '../utils/cn'
-import { useReorder, type ReorderHandler } from './use-reorder'
+import { ReorderHandle } from './reorder-handle'
+import { useReorder, useReorderDnd, type ReorderHandler } from './use-reorder'
 
 /** What `renderItem` gets besides the item. */
 export interface SortableItemControls {
@@ -66,35 +58,15 @@ export function SortableList<T>({
   className,
   itemClassName,
 }: SortableListProps<T>) {
-  const t = useTelamonjsT()
   const text = useText()
-  const { ordered, ids, labelOf, moveTo, moveBy, announcement } = useReorder({ items, getId, getLabel, onReorder })
+  const state = useReorder({ items, getId, getLabel, onReorder })
+  const { ordered, ids, labelOf, moveBy, announcement } = state
+  const dnd = useReorderDnd(state)
   const off = disabled !== undefined && disabled !== false
   const reason = typeof disabled === 'boolean' ? undefined : text(disabled)
-  // the pointer moves only after a few pixels, so a click on the handle stays a click
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
-
-  const position = (id: string | number) => ids.indexOf(String(id)) + 1
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => t('data.reorderPicked', { item: labelOf(String(active.id)) }),
-    onDragOver: ({ active, over }) =>
-      over ? t('data.reorderMoved', { item: labelOf(String(active.id)), position: position(over.id), total: ids.length }) : undefined,
-    // a drop is announced once, by the list's own live region (moveTo), as a keyboard move is
-    onDragEnd: ({ active, over }) => (over ? undefined : t('data.reorderCancelled', { item: labelOf(String(active.id)) })),
-    onDragCancel: ({ active }) => t('data.reorderCancelled', { item: labelOf(String(active.id)) }),
-  }
-
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over) moveTo(String(active.id), ids.indexOf(String(over.id)))
-  }
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={onDragEnd}
-      accessibility={{ announcements, screenReaderInstructions: { draggable: t('data.reorderInstructions') } }}
-    >
+    <DndContext {...dnd} collisionDetection={closestCenter}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy} disabled={off}>
         <ul aria-label={text(label)} className={cn('flex flex-col gap-2', className)}>
           {ordered.map((item, index) => {
@@ -148,39 +120,20 @@ function SortableItem({
   className?: string
   children: (handle: ReactNode) => ReactNode
 }) {
-  const t = useTelamonjsT()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id,
     disabled,
   })
-
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (disabled || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
-    e.preventDefault()
-    onArrow(e.key === 'ArrowUp' ? -1 : 1)
-  }
-
   const handle = (
-    <button
-      type='button'
-      ref={setActivatorNodeRef}
-      {...attributes}
-      {...listeners}
-      // a real button, so the role dnd-kit sets on a div is not needed
-      role={undefined}
-      aria-label={t('data.reorderHandle', { item: name })}
-      aria-keyshortcuts='ArrowUp ArrowDown'
-      aria-disabled={disabled || undefined}
-      title={reason}
-      onKeyDown={onKeyDown}
-      className={cn(
-        'inline-flex h-7 w-7 shrink-0 touch-none items-center justify-center rounded text-muted-foreground outline-none',
-        'hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-grab active:cursor-grabbing'
-      )}
-    >
-      <GripVertical className='h-4 w-4' aria-hidden='true' />
-    </button>
+    <ReorderHandle
+      activatorRef={setActivatorNodeRef}
+      attributes={attributes}
+      listeners={listeners}
+      name={name}
+      disabled={disabled}
+      reason={reason}
+      onArrow={onArrow}
+    />
   )
 
   return (

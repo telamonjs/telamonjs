@@ -8,7 +8,7 @@ import type { DataTableActionsConfig } from '../../types/actions'
 import type { ListConfig } from '../../types/crud'
 import type { ColumnFilterConfig } from '../../types/filters'
 import type { BulkAction } from '../../data/BulkActionsToolbar'
-import type { DataTableExportMenuProps } from '../../data/datatable/types'
+import type { DataTableExportMenuProps, DataTableReorder } from '../../data/datatable/types'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { actionGranted } from '../../components/data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
@@ -54,6 +54,8 @@ interface ListPageTableProps<TData> {
   onAdd: () => void
   /** Search or filters active → "no results" copy instead of "start by adding". */
   hasActiveQuery?: boolean
+  /** The filters the list query applies (keyed by filter key), for `list.reorder`. */
+  activeFilters?: Record<string, unknown>
 }
 
 /**
@@ -95,6 +97,7 @@ export function ListPageTable<TData>({
   exportMenu,
   onAdd,
   hasActiveQuery = false,
+  activeFilters = {},
 }: ListPageTableProps<TData>) {
   const t = useTelamonjsT()
   // A search/filter with no match is not an empty list: don't say "start by adding".
@@ -152,6 +155,28 @@ export function ListPageTable<TData>({
     [bulkActions, onRefresh, actionsConfig?.userPermissions, actionsConfig?.can, providerCan]
   )
 
+  // list.reorder: for whoever has its permission; off while a filter (other than
+  // `within`) or a page that does not hold every row changes what the rows show
+  const listReorder = list.reorder
+  const reorderGranted =
+    listReorder !== undefined &&
+    actionGranted(listReorder.permission, actionsConfig?.userPermissions, actionsConfig?.can, providerCan)
+  const otherFilter = Object.keys(activeFilters).some(key => key !== listReorder?.within)
+  const reorderOff =
+    listReorder?.disabled ??
+    (otherFilter ? t('data.reorderOffFilters') : total > data.length ? t('data.reorderOffPage') : undefined)
+  const reorder: DataTableReorder<TData> | undefined =
+    listReorder && reorderGranted
+      ? {
+          onReorder: async ids => {
+            await listReorder.onReorder(ids)
+            await onRefresh()
+          },
+          getLabel: listReorder.getLabel,
+          disabled: reorderOff,
+        }
+      : undefined
+
   // ponytail: try/catch because the title fn is written for the fetched item; a list row may lack its fields
   const rowLabel = rowTitle
     ? (row: TData) => {
@@ -205,6 +230,7 @@ export function ListPageTable<TData>({
     rowClickNavigation: list.rowClickNavigation,
     enableActions: true,
     actionsConfig,
+    reorder,
   }
 
   // Infinite scroll path: same component for both embedded and standalone.

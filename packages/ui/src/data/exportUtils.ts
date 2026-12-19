@@ -190,7 +190,8 @@ function getExportableColumns<T>(
     if (
       column.id === 'actions' ||
       column.id === 'select' ||
-      column.id === 'expand'
+      column.id === 'expand' ||
+      column.id === 'reorder'
     ) {
       return false
     }

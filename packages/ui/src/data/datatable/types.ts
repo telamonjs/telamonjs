@@ -7,6 +7,8 @@ import { BulkAction } from '../BulkActionsToolbar'
 import { QueryBuilderField } from '../QueryBuilder'
 import { PDFExportOptions } from '../exportUtils'
 import type { ExportMenuProps } from '../ExportMenu'
+import type { I18nText } from '../../i18n/msg'
+import type { ReorderHandler } from '../use-reorder'
 
 /** `DataTable.exportMenuProps`: what the built-in export menu takes beyond the table rows. */
 export type DataTableExportMenuProps<TData> = Partial<
@@ -236,6 +238,13 @@ export interface DataTableProps<TData, TValue> {
   /** Full actions configuration. */
   actionsConfig?: DataTableActionsConfig<TData>
 
+  /**
+   * Rows the user reorders: a drag-handle column first, the up and down arrow
+   * keys on a focused handle, and "Move up"/"Move down" in the row menu (when
+   * there is an `actionsConfig`). Rows are identified by their `id`.
+   */
+  reorder?: DataTableReorder<TData>
+
   // Query Builder (Advanced Filters)
   /** Enable visual query builder for advanced filtering. Default: false */
   enableQueryBuilder?: boolean
@@ -276,3 +285,19 @@ export type DataTableHeaderActions<TData, TValue> = NonNullable<
 export type DataTableCardActions<TData, TValue> = NonNullable<
   DataTableProps<TData, TValue>['cardActions']
 >
+
+/**
+ * `DataTable` `reorder`. Dragging turns itself off, with the reason on the
+ * handles, while a search, a column filter or a column sort changes what the
+ * rows show, and while a server page does not hold every row (`totalItems`).
+ *
+ * @category Data
+ */
+export interface DataTableReorder<TData> {
+  /** Saves every row id in the new order. The table shows it at once; a rejection puts the order back. */
+  onReorder: ReorderHandler
+  /** The row's name in the handle's label and the announcements. Default: its id. */
+  getLabel?: (row: TData) => string
+  /** Turns dragging off; a text says why (a filter of the page that hides rows, say). */
+  disabled?: boolean | I18nText
+}

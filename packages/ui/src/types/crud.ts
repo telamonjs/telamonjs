@@ -362,6 +362,16 @@ export interface ListConfig<T> {
    * @default true
    */
   infiniteScroll?: boolean
+
+  /**
+   * Rows the user reorders by dragging a handle, with the arrow keys on it, or
+   * with "Move up"/"Move down" in the row menu. The list is the paginated
+   * table (not infinite scroll) and must hold every row of the order on its
+   * page; a search, a column sort, a filter other than `within`, or rows past
+   * the page turn dragging off with the reason on the handles. After a save
+   * the list refetches.
+   */
+  reorder?: ListReorderConfig<T>
   /**
    * Infinite scroll below 768px: `'cards'` renders each row as a card instead of a table
    * row: ListPage's `cardComponent` when given, else a card built from the columns'
@@ -812,3 +822,25 @@ export interface CrudConfig<T = any, TFormData = T, TResult = T> {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type CrudConfigWithAnyForm<T> = CrudConfig<T, any, any>
+
+/**
+ * `ListConfig.reorder`.
+ *
+ * @category CRUD
+ */
+export interface ListReorderConfig<T> {
+  /** Saves every listed row id in the new order; a rejection puts the order back. */
+  onReorder: (ids: string[]) => Promise<unknown> | unknown
+  /** The row's name in the handle's label and the announcements. Default: its id. */
+  getLabel?: (row: T) => string
+  /**
+   * The filter key of the group the order lives in (`pipelineId`): it may be
+   * active, any other toolbar filter turns dragging off. Whether it must be
+   * set is the caller's call, through `disabled`.
+   */
+  within?: string
+  /** Who may reorder (checked as the row actions are); without it, everyone who sees the list. */
+  permission?: string | string[]
+  /** Turns dragging off; a text says why ("Filter by pipeline to reorder"). */
+  disabled?: boolean | I18nText
+}

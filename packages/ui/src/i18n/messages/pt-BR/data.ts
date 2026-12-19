@@ -97,4 +97,10 @@ export const data = {
   reorderFailed: 'Não foi possível salvar a nova ordem',
   moveUp: 'Subir',
   moveDown: 'Descer',
+  reorderColumn: 'Ordem',
+  reorderOffSearch: 'Limpe a busca para ordenar',
+  reorderOffFilters: 'Limpe os filtros para ordenar',
+  reorderOffSort: 'Volte à ordem padrão para ordenar',
+  reorderOffPage: 'Mostre todas as linhas numa página para ordenar',
+  reorderOffWithin: 'Filtre por {label} para ordenar',
 } as const

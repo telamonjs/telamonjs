@@ -100,4 +100,10 @@ export const data = {
   reorderFailed: 'No se pudo guardar el nuevo orden',
   moveUp: 'Subir',
   moveDown: 'Bajar',
+  reorderColumn: 'Orden',
+  reorderOffSearch: 'Limpia la búsqueda para ordenar',
+  reorderOffFilters: 'Limpia los filtros para ordenar',
+  reorderOffSort: 'Vuelve al orden predeterminado para ordenar',
+  reorderOffPage: 'Muestra todas las filas en una página para ordenar',
+  reorderOffWithin: 'Filtra por {label} para ordenar',
 } satisfies MessagesShape<typeof base>

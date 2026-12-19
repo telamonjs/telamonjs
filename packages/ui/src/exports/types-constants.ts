@@ -27,6 +27,7 @@ export type { FilterOption, ColumnFilterConfig } from '../types/filters'
 export type {
   ModuleMetadata,
   ListConfig,
+  ListReorderConfig,
   ExportAllOptions,
   CrudColumnDef,
   FormConfig,

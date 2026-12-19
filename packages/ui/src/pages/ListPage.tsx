@@ -153,7 +153,8 @@ export function ListPage<TData>({
     () => (customRowClick ? (row: TData) => customRowClick(row, { setParams }) : undefined),
     [customRowClick, setParams]
   )
-  const pagination = list.infiniteScroll === false
+  // a reorderable list is paginated too (see isInfiniteScroll)
+  const pagination = list.infiniteScroll === false || Boolean(list.reorder)
 
   // The table follows the config defaults, under (with urlSync) the URL's
   // page/pageSize/sort/search: what is missing from the URL is the default.
@@ -310,7 +311,8 @@ export function ListPage<TData>({
   // switches to flex+h-full for standalone-infinite so InfiniteList has a
   // bounded scroll container. Opt-out (infiniteScroll: false) keeps the
   // classic container/space-y-6 layout with DataTable pagination.
-  const isInfiniteScroll = list.infiniteScroll !== false
+  // a reorderable list is the paginated table: every row of the order on one page
+  const isInfiniteScroll = list.infiniteScroll !== false && !list.reorder
 
   // Data fetching (paginated or infinite) + refresh + focus revalidation
   const {
@@ -529,6 +531,7 @@ export function ListPage<TData>({
             exportMenu={exportMenu}
             onAdd={handleAdd}
             hasActiveQuery={Boolean(search) || Object.keys(allFilters).length > 0}
+            activeFilters={allFilters}
           />
         </div>
       </ListToolbarSlotContext.Provider>

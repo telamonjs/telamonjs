@@ -25,6 +25,7 @@ import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from '../row-click'
 import { ViewMode } from './types'
+import { BodyRow } from './reorder-rows'
 
 export interface TableDesktopViewProps<TData, TValue> {
   table: TanStackTable<TData>
@@ -171,7 +172,8 @@ export function TableDesktopView<TData, TValue>({
                 return (
                   <React.Fragment key={row.id}>
                     {/* Main row */}
-                    <tr
+                    <BodyRow
+                      id={row.id}
                       className={cn(
                         'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
                         handleRowClick && cn('cursor-pointer', ROW_FOCUS_CLASS)
@@ -199,7 +201,7 @@ export function TableDesktopView<TData, TValue>({
                           )}
                         </TableCell>
                       ))}
-                    </tr>
+                    </BodyRow>
 
                     {/* Expanded content row */}
                     {enableExpandableRows &&

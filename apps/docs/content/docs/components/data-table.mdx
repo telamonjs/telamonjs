@@ -71,6 +71,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     onRowClick: { description: 'Fired when a row is clicked', type: '(row: TData) => void', default: "router.push('${pathname}/${id}')" },
     rowClickNavigation: { description: 'Default row-click navigation when there is no onRowClick; false for lists without a detail route', type: 'boolean', default: 'true' },
     rowLabel: { description: 'Accessible name of a clickable row (default: its text)', type: '(row: TData) => string | undefined' },
+    reorder: { description: 'Rows the user reorders by dragging a handle, with the arrow keys or from the row menu (see below)', type: 'DataTableReorder<TData>' },
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
     error: { description: 'Error message to display', type: 'string' },
@@ -258,6 +259,32 @@ For server-side pagination, wire `onSearchChange` instead (debounced 300ms):
 
 `cardComponent` (type `React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>`)
 replaces the default mobile card renderer.
+
+### Reordering Rows
+
+```tsx
+<DataTable
+  columns={columns}
+  data={stages}
+  reorder={{
+    onReorder: ids => stagesApi.reorder(ids),
+    getLabel: s => s.name,
+  }}
+  actionsConfig={actions}
+/>
+```
+
+`reorder` adds a first column with a drag handle per row (mouse or touch). With the handle focused,
+the up and down arrow keys move the row; with an `actionsConfig`, the row menu also has "Move up"
+and "Move down", a way to reorder without dragging. Every move is announced and `onReorder` gets
+every row id in the new order: the table shows it at once and puts the old order back if the promise
+rejects. Rows are identified by their `id`.
+
+Dragging turns itself off, with the reason as the handles' tooltip, while the rows are not the whole
+saved order: a search, a column filter, a column sort, or a server page that does not hold every
+row (`totalItems` above the rows passed). `reorder.disabled` turns it off for a reason of yours
+(`disabled: 'Filter by pipeline to reorder'`). For a list outside a table, see
+[SortableList](/docs/components/sortable-list).
 
 ### Loading State
 

@@ -8,6 +8,7 @@ import { Checkbox } from '../../ui/checkbox'
 import { DataTableActions } from '../../components/data/DataTableActions'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { RowReorderHandle } from './reorder-rows'
 
 /**
  * Expand state handed to the table through `useReactTable({ meta })` so the
@@ -37,6 +38,8 @@ export interface UseSpecialColumnsOptions<TData, TValue> {
   expandableRowContent?: (row: TData) => React.ReactNode
   enableActions: boolean
   actionsConfig?: DataTableActionsConfig<TData>
+  /** A drag-handle column before every other (`DataTable` `reorder`). */
+  enableReorder?: boolean
 }
 
 /**
@@ -57,6 +60,7 @@ export function useSpecialColumns<TData, TValue>({
   expandableRowContent,
   enableActions,
   actionsConfig,
+  enableReorder = false,
 }: UseSpecialColumnsOptions<TData, TValue>): ColumnDef<TData, TValue>[] {
   const t = useTelamonjsT()
   return useMemo(() => {
@@ -159,9 +163,24 @@ export function useSpecialColumns<TData, TValue>({
       finalColumns = [...finalColumns, actionsColumn]
     }
 
+    // 4. Drag handle column (first of all) when the rows are reorderable
+    if (enableReorder) {
+      const reorderColumn: ColumnDef<TData, TValue> = {
+        id: 'reorder',
+        // an empty <th> fails axe's empty-table-header; export ignores it by id
+        header: () => <span className='sr-only'>{t('data.reorderColumn')}</span>,
+        cell: ({ row }) => <RowReorderHandle id={row.id} />,
+        enableSorting: false,
+        enableColumnFilter: false,
+        enableHiding: false,
+      }
+      finalColumns = [reorderColumn, ...finalColumns]
+    }
+
     return finalColumns
   }, [
     columns,
+    enableReorder,
     enableRowSelection,
     enableBulkActions,
     enableSelection,

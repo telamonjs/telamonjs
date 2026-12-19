@@ -4,13 +4,27 @@ import { ListPageTable } from './ListPageTable'
 import type { ListConfig } from '../../types/crud'
 import type { BulkAction } from '../../data/BulkActionsToolbar'
 import type { DataTableActionsConfig } from '../../types/actions'
+import type { DataTableReorder } from '../../data/datatable/types'
 import { PermissionsProvider } from '../../providers/PermissionsProvider'
 
-const tableColumns = vi.hoisted(() => ({ ids: [] as string[], bulk: [] as BulkAction<unknown>[] }))
+const tableColumns = vi.hoisted(() => ({
+  ids: [] as string[],
+  bulk: [] as BulkAction<unknown>[],
+  reorder: undefined as DataTableReorder<unknown> | undefined,
+}))
 vi.mock('../../data/DataTable', () => ({
-  DataTable: ({ columns, bulkActions }: { columns: { id: string }[]; bulkActions?: BulkAction<unknown>[] }) => {
+  DataTable: ({
+    columns,
+    bulkActions,
+    reorder,
+  }: {
+    columns: { id: string }[]
+    bulkActions?: BulkAction<unknown>[]
+    reorder?: DataTableReorder<unknown>
+  }) => {
     tableColumns.ids = columns.map(c => c.id)
     tableColumns.bulk = bulkActions ?? []
+    tableColumns.reorder = reorder
     return <table />
   },
 }))
@@ -286,5 +300,84 @@ describe('ListPageTable row label', () => {
   it('no rowTitle, no rowLabel', () => {
     renderWithTitle()
     expect(infiniteProps.current.rowLabel).toBeUndefined()
+  })
+})
+
+describe('ListPageTable reorder', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }]
+  const renderReorder = (
+    reorder: NonNullable<ListConfig<unknown>['reorder']>,
+    {
+      total = 2,
+      activeFilters = {},
+      can,
+      onRefresh = vi.fn(async () => {}),
+      toolbarFilters,
+    }: {
+      total?: number
+      activeFilters?: Record<string, unknown>
+      can?: (perm: string) => boolean
+      onRefresh?: () => Promise<void>
+      toolbarFilters?: Array<{ key: string; label: string }>
+    } = {}
+  ) => {
+    const table = (
+      <ListPageTable
+        list={{ columns: [], reorder, toolbar: toolbarFilters && { filters: toolbarFilters } } as unknown as ListConfig<unknown>}
+        data={rows}
+        total={total}
+        loading={false}
+        error={undefined}
+        tableId='t'
+        page={1}
+        pageSize={100}
+        isServerSidePagination
+        filterOptions={{}}
+        enableBulkActions={false}
+        bulkActions={[]}
+        headerActions={[]}
+        isInfiniteScroll={false}
+        infiniteQuery={{} as never}
+        hasCreateDialog={false}
+        onRowClick={undefined}
+        actionsConfig={undefined}
+        activeFilters={activeFilters}
+        onRefresh={onRefresh}
+        onAdd={() => {}}
+      />
+    )
+    render(can ? <PermissionsProvider can={can}>{table}</PermissionsProvider> : table)
+    return { onRefresh }
+  }
+
+  it('hands DataTable a reorder that saves, then refetches the list', async () => {
+    const onReorder = vi.fn(async () => {})
+    const { onRefresh } = renderReorder({ onReorder })
+    await tableColumns.reorder?.onReorder(['b', 'a'])
+    expect(onReorder).toHaveBeenCalledWith(['b', 'a'])
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    expect(tableColumns.reorder?.disabled).toBeUndefined()
+  })
+
+  it('no reorder for a user without its permission', () => {
+    renderReorder({ onReorder: vi.fn(), permission: 'stages.write' }, { can: () => false })
+    expect(tableColumns.reorder).toBeUndefined()
+  })
+
+  it('an active filter other than `within` turns it off; `within` keeps it on', () => {
+    renderReorder({ onReorder: vi.fn(), within: 'pipelineId' }, { activeFilters: { pipelineId: 'p1' } })
+    expect(tableColumns.reorder?.disabled).toBeUndefined()
+    renderReorder({ onReorder: vi.fn(), within: 'pipelineId' }, { activeFilters: { pipelineId: 'p1', status: 'open' } })
+    expect(tableColumns.reorder?.disabled).toBe('Limpe os filtros para ordenar')
+  })
+
+  it('rows beyond the loaded ones turn it off', () => {
+    renderReorder({ onReorder: vi.fn() }, { total: 30 })
+    expect(tableColumns.reorder?.disabled).toBe('Mostre todas as linhas numa página para ordenar')
+  })
+
+  it("the config's own reason wins", () => {
+    renderReorder({ onReorder: vi.fn(), disabled: 'Filter by pipeline to reorder' }, { total: 30 })
+    expect(tableColumns.reorder?.disabled).toBe('Filter by pipeline to reorder')
   })
 })

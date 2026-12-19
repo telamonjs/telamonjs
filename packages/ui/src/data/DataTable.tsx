@@ -1,10 +1,15 @@
 'use client'
 
-import React, { useCallback } from 'react'
+import React, { useCallback, useMemo } from 'react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
 import { cn } from '../utils'
 import { Button } from '../ui/button'
-import { useTelamonjsT } from '../i18n/use-t'
+import { useTelamonjsT, useText } from '../i18n/use-t'
+import type { CustomAction } from '../types/actions'
+import { useReorder } from './use-reorder'
+import { TableReorder } from './datatable/reorder-rows'
+import { useTableColumnFilters, useTableGlobalFilter, useTableSorting } from '../stores/datatable-store'
 import { Z_INDEX } from '../constants/z-index'
 import { DataTableProps } from './datatable/types'
 import { useDataTableInstance } from './datatable/useDataTableInstance'
@@ -294,6 +299,7 @@ export function DataTable<TData, TValue>({
   // Hide sections
   hideToolbar = false,
   hideTitleSection = false,
+  reorder,
 }: DataTableProps<TData, TValue>) {
   const router = useRouter()
   const pathname = usePathname()
@@ -316,6 +322,62 @@ export function DataTable<TData, TValue>({
     [expandedRows]
   )
 
+  // Reorder: the rows in the order the user just made, saved optimistically
+  const text = useText()
+  const reorderState = useReorder({
+    items: data,
+    getId: rowIdOf,
+    getLabel: reorder?.getLabel,
+    onReorder: reorder?.onReorder ?? noReorder,
+  })
+  const rows = reorder ? (reorderState.ordered as TData[]) : data
+  // what the rows show must be the whole saved order: no search, filter, column sort or partial page
+  const searching = useTableGlobalFilter(tableId) !== ''
+  const filtering = Object.values(useTableColumnFilters(tableId)).some(hasValue)
+  const sorted = useTableSorting(tableId).length > 0
+  const reorderOff: string | undefined = !reorder
+    ? undefined
+    : reorder.disabled
+      ? (typeof reorder.disabled === 'boolean' ? undefined : text(reorder.disabled)) ?? ''
+      : searching
+        ? t('data.reorderOffSearch')
+        : filtering
+          ? t('data.reorderOffFilters')
+          : sorted
+            ? t('data.reorderOffSort')
+            : manualPagination && totalItems !== undefined && totalItems > data.length
+              ? t('data.reorderOffPage')
+              : undefined
+  const canMove = Boolean(reorder) && reorderOff === undefined
+  // "Move up" / "Move down" in the row menu: a way to reorder without dragging
+  // rebuilt only when the order changes (moveBy is stable)
+  const { ids: orderIds, moveBy } = reorderState
+  const orderKey = orderIds.join('\n')
+  const effectiveActionsConfig = useMemo(() => {
+    if (!canMove || !actionsConfig) return actionsConfig
+    const ids = orderKey.split('\n')
+    const index = (row: TData) => ids.indexOf(rowIdOf(row))
+    const moves: CustomAction<TData>[] = [
+      {
+        id: 'move-up',
+        label: t('data.moveUp'),
+        icon: ArrowUp,
+        position: 'dropdown',
+        visible: row => index(row) > 0,
+        onClick: row => moveBy(rowIdOf(row), -1),
+      },
+      {
+        id: 'move-down',
+        label: t('data.moveDown'),
+        icon: ArrowDown,
+        position: 'dropdown',
+        visible: row => index(row) < ids.length - 1,
+        onClick: row => moveBy(rowIdOf(row), 1),
+      },
+    ]
+    return { ...actionsConfig, custom: [...(actionsConfig.custom ?? []), ...moves] }
+  }, [canMove, actionsConfig, t, orderKey, moveBy])
+
   // Inject special columns (checkbox, expand, actions)
   const columnsWithSpecialColumns = useSpecialColumns({
     columns,
@@ -325,7 +387,8 @@ export function DataTable<TData, TValue>({
     enableExpandableRows,
     expandableRowContent,
     enableActions,
-    actionsConfig,
+    actionsConfig: effectiveActionsConfig,
+    enableReorder: Boolean(reorder),
   })
 
   // Zustand store wiring + TanStack Table instance
@@ -355,7 +418,7 @@ export function DataTable<TData, TValue>({
     clearColumnFilters,
   } = useDataTableInstance({
     tableId,
-    data,
+    data: rows,
     columns: columnsWithSpecialColumns,
     pageSize,
     manualPagination,
@@ -547,7 +610,9 @@ export function DataTable<TData, TValue>({
             </div>
           </div>
         ) : (
-          <>
+          <TableReorder
+            value={reorder ? { state: reorderState as never, off: reorderOff } : undefined}
+          >
             {/* Conditional rendering based on view mode */}
             {currentViewMode === 'table' ? (
               <TableDesktopView
@@ -608,9 +673,20 @@ export function DataTable<TData, TValue>({
                 selectedRowCount={selectedRowCount}
               />
             )}
-          </>
+          </TableReorder>
         )}
       </div>
+      {reorder && (
+        <div role='status' aria-live='polite' className='sr-only'>
+          {reorderState.announcement}
+        </div>
+      )}
     </div>
   )
 }
+
+/** A row's id, the key `reorder` saves (rows without one cannot be reordered). */
+const rowIdOf = (row: unknown) => String((row as { id?: string | number }).id ?? '')
+const noReorder = () => {}
+/** A column filter that narrows the rows (an empty value or list does not). */
+const hasValue = (v: unknown) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)
