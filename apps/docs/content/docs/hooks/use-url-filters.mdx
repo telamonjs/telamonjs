@@ -130,7 +130,7 @@ server search:
 | --- | --- | --- |
 | `fromParam`, `toParam` | `${param}From`, `${param}To` | URL keys. Set them to keep links that already exist |
 | `apiFrom`, `apiTo` | `${apiKey}From`, `${apiKey}To` | Keys in `values` |
-| `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone |
+| `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone. `'utcDay'`: the same days in UTC (`…T00:00:00.000Z` to `…T23:59:59.999Z`), for date-only values stored at midnight UTC |
 | `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'` |
 
 Dates travel in the URL as `YYYY-MM-DD`; anything else is ignored. Either end may be missing:
@@ -145,6 +145,16 @@ timestamps needs no offset written by hand:
   presets: ['today', 'last7Days', 'thisMonth', 'last3Months'] }
 // URL ?createdFrom=2026-03-01&createdTo=2026-03-31, time zone UTC-3
 // values: { createdFrom: '2026-03-01T03:00:00.000Z', createdTo: '2026-04-01T02:59:59.999Z' }
+```
+
+A date-only value kept in a timestamp column at midnight UTC (a due date, a birthday) is not an
+instant: `'instant'` would move the first day out of the range west of UTC. Use
+`apiValue: 'utcDay'` for it, or the default `'date'` when the API takes `YYYY-MM-DD`:
+
+```ts
+{ kind: 'dateRange', param: 'due', label: msg('invoices.due'), apiValue: 'utcDay' }
+// URL ?dueFrom=2026-03-01&dueTo=2026-03-31, any time zone
+// values: { dueFrom: '2026-03-01T00:00:00.000Z', dueTo: '2026-03-31T23:59:59.999Z' }
 ```
 
 `last7Days` and `last30Days` end today; `last3Months` runs from the same day three months back

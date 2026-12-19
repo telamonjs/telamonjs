@@ -73,9 +73,11 @@ function renderToolbar(
     />,
     wrapper ? { wrapper } : undefined
   )
-  // Custom ids live in the "more" menu
+  // Custom ids live in the "more" menu, or are a button when there is only one
   const pick = async (label: string) => {
-    await user.click(screen.getByRole('button', { name: 'Mais ações em lote' }))
+    const more = screen.queryByRole('button', { name: 'Mais ações em lote' })
+    if (!more) return user.click(screen.getByRole('button', { name: label }))
+    await user.click(more)
     await user.click(await screen.findByRole('menuitem', { name: label }))
   }
   return { user, onClearSelection, pick }
@@ -95,6 +97,24 @@ describe('BulkActionsToolbar', () => {
       renderToolbar([{ id: 'delete', label: 'Delete', handler: vi.fn() }])
       expect(screen.getByText('3 itens selecionados')).toBeInTheDocument()
       expect(screen.getByTestId('bulk-action-delete')).toHaveTextContent('Delete')
+    })
+
+    it('a single custom action is a button, not a "more" menu', () => {
+      renderToolbar([
+        { id: 'delete', label: 'Delete', handler: vi.fn() },
+        { id: 'pay', label: 'Mark as paid', handler: vi.fn() },
+      ])
+      expect(screen.getByTestId('bulk-action-pay')).toHaveTextContent('Mark as paid')
+      expect(screen.queryByRole('button', { name: 'Mais ações em lote' })).not.toBeInTheDocument()
+    })
+
+    it('two or more custom actions go in the "more" menu', () => {
+      renderToolbar([
+        { id: 'pay', label: 'Mark as paid', handler: vi.fn() },
+        { id: 'remind', label: 'Send reminder', handler: vi.fn() },
+      ])
+      expect(screen.getByRole('button', { name: 'Mais ações em lote' })).toBeInTheDocument()
+      expect(screen.queryByTestId('bulk-action-pay')).not.toBeInTheDocument()
     })
 
     it('shows a loading state while the preview resolves', async () => {

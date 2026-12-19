@@ -65,6 +65,20 @@ export interface StatPill {
 // ROOT
 // ============================================================================
 
+/**
+ * What `collapse='auto'` does, in order, while the row still does not fit:
+ * `'filters'` moves `TabToolbar.Secondary` into a "Filters (n)" popover,
+ * `'actions'` is the page's turn (a `ListPage` moves its counter, Export and
+ * Refresh into a "⋯" menu), `'status'` turns `TabToolbar.FilterButtons` into a
+ * dropdown, and `'wrap'` lets the row break onto a second line.
+ */
+const COLLAPSE_STAGES = ['filters', 'actions', 'status', 'wrap'] as const
+export type TabToolbarCollapseStage = (typeof COLLAPSE_STAGES)[number]
+
+/** How far the row collapsed: 0 none, else 1 + the index in `COLLAPSE_STAGES` */
+const CollapseLevel = React.createContext(0)
+const STATUS_LEVEL = COLLAPSE_STAGES.indexOf('status') + 1
+
 function TabToolbarRoot({
   children,
   className,
@@ -74,19 +88,25 @@ function TabToolbarRoot({
   children: React.ReactNode
   className?: string
   /**
-   * `'auto'`: when the row does not fit (at any width, measured), the
-   * `TabToolbar.Secondary` children move into one "Filters (n)" popover button;
-   * search, status buttons and actions stay. Without it the row scrolls.
+   * `'auto'`: when the row does not fit (at any width, measured), it collapses
+   * in stages until it does: `Secondary` children into one "Filters (n)"
+   * popover, then the status `FilterButtons` into a dropdown, then the row
+   * wraps. Children never shrink below their content. Without it the row scrolls.
    */
   collapse?: 'auto'
-  /** Told when `collapse='auto'` collapses or expands the row (to move controls of your own). */
-  onCollapsedChange?: (collapsed: boolean) => void
+  /**
+   * Told when `collapse='auto'` changes stage (to move controls of your own):
+   * `stage` is the deepest one applied, `null` when the row is whole again.
+   */
+  onCollapsedChange?: (collapsed: boolean, stage: TabToolbarCollapseStage | null) => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const collapsed = useCollapse(ref, collapse === 'auto')
-  // Only on a change of state: a new callback each render must not call it again
+  const level = useCollapse(ref, collapse === 'auto')
+  const collapsed = level > 0
+  const stage = collapsed ? COLLAPSE_STAGES[level - 1] : null
+  // Only on a change of stage: a new callback each render must not call it again
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  React.useEffect(() => onCollapsedChange?.(collapsed), [collapsed])
+  React.useEffect(() => onCollapsedChange?.(collapsed, stage), [stage])
   const items = collapsed ? flattenFragments(children) : []
   const secondary = items.filter(isSecondary)
   const content =
@@ -104,45 +124,64 @@ function TabToolbarRoot({
       children
     )
   return (
-    <div
-      ref={ref}
-      data-collapsed={collapsed || undefined}
-      className={cn(
-        'grid grid-cols-2 gap-2 px-4 py-2 border-b bg-background',
-        'lg:flex lg:items-center lg:flex-nowrap lg:overflow-x-auto',
-        '[&>*]:min-w-0',
-        className
-      )}
-    >
-      {content}
-    </div>
+    <CollapseLevel.Provider value={level}>
+      <div
+        ref={ref}
+        data-collapsed={stage ?? undefined}
+        className={cn(
+          'grid grid-cols-2 gap-2 px-4 py-2 border-b bg-background',
+          'lg:flex lg:items-center lg:flex-nowrap lg:overflow-x-auto',
+          '[&>*]:min-w-0',
+          // measured: a child keeps its content width, the stages make room
+          collapse === 'auto' && 'lg:[&>*]:shrink-0',
+          stage === 'wrap' && 'lg:flex-wrap lg:overflow-x-visible',
+          className
+        )}
+      >
+        {content}
+      </div>
+    </CollapseLevel.Provider>
   )
 }
 
 /**
- * Whether the row is collapsed: it collapses when its content is wider than
- * the box, and expands again once the box is as wide as the content was.
+ * How far the row is collapsed (0: whole). It goes one stage further while its
+ * content is wider than the box, and one back once the box is as wide as the
+ * content was at that stage. Measured after every render too, so content that
+ * grows later (counts that load) collapses the row.
  */
-function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean): boolean {
-  const [collapsed, setCollapsed] = React.useState(false)
-  const needed = React.useRef(0)
+function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean): number {
+  const [level, setLevel] = React.useState(0)
+  const current = React.useRef(0)
+  // needed[l]: the width the row took at level l, when it stopped fitting
+  const needed = React.useRef<number[]>([])
+  const measure = React.useRef(() => {})
+  React.useLayoutEffect(() => {
+    measure.current = () => {
+      const el = ref.current
+      if (!enabled || !el) return
+      const at = current.current
+      let next = at
+      if (at < COLLAPSE_STAGES.length && el.scrollWidth > el.clientWidth + 1) {
+        needed.current[at] = el.scrollWidth
+        next = at + 1
+      } else if (at > 0 && el.clientWidth >= (needed.current[at - 1] ?? Infinity)) {
+        next = at - 1
+      }
+      if (next === at) return
+      current.current = next
+      setLevel(next)
+    }
+    measure.current()
+  })
   React.useLayoutEffect(() => {
     const el = ref.current
     if (!enabled || !el) return
-    const measure = () => {
-      if (!collapsed && el.scrollWidth > el.clientWidth + 1) {
-        needed.current = el.scrollWidth
-        setCollapsed(true)
-      } else if (collapsed && el.clientWidth >= needed.current) {
-        setCollapsed(false)
-      }
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(() => measure.current())
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ref, enabled, collapsed])
-  return enabled && collapsed
+  }, [ref, enabled])
+  return enabled ? level : 0
 }
 
 /**
@@ -618,11 +657,17 @@ function TabToolbarFilterButtons({
   className,
   allValue,
   showAll = false,
+  label,
 }: {
   options: FilterButtonOption[]
   value: string
   onChange: (value: string) => void
   className?: string
+  /**
+   * What the buttons filter: names the group and prefixes the dropdown they
+   * become when a `collapse='auto'` row still does not fit (`'status'` stage).
+   */
+  label?: I18nText
   /**
    * Value meaning "no filter": its option is not rendered and an active button
    * toggles back to it. Default: the first option's value.
@@ -642,12 +687,28 @@ function TabToolbarFilterButtons({
       ? options.slice(1)
       : options.filter(o => o.value !== allValue)
   const toggleOptions = showAll && resetOption ? [...rest, resetOption] : rest
+  const t = useTelamonjsT()
+  const text = useText()
+  const compact = React.useContext(CollapseLevel) >= STATUS_LEVEL
   if (toggleOptions.length === 0) return null
+
+  // Row still too narrow: one dropdown, the "all" choice first, dots and counts kept
+  if (compact)
+    return (
+      <TabToolbarFilterSelect
+        options={[resetOption ?? { value: resetValue, label: t('list.all') }, ...rest]}
+        value={value}
+        onChange={onChange}
+        label={label}
+        className={className}
+      />
+    )
 
   return (
     <div
       className={cn('inline-flex rounded-md shadow-sm h-8 shrink-0', className)}
       role='group'
+      aria-label={text(label)}
     >
       {toggleOptions.map((opt, idx) => {
         const isActive = value === opt.value

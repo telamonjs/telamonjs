@@ -32,21 +32,30 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Fullscreen` | Fullscreen toggle | `isFullscreen`, `onToggle` |
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
-| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?` |
+| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row) |
 | `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option | `options`, `value`, `onChange`, `label?` |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
-Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed) => void`.
+Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed, stage) => void`.
 
 ### When the row does not fit
 
 By default a row wider than its box scrolls. With `collapse='auto'` the toolbar measures itself
-(at any width, not only on mobile) and, when the row does not fit, moves the controls wrapped in
-`TabToolbar.Secondary` into one "Filters (n)" popover button, `n` being the sum of their `active`.
-Search, status buttons and actions stay in the row; once the box is wide enough again, the
-controls come back:
+(at any width, not only on mobile, and again when its content grows) and its children never shrink
+below their content. While the row does not fit, it collapses one stage further
+(`TabToolbarCollapseStage`, also in the root's `data-collapsed` attribute):
+
+| Stage | What moves |
+| --- | --- |
+| `'filters'` | The controls wrapped in `TabToolbar.Secondary` go into one "Filters (n)" popover button, `n` being the sum of their `active` |
+| `'actions'` | Nothing in the toolbar itself: the page's turn, through `onCollapsedChange` (a `ListPage` moves its counter, Export and Refresh into a "⋯" menu) |
+| `'status'` | Each `TabToolbar.FilterButtons` becomes one dropdown, the "all" choice first, dots and counts kept, prefixed by its `label` |
+| `'wrap'` | The row breaks onto a second line |
+
+Search and the remaining actions stay in the row; once the box is wide enough again, the
+controls come back, one stage at a time:
 
 ```tsx
 <TabToolbar collapse='auto'>
@@ -63,9 +72,10 @@ controls come back:
 </TabToolbar>
 ```
 
-`Secondary` is found inside fragments too. `onCollapsedChange` tells the page when the row
-collapses, to move controls of its own (a `ListPage` moves its `select` filters into its Filters
-panel this way).
+`Secondary` is found inside fragments too. `onCollapsedChange(collapsed, stage)` tells the page
+when the row changes stage (`stage` is `null` when it is whole again), to move controls of its own
+(a `ListPage` moves its `select` filters into its Filters panel at `'filters'`, and its counter and
+actions into a "⋯" menu at `'actions'`).
 
 Every control has the same height (`h-8`), the stat pills included.
 
@@ -82,7 +92,7 @@ Back/Forward. Read it where the data is fetched with [`useUrlState`](/docs/hooks
 const [q] = useUrlState('q', { parse: v => v, default: '' })
 ```
 
-**Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`. `DateRange` comes from `@telamonjs/ui/pickers`.
+**Exported types:** `TabToolbarSelectOption`, `TabToolbarPeriodOption`, `TabToolbarStatPill`, `TabToolbarFilterButtonOption`, `TabToolbarCollapseStage`. `DateRange` comes from `@telamonjs/ui/pickers`.
 
 ---
 

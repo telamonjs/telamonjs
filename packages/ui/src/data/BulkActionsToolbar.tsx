@@ -216,13 +216,15 @@ export function BulkActionsToolbar<TData>({
     actionGranted(a.permission, undefined, undefined, providerCan)
   )
   // Standard actions (shown as buttons)
-  const standardActions = visibleActions.filter(a =>
+  const standard = visibleActions.filter(a =>
     ['delete', 'export'].includes(a.id)
   )
-  // Custom actions (shown in dropdown)
-  const customActions = visibleActions.filter(
+  const custom = visibleActions.filter(
     a => !['delete', 'export'].includes(a.id)
   )
+  // A single custom action is a button too; two or more go in the "⋯" menu
+  const standardActions = custom.length === 1 ? [...custom, ...standard] : standard
+  const customActions = custom.length === 1 ? [] : custom
 
   const blocked = preview?.result.blocked ?? []
   const blockedRows = new Set(blocked.map(b => b.row))
@@ -241,7 +243,8 @@ export function BulkActionsToolbar<TData>({
           {/* Standard actions as buttons */}
           {standardActions.map(action => {
             const Icon =
-              action.icon || (action.id === 'delete' ? Trash2 : Download)
+              action.icon ||
+              (action.id === 'delete' ? Trash2 : action.id === 'export' ? Download : null)
             return (
               <Button
                 key={action.id}
@@ -251,7 +254,7 @@ export function BulkActionsToolbar<TData>({
                 disabled={busy}
                 data-testid={`bulk-action-${action.id}`}
               >
-                <Icon className='h-4 w-4 mr-1.5' />
+                {Icon && <Icon className='h-4 w-4 mr-1.5' />}
                 {text(action.label)}
               </Button>
             )

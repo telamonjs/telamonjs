@@ -136,6 +136,12 @@ describe('ListPage - toolbar filter counts', () => {
       expect(screen.getByTestId('filter-count-all')).toHaveTextContent('7')
     })
 
+    it('"All" takes its own key of the answer when given (statuses that overlap), not the sum', async () => {
+      renderList(async () => ({ all: 5, OPEN: 3, CLOSED: 4 }))
+      expect(await screen.findByTestId('filter-count-OPEN')).toHaveTextContent('3')
+      expect(screen.getByTestId('filter-count-all')).toHaveTextContent('5')
+    })
+
     it("a value missing from the answer counts 0; an option's own count wins", async () => {
       renderList(async () => ({ OPEN: 2 }), { ownCount: 9 })
       expect(await screen.findByTestId('filter-count-OPEN')).toHaveTextContent('2')

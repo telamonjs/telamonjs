@@ -91,8 +91,11 @@ export interface UrlFilterDateRangeDef extends UrlFilterBase {
    * What the API receives. `'date'` (default): the days as `YYYY-MM-DD`.
    * `'instant'`: ISO instants, the start of the first day and the end of the last
    * day (`23:59:59.999`) in the user's time zone, for an API that filters timestamps.
+   * `'utcDay'`: ISO instants of the same days in UTC (`…T00:00:00.000Z` to
+   * `…T23:59:59.999Z`), for date-only values stored at midnight UTC (a due date in
+   * a timestamp column): no time zone moves the first or the last day.
    */
-  apiValue?: 'date' | 'instant'
+  apiValue?: 'date' | 'instant' | 'utcDay'
   /**
    * Shortcuts listed next to the calendar, in this order, computed in the user's
    * time zone ("today" is the user's today). Default: the picker's own list.
@@ -153,9 +156,12 @@ export function readUrlFilters(
     if (def.kind === 'dateRange') {
       const from = isoOrEmpty(getParam(fromParam(def)))
       const to = isoOrEmpty(getParam(toParam(def)))
-      const instant = def.apiValue === 'instant'
-      if (from) values[def.apiFrom ?? `${filterApiKey(def)}From`] = instant ? zonedDayStart(from, timeZone) : from
-      if (to) values[def.apiTo ?? `${filterApiKey(def)}To`] = instant ? zonedDayEnd(to, timeZone) : to
+      const start = (d: string) =>
+        def.apiValue === 'instant' ? zonedDayStart(d, timeZone) : def.apiValue === 'utcDay' ? `${d}T00:00:00.000Z` : d
+      const end = (d: string) =>
+        def.apiValue === 'instant' ? zonedDayEnd(d, timeZone) : def.apiValue === 'utcDay' ? `${d}T23:59:59.999Z` : d
+      if (from) values[def.apiFrom ?? `${filterApiKey(def)}From`] = start(from)
+      if (to) values[def.apiTo ?? `${filterApiKey(def)}To`] = end(to)
       if (from || to) active.push({ def, value: from, to })
       continue
     }

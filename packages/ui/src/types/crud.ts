@@ -190,9 +190,10 @@ export interface ToolbarFilterConfig {
    * Row counts of the buttons, by option value: the list calls it with its
    * search and filters minus this filter's own key (`page: 1`), and refetches
    * when they change or the list's query is invalidated. The "no filter"
-   * option (`allValue`, else the first) gets the sum; an option's own `count`
-   * wins. E.g. `counts: params => api.statusCounts(params)` resolving
-   * `{ OPEN: 12, CLOSED: 30 }`.
+   * option (`allValue`, else the first) gets the sum, or its own key when the
+   * result has one (statuses that overlap, so the sum would count a row twice:
+   * `{ all: 40, OPEN: 12, LATE: 5 }`); an option's own `count` wins. E.g.
+   * `counts: params => api.statusCounts(params)` resolving `{ OPEN: 12, CLOSED: 30 }`.
    */
   counts?: (params: ListQueryParams) => Promise<Record<string, number>>
   /**
@@ -234,13 +235,15 @@ export interface ToolbarConfig {
   showAdd?: boolean
   /**
    * Export + Refresh in one "⋯" menu instead of two buttons (less crowded
-   * toolbar)
+   * toolbar). A row that does not fit does this on its own (see `collapse`).
    */
   actionsMenu?: boolean
   /**
-   * When the desktop row does not fit (default: true), the `select` filters
-   * move into the Filters panel so search, status buttons and the actions stay
-   * visible; `false` keeps the old behavior (the row scrolls sideways).
+   * When the desktop row does not fit (default: true), it collapses in stages
+   * while it still does not fit: the `select` filters move into the Filters
+   * panel, then the counter, Export and Refresh into the "⋯" menu, then the
+   * status buttons become a dropdown, then the row wraps. Controls never shrink
+   * below their content. `false` keeps the old behavior (the row scrolls sideways).
    */
   collapse?: boolean
 }

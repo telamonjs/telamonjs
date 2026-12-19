@@ -302,16 +302,23 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
       ],
     },
   } as unknown as ListConfig<unknown>
-  const box = { scroll: 0, client: 0 }
+  // the row's width at each stage (`data-collapsed` of the TabToolbar root); other elements 0
+  let widths: Record<string, number> = {}
+  let client = 0
   const spies: { mockRestore: () => void }[] = []
   afterEach(() => spies.splice(0).forEach(s => s.mockRestore()))
-  function overflow(scroll: number, client: number) {
-    box.scroll = scroll
-    box.client = client
+  function overflow(byStage: Record<string, number>, box: number) {
+    widths = byStage
+    client = box
     if (spies.length) return
     spies.push(
-      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => box.scroll),
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box.client)
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        const stage = this.dataset.collapsed ?? 'none'
+        return this.className.includes('lg:flex ') ? (widths[stage] ?? widths.none ?? 0) : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.className.includes('lg:flex ') ? client : 0
+      })
     )
   }
   function renderSelect(l: ListConfig<unknown> = selectList) {
@@ -333,7 +340,7 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
   }
 
   it('moves the select filters into the Filters panel; status buttons and actions stay', () => {
-    overflow(1600, 1100)
+    overflow({ none: 1600, filters: 1000 }, 1100)
     renderSelect()
     const trigger = screen.getByTestId('list-filters-trigger')
     expect(trigger).toHaveTextContent('1')
@@ -344,12 +351,47 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
   })
 
   it('keeps the select in the row when it fits, or with toolbar.collapse false', () => {
-    overflow(800, 1100)
+    overflow({ none: 800 }, 1100)
     renderSelect()
     expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
     cleanup()
-    overflow(1600, 1100)
+    overflow({ none: 1600 }, 1100)
     renderSelect({ ...selectList, toolbar: { ...selectList.toolbar, collapse: false } } as ListConfig<unknown>)
     expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
+  })
+
+  it('then moves the counter, Export and Refresh into the "⋯" menu; status buttons and Add stay', async () => {
+    overflow({ none: 1600, filters: 1300, actions: 1000 }, 1100)
+    renderSelect({ ...selectList, columns: [], enableExport: true } as unknown as ListConfig<unknown>)
+    expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-add-button')).toBeInTheDocument()
+    expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+    expect(screen.queryByTestId('export-menu-trigger')).toBeNull()
+    expect(screen.getByText('3 resultados').closest('[data-testid="dropdown-label"]')).not.toBeNull()
+    // the counter left the row: only the menu's copy remains
+    expect(screen.getAllByText(/3 resultados/)).toHaveLength(1)
+    expect(screen.getByText('Atualizar').closest('[data-testid="dropdown-item"]')).not.toBeNull()
+  })
+
+  it('without export the "⋯" menu holds the counter and Refresh', () => {
+    overflow({ none: 1600, filters: 1300, actions: 1000 }, 1100)
+    renderSelect()
+    expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+    expect(screen.getByText('3 resultados').closest('[data-testid="dropdown-label"]')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Atualizar' })).toBeNull()
+  })
+
+  it('then turns the status buttons into a dropdown, and wraps as the last resort', () => {
+    overflow({ none: 1600, filters: 1300, actions: 1200, status: 1000 }, 1100)
+    renderSelect()
+    expect(screen.queryByTestId('filter-button-open')).toBeNull()
+    const status = screen.getAllByTestId('toolbar-filter-select-trigger').filter(b => b.textContent?.includes('Status:'))
+    expect(status).toHaveLength(1)
+    cleanup()
+    overflow({ none: 1600 }, 1100)
+    renderSelect()
+    const row = screen.getByPlaceholderText('Buscar').closest('[data-collapsed]')!
+    expect(row).toHaveAttribute('data-collapsed', 'wrap')
+    expect(row.className).toContain('lg:flex-wrap')
   })
 })
