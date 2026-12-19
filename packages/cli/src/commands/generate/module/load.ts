@@ -160,8 +160,11 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
   // Pass 2: fields and module defaults.
   const modules = [...byName.values()].map(({ file, definition: d, display }): NormalizedModule => {
     const refModels = Object.values(d.fields).map(f => (f.type === 'ref' ? resolveRef(f, byName).model : undefined))
+    const reorder = d.list?.reorder
     const fields = Object.entries(d.fields).map(([name, f]): NormalizedField => {
-      const common = { name, column: name, optional: f.optional ?? false, hidden: f.hidden ?? [] }
+      // the position of list.reorder: the server writes it, the list is drawn in its order
+      const hidden = name === reorder?.field ? [...new Set([...(f.hidden ?? []), 'list', 'form'] as const)] : f.hidden ?? []
+      const common = { name, column: name, optional: f.optional ?? false, hidden }
       if (f.type === 'decimal') return { ...f, ...common, precision: f.precision ?? 14, scale: f.scale ?? 2 }
       if (f.type !== 'ref') return { ...f, ...common }
       const ref = resolveRef(f, byName)
@@ -202,7 +205,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         // a JSON value has no cell of its own: a column only when list.columns names it
         columns: list.columns ?? fields.filter(f => !f.hidden.includes('list') && f.type !== 'json').map(f => f.name),
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
-        sort: list.sort ?? { by: 'createdAt', order: 'desc' },
+        sort: list.sort ?? (reorder ? { by: reorder.field, order: 'asc' } : { by: 'createdAt', order: 'desc' }),
         filters: list.filters ?? [],
         ...(list.status
           ? {
@@ -218,6 +221,15 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
             }
           : {}),
         empty: { ...list.empty, icon: list.empty?.icon ?? icon },
+        ...(reorder
+          ? {
+              reorder: {
+                field: reorder.field,
+                column: columnOf(reorder.field),
+                ...(reorder.within ? { within: { field: reorder.within, column: columnOf(reorder.within) } } : {}),
+              },
+            }
+          : {}),
       },
       ...(d.detail ? { detail: { tabs: d.detail.tabs, layout: d.detail.layout ?? 'tabs', ...(d.detail.defaultTab !== undefined ? { defaultTab: d.detail.defaultTab } : {}) } } : {}),
       ...(parents.length ? { parent: parents[0] } : {}),

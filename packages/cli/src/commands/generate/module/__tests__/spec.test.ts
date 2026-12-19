@@ -306,6 +306,62 @@ describe('generate module — list.status', () => {
   })
 })
 
+describe('generate module — list.reorder', () => {
+  /** Adds a required int `position` to `name` and orders its list by it (`within`, optional). */
+  const ordered = (name: string, within?: string, filters?: string) => {
+    const path = at(`telamonjs/modules/${name}.ts`)
+    const reorder = `reorder: { field: 'position'${within ? `, within: '${within}'` : ''} }`
+    let text = readFileSync(path, 'utf-8').replace('  fields: {\n', "  fields: {\n    position: { type: 'int', label: 'Ordem' },\n")
+    text = text.includes('  list: {') ? text.replace('  list: {', `  list: { ${reorder},`) : text.replace('  fields: {', `  list: { ${reorder}${filters ? `, filters: ${filters}` : ''} },\n  fields: {`)
+    writeFileSync(path, text)
+  }
+
+  it('the bodies, the validation cases and the PATCH body leave the position out (the API refuses it)', async () => {
+    ordered('territories')
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    for (const name of ['territories', 'communities']) expect(spec(name)).not.toMatch(/\bposition: /)
+    expect(spec('territories')).not.toContain("'position: ")
+  })
+
+  it('within a generated parent: each case builds a whole group under a new parent', async () => {
+    ordered('communities', 'territory')
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const s = spec('communities')
+    expect(s).toContain(`  describe('reorder', () => {
+    const reorder = (ids: unknown, token = tokens.writer) => api.request('PATCH', \`/\${MODULE}/reorder\`, { token, body: { ids } })`)
+    expect(s).toContain("const into = { territoryId: await parent('territories') }")
+    expect(s).toContain('const query = `territoryId=${into.territoryId}&`')
+    expect(s).toContain('`/${MODULE}?${query}sortBy=position&sortOrder=asc&pageSize=100&page=${page}`')
+    for (const name of [
+      'saves a new order: the list comes back in it',
+      'a new row lands last',
+      'refuses an id the caller cannot see and a partial list (400)',
+      'refuses the rows of two territories (400)',
+      'validates the body: a non-empty list of distinct uuids (400)',
+      'with only communities.read: 403',
+    ]) {
+      expect(s).toContain(`    it('${name}', async () => {`)
+    }
+  })
+
+  it('without within the group is every row; within a hand-written parent, two parents are a todo', async () => {
+    ordered('territories')
+    ordered('community-visits', 'visitedBy')
+    const path = at('telamonjs/modules/community-visits.ts')
+    writeFileSync(path, readFileSync(path, 'utf-8').replace("filters: ['community']", "filters: ['community', 'visitedBy']"))
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const territories = spec('territories')
+    expect(territories).toContain('const into = {}')
+    expect(territories).toContain("const query = ''")
+    expect(territories).not.toContain('refuses the rows of two')
+    const visits = spec('community-visits')
+    expect(visits).toContain('const into = { visitedById: (await create(MODULE, await bodies[MODULE]())).visitedById }')
+    expect(visits).toContain("it.todo('refuses the rows of two users (400): needs two User rows, test it in ../community-visits.spec.ts')")
+    // its own read and write codes: a reader gets 403
+    expect(visits).toContain("it('with only communities.read: 403'")
+  })
+})
+
 describe('generate module — the inverse-side warning', () => {
   const schema = 'packages/shared/prisma/schema.prisma'
   /** Moves the hand-written User model out of schema.prisma into `rel`. */

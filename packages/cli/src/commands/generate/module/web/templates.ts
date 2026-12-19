@@ -154,7 +154,13 @@ export const ${apiVar(mod)} = {
       : `
   update: (id: string, data: Partial<${formDataType(mod)}>): Promise<${mod.model}> =>
     apiPatch(\`\${BASE_URL}/\${id}\`, data),
-  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),`
+  delete: (id: string): Promise<void> => apiDelete(\`\${BASE_URL}/\${id}\`),${
+    mod.list.reorder
+      ? `
+  /** Saves the order of a group: every id of it, in the new order. */
+  reorder: (ids: string[]): Promise<void> => apiPatch(\`\${BASE_URL}/reorder\`, { ids }),`
+      : ''
+  }`
   }
 }
 `
@@ -661,7 +667,7 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
     serverSidePagination: true,
     infiniteScroll: true,
     defaultPageSize: 100,
-    toolbar: { counterLabel: msg(${q(`${mod.name}.counter`)})${mod.list.search.length ? '' : ', showSearch: false'} },
+    toolbar: { counterLabel: msg(${q(`${mod.name}.counter`)})${mod.list.search.length ? '' : ', showSearch: false'} },${reorderConfig(mod)}
   },
 
 ${ro ? '' : '  form: { sections: formSections, validation: validationSchema },\n\n'}  query: { queryKey: [${q(mod.name)}], queryFn: ${api}.list, staleTime: 30_000 },
@@ -761,6 +767,23 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
 
 export const ${configVar(mod)} = customize(baseConfig)
 ${mod.parents.map(p => subresourceFactory(mod, p.field)).join('')}`
+}
+
+/**
+ * \`list.reorder\` of config.tsx: rows dragged into order (the paginated table,
+ * every row on its one page of 100). \`within\` lets that filter stay active;
+ * page.tsx says when dragging waits for it.
+ */
+function reorderConfig(mod: NormalizedModule): string {
+  const reorder = mod.list.reorder
+  if (!reorder) return ''
+  return `
+    // Rows ordered by dragging (list.reorder): the server saves the ${reorder.column} of each
+    reorder: {
+      onReorder: (ids) => ${apiVar(mod)}.reorder(ids),
+      getLabel: (row) => ${displayValue(mod, 'row')},
+      permission: ${q(mod.permissions.write)},${reorder.within ? `\n      within: ${q(reorder.within.column)},` : ''}
+    },`
 }
 
 type Parent = NormalizedModule['parents'][number]
@@ -1007,6 +1030,27 @@ ${toolbarFilters}
       ],
     },`
     : `toolbar: { ...${config}.list.toolbar, showAdd: false },`
+  // list.reorder: ListPage turns dragging off for its own toolbar filters; the page adds what only it
+  // knows, the Filters panel and whether the URL names the parent the order lives inside
+  const reorder = mod.list.reorder
+  const within = reorder?.within
+  const offs: Array<[string, string]> = []
+  if (reorder && panel.length) {
+    offs.push([within ? `Object.keys(values).some((key) => key !== ${q(within.column)})` : 'Object.keys(values).length > 0', "msg('telamonjs.data.reorderOffFilters')"])
+  }
+  if (within) {
+    offs.push([
+      status ? `!values.${within.column}` : `!${within.column} || ${within.column} === 'all'`,
+      `msg('telamonjs.data.reorderOffWithin', { label: text(${fieldMsg(mod, field(mod, within.field))}) ?? '' })`,
+    ])
+  }
+  const reorderOff = offs.map(([when, why]) => `${when} ? ${why} : `).join('') + 'undefined'
+  const reorderList = offs.length
+    ? `
+    reorder: ${config}.list.reorder && { ...${config}.list.reorder, disabled: ${reorderOff} },`
+    : ''
+  // the parent of the order, from the URL the toolbar select writes
+  const withinParam = within && !status
   const rewrites = status || selects.length || canCreate
   const pageConfig = (indent: string, withQuery: boolean) =>
     `({
@@ -1022,7 +1066,7 @@ ${toolbarFilters}
   }
   list: {
     ...${config}.list,
-    ${toolbar}
+    ${toolbar}${reorderList}
   },
 })`.replace(/\n/g, `\n${indent}`)
 
@@ -1041,9 +1085,13 @@ ${toolbarFilters}
   })`]
       : []),
   ]
-  const panelHook = panel.length ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''
+  const panelHook = `${panel.length ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''}${
+    withinParam ? `  const { getParam } = useUrlSync()\n  const ${within.column} = getParam(${q(within.column)})\n` : ''
+  }${within ? '  const text = useText()\n' : ''}`
   const deps = [
     ...(status ? ['counts.data', ...(panel.length ? ['values'] : [])] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+    ...(withinParam ? [within.column] : []),
+    ...(within ? ['text'] : []),
   ]
   const countHelpers = status
     ? `    const total = counts.data ? Object.values(counts.data).reduce((sum, n) => sum + n, 0) : undefined
@@ -1064,9 +1112,9 @@ ${toolbarFilters}
     ...(dots ? ['STATUS_TONE_DOT'] : []),
     ...(canCreate ? ['TabToolbar'] : []),
     ...(panel.length ? ['useUrlFilters', 'type UrlFilterDef'] : []),
-    ...(canCreate ? ['useUrlSync'] : []),
+    ...(canCreate || withinParam ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
-  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg']
+  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within ? ['useText'] : [])]
   const configNames = [config, ...parentRefs.map(optionsVar), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),

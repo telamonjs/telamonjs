@@ -230,6 +230,17 @@ export interface ModuleList<K extends string = string> {
    * parent's) in any case.
    */
   empty?: { title: string; description?: string; icon?: string }
+  /**
+   * Rows ordered by dragging them in the list (needs `@telamonjs/ui` >= 1.60.0).
+   * `field`: a required `int`, the position the server writes (0..n-1, a new row
+   * goes last); out of the form and the DTOs, still on the wire, a column only
+   * when `columns` names it. `within`: a required `ref` of `filters`, the parent
+   * the order lives inside (the stages of one pipeline): the list page drags
+   * once filtered by it, the parent's tab always. The API gets `PATCH
+   * /<name>/reorder` with every id of the group in the new order. Default sort:
+   * `field asc`. Not with `readOnly` nor `insertOnly`.
+   */
+  reorder?: { field: K; within?: K }
 }
 
 /** Color of the module's icon in the dialog headers: the `ColorPreset` of `@telamonjs/ui`. */
@@ -483,6 +494,8 @@ export interface NormalizedModule {
     }
     /** The empty state: `list.empty`'s texts (when set) and its icon, else the module's `icon`. */
     empty: { title?: string; description?: string; icon: string }
+    /** `list.reorder` with its columns; its `field` is normalized hidden from the list and the form. */
+    reorder?: { field: string; column: string; within?: { field: string; column: string } }
   }
   /** `layout` defaulted to `'tabs'`. */
   detail?: { tabs: ModuleTab[]; layout: 'tabs' | 'rail'; defaultTab?: string }

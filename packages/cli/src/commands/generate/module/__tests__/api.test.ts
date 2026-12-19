@@ -352,6 +352,34 @@ describe('generate module — definition options (server columns, indexes, parti
     expect(base('categories')).toContain("if (dto.parentId === id) throw new BadRequestException('parentId: a row cannot be its own parent')")
   })
 
+  it('list.reorder: PATCH /reorder before PATCH /:id, the position out of the DTOs and on the wire, sorted by it', async () => {
+    expect((await generateModule(['milestones'], { cwd: root })).exitCode).toBe(0)
+    const controller = read('apps/api/src/modules/milestones/generated/milestones.controller.ts')
+    expect(controller).toContain(`  @Permissions('milestones.write')
+  @Patch('reorder')
+  @HttpCode(204)
+  async reorder(@Body() dto: ReorderMilestonesDto): Promise<void> {
+    await this.service.reorder(dto)
+  }`)
+    expect(controller.indexOf("@Patch('reorder')")).toBeLessThan(controller.indexOf("@Patch(':id')"))
+    const dto = read('apps/api/src/modules/milestones/generated/milestones.dto.ts')
+    expect(dto).not.toContain('position')
+    expect(dto).toContain(`export class ReorderMilestonesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids!: string[]
+}`)
+    expect(read('packages/shared/src/domain/milestones.ts')).toContain('  position: number\n')
+    expect(model('milestones')).toMatch(/\n {2}position +Int\n/)
+    const service = base('milestones')
+    expect(service).toContain("const sortBy = query.sortBy && SORTABLE.has(query.sortBy) ? query.sortBy : 'position'")
+    expect(service).toContain('      position: await this.nextPosition(dto.projectId),\n')
+    // the order of a project the caller cannot see is refused, as a parent a create points at
+    expect(service).toContain("if (!(await this.findParent('project', projectId))) throw new BadRequestException('projectId: unknown Project')")
+  })
+
   it('several parents: the join module is listed through each one; a ref display reads through the parent', async () => {
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
     const join = spec('project-tasks')

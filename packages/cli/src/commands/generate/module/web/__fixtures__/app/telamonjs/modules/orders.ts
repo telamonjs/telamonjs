@@ -18,6 +18,8 @@ export default defineModule({
       default: 'draft',
     },
     total: { type: 'money', label: 'Total', min: 0 },
+    // the place in the queue of its community: set by dragging the rows (list.reorder), never typed
+    position: { type: 'int', label: 'Posição' },
   },
   list: {
     columns: ['reference', 'community', 'status', 'total'],
@@ -31,6 +33,8 @@ export default defineModule({
     },
     // the empty state: the module's own text and an icon of its own (default: the menu icon)
     empty: { title: 'Nenhum pedido ainda', description: 'Os pedidos das comunidades aparecem aqui.', icon: 'Inbox' },
+    // the rows of one community are ordered by dragging them
+    reorder: { field: 'position', within: 'community' },
   },
   // the form: titled sections with icons (every form field in one), a tab each
   form: {

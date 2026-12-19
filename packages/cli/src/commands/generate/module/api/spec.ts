@@ -12,7 +12,7 @@ import { domainImport } from '../domain.js'
 import { catalogCodes, type NormalizedField, type NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
 import { delegate, enumConst } from './names.js'
-import { INT4_MAX, INT4_MIN, isList, nestNames, q, requiredOnCreate } from './nest.js'
+import { INT4_MAX, INT4_MIN, isList, nestNames, q, requiredOnCreate, writable } from './nest.js'
 
 const DIGITS = '0123456789'
 const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -149,7 +149,7 @@ function bodyBuilder(mod: NormalizedModule, preset: ComposedPreset): string {
   /** Values the generator cannot give: checked after `spec.body`, which may provide them. */
   const missing: Array<[string, string]> = []
   // a ref to the module itself is optional: left out, or each body would create its own parent forever
-  const props = mod.fields.filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).flatMap((f) => {
+  const props = writable(mod).filter((f) => !(f.type === 'ref' && f.ref.module === mod.name)).flatMap((f) => {
     if (f.type !== 'ref') {
       const value = valueOf(f, mod)
       if (mod.spec?.body && value.startsWith('fail(')) {
@@ -210,7 +210,7 @@ export function specFile(
 
   // validation: one bad value per rule of the DTO, each on top of a valid body
   const cases: Array<[string, string]> = []
-  for (const f of mod.fields) {
+  for (const f of writable(mod)) {
     const c = f.column
     if (requiredOnCreate(f)) cases.push([`${c}: missing`, `{ ${c}: undefined }`])
     switch (f.type) {
@@ -261,9 +261,9 @@ export function specFile(
     }
   }
   cases.push(['a property the DTO does not declare', '{ notAField: 1 }'])
-  const required = mod.insertOnly ? undefined : mod.fields.find((f) => !f.optional)
+  const required = mod.insertOnly ? undefined : writable(mod).find((f) => !f.optional)
 
-  const editable = mod.fields.find((f) => f.name === mod.display && f.type !== 'ref') ?? mod.fields.find((f) => f.type !== 'ref')
+  const editable = writable(mod).find((f) => f.name === mod.display && f.type !== 'ref') ?? writable(mod).find((f) => f.type !== 'ref')
   const change = ro ? '' : mod.spec?.change ?? (editable ? `{ ${editable.column}: ${valueOf(editable, mod)} }` : '{}')
   const uses = (helper: string) => new RegExp(`\\b${helper}\\(`).test(bodies + change)
 
@@ -601,7 +601,94 @@ ${readerCase}  })
       expect(dates).toEqual([...dates].sort())
     })
 ${search}${filters.join('')}${subResource}  })
-${extra ? `\n${extra}` : ''}})
+${reorderCases(mod)}${extra ? `\n${extra}` : ''}})
+`
+}
+
+/**
+ * \`list.reorder\`: each case builds a whole group (three new rows under a new
+ * parent with \`within\`; every row without it) and reads its order back
+ * through the list, all pages.
+ */
+function reorderCases(mod: NormalizedModule): string {
+  const reorder = mod.list.reorder
+  if (!reorder) return ''
+  const within = reorder.within && (mod.fields.find((f) => f.name === reorder.within?.field) as Extract<NormalizedField, { type: 'ref' }>)
+  const c = within ? within.column : ''
+  const into = !within
+    ? '{}'
+    : within.ref.generated
+      ? `{ ${c}: await parent(${q(within.ref.module)}) }`
+      : // a hand-written parent: the one the bodies pick
+        `{ ${c}: (await create(MODULE, await bodies[MODULE]())).${c} }`
+  const two = `refuses the rows of two ${within ? within.ref.module : ''} (400)`
+  const twoGroups = !within
+    ? ''
+    : within.ref.generated
+      ? `
+    it(${q(two)}, async () => {
+      const [a, b] = [await group(), await group()]
+      expect((await reorder([...a.ids, ...b.ids])).status).toBe(400)
+    })
+`
+      : `
+    it.todo(${q(`${two}: needs two ${within.ref.model} rows, test it in ../${mod.name}.spec.ts`)})
+`
+  const { read, write } = mod.permissions
+  const reader =
+    read === write
+      ? ''
+      : `
+    it(${q(`with only ${read}: 403`)}, async () => {
+      const { ids } = await group()
+      expect((await reorder(ids, tokens.reader)).status).toBe(403)
+    })
+`
+  return `
+  describe('reorder', () => {
+    const reorder = (ids: unknown, token = tokens.writer) => api.request('PATCH', \`/\${MODULE}/reorder\`, { token, body: { ids } })
+    /** Every id of a group, in its saved order (all pages). */
+    const order = async (query: string): Promise<string[]> => {
+      const ids: string[] = []
+      for (let page = 1; ; page++) {
+        const res = await api.request('GET', \`/\${MODULE}?\${query}sortBy=${reorder.column}&sortOrder=asc&pageSize=100&page=\${page}\`, { token: tokens.reader })
+        ids.push(...res.body.data.map((r: Row) => r.id))
+        if (page >= res.body.totalPages) return ids
+      }
+    }
+    /** ${within ? `Three new rows under one ${within.name}: the whole group of it` : 'Three new rows, and every row: the whole group'}. */
+    const group = async () => {
+      const into = ${into}
+      for (let i = 0; i < 3; i++) await create(MODULE, { ...(await bodies[MODULE]()), ...into })
+      const query = ${within ? `\`${c}=\${into.${c}}&\`` : "''"}
+      return { into, query, ids: await order(query) }
+    }
+
+    it('saves a new order: the list comes back in it', async () => {
+      const { query, ids } = await group()
+      const reversed = [...ids].reverse()
+      expect((await reorder(reversed)).status).toBe(204)
+      expect(await order(query)).toEqual(reversed)
+    })
+
+    it('a new row lands last', async () => {
+      const { into, query } = await group()
+      const row = await create(MODULE, { ...(await bodies[MODULE]()), ...into })
+      const ids = await order(query)
+      expect(ids[ids.length - 1]).toBe(row.id)
+    })
+
+    it('refuses an id the caller cannot see and a partial list (400)', async () => {
+      const { ids } = await group()
+      expect((await reorder([...ids, ${q(UNKNOWN_UUID)}])).status).toBe(400)
+      expect((await reorder(ids.slice(1))).status).toBe(400)
+    })
+${twoGroups}
+    it('validates the body: a non-empty list of distinct uuids (400)', async () => {
+      const { ids } = await group()
+      for (const bad of [[], ['not-a-uuid'], [ids[0], ...ids], ids[0]]) expect((await reorder(bad)).status).toBe(400)
+    })
+${reader}  })
 `
 }
 

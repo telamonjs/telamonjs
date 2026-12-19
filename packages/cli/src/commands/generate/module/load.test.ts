@@ -95,6 +95,21 @@ describe('loadModules', () => {
     expect(byName.projects.parent).toBeUndefined()
   })
 
+  it('normalizes list.reorder: the columns, the default sort, the position out of the form and the default columns', async () => {
+    const options = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'options')
+    const files = Object.fromEntries(['projects', 'milestones'].map(n => [`telamonjs/modules/${n}.ts`, readFileSync(join(options, `${n}.ts`), 'utf-8')]))
+    const milestones = (await loadModules(tempApp(files))).modules.find(m => m.name === 'milestones')!
+    expect(milestones.list.reorder).toEqual({ field: 'position', column: 'position', within: { field: 'project', column: 'projectId' } })
+    expect(milestones.list.sort).toEqual({ by: 'position', order: 'asc' })
+    expect(milestones.list.columns).toEqual(['project', 'title'])
+    expect(milestones.fields.find(f => f.name === 'position')?.hidden).toEqual(['list', 'form'])
+    // list.sort wins; list.columns may name the position
+    const sorted = files['telamonjs/modules/milestones.ts'].replace("filters: ['project'],", "filters: ['project'], sort: { by: 'title', order: 'desc' }, columns: ['position', 'title'],")
+    const other = (await loadModules(tempApp({ ...files, 'telamonjs/modules/milestones.ts': sorted }))).modules.find(m => m.name === 'milestones')!
+    expect(other.list.sort).toEqual({ by: 'title', order: 'desc' })
+    expect(other.list.columns).toEqual(['position', 'title'])
+  })
+
   describe('errors name the file and the key', () => {
     it('an invalid definition', async () => {
       const root = tempApp({ 'telamonjs/modules/territories.ts': def(`{ name: 'territories', model: 'territory', label: { one: 'T', other: 'Ts' }, fields: { name: { type: 'text', label: 'Nome' } } }`) })

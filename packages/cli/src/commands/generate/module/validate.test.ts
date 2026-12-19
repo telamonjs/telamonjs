@@ -395,6 +395,72 @@ describe('validateModule', () => {
       })
     })
 
+    describe('list.reorder', () => {
+      // the base unique names territory and name: neither is the position
+      const reorder = (over: Obj = {}) => (d: Obj) => {
+        Object.assign(d.fields as Obj, { position: { type: 'int', label: 'Ordem' } })
+        ;(d.list as Obj).reorder = { field: 'position', ...over }
+      }
+      it('accepts a required int field, and a required ref of list.filters as within', () => {
+        expect(issuesOf(reorder())).toEqual([])
+        expect(issuesOf(reorder({ within: 'territory' }))).toEqual([])
+      })
+      it('refuses unknown keys, a field that is not a required int', () => {
+        expectIssue(reorder({ by: 'x' }), 'list.reorder', /unknown key "by"/)
+        expectIssue(reorder({ field: 'name' }), 'list.reorder.field', /"name" is a text field; the position is an int field/)
+        expectIssue(reorder({ field: 'nope' }), 'list.reorder.field', /"nope" is not a field/)
+        expectIssue((d) => {
+          reorder()(d)
+          ;(d.fields as Obj).position = { type: 'int', label: 'Ordem', optional: true }
+        }, 'list.reorder.field', /must be required/)
+      })
+      it('refuses a within that is not a required ref of list.filters', () => {
+        expectIssue(reorder({ within: 'kind' }), 'list.reorder.within', /"kind" is a enum field; within names a ref/)
+        expectIssue((d) => {
+          reorder({ within: 'territory' })(d)
+          ;(d.list as Obj).filters = ['kind']
+        }, 'list.reorder.within', /add "territory" to list.filters/)
+        expectIssue((d) => {
+          reorder({ within: 'origin' })(d)
+          ;(d.fields as Obj).origin = { type: 'ref', module: 'territories', label: 'Origem', optional: true }
+          ;(d.list as Obj).filters = ['territory', 'kind', 'origin']
+        }, 'list.reorder.within', /must be required/)
+      })
+      it('refuses a position the API cannot write freely: in a unique, a form section, a readOnly or insertOnly module', () => {
+        expectIssue((d) => {
+          reorder()(d)
+          d.unique = [{ fields: ['territory', 'position'], message: 'x' }]
+        }, 'list.reorder.field', /in unique\[0\]/)
+        expectIssue((d) => {
+          reorder()(d)
+          d.form = { sections: [{ label: 'A', fields: Object.keys(d.fields as Obj) }] }
+        }, 'form.sections[0].fields', /"position" is out of the form \(list\.reorder\.field: the server writes the position\)/)
+        // out of the form: no section has to list it
+        expect(issuesOf((d) => {
+          reorder()(d)
+          d.form = { sections: [{ label: 'A', fields: Object.keys(d.fields as Obj).filter((n) => n !== 'position') }] }
+        })).toEqual([])
+        expectIssue((d) => {
+          reorder()(d)
+          d.readOnly = true
+        }, 'list.reorder', /readOnly/)
+        expectIssue((d) => {
+          reorder()(d)
+          d.insertOnly = true
+        }, 'list.reorder', /insertOnly/)
+      })
+      it('an int position can be neither searched nor a filter (the existing rules refuse it)', () => {
+        expectIssue((d) => {
+          reorder()(d)
+          ;(d.list as Obj).search = ['position']
+        }, 'list.search', /search accepts text fields only/)
+        expectIssue((d) => {
+          reorder()(d)
+          ;(d.list as Obj).filters = ['territory', 'position']
+        }, 'list.filters', /filters accept ref or enum/)
+      })
+    })
+
     it('list.empty: a title, an optional description and icon', () => {
       const empty = (value: unknown) => (d: Record<string, any>) => Object.assign(d.list, { empty: value })
       expect(issuesOf(empty({ title: 'No community yet' }))).toEqual([])

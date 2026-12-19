@@ -145,6 +145,27 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).toContain('description={msg(\'orders.description\')}')
   })
 
+  it('list.reorder with status buttons: dragging waits for a community in the Filters panel and stops on any other panel filter', () => {
+    // Prettier decides the line breaks: compare with the whitespace folded
+    const read = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8').replace(/\s+/g, ' ')
+    expect(read('lib/api/orders-client.ts')).toContain("reorder: (ids: string[]): Promise<void> => apiPatch(`${BASE_URL}/reorder`, { ids }),")
+    const config = read('app/admin/orders/config.tsx')
+    expect(config).toContain(
+      "reorder: { onReorder: (ids) => ordersApi.reorder(ids), getLabel: (row) => String(row.reference), permission: 'orders.write', within: 'communityId', },"
+    )
+    // the server writes the position: no form field, schema key, default nor column; the list is sorted by it
+    expect(config).not.toContain("name: 'position'")
+    expect(config).not.toContain('position:')
+    expect(config).not.toContain("accessorKey: 'position'")
+    expect(config).toContain("defaultSortBy: 'position', defaultSortOrder: 'asc',")
+    const page = read('app/admin/orders/page.tsx')
+    expect(page).toContain(
+      "reorder: ordersConfig.list.reorder && { ...ordersConfig.list.reorder, disabled: Object.keys(values).some((key) => key !== 'communityId') ? msg('telamonjs.data.reorderOffFilters') : !values.communityId ? msg('telamonjs.data.reorderOffWithin', { label: text(msg('orders.fields.community')) ?? '', }) : undefined, },"
+    )
+    expect(page).toContain('const text = useText()')
+    expect(page).toContain('[counts.data, values, text]')
+  })
+
   it('without list.status each filter stays a toolbar select, now kept in the URL; the New button moves to the header', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/plots/page.tsx'), 'utf-8')
     expect(page).toContain("const URL_FILTERS = { status: 'string', crops: 'string' } as const")
@@ -664,6 +685,22 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
     const reviews = web('app/admin/task-reviews/config.tsx')
     expect(reviews).toContain('label: String(row.task.title)')
     expect(reviews).toContain('accessorFn: (row) => row.projectTask.task.title,')
+  })
+
+  it('list.reorder with a toolbar select: dragging waits for a project in the URL; the tab of a project drags at once', () => {
+    const page = web('app/admin/milestones/page.tsx').replace(/\s+/g, ' ')
+    expect(page).toContain("const projectId = getParam('projectId')")
+    expect(page).toContain(
+      "reorder: milestonesConfig.list.reorder && { ...milestonesConfig.list.reorder, disabled: !projectId || projectId === 'all' ? msg('telamonjs.data.reorderOffWithin', { label: text(msg('milestones.fields.project')) ?? '', }) : undefined, },"
+    )
+    expect(page).toContain('[projects.data, projectId, text]')
+    // the tab spreads the config: reorder as it is, never disabled (the rows are one project's)
+    const config = web('app/admin/milestones/config.tsx')
+    expect(config).toContain("within: 'projectId',")
+    expect(config).not.toContain('disabled')
+    expect(config).toContain("defaultSortBy: 'position',")
+    expect(config).toContain("defaultSortOrder: 'asc',")
+    expect(web('app/admin/milestones/_components/MilestonesTab.tsx')).toContain('milestonesConfigFor(id)')
   })
 
   it('a self ref: its options come from the module itself, imported once', () => {

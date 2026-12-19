@@ -23,6 +23,7 @@ export function nestNames(mod: NormalizedModule) {
     module: `${prefix}Module`,
     create: `Create${mod.model}Dto`,
     update: `Update${mod.model}Dto`,
+    reorder: `Reorder${prefix}Dto`,
     query: `${prefix}ListQuery`,
     delegate: delegate(mod.model),
   }
@@ -145,6 +146,9 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
   return out
 }
 
+/** The fields a create or update body carries: all but the position of `list.reorder`, which the server writes. */
+export const writable = (mod: NormalizedModule) => mod.fields.filter((f) => f.name !== mod.list.reorder?.field)
+
 /** Required on create unless optional or defaulted (the database fills the default). */
 export const requiredOnCreate = (f: NormalizedField) => !f.optional && !('default' in f && f.default !== undefined)
 
@@ -174,8 +178,9 @@ const importLines = (preset: ComposedPreset, name: 'dto.imports' | 'controller.i
 export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: ComposedPreset = NO_PRESET): string {
   const n = nestNames(mod)
   const validatorImports = new Set<string>()
-  const create = mod.fields.map((f) => dtoProperty(f, mod, 'create', validatorImports)).join('\n\n')
-  const update = mod.fields.map((f) => dtoProperty(f, mod, 'update', validatorImports)).join('\n\n')
+  const create = writable(mod).map((f) => dtoProperty(f, mod, 'create', validatorImports)).join('\n\n')
+  const update = writable(mod).map((f) => dtoProperty(f, mod, 'update', validatorImports)).join('\n\n')
+  if (mod.list.reorder) for (const name of ['IsArray', 'ArrayMinSize', 'ArrayUnique', 'IsUUID']) validatorImports.add(name)
   const transform = validatorImports.delete('Transform')
   const json = mod.fields.some((f) => f.type === 'json')
   const extraImports = importLines(preset, 'dto.imports', mod, mod.fields.flatMap((f) => (f.validator ? [f.validator.import] : [])))
@@ -208,7 +213,20 @@ ${createExtra ? `\n${createExtra}` : ''}}
 export class ${n.update} {
 ${update}
 }
-
+${
+    mod.list.reorder
+      ? `
+/** The new order of one group: every id of it, each once. */
+export class ${n.reorder} {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids!: string[]
+}
+`
+      : ''
+  }
 ${query}`
 }
 
@@ -222,7 +240,19 @@ export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = N
   // insert-only (and read-only): no PATCH nor DELETE route, so Nest answers 404
   const changes = mod.insertOnly || mod.readOnly
     ? ''
-    : `
+    : `${
+        mod.list.reorder
+          ? `
+  // before PATCH /:id, or the route would read 'reorder' as an id
+  @Permissions(${q(write)})
+  @Patch('reorder')
+  @HttpCode(204)
+  async reorder(@Body() dto: ${n.reorder}): Promise<void> {
+    await this.service.reorder(dto)
+  }
+`
+          : ''
+      }
   @Permissions(${q(write)})
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ${n.update}) {
@@ -242,7 +272,7 @@ export function controllerFile(mod: NormalizedModule, preset: ComposedPreset = N
   return `import { ${nest} } from '@nestjs/common'
 import { Permissions } from '@telamonjs/permissions/nest'
 ${importLines(preset, 'controller.imports', mod)}import { ${n.service} } from '../${mod.name}.service'
-import { ${mod.readOnly ? `type ${n.query}` : `${n.create}, type ${n.query}${mod.insertOnly ? '' : `, ${n.update}`}`} } from './${mod.name}.dto'
+import { ${mod.readOnly ? `type ${n.query}` : `${n.create}, type ${n.query}${mod.list.reorder ? `, ${n.reorder}` : ''}${mod.insertOnly ? '' : `, ${n.update}`}`} } from './${mod.name}.dto'
 
 ${slot(preset, 'controller.decorators', mod)}@Controller(${q(mod.name)})
 export class ${n.controller} {
@@ -442,9 +472,50 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
     : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
-  const createData = extraData
-    ? `{\n      ...(this.toData(dto) as Prisma.${M}UncheckedCreateInput),\n${extraData}    }`
+  // list.reorder: a new row goes last (of its parent's group)
+  const reorder = mod.list.reorder
+  const within = reorder?.within && (mod.fields.find((f) => f.name === reorder.within?.field) as RefField)
+  const position = reorder ? `      ${reorder.column}: await this.nextPosition(${within ? `dto.${within.column}` : ''}),\n` : ''
+  const createData = extraData || position
+    ? `{\n      ...(this.toData(dto) as Prisma.${M}UncheckedCreateInput),\n${position}${extraData}    }`
     : `this.toData(dto) as Prisma.${M}UncheckedCreateInput`
+  // the rows of one group: the scope, and the parent's rows with `within`
+  const groupWhere = within ? `{ AND: [this.scope(), { ${within.column} }] }` : 'this.scope()'
+  const reorderMethods = reorder
+    ? `
+  /**
+   * Saves the order of ${within ? `one ${within.name}'s rows` : 'the rows'}: \`ids\` is every row of the group, in the new
+   * order, and each gets its index as ${reorder.column}. A partial list is refused: it would leave
+   * two rows on one position.
+   */
+  async reorder(dto: ${n.reorder}): Promise<void> {
+    if (!dto.ids.length || new Set(dto.ids).size !== dto.ids.length) throw new BadRequestException('ids: every id of the group, each once')
+    await this.prisma.client.$transaction(async (tx) => {
+      const rows = await tx.${n.delegate}.findMany({ where: { id: { in: dto.ids }, AND: this.scope() }, select: { id: true${within ? `, ${within.column}: true` : ''} } })
+      if (rows.length !== dto.ids.length) throw new BadRequestException(${q(`ids: unknown ${mod.name}`)})
+${
+  within
+    ? `      const groups = [...new Set(rows.map((row) => row.${within.column}))]
+      if (groups.length > 1) throw new BadRequestException(${q(`ids: the rows of one ${within.name} only`)})
+      const ${within.column} = groups[0]
+      if (!(await this.findParent(${q(within.name)}, ${within.column}))) throw new BadRequestException(${q(`${within.column}: unknown ${within.ref.model}`)})
+`
+    : ''
+}      const total = await tx.${n.delegate}.count({ where: ${groupWhere} })
+      if (total !== dto.ids.length) throw new BadRequestException(\`ids: list every row${within ? ` of the ${within.name}` : ''} (\${total}), in the new order\`)
+      // ponytail: one UPDATE per row; a single UPDATE ... FROM (VALUES ...) if a group grows to thousands
+      for (const [index, id] of dto.ids.entries()) await tx.${n.delegate}.update({ where: { id }, data: { ${reorder.column}: index } })
+    })
+  }
+
+  /** The ${reorder.column} of a new row: after the last one${within ? ` of its ${within.name}` : ''}, 0 for the first. */
+  protected async nextPosition(${within ? `${within.column}: string` : ''}): Promise<number> {
+    // ponytail: two creates at once may share a position; the next reorder sets them apart
+    const { _max } = await this.prisma.client.${n.delegate}.aggregate({ where: ${groupWhere}, _max: { ${reorder.column}: true } })
+    return (_max.${reorder.column} ?? -1) + 1
+  }
+`
+    : ''
   const hooks = slot(preset, 'service.hooks', mod, '  ')
   const scope = slot(preset, 'service.where', mod, '      ')
   const sortColumn = mod.fields.find((f) => f.name === sortBy)?.column ?? sortBy
@@ -453,7 +524,7 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 import { Prisma${refs.length || omit ? '' : `, type ${M}`} } from '@prisma/client'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
 ${mod.readOnly ? '' : "import { isPrismaKnownRequestError } from '@telamonjs/data/nest'\n"}${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
-${importLines(preset, 'service.imports', mod)}import { ${(mod.readOnly ? [`type ${n.query}`] : [n.create, `type ${n.query}`, n.update]).join(', ')} } from './${mod.name}.dto'
+${importLines(preset, 'service.imports', mod)}import { ${(mod.readOnly ? [`type ${n.query}`] : [n.create, `type ${n.query}`, ...(reorder ? [n.reorder] : []), n.update]).join(', ')} } from './${mod.name}.dto'
 
 const SORTABLE = new Set([${sortable.map(q).join(', ')}])
 
@@ -541,7 +612,7 @@ ${selfRefs.map((f) => `    if (dto.${f.column} === id) throw new BadRequestExcep
       throw error
     }
   }
-`}
+${reorderMethods}`}
   /** Hook: the data of a new row, after the DTO was mapped to columns. */
   protected async beforeCreate(data: Prisma.${M}UncheckedCreateInput): Promise<Prisma.${M}UncheckedCreateInput> {
     return data

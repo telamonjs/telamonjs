@@ -172,6 +172,72 @@ export default defineConfig({
   })
 })
 
+describe('generated service base — list.reorder (milestones within a project)', () => {
+  const OPTIONS = join(__dirname, '../__fixtures__/options')
+  type Where = { AND: Array<{ projectId?: string }> }
+  const rows = [
+    { id: 'm1', projectId: 'p1', position: 0 },
+    { id: 'm2', projectId: 'p1', position: 1 },
+    { id: 'm3', projectId: 'p1', position: 2 },
+    { id: 'm4', projectId: 'p2', position: 0 },
+  ]
+
+  /** A fake client over `rows`: the group of a where is its project; projects p1-p3 are visible. */
+  function fake() {
+    const calls = { transactions: 0, updates: [] as unknown[], created: [] as Array<{ data: Record<string, unknown> }> }
+    const group = (where: Where) => rows.filter((r) => r.projectId === where.AND[1]?.projectId)
+    const client: Record<string, unknown> = {
+      milestone: {
+        findMany: async (args: { where: { id: { in: string[] } } }) => rows.filter((r) => args.where.id.in.includes(r.id)),
+        count: async (args: { where: Where }) => group(args.where).length,
+        update: async (args: unknown) => (calls.updates.push(args), {}),
+        aggregate: async (args: { where: Where }) => {
+          const positions = group(args.where).map((r) => r.position)
+          return { _max: { position: positions.length ? Math.max(...positions) : null } }
+        },
+        create: async (args: { data: Record<string, unknown> }) => (calls.created.push(args), { id: 'm9', ...args.data, project: { id: 'p1', name: 'P' } }),
+      },
+      project: { findFirst: async (args: { where: { id: string } }) => (['p1', 'p2', 'p3'].includes(args.where.id) ? { id: args.where.id } : null) },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => (calls.transactions++, fn(client)),
+    }
+    return { calls, milestones: service('milestones', client) }
+  }
+
+  beforeEach(async () => {
+    makeMonorepo(root)
+    cpSync(OPTIONS, join(root, 'telamonjs/modules'), { recursive: true })
+    expect((await generateModule(['milestones'], { cwd: root })).exitCode).toBe(0)
+  })
+
+  it('reorder writes 0..n-1 in the order of the ids, in one transaction', async () => {
+    const { calls, milestones } = fake()
+    await milestones.reorder({ ids: ['m3', 'm1', 'm2'] })
+    expect(calls.transactions).toBe(1)
+    expect(calls.updates).toEqual([
+      { where: { id: 'm3' }, data: { position: 0 } },
+      { where: { id: 'm1' }, data: { position: 1 } },
+      { where: { id: 'm2' }, data: { position: 2 } },
+    ])
+  })
+
+  it('refuses an id outside the scope, a partial list, rows of two projects and a repeated id (400), writing nothing', async () => {
+    const { calls, milestones } = fake()
+    await expect(milestones.reorder({ ids: ['m1', 'm2', 'm3', 'x9'] })).rejects.toMatchObject({ status: 400, message: 'ids: unknown milestones' })
+    await expect(milestones.reorder({ ids: ['m1', 'm2'] })).rejects.toMatchObject({ status: 400, message: 'ids: list every row of the project (3), in the new order' })
+    await expect(milestones.reorder({ ids: ['m1', 'm2', 'm3', 'm4'] })).rejects.toMatchObject({ status: 400, message: 'ids: the rows of one project only' })
+    await expect(milestones.reorder({ ids: ['m1', 'm1', 'm2'] })).rejects.toMatchObject({ status: 400 })
+    await expect(milestones.reorder({ ids: [] })).rejects.toMatchObject({ status: 400 })
+    expect(calls.updates).toEqual([])
+  })
+
+  it('create puts the new row last in its project (max + 1), first in an empty one', async () => {
+    const { calls, milestones } = fake()
+    await milestones.create({ projectId: 'p1', title: 'x' })
+    await milestones.create({ projectId: 'p3', title: 'y' })
+    expect(calls.created.map((c) => c.data.position)).toEqual([3, 0])
+  })
+})
+
 describe('generated service base — list hook, server columns, self refs', () => {
   const OPTIONS = join(__dirname, '../__fixtures__/options')
 

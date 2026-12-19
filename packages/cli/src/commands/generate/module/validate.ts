@@ -221,7 +221,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, status, empty }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status', 'empty'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status', 'empty', 'reorder'].includes(key)) add('list', `unknown key "${key}"`)
+      if (l.reorder !== undefined) validateReorder(l.reorder, d, filters, fields, add)
       if (l.empty !== undefined) {
         if (!isObj(l.empty)) add('list.empty', 'must be { title, description?, icon? }')
         else {
@@ -341,7 +342,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   if (d.insertOnly !== undefined && typeof d.insertOnly !== 'boolean') add('insertOnly', 'must be a boolean')
   if (d.readOnly !== undefined && typeof d.readOnly !== 'boolean') add('readOnly', 'must be a boolean')
   if (d.readOnly === true && d.insertOnly === true) add('readOnly', 'cannot be combined with insertOnly: a read-only module has no create either (drop insertOnly, or readOnly)')
-  if (d.form !== undefined) validateForm(d.form, d.readOnly === true, fields, fieldList, add)
+  if (d.form !== undefined) validateForm(d.form, d.readOnly === true, reorderField(d), fields, fieldList, add)
   if (d.spec !== undefined) {
     if (!isObj(d.spec)) add('spec', 'must be { body?, change?, together? }: JS expression sources and field groups for the generated spec')
     else
@@ -367,6 +368,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
 function validateForm(
   form: unknown,
   readOnly: boolean,
+  /** `list.reorder.field`: out of the form, the server writes it. */
+  position: string | undefined,
   fields: Record<string, Obj>,
   fieldList: (path: string, value: unknown, accept?: (name: string, type: ModuleFieldType) => string | undefined) => void,
   add: (path: string, message: string) => void,
@@ -391,13 +394,14 @@ function validateForm(
     for (const key of ['description', 'icon']) if (section[key] !== undefined && !isText(section[key])) add(`${at}.${key}`, 'must be a non-empty string')
     if (!Array.isArray(section.fields) || section.fields.length === 0) return add(`${at}.fields`, 'must be a non-empty array of field names')
     fieldList(`${at}.fields`, section.fields, name => {
+      if (name === position) return `"${name}" is out of the form (list.reorder.field: the server writes the position)`
       if (hiddenFromForm(name)) return `"${name}" is hidden from the form`
       if (placed.has(name)) return `"${name}" is already in form.sections[${placed.get(name)}]: a field goes in one section`
       placed.set(name, i)
       return undefined
     })
   })
-  const missing = Object.keys(fields).filter(name => !placed.has(name) && !hiddenFromForm(name))
+  const missing = Object.keys(fields).filter(name => !placed.has(name) && !hiddenFromForm(name) && name !== position)
   if (missing.length) add('form.sections', `misses ${missing.map(n => `"${n}"`).join(', ')}: every form field goes in one section`)
 }
 
@@ -491,6 +495,40 @@ export function assertValidModule(input: unknown, options: ValidateModuleOptions
   if (issues.length === 0) return input as ModuleDefinition
   const head = `${options.file ? `${options.file}: ` : ''}invalid module definition (${issues.length} issue${issues.length === 1 ? '' : 's'})`
   throw new Error([head, ...issues.map(i => `  - ${i.path || '(definition)'}: ${i.message}`)].join('\n'))
+}
+
+/** `list.reorder.field` of a raw definition, when it names one. */
+const reorderField = (d: Obj): string | undefined => {
+  const r = isObj(d.list) && isObj(d.list.reorder) ? d.list.reorder.field : undefined
+  return typeof r === 'string' ? r : undefined
+}
+
+/**
+ * `list.reorder`: a required int the server writes (the position, 0..n-1) and,
+ * optionally, the required ref of list.filters the order lives inside. The API
+ * rewrites every position of a group: a unique on it would refuse the swaps.
+ */
+function validateReorder(reorder: unknown, d: Obj, filters: unknown[], fields: Record<string, Obj>, add: (key: string, message: string) => void): void {
+  if (!isObj(reorder)) return add('list.reorder', 'must be { field, within? }')
+  for (const key of Object.keys(reorder)) if (key !== 'field' && key !== 'within') add('list.reorder', `unknown key "${key}" (expected one of: field, within)`)
+  if (d.readOnly === true) add('list.reorder', 'a readOnly module has no write route to save an order (drop list.reorder, or readOnly)')
+  if (d.insertOnly === true) add('list.reorder', 'an insertOnly module never updates a row, and an order rewrites the positions (drop list.reorder, or insertOnly)')
+  const { field, within } = reorder
+  const f = typeof field === 'string' ? fields[field] : undefined
+  if (!f) add('list.reorder.field', `${JSON.stringify(field)} is not a field (fields: ${Object.keys(fields).join(', ')})`)
+  else if (f.type !== 'int') add('list.reorder.field', `"${String(field)}" is a ${String(f.type)} field; the position is an int field`)
+  else if (f.optional === true) add('list.reorder.field', `"${String(field)}" must be required: every row has a position (drop optional)`)
+  if (f && Array.isArray(d.unique)) {
+    d.unique.forEach((u, i) => {
+      if (isObj(u) && Array.isArray(u.fields) && u.fields.includes(field)) add('list.reorder.field', `"${String(field)}" is in unique[${i}]: saving an order swaps positions, which a unique refuses`)
+    })
+  }
+  if (within === undefined) return
+  const w = typeof within === 'string' ? fields[within] : undefined
+  if (!w) add('list.reorder.within', `${JSON.stringify(within)} is not a field (fields: ${Object.keys(fields).join(', ')})`)
+  else if (w.type !== 'ref') add('list.reorder.within', `"${String(within)}" is a ${String(w.type)} field; within names a ref (the parent the order lives inside)`)
+  else if (w.optional === true) add('list.reorder.within', `"${String(within)}" must be required: every row belongs to the group of one parent`)
+  else if (!filters.includes(within)) add('list.reorder.within', `add "${String(within)}" to list.filters: the list is reordered filtered by it`)
 }
 
 const TONES = ['neutral', 'info', 'success', 'warning', 'danger']
