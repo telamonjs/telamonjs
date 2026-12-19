@@ -290,6 +290,12 @@ built on `DialogHeaderContent`:
 
 See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
 
+### List defaults (optional)
+
+How row actions show when a list's `actionsConfig.display` leaves it out goes in
+`ListDefaultsProvider`, next to the shell: `<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>`.
+See [Row and Header Actions](/docs/components/list-page#row-and-header-actions).
+
 ---
 
 ## Provider Hierarchy
@@ -300,8 +306,9 @@ QueryClientProvider (the app's QueryClient)
        └── app/admin/layout.tsx (Server Component: session + redirect)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
-                      └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
-                           └── {children}
+                      └── ListDefaultsProvider (optional: row actions display in every list)
+                           └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
+                                └── {children}
 ```
 
 ---

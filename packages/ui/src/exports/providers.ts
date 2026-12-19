@@ -12,6 +12,9 @@ export type {
   DialogDefaultsProviderProps,
   DialogHeaderActionsContext,
 } from '../providers/DialogDefaultsProvider'
+// App-wide list defaults (row actions display)
+export { ListDefaultsProvider } from '../providers/ListDefaultsProvider'
+export type { ListDefaultsProviderProps } from '../providers/ListDefaultsProvider'
 export {
   SystemConfigProvider,
   useSystemConfig,

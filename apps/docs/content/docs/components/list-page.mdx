@@ -186,6 +186,21 @@ export const config: CrudConfig<User, UserFormData> = {
 />
 ```
 
+By default every row action is a button on the row. `actionsConfig.display` changes that per
+list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
+app, wrap the shell in `ListDefaultsProvider`; a config's own `display` still wins, field by field:
+
+```tsx title="app/admin/layout.tsx"
+import { ListDefaultsProvider } from '@telamonjs/ui'
+
+<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</ListDefaultsProvider>
+```
+
+With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
+everything goes to the menu.
+
 `create`/`update`/`delete` row and header actions (edit/view/create dialogs) are wired
 automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and
