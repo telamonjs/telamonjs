@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.58.0 (2026-12-18)
+
+- `@telamonjs/ui` `Alert` takes `variant='warning'`: amber in light and dark (border, background, text and the icon), for something that needs attention but is not an error, announced as `role='status'` instead of interrupting as an alert.
+
 ## cli 1.22.2 (2026-12-18)
 
 - `@telamonjs/cli` `generate module`: fixes a break of 1.22.1 for app code. The `<module>Options` loaders take `(search?, id?)` since then, so code that passes one straight as a React Query `queryFn` (`queryFn: unitsOptions`) handed it the query context as `search` and the select came back empty, often with no type error. The loader now uses `search` only when it is text; regenerate.

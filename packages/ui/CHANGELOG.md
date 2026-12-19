@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.58.0
+
+### Minor Changes
+
+- `Alert` takes `variant='warning'`: amber in light and dark (border, background, text and the icon), for something that needs attention but is not an error. It renders `role='status'`, announced without interrupting; `default` and `destructive` stay `role='alert'`, and a `role` you pass wins.
+
 ## 1.57.0
 
 ### Minor Changes
