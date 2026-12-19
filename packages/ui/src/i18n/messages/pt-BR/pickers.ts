@@ -3,6 +3,7 @@ export const pickers = {
   last30Days: 'Últimos 30 dias',
   thisMonth: 'Este mês',
   lastMonth: 'Mês passado',
+  last3Months: 'Últimos 3 meses',
   prevMonth: 'Mês anterior',
   nextMonth: 'Próximo mês',
   selectTitle: 'Selecionar',

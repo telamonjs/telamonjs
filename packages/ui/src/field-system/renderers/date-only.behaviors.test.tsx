@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createTranslator } from 'next-intl'
 import { ptBR } from 'date-fns/locale'
 import { renderWithProviders } from '../../test/test-utils'
@@ -22,11 +23,11 @@ afterAll(() => {
   else process.env.TZ = originalTZ
 })
 
-function show(value: unknown) {
+function show(value: unknown, extra: Record<string, unknown> = {}) {
   const onChange = vi.fn()
   const field = {
     name: 'd', label: 'D', value, onChange, onBlur: vi.fn(), ref: { current: null },
-    required: false, readOnly: false, focus: false, hasError: false,
+    required: false, readOnly: false, focus: false, hasError: false, ...extra,
   }
   const { container } = renderWithProviders(<>{MaskedDateRenderer.render({ t, dateFnsLocale: ptBR, field, value })}</>)
   return { input: within(container).getByRole('textbox'), onChange }
@@ -53,5 +54,23 @@ describe('MaskedDate date-only values (UTC-negative browser)', () => {
 
   it('does not change the form value on mount', () => {
     expect(show('1995-11-24T00:00:00.000Z').onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('civil: true (UTC-negative browser)', () => {
+  it('shows a YYYY-MM-DD value as that day', () => {
+    expect(show('1995-11-24', { civil: true }).input).toHaveValue('24/11/1995')
+  })
+
+  it('emits the typed day as YYYY-MM-DD, with no time zone', async () => {
+    const { input, onChange } = show('', { civil: true })
+    await userEvent.type(input, '24111995')
+    expect(onChange).toHaveBeenLastCalledWith('1995-11-24')
+  })
+
+  it('without civil, the typed day is still an instant (unchanged behavior)', async () => {
+    const { input, onChange } = show('')
+    await userEvent.type(input, '24111995')
+    expect(onChange).toHaveBeenLastCalledWith(new Date(1995, 10, 24, 12).toISOString()) // local noon
   })
 })

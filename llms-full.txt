@@ -4432,6 +4432,21 @@ opens the calendar on an allowed month.
 `{ field }` is that field's day, inclusive; `offsetDays` shifts it (negative too). While the other
 field is empty there is no limit, and the calendar follows the other field as it changes.
 
+### Date-only values: `civil: true`
+
+A due date or a birth date is a day, not an instant. With `civil: true` the field's value is the
+string `'YYYY-MM-DD'`: the form reads a `YYYY-MM-DD`, a midnight-UTC instant (Prisma `@db.Date`)
+or a `Date`, and the schema and `onSubmit` get `'YYYY-MM-DD'`, typed or untouched. No time zone
+moves the day.
+
+```tsx
+{ name: 'dueDate', label: 'Due date', type: 'date', civil: true }
+// schema: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+```
+
+Without `civil` the value stays an instant (local noon of the picked day). Show a civil day
+elsewhere with `useFormat().civilDate` or `fmtText.civilDate`.
+
 ### Reading other fields in a custom field
 
 In a `type: 'component'` field, import `useWatch` and `useFormContext` from
@@ -5816,6 +5831,28 @@ fmt.relative(value)
 day in a negative-offset zone. For date-only values use `civilDate()`: it accepts a `Date`, `YYYY-MM-DD`
 or an ISO string at midnight UTC, formats the calendar day as stored and returns `''` for
 null/undefined/invalid input. A `Date` is read by its UTC components.
+
+### Formatting outside a component: `fmtText`
+
+A config object cannot call `useFormat()`. `fmtText` from `@telamonjs/ui/i18n` builds the same text as
+an `I18nText` (a `msg()` ref to a library message) that any `I18nText` slot resolves with the
+provider's locale, time zone and currency:
+
+```ts
+import { fmtText } from '@telamonjs/ui/i18n'
+
+stats: {
+  items: [
+    { label: msg('orders.created'), value: (o) => fmtText.date(o.createdAt) },      // 'short' | 'medium' | 'long'
+    { label: msg('orders.due'), value: (o) => fmtText.civilDate(o.dueDate, 'long') }, // date-only, no shift
+    { label: msg('orders.total'), value: (o) => fmtText.currency(o.total) },         // or fmtText.currency(v, 'USD')
+  ],
+}
+```
+
+The refs are plain `{ key, values }` objects, so they cross the server → client boundary like any
+`msg()`. They need the library messages in the tree (`mergeTelamonjsMessages`), as every library text
+does. `fmtText.civilDate` of null, undefined or an invalid value is `''`.
 
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.
@@ -23995,9 +24032,25 @@ server search:
 | --- | --- | --- |
 | `fromParam`, `toParam` | `${param}From`, `${param}To` | URL keys. Set them to keep links that already exist |
 | `apiFrom`, `apiTo` | `${apiKey}From`, `${apiKey}To` | Keys in `values` |
+| `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone |
+| `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'` |
 
-Dates travel as `YYYY-MM-DD`; anything else in the URL is ignored. Either end may be missing:
+Dates travel in the URL as `YYYY-MM-DD`; anything else is ignored. Either end may be missing:
 the chip then reads "since …" or "until …". With no dates the control shows "Any date".
+
+The user's time zone is the provider's `timeZone` (next-intl), else the browser's. It decides
+"today" for the presets and the day bounds of `apiValue: 'instant'`, so an API that filters
+timestamps needs no offset written by hand:
+
+```ts
+{ kind: 'dateRange', param: 'created', label: msg('orders.created'), apiValue: 'instant',
+  presets: ['today', 'last7Days', 'thisMonth', 'last3Months'] }
+// URL ?createdFrom=2026-03-01&createdTo=2026-03-31, time zone UTC-3
+// values: { createdFrom: '2026-03-01T03:00:00.000Z', createdTo: '2026-04-01T02:59:59.999Z' }
+```
+
+`last7Days` and `last30Days` end today; `last3Months` runs from the same day three months back
+to today.
 
 ### `'text'` — free text
 
@@ -27250,7 +27303,7 @@ another field changes.
 | `'float'` | Decimal number | `placeholder` |
 | `'boolean'` | On/off switch | `default` |
 | `'checkbox'` | Checkbox | `default` |
-| `'date'` | Date | `minDate`, `maxDate` |
+| `'date'` | Date | `minDate`, `maxDate`, `civil` |
 | `'datetime'` | Date + time | - |
 | `'masked-datetime'` | Masked date/time | `mask` |
 | **`'relationship'`** | **Dropdown / select** | `loadField`, `dependsOn` |

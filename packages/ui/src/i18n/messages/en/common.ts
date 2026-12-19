@@ -48,4 +48,9 @@ export const common = {
   codePlaceholder: 'Enter code...',
   scrollUp: 'Scroll up',
   scrollDown: 'Scroll down',
+  // Formats only (same in every locale): fmtText.* refs, resolved by useText() with its named formats.
+  formatDate: '{style, select, medium {{v, date, tjDateMedium}} long {{v, date, tjDateLong}} other {{v, date, tjDateShort}}}',
+  formatCivilDate:
+    '{style, select, medium {{v, date, tjCivilMedium}} long {{v, date, tjCivilLong}} other {{v, date, tjCivilShort}}}',
+  formatCurrency: '{v, number, tjCurrency}',
 } satisfies MessagesShape<typeof base>

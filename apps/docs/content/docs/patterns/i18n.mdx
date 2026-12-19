@@ -141,6 +141,28 @@ day in a negative-offset zone. For date-only values use `civilDate()`: it accept
 or an ISO string at midnight UTC, formats the calendar day as stored and returns `''` for
 null/undefined/invalid input. A `Date` is read by its UTC components.
 
+### Formatting outside a component: `fmtText`
+
+A config object cannot call `useFormat()`. `fmtText` from `@telamonjs/ui/i18n` builds the same text as
+an `I18nText` (a `msg()` ref to a library message) that any `I18nText` slot resolves with the
+provider's locale, time zone and currency:
+
+```ts
+import { fmtText } from '@telamonjs/ui/i18n'
+
+stats: {
+  items: [
+    { label: msg('orders.created'), value: (o) => fmtText.date(o.createdAt) },      // 'short' | 'medium' | 'long'
+    { label: msg('orders.due'), value: (o) => fmtText.civilDate(o.dueDate, 'long') }, // date-only, no shift
+    { label: msg('orders.total'), value: (o) => fmtText.currency(o.total) },         // or fmtText.currency(v, 'USD')
+  ],
+}
+```
+
+The refs are plain `{ key, values }` objects, so they cross the server → client boundary like any
+`msg()`. They need the library messages in the tree (`mergeTelamonjsMessages`), as every library text
+does. `fmtText.civilDate` of null, undefined or an invalid value is `''`.
+
 Never call `toLocaleDateString('pt-BR')` in a component. For `react-day-picker`/`date-fns`, use
 `useDateFnsLocale()`. Currency and time zone do **not** derive from the language.
 

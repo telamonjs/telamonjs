@@ -202,6 +202,14 @@ describe('useUrlFilters (state)', () => {
     expect(result.current.values).toEqual({ periodTo: '2026-02-10' })
   })
 
+  it("apiValue 'instant' sends the day bounds in the provider's time zone; the URL keeps the days", () => {
+    setUrl('periodFrom=2026-02-01&periodTo=2026-02-10')
+    const { result } = hook([{ ...PERIOD, apiValue: 'instant' }])
+    // test provider: America/Sao_Paulo (UTC-3 in February 2026)
+    expect(result.current.values).toEqual({ periodFrom: '2026-02-01T03:00:00.000Z', periodTo: '2026-02-11T02:59:59.999Z' })
+    expect(result.current.activeFilters[0].label).toBe('Período: 01/02/2026 – 10/02/2026')
+  })
+
   it('removing a parent chip clears its dependents in the same write', () => {
     setUrl('uf=RN&city=mos')
     const { result } = hook([STATE, CITY])
@@ -284,6 +292,18 @@ describe('useUrlFilters (panel)', () => {
   it('a date range without dates shows "Qualquer data"', () => {
     renderPanel([PERIOD])
     expect(screen.getByTestId('date-range-picker-trigger')).toHaveTextContent('Qualquer data')
+  })
+
+  it('presets list the chosen shortcuts and write the URL days', async () => {
+    const user = userEvent.setup()
+    renderPanel([{ ...PERIOD, presets: ['today', 'last3Months'] }])
+    await user.click(screen.getByTestId('date-range-picker-trigger'))
+    expect(screen.queryByText('Últimos 7 dias')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hoje' }))
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    expect(url()).toEqual({ periodFrom: today, periodTo: today })
+    await user.click(screen.getByTestId('date-range-picker-trigger'))
+    expect(screen.getByRole('button', { name: 'Últimos 3 meses' })).toBeInTheDocument()
   })
 
   it('has no axe violations', async () => {

@@ -670,6 +670,7 @@ Types:
 - `ToolbarFilterConfig` (type)
 - `ToolbarFilterOption` (type)
 - `TooltipConfig` (type)
+- `UrlFilterDatePreset` (type)
 - `UrlFilterDateRangeDef` (type)
 - `UrlFilterDef` (type)
 - `UrlFilterLoadContext` (type)
@@ -966,6 +967,7 @@ Runtime:
 - `Msg`
 - `TELAMONJS_LOCALES`
 - `TelamonjsI18nProvider`
+- `fmtText`
 - `isMessageRef`
 - `isTelamonjsLocale`
 - `mergeTelamonjsMessages`
@@ -982,6 +984,7 @@ Runtime:
 
 Types:
 
+- `FmtTextDateStyle` (type)
 - `I18nText` (type)
 - `LocaleSwitcherProps` (type)
 - `MessageRef` (type)

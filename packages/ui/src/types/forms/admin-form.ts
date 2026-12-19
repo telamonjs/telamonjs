@@ -163,6 +163,14 @@ export interface FormField<TValue = unknown> {
    */
   minDate?: DateLimit
   maxDate?: DateLimit
+  /**
+   * `date` fields: the value is a civil day, `'YYYY-MM-DD'`, never an instant,
+   * so no time zone moves it (a due date, a birth date). The form reads a
+   * `YYYY-MM-DD`, a midnight-UTC instant (Prisma `@db.Date`) or a `Date` and
+   * hands `'YYYY-MM-DD'` to the schema and to `onSubmit`, typed or untouched.
+   * Default: an instant at local noon (unchanged)
+   */
+  civil?: boolean
   default?: TValue
   editOnly?: boolean
   /**

@@ -18,7 +18,9 @@ import {
   dateLimitField,
   resolveDateLimit,
   toCalendarDay,
+  toCivilDay,
   toValidDate,
+  ymdOf,
 } from '../date-limits'
 import { useDependentValue } from '../../hooks/use-dependent-value'
 
@@ -506,7 +508,11 @@ const MaskedDateField = ({ field, t, dateFnsLocale }: FieldRendererProps) => {
     description: fieldDescription,
     minDate: fieldMinDate,
     maxDate: fieldMaxDate,
+    civil: fieldCivil,
   } = field
+  // `civil: true`: the value is the day itself (`YYYY-MM-DD`), no instant/time zone
+  const emit = (iso: string) =>
+    fieldOnChange(fieldCivil ? (toCivilDay(iso) ?? '') : iso)
   // Limits may depend on other fields (`minDate: v => v.emissao`): read the
   // form values at render — opening the calendar re-renders, so they're fresh.
   // A `{ field }` limit also subscribes to that field, so an open calendar
@@ -559,7 +565,7 @@ const MaskedDateField = ({ field, t, dateFnsLocale }: FieldRendererProps) => {
     if (cleanValue.length === 8) {
       const isoValue = parseDate(maskedValue, monthFirst)
       if (isoValue) {
-        fieldOnChange(isoValue)
+        emit(isoValue)
       }
     } else if (cleanValue.length === 0) {
       fieldOnChange('')
@@ -579,7 +585,7 @@ const MaskedDateField = ({ field, t, dateFnsLocale }: FieldRendererProps) => {
       0
     )
     setDisplayValue(formatDateForDisplay(normalized.toISOString(), monthFirst))
-    fieldOnChange(normalized.toISOString())
+    fieldOnChange(fieldCivil ? ymdOf(normalized) : normalized.toISOString())
     setCalendarOpen(false)
   }
 
