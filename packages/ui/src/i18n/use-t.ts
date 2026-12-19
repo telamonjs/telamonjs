@@ -2,6 +2,8 @@
 
 import { useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { useTelamonjsI18n } from './context'
+import { fmtTextFormats } from './fmt-text'
 import { isMessageRef, type I18nText } from './msg'
 
 /** Translator scoped to the library's own messages (`telamonjs.*`). */
@@ -12,11 +14,15 @@ export function useTelamonjsT() {
 /** Resolves an I18nText slot: literals pass through, refs resolve against the full message tree. */
 export function useText() {
   const t = useTranslations()
+  const { currency } = useTelamonjsI18n()
   return useCallback(
     (value: I18nText | undefined): string | undefined =>
       // Keys come from consumer configs — not typed against our tree, hence the casts.
-      isMessageRef(value) ? t(value.key as never, value.values as never) : value,
-    [t],
+      // The named formats serve `fmtText.*` refs; other messages ignore them.
+      isMessageRef(value)
+        ? t(value.key as never, value.values as never, fmtTextFormats(value, currency))
+        : value,
+    [t, currency],
   )
 }
 

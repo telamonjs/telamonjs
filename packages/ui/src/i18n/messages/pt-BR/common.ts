@@ -45,4 +45,9 @@ export const common = {
   codePlaceholder: 'Insira o código...',
   scrollUp: 'Rolar para cima',
   scrollDown: 'Rolar para baixo',
+  // Formats only (same in every locale): fmtText.* refs, resolved by useText() with its named formats.
+  formatDate: '{style, select, medium {{v, date, tjDateMedium}} long {{v, date, tjDateLong}} other {{v, date, tjDateShort}}}',
+  formatCivilDate:
+    '{style, select, medium {{v, date, tjCivilMedium}} long {{v, date, tjCivilLong}} other {{v, date, tjCivilShort}}}',
+  formatCurrency: '{v, number, tjCurrency}',
 } as const

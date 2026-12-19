@@ -966,6 +966,7 @@ Runtime:
 - `Msg`
 - `TELAMONJS_LOCALES`
 - `TelamonjsI18nProvider`
+- `fmtText`
 - `isMessageRef`
 - `isTelamonjsLocale`
 - `mergeTelamonjsMessages`
@@ -982,6 +983,7 @@ Runtime:
 
 Types:
 
+- `FmtTextDateStyle` (type)
 - `I18nText` (type)
 - `LocaleSwitcherProps` (type)
 - `MessageRef` (type)
