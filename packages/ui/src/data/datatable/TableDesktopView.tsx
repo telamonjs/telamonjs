@@ -23,9 +23,8 @@ import { renderIcon } from '../../utils/icon'
 import type { HeadingLevel } from '../../ui/heading-level'
 import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
-import { useRouter } from 'next/navigation'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from '../row-click'
-import { RowLinkAnchor } from '../row-link-anchor'
+import { RowLinkAnchor, useRowNavigate } from '../row-link-anchor'
 import { ViewMode } from './types'
 import { BodyRow } from './reorder-rows'
 import { useTelamonjsT } from '../../i18n/use-t'
@@ -90,7 +89,7 @@ export function TableDesktopView<TData, TValue>({
   handleAdd,
 }: TableDesktopViewProps<TData, TValue>) {
   const t = useTelamonjsT()
-  const router = useRouter()
+  const navigate = useRowNavigate()
   const Heading = `h${headingLevel}` as const
   return (
     <div className='overflow-x-auto'>
@@ -196,7 +195,7 @@ export function TableDesktopView<TData, TValue>({
                         handleRowClick && (() => handleRowClick(row.original)),
                         label
                       )}
-                      {...(href && rowLinkProps(href, to => router.push(to), label ?? t('common.openRecord')))}
+                      {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
                     >
                       {row.getVisibleCells().map((cell, index) => (
                         <TableCell

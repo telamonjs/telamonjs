@@ -41,9 +41,8 @@ import {
 import { Button } from '../ui/button'
 import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
-import { useRouter } from 'next/navigation'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from './row-click'
-import { RowLinkAnchor } from './row-link-anchor'
+import { RowLinkAnchor, useRowNavigate } from './row-link-anchor'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useTranslations } from 'next-intl'
@@ -157,12 +156,12 @@ export function InfiniteList<TData>({
   cardComponent,
 }: InfiniteListProps<TData>) {
   const t = useTelamonjsT()
-  const router = useRouter()
+  const navigate = useRowNavigate()
   // Cards have no link semantics: a tap on a row with a page goes there, the others do the row click
   const cardClick = rowHref
     ? (row: TData) => {
         const href = rowHref(row)
-        if (href) router.push(href)
+        if (href) navigate(href)
         else onRowClick?.(row)
       }
     : onRowClick
@@ -527,7 +526,7 @@ export function InfiniteList<TData>({
                       onRowClick && (() => onRowClick(row.original)),
                       label
                     )}
-                    {...(href && rowLinkProps(href, to => router.push(to), label ?? t('common.openRecord')))}
+                    {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
                   >
                     {row.getVisibleCells().map((cell, index) => (
                       <TableCell
