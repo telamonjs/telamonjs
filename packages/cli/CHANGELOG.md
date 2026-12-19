@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.0
+
+### Minor Changes
+
+- 7343287: `no-raw-link` no longer flags an `<a>` inside a markdown renderer's link override (`components={{ a: … }}`), and its message points text links to `<RecordLink>`.
+
 ## 1.23.2
 
 ### Patch Changes

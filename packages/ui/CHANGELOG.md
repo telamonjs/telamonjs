@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.62.0
+
+### Minor Changes
+
+- ca8e57d: A `date` form field takes `civil: true`: its value is the day as `'YYYY-MM-DD'`, read from a `YYYY-MM-DD`, a midnight-UTC instant or a `Date` and handed to the schema and `onSubmit` as `'YYYY-MM-DD'`, typed or untouched, so no time zone moves a due date or a birth date. Fields without it keep today's value.
+- 80c9637: `defineStatus({ field, labels, tones })` returns the status buttons (`filter`), the column `cell` and the dialog header `badge` from one tone map, so a status has the same color in the toolbar, the list and the dialog without the code generator.
+- 80c9637: A toolbar filter takes `counts: (params) => Promise<Record<string, number>>`: the list calls it with its search and filters minus that filter's own key and shows each button's count, the "All" button getting the sum. No more per-page counts query to keep in sync with the filters.
+- 7343287: New `FlatTable`: a plain table without paging for lists the app builds itself (an import preview, a record's items), with `ReportTable`'s columns, a sticky header, a row click that works from the keyboard and the `EmptyState` when there are no rows.
+- ca8e57d: `fmtText.date`, `fmtText.civilDate` and `fmtText.currency` (`@telamonjs/ui/i18n`) format a value for an `I18nText` slot without a hook: a config's stat value or description shows the date, the date-only day or the money in the provider's locale, time zone and currency, like `useFormat()` does in a component.
+- 80c9637: `ListDefaultsProvider` sets how row actions show in every list of the app (`actionsDisplay={{ mode: 'auto', maxInline: 1 }}`: one action on the row, the rest in the "..." menu). A config's own `actionsConfig.display` still wins; without the provider nothing changes.
+- 80c9637: `list.rowHref` (and the `rowHref` prop of `DataTable` and `InfiniteList`) turns a row into a link to the record's page: Ctrl/Cmd + click and a middle click open a new tab, Enter follows it, and screen readers find a real link.
+- 7343287: New `RecordLink` (`href`, `permission?`): a text link to a record, for a name in a list cell or a number in prose. It renders plain text when the `PermissionsProvider` checker denies `permission`.
+- 7343287: `StatCard` takes `href` and `permission`: the card renders as a real link (Ctrl/Cmd+click and middle click open a new tab, keyboard focus), and when the `PermissionsProvider` checker denies `permission` it renders as a plain card. A KPI that opens a filtered list no longer needs a wrapper link.
+- 540fc3f: `<TabToolbar collapse='auto'>` stops a crowded toolbar from scrolling: when the row does not fit, at any width, the controls wrapped in `TabToolbar.Secondary` move into a "Filters (n)" popover while search, status buttons and actions stay. `TabToolbar.StatsPills` now has the height of the other toolbar controls.
+- ca8e57d: `useUrlFilters` date ranges take `apiValue: 'instant'`, which hands the API the start of the first day and the end of the last day in the user's time zone as ISO instants, and `presets` (`'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'`), shortcuts computed in that time zone. The URL keeps `YYYY-MM-DD` and ranges without them work as before.
+- 18f2f29: `useUrlState(param, { parse, serialize?, default, history? })` keeps one value of a work screen's toolbar in the URL (invalid values fall back to the default, the default stays out of the URL), and `TabToolbar.Search` takes `urlParam` (with `debounceMs`) to keep a search there. Two `useUrlSync` writes in the same tick no longer overwrite each other.
+
+### Patch Changes
+
+- 80c9637: The empty list's "Add item" button follows the active locale instead of always showing Portuguese, and `EmptyState` accepts `msg()` in `title`, `description` and `action.label`.
+- 18f2f29: The rail layout keeps the heading of an area's first group: `filterMenuByPermission` no longer drops a titled separator at the start of a menu (untitled leading, trailing and doubled separators still go). The desktop rail area buttons get `data-testid="rail-area-<id>"`, and the rail badges' text is 11 px.
+
 ## 1.61.0
 
 ### Minor Changes

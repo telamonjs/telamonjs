@@ -1,5 +1,13 @@
 # Changelog
 
+## ui 1.62.0, cli 1.24.0 (2026-12-19)
+
+- `@telamonjs/ui` lists: `list.rowHref` makes a row a real link to the record's page (Ctrl/Cmd/middle click open a new tab); `ToolbarFilterConfig.counts` fetches the counts of a filter's options; `defineStatus` builds the status buttons, the column cell and the dialog header badge from one tone map; `ListDefaultsProvider` sets an app-wide default for how row actions show. The empty list's "Add item" button follows the locale and `EmptyState` takes `msg()`.
+- `@telamonjs/ui` components: `StatCard` takes `href` and `permission`; new `RecordLink` (a record link that turns into text without permission) and `FlatTable` (a plain, non-paginated table).
+- `@telamonjs/ui` dates: `{ type: 'date', civil: true }` keeps a day as `YYYY-MM-DD`; `useUrlFilters` date ranges take `apiValue: 'instant'` and `presets` in the user's time zone; `fmtText.date`, `civilDate` and `currency` format values in `I18nText` slots.
+- `@telamonjs/ui` work screens: `useUrlState` keeps one toolbar value in the URL; `TabToolbar.Search` takes `urlParam`; `<TabToolbar collapse='auto'>` moves `TabToolbar.Secondary` controls into a "Filters (n)" popover when the row does not fit; stat pills have the toolbar controls' height; two `useUrlSync` writes in the same tick no longer overwrite each other; the rail keeps a titled separator at the top of a menu, area buttons get `data-testid="rail-area-<id>"` and corner badges use 11 px text.
+- `@telamonjs/cli` `no-raw-link` accepts `RecordLink` and skips a markdown renderer's link override; new apps start on `@telamonjs/ui` 1.62.
+
 ## cli 1.23.2 (2026-12-19)
 
 - `@telamonjs/cli` `generate module` `list.reorder`: the generated spec case "a subset takes the places it held" holds for a module without `within` (the group is every row the suite made, not only the three the case reorders). Regenerate.
