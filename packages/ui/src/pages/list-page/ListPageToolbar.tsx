@@ -206,7 +206,16 @@ export function ListPageToolbar<TData>({
       : []
   })
   const chips = [...moreChips, ...activeFilters]
-  const showFiltersButton = Boolean(filtersPanel) || moreFilters.length > 0
+  // Desktop row too narrow (`TabToolbar collapse='auto'`): the select filters
+  // move into the Filters panel, so search, status buttons and actions stay visible
+  const [collapsed, setCollapsed] = useState(false)
+  const collapseOn = list.toolbar?.collapse !== false
+  const panelSelects = collapsed
+    ? (list.toolbar?.filters ?? []).filter(f => f.displayMode === 'select')
+    : []
+  const panelSelectsActive = panelSelects.filter(f => valueOf(f) !== resetOf(f)).length
+  const showFiltersButton =
+    Boolean(filtersPanel) || moreFilters.length > 0 || panelSelects.length > 0
   const actionsMenu = list.toolbar?.actionsMenu && exportEnabled
   const isMobile = useIsMobile()
 
@@ -484,7 +493,7 @@ export function ListPageToolbar<TData>({
 
   return (
     <>
-      <TabToolbar>
+      <TabToolbar collapse={collapseOn ? 'auto' : undefined} onCollapsedChange={setCollapsed}>
         {toolbarPrepend}
 
         {list.toolbar?.showSearch !== false && (
@@ -499,7 +508,7 @@ export function ListPageToolbar<TData>({
         {/* Filters row (col-span-2 on mobile grid, transparent on desktop) */}
         {list.toolbar?.filters && list.toolbar.filters.length > 0 && (
           <div className='flex items-center gap-2 col-span-2 lg:contents'>
-            {list.toolbar.filters.map((filter, index) => {
+            {list.toolbar.filters.filter(f => !panelSelects.includes(f)).map((filter, index) => {
               const resolvedOptions = filter.options.map(o => ({
                 ...o,
                 label: text(o.label) ?? '',
@@ -547,8 +556,10 @@ export function ListPageToolbar<TData>({
               >
                 <SlidersHorizontal className='h-4 w-4' />
                 {t('list.filters')}
-                {chips.length > 0 && (
-                  <Badge className='h-5 min-w-5 px-1.5'>{chips.length}</Badge>
+                {chips.length + panelSelectsActive > 0 && (
+                  <Badge className='h-5 min-w-5 px-1.5'>
+                    {chips.length + panelSelectsActive}
+                  </Badge>
                 )}
               </Button>
             </PopoverTrigger>
@@ -577,6 +588,20 @@ export function ListPageToolbar<TData>({
                 filtersTouched.current = true
               }}
             >
+              {panelSelects.map(filter => (
+                <div key={filter.key} className='space-y-1.5'>
+                  <div className='text-xs font-medium text-muted-foreground'>
+                    {text(filter.label)}
+                  </div>
+                  <TabToolbar.FilterSelect
+                    options={filter.options.map(o => ({ ...o, label: text(o.label) ?? '' }))}
+                    value={valueOf(filter)}
+                    onChange={value => onFilterChange(filter.key, value)}
+                    label={text(filter.label)}
+                    className='w-full'
+                  />
+                </div>
+              ))}
               {moreFiltersContent}
               {filtersPanel}
             </PopoverContent>

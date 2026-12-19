@@ -3298,6 +3298,13 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
 
+The row never hides its actions sideways: on a desktop width where it does not fit (a side panel
+open, a narrow window), the `select` filters move into the "Filters" panel, its badge counting the
+ones in use, while search, status buttons, counter and actions stay in the row. The row measures
+itself, so this works at any width. `toolbar.collapse: false` turns it off (the row scrolls
+sideways, as before). Controls of your own in `toolbarPrepend`/`toolbarContent` can join with
+[`TabToolbar.Secondary`](/docs/components/tab-toolbar#when-the-row-does-not-fit).
+
 `footerContent` adds content to the list status bar, after "N of M" (infinite scroll), such as the
 totals of the current filter.
 
@@ -10034,7 +10041,7 @@ import { TabToolbar } from '@telamonjs/ui'
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
 
-Root props: `children`, `className?`, `collapse?: 'auto'`.
+Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed) => void`.
 
 ### When the row does not fit
 
@@ -10058,6 +10065,10 @@ controls come back:
   <TabToolbar.Refresh onClick={refetch} />
 </TabToolbar>
 ```
+
+`Secondary` is found inside fragments too. `onCollapsedChange` tells the page when the row
+collapses, to move controls of its own (a `ListPage` moves its `select` filters into its Filters
+panel this way).
 
 Every control has the same height (`h-8`), the stat pills included.
 

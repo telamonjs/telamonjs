@@ -237,6 +237,12 @@ export interface ToolbarConfig {
    * toolbar)
    */
   actionsMenu?: boolean
+  /**
+   * When the desktop row does not fit (default: true), the `select` filters
+   * move into the Filters panel so search, status buttons and the actions stay
+   * visible; `false` keeps the old behavior (the row scrolls sideways).
+   */
+  collapse?: boolean
 }
 
 /**

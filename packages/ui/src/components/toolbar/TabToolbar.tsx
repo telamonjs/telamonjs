@@ -69,6 +69,7 @@ function TabToolbarRoot({
   children,
   className,
   collapse,
+  onCollapsedChange,
 }: {
   children: React.ReactNode
   className?: string
@@ -78,10 +79,15 @@ function TabToolbarRoot({
    * search, status buttons and actions stay. Without it the row scrolls.
    */
   collapse?: 'auto'
+  /** Told when `collapse='auto'` collapses or expands the row (to move controls of your own). */
+  onCollapsedChange?: (collapsed: boolean) => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const collapsed = useCollapse(ref, collapse === 'auto')
-  const items = React.Children.toArray(children)
+  // Only on a change of state: a new callback each render must not call it again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => onCollapsedChange?.(collapsed), [collapsed])
+  const items = collapsed ? flattenFragments(children) : []
   const secondary = items.filter(isSecondary)
   const content =
     collapsed && secondary.length > 0 ? (
@@ -146,6 +152,15 @@ function useCollapse(ref: React.RefObject<HTMLDivElement | null>, enabled: boole
  */
 function TabToolbarSecondary({ children }: { children: React.ReactNode; active?: number }) {
   return <>{children}</>
+}
+
+/** Children with fragments opened, so a `Secondary` inside `<>…</>` is found */
+function flattenFragments(children: React.ReactNode): React.ReactNode[] {
+  return React.Children.toArray(children).flatMap(child =>
+    React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment
+      ? flattenFragments(child.props.children)
+      : [child]
+  )
 }
 
 const isSecondary = (child: unknown): child is React.ReactElement<{ children: React.ReactNode; active?: number }> =>
