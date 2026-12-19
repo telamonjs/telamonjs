@@ -15,7 +15,7 @@ import { NO_PRESET, type ComposedPreset } from '../presets.js'
 import { controllerFile, dtoFile, indexFile, nestNames, ownedModuleFile, ownedServiceFile, serviceBaseFile } from './nest.js'
 import { camelCase } from '../../utils/formatters.js'
 import { inverseLine, inverseLineFor, prismaModel } from './prisma.js'
-import { harnessFile, ownedSpecFile, specFile } from './spec.js'
+import { closure, harnessFile, ownedSpecFile, specFile } from './spec.js'
 
 export interface ApiContext {
   root: string
@@ -33,6 +33,26 @@ const PERMISSION_ITEM = /^\s*\{ code: '([^']+)'/
 const MODULE_IMPORT = /^import \{ (\w+Module) \} from '\.\/modules\//
 const MODULE_ENTRY = /^\s*(\w+Module),\s*$/
 
+/**
+ * The generated spec of `mod`. It builds rows of other modules too (its parents and
+ * children, see `closure`), so generating those modules plans it again (`specsOf`).
+ */
+export async function planSpec(plan: GenerationPlan, mod: NormalizedModule, ctx: ApiContext): Promise<void> {
+  const preset = ctx.preset ?? NO_PRESET
+  const file = `generated/${mod.name}.int.spec.ts`
+  const path = join(ctx.root, 'apps/api/src/modules', mod.name, file)
+  const body = await ctx.format(path, preset.render('api.spec', mod, () => specFile(mod, ctx.modules ?? [mod], ctx.sharedPackage, preset)))
+  // `own: ['<name>.int.spec.ts']`: the app took the file over, created once and left alone
+  if (mod.own.includes(file) || mod.own.includes(basename(file))) plan.owned(path, body)
+  else plan.generated(path, body, { source: mod.file, seam: `${mod.name}.spec.ts` })
+}
+
+/** The modules besides `selected` whose specs build rows of one of them: their specs follow a change there. */
+export function specsOf(selected: NormalizedModule[], modules: NormalizedModule[]): NormalizedModule[] {
+  const names = new Set(selected.map((m) => m.name))
+  return modules.filter((m) => !names.has(m.name) && closure(m, modules).some((c) => names.has(c.name)))
+}
+
 export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: ApiContext): Promise<void> {
   const { root, layout, format } = ctx
   const preset = ctx.preset ?? NO_PRESET
@@ -47,8 +67,8 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
     [`generated/${mod.name}.controller.ts`, render('api.controller', () => controllerFile(mod, preset))],
     [`generated/${mod.name}.service.base.ts`, render('api.service.base', () => serviceBaseFile(mod, ctx.sharedPackage, preset))],
     ['generated/index.ts', render('api.index', () => indexFile(mod))],
-    [`generated/${mod.name}.int.spec.ts`, render('api.spec', () => specFile(mod, ctx.modules ?? [mod], ctx.sharedPackage, preset))],
   ]
+  await planSpec(plan, mod, ctx)
   for (const [file, body] of generated) {
     const path = join(dir, file)
     const owner = file.includes('service.base') ? `${mod.name}.service.ts` : file.endsWith('.int.spec.ts') ? `${mod.name}.spec.ts` : `${mod.name}.module.ts`

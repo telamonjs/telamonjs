@@ -85,7 +85,9 @@ telamonjs generate module [name...] [--dry-run] [--diff] [--check] [--force] [--
 
 Generates, and regenerates, every layer of a CRUD module from one definition
 file. Monorepo apps (`telamonjs create --monorepo`); single-package apps keep
-`generate crud` above. Without a name it runs every definition. Walkthrough:
+`generate crud` above. Without a name it runs every definition; with names it
+also refreshes the generated specs of their parents and children, which build
+their rows. Walkthrough:
 [Generate modules from definitions](https://telamonjs.com/docs/guides/generate-module);
 a worked example with its output:
 [`MODULE.md`](https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md).
@@ -331,7 +333,7 @@ messages (`<name>.statusGroups.<id>`).
 ### Reordering rows
 
 `list.reorder` lets the user set the order of the rows by dragging them (the
-ListPage reordering of `@telamonjs/ui` >= 1.60.0, so the app needs that version),
+ListPage reordering of `@telamonjs/ui` >= 1.61.0, so the app needs that version),
 never by typing a number:
 
 ```ts
@@ -350,11 +352,13 @@ a list column only when `list.columns` names it. The list sorts by it unless
 `list.filters`: the order lives inside each parent (the stages of one pipeline).
 
 The API gets `PATCH /<name>/reorder` (the write permission, 204) with
-`{ ids }`: every row of one group (the scope, and one parent with `within`) in the
-new order, each set to its index in one transaction. An unknown id, a partial
-list or rows of two parents answer 400. A new row goes last of its group. The
-web client gets `reorder(ids)`, the config `list.reorder` (with `permission` and
-`within`). On the list page dragging waits until the URL filters by the `within`
+`{ ids }`: the rows on screen of one group (the scope, and one parent with
+`within`) in their new order, saved in one transaction. They take the places
+they held and the rows a filter or a search hides keep theirs (the group is
+renumbered from 0). An unknown id or rows of two parents answer 400. A new row
+goes last of its group. The web client gets `reorder(ids)`, the config
+`list.reorder` (with `permission`, `within` and `partial`), so a status filter
+or a search leaves dragging on. On the list page dragging waits until the URL filters by the `within`
 parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once.
 Refused with `readOnly`, `insertOnly`, an optional field or a `unique` that
 includes it. The spec checks a new order, the 400s and that a new row lands last.

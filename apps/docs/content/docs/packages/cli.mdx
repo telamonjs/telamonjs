@@ -214,7 +214,8 @@ telamonjs generate module [name...] [options]
 Generates and regenerates modules from declarative definitions, one file per
 module in `telamonjs/modules/` (`defineModule` from `@telamonjs/cli/module`;
 `modulesDir` in `telamonjs.config.ts` moves the folder). With no name it runs
-every definition. It targets the monorepo layout (single-package apps keep
+every definition; with names it also refreshes the generated specs of their
+parents and children, which build their rows. It targets the monorepo layout (single-package apps keep
 `generate crud`): the Prisma model, the Nest module under
 `apps/api/src/modules/<name>/` (DTOs, controller, service), the permission
 catalog lines, the `AppModule` import, and the web list, dialogs, menu entry and

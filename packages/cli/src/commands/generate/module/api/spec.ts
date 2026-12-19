@@ -179,8 +179,8 @@ function bodyBuilder(mod: NormalizedModule, preset: ComposedPreset): string {
   return `    ${name}: async () => {\n${lines.map((l) => `      ${l}\n`).join('')}      return {\n${props.map((p) => `        ${p}\n`).join('')}      }\n    },`
 }
 
-/** The module, its children, and every generated parent of them, by name. */
-function closure(mod: NormalizedModule, modules: NormalizedModule[]): NormalizedModule[] {
+/** The module, its children, and every generated parent of them, by name: the modules its spec builds rows of. */
+export function closure(mod: NormalizedModule, modules: NormalizedModule[]): NormalizedModule[] {
   const byName = new Map(modules.map((m) => [m.name, m]))
   const seen = new Map<string, NormalizedModule>()
   const visit = (m: NormalizedModule | undefined) => {
@@ -678,10 +678,16 @@ function reorderCases(mod: NormalizedModule): string {
       expect(ids[ids.length - 1]).toBe(row.id)
     })
 
-    it('refuses an id the caller cannot see and a partial list (400)', async () => {
+    it('refuses an id the caller cannot see (400)', async () => {
       const { ids } = await group()
       expect((await reorder([...ids, ${q(UNKNOWN_UUID)}])).status).toBe(400)
-      expect((await reorder(ids.slice(1))).status).toBe(400)
+    })
+
+    it('a subset takes the places it held; the rows it leaves out keep theirs', async () => {
+      const { query, ids } = await group()
+      // the middle row hidden (a filter): the first and the last swap places
+      expect((await reorder([ids[2], ids[0]])).status).toBe(204)
+      expect(await order(query)).toEqual([ids[2], ids[1], ids[0]])
     })
 ${twoGroups}
     it('validates the body: a non-empty list of distinct uuids (400)', async () => {

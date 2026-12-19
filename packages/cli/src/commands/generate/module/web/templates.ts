@@ -787,6 +787,8 @@ function reorderConfig(mod: NormalizedModule): string {
       onReorder: (ids) => ${apiVar(mod)}.reorder(ids),
       getLabel: (row) => ${displayValue(mod, 'row')},
       permission: ${q(mod.permissions.write)},${reorder.within ? `\n      within: ${q(reorder.within.column)},` : ''}
+      // the API takes the rows on screen and keeps the ones a filter or a search hides in place
+      partial: true,
     },`
 }
 
@@ -1034,14 +1036,12 @@ ${toolbarFilters}
       ],
     },`
     : `toolbar: { ...${config}.list.toolbar, showAdd: false },`
-  // list.reorder: ListPage turns dragging off for its own toolbar filters; the page adds what only it
-  // knows, the Filters panel and whether the URL names the parent the order lives inside
+  // list.reorder is partial (the API keeps the rows a filter hides in place), so filters leave
+  // dragging on; the page adds the one thing only it knows: whether the URL names the parent
+  // the order lives inside
   const reorder = mod.list.reorder
   const within = reorder?.within
   const offs: Array<[string, string]> = []
-  if (reorder && panel.length) {
-    offs.push([within ? `Object.keys(values).some((key) => key !== ${q(within.column)})` : 'Object.keys(values).length > 0', "msg('telamonjs.data.reorderOffFilters')"])
-  }
   if (within) {
     offs.push([
       status ? `!values.${within.column}` : `!${within.column} || ${within.column} === 'all'`,

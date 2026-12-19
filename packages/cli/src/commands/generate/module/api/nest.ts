@@ -484,12 +484,13 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
   const reorderMethods = reorder
     ? `
   /**
-   * Saves the order of ${within ? `one ${within.name}'s rows` : 'the rows'}: \`ids\` is every row of the group, in the new
-   * order, and each gets its index as ${reorder.column}. A partial list is refused: it would leave
-   * two rows on one position.
+   * Saves the order of ${within ? `one ${within.name}'s rows` : 'the rows'}: \`ids\` is the rows on screen in their new
+   * order (a filter or a search may hide others). They take the places they held, in that
+   * order; the rows left out keep theirs. The group is renumbered 0..n-1 (ties of two creates
+   * at once go too), writing only the rows whose ${reorder.column} changes.
    */
   async reorder(dto: ${n.reorder}): Promise<void> {
-    if (!dto.ids.length || new Set(dto.ids).size !== dto.ids.length) throw new BadRequestException('ids: every id of the group, each once')
+    if (!dto.ids.length || new Set(dto.ids).size !== dto.ids.length) throw new BadRequestException('ids: at least one id, each once')
     await this.prisma.client.$transaction(async (tx) => {
       const rows = await tx.${n.delegate}.findMany({ where: { id: { in: dto.ids }, AND: this.scope() }, select: { id: true${within ? `, ${within.column}: true` : ''} } })
       if (rows.length !== dto.ids.length) throw new BadRequestException(${q(`ids: unknown ${mod.name}`)})
@@ -501,10 +502,16 @@ ${
       if (!(await this.findParent(${q(within.name)}, ${within.column}))) throw new BadRequestException(${q(`${within.column}: unknown ${within.ref.model}`)})
 `
     : ''
-}      const total = await tx.${n.delegate}.count({ where: ${groupWhere} })
-      if (total !== dto.ids.length) throw new BadRequestException(\`ids: list every row${within ? ` of the ${within.name}` : ''} (\${total}), in the new order\`)
-      // ponytail: one UPDATE per row; a single UPDATE ... FROM (VALUES ...) if a group grows to thousands
-      for (const [index, id] of dto.ids.entries()) await tx.${n.delegate}.update({ where: { id }, data: { ${reorder.column}: index } })
+}      // the whole group in its saved order (id breaks a tie); the ids sent fill the places they held
+      const group = await tx.${n.delegate}.findMany({ where: ${groupWhere}, select: { id: true, ${reorder.column}: true }, orderBy: [{ ${reorder.column}: 'asc' }, { id: 'asc' }] })
+      const sent = new Set(dto.ids)
+      let next = 0
+      const order = group.map((row) => (sent.has(row.id) ? dto.ids[next++] : row.id))
+      const held = new Map(group.map((row) => [row.id, row.${reorder.column}]))
+      // ponytail: one UPDATE per moved row; a single UPDATE ... FROM (VALUES ...) if a group grows to thousands
+      for (const [index, id] of order.entries()) {
+        if (held.get(id) !== index) await tx.${n.delegate}.update({ where: { id }, data: { ${reorder.column}: index } })
+      }
     })
   }
 

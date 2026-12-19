@@ -145,13 +145,13 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page).toContain('description={msg(\'orders.description\')}')
   })
 
-  it('list.reorder with status buttons: dragging waits for a community in the Filters panel and stops on any other panel filter', () => {
+  it('list.reorder with status buttons: dragging waits for a community in the Filters panel; other filters leave it on (partial)', () => {
     // Prettier decides the line breaks: compare with the whitespace folded
     const read = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8').replace(/\s+/g, ' ')
     expect(read('lib/api/orders-client.ts')).toContain("reorder: (ids: string[]): Promise<void> => apiPatch(`${BASE_URL}/reorder`, { ids }),")
     const config = read('app/admin/orders/config.tsx')
     expect(config).toContain(
-      "reorder: { onReorder: (ids) => ordersApi.reorder(ids), getLabel: (row) => String(row.reference), permission: 'orders.write', within: 'communityId', },"
+      "reorder: { onReorder: (ids) => ordersApi.reorder(ids), getLabel: (row) => String(row.reference), permission: 'orders.write', within: 'communityId', // the API takes the rows on screen and keeps the ones a filter or a search hides in place partial: true, },"
     )
     // the server writes the position: no form field, schema key, default nor column; the list is sorted by it
     expect(config).not.toContain("name: 'position'")
@@ -162,7 +162,7 @@ describe('planWeb — single-file messages and menu', () => {
 
     const page = read('app/admin/orders/page.tsx')
     expect(page).toContain(
-      "reorder: ordersConfig.list.reorder && { ...ordersConfig.list.reorder, disabled: Object.keys(values).some((key) => key !== 'communityId') ? msg('telamonjs.data.reorderOffFilters') : !values.communityId ? msg('telamonjs.data.reorderOffWithin', { label: text(msg('orders.fields.community')) ?? '', }) : undefined, },"
+      "reorder: ordersConfig.list.reorder && { ...ordersConfig.list.reorder, disabled: !values.communityId ? msg('telamonjs.data.reorderOffWithin', { label: text(msg('orders.fields.community')) ?? '', }) : undefined, },"
     )
     expect(page).toContain('const text = useText()')
     expect(page).toContain('[counts.data, values, text]')

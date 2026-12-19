@@ -194,9 +194,10 @@ export default defineModule({
   course). Never give the user an "Order" number to type. `field` is a required `int` position the server
   writes (0..n-1, a new row last): out of the form and the DTOs, a column only if `list.columns` names it,
   the default sort. `within` is the required `ref` of `list.filters` the order lives inside. The API gets
-  `PATCH /<name>/reorder` (every id of one group, in order; 400 on a partial list or two parents); the list
-  page drags once filtered by the parent, its detail tab at once. Needs `@telamonjs/ui` >= 1.60.0 in the
-  app. Not with `readOnly`/`insertOnly`, an optional field or a `unique` holding it.
+  `PATCH /<name>/reorder` (the rows on screen of one group, in order: they take the places they held, the
+  rows a filter hides keep theirs; 400 on two parents); a status filter or a search leaves dragging on, the
+  list page drags once filtered by the parent, its detail tab at once. Needs `@telamonjs/ui` >= 1.61.0 in
+  the app. Not with `readOnly`/`insertOnly`, an optional field or a `unique` holding it.
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.

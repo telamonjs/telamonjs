@@ -323,6 +323,20 @@ describe('generate module — list.reorder', () => {
     expect(spec('territories')).not.toContain("'position: ")
   })
 
+  it('generating only the reordered module also refreshes the bodies other specs build of it', async () => {
+    // an int position first without reorder (the bodies send it), then reorder added and only
+    // that module regenerated: the specs that build its rows must stop sending the position
+    const path = at('telamonjs/modules/territories.ts')
+    const plain = readFileSync(path, 'utf-8')
+    writeFileSync(path, plain.replace('  fields: {\n', "  fields: {\n    position: { type: 'int', label: 'Ordem' },\n"))
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    expect(spec('communities')).toMatch(/\bposition: /)
+    writeFileSync(path, plain)
+    ordered('territories')
+    expect((await generateModule(['territories'], { cwd: root })).exitCode).toBe(0)
+    expect(spec('communities')).not.toMatch(/\bposition: /)
+  })
+
   it('within a generated parent: each case builds a whole group under a new parent', async () => {
     ordered('communities', 'territory')
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
@@ -335,7 +349,8 @@ describe('generate module — list.reorder', () => {
     for (const name of [
       'saves a new order: the list comes back in it',
       'a new row lands last',
-      'refuses an id the caller cannot see and a partial list (400)',
+      'refuses an id the caller cannot see (400)',
+      'a subset takes the places it held; the rows it leaves out keep theirs',
       'refuses the rows of two territories (400)',
       'validates the body: a non-empty list of distinct uuids (400)',
       'with only communities.read: 403',

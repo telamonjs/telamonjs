@@ -370,15 +370,17 @@ Without it the library's texts stay, with the module's icon (`menu.icon`, else
 the parent's).
 
 `list.reorder: { field, within? }` orders the rows by dragging them (needs
-`@telamonjs/ui` >= 1.60.0 in the app). `field`, a required `int`, is the position
+`@telamonjs/ui` >= 1.61.0 in the app). `field`, a required `int`, is the position
 the server writes (0..n-1): out of the form and the DTOs, on the wire, a column
 only when `list.columns` names it, and the default sort (`field asc`). `within`,
 a required `ref` of `list.filters`, is the parent the order lives inside. The
-API adds `PATCH /<name>/reorder` (write permission, 204) taking `{ ids }`, every
-row of one group in the new order, written in one transaction; an unknown id, a
-partial list or two parents answer 400, and a new row goes last (`nextPosition`
-in the service base). `config.tsx` gets `list.reorder` (`onReorder`, `getLabel`,
-the write `permission`, `within`); `page.tsx` keeps dragging off until the URL
+API adds `PATCH /<name>/reorder` (write permission, 204) taking `{ ids }`, the
+rows on screen of one group in the new order, written in one transaction: they
+take the places they held, the rows a filter hides keep theirs (the group is
+renumbered from 0); an unknown id or two parents answer 400, and a new row goes
+last (`nextPosition` in the service base). `config.tsx` gets `list.reorder`
+(`onReorder`, `getLabel`, the write `permission`, `within`, `partial: true`, so
+filters and search leave dragging on); `page.tsx` keeps dragging off until the URL
 filters by the `within` parent, the parent's tab drags at once. Refused with
 `readOnly`, `insertOnly`, an optional field or a `unique` holding it.
 

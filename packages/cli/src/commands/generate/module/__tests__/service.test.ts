@@ -188,7 +188,11 @@ describe('generated service base — list.reorder (milestones within a project)'
     const group = (where: Where) => rows.filter((r) => r.projectId === where.AND[1]?.projectId)
     const client: Record<string, unknown> = {
       milestone: {
-        findMany: async (args: { where: { id: { in: string[] } } }) => rows.filter((r) => args.where.id.in.includes(r.id)),
+        // the ids sent, or a whole group in its saved order
+        findMany: async (args: { where: { id?: { in: string[] } } & Partial<Where> }) =>
+          args.where.id
+            ? rows.filter((r) => args.where.id?.in.includes(r.id))
+            : group(args.where as Where).sort((a, b) => a.position - b.position),
         count: async (args: { where: Where }) => group(args.where).length,
         update: async (args: unknown) => (calls.updates.push(args), {}),
         aggregate: async (args: { where: Where }) => {
@@ -220,10 +224,19 @@ describe('generated service base — list.reorder (milestones within a project)'
     ])
   })
 
-  it('refuses an id outside the scope, a partial list, rows of two projects and a repeated id (400), writing nothing', async () => {
+  it('a subset takes the places it held, in its new order; the rows it leaves out keep theirs', async () => {
+    const { calls, milestones } = fake()
+    // m2 is hidden (a filter): m3 and m1 swap the places 0 and 2
+    await milestones.reorder({ ids: ['m3', 'm1'] })
+    expect(calls.updates).toEqual([
+      { where: { id: 'm3' }, data: { position: 0 } },
+      { where: { id: 'm1' }, data: { position: 2 } },
+    ])
+  })
+
+  it('refuses an id outside the scope, rows of two projects and a repeated id (400), writing nothing', async () => {
     const { calls, milestones } = fake()
     await expect(milestones.reorder({ ids: ['m1', 'm2', 'm3', 'x9'] })).rejects.toMatchObject({ status: 400, message: 'ids: unknown milestones' })
-    await expect(milestones.reorder({ ids: ['m1', 'm2'] })).rejects.toMatchObject({ status: 400, message: 'ids: list every row of the project (3), in the new order' })
     await expect(milestones.reorder({ ids: ['m1', 'm2', 'm3', 'm4'] })).rejects.toMatchObject({ status: 400, message: 'ids: the rows of one project only' })
     await expect(milestones.reorder({ ids: ['m1', 'm1', 'm2'] })).rejects.toMatchObject({ status: 400 })
     await expect(milestones.reorder({ ids: [] })).rejects.toMatchObject({ status: 400 })

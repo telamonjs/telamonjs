@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import chalk from 'chalk'
 import { detectLayout } from '../../_shared/layout.js'
 import { readIfExists } from '../../_shared/plan.js'
-import { planApi } from './api/index.js'
+import { planApi, planSpec, specsOf } from './api/index.js'
 import { planDomain, planDomainExport } from './domain.js'
 import { GenerationPlan, runPlan, type RunOptions, type RunResult } from './engine.js'
 import { createFormatter } from './format.js'
@@ -53,6 +53,8 @@ export async function generateModule(names: string[], options: GenerateModuleOpt
       else plan.generated(path, body, { source: mod.file })
     }
   }
+  // a spec builds rows of its parents and children: generating one of them refreshes it too
+  for (const mod of specsOf(selected, modules)) await planSpec(plan, mod, { root, layout, format, preset, sharedPackage, modules })
   const result = runPlan(plan, options)
 
   // after a run that wrote something: never --check / --dry-run / --diff, a refused run or a no-op
