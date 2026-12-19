@@ -149,6 +149,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "ExportMenu",
   "ExportPDFButton",
   "FileUpload",
+  "FlatTable",
   "Flex",
   "FlexCol",
   "ForgotPasswordForm",

@@ -160,6 +160,7 @@ Runtime:
 - `ExportMenu`
 - `ExportPDFButton`
 - `FileUpload`
+- `FlatTable`
 - `Flex`
 - `FlexCol`
 - `ForgotPasswordForm`
@@ -520,6 +521,8 @@ Types:
 - `FieldType` (type)
 - `FileUploadProps` (type)
 - `FilterOption` (type)
+- `FlatTableColumn` (type)
+- `FlatTableProps` (type)
 - `ForgotPasswordFormProps` (type)
 - `FormActionResult` (type)
 - `FormConfig` (type)

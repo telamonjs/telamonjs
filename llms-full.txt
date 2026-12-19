@@ -8003,6 +8003,7 @@ Not sure which one fits? See the [decision trees](/docs/reference).
 | [ListPage](/docs/components/list-page) | The list of a module, rendered from its `CrudConfig`, with its dialogs |
 | [DataTable](/docs/components/data-table) | Table with sorting, filtering, pagination and row selection |
 | [ReportTable](/docs/components/report-table) | Read-only report table with "load more" pagination |
+| [FlatTable](/docs/components/flat-table) | Plain table without paging: sticky header, keyboard row click, empty state |
 | [RecordLink](/docs/components/record-link) | Text link to a record that turns into plain text without permission |
 | [SortableList](/docs/components/sortable-list) | A list the user reorders by dragging or with the arrow keys |
 | [QueryBuilder](/docs/components/query-builder) | Rule editor: nested AND/OR groups of `field operator value` rules |
@@ -11160,6 +11161,96 @@ is short enough that the count adds nothing.
 
 - [DataTable](/docs/components/data-table) - Sorting, filtering, selection and row actions
 - [ExportButtons](/docs/components/export-button) - Export the same rows to CSV, Excel or PDF
+
+---
+
+# FlatTable
+
+> Plain table without paging, with a sticky header, a keyboard-friendly row click and the EmptyState
+
+Source: apps/docs/content/docs/components/flat-table.mdx
+
+A plain table for lists the app builds itself, where a full [ListPage](/docs/components/list-page)
+does not fit: an import preview, the items of a record, an audit trail. It takes
+[ReportTable](/docs/components/report-table)'s columns, keeps the header visible while it
+scrolls, makes the row click work from the keyboard and shows the
+`EmptyState` when there are no rows. It has no paging, sorting or
+row actions: for those, use `ListPage` or [DataTable](/docs/components/data-table).
+
+---
+
+## Basic Usage
+
+```tsx
+'use client'
+
+import { FlatTable } from '@telamonjs/ui'
+import { msg, useFormat } from '@telamonjs/ui/i18n'
+
+export function OrderItems({ items, onOpen }: { items: OrderItem[]; onOpen: (item: OrderItem) => void }) {
+  const fmt = useFormat()
+  return (
+    <FlatTable
+      data={items}
+      rowKey={(item) => item.id}
+      columns={[
+        { key: 'product.name', header: msg('orders.item') }, // dot paths read nested values
+        { key: 'quantity', header: msg('orders.quantity'), className: 'text-right tabular-nums' },
+        { key: 'total', header: msg('orders.total'), className: 'text-right', render: (item) => fmt.currency(item.total) },
+      ]}
+      onRowClick={onOpen}
+      rowLabel={(item) => item.product.name}
+      empty={{ title: msg('orders.noItems'), description: msg('orders.noItemsHint') }}
+    />
+  )
+}
+```
+
+The table is its own scroll box and takes at most its parent's height (`max-h-full`); give it
+a height with `className` (`'max-h-96'`) when it is not the whole body of the screen.
+
+---
+
+## Row click
+
+With `onRowClick`, every row is in the tab order and Enter or Space does what the click does;
+`rowLabel` names the row for screen readers. A click on a button, link or field inside the row
+(or in a menu it opens) keeps its own meaning, so row actions need no `stopPropagation`.
+
+---
+
+## Props
+
+<TypeTable
+  type={{
+    data: { description: 'The rows', type: 'T[]', required: true },
+    columns: {
+      description: '`false`/`null`/`undefined` entries are skipped (conditional columns)',
+      type: 'Array<FlatTableColumn<T> | false | null | undefined>',
+      required: true,
+    },
+    rowKey: { description: 'Row key', type: '(row: T, index: number) => string', default: 'the index' },
+    onRowClick: { description: 'What a row click (or Enter/Space on the row) does', type: '(row: T) => void' },
+    rowLabel: { description: 'Accessible name of a clickable row', type: '(row: T) => string' },
+    rowClassName: { description: 'Extra classes per row', type: '(row: T) => string | undefined' },
+    empty: { description: 'No rows: the EmptyState with these props. Without it, an empty table renders nothing', type: 'EmptyStateProps' },
+    stickyHeader: { description: 'Header stays visible while the table scrolls', type: 'boolean', default: 'true' },
+    footer: { description: 'Below the rows, inside the box', type: 'ReactNode' },
+    className: { description: 'Classes of the scroll box', type: 'string' },
+  }}
+/>
+
+`FlatTableColumn<T>`:
+
+<TypeTable
+  type={{
+    key: { description: 'Column key; without `render`, the cell shows `row[key]` (dot paths allowed; empty is "-")', type: 'string', required: true },
+    header: { description: 'Header text or node', type: 'ReactNode | MessageRef', required: true },
+    render: { description: 'Cell content', type: '(row: T, index: number) => ReactNode' },
+    className: { description: 'On the header and on every cell of the column', type: 'string' },
+    headerClassName: { description: 'On the header only, after `className`', type: 'string' },
+  }}
+/>
 
 ---
 
