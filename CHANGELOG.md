@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.66.0 (2026-12-20)
+
+- `@telamonjs/ui` help per dialog, a wider help drawer and articles that open as a page: `helpKey?: string` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`, `CreateDialog`, `DialogFrame`, `SplitDialogFrame`, the CrudConfig `dialogs.view|edit|create` entries and `DialogHeaderConfig` (the dialog's prop wins), handed to `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`. `DialogFrame` and `SplitDialogFrame` render header actions in their default header (their own `actions?: ReactNode`, else the provider default with the new `mode: 'frame'`; `renderHeader` still wins). `HelpDrawer` `size?: 'md' | 'lg' | 'xl'`; `HelpArticle.href` shows an "Open as page" icon link, `HelpArticle.content` is a free-form body after the summary, and `steps` is optional. A `HelpDrawer` opened over a modal dialog returns focus to the dialog when it closes (it fell to `<body>`).
+
 ## ui 1.65.0 (2026-12-19)
 
 - `@telamonjs/ui` `QueueTabbedDashboard` toolbars follow the `TabToolbar` rules: the Real time and History rows are `collapse='auto'` with one control height, so the search no longer squeezes when the row is narrow (a side panel open); the History date range moves into "Filters", the status buttons (dots, counts, "All" last) become a "Status" dropdown, then the row wraps. Status buttons use `filter-button-<value>` test ids. `TabToolbar` controls are 40 px tall on phones (below `md`) and 32 px from `md`, like a `ListPage` toolbar; its search uses 16 px text on phones and `FilterButtons` buttons carry `aria-pressed`.
