@@ -37,6 +37,7 @@ import { toSortParam } from '../data/datatable/sort-field'
 import { toListQueryParams } from '../types/pagination'
 import {
   ListToolbarSlotContext,
+  NestedHeaderContext,
   useInSection,
   type ListToolbarSlotValue,
 } from '../layouts/shell/SectionContext'
@@ -490,7 +491,8 @@ export function ListPage<TData>({
               the table below keeps filling only what is left (footer at the bottom) */}
           {header ? (
             <div className='shrink-0' data-testid='list-page-header'>
-              {header}
+              {/* an embedded list's header is not the page's own (AdminHeaderDefaultsProvider) */}
+              <NestedHeaderContext.Provider value={embedded}>{header}</NestedHeaderContext.Provider>
             </div>
           ) : null}
 

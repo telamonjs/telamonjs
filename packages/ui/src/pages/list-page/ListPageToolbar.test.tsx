@@ -13,6 +13,7 @@ import { ListPageToolbar } from './ListPageToolbar'
 import { msg } from '../../i18n/msg'
 import { withAppMessages } from '../../test/intl'
 import type { ListConfig } from '../../types/crud'
+import { chromeBands, expectChrome, expectSingleBorder } from '../../test/page-chrome'
 
 const list = { searchPlaceholder: 'Buscar' } as ListConfig<unknown>
 
@@ -215,6 +216,16 @@ describe('ListPageToolbar levels (7.14)', () => {
     screen.getByRole('button', { name: /Limpar filtros$/ }).click()
     expect(onFilterChange).toHaveBeenCalledWith('status', 'todos')
     expect(onClearFilters).toHaveBeenCalled()
+  })
+
+  it('the active-filter row is the last toolbar band: opaque, one bottom border, casts the shadow', () => {
+    renderLevels({ activeFilters: [{ key: 'cliente', label: 'Cliente: ACME', onRemove: vi.fn() }] })
+    const bands = chromeBands()
+    expect(bands).toHaveLength(2)
+    expect(bands[1]).toBe(screen.getByTestId('list-active-filters'))
+    bands.forEach(expectSingleBorder)
+    bands.forEach(expectChrome)
+    expect(bands[1]).toHaveClass('bg-background')
   })
 
   it('allValue: the first option is a button and resets go to allValue', () => {

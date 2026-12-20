@@ -45,6 +45,7 @@ import { resolveColumns } from './resolve-columns'
 import type { ActiveFilterChip } from './types'
 import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
 import { SHEET_CLOSE_TARGET } from '../../components/dialog/mobile-fullscreen'
+import { PAGE_CHROME } from '../../layouts/shell/page-chrome'
 
 /**
  * Counter label → `TabToolbar.Counter` props. A MessageRef whose message uses `{count}` (ICU plural)
@@ -235,7 +236,8 @@ export function ListPageToolbar<TData>({
   // Active filters: what is cutting the list, removable one by one
   const activeChips = chips.length > 0 && (
     <div
-      className='flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b'
+      data-slot='page-toolbar'
+      className={cn('flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b bg-background', PAGE_CHROME)}
       data-testid='list-active-filters'
     >
       {chips.map(c => (
@@ -335,8 +337,8 @@ export function ListPageToolbar<TData>({
     return (
       <>
         <div
-          data-slot='list-toolbar-mobile'
-          className='flex flex-col gap-2 border-b bg-background px-3 py-2'
+          data-slot='page-toolbar'
+          className={cn('flex flex-col gap-2 border-b bg-background px-3 py-2', PAGE_CHROME)}
         >
           {/* Row 1: search + Filters */}
           <div data-slot='list-toolbar-row' className='flex items-center gap-2'>

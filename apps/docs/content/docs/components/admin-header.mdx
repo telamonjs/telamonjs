@@ -28,6 +28,7 @@ import { AdminHeader } from '@telamonjs/ui'
 | `eyebrow` | `I18nText` | - | A short line above the title, naming where the page sits (`'Sales · Setup'`) |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row (about 48 px, 56 with an `eyebrow`): smaller icon and title, the description on the title's line ([see below](#compact-density)) |
 | `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
+| `titleAddon` | `ReactNode` | - | Right after the title, before `badges`, always on the title's line (the title truncates first). Replaces the [`AdminHeaderDefaultsProvider`](#a-control-on-every-page-header) default; `null` hides it here |
 | `icon` | `string \| IconComponent` | - | Header icon — string key resolved via `getIcon()` (preferred) or a direct component |
 | `status` | `DashboardStatus` | - | Status indicator (`'online' \| 'offline' \| 'loading' \| 'error'`) |
 | `statusLabel` | `I18nText` | - | Label next to the status dot |
@@ -61,8 +62,9 @@ import { AdminHeader } from '@telamonjs/ui'
 ## Compact density
 
 A section header above a toolbar (a map and a list below it) should not cost a tall bar.
-`density='compact'` keeps the same parts in one slim row; `eyebrow` names where the page sits, and
-`className='border-b-0'` drops the bottom border when the toolbar below already draws one:
+`density='compact'` keeps the same parts in one slim row, and `eyebrow` names where the page sits.
+Both densities keep the 1px bottom border that separates the header from the toolbar below
+([see Page chrome](#page-chrome)):
 
 ```tsx
 <AdminHeader
@@ -70,7 +72,6 @@ A section header above a toolbar (a map and a list below it) should not cost a t
   title='Orders'
   icon='ShoppingCart'
   density='compact'
-  className='border-b-0'
   actions={<Button size='sm'>New order</Button>}
 />
 ```
@@ -113,6 +114,60 @@ rail navigation of `AdminShell`) gets the same compact header by wrapping its co
   header={<AdminHeader title='Price rules' icon='Percent' actions={<TabToolbar.AddButton onClick={openCreate} />} />}
 />
 ```
+
+---
+
+## Page chrome
+
+The header and the toolbars right under it (the [AdminTabs](/docs/components/admin-tabs) strip, a
+[TabToolbar](/docs/components/tab-toolbar), the [ListPage](/docs/components/list-page) toolbar and
+its active-filter row) form one band, the page chrome:
+
+- Each part keeps one 1px bottom border and never a top one, so header and toolbar are separated
+  by a single line.
+- Only the bottom edge of the band casts a soft shadow onto the content below. With no toolbar
+  the header casts it; with toolbars, the last one does. This also holds when the toolbar is the
+  first child of a section's content, inside its scrolling panel.
+- Each part carries a `data-slot` (`page-header`, `page-tabs`, `page-toolbar`) and the same
+  stacking order (`relative z-20`), with an opaque background: a part paints over the shadow
+  of the part above it.
+
+A full-bleed map or canvas that should not get the shadow turns it off for the page, and keeps
+the borders:
+
+```tsx
+<ShellPage chromeShadow={false}>
+  <AdminHeader title='Live map' icon='Map' />
+  <ShellContent>{map}</ShellContent>
+</ShellPage>
+
+// Without a ShellPage: the attribute on any ancestor of the chrome
+<div data-chrome-shadow='off'>…</div>
+```
+
+---
+
+## A control on every page header
+
+A control every page header should carry (a "pin this page" button) goes in
+`AdminHeaderDefaultsProvider`, next to the shell, instead of each page's `badges`:
+
+```tsx
+'use client'
+import { AdminHeaderDefaultsProvider } from '@telamonjs/ui'
+
+<AdminHeaderDefaultsProvider titleAddon={({ title }) => <PinPageButton label={title} />}>
+  <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
+</AdminHeaderDefaultsProvider>
+```
+
+- It renders right after the title of every page-level `AdminHeader` (and
+  [DetailHeader](/docs/components/detail-header)), before the `badges`, on the title's line,
+  in fullscreen too.
+- The function gets `{ title, density, nested }`. A nested header (inside a section, under
+  `SectionProvider`, or in the `header` of an `embedded` `ListPage`) gets nothing, so a page never
+  shows the control twice. `includeNested` asks for those too, with `nested: true`.
+- A header's own `titleAddon` replaces the default; `titleAddon={null}` hides it on that header.
 
 ---
 

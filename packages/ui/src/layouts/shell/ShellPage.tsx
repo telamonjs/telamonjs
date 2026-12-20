@@ -7,6 +7,13 @@ import { ShellPageContext, type ShellPageContextValue } from './ShellPageContext
 export interface ShellPageProps {
   /** Enable fullscreen toggle (default: true) */
   allowFullscreen?: boolean
+  /**
+   * The soft shadow the page chrome (`AdminHeader`, the `AdminTabs` strip and
+   * the toolbars under them) casts onto the content (default `true`). `false`
+   * for a full-bleed map or canvas: sets `data-chrome-shadow="off"`, which
+   * works on any ancestor of the chrome too. The bottom borders stay.
+   */
+  chromeShadow?: boolean
   className?: string
   children: ReactNode
 }
@@ -26,6 +33,7 @@ export interface ShellPageProps {
  */
 export function ShellPage({
   allowFullscreen = true,
+  chromeShadow = true,
   className,
   children,
 }: ShellPageProps) {
@@ -54,6 +62,7 @@ export function ShellPage({
   return (
     <ShellPageContext.Provider value={ctx}>
       <div
+        data-chrome-shadow={chromeShadow ? undefined : 'off'}
         className={cn(
           'flex flex-col h-full',
           isFullscreen && 'fixed inset-0 z-50 h-screen bg-background',

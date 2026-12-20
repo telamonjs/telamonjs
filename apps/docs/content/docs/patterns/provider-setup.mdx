@@ -291,6 +291,13 @@ tells it the topic:
 
 See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
 
+### Page header defaults (optional)
+
+A control every page header should carry (a "pin this page" button) goes in
+`AdminHeaderDefaultsProvider`, next to the shell:
+`<AdminHeaderDefaultsProvider titleAddon={({ title }) => <PinPageButton label={title} />}>`.
+See [A control on every page header](/docs/components/admin-header#a-control-on-every-page-header).
+
 ### List defaults (optional)
 
 How row actions show when a list's `actionsConfig.display` leaves it out goes in
@@ -307,9 +314,10 @@ QueryClientProvider (the app's QueryClient)
        └── app/admin/layout.tsx (Server Component: session + redirect)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
-                      └── ListDefaultsProvider (optional: row actions display in every list)
-                           └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
-                                └── {children}
+                      └── AdminHeaderDefaultsProvider (optional: an addon after every page header's title)
+                           └── ListDefaultsProvider (optional: row actions display in every list)
+                                └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
+                                     └── {children}
 ```
 
 ---

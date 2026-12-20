@@ -20,6 +20,7 @@ Runtime:
 - `AdminForm`
 - `AdminFormRenderer`
 - `AdminHeader`
+- `AdminHeaderDefaultsProvider`
 - `AdminPortal`
 - `AdminShell`
 - `AdminTabs`
@@ -399,7 +400,9 @@ Types:
 - `AdminFormField` (type)
 - `AdminFormProps` (type)
 - `AdminFormRendererProps` (type)
+- `AdminHeaderDefaultsProviderProps` (type)
 - `AdminHeaderProps` (type)
+- `AdminHeaderTitleAddonContext` (type)
 - `AdminNavigation` (type)
 - `AdminPortalProps` (type)
 - `AdminShellBreadcrumbProps` (type)
