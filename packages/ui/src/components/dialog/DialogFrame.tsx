@@ -24,6 +24,8 @@ import {
   MOBILE_FULLSCREEN_SHEET,
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
+import { withHeaderActions } from './header-parts'
+import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 
 export interface DialogFrameProps {
   /** Whether the dialog is open */
@@ -51,8 +53,19 @@ export interface DialogFrameProps {
   children: React.ReactNode
   /** Optional footer content */
   footer?: React.ReactNode
-  /** Optional custom header renderer */
+  /** Optional custom header renderer (wins over the default header and its `actions`) */
   renderHeader?: () => React.ReactNode
+  /**
+   * Extra controls at the right of the default header (e.g. a help button).
+   * Replaces the `DialogDefaultsProvider` default (asked with `mode: 'frame'`);
+   * `null` hides it. Ignored with `renderHeader`, which owns the whole header.
+   */
+  actions?: React.ReactNode
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`.
+   */
+  helpKey?: string
 }
 
 /**
@@ -84,9 +97,16 @@ export function DialogFrame({
   children,
   footer,
   renderHeader,
+  actions,
+  helpKey,
 }: DialogFrameProps) {
   const isMobileDetected = useIsMobile()
   const isMobile = isMobileDetected && !forceDesktopMode
+  const resolveActions = useHeaderActionsResolver()
+  // Only the default header asks: renderHeader owns its controls
+  const headerActions = renderHeader
+    ? null
+    : resolveActions(actions, { mode: 'frame', title, item: null, helpKey })
 
   // Mobile: the whole screen; header and footer never scroll
   if (isMobile) {
@@ -105,7 +125,7 @@ export function DialogFrame({
             ) : (
               // pr-12 clears the close button
               <SheetHeader className='px-4 pt-4 pb-3 pr-12 text-left'>
-                <SheetTitle className='truncate'>{title}</SheetTitle>
+                {withHeaderActions(<SheetTitle className='truncate'>{title}</SheetTitle>, headerActions)}
               </SheetHeader>
             )}
           </div>
@@ -148,9 +168,7 @@ export function DialogFrame({
             {renderHeader?.()}
           </>
         ) : (
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
+          <DialogHeader>{withHeaderActions(<DialogTitle>{title}</DialogTitle>, headerActions)}</DialogHeader>
         )}
         <div className={cn('flex-1 overflow-y-auto flex flex-col', !hasCustomHeader && 'mt-4')}>
           {children}

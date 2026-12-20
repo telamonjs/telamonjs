@@ -89,6 +89,12 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
    */
   headerConfig?: DialogHeaderConfig<T>
   /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey` (default and
+   * `headerConfig` headers). Wins over `headerConfig.helpKey`.
+   */
+  helpKey?: string
+  /**
    * Record to feed `renderHeader`/`headerConfig` and a function `title`,
    * instead of the data fetched by `fetchAction`.
    *
@@ -227,6 +233,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   description,
   renderHeader: renderHeaderProp,
   headerConfig,
+  helpKey: helpKeyProp,
   headerData,
   headerRow,
   onSuccess,
@@ -244,7 +251,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   const renderHeader =
     renderHeaderProp ||
     (headerConfig
-      ? createHeaderRenderer(formHeaderConfig(headerConfig), 'edit')
+      ? createHeaderRenderer(formHeaderConfig(headerConfig, helpKeyProp), 'edit')
       : undefined)
   const router = useRouter()
   const guard = useUnsavedChangesGuard()
@@ -413,6 +420,7 @@ export function EditDialog<T extends Record<string, unknown>>({
         description={description}
         actionsMode='edit'
         actionsItem={headerSource ?? null}
+        helpKey={helpKeyProp ?? headerConfig?.helpKey}
         customHeader={
           renderHeader && headerSource ? (
             <>{renderHeader(headerSource)}</>

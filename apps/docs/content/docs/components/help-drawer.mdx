@@ -8,9 +8,9 @@ import { TypeTable } from 'fumadocs-ui/components/type-table'
 A right-side drawer with your app's help articles for the screen the user is on. It opens when the
 URL has the param (`?help=<key>`, so a link can open it and it survives a reload), shows the
 articles you return for that key under "On this screen", and closing it removes the param.
-Articles are structured data, not markdown: a title, a summary, "Before you start", numbered
-steps, "If something goes wrong", a video link, tips, related links, the day the article was last
-reviewed and the day the user read it.
+Articles are structured data, not markdown: a title, a summary, a free-form body, "Before you
+start", numbered steps, "If something goes wrong", a video link, tips, related links, a link to the
+article's own page, the day the article was last reviewed and the day the user read it.
 
 ```tsx
 'use client'
@@ -80,6 +80,16 @@ export function Help() {
 - **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
   title and a body), "Tips", "Related" links, and "Reviewed on" the `checkedAt` day (date-only,
   no time-zone shift). "Mark as read" shows only with `onRead`, and calls it with the article id.
+- **Free-form body**: `content` (any `ReactNode`: headings, tables) renders right after the
+  summary, ahead of the steps, neither numbered nor muted. `steps` is optional, so an article can
+  be `content` alone.
+- **Open as page**: with `href`, an icon link next to the title (beside "Copy link" when both
+  exist) navigates to it, named "Open as page: `title`" with the short "Open as page" as its hint.
+- **Width**: `size` sets the width from `sm` up: `'md'` (448 px, default), `'lg'` (576 px) or
+  `'xl'` (672 px). Phones always get the full width.
+- **Over a dialog**: opened while a modal dialog is open, the drawer stacks above it; Esc and the
+  X close only the drawer, focus goes back to where it was in the dialog, and clicks inside the
+  drawer leave the dialog open.
 - **Sections** (each shown only when given): a video `media` link under the summary (opens in a new
   tab, `rel="noopener noreferrer"`, not embedded), "Before you start" (`before`), the steps (a step
   without `title` renders its body alone), "If something goes wrong" (`troubleshooting`, each a
@@ -142,6 +152,7 @@ const importProducts: HelpArticle = {
     onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
+    size: { description: "Width from sm up: 'md' 448 px, 'lg' 576 px, 'xl' 672 px (full width on phones)", type: "'md' | 'lg' | 'xl'", default: "'md'" },
   }}
 />
 
@@ -152,13 +163,15 @@ const importProducts: HelpArticle = {
     id: { description: 'Unique id, passed to onRead / onUnread and used by "Copy link"', type: 'string', required: true },
     title: { description: 'Article heading', type: 'I18nText', required: true },
     summary: { description: 'One or two lines under the title', type: 'I18nText' },
+    content: { description: 'Free-form body after the summary, ahead of the steps (not numbered, not muted)', type: 'ReactNode' },
     before: { description: 'Shown under "Before you start", ahead of the steps', type: 'ReactNode[]' },
-    steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>', required: true },
+    steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>' },
     troubleshooting: { description: 'Shown under "If something goes wrong", after the steps', type: 'Array<{ problem: ReactNode; fix: ReactNode }>' },
     media: { description: 'A video as an external link (new tab), not embedded', type: "{ kind: 'video'; href: string; title: I18nText }" },
     tips: { description: 'Shown under "Tips"', type: 'ReactNode[]' },
     related: { description: 'Shown under "Related" as links', type: 'Array<{ title: I18nText; href: string }>' },
     checkedAt: { description: 'Day the article was last reviewed (date-only)', type: 'Date | string' },
+    href: { description: 'Shows an "Open as page" icon link next to the title, navigating here', type: 'string' },
     readAt: { description: 'When the user read it: "Read on <date>", and "Mark as unread" instead of "Mark as read"', type: 'Date | string' },
   }}
 />

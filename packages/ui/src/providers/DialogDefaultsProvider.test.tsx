@@ -12,6 +12,9 @@ import { EditDialog } from '../components/dialog/edit-dialog'
 import { ViewDialog } from '../components/dialog/view-dialog'
 import { ViewPortalDialog } from '../components/dialog/view-portal-dialog'
 import { CrudViewDialog } from '../components/dialog/crud-view-dialog'
+import { CrudEditDialog } from '../components/dialog/crud-edit-dialog'
+import { DialogFrame } from '../components/dialog/DialogFrame'
+import { SplitDialogFrame } from '../components/dialog/SplitDialogFrame'
 import type { FormSection } from '../components/forms/AdminForm'
 import type { DialogHeaderConfig } from '../types/dialog-header'
 
@@ -177,6 +180,146 @@ describe('DialogDefaultsProvider', () => {
       )
       expect(await screen.findByText('config')).toBeInTheDocument()
       expect(screen.queryByText('prop')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('helpKey', () => {
+    const keyed = vi.fn((ctx: DialogHeaderActionsContext) => (
+      <button type='button'>{`help ${ctx.mode} ${ctx.helpKey ?? 'none'}`}</button>
+    ))
+    const withKeyed = (ui: ReactNode) => render(<DialogDefaultsProvider headerActions={keyed}>{ui}</DialogDefaultsProvider>)
+    const view = { id: '1', open: true, onOpenChange: vi.fn(), fetchAction: async () => entity, title: 'Details' }
+
+    it('DialogHeaderContent hands headerConfig.helpKey over', () => {
+      withKeyed(<DialogHeaderContent<Entity> item={entity} mode='view' config={{ ...headerConfig, helpKey: 'orders.view' }} />)
+      expect(screen.getByRole('button', { name: 'help view orders.view' })).toBeInTheDocument()
+    })
+
+    it('ViewDialog: the prop reaches plain and rich headers, and wins over headerConfig.helpKey', async () => {
+      const { unmount } = withKeyed(<ViewDialog<Entity> {...view} helpKey='orders.view' renderContent={() => null} />)
+      expect(await screen.findByRole('button', { name: 'help view orders.view' })).toBeInTheDocument()
+      unmount()
+      withKeyed(
+        <ViewDialog<Entity>
+          {...view}
+          helpKey='orders.view'
+          headerConfig={{ ...headerConfig, helpKey: 'from-config' }}
+          renderContent={() => null}
+        />
+      )
+      expect(await screen.findByRole('button', { name: 'help view orders.view' })).toBeInTheDocument()
+    })
+
+    it('ViewDialog without the prop falls back to headerConfig.helpKey', async () => {
+      withKeyed(<ViewDialog<Entity> {...view} headerConfig={{ ...headerConfig, helpKey: 'from-config' }} renderContent={() => null} />)
+      expect(await screen.findByRole('button', { name: 'help view from-config' })).toBeInTheDocument()
+    })
+
+    it('ViewPortalDialog, plain and rich headers', async () => {
+      const props = { ...view, sections: portalSections, helpKey: 'assets.view' }
+      const { unmount } = withKeyed(<ViewPortalDialog<Entity> {...props} />)
+      expect(await screen.findByRole('button', { name: 'help portal assets.view' })).toBeInTheDocument()
+      unmount()
+      withKeyed(<ViewPortalDialog<Entity> {...props} headerConfig={headerConfig} />)
+      expect(await screen.findByRole('button', { name: 'help portal assets.view' })).toBeInTheDocument()
+    })
+
+    it('EditDialog and CreateDialog, plain and rich headers', async () => {
+      const edit = { id: '1', open: true, onOpenChange: vi.fn(), fetchAction: async () => entity, sections, title: 'Edit', onSubmitValues: vi.fn() }
+      const { unmount } = withKeyed(<EditDialog<Entity> {...edit} helpKey='orders.edit' />)
+      expect(await screen.findByRole('button', { name: 'help edit orders.edit' })).toBeInTheDocument()
+      unmount()
+      const u2 = withKeyed(<EditDialog<Entity> {...edit} helpKey='orders.edit' headerConfig={headerConfig} />)
+      expect(await screen.findByRole('button', { name: 'help edit orders.edit' })).toBeInTheDocument()
+      u2.unmount()
+      const create = { open: true, onOpenChange: vi.fn(), sections, title: 'New', onSubmitValues: vi.fn() }
+      const u3 = withKeyed(<CreateDialog<Entity> {...create} helpKey='orders.create' />)
+      expect(screen.getByRole('button', { name: 'help create orders.create' })).toBeInTheDocument()
+      u3.unmount()
+      withKeyed(<CreateDialog<Entity> {...create} headerConfig={{ ...headerConfig, title: 'New', helpKey: 'orders.create' }} />)
+      expect(screen.getByRole('button', { name: 'help create orders.create' })).toBeInTheDocument()
+    })
+
+    it('CrudConfig dialogs.view and dialogs.edit forward it', async () => {
+      const config = {
+        dialogs: { view: { title: 'Asset', helpKey: 'assets.view', renderContent: () => null }, edit: { title: 'Edit asset', helpKey: 'assets.edit' } },
+        mutations: { getForView: async () => entity, getForEdit: async () => entity },
+        form: { sections },
+      } as never
+      const { unmount } = withKeyed(<CrudViewDialog<Entity> config={config} id='1' open onOpenChange={vi.fn()} />)
+      expect(await screen.findByRole('button', { name: 'help view assets.view' })).toBeInTheDocument()
+      unmount()
+      withKeyed(<CrudEditDialog<Entity> config={config} id='1' open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
+      expect(await screen.findByRole('button', { name: 'help edit assets.edit' })).toBeInTheDocument()
+    })
+
+    it('without a helpKey the context has none', async () => {
+      withKeyed(<ViewDialog<Entity> {...view} renderContent={() => null} />)
+      expect(await screen.findByRole('button', { name: 'help view none' })).toBeInTheDocument()
+    })
+  })
+
+  describe('DialogFrame and SplitDialogFrame', () => {
+    const frame = { open: true, onOpenChange: vi.fn(), title: 'Route' }
+    const ctxOf = () => help.mock.calls.at(-1)?.[0]
+
+    it.each([false, true])('DialogFrame asks with mode "frame" (mobile: %s)', isMobile => {
+      mockIsMobile = isMobile
+      withDefaults(
+        <DialogFrame {...frame} helpKey='routes.edit'>
+          <p>body</p>
+        </DialogFrame>
+      )
+      expect(screen.getByRole('button', { name: 'help frame Route none' })).toBeInTheDocument()
+      expect(ctxOf()).toEqual({ mode: 'frame', title: 'Route', item: null, helpKey: 'routes.edit' })
+    })
+
+    it.each([false, true])('SplitDialogFrame asks with mode "frame" (mobile: %s)', isMobile => {
+      mockIsMobile = isMobile
+      withDefaults(
+        <SplitDialogFrame {...frame} helpKey='routes.map' sidePanel={<p>side</p>}>
+          <p>map</p>
+        </SplitDialogFrame>
+      )
+      expect(screen.getByRole('button', { name: 'help frame Route none' })).toBeInTheDocument()
+      expect(ctxOf()).toEqual({ mode: 'frame', title: 'Route', item: null, helpKey: 'routes.map' })
+    })
+
+    it('own `actions` replace the default; null hides it', () => {
+      const { unmount } = withDefaults(
+        <DialogFrame {...frame} actions={<span>own</span>}>
+          <p>body</p>
+        </DialogFrame>
+      )
+      expect(screen.getByText('own')).toBeInTheDocument()
+      unmount()
+      withDefaults(
+        <SplitDialogFrame {...frame} actions={null} sidePanel={null}>
+          <p>map</p>
+        </SplitDialogFrame>
+      )
+      expect(document.querySelector('[data-slot="dialog-header-actions"]')).toBeNull()
+      expect(help).not.toHaveBeenCalled()
+    })
+
+    it('renderHeader keeps winning: no actions asked', () => {
+      withDefaults(
+        <DialogFrame {...frame} actions={<span>own</span>} renderHeader={() => <div>custom</div>}>
+          <p>body</p>
+        </DialogFrame>
+      )
+      expect(screen.getByText('custom')).toBeInTheDocument()
+      expect(screen.queryByText('own')).not.toBeInTheDocument()
+      expect(help).not.toHaveBeenCalled()
+    })
+
+    it('without a provider nothing changes', () => {
+      render(
+        <DialogFrame {...frame}>
+          <p>body</p>
+        </DialogFrame>
+      )
+      expect(document.querySelector('[data-slot="dialog-header-actions"]')).toBeNull()
     })
   })
 

@@ -2,19 +2,22 @@
  * HelpDrawer against the REAL Sheet, Tabs and Button primitives.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 
 import { withAppMessages } from '../../test/intl'
 import { HelpDrawer, type HelpArticle, type HelpDrawerProps } from './HelpDrawer'
+import { ViewDialog } from '../dialog/view-dialog'
 
 expect.extend(axeMatchers)
 
 vi.unmock('../../ui/button')
 vi.unmock('../../ui/tabs')
 vi.unmock('../../ui/input')
+vi.unmock('../../ui/dialog')
+vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => false }))
 
 let mockSearch = ''
 const replace = vi.fn()
@@ -387,6 +390,147 @@ describe('HelpDrawer', () => {
     })
   })
 
+  describe('Width, open as page and free-form body', () => {
+    it.each([
+      [undefined, 'sm:max-w-md'],
+      ['lg', 'sm:max-w-xl'],
+      ['xl', 'sm:max-w-2xl'],
+    ] as const)('size %s gives %s', (size, cls) => {
+      renderDrawer('help=orders', { size })
+      const drawer = screen.getByRole('dialog')
+      expect(drawer).toHaveClass(cls)
+      for (const other of ['sm:max-w-md', 'sm:max-w-xl', 'sm:max-w-2xl'].filter(c => c !== cls))
+        expect(drawer).not.toHaveClass(other)
+    })
+
+    it('href shows an "Open as page" link next to the title, beside "Copy link"', () => {
+      renderDrawer('help=orders', {
+        getArticles: () => [{ id: 'a', title: 'Statuses', href: '/admin/help/statuses' }],
+        getArticle: () => undefined,
+      })
+      const link = screen.getByRole('link', { name: 'Open as page: Statuses' })
+      expect(link).toHaveAttribute('href', '/admin/help/statuses')
+      expect(link).toHaveAttribute('data-tooltip-text', 'Open as page')
+      expect(screen.getByRole('button', { name: 'Copy link: Statuses' })).toBeInTheDocument()
+    })
+
+    it('href alone (no getArticle) still shows the link; no href, no link', () => {
+      renderDrawer('help=orders', {
+        getArticles: () => [
+          { id: 'a', title: 'Statuses', href: '/admin/help/statuses' },
+          { id: 'b', title: 'Refunds' },
+        ],
+      })
+      expect(screen.getByRole('link', { name: 'Open as page: Statuses' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Refunds/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Copy link/ })).not.toBeInTheDocument()
+    })
+
+    it('content renders after the summary, outside the numbered list, without steps', () => {
+      renderDrawer('help=orders', {
+        getArticles: () => [
+          {
+            id: 'doc',
+            title: 'Fields',
+            summary: 'What each field means.',
+            content: (
+              <table>
+                <tbody>
+                  <tr>
+                    <td>Code</td>
+                  </tr>
+                </tbody>
+              </table>
+            ),
+          },
+        ],
+      })
+      const article = screen.getByTestId('help-article-doc')
+      const cell = within(article).getByRole('cell', { name: 'Code' })
+      expect(cell.closest('ol')).toBeNull()
+      expect(cell.closest('.text-muted-foreground')).toBeNull()
+      expect(article.querySelector('ol')).toBeNull()
+      const summary = within(article).getByText('What each field means.')
+      expect(summary.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('content comes before the steps when both are set', () => {
+      renderDrawer('help=orders', {
+        getArticles: () => [{ id: 'mix', title: 'Mixed', content: <p>Intro text</p>, steps: [{ body: 'Step one' }] }],
+      })
+      const intro = screen.getByText('Intro text')
+      const step = screen.getByText('Step one')
+      expect(intro.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(step.closest('ol')).not.toBeNull()
+    })
+  })
+
+  describe('Over an open modal dialog', () => {
+    const entity = { id: '1', name: 'Alice' }
+
+    function renderOverDialog() {
+      mockSearch = ''
+      const onDialogOpenChange = vi.fn()
+      const ui = () => (
+        <>
+          <ViewDialog<typeof entity>
+            id='1'
+            open
+            onOpenChange={onDialogOpenChange}
+            fetchAction={async () => entity}
+            title='Order'
+            renderContent={e => <button type='button'>{`Edit ${e.name}`}</button>}
+          />
+          <HelpDrawer getArticles={key => articles[key] ?? []} />
+        </>
+      )
+      const utils = render(ui(), { wrapper })
+      const setSearch = (search: string) => {
+        mockSearch = search
+        utils.rerender(ui())
+      }
+      return { ...utils, onDialogOpenChange, setSearch }
+    }
+
+    it('stacks above the dialog; Escape closes only the drawer and focus returns to the dialog', async () => {
+      replace.mockClear()
+      const { onDialogOpenChange, setSearch } = renderOverDialog()
+      const dialog = await screen.findByRole('dialog', { name: 'Order' })
+      const inside = within(dialog).getByRole('button', { name: 'Edit Alice' })
+      inside.focus()
+
+      setSearch('help=orders')
+      const drawer = screen.getByRole('dialog', { name: 'Help' })
+      // portalled after the dialog: same z-layer, later in the DOM, so on top
+      expect(dialog.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(drawer.contains(document.activeElement)).toBe(true)
+
+      await userEvent.keyboard('{Escape}')
+      expect(replace).toHaveBeenCalledTimes(1)
+      expect(String(replace.mock.calls[0]![0])).not.toContain('help=')
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+
+      setSearch('') // the router applies the replace
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Help' })).not.toBeInTheDocument())
+      expect(screen.getByRole('dialog', { name: 'Order' })).toBeInTheDocument()
+      await waitFor(() => expect(document.activeElement).toBe(inside))
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('a click inside the drawer does not dismiss the dialog', async () => {
+      const { onDialogOpenChange, setSearch } = renderOverDialog()
+      const dialog = await screen.findByRole('dialog', { name: 'Order' })
+      setSearch('help=orders')
+      const drawer = screen.getByRole('dialog', { name: 'Help' })
+      await userEvent.click(within(drawer).getByText('Create an order'))
+      await userEvent.click(within(drawer).getByRole('link', { name: 'Refund an order' }))
+      expect(onDialogOpenChange).not.toHaveBeenCalled()
+      // aria-hidden under the drawer (Radix hides what sits below a modal), still open
+      expect(dialog).toBeInTheDocument()
+      expect(dialog).toHaveAttribute('data-state', 'open')
+    })
+  })
+
   describe('Accessibility', () => {
     it('has no axe violations, with tabs and actions', async () => {
       renderDrawer('help=orders', {
@@ -398,10 +542,10 @@ describe('HelpDrawer', () => {
       expect(await axe(document.body)).toHaveNoViolations()
     })
 
-    it('has no axe violations with search, copy link, read state and the named sections', async () => {
+    it('has no axe violations with search, copy link, open as page, content, read state and the named sections', async () => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
       renderDrawer('help=billing', {
-        getArticles: () => [{ ...rich, readAt: '2026-11-03' }, ...articles.orders!],
+        getArticles: () => [{ ...rich, readAt: '2026-11-03', href: '/admin/help/import', content: <h4>Columns</h4> }, ...articles.orders!],
         getArticle: () => undefined,
         searchable: true,
         onRead: () => {},

@@ -4,12 +4,17 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 /** What a dialog header knows when it asks for the default header actions. */
 export interface DialogHeaderActionsContext {
-  /** The dialog asking: a view, edit or create dialog, or a `ViewPortalDialog` */
-  mode: 'view' | 'edit' | 'create' | 'portal'
+  /** The dialog asking: a view, edit or create dialog, a `ViewPortalDialog`, or a `DialogFrame`/`SplitDialogFrame` */
+  mode: 'view' | 'edit' | 'create' | 'portal' | 'frame'
   /** The title the header shows (`''` while a function title waits for its record) */
   title: string
-  /** The record, `null` in a create dialog and while the record loads */
+  /** The record, `null` in a create dialog, a frame, and while the record loads */
   item: unknown
+  /**
+   * The dialog's `helpKey` (the prop, else `DialogHeaderConfig.helpKey`): an
+   * app-defined id of the help topic for this dialog. `undefined` when not set.
+   */
+  helpKey?: string
 }
 
 type HeaderActionsDefault = (ctx: DialogHeaderActionsContext) => ReactNode
@@ -18,8 +23,8 @@ export interface DialogDefaultsProviderProps {
   /**
    * Extra controls at the right of every library dialog header (e.g. a help
    * button): the CrudConfig view/edit/create dialogs, `ViewDialog`,
-   * `EditDialog`, `CreateDialog`, `ViewPortalDialog` and any
-   * `DialogHeaderContent`. A dialog's own `actions` (`DialogHeaderConfig.actions`,
+   * `EditDialog`, `CreateDialog`, `ViewPortalDialog`, `DialogFrame`,
+   * `SplitDialogFrame` and any `DialogHeaderContent`. A dialog's own `actions` (`DialogHeaderConfig.actions`,
    * the `ViewDialog`/`ViewPortalDialog` prop) replaces this default; `null` hides it.
    */
   headerActions?: HeaderActionsDefault
@@ -36,7 +41,7 @@ const DialogDefaultsContext = createContext<HeaderActionsDefault | undefined>(un
  * @example
  * ```tsx
  * 'use client'
- * <DialogDefaultsProvider headerActions={({ mode, title }) => <HelpButton topic={title} mode={mode} />}>
+ * <DialogDefaultsProvider headerActions={({ helpKey }) => helpKey && <HelpButton topic={helpKey} />}>
  *   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
  * </DialogDefaultsProvider>
  * ```

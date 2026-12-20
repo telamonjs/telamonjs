@@ -85,3 +85,20 @@ export function HeaderBadge<T>({
     </Badge>
   )
 }
+
+/**
+ * A default dialog header's title with its actions at the right (`null`,
+ * `undefined` or `false` actions: the title alone).
+ */
+export function withHeaderActions(titleNode: ReactNode, actions: ReactNode) {
+  if (actions == null || actions === false) return titleNode
+  return (
+    <div className='flex items-start justify-between gap-4'>
+      {titleNode}
+      {/* mr-6 clears the close button */}
+      <div data-slot='dialog-header-actions' className='mr-6 flex flex-shrink-0 items-center gap-1'>
+        {actions}
+      </div>
+    </div>
+  )
+}

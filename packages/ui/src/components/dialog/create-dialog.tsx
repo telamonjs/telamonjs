@@ -74,6 +74,12 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
    *
    */
   headerConfig?: DialogHeaderConfig<T>
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey` (default and
+   * `headerConfig` headers). Wins over `headerConfig.helpKey`.
+   */
+  helpKey?: string
   /** Optional callback after successful creation (called before dialog closes) */
   onSuccess?: () => void | Promise<void>
   /** Optional custom submit button text (default: "Criar") */
@@ -149,6 +155,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   description,
   renderHeader: renderHeaderProp,
   headerConfig,
+  helpKey: helpKeyProp,
   onSuccess,
   submitText,
   dialogClassName,
@@ -164,7 +171,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   const renderHeader =
     renderHeaderProp ||
     (headerConfig
-      ? createCreateHeaderRenderer(formHeaderConfig(headerConfig))
+      ? createCreateHeaderRenderer(formHeaderConfig(headerConfig, helpKeyProp))
       : undefined)
 
   // Same discard confirmation as EditDialog: ESC/X/click-outside/Cancel on a
@@ -243,6 +250,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
         title={resolvedTitle}
         description={description}
         actionsMode='create'
+        helpKey={helpKeyProp ?? headerConfig?.helpKey}
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
         sheetContentClassName={getSheetClassName(dialogClassName)}
         sheetTitleClassName='text-base'

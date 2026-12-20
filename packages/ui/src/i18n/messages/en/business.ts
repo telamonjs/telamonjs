@@ -125,6 +125,8 @@ export const business = {
     newTab: '(opens in a new tab)',
     copyLink: 'Copy link',
     copyLinkItem: 'Copy link: {item}',
+    openAsPage: 'Open as page',
+    openAsPageItem: 'Open as page: {item}',
     linkCopied: 'Link copied',
     copyFailed: 'Could not copy. Copy the link below.',
     link: 'Link to this article',

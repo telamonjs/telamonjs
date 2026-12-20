@@ -6,7 +6,10 @@ import type { DialogHeaderConfig } from '../../types/dialog-header'
  * saved value while the user types a new one
  */
 export function formHeaderConfig<T>(
-  config: DialogHeaderConfig<T>
+  config: DialogHeaderConfig<T>,
+  helpKey?: string
 ): DialogHeaderConfig<T> {
-  return config.stats ? { ...config, stats: undefined } : config
+  return config.stats || helpKey !== undefined
+    ? { ...config, stats: undefined, helpKey: helpKey ?? config.helpKey }
+    : config
 }
