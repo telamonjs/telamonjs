@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0
+
+### Minor Changes
+
+- 3242509: `telamonjs lint`'s `i18n-untranslated` no longer reports values that are meant to stay the same as the source locale: list them in `messages/identical.json`, per target locale or `"*"`, as exact `values` or `keys` globs. Values made only of acronyms (`IMEI`, `{count} RFID`) are skipped on their own.
+
 ## 1.24.0
 
 ### Minor Changes

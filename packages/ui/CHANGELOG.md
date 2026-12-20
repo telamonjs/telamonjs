@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.64.0
+
+### Minor Changes
+
+- 3242509: `fmtText.number(v, opts?)` (with `Intl.NumberFormatOptions`) and `fmtText.dateTime(v, style?)` join the hook-free formatters, with the provider's locale and time zone. `TriageQueue` takes `autoFocus`, so its shortcuts work as soon as the first items arrive. `HelpDrawer`'s `getArticles`/`getArticle` may return a Promise: a skeleton shows while it resolves, an error line if it fails, and the articles reload after an async `onRead`/`onUnread`. `AdminHeader` adds `eyebrow` (a line above the title) and `density='compact'` (one slim row for a section header above a toolbar). `SemanticField` takes `href` and `permission` (the value becomes a `RecordLink`) and any node as `value`. The i18n guide documents what `@telamonjs/ui/i18n` offers in Server Components (`msg`, `fmtText`, the messages), now pinned by a test.
+- 75e31a0: Master-detail and empty-state gaps: `FlatTable` and `InfiniteList` take `isRowSelected(row)` to mark the open record's row (`aria-selected`, `data-state="selected"`, selected background); `list.emptyDescriptionReadOnly` is the empty-state text for users who can't create, while `emptyDescription` stays the one for users who can; a toolbar filter on its `defaultValue` no longer counts as filtered, so an empty list opened on it shows its own empty texts instead of "No results found"; `DetailCard` without `icon` renders no placeholder circle.
+- 747d8a3: `AdminShell` top bar fits narrow screens: below `sm` the rail layout's search becomes an icon button, and the new `HeaderAction` (for each item of `headerActions`) drops its label to the icon below `sm` (kept as `aria-label` and tooltip) and, with `priority='low'`, moves into a "⋯" menu while the bar does not fit. A collapsing ListPage toolbar now measures the row after the counter, Export and Refresh left it, so it no longer turns the status buttons into a dropdown when the row already fits.
+- 94e41b9: A `ListPage` or `TabToolbar collapse='auto'` row that still does not fit after its Filters stage no longer scrolls or squeezes its controls: it collapses in stages, each only while the row still does not fit. A `ListPage` moves its counter, Export and Refresh into the "⋯" menu, then status buttons (`TabToolbar.FilterButtons`) become one dropdown that keeps dots and counts, and as a last resort the row wraps onto a second line. Children never shrink below their content, and the row measures itself again when its content grows (counts that load). `onCollapsedChange` now also receives the stage (`TabToolbarCollapseStage`), mirrored in `data-collapsed`; `FilterButtons` takes a `label`.
+
+  Status-button `counts` may give the "no filter" option its own count (its value as a key, e.g. `{ all: 40, OPEN: 12 }`) for statuses that overlap, instead of the sum. `withScope` now sends the scope filters to every toolbar filter's `counts`, as it does to `queryFn`. A `dateRange` URL filter takes `apiValue: 'utcDay'` for date-only values stored at midnight UTC. A single custom bulk action is shown as a button instead of alone in the "more" menu.
+
 ## 1.63.0
 
 ### Minor Changes

@@ -1,5 +1,14 @@
 # Changelog
 
+## ui 1.64.0, cli 1.25.0 (2026-12-19)
+
+- `@telamonjs/ui` toolbars: a `ListPage` or `TabToolbar collapse='auto'` row that still does not fit collapses in stages instead of scrolling or squeezing: select filters into the Filters panel, then (ListPage) counter, Export and Refresh into the "⋯" menu, then status buttons into one dropdown with dots and counts, then the row wraps. Controls never shrink below their content; `onCollapsedChange` receives the stage (`TabToolbarCollapseStage`), also in `data-collapsed`; `FilterButtons` takes `label`.
+- `@telamonjs/ui` lists: `counts` may give the "no filter" option its own count (its value as a key) for statuses that overlap; `withScope` scopes every filter's `counts`; `dateRange` URL filters take `apiValue: 'utcDay'`; a single custom bulk action is a button.
+- `@telamonjs/ui` components and i18n: `fmtText.number` and `fmtText.dateTime`; `TriageQueue` `autoFocus`; async `HelpDrawer` articles with a loading skeleton; `AdminHeader` `eyebrow` and `density='compact'`; `SemanticField` `href`/`permission` and node values; the i18n guide covers Server Components.
+- `@telamonjs/ui` shell: new `HeaderAction` for `AdminShell` `headerActions`: its label drops to the icon below `sm` (kept as `aria-label` and tooltip) and `priority='low'` moves it into a "⋯" menu while the top bar does not fit; the rail layout's search is an icon button below `sm`. The top bar no longer overflows on a phone.
+- `@telamonjs/ui` master-detail and empty states: `FlatTable` and `InfiniteList` take `isRowSelected` for the open record's row; `list.emptyDescriptionReadOnly` for users who can't create; a toolbar filter on its `defaultValue` is not "filtered" (the list's own empty texts show); `DetailCard` without `icon` draws no placeholder circle. A collapsing ListPage toolbar measures the row after the counter, Export and Refresh left it.
+- `@telamonjs/cli` `telamonjs lint`: `i18n-untranslated` skips values listed in `messages/identical.json` (per locale, exact values or key globs) and values made only of acronyms.
+
 ## ui 1.63.0 (2026-12-19)
 
 - `@telamonjs/ui` a `ListPage` toolbar no longer hides Refresh, Add or Export off the right edge when the desktop row does not fit (a side panel open): its `select` filters move into the Filters panel, counted on its badge, while search, status buttons and actions stay; `list.toolbar.collapse: false` keeps the sideways scroll. `TabToolbar` adds `onCollapsedChange` and finds `TabToolbar.Secondary` inside fragments.
