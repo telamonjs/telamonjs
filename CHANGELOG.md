@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.65.0 (2026-12-19)
+
+- `@telamonjs/ui` `QueueTabbedDashboard` toolbars follow the `TabToolbar` rules: the Real time and History rows are `collapse='auto'` with one control height, so the search no longer squeezes when the row is narrow (a side panel open); the History date range moves into "Filters", the status buttons (dots, counts, "All" last) become a "Status" dropdown, then the row wraps. Status buttons use `filter-button-<value>` test ids. `TabToolbar` controls are 40 px tall on phones (below `md`) and 32 px from `md`, like a `ListPage` toolbar; its search uses 16 px text on phones and `FilterButtons` buttons carry `aria-pressed`.
+
 ## ui 1.64.0, cli 1.25.0 (2026-12-19)
 
 - `@telamonjs/ui` toolbars: a `ListPage` or `TabToolbar collapse='auto'` row that still does not fit collapses in stages instead of scrolling or squeezing: select filters into the Filters panel, then (ListPage) counter, Export and Refresh into the "⋯" menu, then status buttons into one dropdown with dots and counts, then the row wraps. Controls never shrink below their content; `onCollapsedChange` receives the stage (`TabToolbarCollapseStage`), also in `data-collapsed`; `FilterButtons` takes `label`.
