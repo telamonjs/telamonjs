@@ -88,6 +88,12 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
    * the record, `null` while it loads.
    */
   actions?: React.ReactNode | ((item: T | null) => React.ReactNode)
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey` (default and
+   * `headerConfig` headers). Wins over `headerConfig.helpKey`.
+   */
+  helpKey?: string
   /** Extra dialog className, merged over the `size` preset (and applied to the mobile Sheet minus w-/h- utilities) */
   dialogClassName?: string
   /** Dialog height: 'auto' (default, capped at 90vh) or 'full' (`h-[min(800px,85vh)]`, body scrolls). */
@@ -187,8 +193,9 @@ export function ViewDialog<T extends Record<string, unknown>>({
   description,
   renderContent,
   renderHeader: renderHeaderProp,
-  headerConfig,
+  headerConfig: headerConfigProp,
   actions,
+  helpKey: helpKeyProp,
   dialogClassName,
   dialogHeight,
   size = 'full',
@@ -204,6 +211,11 @@ export function ViewDialog<T extends Record<string, unknown>>({
   const t = useTelamonjsT()
   // Same rule as CrudDialogShell: full screen on a phone unless forced
   const isMobile = useIsMobile() && !forceDesktopMode
+  const helpKey = helpKeyProp ?? headerConfigProp?.helpKey
+  const headerConfig =
+    headerConfigProp && helpKey !== headerConfigProp.helpKey
+      ? { ...headerConfigProp, helpKey }
+      : headerConfigProp
   // Use renderHeader prop if provided, otherwise create from headerConfig
   const renderHeader =
     renderHeaderProp ||
@@ -430,6 +442,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
       actionsMode='view'
       actionsItem={data ?? null}
       actions={actions as HeaderActionsOverride<unknown> | undefined}
+      helpKey={helpKey}
       customHeader={
         renderHeader && data ? <>{renderHeader(data)}</> : undefined
       }

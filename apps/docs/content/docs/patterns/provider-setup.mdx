@@ -279,11 +279,12 @@ See [One checker for the whole app](/docs/getting-started/crud-config#one-checke
 ### Dialog defaults (optional)
 
 A control every dialog header should carry (a help button) goes in `DialogDefaultsProvider`,
-next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog` and your own dialogs
-built on `DialogHeaderContent`:
+next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog`, `DialogFrame`,
+`SplitDialogFrame` and your own dialogs built on `DialogHeaderContent`; each dialog's `helpKey`
+tells it the topic:
 
 ```tsx
-<DialogDefaultsProvider headerActions={({ title }) => <HelpButton topic={title} />}>
+<DialogDefaultsProvider headerActions={({ helpKey }) => helpKey && <HelpButton topic={helpKey} />}>
   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
 </DialogDefaultsProvider>
 ```

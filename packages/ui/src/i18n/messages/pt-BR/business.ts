@@ -122,6 +122,8 @@ export const business = {
     newTab: '(abre em uma nova aba)',
     copyLink: 'Copiar link',
     copyLinkItem: 'Copiar link: {item}',
+    openAsPage: 'Abrir como página',
+    openAsPageItem: 'Abrir como página: {item}',
     linkCopied: 'Link copiado',
     copyFailed: 'Não foi possível copiar. Copie o link abaixo.',
     link: 'Link deste artigo',

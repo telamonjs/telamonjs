@@ -594,6 +594,12 @@ export interface DialogConfig<T> {
    * ```
    */
   headerConfig?: DialogHeaderConfig<T>
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`. Wins over
+   * `headerConfig.helpKey`.
+   */
+  helpKey?: string
   /** Custom render function for dialog content */
   renderContent?: (item: T) => React.ReactNode
   /** Use tabs for sections (default: true for edit and create dialogs) */

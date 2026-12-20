@@ -3811,20 +3811,41 @@ declare it once with `DialogDefaultsProvider` instead of repeating `actions` in 
 import { DialogDefaultsProvider } from '@telamonjs/ui'
 
 <DialogDefaultsProvider
-  headerActions={({ mode, title, item }) => (
-    <HelpButton topic={title} mode={mode} recordId={(item as { id?: string } | null)?.id} />
-  )}
+  headerActions={({ mode, helpKey, item }) =>
+    helpKey && <HelpButton topic={helpKey} mode={mode} recordId={(item as { id?: string } | null)?.id} />
+  }
 >
   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
 </DialogDefaultsProvider>
 ```
 
-`headerActions` receives what the header knows: `mode` (`'view'`, `'edit'`, `'create'` or
-`'portal'`), the `title` it shows, and the record as `item` (`null` in create and while the
-record loads). It renders in the CrudConfig view/edit/create dialogs (with or without
-`headerConfig`), `ViewDialog`, `EditDialog`, `CreateDialog`, `ViewPortalDialog` and any
-`DialogHeaderContent` you place in your own dialog (`DialogFrame` / `SplitDialogFrame` with a
-`renderHeader`). A `renderHeader` that draws its own JSX is left alone.
+`headerActions` receives what the header knows: `mode` (`'view'`, `'edit'`, `'create'`,
+`'portal'` or `'frame'`), the `title` it shows, the record as `item` (`null` in create, in a
+frame and while the record loads) and the dialog's `helpKey`. It renders in the CrudConfig
+view/edit/create dialogs (with or without `headerConfig`), `ViewDialog`, `EditDialog`,
+`CreateDialog`, `ViewPortalDialog`, the default header of `DialogFrame` and `SplitDialogFrame`
+(`mode: 'frame'`), and any `DialogHeaderContent` you place in your own dialog. A `renderHeader`
+that draws its own JSX is left alone.
+
+**Which help topic:** the title is translated and may depend on the record, so tag each dialog
+with an id of your own instead: `helpKey` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`,
+`CreateDialog`, `DialogFrame`, `SplitDialogFrame`, on the CrudConfig `dialogs.view` /
+`dialogs.edit` / `dialogs.create` entries, or in `DialogHeaderConfig` (the dialog's prop wins
+over the config's). It reaches `headerActions` as `ctx.helpKey`, `undefined` when not set.
+
+```tsx
+dialogs: {
+  view: { title: o => o.number, helpKey: 'orders.view', renderContent },
+  edit: { title: 'Edit order', helpKey: 'orders.edit' },
+}
+
+<DialogFrame open={open} onOpenChange={setOpen} title='Route' helpKey='routes.map'>
+  …
+</DialogFrame>
+```
+
+`DialogFrame` and `SplitDialogFrame` also take their own `actions` (a node at the right of the
+default header), which replaces the provider default; `null` hides it.
 
 **Precedence:** a dialog's own actions replace the default, they do not add to it —
 `headerConfig.actions`, then the `actions` prop of `ViewDialog` / `ViewPortalDialog`, then the
@@ -5406,11 +5427,12 @@ See [One checker for the whole app](/docs/getting-started/crud-config#one-checke
 ### Dialog defaults (optional)
 
 A control every dialog header should carry (a help button) goes in `DialogDefaultsProvider`,
-next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog` and your own dialogs
-built on `DialogHeaderContent`:
+next to the shell. It reaches the CrudConfig dialogs, `ViewPortalDialog`, `DialogFrame`,
+`SplitDialogFrame` and your own dialogs built on `DialogHeaderContent`; each dialog's `helpKey`
+tells it the topic:
 
 ```tsx
-<DialogDefaultsProvider headerActions={({ title }) => <HelpButton topic={title} />}>
+<DialogDefaultsProvider headerActions={({ helpKey }) => helpKey && <HelpButton topic={helpKey} />}>
   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
 </DialogDefaultsProvider>
 ```
@@ -20487,9 +20509,9 @@ Source: apps/docs/content/docs/components/help-drawer.mdx
 A right-side drawer with your app's help articles for the screen the user is on. It opens when the
 URL has the param (`?help=<key>`, so a link can open it and it survives a reload), shows the
 articles you return for that key under "On this screen", and closing it removes the param.
-Articles are structured data, not markdown: a title, a summary, "Before you start", numbered
-steps, "If something goes wrong", a video link, tips, related links, the day the article was last
-reviewed and the day the user read it.
+Articles are structured data, not markdown: a title, a summary, a free-form body, "Before you
+start", numbered steps, "If something goes wrong", a video link, tips, related links, a link to the
+article's own page, the day the article was last reviewed and the day the user read it.
 
 ```tsx
 'use client'
@@ -20559,6 +20581,16 @@ export function Help() {
 - **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
   title and a body), "Tips", "Related" links, and "Reviewed on" the `checkedAt` day (date-only,
   no time-zone shift). "Mark as read" shows only with `onRead`, and calls it with the article id.
+- **Free-form body**: `content` (any `ReactNode`: headings, tables) renders right after the
+  summary, ahead of the steps, neither numbered nor muted. `steps` is optional, so an article can
+  be `content` alone.
+- **Open as page**: with `href`, an icon link next to the title (beside "Copy link" when both
+  exist) navigates to it, named "Open as page: <title>" with the short "Open as page" as its hint.
+- **Width**: `size` sets the width from `sm` up: `'md'` (448 px, default), `'lg'` (576 px) or
+  `'xl'` (672 px). Phones always get the full width.
+- **Over a dialog**: opened while a modal dialog is open, the drawer stacks above it; Esc and the
+  X close only the drawer, focus goes back to where it was in the dialog, and clicks inside the
+  drawer leave the dialog open.
 - **Sections** (each shown only when given): a video `media` link under the summary (opens in a new
   tab, `rel="noopener noreferrer"`, not embedded), "Before you start" (`before`), the steps (a step
   without `title` renders its body alone), "If something goes wrong" (`troubleshooting`, each a
@@ -20621,6 +20653,7 @@ const importProducts: HelpArticle = {
     onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
+    size: { description: "Width from sm up: 'md' 448 px, 'lg' 576 px, 'xl' 672 px (full width on phones)", type: "'md' | 'lg' | 'xl'", default: "'md'" },
   }}
 />
 
@@ -20631,13 +20664,15 @@ const importProducts: HelpArticle = {
     id: { description: 'Unique id, passed to onRead / onUnread and used by "Copy link"', type: 'string', required: true },
     title: { description: 'Article heading', type: 'I18nText', required: true },
     summary: { description: 'One or two lines under the title', type: 'I18nText' },
+    content: { description: 'Free-form body after the summary, ahead of the steps (not numbered, not muted)', type: 'ReactNode' },
     before: { description: 'Shown under "Before you start", ahead of the steps', type: 'ReactNode[]' },
-    steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>', required: true },
+    steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>' },
     troubleshooting: { description: 'Shown under "If something goes wrong", after the steps', type: 'Array<{ problem: ReactNode; fix: ReactNode }>' },
     media: { description: 'A video as an external link (new tab), not embedded', type: "{ kind: 'video'; href: string; title: I18nText }" },
     tips: { description: 'Shown under "Tips"', type: 'ReactNode[]' },
     related: { description: 'Shown under "Related" as links', type: 'Array<{ title: I18nText; href: string }>' },
     checkedAt: { description: 'Day the article was last reviewed (date-only)', type: 'Date | string' },
+    href: { description: 'Shows an "Open as page" icon link next to the title, navigating here', type: 'string' },
     readAt: { description: 'When the user read it: "Read on <date>", and "Mark as unread" instead of "Mark as read"', type: 'Date | string' },
   }}
 />

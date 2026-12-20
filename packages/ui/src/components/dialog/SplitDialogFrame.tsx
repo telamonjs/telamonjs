@@ -22,6 +22,8 @@ import {
   MOBILE_FULLSCREEN_SHEET,
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
+import { withHeaderActions } from './header-parts'
+import { useHeaderActionsResolver } from "../../providers/DialogDefaultsProvider"
 
 export interface SplitDialogFrameProps {
   /** Whether the dialog is open */
@@ -42,8 +44,19 @@ export interface SplitDialogFrameProps {
   height?: string
   /** Force desktop mode (Dialog) even on mobile */
   forceDesktopMode?: boolean
-  /** Custom header renderer (replaces default title) */
+  /** Custom header renderer (replaces default title and its `actions`) */
   renderHeader?: () => React.ReactNode
+  /**
+   * Extra controls at the right of the default header (e.g. a help button).
+   * Replaces the `DialogDefaultsProvider` default (asked with `mode: 'frame'`);
+   * `null` hides it. Ignored with `renderHeader`, which owns the whole header.
+   */
+  actions?: React.ReactNode
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`.
+   */
+  helpKey?: string
   /** Left panel content (form, settings, etc.) */
   sidePanel: React.ReactNode
   /**
@@ -106,9 +119,16 @@ export function SplitDialogFrame({
   mainPanelHint,
   footer,
   className,
+  actions,
+  helpKey,
 }: SplitDialogFrameProps) {
   const isMobileDetected = useIsMobile()
   const isMobile = isMobileDetected && !forceDesktopMode
+  const resolveActions = useHeaderActionsResolver()
+  // Only the default header asks: renderHeader owns its controls
+  const headerActions = renderHeader
+    ? null
+    : resolveActions(actions, { mode: 'frame', title, item: null, helpKey })
 
   // Mobile: stacked layout, the whole screen; header and footer never scroll
   if (isMobile) {
@@ -125,7 +145,7 @@ export function SplitDialogFrame({
             ) : (
               // pr-12 clears the close button
               <div className="px-4 py-4 pr-12 border-b">
-                <SheetTitle className="truncate">{title}</SheetTitle>
+                {withHeaderActions(<SheetTitle className="truncate">{title}</SheetTitle>, headerActions)}
               </div>
             )}
           </div>
@@ -175,7 +195,7 @@ export function SplitDialogFrame({
           </>
         ) : (
           <div className="px-6 py-4 border-b shrink-0">
-            <DialogTitle className="text-lg">{title}</DialogTitle>
+            {withHeaderActions(<DialogTitle className="text-lg">{title}</DialogTitle>, headerActions)}
           </div>
         )}
 

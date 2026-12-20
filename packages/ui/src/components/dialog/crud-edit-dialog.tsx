@@ -95,6 +95,7 @@ export function CrudEditDialog<TData>({
         description={text(edit.description)}
         renderHeader={edit.renderHeader}
         headerConfig={edit.headerConfig}
+        helpKey={edit.helpKey}
         headerRow={headerRow as DialogData<TData> | undefined}
         submitText={t('common.save')}
         size={edit.size ?? 'auto'}

@@ -1,15 +1,15 @@
 'use client'
 
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Link2, PlayCircle } from 'lucide-react'
+import { Link2, Maximize2, PlayCircle } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
 import type { I18nText } from '../../i18n/msg'
 import { useUrlSync } from '../../hooks/useUrlSync'
 import { fold } from '../../utils/fold'
-import { Button } from '../../ui/button'
+import { Button, buttonVariants } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Skeleton } from '../../ui/skeleton'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../ui/sheet'
@@ -20,10 +20,15 @@ export interface HelpArticle {
   id: string
   title: I18nText
   summary?: I18nText
+  /**
+   * A free-form body (headings, tables, any markup), rendered after `summary` and
+   * ahead of the steps, neither numbered nor muted.
+   */
+  content?: ReactNode
   /** Rendered under "Before you start", ahead of the steps. */
   before?: ReactNode[]
   /** Numbered steps; a step without `title` is a single text. */
-  steps: Array<{ title?: I18nText; body: ReactNode }>
+  steps?: Array<{ title?: I18nText; body: ReactNode }>
   /** Rendered under "If something goes wrong", after the steps. */
   troubleshooting?: Array<{ problem: ReactNode; fix: ReactNode }>
   /** A video, as an external link that opens in a new tab (not embedded). */
@@ -32,6 +37,8 @@ export interface HelpArticle {
   related?: Array<{ title: I18nText; href: string }>
   /** The day the article was last reviewed (date-only, no time-zone shift). */
   checkedAt?: Date | string
+  /** Shows an "Open as page" icon link next to the title, navigating to this URL (e.g. the article's own page). */
+  href?: string
   /** When the user read it: shows "Read on <date>" and replaces "Mark as read" (with `onUnread`, by "Mark as unread"). */
   readAt?: Date | string
 }
@@ -60,7 +67,11 @@ export interface HelpDrawerProps {
   onUnread?: (articleId: string) => void | Promise<void>
   /** Drawer title. Default: "Help". */
   title?: I18nText
+  /** Drawer width from `sm` up: `'md'` 448 px (default), `'lg'` 576 px, `'xl'` 672 px. Always full width on phones. */
+  size?: 'md' | 'lg' | 'xl'
 }
+
+const DRAWER_WIDTH = { md: 'sm:max-w-md', lg: 'sm:max-w-xl', xl: 'sm:max-w-2xl' } as const
 
 /** What "On this screen" shows: the articles, or a fetch still running or failed. */
 type Loaded = readonly HelpArticle[] | 'loading' | 'failed'
@@ -200,12 +211,24 @@ function Article({
   )
   return (
     <article aria-labelledby={headingId} data-testid={`help-article-${article.id}`} className='space-y-3'>
-      {linkTo ? (
+      {linkTo || article.href ? (
         <div className='flex items-start justify-between gap-2'>
           <h3 id={headingId} className='text-base font-semibold text-foreground'>
             {title}
           </h3>
-          <CopyLink title={title} url={() => linkTo(article.id)} />
+          <div className='flex shrink-0 items-start gap-1'>
+            {article.href && (
+              <Link
+                href={article.href}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                aria-label={t('business.help.openAsPageItem', { item: title })}
+                data-tooltip-text={t('business.help.openAsPage')}
+              >
+                <Maximize2 aria-hidden='true' className='h-4 w-4' />
+              </Link>
+            )}
+            {linkTo && <CopyLink title={title} url={() => linkTo(article.id)} />}
+          </div>
         </div>
       ) : (
         <h3 id={headingId} className='text-base font-semibold text-foreground'>
@@ -213,6 +236,7 @@ function Article({
         </h3>
       )}
       {article.summary && <p className='text-sm text-muted-foreground'>{text(article.summary)}</p>}
+      {article.content != null && <div className='text-sm text-foreground'>{article.content}</div>}
       {article.media && (
         <a
           href={article.media.href}
@@ -236,7 +260,7 @@ function Article({
             ))}
           </ul>
         )}
-      {article.steps.length > 0 && (
+      {article.steps && article.steps.length > 0 && (
         <ol className='list-decimal space-y-2 pl-5 text-sm'>
           {article.steps.map((step, i) => (
             <li key={i}>
@@ -378,6 +402,7 @@ export function HelpDrawer({
   onRead,
   onUnread,
   title,
+  size = 'md',
 }: HelpDrawerProps) {
   const t = useTelamonjsT()
   const text = useText()
@@ -387,6 +412,9 @@ export function HelpDrawer({
   const key = getParam(param)
   // bumped after onRead/onUnread settle: an async getArticles brings the new `readAt`
   const [version, setVersion] = useState(0)
+  // Opened by a URL param, the drawer has no Radix trigger to refocus on close:
+  // without this, focus falls to <body> (out of a dialog the drawer opened over)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const articles = useArticles(key, version, getArticles, getArticle)
   const reloading = (fn?: (id: string) => void | Promise<void>) =>
     fn &&
@@ -415,7 +443,21 @@ export function HelpDrawer({
 
   return (
     <Sheet open={!!key} onOpenChange={open => !open && setParam(param, null, { replace: true })}>
-      <SheetContent side='right' className='flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md'>
+      <SheetContent
+        side='right'
+        className={`flex w-full flex-col gap-4 overflow-y-auto ${DRAWER_WIDTH[size]}`}
+        onOpenAutoFocus={() => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={e => {
+          const el = returnFocus.current
+          returnFocus.current = null
+          if (el?.isConnected) {
+            e.preventDefault()
+            el.focus()
+          }
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{text(title) ?? t('business.help.title')}</SheetTitle>
           <SheetDescription>{t('business.help.description')}</SheetDescription>

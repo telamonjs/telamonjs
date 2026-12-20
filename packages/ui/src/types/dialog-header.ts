@@ -161,6 +161,12 @@ export interface DialogHeaderConfig<T = any> {
    * create dialog.
    */
   actions?: ReactNode | ((item: T | null) => ReactNode)
+  /**
+   * App-defined id of the help topic for this dialog, handed to the
+   * `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`. A dialog's own
+   * `helpKey` prop wins over it.
+   */
+  helpKey?: string
   /** Optional: Additional CSS class for the header container */
   className?: string
 }

@@ -70,7 +70,7 @@ export function DialogHeaderContent<T>({
   const title = resolveString(item, config.title, text)
   const subtitle = resolveSubtitle(item, config.subtitle, text)
   // config.actions, else the DialogDefaultsProvider default
-  const actions = resolveActions(config.actions, { mode, title, item })
+  const actions = resolveActions(config.actions, { mode, title, item, helpKey: config.helpKey })
   const hasStats = Boolean(config.stats && item)
   const isMobile = useIsMobile()
   const heading =

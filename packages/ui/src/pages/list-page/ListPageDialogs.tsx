@@ -261,6 +261,7 @@ export function ListPageDialogs<TData>({
             dialogs.create.renderHeader as (() => ReactNode) | undefined
           }
           headerConfig={dialogs.create.headerConfig}
+          helpKey={dialogs.create.helpKey}
           size={dialogs.create.size ?? 'auto'}
           dialogClassName={dialogs.create.dialogClassName}
           dialogHeight={dialogs.create.dialogHeight}

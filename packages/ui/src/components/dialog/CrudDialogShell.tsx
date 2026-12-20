@@ -26,6 +26,7 @@ import {
   MobileDialogContext,
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
+import { withHeaderActions } from './header-parts'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
   useHeaderActionsResolver,
@@ -85,6 +86,8 @@ export interface CrudDialogShellProps {
   actionsItem?: unknown
   /** The dialog's own header actions, replacing the provider default (ViewDialog `actions`) */
   actions?: HeaderActionsOverride<unknown>
+  /** Handed to the header actions as `ctx.helpKey` */
+  helpKey?: string
 
   // --- Mobile (full-screen Sheet) configuration ---
   /** Extra SheetContent classes over the full-screen frame (the app's dialogClassName minus sizes) */
@@ -144,6 +147,7 @@ export function CrudDialogShell({
   actionsMode,
   actionsItem = null,
   actions,
+  helpKey,
   sheetContentClassName,
   sheetBodyClassName,
   sheetHeaderClassName,
@@ -166,20 +170,11 @@ export function CrudDialogShell({
   // own `actions`, else the DialogDefaultsProvider default.
   const resolveActions = useHeaderActionsResolver()
   // Resolved only where the default header renders (not in the status card)
-  const withActions = (titleNode: React.ReactNode) => {
-    const headerActions = resolveActions(actions, { mode: actionsMode, title, item: actionsItem })
-    return headerActions == null || headerActions === false ? (
-      titleNode
-    ) : (
-      <div className='flex items-start justify-between gap-4'>
-        {titleNode}
-        {/* mr-6 clears the close button */}
-        <div data-slot='dialog-header-actions' className='mr-6 flex flex-shrink-0 items-center gap-1'>
-          {headerActions}
-        </div>
-      </div>
+  const withActions = (titleNode: React.ReactNode) =>
+    withHeaderActions(
+      titleNode,
+      resolveActions(actions, { mode: actionsMode, title, item: actionsItem, helpKey })
     )
-  }
 
   // Mobile: the whole screen (Sheet keeps Radix focus trap, Esc and aria).
   // Header and footer never scroll; only the body does.

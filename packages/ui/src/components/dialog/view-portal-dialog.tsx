@@ -305,7 +305,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
 }: ViewPortalDialogProps<T>) {
   const guard = useUnsavedChangesGuard()
   const resolveActions = useHeaderActionsResolver()
-  const { title } = viewDialogProps
+  const { title, helpKey, headerConfig } = viewDialogProps
   // Own `actions`, else the DialogDefaultsProvider default asked as 'portal'
   // (ViewDialog would ask as 'view'); `headerConfig.actions` still wins.
   const portalActions = (item: T | null) =>
@@ -313,6 +313,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
       mode: 'portal',
       title: typeof title === 'function' ? (item ? title(item) : '') : title,
       item,
+      helpKey: helpKey ?? headerConfig?.helpKey,
     })
 
   // Pre-6.6 consumers still pass onEdit/onDelete at runtime (the type already

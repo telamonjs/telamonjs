@@ -243,20 +243,41 @@ declare it once with `DialogDefaultsProvider` instead of repeating `actions` in 
 import { DialogDefaultsProvider } from '@telamonjs/ui'
 
 <DialogDefaultsProvider
-  headerActions={({ mode, title, item }) => (
-    <HelpButton topic={title} mode={mode} recordId={(item as { id?: string } | null)?.id} />
-  )}
+  headerActions={({ mode, helpKey, item }) =>
+    helpKey && <HelpButton topic={helpKey} mode={mode} recordId={(item as { id?: string } | null)?.id} />
+  }
 >
   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
 </DialogDefaultsProvider>
 ```
 
-`headerActions` receives what the header knows: `mode` (`'view'`, `'edit'`, `'create'` or
-`'portal'`), the `title` it shows, and the record as `item` (`null` in create and while the
-record loads). It renders in the CrudConfig view/edit/create dialogs (with or without
-`headerConfig`), `ViewDialog`, `EditDialog`, `CreateDialog`, `ViewPortalDialog` and any
-`DialogHeaderContent` you place in your own dialog (`DialogFrame` / `SplitDialogFrame` with a
-`renderHeader`). A `renderHeader` that draws its own JSX is left alone.
+`headerActions` receives what the header knows: `mode` (`'view'`, `'edit'`, `'create'`,
+`'portal'` or `'frame'`), the `title` it shows, the record as `item` (`null` in create, in a
+frame and while the record loads) and the dialog's `helpKey`. It renders in the CrudConfig
+view/edit/create dialogs (with or without `headerConfig`), `ViewDialog`, `EditDialog`,
+`CreateDialog`, `ViewPortalDialog`, the default header of `DialogFrame` and `SplitDialogFrame`
+(`mode: 'frame'`), and any `DialogHeaderContent` you place in your own dialog. A `renderHeader`
+that draws its own JSX is left alone.
+
+**Which help topic:** the title is translated and may depend on the record, so tag each dialog
+with an id of your own instead: `helpKey` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`,
+`CreateDialog`, `DialogFrame`, `SplitDialogFrame`, on the CrudConfig `dialogs.view` /
+`dialogs.edit` / `dialogs.create` entries, or in `DialogHeaderConfig` (the dialog's prop wins
+over the config's). It reaches `headerActions` as `ctx.helpKey`, `undefined` when not set.
+
+```tsx
+dialogs: {
+  view: { title: o => o.number, helpKey: 'orders.view', renderContent },
+  edit: { title: 'Edit order', helpKey: 'orders.edit' },
+}
+
+<DialogFrame open={open} onOpenChange={setOpen} title='Route' helpKey='routes.map'>
+  …
+</DialogFrame>
+```
+
+`DialogFrame` and `SplitDialogFrame` also take their own `actions` (a node at the right of the
+default header), which replaces the provider default; `null` hides it.
 
 **Precedence:** a dialog's own actions replace the default, they do not add to it —
 `headerConfig.actions`, then the `actions` prop of `ViewDialog` / `ViewPortalDialog`, then the

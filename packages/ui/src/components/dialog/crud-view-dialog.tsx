@@ -99,6 +99,7 @@ export function CrudViewDialog<TData>({
     description: text(view.description),
     renderHeader: view.renderHeader,
     headerConfig: view.headerConfig,
+    helpKey: view.helpKey,
     dialogClassName: view.dialogClassName,
     dialogHeight: view.dialogHeight,
     size: view.size || 'full',
