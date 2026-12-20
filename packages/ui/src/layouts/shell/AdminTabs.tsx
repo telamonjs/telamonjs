@@ -3,6 +3,7 @@
 import { cn } from '../../utils'
 import { ContentTabs, type TabItem, type ContentTabsVariant } from '../content-tabs'
 import { withinSection } from './SectionContext'
+import { PageTabsContext } from './page-chrome'
 
 export interface AdminTabsProps {
   tabs: TabItem[]
@@ -45,22 +46,25 @@ export function AdminTabs({
   className,
 }: AdminTabsProps) {
   return (
-    <ContentTabs
-      tabs={tabs.map(withinSection)}
-      variant={variant}
-      compact={compact}
-      flush
-      value={value}
-      onValueChange={onValueChange}
-      className={cn(
-        fillHeight && [
-          'flex flex-col flex-1 min-h-0',
-          '[&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:mt-0',
-          // The panel scrolls, not the page: the header and the tab strip stay on screen
-          '[&>div:last-child>div]:h-full [&>div:last-child>div]:overflow-y-auto',
-        ],
-        className
-      )}
-    />
+    // the strip (default variant) is a page chrome band, see PAGE_CHROME
+    <PageTabsContext.Provider value>
+      <ContentTabs
+        tabs={tabs.map(withinSection)}
+        variant={variant}
+        compact={compact}
+        flush
+        value={value}
+        onValueChange={onValueChange}
+        className={cn(
+          fillHeight && [
+            'flex flex-col flex-1 min-h-0',
+            '[&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:mt-0',
+            // The panel scrolls, not the page: the header and the tab strip stay on screen
+            '[&>div:last-child>div]:h-full [&>div:last-child>div]:overflow-y-auto',
+          ],
+          className
+        )}
+      />
+    </PageTabsContext.Provider>
   )
 }

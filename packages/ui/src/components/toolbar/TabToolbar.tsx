@@ -35,6 +35,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '../../ui/popover'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
 import { useUrlSync } from '../../hooks/useUrlSync'
 import { useDebounce } from '../../hooks/use-debounce'
+import { PAGE_CHROME } from '../../layouts/shell/page-chrome'
 
 // ============================================================================
 // TYPES
@@ -128,9 +129,11 @@ function TabToolbarRoot({
     <CollapseLevel.Provider value={level}>
       <div
         ref={ref}
+        data-slot='page-toolbar'
         data-collapsed={stage ?? undefined}
         className={cn(
           'grid grid-cols-2 gap-2 px-4 py-2 border-b bg-background',
+          PAGE_CHROME,
           'lg:flex lg:items-center lg:flex-nowrap lg:overflow-x-auto',
           '[&>*]:min-w-0',
           // measured: a child keeps its content width, the stages make room

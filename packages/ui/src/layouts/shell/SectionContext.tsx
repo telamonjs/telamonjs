@@ -14,6 +14,18 @@ export function useInSection(): boolean {
   return useContext(SectionContext)
 }
 
+/**
+ * True in the `header` of an `embedded` `ListPage`: a header there is not the
+ * page's own (`AdminHeaderDefaultsProvider` skips it, as one in a section).
+ */
+export const NestedHeaderContext = createContext(false)
+
+export function useNestedHeader(): boolean {
+  const inEmbeddedList = useContext(NestedHeaderContext)
+  const inSection = useContext(SectionContext)
+  return inEmbeddedList || inSection
+}
+
 /** Marks a section's content (`AdminTabs`/`AdminPortal` wrap each tab's `content`). */
 export function withinSection<T extends { content: ReactNode }>(tab: T): T {
   return {

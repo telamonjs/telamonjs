@@ -10,6 +10,8 @@ import { ListPage } from './ListPage'
 import { AdminHeader } from '../layouts/shell/AdminHeader'
 import { AdminTabs } from '../layouts/shell/AdminTabs'
 import type { CrudConfig } from '../types/crud'
+import { AdminHeaderDefaultsProvider } from '../providers/AdminHeaderDefaultsProvider'
+import { chromeBands, expectChrome, expectSingleBorder } from '../test/page-chrome'
 
 expect.extend(axeMatchers as unknown as Parameters<typeof expect.extend>[0])
 declare module 'vitest' {
@@ -162,6 +164,43 @@ describe('ListPage in a section', () => {
       const slot = (await screen.findByRole('button', { name: 'New rule' })).closest('[data-testid="list-toolbar-slot"]')
       expect(slot).toHaveClass('contents')
       expect(within(slot?.parentElement as HTMLElement).getByRole('button', { name: /atualizar|refresh/i })).toBeInTheDocument()
+    })
+  })
+
+  describe('Page chrome', () => {
+    it('outside a section: the header, then the toolbar, one bottom border each', async () => {
+      renderIn(<List />, { section: false })
+      await screen.findByRole('heading', { name: 'Price rules' })
+      const bands = chromeBands()
+      expect(bands.map(b => b.dataset.slot)).toEqual(['page-header', 'page-toolbar'])
+      bands.forEach(expectSingleBorder)
+      bands.forEach(expectChrome)
+    })
+
+    it('in a section (compact header): the tab strip, then the toolbar; no empty header band', async () => {
+      renderIn(<List />)
+      await screen.findByRole('button', { name: 'New rule' })
+      const bands = chromeBands()
+      expect(bands.map(b => b.dataset.slot)).toEqual(['page-tabs', 'page-toolbar'])
+      bands.forEach(expectSingleBorder)
+    })
+  })
+
+  describe('AdminHeaderDefaultsProvider', () => {
+    const withPin = (ui: React.ReactNode) => (
+      <AdminHeaderDefaultsProvider titleAddon={() => <button>Pin</button>}>{ui}</AdminHeaderDefaultsProvider>
+    )
+
+    it('a standalone ListPage header is the page header: it gets the addon', async () => {
+      renderIn(withPin(<List />), { section: false })
+      await screen.findByRole('heading', { name: 'Price rules' })
+      expect(screen.getAllByRole('button', { name: 'Pin' })).toHaveLength(1)
+    })
+
+    it('an embedded ListPage header is nested: no addon', async () => {
+      renderIn(withPin(<List embedded inSection='full' />), { section: false })
+      await screen.findByRole('heading', { name: 'Price rules' })
+      expect(screen.queryByRole('button', { name: 'Pin' })).not.toBeInTheDocument()
     })
   })
 

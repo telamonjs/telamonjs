@@ -10,6 +10,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ListPageToolbar } from './ListPageToolbar'
 import type { ListConfig } from '../../types/crud'
+import { chromeBands, expectChrome, expectSingleBorder } from '../../test/page-chrome'
 
 let mockIsMobile = true
 vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => mockIsMobile }))
@@ -110,6 +111,14 @@ describe('ListPageToolbar on mobile', () => {
   it('counts the active filters on the Filters button (select + panel chips)', () => {
     renderToolbar({ region: 'north' })
     expect(within(screen.getByTestId('list-filters-trigger')).getByText('1')).toBeInTheDocument()
+  })
+
+  it('the phone toolbar is one chrome band with one bottom border', () => {
+    renderToolbar()
+    const bands = chromeBands()
+    expect(bands.map(b => b.dataset.slot)).toEqual(['page-toolbar'])
+    expectSingleBorder(bands[0])
+    expectChrome(bands[0])
   })
 
   it('shows the counter as small text', () => {

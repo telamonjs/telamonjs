@@ -12,6 +12,12 @@ export type {
   DialogDefaultsProviderProps,
   DialogHeaderActionsContext,
 } from '../providers/DialogDefaultsProvider'
+// App-wide AdminHeader defaults (an addon after every page header's title)
+export { AdminHeaderDefaultsProvider } from '../providers/AdminHeaderDefaultsProvider'
+export type {
+  AdminHeaderDefaultsProviderProps,
+  AdminHeaderTitleAddonContext,
+} from '../providers/AdminHeaderDefaultsProvider'
 // App-wide list defaults (row actions display)
 export { ListDefaultsProvider } from '../providers/ListDefaultsProvider'
 export type { ListDefaultsProviderProps } from '../providers/ListDefaultsProvider'

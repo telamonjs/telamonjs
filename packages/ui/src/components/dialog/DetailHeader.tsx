@@ -21,6 +21,8 @@ export interface DetailHeaderProps<T> {
   actions?: ReactNode
   /** The maximize button, which toggles the `ShellPage` fullscreen (default `true`). */
   maximizable?: boolean
+  /** Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` title addon; `null` hides it. */
+  titleAddon?: ReactNode
   className?: string
 }
 
@@ -38,7 +40,7 @@ export interface DetailHeaderProps<T> {
  * </ShellPage>
  * ```
  */
-export function DetailHeader<T>({ config, item, actions, maximizable = true, className }: DetailHeaderProps<T>) {
+export function DetailHeader<T>({ config, item, actions, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
   // ponytail: no DialogDefaultsProvider fallback here: its default is a dialog's (e.g. a link to this very page)
@@ -66,6 +68,7 @@ export function DetailHeader<T>({ config, item, actions, maximizable = true, cla
         ) : undefined
       }
       allowFullscreen={maximizable}
+      titleAddon={titleAddon}
       // the record's name is not in any tab label: keep it inside a section too
       inSection='full'
       className={className}

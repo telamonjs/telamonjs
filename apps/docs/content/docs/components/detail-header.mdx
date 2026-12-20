@@ -44,6 +44,7 @@ with `detail.layout: 'rail'`, above the rail ([`AdminPortal`](/docs/components/a
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize |
 | `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
+| `titleAddon` | `ReactNode` | - | Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |
 | `className` | `string` | - | Extra classes on the header |
 
 The stats resolve as in the dialogs: `value` may be a literal, a number, a `msg()` or a function of the

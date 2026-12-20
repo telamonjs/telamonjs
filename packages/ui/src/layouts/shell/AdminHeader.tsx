@@ -9,11 +9,13 @@ import { StatusIndicator } from '../../dashboard/StatusIndicator'
 import { type DashboardStatus } from '../../types/dashboard'
 import { useShellPage } from './ShellPageContext'
 import { useIsMobile } from '../../hooks/use-mobile'
-import { useInSection, useListToolbarSlot } from './SectionContext'
+import { useInSection, useListToolbarSlot, useNestedHeader } from './SectionContext'
 import type { IconComponent } from '../../types/menu'
 import { getIcon } from '../../utils/icon'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
+import { PAGE_CHROME } from './page-chrome'
+import { useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
 
 export interface AdminHeaderProps {
   /** Literal or `msg()` (I18nText) */
@@ -28,7 +30,8 @@ export interface AdminHeaderProps {
   /**
    * `'compact'`: one slim row (about 48 px; 56 with an `eyebrow`) for a section
    * header above a toolbar: smaller icon and title, the description on the title's
-   * line. Default `'default'`. Without the bottom border: `className='border-b-0'`.
+   * line. Default `'default'`. Both keep the 1px bottom border that separates
+   * the header from a toolbar under it.
    */
   density?: 'default' | 'compact'
   /**
@@ -36,6 +39,12 @@ export interface AdminHeaderProps {
    * wrap under the title on narrow screens; the actions stay at the right.
    */
   badges?: ReactNode
+  /**
+   * Right after the title, before `badges`, kept on the title's line (e.g. a
+   * "pin this page" control). Replaces the `AdminHeaderDefaultsProvider`
+   * default; `null` hides it on this header.
+   */
+  titleAddon?: ReactNode
   /**
    * Header icon. Accepts a string key resolved via `getIcon()` (preferred in link-mode
    * to avoid dual-instance TS errors) or a direct icon component.
@@ -96,6 +105,7 @@ export function AdminHeader({
   eyebrow,
   density = 'default',
   badges,
+  titleAddon: ownTitleAddon,
   icon,
   status,
   statusLabel,
@@ -110,6 +120,12 @@ export function AdminHeader({
   const text = useText()
   const shell = useShellPage()
   const compact = useInSection() && inSection === 'compact'
+  const nested = useNestedHeader()
+  const titleAddon = useTitleAddon(ownTitleAddon, {
+    title: text(title) ?? '',
+    density,
+    nested,
+  })
   const listSlot = useListToolbarSlot()
   // Phone: one tight line — no description, no fullscreen (the page already fills the screen)
   const isMobile = useIsMobile()
@@ -131,8 +147,10 @@ export function AdminHeader({
     if (!trailing) return null
     return (
       <div
+        data-slot='page-header'
         className={cn(
-          'flex items-center justify-end gap-2 px-4 py-2 border-b shrink-0',
+          'flex items-center justify-end gap-2 px-4 py-2 border-b bg-background shrink-0',
+          PAGE_CHROME,
           className
         )}
       >
@@ -146,6 +164,16 @@ export function AdminHeader({
   const showFullscreen = allowFullscreen && !!onToggle && !isMobile
 
   const dense = density === 'compact'
+  const heading = (
+    <h1
+      className={cn(
+        'min-w-0 max-w-full font-semibold truncate leading-tight',
+        dense ? 'text-base' : 'text-lg'
+      )}
+    >
+      {text(title)}
+    </h1>
+  )
   const hasDescription =
     !isMobile && description != null && description !== false && description !== ''
   const descriptionNode = hasDescription && (
@@ -157,9 +185,11 @@ export function AdminHeader({
 
   return (
     <div
+      data-slot='page-header'
       data-density={density}
       className={cn(
         'flex items-center justify-between border-b bg-background/95 backdrop-blur-sm shrink-0',
+        PAGE_CHROME,
         isMobile ? 'gap-2 px-3 py-2' : dense ? 'gap-2 px-4 py-1.5 min-h-12' : 'px-4 py-3',
         className
       )}
@@ -177,14 +207,15 @@ export function AdminHeader({
             </div>
           )}
           <div className={cn('flex items-center gap-x-2 gap-y-1', dense ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
-            <h1
-              className={cn(
-                'min-w-0 max-w-full font-semibold truncate leading-tight',
-                dense ? 'text-base' : 'text-lg'
-              )}
-            >
-              {text(title)}
-            </h1>
+            {titleAddon != null && titleAddon !== false ? (
+              // the addon stays on the title's line: the title truncates first
+              <div className='flex min-w-0 max-w-full items-center gap-1.5'>
+                {heading}
+                <div className='flex shrink-0 items-center'>{titleAddon}</div>
+              </div>
+            ) : (
+              heading
+            )}
             {badges}
             {dense && descriptionNode}
           </div>

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { useState, useEffect, useId } from 'react'
+import { useState, useEffect, useId, useContext } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import { Badge } from '../ui/badge'
@@ -11,6 +11,7 @@ import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
 import { getIcon } from '../utils/icon'
+import { PAGE_CHROME, PageTabsContext } from './shell/page-chrome'
 
 /** Resolve string-or-component icon to a renderable component. */
 function resolveIcon(icon: string | IconComponent): IconComponent {
@@ -144,6 +145,8 @@ export function ContentTabs({
 }: ContentTabsProps) {
   const t = useTelamonjsT()
   const text = useText()
+  // Right under the page header (AdminTabs): the strip is a chrome band
+  const pageChrome = useContext(PageTabsContext)
   // For variant="default", use internal state when there is no external control
   const [internalValue, setInternalValue] = useState(
     defaultValue ?? tabs[0]?.value
@@ -234,9 +237,12 @@ export function ContentTabs({
       >
         {/* Tabs container - AdminForm style */}
         <div
+          data-slot={pageChrome ? 'page-tabs' : undefined}
           className={cn(
             'relative border-b border-border bg-gradient-to-r from-muted/40 to-muted/30',
-            !flush && 'rounded-t-2xl'
+            !flush && 'rounded-t-2xl',
+            // opaque under the gradient: it hides the header's shadow
+            pageChrome && ['bg-background', PAGE_CHROME]
           )}
         >
           {/* Left arrow */}
@@ -371,7 +377,8 @@ export function ContentTabs({
                   fillHeight && 'h-full overflow-y-auto'
                 )}
               >
-                {tab.content}
+                {/* a ContentTabs inside a panel is not page chrome */}
+                <PageTabsContext.Provider value={false}>{tab.content}</PageTabsContext.Provider>
               </div>
             )
           })}
