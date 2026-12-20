@@ -546,7 +546,13 @@ export function ListPage<TData>({
             onRefresh={handleRefresh}
             exportMenu={exportMenu}
             onAdd={handleAdd}
-            hasActiveQuery={Boolean(search) || Object.keys(allFilters).length > 0}
+            hasActiveQuery={
+              Boolean(search) ||
+              // a toolbar filter on its `defaultValue` is how the list opens, not a filter
+              Object.entries(allFilters).some(
+                ([k, v]) => list.toolbar?.filters?.find(f => f.key === k)?.defaultValue !== v
+              )
+            }
             activeFilters={allFilters}
           />
         </div>

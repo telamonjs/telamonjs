@@ -107,7 +107,7 @@ export function ListPageTable<TData>({
   // Only invite adding when the "New" button exists (same `hasCreateDialog` decision)
   const emptyDescription = hasActiveQuery
     ? t('list.noResultsDescription')
-    : (text(list.emptyDescription) ??
+    : (text(hasCreateDialog ? list.emptyDescription : (list.emptyDescriptionReadOnly ?? list.emptyDescription)) ??
       t(hasCreateDialog ? 'list.emptyDescriptionNewItem' : 'list.emptyDescriptionNoCreate'))
   const retry = () => void onRefresh()
   // `meta.exportOnly` columns feed only the export (ListPageToolbar)

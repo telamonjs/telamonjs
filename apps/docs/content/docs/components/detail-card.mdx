@@ -42,7 +42,7 @@ export default function UserDetail({ user }) {
   type={{
     title: { description: 'Card title (optional if using only children)', type: 'I18nText' },
     description: { description: 'Description shown below the title', type: 'I18nText' },
-    icon: { description: 'Icon shown next to the title', type: 'LucideIcon' },
+    icon: { description: 'Icon shown next to the title (none without it)', type: 'LucideIcon' },
     headerBadge: { description: 'Badge or element in the top-right corner of the header', type: 'React.ReactNode' },
     fields: {
       description: 'Fields rendered automatically as DetailField rows',

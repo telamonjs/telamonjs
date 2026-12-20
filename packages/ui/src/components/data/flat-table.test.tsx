@@ -103,6 +103,18 @@ describe('FlatTable', () => {
     })
   })
 
+  describe('Selected row', () => {
+    it('isRowSelected marks that row only', () => {
+      render(<FlatTable data={rows} columns={columns} rowKey={(r) => r.id} isRowSelected={(r) => r.id === rows[1].id} />)
+      const body = screen.getAllByRole('rowgroup')[1]
+      const [first, second] = within(body).getAllByRole('row')
+      expect(second).toHaveAttribute('aria-selected', 'true')
+      expect(second).toHaveAttribute('data-state', 'selected')
+      expect(second.className).toContain('bg-primary/10')
+      expect(first).not.toHaveAttribute('aria-selected')
+    })
+  })
+
   describe('Accessibility', () => {
     it('has no axe violations with clickable rows', async () => {
       const { container } = render(<FlatTable data={rows} columns={columns} onRowClick={() => {}} rowLabel={(r) => r.name} />)

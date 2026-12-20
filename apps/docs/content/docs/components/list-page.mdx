@@ -240,6 +240,27 @@ keeps it.
 
 ---
 
+## Empty state
+
+An empty list shows `list.emptyTitle` and `list.emptyDescription`. The description invites
+adding only when the "New" button shows; set `emptyDescriptionReadOnly` for the users who can't
+create (without it, `emptyDescription` shows to both):
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  emptyTitle: 'No approvals yet',
+  emptyDescription: 'Request the first approval with "New".',
+  emptyDescriptionReadOnly: 'Approvals requested for you show up here.',
+},
+```
+
+With a search, or a toolbar filter off its `defaultValue`, the list says "No results found"
+instead. A filter the list opens on (its `defaultValue`) is not a search: the empty texts above
+still show.
+
+---
+
 ## Embedded (Dashboard Tabs)
 
 Inside a tabbed dashboard (`ShellPage` + `AdminHeader` + `AdminTabs`), render the list with

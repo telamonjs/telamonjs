@@ -112,4 +112,9 @@ describe('DetailCardHeader', () => {
     expect(screen.getByTestId('badge')).toBeInTheDocument()
     expect(screen.getByTestId('action')).toBeInTheDocument()
   })
+
+  it('renders no icon (not a placeholder circle) when none is given', () => {
+    const { container } = render(<DetailCardHeader title='No icon' />)
+    expect(container.querySelector('svg')).toBeNull()
+  })
 })

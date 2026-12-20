@@ -290,9 +290,15 @@ export interface ListConfig<T> {
   /**
    * Empty-state description; same rules as `emptyTitle`. Default: "Start by adding a new item"
    * when the "New" button shows, else a neutral "There are no items to show yet" (no `form`,
-   * no `dialogs.create`, or `permissions.create` denied).
+   * no `dialogs.create`, or `permissions.create` denied). Set alone, it shows in both cases;
+   * with `emptyDescriptionReadOnly` it is the text for users who can create.
    */
   emptyDescription?: I18nText
+  /**
+   * Empty-state description when the "New" button does not show (no create dialog or
+   * `permissions.create` denied). Default: `emptyDescription`, else the neutral text.
+   */
+  emptyDescriptionReadOnly?: I18nText
   /**
    * Empty-state icon: a Lucide icon name, like the dialog header's `icon` (e.g. the
    * module's menu icon). Shown for an empty list and for a search with no results.
