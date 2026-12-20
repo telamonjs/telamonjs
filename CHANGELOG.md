@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.67.0 (2026-12-20)
+
+- `@telamonjs/ui` page chrome: `AdminHeader` (both densities), the `AdminTabs` strip, `TabToolbar` and the `ListPage` toolbar (desktop, phone, active-filter row) keep one 1px bottom border each and carry `data-slot="page-header" | "page-tabs" | "page-toolbar"`; only the last of them casts a soft shadow onto the content (dark mode tuned), also when the toolbar sits inside a section's scrolling content. `<ShellPage chromeShadow={false}>` or `data-chrome-shadow="off"` on any ancestor turns the shadow off. New `AdminHeaderDefaultsProvider` (`titleAddon={({ title, density, nested }) => ReactNode}`, `includeNested?`) renders a control after the title of every page-level `AdminHeader`/`DetailHeader`; `titleAddon` on those headers replaces it, `null` opts out. Drop a `className="border-b-0"` on an `AdminHeader` above a toolbar to get the separating line back.
+
 ## ui 1.66.0 (2026-12-20)
 
 - `@telamonjs/ui` help per dialog, a wider help drawer and articles that open as a page: `helpKey?: string` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`, `CreateDialog`, `DialogFrame`, `SplitDialogFrame`, the CrudConfig `dialogs.view|edit|create` entries and `DialogHeaderConfig` (the dialog's prop wins), handed to `DialogDefaultsProvider` `headerActions` as `ctx.helpKey`. `DialogFrame` and `SplitDialogFrame` render header actions in their default header (their own `actions?: ReactNode`, else the provider default with the new `mode: 'frame'`; `renderHeader` still wins). `HelpDrawer` `size?: 'md' | 'lg' | 'xl'`; `HelpArticle.href` shows an "Open as page" icon link, `HelpArticle.content` is a free-form body after the summary, and `steps` is optional. A `HelpDrawer` opened over a modal dialog returns focus to the dialog when it closes (it fell to `<body>`).
