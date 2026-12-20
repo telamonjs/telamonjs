@@ -359,6 +359,55 @@ describe('TabToolbar.StatsPills', () => {
   it('has the height of the other toolbar controls', () => {
     const Icon = () => null
     render(<TabToolbar.StatsPills items={[{ key: 'a', label: 'Online', value: 3, icon: Icon, color: '' }]} />)
-    expect(screen.getByText('Online').parentElement).toHaveClass('h-8')
+    expect(screen.getByText('Online').parentElement).toHaveClass('h-10', 'md:h-8')
+  })
+})
+
+describe('TabToolbar control height', () => {
+  it('gives every control the same height: h-10 on phones (touch), h-8 from md', () => {
+    const Icon = () => null
+    const { container } = render(
+      <TabToolbar>
+        <TabToolbar.Search placeholder='Search' value='' onChange={vi.fn()} />
+        <TabToolbar.Select aria-label='Region' options={[{ value: 'a', label: 'A' }]} value='a' onChange={vi.fn()} />
+        <TabToolbar.FilterButtons
+          label='Status'
+          options={[{ value: 'all', label: 'All' }, { value: 'on', label: 'On', count: 2 }]}
+          value='all'
+          onChange={vi.fn()}
+          showAll
+        />
+        <TabToolbar.FilterSelect label='Kind' options={[{ value: 'all', label: 'All' }, { value: 'x', label: 'X' }]} value='all' onChange={vi.fn()} />
+        <TabToolbar.PeriodSelector aria-label='Period' options={[{ value: '7d', label: '7d' }]} value='7d' onChange={vi.fn()} />
+        <TabToolbar.StatsPills items={[{ key: 'a', label: 'Online', value: 3, icon: Icon, color: '' }]} />
+        <TabToolbar.LiveIndicator connected onlineLabel='Live' />
+        <TabToolbar.AutoRefresh enabled onToggle={vi.fn()} />
+        <TabToolbar.Fullscreen isFullscreen={false} onToggle={vi.fn()} />
+        <TabToolbar.Refresh onClick={vi.fn()} />
+        <TabToolbar.AddButton onClick={vi.fn()} label='New' />
+      </TabToolbar>
+    )
+    const controls = [
+      ...container.querySelectorAll<HTMLElement>('button, input, [role="combobox"], [role="group"]'),
+      screen.getByText('Online').parentElement!,
+      screen.getByText('Live'),
+    ]
+    // the period group is a plain flex row around its buttons, not a control box
+    const boxes = controls.filter(el => el.getAttribute('aria-label') !== 'Period')
+    expect(boxes.length).toBeGreaterThan(10)
+    for (const el of boxes) expect(el, el.outerHTML.slice(0, 100)).toHaveClass('h-10', 'md:h-8')
+  })
+
+  it('marks the chosen status button as pressed', () => {
+    render(
+      <TabToolbar.FilterButtons
+        options={[{ value: 'all', label: 'All' }, { value: 'on', label: 'On' }]}
+        value='on'
+        onChange={vi.fn()}
+        showAll
+      />
+    )
+    expect(screen.getByTestId('filter-button-on')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('filter-button-all')).toHaveAttribute('aria-pressed', 'false')
   })
 })

@@ -114,6 +114,8 @@ export function getFilterOptions(t: T): {
   label: string
   /** Optional pill icon — only HistoricoTab's toolbar renders it. */
   icon?: ReactNode
+  /** Status dot of the toolbar buttons (HistoricoTab) */
+  dot?: string
   statuses: string[]
 }[] {
   return [
@@ -127,12 +129,14 @@ export function getFilterOptions(t: T): {
       value: 'completed',
       label: t('queue.statusPlural.completed'),
       icon: <CheckCircle className='h-3.5 w-3.5' />,
+      dot: 'bg-green-500',
       statuses: ['completed'],
     },
     {
       value: 'failed',
       label: t('queue.statusPlural.failed'),
       icon: <XCircle className='h-3.5 w-3.5' />,
+      dot: 'bg-red-500',
       statuses: ['failed'],
     },
   ]

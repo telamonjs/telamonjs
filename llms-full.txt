@@ -10192,7 +10192,10 @@ when the row changes stage (`stage` is `null` when it is whole again), to move c
 (a `ListPage` moves its `select` filters into its Filters panel at `'filters'`, and its counter and
 actions into a "⋯" menu at `'actions'`).
 
-Every control has the same height (`h-8`), the stat pills included.
+Every control has the same height, the stat pills and the live indicator included: `h-10` on
+phones (below `md`, a touch target, like a `ListPage` toolbar there) and `h-8` from `md`. The
+search field uses 16 px text on phones, so iOS does not zoom into it. A `FilterButtons` button
+says whether it is the chosen one with `aria-pressed`.
 
 ### Search in the URL
 
@@ -28395,6 +28398,10 @@ Features:
   degradation to polling when SSE is unavailable
 - **History** — completed/failed job history across all queues with search, date
   range filters and aggregate stats
+- **Toolbars** — the Real time and History toolbars are `TabToolbar collapse='auto'` rows: one
+  control height, status buttons with dots and counts ("All" last), and when the row does not fit
+  the History date range moves into "Filters", the status buttons become a "Status" dropdown and
+  the row wraps; nothing shrinks below its content
 - **Queue actions** — pause, resume, clean, retry-all, drain; per-job retry,
   remove, promote; bulk retry/remove; manual job dispatch
 - **Job configuration** — enable/disable jobs (per job or per module), edit cron

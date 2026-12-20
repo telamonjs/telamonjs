@@ -77,7 +77,10 @@ when the row changes stage (`stage` is `null` when it is whole again), to move c
 (a `ListPage` moves its `select` filters into its Filters panel at `'filters'`, and its counter and
 actions into a "⋯" menu at `'actions'`).
 
-Every control has the same height (`h-8`), the stat pills included.
+Every control has the same height, the stat pills and the live indicator included: `h-10` on
+phones (below `md`, a touch target, like a `ListPage` toolbar there) and `h-8` from `md`. The
+search field uses 16 px text on phones, so iOS does not zoom into it. A `FilterButtons` button
+says whether it is the chosen one with `aria-pressed`.
 
 ### Search in the URL
 
