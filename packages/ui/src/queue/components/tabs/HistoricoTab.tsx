@@ -38,6 +38,7 @@ import { subHours } from 'date-fns'
 import { useQueueApi } from '../../api/provider'
 import { useQueueHistoryAll, useCopyToClipboard } from '../../hooks'
 import { TabToolbar } from '../../../components/toolbar/TabToolbar'
+import { Button } from '../../../ui/button'
 import { useQueueLabels } from '../labels-context'
 import { useLocale } from 'next-intl'
 import { useTelamonjsT } from '../../../i18n/use-t'
@@ -206,49 +207,36 @@ export default function HistoricoTab() {
   return (
     <div className='flex h-full flex-col'>
       {/* Toolbar */}
-      <TabToolbar>
-        <TabToolbar.DateRange
-          value={dateRange}
-          onChange={setDateRange}
-          maxDays={7}
-        />
-        <div className='flex items-center gap-1'>
-          {filterOptions.map(option => {
-            const count =
+      <TabToolbar collapse='auto'>
+        <TabToolbar.Secondary>
+          <TabToolbar.DateRange
+            value={dateRange}
+            onChange={setDateRange}
+            maxDays={7}
+            className='col-span-2 lg:col-span-1'
+          />
+        </TabToolbar.Secondary>
+        {/* eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid */}
+        <TabToolbar.FilterButtons
+          options={filterOptions.map(option => ({
+            value: option.value,
+            label: option.label,
+            dot: option.dot,
+            count:
               option.value === 'all'
                 ? (stats.completed ?? 0) + (stats.failed ?? 0)
-                : (stats[option.value] ?? 0)
-
-            return (
-              <button
-                key={option.value}
-                onClick={() => setFilter(option.value)}
-                data-testid={`filter-${option.value}`}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-all',
-                  filter === option.value
-                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                    : 'bg-background hover:bg-muted text-muted-foreground hover:text-foreground border-border'
-                )}
-              >
-                {option.icon}
-                {option.label}
-                <span
-                  className={cn(
-                    'ml-0.5 rounded px-1 py-0.5 text-[10px] font-semibold tabular-nums',
-                    filter === option.value
-                      ? 'bg-white/20'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {format.number(count)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {/* Abaixo de lg o TabToolbar é grid-cols-2: agrupar os controles finais numa linha flex (mesmo padrão do ListPageToolbar). */}
-        <div className='flex flex-wrap items-center gap-2 col-span-2 lg:contents'>
+                : (stats[option.value] ?? 0),
+          }))}
+          value={filter}
+          onChange={value => setFilter(value as FilterStatus)}
+          allValue='all'
+          showAll
+          label={t('dashboard.statusLabel')}
+          className='col-span-2 justify-self-start lg:col-span-1'
+        />
+        {/* One row below lg (the toolbar is a 2-column grid there); on desktop its children
+          are row items, kept at their content width so the row collapses instead of squeezing */}
+        <div className='col-span-2 flex flex-wrap items-center gap-2 lg:contents lg:[&>*]:shrink-0'>
           <TabToolbar.Spacer />
           {approximate && !loading && (
             <span className='text-xs text-muted-foreground'>~</span>
@@ -263,24 +251,23 @@ export default function HistoricoTab() {
             placeholder={t('queue.history.searchPlaceholderTab')}
             value={search}
             onChange={setSearch}
-            className='w-64'
+            className='w-full lg:w-64'
           />
           <TabToolbar.Refresh onClick={() => fetchJobs()} loading={loading} />
           {!readOnly && (
-          <button
+          <Button
+            variant='outline'
+            size='sm'
             onClick={() => setShowClearConfirm(true)}
             disabled={loading || total === 0}
             data-testid='clear-history-trigger'
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors h-8',
-              'border-red-200 text-red-600 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/30',
-              (loading || total === 0) && 'cursor-not-allowed opacity-50'
-            )}
+            className='h-10 gap-1.5 border-red-200 text-xs text-red-600 hover:bg-red-50 hover:text-red-600 md:h-8 dark:border-red-800 dark:hover:bg-red-950/30'
             title={t('queue.history.clearHistoryShort')}
+            aria-label={t('queue.history.clearHistoryShort')}
           >
             <Trash2 className='h-3.5 w-3.5' />
             <span className='hidden lg:inline'>{t('queue.history.clear')}</span>
-          </button>
+          </Button>
           )}
         </div>
       </TabToolbar>

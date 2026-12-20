@@ -314,7 +314,7 @@ export function DateRangePickerDialog({
           aria-expanded={open}
           {...triggerProps}
           className={cn(
-            'h-8 justify-between gap-2 text-xs font-medium min-w-[280px] max-w-[400px]'
+            'h-10 md:h-8 justify-between gap-2 text-xs font-medium min-w-[280px] max-w-[400px]'
           )}
         >
           <CalendarIcon className="h-4 w-4 shrink-0 text-blue-600" />

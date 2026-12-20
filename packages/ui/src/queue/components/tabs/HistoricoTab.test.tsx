@@ -68,6 +68,7 @@ import type { QueueApiAdapter } from '../../api/types'
 import type { JobInfo } from '../../types'
 import { toast } from 'sonner'
 import HistoricoTab from './HistoricoTab'
+import { toolbarOf, expectToolbarHeights, fakeRowWidths } from '../../../test/toolbar-guard'
 
 // ============================================================================
 // MOCK ADAPTER
@@ -347,7 +348,7 @@ describe('HistoricoTab', () => {
       renderTab()
       await user.click(screen.getByText('Concluídos'))
       const concluidos = screen.getByText('Concluídos').closest('button')
-      expect(concluidos?.className).toMatch(/bg-primary/)
+      expect(concluidos).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('clicking status filter updates filter state (Falhas)', async () => {
@@ -355,7 +356,7 @@ describe('HistoricoTab', () => {
       renderTab()
       await user.click(screen.getByText('Falhas'))
       const falhasBtn = screen.getByText('Falhas').closest('button')
-      expect(falhasBtn?.className).toMatch(/bg-primary/)
+      expect(falhasBtn).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('clicking "Reprocessar" calls api.retryJob on failed job', async () => {
@@ -608,5 +609,46 @@ describe('HistoricoTab readOnly (PRD 068)', () => {
     await user.click(await screen.findByRole('button', { name: /Sync Records/i }))
     expect(screen.queryByTestId('job-retry')).not.toBeInTheDocument()
     expect(screen.queryByTestId('job-remove')).not.toBeInTheDocument()
+  })
+})
+
+describe('HistoricoTab toolbar (the TabToolbar rules)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  const search = () => screen.getByPlaceholderText('Buscar por ID, nome ou erro...')
+
+  it('gives every control the toolbar height (h-10 on phones, h-8 from md)', () => {
+    renderTab()
+    expectToolbarHeights(toolbarOf(search()))
+  })
+
+  it('shows the status buttons with "All" last', () => {
+    renderTab()
+    const group = screen.getByRole('group', { name: 'Status' })
+    const names = Array.from(group.querySelectorAll('button')).map(b => b.dataset.testid)
+    expect(names).toEqual(['filter-button-completed', 'filter-button-failed', 'filter-button-all'])
+  })
+
+  it('keeps controls at their content width on desktop, so the row collapses instead of squeezing the search', () => {
+    renderTab()
+    const row = toolbarOf(search())
+    expect(row).toHaveClass('lg:[&>*]:shrink-0')
+    expect(search().parentElement?.parentElement).toHaveClass('lg:contents', 'lg:[&>*]:shrink-0')
+  })
+
+  it('moves the date range into "Filters" first, then makes the status buttons a labelled dropdown', () => {
+    fakeRowWidths({ none: 1100, filters: 800 }, 900)
+    const { unmount } = renderTab()
+    expect(toolbarOf(search())).toHaveAttribute('data-collapsed', 'filters')
+    expect(screen.getByTestId('toolbar-more-filters')).toHaveClass('h-10', 'md:h-8')
+    expect(screen.getByRole('group', { name: 'Status' })).toBeInTheDocument()
+    unmount()
+    vi.restoreAllMocks()
+
+    fakeRowWidths({ none: 1100, filters: 1000, actions: 1000, status: 800 }, 900)
+    renderTab()
+    expect(toolbarOf(search())).toHaveAttribute('data-collapsed', 'status')
+    expect(screen.getByTestId('toolbar-filter-select-trigger')).toHaveTextContent('Status:')
   })
 })

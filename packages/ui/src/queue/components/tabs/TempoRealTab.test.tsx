@@ -17,7 +17,7 @@
  *   src/queue/components/tabs/TempoRealTab.tsx
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -74,6 +74,7 @@ import { QueueApiProvider } from '../../api/provider'
 import type { QueueApiAdapter, QueueConfigApiAdapter } from '../../api/types'
 import type { DashboardStats, TimelineJob } from '../../types'
 import TempoRealTab from './TempoRealTab'
+import { toolbarOf, expectToolbarHeights, fakeRowWidths } from '../../../test/toolbar-guard'
 import { QueueLabelsProvider } from '../labels-provider'
 import { useQueueSSE } from '../../hooks/use-queue-sse'
 
@@ -331,7 +332,7 @@ describe('TempoRealTab', () => {
       const falhasBtn = allFalhasEls.find(el => el.tagName === 'BUTTON' || el.closest('button') !== null)?.closest('button')
       if (falhasBtn) {
         await user.click(falhasBtn)
-        expect(falhasBtn.className).toMatch(/bg-background/)
+        expect(falhasBtn).toHaveAttribute('aria-pressed', 'true')
       }
     })
 
@@ -788,10 +789,58 @@ describe('TempoRealTab scroll regions and counter contrast', () => {
       }),
     })
     const counter = await waitFor(() => {
-      const el = screen.getByTestId('status-filter-active').querySelector('span')
-      expect(el).not.toBeNull()
-      return el as HTMLElement
+      return screen.getByTestId('filter-count-active')
     })
     expect(counter.className).not.toMatch(/opacity-/)
+  })
+})
+
+describe('TempoRealTab toolbar (the TabToolbar rules)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('gives every control the toolbar height (h-10 on phones, h-8 from md)', () => {
+    renderTab()
+    expectToolbarHeights(toolbarOf(screen.getByPlaceholderText('Buscar job ou fila...')))
+  })
+
+  it('shows the status buttons with "All" last, pressed while no status is chosen', () => {
+    renderTab()
+    const group = screen.getByRole('group', { name: 'Status' })
+    const names = Array.from(group.querySelectorAll('button')).map(b => b.dataset.testid)
+    expect(names).toEqual([
+      'filter-button-active',
+      'filter-button-completed',
+      'filter-button-failed',
+      'filter-button-ALL',
+    ])
+    expect(screen.getByTestId('filter-button-ALL')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps controls at their content width on desktop, so the row collapses instead of squeezing the search', () => {
+    renderTab()
+    const row = toolbarOf(screen.getByPlaceholderText('Buscar job ou fila...'))
+    expect(row).toHaveClass('lg:[&>*]:shrink-0')
+    // the trailing group is display:contents on desktop: its children are row items too
+    row.querySelectorAll<HTMLElement>(':scope > .lg\\:contents').forEach(group => {
+      expect(group).toHaveClass('lg:[&>*]:shrink-0')
+    })
+  })
+
+  it('turns the status buttons into a labelled dropdown when the row does not fit', () => {
+    fakeRowWidths({ none: 900, filters: 900, actions: 900, status: 500 }, 600)
+    renderTab()
+    const row = toolbarOf(screen.getByPlaceholderText('Buscar job ou fila...'))
+    expect(row).toHaveAttribute('data-collapsed', 'status')
+    expect(screen.queryByRole('group', { name: 'Status' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-filter-select-trigger')).toHaveTextContent('Status:')
+    expect(screen.getByTestId('toolbar-filter-select-trigger')).toHaveClass('h-10', 'md:h-8')
+  })
+
+  it('wraps the row as the last stage, never leaving it overflowing', () => {
+    fakeRowWidths({ none: 900, filters: 900, actions: 900, status: 700, wrap: 600 }, 600)
+    renderTab()
+    expect(toolbarOf(screen.getByPlaceholderText('Buscar job ou fila...'))).toHaveAttribute('data-collapsed', 'wrap')
   })
 })

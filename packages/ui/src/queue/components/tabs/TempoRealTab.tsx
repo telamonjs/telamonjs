@@ -220,55 +220,23 @@ const StatusFilterButtons = React.memo(function StatusFilterButtons({
   stats,
 }: StatusFilterButtonsProps) {
   const t = useTelamonjsT()
-  const statusButtons = [
-    {
-      value: 'ALL',
-      label: t('queue.statusPlural.all'),
-      count: stats.total,
-      color: '',
-    },
-    {
-      value: 'active',
-      label: t('queue.statusPlural.active'),
-      count: stats.active,
-      color: 'text-blue-600 dark:text-blue-400',
-    },
-    {
-      value: 'completed',
-      label: t('queue.statusPlural.completed'),
-      count: stats.completed,
-      color: 'text-green-700 dark:text-green-400',
-    },
-    {
-      value: 'failed',
-      label: t('queue.statusPlural.failed'),
-      count: stats.failed,
-      color: 'text-red-600 dark:text-red-400',
-    },
-  ]
-
+  // The toolbar rule: dots and counts, "All" last, a labelled dropdown when the row collapses
   return (
-    <div className='bg-muted/50 flex flex-shrink-0 items-center gap-0.5 rounded-md p-0.5'>
-      {statusButtons.map(btn => (
-        <button
-          key={btn.value}
-          onClick={() => setStatusFilter(btn.value)}
-          data-testid={`status-filter-${btn.value}`}
-          className={cn(
-            'whitespace-nowrap rounded-md px-2 py-1 text-xs',
-            statusFilter === btn.value
-              ? 'bg-background font-semibold shadow-sm'
-              : 'hover:bg-background/50 text-muted-foreground',
-            statusFilter === btn.value && btn.color
-          )}
-        >
-          {btn.label}
-          {btn.count > 0 && (
-            <span className='ml-1 text-[10px]'>{btn.count}</span>
-          )}
-        </button>
-      ))}
-    </div>
+    // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid
+    <TabToolbar.FilterButtons
+      options={[
+        { value: 'ALL', label: t('queue.statusPlural.all'), count: stats.total },
+        { value: 'active', label: t('queue.statusPlural.active'), count: stats.active, dot: 'bg-blue-500' },
+        { value: 'completed', label: t('queue.statusPlural.completed'), count: stats.completed, dot: 'bg-green-500' },
+        { value: 'failed', label: t('queue.statusPlural.failed'), count: stats.failed, dot: 'bg-red-500' },
+      ]}
+      value={statusFilter}
+      onChange={setStatusFilter}
+      allValue='ALL'
+      showAll
+      label={t('dashboard.statusLabel')}
+      className='col-span-2 justify-self-start lg:col-span-1'
+    />
   )
 })
 
@@ -681,12 +649,12 @@ export default function TempoRealTab({
         <div className='shrink-0 p-4 pb-2'>
           <StatsBar />
         </div>
-        <TabToolbar>
+        <TabToolbar collapse='auto'>
           <TabToolbar.Search
             placeholder={t('queue.realtime.searchPlaceholder')}
             value={searchTerm}
             onChange={setSearchTerm}
-            className='w-52'
+            className='col-span-2 w-auto lg:col-span-1 lg:w-52'
           />
           {/* eslint-disable-next-line telamonjs-accessibility/button-accessibility -- falso positivo: nome do componente contém "Buttons", mas os <button> internos já têm data-testid próprio */}
           <StatusFilterButtons
@@ -694,10 +662,15 @@ export default function TempoRealTab({
             setStatusFilter={setStatusFilter}
             stats={jobStats}
           />
-          {/* Abaixo de lg o TabToolbar é grid-cols-2: agrupar os controles finais numa linha flex. */}
-          <div className='flex items-center gap-2 col-span-2 lg:contents'>
+          {/* One row below lg (the toolbar is a 2-column grid there); on desktop its children
+            are row items, kept at their content width so the row collapses instead of squeezing */}
+          <div className='col-span-2 flex items-center gap-2 lg:contents lg:[&>*]:shrink-0'>
             <TabToolbar.Spacer />
-            <TabToolbar.LiveIndicator connected={sseStatus === 'connected'} />
+            <TabToolbar.LiveIndicator
+              connected={sseStatus === 'connected'}
+              onlineLabel={t('dashboard.statusOnline')}
+              offlineLabel={t('dashboard.statusOffline')}
+            />
             <TabToolbar.Refresh onClick={handleRefresh} loading={isFetching} />
           </div>
         </TabToolbar>

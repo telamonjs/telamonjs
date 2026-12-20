@@ -221,7 +221,7 @@ function SecondaryPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant='outline' size='sm' className='h-8 gap-1.5' data-testid='toolbar-more-filters'>
+        <Button variant='outline' size='sm' className='h-10 md:h-8 gap-1.5' data-testid='toolbar-more-filters'>
           <Filter className='h-3.5 w-3.5' />
           {t('list.moreFilters', { count })}
         </Button>
@@ -257,7 +257,7 @@ function TabToolbarSelect({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         aria-label={ariaLabel}
-        className={cn('w-32 h-8 text-xs', className)}
+        className={cn('w-32 h-10 md:h-8 text-xs', className)}
       >
         <SelectValue />
       </SelectTrigger>
@@ -306,7 +306,7 @@ function TabToolbarPeriodSelector({
           {options.map(opt => (
             <Skeleton
               key={opt.value}
-              className='h-8'
+              className='h-10 md:h-8'
               style={{
                 width: `${Math.max(opt.label.length * 8 + 16, 40)}px`,
               }}
@@ -322,7 +322,7 @@ function TabToolbarPeriodSelector({
               size='sm'
               aria-pressed={value === opt.value}
               onClick={() => onChange(opt.value)}
-              className='h-8'
+              className='h-10 md:h-8'
               data-testid={`period-option-${opt.value}`}
             >
               {opt.label}
@@ -353,7 +353,7 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
           <div
             key={item.key}
             title={item.title}
-            className='flex h-8 items-center gap-1.5 px-2 text-xs'
+            className='flex h-10 md:h-8 items-center gap-1.5 px-2 text-xs'
           >
             <Icon className={cn('h-3.5 w-3.5', item.color)} />
             <span className='text-muted-foreground'>{item.label}</span>
@@ -400,12 +400,12 @@ function SearchInput({
 }) {
   return (
     <div className={cn('relative min-w-32 w-64 shrink', className)}>
-      <Search className='absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground' />
+      <Search className='absolute left-2.5 top-3 md:top-2 h-3.5 w-3.5 text-muted-foreground' />
       <Input
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className='pl-8 h-8 text-xs'
+        className='pl-8 h-10 text-base md:h-8 md:text-xs'
       />
     </div>
   )
@@ -458,7 +458,7 @@ function TabToolbarRefresh({
       size='sm'
       onClick={onClick}
       disabled={loading}
-      className='h-8'
+      className='h-10 md:h-8'
       aria-label={t('list.refresh')}
     >
       <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
@@ -486,7 +486,7 @@ function TabToolbarCounter({
 }) {
   const format = useFormat()
   if (loading) {
-    return <Skeleton className='h-8 w-20 ml-auto' />
+    return <Skeleton className='h-10 md:h-8 w-20 ml-auto' />
   }
 
   const labelText = typeof label === 'function' ? label(count) : label
@@ -536,7 +536,7 @@ function TabToolbarAutoRefresh({
       aria-pressed={enabled}
       title={enabled ? t('list.autoRefreshPause') : t('list.autoRefreshResume')}
       className={cn(
-        'h-8 ml-auto gap-1.5 px-2 text-xs font-medium tabular-nums whitespace-nowrap',
+        'h-10 md:h-8 ml-auto gap-1.5 px-2 text-xs font-medium tabular-nums whitespace-nowrap',
         enabled
           ? 'text-green-700 dark:text-green-400'
           : 'text-muted-foreground',
@@ -583,7 +583,7 @@ function TabToolbarFullscreen({
       variant='outline'
       size='sm'
       onClick={onToggle}
-      className={cn('h-8', className)}
+      className={cn('h-10 md:h-8', className)}
       aria-label={
         isFullscreen ? t('list.exitFullscreen') : t('list.enterFullscreenLong')
       }
@@ -623,7 +623,7 @@ function TabToolbarLiveIndicator({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium',
+        'inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 px-2.5 rounded-full text-xs font-medium whitespace-nowrap',
         connected
           ? 'bg-green-500/10 text-green-600 dark:text-green-400'
           : 'bg-red-500/10 text-red-500 dark:text-red-400',
@@ -712,7 +712,7 @@ function TabToolbarFilterButtons({
 
   return (
     <div
-      className={cn('inline-flex rounded-md shadow-sm h-8 shrink-0', className)}
+      className={cn('inline-flex rounded-md shadow-sm h-10 md:h-8 shrink-0', className)}
       role='group'
       aria-label={text(label)}
     >
@@ -726,9 +726,10 @@ function TabToolbarFilterButtons({
             key={opt.value}
             variant='outline'
             size='sm'
+            aria-pressed={isActive}
             onClick={() => onChange(isActive ? resetValue : opt.value)}
             className={cn(
-              'h-8 rounded-none gap-1.5',
+              'h-10 md:h-8 rounded-none gap-1.5',
               isFirst && 'rounded-l-md',
               isLast && 'rounded-r-md',
               !isFirst && '-ml-px',
@@ -804,7 +805,7 @@ function TabToolbarFilterSelect({
           variant='outline'
           size='sm'
           className={cn(
-            'h-8 text-xs gap-1.5 shrink-0',
+            'h-10 md:h-8 text-xs gap-1.5 shrink-0',
             selectedOption && 'font-semibold',
             className
           )}
@@ -904,7 +905,7 @@ function TabToolbarAddButton({
       onClick={onClick}
       onMouseEnter={onPrefetch}
       onFocus={onPrefetch}
-      className={cn('h-8', className)}
+      className={cn('h-10 md:h-8', className)}
       data-testid='toolbar-add-button'
     >
       <Plus className='h-3.5 w-3.5 mr-1' />
@@ -939,7 +940,7 @@ function TabToolbarDateRange({
 }) {
   return (
     <div className={cn('shrink-0', className)}>
-      <React.Suspense fallback={<Skeleton className='h-8 w-40' />}>
+      <React.Suspense fallback={<Skeleton className='h-10 md:h-8 w-40' />}>
         <DateRangePickerDialog
           value={value}
           onChange={onChange}

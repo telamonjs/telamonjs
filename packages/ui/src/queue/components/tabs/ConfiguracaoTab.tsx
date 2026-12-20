@@ -14,7 +14,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from '../../../utils/cn'
 import { Switch } from '../../../ui/switch'
-import { Input } from '../../../ui/input'
+import { TabToolbar } from '../../../components/toolbar/TabToolbar'
 import { Badge } from '../../../ui/badge'
 import {
   useAllJobs,
@@ -215,15 +215,12 @@ export default function ConfiguracaoTab({
     <div className='flex h-full flex-col gap-3 p-4'>
       {/* Toolbar: Search + Stats */}
       <div className='flex shrink-0 items-center justify-between gap-4'>
-        <div className='relative max-w-sm flex-1'>
-          <Search className='text-muted-foreground absolute left-2.5 top-2.5 h-4 w-4' />
-          <Input
-            placeholder={t('queue.config.searchPlaceholder')}
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className='h-9 pl-9'
-          />
-        </div>
+        <TabToolbar.Search
+          placeholder={t('queue.config.searchPlaceholder')}
+          value={searchQuery}
+          onChange={setSearchQuery}
+          className='w-auto max-w-sm flex-1'
+        />
         <div className='flex shrink-0 items-center gap-4 text-sm'>
           <span className='text-muted-foreground'>
             {t('queue.config.jobCount', { count: stats.total })}
