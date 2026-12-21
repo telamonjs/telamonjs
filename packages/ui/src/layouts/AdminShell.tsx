@@ -94,13 +94,18 @@ export interface AdminShellProps {
   session?: ModernSidebarProps['session']
   /** App name displayed in the sidebar header */
   systemName?: string
-  /** Full logo URL (expanded sidebar) */
+  /**
+   * Full logo URL (expanded sidebar, rail top bar). Drawn up to the
+   * `--shell-logo-height` CSS variable (default 44px) inside its slot. Use an
+   * image trimmed to the artwork: transparent padding inside the file shrinks
+   * the visible logo, and the library can't see it.
+   */
   logoUrl?: string
   /** Compact logo URL (collapsed sidebar) */
   compactLogoUrl?: string
   /** Extra CSS classes for the sidebar logo */
   logoClassName?: string
-  /** Logo height in pixels */
+  /** Logo height in pixels (sidebar layout; default: `--shell-logo-height`, 44px) */
   logoHeight?: number | string
   /** Logo max width (expanded sidebar) */
   logoMaxWidth?: number | string

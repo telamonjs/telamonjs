@@ -180,7 +180,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   A rail click then opens the panel as an overlay over the content, closed by Esc, an outside
   click, navigation or a click on a link in the panel (`panelTop` links included).
 - **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
-  with the compact logo while collapsed), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
+  with the compact logo while collapsed), up to 44px tall and as wide as the block allows (set
+  `--shell-logo-height` on a parent, e.g. `[--shell-logo-height:52px]`, to change it), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
   still opens the palette), and
   `headerActions`. There is no breadcrumb: the page title stays in the content. Below `sm`
   (640px) the search is an icon button with the same action.
@@ -243,10 +244,17 @@ global CSS, as HSL channels like the other tokens:
       type: "ModernSidebarProps['session']",
     },
     systemName: { description: 'App name displayed in the sidebar header', type: 'string' },
-    logoUrl: { description: 'Full logo URL (expanded sidebar)', type: 'string' },
+    logoUrl: {
+      description:
+        'Full logo URL (expanded sidebar, rail top bar), up to the --shell-logo-height CSS variable (44px). Use an image trimmed to the artwork: transparent padding inside the file shrinks the visible logo, and the library cannot see it',
+      type: 'string',
+    },
     compactLogoUrl: { description: 'Compact logo URL (collapsed sidebar)', type: 'string' },
     logoClassName: { description: 'Extra CSS classes for the sidebar logo', type: 'string' },
-    logoHeight: { description: 'Logo height in pixels', type: 'number | string' },
+    logoHeight: {
+      description: 'Logo height in pixels (sidebar layout; default: --shell-logo-height, 44px)',
+      type: 'number | string',
+    },
     logoMaxWidth: { description: 'Logo max width (expanded sidebar)', type: 'number | string' },
     compactLogoHeight: {
       description: 'Logo height when the sidebar is collapsed (falls back to logoHeight)',

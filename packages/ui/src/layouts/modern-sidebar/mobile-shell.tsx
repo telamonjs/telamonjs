@@ -132,12 +132,12 @@ export function SidebarMobileDrawer({
                         resetToHome()
                         setMobileOpen(false)
                       }}
-                      className='flex items-center gap-2 transition-opacity hover:opacity-80'
+                      className='flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80'
                     >
                       <img
                         src={logoUrl}
                         alt={systemName}
-                        className={cn('h-12 w-auto', logoClassName)}
+                        className={cn('h-12 w-auto min-w-0 max-w-full object-contain', logoClassName)}
                         style={buildLogoStyles(false)}
                       />
                     </Link>

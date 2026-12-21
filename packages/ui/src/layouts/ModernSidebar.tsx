@@ -161,7 +161,8 @@ export function ModernSidebar({
             : effectiveHeight
       } else {
         // Default heights
-        styles.height = isCompact ? '32px' : '40px'
+        // Expanded: --shell-logo-height (default 44px), the same knob as the rail shell
+        styles.height = isCompact ? '32px' : 'var(--shell-logo-height, 44px)'
       }
 
       // Apply maxWidth if provided

@@ -129,6 +129,23 @@ describe('AdminShell rail layout', () => {
       expect(screen.getByTestId('rail-area-inventory').querySelector('[data-tone]')).toHaveClass('text-[11px]')
     })
 
+    it('caps a wide area badge at "99+" and centres it on the icon corner, inside the button', () => {
+      renderRail({}, { areas: [{ ...sales, badge: { count: 120, tone: 'warning' } }, inventory] })
+      const badge = railButton(/^Sales/).querySelector('[data-tone]')!
+      expect(badge).toHaveTextContent(/^99\+$/)
+      expect(railButton(/^Sales/)).toHaveAccessibleName(/\(120\)/)
+      // anchored on the icon's top-right corner and centred there, not pinned to the right edge
+      expect(badge).toHaveClass('left-[calc(50%+8px)]', '-translate-x-1/2', 'top-0.5', 'min-w-4', 'whitespace-nowrap')
+      expect(badge.className).not.toMatch(/-right-1/)
+    })
+
+    it('draws the logo up to --shell-logo-height (44px), as wide as its slot', () => {
+      renderRail()
+      const logo = screen.getByRole('img', { name: 'Acme' })
+      expect(logo).toHaveClass('h-[var(--shell-logo-height,44px)]', 'object-contain', 'lg:max-w-full')
+      expect(logo.className).not.toMatch(/max-w-\[min\(200px/)
+    })
+
     it('shows the full logo while the panel is expanded', () => {
       renderRail()
       const logos = screen.getAllByRole('img', { name: 'Acme' })
