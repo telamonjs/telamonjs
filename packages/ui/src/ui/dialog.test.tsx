@@ -23,6 +23,17 @@ describe('DialogContent (consumer QA 7.3.1)', () => {
     expect(screen.getByRole('dialog').className).toContain('max-w-lg')
   })
 
+  it('its single grid column never grows past the dialog, so long text can truncate', () => {
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>T</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    )
+    expect(screen.getByRole('dialog')).toHaveClass('grid-cols-[minmax(0,1fr)]')
+  })
+
   it.each(['max-w-4xl', 'w-[90vw] sm:max-w-2xl', 'w-[800px]'])('keeps the caller width (%s)', cls => {
     render(
       <Dialog open>

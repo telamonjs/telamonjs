@@ -20,6 +20,7 @@ import * as axeMatchers from 'vitest-axe/matchers'
 import type { AxeMatchers } from 'vitest-axe/matchers'
 import { ImpersonationBanner } from './ImpersonationBanner'
 import { ImpersonationDialog } from './ImpersonationDialog'
+import { DialogDefaultsProvider } from '../../providers/DialogDefaultsProvider'
 import type { ImpersonationUserOption } from './ImpersonationDialog'
 
 expect.extend(axeMatchers)
@@ -356,3 +357,77 @@ describe('ImpersonationDialog', () => {
     ).toBeDisabled()
   })
 })
+
+describe('ImpersonationDialog on the standard dialog frame', () => {
+  const LONG = 'Full Name With A Very Long Surname (someone+tag@example.com) Extra'
+
+  function renderDialog(props: Partial<React.ComponentProps<typeof ImpersonationDialog>> = {}) {
+    const onConfirm = vi.fn(async () => ({ ok: true }))
+    const utils = render(
+      <DialogDefaultsProvider headerActions={({ helpKey }) => helpKey && <button type='button'>Help {helpKey}</button>}>
+        <ImpersonationDialog
+          open
+          onOpenChange={vi.fn()}
+          searchUsers={makeSearch([...USERS, { id: '3', label: LONG, description: 'long@example.com' }])}
+          onConfirm={onConfirm}
+          {...props}
+        />
+      </DialogDefaultsProvider>
+    )
+    return { ...utils, onConfirm }
+  }
+
+  it('has the rich header: icon, title, description and the helpKey header action', async () => {
+    renderDialog({ helpKey: 'impersonation' })
+    await waitForList()
+    expect(screen.getAllByRole('heading', { name: 'Logar como outro usuário' }).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Selecione um usuário para visualizar/)).toBeInTheDocument()
+    expect(screen.getByTestId('icon-usercog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Help impersonation' })).toBeInTheDocument()
+  })
+
+  it('long labels truncate instead of widening the frame (min-w-0 down the grid/flex chain)', async () => {
+    renderDialog()
+    await waitForList()
+    expect(screen.getByTestId('impersonation-dialog-body')).toHaveClass('min-w-0')
+    const option = screen.getByTestId('impersonation-option-3')
+    expect(option).toHaveClass('min-w-0')
+    expect(option.closest('li')).toHaveClass('min-w-0')
+    expect(within(option).getByText(LONG)).toHaveClass('truncate')
+    expect(within(option).getByText('long@example.com')).toHaveClass('truncate')
+  })
+
+  it('only the list scrolls: no fixed max-height box', async () => {
+    renderDialog()
+    await waitForList()
+    const scroller = screen.getByTestId('impersonation-dialog-list')
+    expect(scroller).toHaveClass('overflow-y-auto', 'flex-1', 'min-h-0')
+    expect(scroller.className).not.toMatch(/max-h-\[300px\]/)
+  })
+
+  it('arrow keys move the selection from the search box through the list; Enter confirms it', async () => {
+    const user = userEvent.setup()
+    const { onConfirm } = renderDialog()
+    await waitForList()
+    await user.click(screen.getByRole('searchbox'))
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByTestId('impersonation-option-1')).toHaveFocus()
+    expect(screen.getByTestId('impersonation-option-1')).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByTestId('impersonation-option-2')).toHaveFocus()
+    expect(screen.getByTestId('impersonation-option-2')).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByTestId('impersonation-option-1')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onConfirm).toHaveBeenCalledWith('1')
+  })
+
+  it('the footer names the selected user', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await waitForList()
+    await user.click(screen.getByTestId('impersonation-option-2'))
+    expect(screen.getByTestId('impersonation-dialog-selected')).toHaveTextContent('João Lima')
+  })
+})
+
