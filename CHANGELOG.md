@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.68.1 (2026-12-21)
+
+- `@telamonjs/ui` `TooltipContent`, `HoverCardContent` and `DropdownMenuSubContent` render in a portal under `document.body`, like `PopoverContent` and `DropdownMenuContent`: a tooltip on a top-bar header action, inside an `overflow-hidden` row or card, or under the page header's chrome is no longer clipped or covered.
+
 ## ui 1.68.0 (2026-12-21)
 
 - `@telamonjs/ui` fixes and dialog polish: `TriageQueue` keeps its action keys after the shortcut list closes; a standard `DataTableActions` action without `label`/`tooltip` is named with the translated message ("Delete", or "Delete <row>" with the new `rowLabelKey` in the actions config) instead of "delete item"; `ImpersonationDialog` moves to `DialogFrame` with the rich header (`icon`, `helpKey`, `size` props), a pinned search, a list that scrolls on its own, `description` on a second line, ↑/↓/Enter and the selected user in the footer, and long labels truncate; `DialogContent`'s column no longer grows past the dialog; the rail's area badge sits on the icon corner inside the button ("99+"); the shell logo fills its slot up to `--shell-logo-height` (44px). A regression test covers a help drawer opened from a dialog and closed right after.
