@@ -59,6 +59,7 @@ const TintedCard = memo(function TintedCard({
   pulse,
   formatNumber = true,
   className,
+  helpTarget,
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
@@ -69,6 +70,7 @@ const TintedCard = memo(function TintedCard({
 
   return (
     <div
+      data-help-target={helpTarget}
       className={cn(
         'relative overflow-hidden border',
         styles.bg,
@@ -153,6 +155,7 @@ const OutlinedCard = memo(function OutlinedCard({
   formatNumber = true,
   wrapLabel,
   className,
+  helpTarget,
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
@@ -160,6 +163,7 @@ const OutlinedCard = memo(function OutlinedCard({
 
   return (
     <div
+      data-help-target={helpTarget}
       className={cn(
         'rounded-xl bg-card border border-border',
         'px-3 py-2 w-full',
@@ -239,6 +243,7 @@ const AccentCard = memo(function AccentCard({
   formatNumber = true,
   wrapLabel,
   className,
+  helpTarget,
 }: ResolvedStatCardProps) {
   const { number } = useFormat()
   const Icon = resolveIcon(icon)
@@ -249,6 +254,7 @@ const AccentCard = memo(function AccentCard({
 
   return (
     <div
+      data-help-target={helpTarget}
       className={cn(
         'relative bg-card border-l-[3px] h-full',
         isCompact ? 'rounded-lg' : 'rounded-xl',
@@ -386,8 +392,9 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
         href={href}
         className='block text-left w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         data-testid='stat-card-link'
+        data-help-target={props.helpTarget}
       >
-        <CardComponent {...cardProps} />
+        <CardComponent {...cardProps} helpTarget={undefined} />
       </Link>
     )
   }
@@ -399,8 +406,9 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
         onClick={onClick}
         className='text-left w-full cursor-pointer'
         data-testid='stat-card-button'
+        data-help-target={props.helpTarget}
       >
-        <CardComponent {...cardProps} />
+        <CardComponent {...cardProps} helpTarget={undefined} />
       </button>
     )
   }

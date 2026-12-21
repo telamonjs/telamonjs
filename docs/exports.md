@@ -186,6 +186,7 @@ Runtime:
 - `InputOTPSlot`
 - `KPICard` — deprecated here, import from `@telamonjs/ui/charts`
 - `KanbanBoard` — deprecated here, import from `@telamonjs/ui/business`
+- `Kbd`
 - `Label`
 - `LineChart` — deprecated here, import from `@telamonjs/ui/charts`
 - `LineChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
@@ -554,6 +555,7 @@ Types:
 - `KanbanBoardProps` (type) — deprecated here, import from `@telamonjs/ui/business`
 - `KanbanCard` (type) — deprecated here, import from `@telamonjs/ui/business`
 - `KanbanColumn` (type) — deprecated here, import from `@telamonjs/ui/business`
+- `KbdProps` (type)
 - `LineChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ListConfig` (type)
 - `ListDefaultsProviderProps` (type)
@@ -761,7 +763,22 @@ Runtime:
 - `CalendarWithEvents`
 - `Countdown`
 - `ElapsedTime`
+- `HelpCallout`
 - `HelpDrawer`
+- `HelpExample`
+- `HelpFaq`
+- `HelpFieldCards`
+- `HelpInlineLink`
+- `HelpLinkChips`
+- `HelpLinkGrid`
+- `HelpParentBanner`
+- `HelpSearchResults`
+- `HelpSection`
+- `HelpShortcuts`
+- `HelpShowOnScreen`
+- `HelpStatusList`
+- `HelpSteps`
+- `HelpSubheading`
 - `KanbanBoard`
 - `KioskLayout`
 - `ReadinessChecklist`
@@ -770,6 +787,9 @@ Runtime:
 - `SignagePanel`
 - `Timeline`
 - `TriageQueue`
+- `dismissHelpTarget`
+- `showHelpTarget`
+- `useHelpTarget`
 
 Types:
 
@@ -779,7 +799,19 @@ Types:
 - `ElapsedTimeProps` (type)
 - `ElapsedTimeThreshold` (type)
 - `HelpArticle` (type)
+- `HelpArticleSection` (type)
+- `HelpCalloutProps` (type)
 - `HelpDrawerProps` (type)
+- `HelpExampleProps` (type)
+- `HelpField` (type)
+- `HelpLink` (type)
+- `HelpSearchResult` (type)
+- `HelpSearchResultsProps` (type)
+- `HelpSectionProps` (type)
+- `HelpShowOnScreenProps` (type)
+- `HelpStatusItem` (type)
+- `HelpStep` (type)
+- `HelpTargetResult` (type)
 - `KanbanBoardProps` (type)
 - `KanbanCard` (type)
 - `KanbanColumn` (type)
@@ -792,6 +824,7 @@ Types:
 - `ReleaseNoteKind` (type)
 - `ReleaseNotesListProps` (type)
 - `ReleaseNotesToastProps` (type)
+- `ShowHelpTargetOptions` (type)
 - `SignageCall` (type)
 - `SignagePanelProps` (type)
 - `TimelineItem` (type)

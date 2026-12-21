@@ -33,6 +33,37 @@ export type {
 
 export { HelpDrawer } from './HelpDrawer'
 export type { HelpArticle, HelpDrawerProps } from './HelpDrawer'
+export {
+  HelpCallout,
+  HelpExample,
+  HelpFaq,
+  HelpFieldCards,
+  HelpInlineLink,
+  HelpLinkChips,
+  HelpLinkGrid,
+  HelpParentBanner,
+  HelpSection,
+  HelpShortcuts,
+  HelpShowOnScreen,
+  HelpStatusList,
+  HelpSteps,
+  HelpSubheading,
+} from './help/primitives'
+export type {
+  HelpArticleSection,
+  HelpCalloutProps,
+  HelpExampleProps,
+  HelpField,
+  HelpLink,
+  HelpSectionProps,
+  HelpShowOnScreenProps,
+  HelpStatusItem,
+  HelpStep,
+} from './help/primitives'
+export { HelpSearchResults } from './help/search-results'
+export type { HelpSearchResult, HelpSearchResultsProps } from './help/search-results'
+export { dismissHelpTarget, showHelpTarget, useHelpTarget } from './help/spotlight'
+export type { HelpTargetResult, ShowHelpTargetOptions } from './help/spotlight'
 
 export { ElapsedTime } from './ElapsedTime'
 export type { ElapsedTimeProps, ElapsedTimeThreshold } from './ElapsedTime'

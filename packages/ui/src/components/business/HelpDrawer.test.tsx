@@ -68,6 +68,10 @@ const byId: Record<string, HelpArticle> = {
 }
 const getArticle = (id: string) => byId[id]
 
+/** Several articles show as cards: a click opens one. */
+const openCard = (title: string) =>
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+
 function renderDrawer(search: string, props: Partial<HelpDrawerProps> = {}) {
   mockSearch = search
   const getArticles = vi.fn((key: string) => articles[key] ?? [])
@@ -87,22 +91,38 @@ describe('HelpDrawer', () => {
       expect(getArticles).not.toHaveBeenCalled()
     })
 
-    it('opens with ?help=<key> and renders the key’s articles', () => {
+    it('opens with ?help=<key>: several articles as cards, a card opens its article with a back link', () => {
       const { getArticles } = renderDrawer('help=orders')
       expect(getArticles).toHaveBeenCalledWith('orders')
       const dialog = screen.getByRole('dialog', { name: 'Help' })
       expect(dialog).toHaveAccessibleDescription('Guides for what you are looking at')
+      const cards = within(screen.getByTestId('help-article-list')).getAllByRole('button')
+      expect(cards.map(c => c.textContent)).toEqual(['Create an orderFrom a customer or from scratch.', 'Order statuses'])
+      expect(screen.queryByRole('article')).not.toBeInTheDocument()
+
+      openCard('Create an order')
       const article = within(dialog).getByRole('article', { name: 'Create an order' })
       expect(article).toHaveTextContent('From a customer or from scratch.')
       expect(within(article).getAllByRole('listitem').map(li => li.textContent)).toEqual([
-        'Open New orderUse the button at the top right.',
-        'Pick the customerSearch by name or tax id.',
+        '1Open New orderUse the button at the top right.',
+        '2Pick the customerSearch by name or tax id.',
         'Press N to start a new order.',
         'Refund an order',
       ])
       expect(within(article).getByRole('link', { name: 'Refund an order' })).toHaveAttribute('href', '/admin/orders?help=refunds')
-      expect(article).toHaveTextContent('Reviewed on Nov 03, 2026')
+      expect(within(dialog).getByRole('contentinfo')).toHaveTextContent('Updated on Nov 03, 2026')
+
+      fireEvent.click(screen.getByRole('button', { name: 'All guides for this screen' }))
+      expect(screen.queryByRole('article')).not.toBeInTheDocument()
+      openCard('Order statuses')
       expect(within(dialog).getByRole('article', { name: 'Order statuses' })).toBeInTheDocument()
+    })
+
+    it('one article opens directly, without cards or a back link', () => {
+      renderDrawer('help=x', { getArticles: () => [articles.orders![1]!] })
+      expect(screen.getByRole('article', { name: 'Order statuses' })).toBeInTheDocument()
+      expect(screen.queryByTestId('help-article-list')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'All guides for this screen' })).not.toBeInTheDocument()
     })
 
     it('renders before, steps without a title, troubleshooting and the video link', () => {
@@ -114,7 +134,7 @@ describe('HelpDrawer', () => {
         'Have the supplier codes at hand.',
       ])
       const steps = article.querySelector('ol')!
-      expect(within(steps).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Drop the file on the page.', 'ReviewCheck the preview.'])
+      expect(within(steps).getAllByRole('listitem').map(li => li.textContent)).toEqual(['1Drop the file on the page.', '2ReviewCheck the preview.'])
       const trouble = within(article).getByRole('region', { name: 'If something goes wrong' })
       expect(within(trouble).getByRole('term')).toHaveTextContent('The file is rejected')
       expect(within(trouble).getByRole('definition')).toHaveTextContent('Save it as UTF-8 and try again.')
@@ -135,7 +155,10 @@ describe('HelpDrawer', () => {
           { id: 'b', title: 'B', steps: [], readAt: new Date(2026, 10, 5, 12) },
         ],
       })
+      openCard('A')
       expect(screen.getByRole('article', { name: 'A' })).toHaveTextContent('Read on Nov 03, 2026')
+      fireEvent.click(screen.getByRole('button', { name: 'All guides for this screen' }))
+      openCard('B')
       expect(screen.getByRole('article', { name: 'B' })).toHaveTextContent('Read on Nov 05, 2026')
     })
 
@@ -156,6 +179,7 @@ describe('HelpDrawer', () => {
   describe('Interactions', () => {
     it('closing removes the param (replace, other params kept)', () => {
       renderDrawer('page=2&help=orders')
+      expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(replace).toHaveBeenCalledWith('/admin/orders?page=2', { scroll: false })
     })
@@ -163,6 +187,7 @@ describe('HelpDrawer', () => {
     it('"Mark as read" calls onRead with the article id', () => {
       const onRead = vi.fn()
       renderDrawer('help=orders', { onRead })
+      openCard('Create an order')
       fireEvent.click(screen.getByRole('button', { name: 'Mark as read: Create an order' }))
       expect(onRead).toHaveBeenCalledWith('create-order')
     })
@@ -178,9 +203,12 @@ describe('HelpDrawer', () => {
         onRead,
         onUnread,
       })
+      openCard('A')
       expect(screen.queryByRole('button', { name: 'Mark as read: A' })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Mark as unread: A' }))
       expect(onUnread).toHaveBeenCalledWith('a')
+      fireEvent.click(screen.getByRole('button', { name: 'All guides for this screen' }))
+      openCard('B')
       fireEvent.click(screen.getByRole('button', { name: 'Mark as read: B' }))
       expect(onRead).toHaveBeenCalledWith('b')
       expect(screen.queryByRole('button', { name: 'Mark as unread: B' })).not.toBeInTheDocument()
@@ -191,20 +219,23 @@ describe('HelpDrawer', () => {
       renderDrawer('help=billing', { searchable: true })
       const search = screen.getByRole('searchbox', { name: 'Search articles' })
       expect(search).toHaveAttribute('placeholder', 'Search')
+      const cardIds = () => Array.from(document.querySelectorAll('[data-article-id]')).map(c => c.getAttribute('data-article-id'))
       await user.type(search, 'CREDITOS')
-      expect(screen.getAllByRole('article').map(a => a.getAttribute('data-testid'))).toEqual(['help-article-credit'])
+      expect(cardIds()).toEqual(['credit'])
       await user.clear(search)
       await user.type(search, 'xyz')
-      expect(screen.queryByRole('article')).not.toBeInTheDocument()
+      expect(cardIds()).toEqual([])
       expect(screen.getByText('No article matches your search.')).toBeInTheDocument()
       await user.clear(search)
-      expect(screen.getAllByRole('article')).toHaveLength(3)
+      expect(cardIds()).toHaveLength(3)
     })
 
     it('"Copy link" writes the page URL with the param set to the article id, other params kept', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
       renderDrawer('page=2&help=orders', { getArticle })
+      expect(screen.queryByRole('button', { name: /Copy link/ })).not.toBeInTheDocument()
+      openCard('Create an order')
       fireEvent.click(screen.getByRole('button', { name: 'Copy link: Create an order' }))
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/admin/orders?page=2&help=create-order`)
       expect(await screen.findByText('Link copied')).toBeInTheDocument()
@@ -224,6 +255,7 @@ describe('HelpDrawer', () => {
     it('uses a custom param', () => {
       const { getArticles } = renderDrawer('guide=orders', { param: 'guide' })
       expect(getArticles).toHaveBeenCalledWith('orders')
+      expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
       fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(replace).toHaveBeenCalledWith('/admin/orders', { scroll: false })
     })
@@ -239,7 +271,7 @@ describe('HelpDrawer', () => {
       const { getArticles } = renderDrawer('help=orders', { getArticle: lookup })
       expect(lookup).toHaveBeenCalledWith('orders')
       expect(getArticles).toHaveBeenCalledWith('orders')
-      expect(screen.getAllByRole('article')).toHaveLength(2)
+      expect(document.querySelectorAll('[data-article-id]')).toHaveLength(2)
     })
 
     it('"Copied" goes away after a moment', async () => {
@@ -264,7 +296,7 @@ describe('HelpDrawer', () => {
       mockSearch = 'help=orders'
       rerender(<HelpDrawer getArticles={getArticles} searchable />)
       expect(screen.getByRole('searchbox')).toHaveValue('')
-      expect(screen.getAllByRole('article')).toHaveLength(2)
+      expect(document.querySelectorAll('[data-article-id]')).toHaveLength(2)
     })
 
     it('follows the param when it changes', () => {
@@ -295,7 +327,7 @@ describe('HelpDrawer', () => {
       rerender(<HelpDrawer getArticles={getArticles} />)
       await act(async () => d.resolve(articles.orders))
       expect(screen.queryByTestId('help-loading')).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Create an order' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Create an order/ })).toBeInTheDocument()
       expect(getArticles).toHaveBeenCalledTimes(1)
     })
 
@@ -309,7 +341,7 @@ describe('HelpDrawer', () => {
     it('an async getArticle is tried first, then getArticles', async () => {
       const getArticles = vi.fn(async () => articles.billing)
       renderDrawer('help=billing', { getArticle: async () => undefined, getArticles })
-      expect(await screen.findByRole('heading', { name: 'Issue an invoice' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /^Issue an invoice/ })).toBeInTheDocument()
       expect(getArticles).toHaveBeenCalledWith('billing')
     })
 
@@ -333,10 +365,11 @@ describe('HelpDrawer', () => {
       expect(screen.getByText('There is no guide for this screen yet.')).toBeInTheDocument()
     })
 
-    it('hides "Mark as read" without onRead and the review line without checkedAt', () => {
+    it('hides "Mark as read" without onRead, and the footer without onFeedback and checkedAt', () => {
       renderDrawer('help=orders')
+      openCard('Order statuses')
       expect(screen.queryByRole('button', { name: /Mark as read/ })).not.toBeInTheDocument()
-      expect(screen.getByRole('article', { name: 'Order statuses' })).not.toHaveTextContent('Reviewed')
+      expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
     })
 
     it('"Copy link" falls back to a selectable link when the clipboard API is missing', async () => {
@@ -362,7 +395,10 @@ describe('HelpDrawer', () => {
         ],
         onRead: () => {},
       })
+      openCard('A')
       expect(screen.queryByRole('button', { name: /Mark as/ })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'All guides for this screen' }))
+      openCard('B')
       expect(screen.getByRole('article', { name: 'B' })).not.toHaveTextContent('Read on')
     })
 
@@ -370,7 +406,7 @@ describe('HelpDrawer', () => {
       const user = userEvent.setup()
       renderDrawer('help=billing', { searchable: true })
       await user.type(screen.getByRole('searchbox'), '   ')
-      expect(screen.getAllByRole('article')).toHaveLength(3)
+      expect(document.querySelectorAll('[data-article-id]')).toHaveLength(3)
     })
 
     it('localizes the new labels in pt-BR', () => {
@@ -379,6 +415,7 @@ describe('HelpDrawer', () => {
       expect(screen.getByRole('region', { name: 'Antes de começar' })).toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Se der errado' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Copiar link: Import products' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Buscar na ajuda' }))
       expect(screen.getByRole('searchbox', { name: 'Buscar artigos' })).toHaveAttribute('placeholder', 'Buscar')
     })
 
@@ -421,9 +458,12 @@ describe('HelpDrawer', () => {
           { id: 'b', title: 'Refunds' },
         ],
       })
+      openCard('Statuses')
       expect(screen.getByRole('link', { name: 'Open as page: Statuses' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: /Refunds/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Copy link/ })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'All guides for this screen' }))
+      openCard('Refunds')
+      expect(screen.queryByRole('link', { name: /Open as page/ })).not.toBeInTheDocument()
     })
 
     it('content renders after the summary, outside the numbered list, without steps', () => {
@@ -551,6 +591,7 @@ describe('HelpDrawer', () => {
         onRead: () => {},
         onUnread: () => {},
       })
+      openCard('Import products')
       fireEvent.click(screen.getByRole('button', { name: 'Copy link: Import products' }))
       await screen.findByRole('textbox', { name: 'Link to this article' })
       expect(await axe(document.body)).toHaveNoViolations()

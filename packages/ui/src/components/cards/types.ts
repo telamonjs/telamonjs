@@ -21,6 +21,8 @@ export interface StatCardBadge {
 }
 
 export interface StatCardProps {
+  /** Renders `data-help-target`: a help step's "Show on screen" can point at this card. */
+  helpTarget?: string
   label: I18nText
   value: string | number
   icon: CardIcon

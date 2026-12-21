@@ -374,7 +374,12 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
 // SEARCH
 // ============================================================================
 
-type TabToolbarSearchProps = { placeholder: string; className?: string } & (
+type TabToolbarSearchProps = {
+  placeholder: string
+  className?: string
+  /** Renders `data-help-target` on the field: a help step's "Show on screen" can point here. */
+  helpTarget?: string
+} & (
   | { value: string; onChange: (value: string) => void; urlParam?: never; debounceMs?: never }
   | {
       /**
@@ -395,14 +400,16 @@ function SearchInput({
   value,
   onChange,
   className,
+  helpTarget,
 }: {
   placeholder: string
   value: string
   onChange: (value: string) => void
   className?: string
+  helpTarget?: string
 }) {
   return (
-    <div className={cn('relative min-w-32 w-64 shrink', className)}>
+    <div data-help-target={helpTarget} className={cn('relative min-w-32 w-64 shrink', className)}>
       <Search className='absolute left-2.5 top-3 md:top-2 h-3.5 w-3.5 text-muted-foreground' />
       <Input
         placeholder={placeholder}
@@ -418,7 +425,7 @@ function UrlSearch({
   urlParam,
   debounceMs = 300,
   ...rest
-}: { urlParam: string; debounceMs?: number; placeholder: string; className?: string }) {
+}: { urlParam: string; debounceMs?: number; placeholder: string; className?: string; helpTarget?: string }) {
   const { getParam, setParam } = useUrlSync()
   const inUrl = getParam(urlParam) ?? ''
   const [typed, setTyped] = React.useState(inUrl)
@@ -450,9 +457,12 @@ function TabToolbarSearch(props: TabToolbarSearchProps) {
 function TabToolbarRefresh({
   onClick,
   loading,
+  helpTarget,
 }: {
   onClick: () => void
   loading?: boolean
+  /** Renders `data-help-target`: a help step's "Show on screen" can point here. */
+  helpTarget?: string
 }) {
   const t = useTelamonjsT()
   return (
@@ -463,6 +473,7 @@ function TabToolbarRefresh({
       disabled={loading}
       className='h-10 md:h-8'
       aria-label={t('list.refresh')}
+      data-help-target={helpTarget}
     >
       <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
     </Button>
@@ -657,6 +668,8 @@ export interface FilterButtonOption {
   activeClass?: string
   /** Row count, shown after the label */
   count?: number
+  /** Renders `data-help-target` on this button: a help step's "Show on screen" can point at it. */
+  helpTarget?: string
 }
 
 function TabToolbarFilterButtons({
@@ -667,6 +680,7 @@ function TabToolbarFilterButtons({
   allValue,
   showAll = false,
   label,
+  helpTarget,
 }: {
   options: FilterButtonOption[]
   value: string
@@ -677,6 +691,8 @@ function TabToolbarFilterButtons({
    * become when a `collapse='auto'` row still does not fit (`'status'` stage).
    */
   label?: I18nText
+  /** Renders `data-help-target` on the group (each option can have its own). */
+  helpTarget?: string
   /**
    * Value meaning "no filter": its option is not rendered and an active button
    * toggles back to it. Default: the first option's value.
@@ -710,11 +726,13 @@ function TabToolbarFilterButtons({
         onChange={onChange}
         label={label}
         className={className}
+        helpTarget={helpTarget}
       />
     )
 
   return (
     <div
+      data-help-target={helpTarget}
       className={cn('inline-flex rounded-md shadow-sm h-10 md:h-8 shrink-0', className)}
       role='group'
       aria-label={text(label)}
@@ -740,6 +758,7 @@ function TabToolbarFilterButtons({
                 (opt.activeClass || 'text-foreground bg-muted/50 font-semibold')
             )}
             data-testid={`filter-button-${opt.value}`}
+            data-help-target={opt.helpTarget}
           >
             {opt.dot && (
               <span className={cn('h-2 w-2 rounded-full shrink-0', opt.dot)} />
@@ -780,12 +799,15 @@ function TabToolbarFilterSelect({
   onChange,
   label,
   className,
+  helpTarget,
 }: {
   options: FilterSelectOption[]
   value: string
   onChange: (value: string) => void
   label?: I18nText
   className?: string
+  /** Renders `data-help-target`: a help step's "Show on screen" can point here. */
+  helpTarget?: string
 }) {
   const t = useTelamonjsT()
   const text = useText()
@@ -813,6 +835,7 @@ function TabToolbarFilterSelect({
             className
           )}
           data-testid='toolbar-filter-select-trigger'
+          data-help-target={helpTarget}
         >
           <Filter className='h-3 w-3 text-muted-foreground' />
           {label && (
@@ -893,10 +916,13 @@ function TabToolbarAddButton({
   label: labelProp,
   className,
   onPrefetch,
+  helpTarget,
 }: {
   onClick: () => void
   label?: string
   className?: string
+  /** Renders `data-help-target`: a help step's "Show on screen" can point here. */
+  helpTarget?: string
   /** Called on hover/focus, to warm lazy chunks the click will need. */
   onPrefetch?: () => void
 }) {
@@ -910,6 +936,7 @@ function TabToolbarAddButton({
       onFocus={onPrefetch}
       className={cn('h-10 md:h-8', className)}
       data-testid='toolbar-add-button'
+      data-help-target={helpTarget}
     >
       <Plus className='h-3.5 w-3.5 mr-1' />
       {label}

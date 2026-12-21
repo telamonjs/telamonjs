@@ -175,6 +175,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "InputOTPSlot",
   "KPICard",
   "KanbanBoard",
+  "Kbd",
   "Label",
   "LineChart",
   "LineChartLazy",
