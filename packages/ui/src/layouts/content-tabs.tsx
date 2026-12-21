@@ -36,6 +36,8 @@ export interface TabItem {
    * `ContentPortal`, also the text under the label on the grid card.
    */
   description?: I18nText
+  /** Renders `data-help-target` on the tab: a help step's "Show on screen" can point at it. */
+  helpTarget?: string
   content: React.ReactNode
 }
 
@@ -401,6 +403,7 @@ export function ContentTabs({
             key={tab.value}
             value={tab.value}
             title={text(tab.description)}
+            data-help-target={tab.helpTarget}
             className={cn('flex items-center gap-2', triggerStyles[variant])}
           >
             {tab.icon &&

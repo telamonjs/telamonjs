@@ -347,6 +347,7 @@ export function ListPageToolbar<TData>({
                 placeholder={text(list.searchPlaceholder) || t('list.search')}
                 value={localSearch}
                 onChange={onSearchChange}
+                helpTarget={list.toolbar?.helpTargets?.search}
                 // text-base: iOS zooms into a focused field under 16px
                 className='w-auto min-w-0 flex-1 [&_input]:h-10 [&_input]:text-base [&_svg]:top-3'
               />
@@ -364,6 +365,7 @@ export function ListPageToolbar<TData>({
                     )}
                     aria-label={t('list.filters')}
                     data-testid='list-filters-trigger'
+                    data-help-target={list.toolbar?.helpTargets?.filters}
                   >
                     <SlidersHorizontal className='h-4 w-4' />
                     {activeCount > 0 && (
@@ -395,6 +397,7 @@ export function ListPageToolbar<TData>({
                         }))}
                         value={valueOf(filter)}
                         onChange={value => onFilterChange(filter.key, value)}
+                        helpTarget={filter.helpTarget}
                         label={text(filter.label)}
                         className={cn(
                           'h-10 w-full justify-start',
@@ -422,6 +425,7 @@ export function ListPageToolbar<TData>({
                     .map(o => ({ ...o, label: text(o.label) ?? '' }))}
                   value={valueOf(filter)}
                   onChange={value => onFilterChange(filter.key, value)}
+                  helpTarget={filter.helpTarget}
                   className={cn('h-10 [&>button]:h-10', filter.className)}
                   allValue={filter.allValue}
                   showAll={filter.showAll}
@@ -454,6 +458,7 @@ export function ListPageToolbar<TData>({
                 disabled={isFetching}
                 className={iconButton}
                 aria-label={t('list.refresh')}
+                data-help-target={list.toolbar?.helpTargets?.refresh}
               >
                 <RefreshCw
                   className={cn('h-4 w-4', isFetching && 'animate-spin')}
@@ -488,6 +493,7 @@ export function ListPageToolbar<TData>({
                 onClick={onAdd}
                 onPrefetch={prefetchCreateDialog}
                 className='h-10 shrink-0'
+                helpTarget={list.toolbar?.helpTargets?.add}
               />
             )}
           </div>
@@ -519,6 +525,7 @@ export function ListPageToolbar<TData>({
             placeholder={text(list.searchPlaceholder) || t('list.search')}
             value={localSearch}
             onChange={onSearchChange}
+            helpTarget={list.toolbar?.helpTargets?.search}
             className='ml-0 col-span-2 lg:col-span-1 lg:flex-none lg:shrink-0 lg:w-64'
           />
         )}
@@ -541,6 +548,7 @@ export function ListPageToolbar<TData>({
                       options={resolvedOptions}
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
+                      helpTarget={filter.helpTarget}
                       label={text(filter.label)}
                       className={filter.className}
                     />
@@ -550,6 +558,7 @@ export function ListPageToolbar<TData>({
                       options={resolvedOptions.filter(o => !o.more)}
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
+                      helpTarget={filter.helpTarget}
                       className={filter.className}
                       allValue={filter.allValue}
                       showAll={filter.showAll}
@@ -572,6 +581,7 @@ export function ListPageToolbar<TData>({
                 size='sm'
                 className='h-8 gap-1.5 shrink-0'
                 data-testid='list-filters-trigger'
+                data-help-target={list.toolbar?.helpTargets?.filters}
               >
                 <SlidersHorizontal className='h-4 w-4' />
                 {t('list.filters')}
@@ -616,6 +626,7 @@ export function ListPageToolbar<TData>({
                     options={filter.options.map(o => ({ ...o, label: text(o.label) ?? '' }))}
                     value={valueOf(filter)}
                     onChange={value => onFilterChange(filter.key, value)}
+                    helpTarget={filter.helpTarget}
                     label={text(filter.label)}
                     className='w-full'
                   />
@@ -663,11 +674,12 @@ export function ListPageToolbar<TData>({
             <TabToolbar.AddButton
               onClick={onAdd}
               onPrefetch={prefetchCreateDialog}
+              helpTarget={list.toolbar?.helpTargets?.add}
             />
           )}
 
           {showRefresh && !desktopMenu && (
-            <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} />
+            <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} helpTarget={list.toolbar?.helpTargets?.refresh} />
           )}
 
           {/* Third level: counter, export and refresh in one "⋯" menu */}

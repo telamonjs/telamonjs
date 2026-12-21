@@ -1,6 +1,6 @@
 ---
-title: HelpDrawer
-description: Help articles in a right-side drawer opened by a URL param, with an optional second tab
+title: Help drawer
+description: Help articles in a right-side drawer opened by a URL param, the content primitives they are written with, and "Show on screen"
 ---
 
 import { TypeTable } from 'fumadocs-ui/components/type-table'
@@ -8,9 +8,10 @@ import { TypeTable } from 'fumadocs-ui/components/type-table'
 A right-side drawer with your app's help articles for the screen the user is on. It opens when the
 URL has the param (`?help=<key>`, so a link can open it and it survives a reload), shows the
 articles you return for that key under "On this screen", and closing it removes the param.
-Articles are structured data, not markdown: a title, a summary, a free-form body, "Before you
-start", numbered steps, "If something goes wrong", a video link, tips, related links, a link to the
-article's own page, the day the article was last reviewed and the day the user read it.
+An article reads like a document: a sticky header (icon tile, eyebrow, title, actions), pills that
+jump to its sections, a lead, the body, and a sticky footer ("Was this helpful?", "Updated on").
+The library has no markdown: write the body with the `Help*` primitives below, or render your own
+markdown into them.
 
 ```tsx
 'use client'
@@ -75,16 +76,34 @@ export function Help() {
   key, again after an `onRead`/`onUnread` promise settles (keeping the articles on screen while it
   reloads, so the new `readAt` shows). `getArticle` may be async the same way. With no articles, a
   localized line says there is no guide for the screen yet.
-- **Tabs**: with `extraTab`, the drawer has two tabs, "On this screen" and yours. Without it, the
-  articles render with no tab bar.
-- **Each article**: the title (a heading), the summary, the steps as a numbered list (each a
-  title and a body), "Tips", "Related" links, and "Reviewed on" the `checkedAt` day (date-only,
-  no time-zone shift). "Mark as read" shows only with `onRead`, and calls it with the article id.
+- **One or several articles**: a single article opens directly. Several show as compact cards
+  (icon, title, summary); a card opens its article, with an "All guides for this screen" link back.
+- **Tabs**: with `extraTab`, a segmented control under the header switches between "On this
+  screen" and yours. Without it there is no tab bar. With `extraTab.search`, the header's Search
+  button opens that tab and focuses its first input (render `HelpSearchResults` in it).
+- **Header**: sticky, with the page-chrome shadow. A 36 px tile with the article's `icon` (a book
+  by default), the `eyebrow` line ("Area · Group"), the title, then icon buttons: Search (with
+  `searchable` or `extraTab.search`), "Copy link" (with `getArticle`), "Open as page" (with
+  `href`) and Close.
+- **Section pills**: `sections` (`{ id, label, count? }`) adds a pill per section under the title.
+  A click scrolls the body to the `HelpSection` with that `id`; the section being read is marked
+  (accent tint, `aria-current`). The pills scroll sideways when they do not fit.
+- **Lead**: `summary` renders at 16 px before everything else.
+- **Footer**: sticky. With `onFeedback`, "Was this helpful?" with Yes and No; the first answer
+  calls it once and the buttons give way to "Thanks for the feedback" for that article for the
+  rest of the session. At the right, "Updated on" the `checkedAt` day (date-only, no time-zone
+  shift). Without both, no footer.
+- **Dialog help**: an article with `parent` (`{ title, href }`) is a part of a larger guide, as a
+  dialog's help is part of its screen's: a "Part of the guide" banner shows under the header and
+  the eyebrow reads "Dialog · `parent.title`" (unless `eyebrow` is set).
+- **Each article** also renders, when given: "Before you start", the steps (as `HelpSteps`),
+  "If something goes wrong", "Tips", "Related" (link pills), and "Read on" with "Mark as read" /
+  "Mark as unread".
 - **Free-form body**: `content` (any `ReactNode`: headings, tables) renders right after the
   summary, ahead of the steps, neither numbered nor muted. `steps` is optional, so an article can
   be `content` alone.
-- **Open as page**: with `href`, an icon link next to the title (beside "Copy link" when both
-  exist) navigates to it, named "Open as page: `title`" with the short "Open as page" as its hint.
+- **Open as page**: with `href`, an icon link in the header navigates to it, named "Open as
+  page: `title`" with the short "Open as page" as its hint.
 - **Width**: `size` sets the width from `sm` up: `'md'` (448 px, default), `'lg'` (576 px) or
   `'xl'` (672 px). Phones always get the full width.
 - **Over a dialog**: opened while a modal dialog is open, the drawer stacks above it; Esc and the
@@ -97,12 +116,12 @@ export function Help() {
 - **Read state**: with `readAt`, the article shows "Read on" that day (a bare `YYYY-MM-DD` as the
   civil day, with no time-zone shift; a full date and time in the user's time zone) and no "Mark as
   read"; with `onUnread`, "Mark as unread" calls it with the article id.
-- **Search**: with `searchable`, a search box above the "On this screen" articles filters them by
-  title, ignoring case and accents, with a line when nothing matches. It clears when the key
-  changes.
+- **Search**: with `searchable`, a search box above the "On this screen" cards filters them by
+  title, ignoring case and accents, with a line when nothing matches. The header's Search button
+  brings the cards back and focuses it. It clears when the key changes.
 - **One article by id**: with `getArticle`, the drawer first tries `getArticle(value)`; when it
   returns an article, the drawer shows that article alone, otherwise it falls back to
-  `getArticles(value)`. It also adds "Copy link" to each article header: the current page's
+  `getArticles(value)`. It also adds "Copy link" to the header of an open article: the current page's
   absolute URL with `param` set to the article id (`?help=create-order`, other params kept), so
   the link opens that article. It confirms with an inline "Link copied"; when the clipboard is not
   available or refuses, it shows the link in a read-only field to copy by hand.
@@ -112,7 +131,8 @@ export function Help() {
   fall back to a key of your own, as above.
 - **Accessibility**: the drawer is a dialog named by its title and described by its description
   (`SheetDescription`, now exported from `@telamonjs/ui`); each article is an `article` named by
-  its heading; "Mark as read", "Mark as unread" and "Copy link" are named with the article ("Mark as
+  its heading in the header; the header buttons have an `aria-label` and the instant tooltip; the
+  section pills are a `nav`; "Mark as read", "Mark as unread" and "Copy link" are named with the article ("Mark as
   read: Create an order"); the search box is labelled; "Link copied" is announced from a status
   region; the video link says it opens in a new tab.
 
@@ -140,6 +160,149 @@ const importProducts: HelpArticle = {
 />
 ```
 
+### An article written with the primitives
+
+```tsx
+import {
+  HelpCallout, HelpExample, HelpFaq, HelpFieldCards, HelpInlineLink, HelpLinkChips, HelpLinkGrid,
+  HelpSection, HelpShortcuts, HelpStatusList, HelpSteps, HelpSubheading, type HelpArticle,
+} from '@telamonjs/ui/business'
+import { Kbd } from '@telamonjs/ui'
+
+const ordersGuide: HelpArticle = {
+  id: 'orders',
+  title: 'Orders',
+  eyebrow: 'Sales · Orders',
+  summary: 'Create, track and close the orders of your customers.',
+  checkedAt: '2026-12-01',
+  sections: [
+    { id: 'create', label: 'Create' },
+    { id: 'fields', label: 'Fields', count: 3 },
+    { id: 'statuses', label: 'Statuses' },
+    { id: 'faq', label: 'FAQ' },
+  ],
+  content: (
+    <>
+      <HelpSection id='create' title='Create an order'>
+        <HelpSteps
+          steps={[
+            { title: 'Open New order', body: 'At the top right of the list.', chips: ['New order'], target: 'orders-new' },
+            { title: 'Pick the customer', body: 'Search by name or tax id.' },
+          ]}
+        />
+        <HelpCallout tone='tip'>Press <Kbd>N</Kbd> on the list to start one.</HelpCallout>
+      </HelpSection>
+      <HelpSection id='fields' title='Fields' aside='3 fields'>
+        <HelpFieldCards
+          fields={[
+            { name: 'Customer', description: 'Who the order is for.', required: true },
+            { name: 'Due date', description: 'The day it must ship.', caution: 'Changing it reschedules the delivery.' },
+            { name: 'Notes', description: 'Free text, shown on the picking list.' },
+          ]}
+        />
+      </HelpSection>
+      <HelpSection id='statuses' title='Statuses'>
+        <HelpStatusList
+          items={[
+            { label: 'Open', tone: 'info', description: 'Waiting to be picked.' },
+            { label: 'Late', tone: 'danger', description: 'Past the due date.' },
+          ]}
+        />
+        <HelpExample title='Example' items={[{ label: 'Items', value: '3' }, { label: 'Total', value: '$120.00', emphasis: true }]} />
+      </HelpSection>
+      <HelpSection id='faq' title='Questions'>
+        <HelpFaq items={[{ question: 'Can I reopen an order?', answer: 'Yes, while it has not shipped.' }]} />
+        <HelpSubheading>Shortcuts</HelpSubheading>
+        <HelpShortcuts items={[{ keys: [['Ctrl', 'K'], ['/']], description: 'Search' }]} />
+        <HelpSubheading>Dialogs on this screen</HelpSubheading>
+        <HelpLinkGrid links={[{ title: 'New order', href: '?help=orders-new-dialog' }]} />
+        <HelpLinkChips links={[{ title: 'Refunds', href: '?help=refunds' }]} />
+        <p>See also <HelpInlineLink href='?help=customers'>Customers</HelpInlineLink>.</p>
+      </HelpSection>
+    </>
+  ),
+}
+```
+
+## Content primitives
+
+All from `@telamonjs/ui/business`, except `Kbd`, a generic primitive in `@telamonjs/ui`; all
+follow the theme, light and dark.
+
+| Primitive | Renders |
+|---|---|
+| `HelpSection` `{ id, title, aside?, children }` | An `h2` (15 px, 600) with muted `aside` beside it; the target of the section pills (`id`). |
+| `HelpSubheading` | A small uppercase muted `h3`. |
+| `HelpSteps` `{ steps: { title?, body?, chips?, target? }[] }` | A vertical timeline: numbered accent circles joined by a line, the title, the body and muted chips. `target` adds "Show on screen". |
+| `HelpFieldCards` `{ fields: { name, description, caution?, required? }[] }` | One card per field ("required" pill, `caution` in an amber strip). A Cards / Table toggle shows the same fields as a 3-column table; the choice is kept in `localStorage`. |
+| `HelpStatusList` `{ items: { label, tone, description }[] }` | A fixed-width pill in the status tone colors (`neutral`, `info`, `success`, `warning`, `danger`), then the description. |
+| `HelpExample` `{ title?, items: { label, value, emphasis? }[] }` | A muted card of label/value rows; `emphasis` values in the accent color. |
+| `HelpCallout` `{ tone?: 'info' \| 'warning' \| 'tip' }` | A tinted note with an icon. |
+| `HelpFaq` `{ items: { question, answer }[] }` | An accordion, 44 px rows, the first open, one at a time (`aria-expanded`). |
+| `HelpLinkChips` `{ links: { title, href }[] }` | Rounded link pills ("Related guides"). |
+| `HelpLinkGrid` `{ links: { title, href, icon? }[] }` | A 2-column grid of 48 px link tiles (the dialogs of a screen). |
+| `HelpParentBanner` `{ title, href }` | "Part of the guide `title`" with "See the full guide →"; the drawer shows it for an article with `parent`. |
+| `Kbd` | A keyboard key. |
+| `HelpShortcuts` `{ items: { keys: string[][], description }[] }` | Key groups and what they do; `[['Ctrl', 'K'], ['/']]` reads "Ctrl K / /". |
+| `HelpInlineLink` `{ href }` | A link to another article as a small tinted chip with a book icon. |
+| `HelpShowOnScreen` `{ target, label? }` | The "Show on screen" button on its own. |
+| `HelpSearchResults` | See below. |
+
+## Show on screen
+
+`showHelpTarget(target, { label?, timeoutMs?, returnFocus? })` points at the element marked
+`data-help-target="<target>"` outside the drawer. It scrolls it into view, collapses an open
+drawer to a 56 px strip at the right edge (a click on it brings the drawer back), dims the page
+around the element with a rounded cut-out (8 px padding, accent ring) and shows `label` under it.
+A click, Esc or the timeout (6 s) ends it; the drawer comes back and focus returns to
+`returnFocus`. It returns `'shown'`, or `'missing'` / `'hidden'` when the element is not there or
+not visible (no box, or inside a closed dialog or an inactive tab), and never throws;
+`HelpShowOnScreen` then reads "Not on screen now" for 2 s. Motion follows
+`prefers-reduced-motion`.
+
+Mark elements with `useHelpTarget(id)` (returns `{ 'data-help-target': id }`) or the attribute
+itself. Library components take a `helpTarget` prop that renders it:
+
+- `ListPage` status buttons and filters: `helpTarget` on a `toolbar.filters` entry (the button
+  group or select) and on each option (one status button);
+- `ListPage` toolbar controls: `toolbar.helpTargets` `{ add?, refresh?, filters?, search? }`;
+- `TabToolbar.FilterButtons` (and its options), `FilterSelect`, `Search`, `AddButton`, `Refresh`;
+- `ShellPage` / `AdminTabs` / `ContentTabs` tabs and `ContentPortal` items: `TabItem.helpTarget`;
+- `StatCard`.
+
+```tsx
+<ListPage
+  config={{
+    ...config,
+    list: {
+      ...config.list,
+      toolbar: {
+        helpTargets: { add: 'orders-new' },
+        filters: [{ key: 'status', label: 'Status', options: [{ value: 'all', label: 'All' }, { value: 'LATE', label: 'Late', helpTarget: 'orders-late' }] }],
+      },
+    },
+  }}
+/>
+```
+
+## HelpSearchResults
+
+The search tab's list; your app does the searching.
+
+```tsx
+<HelpSearchResults
+  query={query}
+  results={results} // { kind: 'guide' | 'dialog' | 'faq', title, where?, snippet?, href }[]
+  scopes={[{ value: 'all', label: 'All' }, { value: 'area', label: 'This area' }, { value: 'screen', label: 'This screen' }]}
+  scope={scope}
+  onScopeChange={setScope}
+/>
+```
+
+It shows the result count, the scope pills, a card per result (a kind pill: guide in the accent,
+dialog in violet, FAQ in green; the title; `where`; the snippet) with the query marked in yellow
+ignoring case and accents, and an empty state.
+
 ## Props
 
 <TypeTable
@@ -147,8 +310,9 @@ const importProducts: HelpArticle = {
     getArticles: { description: 'The articles for the key in the URL param; may return a Promise (skeleton while it resolves)', type: '(key: string) => readonly HelpArticle[] | Promise<readonly HelpArticle[]>', required: true },
     getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link". May return a Promise', type: '(id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>' },
     param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
-    extraTab: { description: 'A second tab after "On this screen"', type: '{ label: I18nText; content: ReactNode }' },
-    searchable: { description: 'A search box filtering the "On this screen" articles by title', type: 'boolean', default: 'false' },
+    extraTab: { description: 'A second tab after "On this screen"; with search, the header Search button opens it', type: '{ label: I18nText; content: ReactNode; search?: boolean }' },
+    searchable: { description: 'A search box filtering the "On this screen" cards by title, and the header Search button', type: 'boolean', default: 'false' },
+    onFeedback: { description: '"Was this helpful?" in the footer; called once per article and session', type: '(articleId: string, helpful: boolean) => void | Promise<void>' },
     onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },
@@ -162,7 +326,11 @@ const importProducts: HelpArticle = {
   type={{
     id: { description: 'Unique id, passed to onRead / onUnread and used by "Copy link"', type: 'string', required: true },
     title: { description: 'Article heading', type: 'I18nText', required: true },
-    summary: { description: 'One or two lines under the title', type: 'I18nText' },
+    summary: { description: 'The lead, at 16 px before everything else', type: 'I18nText' },
+    icon: { description: 'The 36 px header tile and card icon (default: a book)', type: 'ReactNode' },
+    eyebrow: { description: 'A line above the title, e.g. "Area · Group"', type: 'I18nText' },
+    sections: { description: 'Section pills under the title; each id is a HelpSection id', type: 'Array<{ id: string; label: I18nText; count?: number }>' },
+    parent: { description: 'The guide this article is part of: banner and "Dialog · <title>" eyebrow', type: '{ title: I18nText; href: string }' },
     content: { description: 'Free-form body after the summary, ahead of the steps (not numbered, not muted)', type: 'ReactNode' },
     before: { description: 'Shown under "Before you start", ahead of the steps', type: 'ReactNode[]' },
     steps: { description: 'Numbered steps; without title, a step is its body alone', type: 'Array<{ title?: I18nText; body: ReactNode }>' },
@@ -170,8 +338,8 @@ const importProducts: HelpArticle = {
     media: { description: 'A video as an external link (new tab), not embedded', type: "{ kind: 'video'; href: string; title: I18nText }" },
     tips: { description: 'Shown under "Tips"', type: 'ReactNode[]' },
     related: { description: 'Shown under "Related" as links', type: 'Array<{ title: I18nText; href: string }>' },
-    checkedAt: { description: 'Day the article was last reviewed (date-only)', type: 'Date | string' },
-    href: { description: 'Shows an "Open as page" icon link next to the title, navigating here', type: 'string' },
+    checkedAt: { description: '"Updated on" in the footer (date-only)', type: 'Date | string' },
+    href: { description: 'Shows an "Open as page" icon link in the header, navigating here', type: 'string' },
     readAt: { description: 'When the user read it: "Read on <date>", and "Mark as unread" instead of "Mark as read"', type: 'Date | string' },
   }}
 />

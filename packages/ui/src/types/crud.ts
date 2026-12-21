@@ -157,6 +157,8 @@ export interface ToolbarFilterOption {
    * panel (and shown as a removable chip when active)
    */
   more?: boolean
+  /** Renders `data-help-target` on this status button: a help step's "Show on screen" can point at it. */
+  helpTarget?: string
 }
 
 /**
@@ -186,6 +188,11 @@ export interface ToolbarFilterConfig {
   className?: string
   /** Display mode: 'buttons' (ButtonGroup) or 'select' (compact dropdown). Default: 'buttons' */
   displayMode?: 'buttons' | 'select'
+  /**
+   * Renders `data-help-target` on the filter (the button group, or the select's trigger):
+   * a help step's "Show on screen" can point at it. Options take their own.
+   */
+  helpTarget?: string
   /**
    * Row counts of the buttons, by option value: the list calls it with its
    * search and filters minus this filter's own key (`page: 1`), and refetches
@@ -217,6 +224,11 @@ export interface ToolbarConfig {
   showSearch?: boolean
   /** Show counter (default: true) */
   showCounter?: boolean
+  /**
+   * `data-help-target` values for the toolbar's own controls, so a help step's
+   * "Show on screen" can point at them: `{ add: 'orders-new', filters: 'orders-filters' }`.
+   */
+  helpTargets?: { add?: string; refresh?: string; filters?: string; search?: string }
   /**
    * Counter label (default: localized "{count} results").
    * - string / function → rendered as `"{n} {label}"` (legacy).

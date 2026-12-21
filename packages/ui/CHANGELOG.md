@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.69.0
+
+### Minor Changes
+
+- d62abb8: `HelpDrawer` reads like a document. It has a sticky header with an icon tile (`HelpArticle.icon`), an `eyebrow` line, the title, and Search / Copy link / Open as page / Close icon buttons. Under the title, `sections` pills scroll to each part and mark the one being read. The `summary` is the 16 px lead. A sticky footer has "Was this helpful?" (new `onFeedback`, called once per article and session) and a date-only "Updated on". `extraTab` becomes a segmented control; with `extraTab.search` it is the help's search tab, opened by the header's Search button. Several articles for a key show as cards, and each card opens its article with a link back. An article with `parent` (dialog help) gets a "Part of the guide" banner and the eyebrow "Dialog · <parent>".
+
+  New content primitives in `@telamonjs/ui/business` for writing articles (render your own markdown into them): `HelpSection`, `HelpSubheading`, `HelpSteps`, `HelpFieldCards` (Cards / Table, remembered), `HelpStatusList`, `HelpExample`, `HelpCallout`, `HelpFaq`, `HelpLinkChips`, `HelpLinkGrid`, `HelpParentBanner`, `HelpShortcuts`, `HelpInlineLink` and `HelpSearchResults` for the search tab, and `Kbd` in `@telamonjs/ui`.
+
+  "Show on screen": `showHelpTarget(target)` (also from a `HelpSteps` step's `target` or `HelpShowOnScreen`) dims the page around `[data-help-target]` and collapses the drawer to a strip until a click, Esc or the timeout. `useHelpTarget(id)` marks an element. A `helpTarget` prop renders the attribute on `ListPage` filters and status options, `toolbar.helpTargets` (add, refresh, filters, search), `TabToolbar` controls, tabs (`TabItem`) and `StatCard`. `SheetContent` takes `showClose={false}`.
+
 ## 1.68.1
 
 ### Patch Changes

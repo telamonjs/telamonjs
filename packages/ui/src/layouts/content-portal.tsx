@@ -153,6 +153,7 @@ function PortalNavItem({
       type='button'
       onClick={onSelect}
       data-testid={`content-portal-item-${item.value}`}
+      data-help-target={item.helpTarget}
       title={text(item.description)}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
@@ -197,6 +198,7 @@ function PortalGridCard({
       type='button'
       onClick={onSelect}
       data-testid={`content-portal-item-${item.value}`}
+      data-help-target={item.helpTarget}
       className='group relative flex flex-col items-center rounded-xl bg-card p-4 text-center shadow-sm transition-all duration-200 hover:shadow-md'
     >
       {item.badge !== undefined && (
