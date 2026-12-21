@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.68.1
+
+### Patch Changes
+
+- `TooltipContent`, `HoverCardContent` and `DropdownMenuSubContent` render in a portal under `document.body`, like `PopoverContent` and `DropdownMenuContent` already did. A tooltip on a top-bar header action, inside an `overflow-hidden` row or card, or under the page header's chrome is no longer clipped or covered.
+
 ## 1.68.0
 
 ### Minor Changes
