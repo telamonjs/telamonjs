@@ -60,14 +60,31 @@ interface DataTableActionsProps<TData> {
 }
 
 /**
- * Helper to extract entity label from row data for accessibility
+ * Name of the row for accessible names: `rowLabelKey` when set and filled,
+ * else the common label fields (name, title, label, description).
  */
-function getEntityLabel<TData>(row: TData): string | undefined {
+function getEntityLabel<TData>(row: TData, rowLabelKey?: string): string | undefined {
   const record = row as Record<string, unknown>
-  // Common label fields (name, title, label, description)
+  const own = rowLabelKey ? record[rowLabelKey] : undefined
+  if (own !== undefined && own !== null && own !== '') return String(own)
   return (record.name || record.title || record.label || record.description) as
     | string
     | undefined
+}
+
+/**
+ * Localized name of a standard action (view/edit/delete) that has no label or
+ * tooltip: "Delete" alone, or "Delete <row name>" when the row has one.
+ */
+function standardActionName(
+  t: ReturnType<typeof useTelamonjsT>,
+  actionId: string,
+  rowName?: string
+): string | undefined {
+  if (actionId !== 'view' && actionId !== 'edit' && actionId !== 'delete') return undefined
+  return rowName
+    ? t(`list.${actionId}RecordNamedAria`, { name: rowName })
+    : t(`common.${actionId}`)
 }
 
 /**
@@ -237,11 +254,13 @@ function ActionButton<TData>({
   action,
   row,
   actionId,
+  rowLabelKey,
   onActionComplete,
 }: {
   action: ActionConfig<TData>
   row: TData & { id: string | number | BigInt }
   actionId: string
+  rowLabelKey?: string
   onActionComplete?: (
     actionId: string,
     row: TData,
@@ -292,32 +311,32 @@ function ActionButton<TData>({
     return typeof badge === 'function' ? badge(row) : badge
   }, [badge, row])
 
-  // Accessible name: label, else the tooltip text (when plain text), else the id
-  const accessibleName =
-    resolvedLabel ||
-    (typeof tooltipContent === 'string' ? tooltipContent : '') ||
-    actionId
+  // Accessible name: label, else the tooltip text (when plain text), else the
+  // localized standard action name ("Delete <row>"), else the id
+  const entityLabel = getEntityLabel(row, rowLabelKey)
+  const tooltipName = typeof tooltipContent === 'string' ? tooltipContent : ''
+  const standardName =
+    resolvedLabel || tooltipName ? undefined : standardActionName(t, actionId, entityLabel)
+  const accessibleName = resolvedLabel || tooltipName || standardName || actionId
 
   // Generate accessibility attributes
   const accessibilityAttrs = useMemo(() => {
-    const entityLabel = getEntityLabel(row)
-    const label = accessibleName
     // Convert BigInt to number/string for accessibility
     const entityId =
       typeof row.id === 'bigint' ? Number(row.id) : (row.id as string | number)
 
-    // Tooltip-derived names are already localized and complete: use them as-is
-    // instead of the English "<id> item <entity>" composition
-    const fromTooltip = !resolvedLabel && label !== actionId
+    // Tooltip and standard names are already localized and complete: use them
+    // as-is instead of the "<label> item <entity>" composition
+    const composed = !!resolvedLabel || accessibleName === actionId
     return getActionAccessibilityAttrs({
       id: actionId,
-      label,
-      entityName: fromTooltip ? undefined : 'item',
+      label: accessibleName,
+      entityName: composed ? 'item' : undefined,
       entityId,
       entityLabel,
       loading: isActionLoading,
     })
-  }, [actionId, accessibleName, resolvedLabel, row, isActionLoading])
+  }, [actionId, accessibleName, resolvedLabel, entityLabel, row.id, isActionLoading])
 
   // Handle action execution (delegates to the shared runAction helper)
   const executeAction = useCallback(
@@ -657,6 +676,7 @@ export function DataTableActions<TData>({
           action={actionConfig}
           row={row.original}
           actionId={id}
+          rowLabelKey={config.rowLabelKey}
           onActionComplete={handleActionComplete}
         />
       ))}
@@ -693,7 +713,8 @@ export function DataTableActions<TData>({
                     : tooltip
                       ? text(tooltip.content)
                       : ''
-              const label = text(actionConfig.label) || tooltipText || id
+              const label =
+                text(actionConfig.label) || tooltipText || standardActionName(t, id) || id
               // Convert BigInt to number/string for test ID
               const entityId =
                 typeof row.original.id === 'bigint'

@@ -135,14 +135,14 @@ describe('DataTableActions', () => {
       ).toBeInTheDocument()
     })
 
-    it('view/edit standard buttons carry an item-scoped aria-label including the entity label', () => {
+    it('view/edit standard buttons carry a localized aria-label including the entity label', () => {
       renderActions({ standard: { view: true, edit: true } })
 
       expect(
-        screen.getByRole('button', { name: 'view item John Doe' })
+        screen.getByRole('button', { name: 'Visualizar John Doe' })
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'edit item John Doe' })
+        screen.getByRole('button', { name: 'Editar John Doe' })
       ).toBeInTheDocument()
     })
 
