@@ -136,4 +136,39 @@ describe('DataTableActions i18n', () => {
     fireEvent.click(screen.getByTestId(TEST_IDS.ROW_ACTION.custom('fail', 1)))
     await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(telamonjsMessages.en.telamonjs.toast.unknownError))
   })
+
+  describe('standard action without label or tooltip (#70)', () => {
+    interface Order extends Record<string, unknown> {
+      id: number
+      code: string
+    }
+    const order = { id: 7, code: 'ORD-7' }
+    const renderPt = (config: DataTableActionsConfig<Order>) =>
+      render(
+        <DataTableActions<Order>
+          row={{ original: order } as unknown as Row<Order> & { original: Order & { id: number } }}
+          config={config}
+        />,
+        { wrapper: withAppMessages({}, 'pt-BR') },
+      )
+
+    it('falls back to the translated action message, not "<id> item"', () => {
+      renderPt({ standard: { view: true, edit: true, delete: true } })
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(7))).toHaveAccessibleName('Visualizar')
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.edit(7))).toHaveAccessibleName('Editar')
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.delete(7))).toHaveAccessibleName('Excluir')
+    })
+
+    it('rowLabelKey names the row: "Excluir ORD-7"', () => {
+      renderPt({ standard: { view: true, edit: true, delete: true }, rowLabelKey: 'code' })
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(7))).toHaveAccessibleName('Visualizar ORD-7')
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.edit(7))).toHaveAccessibleName('Editar ORD-7')
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.delete(7))).toHaveAccessibleName('Excluir ORD-7')
+    })
+
+    it('the "more actions" menu shows the translated message too', () => {
+      renderPt({ standard: { delete: true }, display: { mode: 'dropdown' } })
+      expect(screen.getByTestId('dropdown-item')).toHaveTextContent(/^Excluir$/)
+    })
+  })
 })

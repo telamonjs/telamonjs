@@ -47,7 +47,7 @@ export function SidebarHeader({
         <Link
           href='/admin'
           onClick={resetToHome}
-          className='flex items-center gap-2 transition-opacity hover:opacity-80'
+          className='flex min-w-0 max-w-full items-center gap-2 transition-opacity hover:opacity-80'
         >
           {isCompact && compactLogoUrl ? (
             <img
@@ -60,7 +60,7 @@ export function SidebarHeader({
             <img
               src={logoUrl}
               alt={systemName}
-              className={cn('h-10 w-auto', logoClassName)}
+              className={cn('h-10 w-auto min-w-0 max-w-full object-contain', logoClassName)}
               style={buildLogoStyles(false)}
             />
           )}

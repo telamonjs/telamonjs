@@ -222,7 +222,7 @@ export function RailShell({
         )}
         <div
           className={cn(
-            'flex h-full shrink-0 items-center gap-2 pl-2 pr-4 lg:justify-center lg:px-0',
+            'flex h-full min-w-0 shrink-0 items-center gap-2 pl-2 pr-4 lg:justify-center lg:px-4',
             collapsed ? 'lg:w-16' : columns ? 'lg:w-[264px]' : 'lg:w-[328px]',
             columns && 'lg:border-b lg:border-r lg:border-border'
           )}
@@ -241,7 +241,8 @@ export function RailShell({
               src={logoUrl}
               alt={logoAlt}
               className={cn(
-                'h-8 w-auto max-w-[min(200px,30vw)] object-contain',
+                // --shell-logo-height (44px) tunes it; the width stays inside the slot
+                'h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-[40vw] object-contain lg:max-w-full',
                 collapsed && (compactLogoUrl ? 'lg:hidden' : 'lg:max-w-12'),
                 logoClassName
               )}
@@ -513,8 +514,10 @@ export function RailShell({
 // Columns: the line under a header cell (the header itself draws none on lg)
 const cellLine = 'lg:h-full lg:border-b lg:border-border'
 
+// Centred on the icon's top-right corner (the icon is h-5 w-5 in the middle of the
+// button), so "9", "42" and "99+" grow both ways, stay inside the button and leave the icon visible
 const cornerBadgeClass =
-  'absolute -right-1 -top-1 min-w-[18px] rounded-full border px-1 text-center text-[11px] font-semibold leading-4'
+  'pointer-events-none absolute left-[calc(50%+8px)] top-0.5 h-4 min-w-4 -translate-x-1/2 whitespace-nowrap rounded-full border px-0.5 text-center text-[11px] font-semibold leading-[14px]'
 
 const shortcutTooltip = (label: string) => (
   <TooltipContent side='right' sideOffset={8} className='flex items-center gap-2'>

@@ -247,6 +247,13 @@ export interface DataTableActionsConfig<TData = any> {
   // Standard actions (view, edit, delete)
   standard?: StandardActionsConfig<TData>
 
+  /**
+   * Row field that names the row in the accessible name of a standard action
+   * without `label` or `tooltip` ("Delete <value>"). Default: the first of
+   * `name`, `title`, `label`, `description` the row has.
+   */
+  rowLabelKey?: keyof TData & string
+
   // Custom actions
   custom?: CustomAction<TData>[]
 

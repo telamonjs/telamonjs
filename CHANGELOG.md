@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.68.0 (2026-12-21)
+
+- `@telamonjs/ui` fixes and dialog polish: `TriageQueue` keeps its action keys after the shortcut list closes; a standard `DataTableActions` action without `label`/`tooltip` is named with the translated message ("Delete", or "Delete <row>" with the new `rowLabelKey` in the actions config) instead of "delete item"; `ImpersonationDialog` moves to `DialogFrame` with the rich header (`icon`, `helpKey`, `size` props), a pinned search, a list that scrolls on its own, `description` on a second line, ↑/↓/Enter and the selected user in the footer, and long labels truncate; `DialogContent`'s column no longer grows past the dialog; the rail's area badge sits on the icon corner inside the button ("99+"); the shell logo fills its slot up to `--shell-logo-height` (44px). A regression test covers a help drawer opened from a dialog and closed right after.
+
 ## ui 1.67.0 (2026-12-20)
 
 - `@telamonjs/ui` page chrome: `AdminHeader` (both densities), the `AdminTabs` strip, `TabToolbar` and the `ListPage` toolbar (desktop, phone, active-filter row) keep one 1px bottom border each and carry `data-slot="page-header" | "page-tabs" | "page-toolbar"`; only the last of them casts a soft shadow onto the content (dark mode tuned), also when the toolbar sits inside a section's scrolling content. `<ShellPage chromeShadow={false}>` or `data-chrome-shadow="off"` on any ancestor turns the shadow off. New `AdminHeaderDefaultsProvider` (`titleAddon={({ title, density, nested }) => ReactNode}`, `includeNested?`) renders a control after the title of every page-level `AdminHeader`/`DetailHeader`; `titleAddon` on those headers replaces it, `null` opts out. Drop a `className="border-b-0"` on an `AdminHeader` above a toolbar to get the separating line back.

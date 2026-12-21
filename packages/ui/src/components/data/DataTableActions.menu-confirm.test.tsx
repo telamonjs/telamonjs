@@ -136,7 +136,7 @@ describe('DataTableActions overflow menu confirmation', () => {
       })
 
       await openMenu()
-      await user.click(await screen.findByRole('menuitem', { name: 'delete' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Excluir' }))
 
       expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
       expect(handler).not.toHaveBeenCalled()
@@ -294,7 +294,7 @@ describe('DataTableActions overflow menu confirmation', () => {
       })
 
       await openMenu()
-      await user.click(await screen.findByRole('menuitem', { name: 'delete' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Excluir' }))
       await user.click(await screen.findByTestId('modal-confirm'))
 
       expect(await screen.findByTestId('confirm-action-error')).toHaveTextContent('Item has open orders')

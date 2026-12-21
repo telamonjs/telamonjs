@@ -129,6 +129,7 @@ export const list = {
   deleteRecordAria: 'Eliminar registro',
   deleteRecordNamedAria: 'Eliminar {name}',
   editRecordNamedAria: 'Editar {name}',
+  viewRecordNamedAria: 'Ver {name}',
   confirmDeleteRecordNamedTitle: '¿Eliminar "{name}"?',
   recordCount: '{count, plural, one {<strong>#</strong> registro} other {<strong>#</strong> registros}}',
   filteredOfTotal: '<strong>{filtered, number}</strong> de {total, plural, one {<strong>#</strong> registro} other {<strong>#</strong> registros}}',
