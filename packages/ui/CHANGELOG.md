@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.68.0
+
+### Minor Changes
+
+- - `TriageQueue`: action keys keep working after the shortcut list (`?`) is closed; the focus returns to the queue instead of `<body>`.
+  - `DataTableActions`: a standard `view`/`edit`/`delete` action without `label` or `tooltip` is named with the library's translated message ("Delete", or "Delete <row>") instead of "delete item". New `rowLabelKey` in the actions config (`actionsConfig.rowLabelKey` in a `CrudConfig`) picks the row field that names the row; by default `name`, `title`, `label` or `description`. The overflow menu shows the translated name too.
+  - `ImpersonationDialog` is built on `DialogFrame` with the rich dialog header (icon, title, description, `helpKey` header actions): the search stays on top, only the list scrolls, each option shows `description` on a muted second line with a check on the selected one, ↑/↓ move the selection and Enter on the selected user confirms, and the footer names the selected user. Long labels truncate instead of pushing the content past the frame. New optional props `icon`, `helpKey` and `size`.
+  - `DialogContent`: its grid column no longer grows past the dialog, so long text in a dialog built directly on it truncates.
+  - Rail layout: an area badge is centred on the icon's top-right corner and stays inside the button ("9", "42", "99+").
+  - Shell logo: `logoUrl` is drawn up to the `--shell-logo-height` CSS variable (default 44px) and as wide as its slot, with `object-contain`, in the rail top bar, the sidebar header and the mobile drawer. Set the variable on a parent to change it.
+  - A regression test pins a help drawer opened from a dialog and closed shortly after: the dialog stays open and the help param leaves the URL.
+
 ## 1.67.0
 
 ### Minor Changes
