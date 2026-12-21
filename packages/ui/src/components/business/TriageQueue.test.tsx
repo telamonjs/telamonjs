@@ -179,6 +179,20 @@ describe('TriageQueue', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('action keys still work after the shortcuts help is closed with Escape', async () => {
+      const { reject } = setup()
+      await press('?', { shiftKey: true })
+      expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+      await press('Escape')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      // Radix moves the focus on close in a timeout
+      await act(() => new Promise(r => setTimeout(r, 0)))
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Triage queue' }))
+      await press('j')
+      await press('r')
+      expect(reject).toHaveBeenCalledTimes(1)
+    })
+
     it('ignores keys while typing in a field', async () => {
       const { approve } = setup({ renderItem: r => <input aria-label={`Note for ${r.vendor}`} /> })
       screen.getByRole('textbox', { name: 'Note for Taxi' }).focus()

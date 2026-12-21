@@ -389,7 +389,13 @@ export function TriageQueue<T>({
       </div>
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent>
+        {/* No DialogTrigger to restore focus to: hand it back to the root, or the next key lands on <body> */}
+        <DialogContent
+          onCloseAutoFocus={e => {
+            e.preventDefault()
+            focusRoot()
+          }}
+        >
           <DialogTitle>{t('business.triage.help')}</DialogTitle>
           <dl className='grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm'>
             {help.map((h, i) => (
