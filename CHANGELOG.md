@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.69.2 (2026-12-22)
+
+- `@telamonjs/ui` the `ListPage` toolbar (and any `TabToolbar collapse='auto'`) collapses when content reaches the row without the toolbar rendering again, such as a section header's action that waits for the session. Before, the row overflowed and cut its last control. The `AdminShell` top bar measures its `HeaderAction`s the same way.
+
 ## ui 1.69.1 (2026-12-22)
 
 - `@telamonjs/ui` a clickable `StatCard` (`onClick` or `href`) fills the height of its grid cell and centers its content: cards with and without a subtitle line up in one row.
