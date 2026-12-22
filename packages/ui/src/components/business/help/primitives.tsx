@@ -354,7 +354,8 @@ export function HelpStatusList({ items, className }: { items: HelpStatusItem[]; 
           <span
             data-tone={item.tone}
             className={cn(
-              'inline-flex w-28 shrink-0 justify-center truncate rounded-full border px-2 py-0.5 text-xs font-medium',
+              // a long label wraps inside the column; the radius is a pill on one line
+              'inline-flex w-28 shrink-0 justify-center rounded-xl border px-2 py-0.5 text-center text-xs font-medium [overflow-wrap:anywhere]',
               STATUS_TONE_BADGE[item.tone]
             )}
           >

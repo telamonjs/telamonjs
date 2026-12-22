@@ -372,4 +372,9 @@ describe('HelpDrawer redesign', () => {
     )
     expect(await axe(document.body)).toHaveNoViolations()
   })
+
+  it('HelpStatusList: a long label is not cut', () => {
+    render(<HelpStatusList items={[{ label: 'Waiting for approval', tone: 'warning', description: 'x' }]} />)
+    expect(screen.getByText('Waiting for approval')).not.toHaveClass('truncate')
+  })
 })
