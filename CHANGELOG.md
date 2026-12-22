@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.71.0, cli 1.27.0 (2026-12-22)
+
+- `@telamonjs/ui` `FormField.scale` on `float` fields: a lone thousands separator before three digits (pt-BR `1.500`) is 1500 with `scale` 0 to 2, and 1.5 with 3 or more or without `scale`. **Update from 1.70.0**, which read it as 1500 in every field: a value with three decimals typed with a dot (`1.025`) was stored a thousand times larger. Declare `scale: 2` in the money and percentage fields written by hand.
+- `@telamonjs/cli` `generate module` writes `scale` on the form field of a `decimal`. Needs ui >= 1.71.0: update it, then regenerate.
+
 ## ui 1.70.0, cli 1.26.0 (2026-12-22)
 
 - `@telamonjs/ui` the `float` field reads a typed thousands separator: in pt-BR `1.500` and `1.500,00` are 1500 (they were 1.5 and rejected), in en `1,500` is 1500. Stored values are read as before. Dialogs: `DialogDefaultsProvider` `headerActionsMode='append'` keeps the default header actions next to a dialog's own; header actions line up with the close button and no longer take the initial focus. `AdminShell` rail: `navigation.logoHref` and `logoLabel` make the logo a link. Help: `helpTarget` on `TabToolbar.Select` and `TabToolbar.StatsPills`, a `HelpDrawer` link to the open article leaves the extra tab, and `HelpStatusList` wraps a long label.
