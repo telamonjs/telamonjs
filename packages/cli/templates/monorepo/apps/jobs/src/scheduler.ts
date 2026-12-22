@@ -1,9 +1,8 @@
 /**
  * Scheduler — a separate process from the worker, for repeatable jobs. None
  * are enabled by default; uncomment the example below once you have a real
- * repeatable to run (a cron-like BullMQ repeat is added through the raw
- * queue — QueueManager.add() intentionally excludes `repeat` from its
- * JobOptions).
+ * repeatable to run (a BullMQ job scheduler is set through the raw queue —
+ * QueueManager.add() intentionally excludes `repeat` from its JobOptions).
  * Run with: pnpm --filter {{scope}}/jobs scheduler
  */
 import { queueManager } from './queue/client'
@@ -13,15 +12,16 @@ import { registerJobs } from './registry'
 registerJobs()
 
 async function main() {
-  // Example — every 5 minutes, jobId prevents duplicate registration on
-  // restart:
+  // Example — every 5 minutes. A restart updates the schedule in place, and
+  // `opts` says how many finished runs stay in Redis:
   //
   // await queueManager
   //   .getQueue<ExemploJobData, void>('exemplo')
   //   ?.getRawQueue()
-  //   .add('exemplo', { message: 'scheduled run' }, {
-  //     repeat: { every: 5 * 60 * 1000 },
-  //     jobId: 'exemplo-repeat',
+  //   .upsertJobScheduler('exemplo-repeat', { every: 5 * 60 * 1000 }, {
+  //     name: 'exemplo',
+  //     data: { message: 'scheduled run' },
+  //     opts: { removeOnComplete: 100, removeOnFail: 500 },
   //   })
 
   console.log('Scheduler configured (no repeatables enabled — see the commented example)')
