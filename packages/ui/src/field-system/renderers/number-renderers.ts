@@ -33,15 +33,19 @@ const isPartialDecimal = (raw: string, locale: string): boolean => {
 }
 
 /**
- * Typed text as a number, read as the locale writes it: in pt-BR `1.500` and `1.500,00` are
- * 1500. The thousands separator where it cannot be one (`12.5`, `0.500`) is a decimal one.
+ * Typed text as a number, read as the locale writes it: in pt-BR `1.500,00` is 1500. The
+ * thousands separator where it cannot be one (`12.5`, `0.500`) is a decimal one. `1.500` alone
+ * has two readings: 1500 when `scale` (the field's decimal places) is under 3, else 1.5, so a
+ * field that may hold three decimals never multiplies a value by a thousand.
  * `undefined` without digits; `null` when no reading fits (`1.500.0`).
  */
-export function parseTypedNumber(raw: string, locale: string): number | null | undefined {
+export function parseTypedNumber(raw: string, locale: string, scale?: number): number | null | undefined {
   const text = raw.trim()
   if (!/\d/.test(text)) return undefined
   const { decimal, group } = separators(locale)
-  if (new RegExp(`^-?[1-9]\\d{0,2}(${group}\\d{3})+(${decimal}\\d*)?$`).test(text)) {
+  const ambiguous = new RegExp(`^-?\\d+${group}\\d{3}$`).test(text)
+  const grouped = new RegExp(`^-?[1-9]\\d{0,2}(${group}\\d{3})+(${decimal}\\d*)?$`).test(text)
+  if (grouped && !(ambiguous && (scale === undefined || scale > 2))) {
     return parseLocaleNumber(text.replace(new RegExp(group, 'g'), '')) ?? null
   }
   return parseLocaleNumber(text) ?? null
@@ -105,7 +109,7 @@ function NumericInput({ field, mode }: NumericInputProps) {
       const raw = evt.target.value
       if (!(mode === 'number' ? PARTIAL_INTEGER.test(raw) : isPartialDecimal(raw, locale))) return
       setDraft(raw)
-      const n = parseTypedNumber(raw, locale)
+      const n = parseTypedNumber(raw, locale, field.scale)
       if (n === null || raw === '') field.onChange(null)
       else if (n !== undefined) field.onChange(mode === 'number' ? n : String(n))
       // partial without digits (`-`, `,`): keep the draft, emit nothing yet

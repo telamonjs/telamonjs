@@ -19,10 +19,12 @@ import type { FieldRenderer } from './types'
 function Harness({
   renderer,
   initial,
+  scale,
   onValue,
 }: {
   renderer: FieldRenderer
   initial?: unknown
+  scale?: number
   onValue: (v: unknown) => void
 }) {
   const [value, setValue] = React.useState<unknown>(initial)
@@ -31,6 +33,7 @@ function Harness({
     label: 'Valor',
     value,
     placeholder: 'valor',
+    scale,
     onChange: (v: unknown) => {
       setValue(v)
       onValue(v)
@@ -60,10 +63,9 @@ describe('number renderers', () => {
   describe('parseTypedNumber', () => {
     it.each([
       // [pt-BR, en, value]
-      ['1.500', '1,500', 1500],
       ['1.500,00', '1,500.00', 1500],
       ['1.234.567,89', '1,234,567.89', 1234567.89],
-      ['-1.500', '-1,500', -1500],
+      ['1.234.567', '1,234,567', 1234567],
       ['1.500,', '1,500.', 1500],
       ['1500,5', '1500.5', 1500.5],
       ['0,125', '0.125', 0.125],
@@ -79,6 +81,27 @@ describe('number renderers', () => {
     ])('%s in pt-BR and %s in en are %s', (br, en, value) => {
       expect(parseTypedNumber(br, 'pt-BR')).toBe(value)
       expect(parseTypedNumber(en, 'en')).toBe(value)
+    })
+
+    // one separator and exactly three digits: 1500 or 1.5, and only the field's decimal places tell
+    it.each([
+      [0, 1500],
+      [2, 1500],
+      [3, 1.5],
+      [4, 1.5],
+      [undefined, 1.5],
+    ])('a lone separator before three digits, with scale %s, is %s', (scale, value) => {
+      expect(parseTypedNumber('1.500', 'pt-BR', scale)).toBe(value)
+      expect(parseTypedNumber('-1.500', 'pt-BR', scale)).toBe(-value)
+      expect(parseTypedNumber('1,500', 'en', scale)).toBe(value)
+    })
+
+    it.each([0, 2, 4, undefined])('what has one reading does not depend on the scale (%s)', scale => {
+      expect(parseTypedNumber('1.500,00', 'pt-BR', scale)).toBe(1500)
+      expect(parseTypedNumber('1,025', 'pt-BR', scale)).toBe(1.025)
+      expect(parseTypedNumber('7.5', 'pt-BR', scale)).toBe(7.5)
+      expect(parseTypedNumber('0.500', 'pt-BR', scale)).toBe(0.5)
+      expect(parseTypedNumber('1.025', 'en', scale)).toBe(1.025)
     })
 
     it('has nothing to say about text without digits', () => {
@@ -180,6 +203,20 @@ describe('number renderers', () => {
       expect(last(onValue)).toBe('1500')
       fireEvent.blur(input)
       expect(input).toHaveValue('1500')
+    })
+
+    it.each([
+      [2, '1025', '1025'],
+      [4, '1.025', '1,025'],
+      [undefined, '1.025', '1,025'],
+    ])('typing 1.025 with scale %s emits %s and shows %s', async (scale, emitted, shown) => {
+      const onValue = vi.fn()
+      render(<Harness renderer={FloatRenderer} scale={scale} onValue={onValue} />)
+      const input = screen.getByPlaceholderText('valor')
+      await userEvent.type(input, '1.025')
+      expect(last(onValue)).toBe(emitted)
+      fireEvent.blur(input)
+      expect(input).toHaveValue(shown)
     })
 
     it('a stored "1.500" (a decimal column with 3 places) is still 1.5', () => {

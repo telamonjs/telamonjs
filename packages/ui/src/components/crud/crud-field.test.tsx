@@ -385,6 +385,25 @@ describe('CrudField', () => {
     expect(props.fields[0]).toMatchObject({ name: 'nome', span: '2' })
   })
 
+  it('passes the `scale` of a decimal field to the nested form, 0 included', async () => {
+    const user = userEvent.setup()
+    const { AdminForm } = await import('../forms/AdminForm')
+    const field = {
+      ...mockField,
+      fields: [
+        { name: 'factor', label: 'Factor', type: 'float', scale: 4 },
+        { name: 'units', label: 'Units', type: 'float', scale: 0 },
+      ],
+    }
+
+    renderWithProviders(<CrudField field={field} id='test-parent-id' />)
+    await waitFor(() => expect(screen.getAllByText('Novo').length).toBeGreaterThan(0))
+    await user.click(screen.getAllByTestId('crud-field-add-button')[0])
+
+    const props = (AdminForm as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0]
+    expect(props.fields).toMatchObject([{ scale: 4 }, { scale: 0 }])
+  })
+
   describe('refresh do registro pai', () => {
     it('pede refresh ao dialog depois de criar e depois de excluir uma linha', async () => {
       const user = userEvent.setup()

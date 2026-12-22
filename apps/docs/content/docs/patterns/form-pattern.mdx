@@ -91,7 +91,7 @@ const sections: FormSection[] = [
     // grid defaults to '2'
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },        // 1 of 2 columns
-      { name: 'price', label: 'Price', type: 'float', required: true },     // 1 of 2 columns
+      { name: 'price', label: 'Price', type: 'float', scale: 2, required: true }, // 1 of 2 columns
       { name: 'description', label: 'Description', type: 'textarea', span: '2' }, // full width
     ],
   },

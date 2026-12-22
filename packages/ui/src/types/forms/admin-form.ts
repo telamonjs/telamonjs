@@ -151,6 +151,13 @@ export interface FormField<TValue = unknown> {
   maskType?: 'tel' | 'cpf' | 'cnpj' | 'cpfCnpj' | 'cep' | (string & Record<never, never>)
   /** `textarea` fields: visible text lines. Default: 4 */
   rows?: number
+  /**
+   * `float` fields: decimal places of the value (the column's scale). It decides
+   * what a lone thousands separator before three digits means: pt-BR `1.500` is
+   * 1500 with `scale` 0 to 2, and 1.5 with 3 or more or without `scale`.
+   * `1.500,00` is 1500 either way. It does not round or limit what is typed
+   */
+  scale?: number
   dependsOn?: string
   focus?: boolean
   readOnly?: boolean

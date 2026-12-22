@@ -4379,7 +4379,7 @@ const sections: FormSection[] = [
     // grid defaults to '2'
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },        // 1 of 2 columns
-      { name: 'price', label: 'Price', type: 'float', required: true },     // 1 of 2 columns
+      { name: 'price', label: 'Price', type: 'float', scale: 2, required: true }, // 1 of 2 columns
       { name: 'description', label: 'Description', type: 'textarea', span: '2' }, // full width
     ],
   },
@@ -27852,7 +27852,7 @@ another field changes.
 | `'password'` | Password | `placeholder` |
 | `'textarea'` | Long text | `placeholder`, `rows` (default 4) |
 | `'number'` | Integer | `placeholder` |
-| `'float'` | Decimal number | `placeholder` |
+| `'float'` | Decimal number | `placeholder`, `scale` — see [Decimal places](#decimal-places) |
 | `'boolean'` | On/off switch | `default` |
 | `'checkbox'` | Checkbox | `default` |
 | `'date'` | Date | `minDate`, `maxDate`, `civil` |
@@ -27916,6 +27916,23 @@ A preset wins over `mask`; any other `maskType` value falls back to `mask`. The 
 the formatted text.
 
 ---
+
+## Decimal places
+
+A `float` field reads what is typed as the locale writes it: in pt-BR, `1.500,00` is 1500 and `12.5` is 12.5. A lone separator before exactly three digits has two readings, and `scale` (the decimal places of the column) picks one:
+
+| `scale` | `1.500` in pt-BR, `1,500` in en |
+| --- | --- |
+| 0 to 2 | 1500: three decimals do not fit the field |
+| 3 or more | 1.5 |
+| not set | 1.5 |
+
+```tsx
+{ name: 'price', label: 'Price', type: 'float', scale: 2 }
+{ name: 'factor', label: 'Factor', type: 'float', scale: 4 }
+```
+
+`scale` does not round or limit what is typed: that is the schema's job. `generate module` writes it from the `decimal` field of the definition.
 
 ## Categories
 
