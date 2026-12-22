@@ -15,6 +15,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { cn } from '../utils'
+import { observeFit } from '../utils/observe-fit'
 import { getIcon } from '../utils/icon'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
@@ -175,7 +176,7 @@ export function HeaderActionsBar({ children, className }: { children: ReactNode;
 /**
  * Whether the row holding `ref` (its parent) is wider than its box. It turns
  * true when the content overflows and false once the box is as wide as the
- * content was; measured after every render and on resize.
+ * content was; measured after every render, on resize and when the content changes.
  */
 function useRowOverflow(ref: React.RefObject<HTMLElement | null>): boolean {
   const [collapsed, setCollapsed] = useState(false)
@@ -199,10 +200,7 @@ function useRowOverflow(ref: React.RefObject<HTMLElement | null>): boolean {
   })
   useLayoutEffect(() => {
     const row = ref.current?.parentElement
-    if (!row || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => measure.current())
-    observer.observe(row)
-    return () => observer.disconnect()
+    return row ? observeFit(row, () => measure.current()) : undefined
   }, [ref])
   return collapsed
 }

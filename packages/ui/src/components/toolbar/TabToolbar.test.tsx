@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { createPortal } from 'react-dom'
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { TabToolbar } from './TabToolbar'
@@ -344,6 +345,23 @@ describe("TabToolbar collapse='auto'", () => {
     box.byStage = { none: 700, filters: 580 }
     rerender(withStatus())
     expect(container.firstElementChild).toHaveAttribute('data-collapsed', 'filters')
+  })
+
+  it('collapses when an action portaled into the row arrives without the toolbar rendering again', async () => {
+    box.scroll = 500
+    box.client = 600
+    const slot = document.createElement('div')
+    const { container } = render(
+      <TabToolbar collapse='auto'>
+        <TabToolbar.Search placeholder='Search' value='' onChange={vi.fn()} />
+        <div ref={el => void el?.append(slot)} />
+      </TabToolbar>
+    )
+    const action = render(<>{createPortal(null, slot)}</>)
+    expect(container.firstElementChild).not.toHaveAttribute('data-collapsed')
+    box.byStage = { none: 700, filters: 580 }
+    action.rerender(<>{createPortal(<button type='button'>New</button>, slot)}</>)
+    await waitFor(() => expect(container.firstElementChild).toHaveAttribute('data-collapsed', 'filters'))
   })
 
   it('without collapse the row never collapses', () => {

@@ -24,6 +24,7 @@ import {
 } from '../../ui/select'
 import { Skeleton } from '../../ui/skeleton'
 import { cn } from '../../utils'
+import { observeFit } from '../../utils/observe-fit'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
 import { useFormat } from '../../i18n/use-format'
@@ -151,8 +152,9 @@ function TabToolbarRoot({
 /**
  * How far the row is collapsed (0: whole). It goes one stage further while its
  * content is wider than the box, and one back once the box is as wide as the
- * content was at that stage. Measured after every render too, so content that
- * grows later (counts that load) collapses the row.
+ * content was at that stage. Measured after every render and whenever the
+ * content changes, so what comes later (counts that load, a header action
+ * portaled into the row) collapses it too.
  */
 function useCollapse(
   ref: React.RefObject<HTMLDivElement | null>,
@@ -186,9 +188,7 @@ function useCollapse(
   React.useLayoutEffect(() => {
     const el = ref.current
     if (!enabled || !el) return
-    const observer = new ResizeObserver(() => measure.current())
-    observer.observe(el)
-    return () => observer.disconnect()
+    return observeFit(el, () => measure.current())
   }, [ref, enabled])
   return enabled ? level : 0
 }

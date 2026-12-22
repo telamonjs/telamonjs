@@ -61,6 +61,17 @@ const bar = () => (
 )
 
 describe('HeaderAction', () => {
+  it('collapses when an action grows on its own, without the bar rendering again', async () => {
+    box.scroll = 900
+    box.scrollCollapsed = 800
+    box.client = 1000
+    render(bar(), { wrapper })
+    expect(screen.queryByTestId('header-actions-more')).not.toBeInTheDocument()
+    box.scroll = 1200
+    screen.getByText('Bell').textContent = 'Bell (99 new)'
+    expect(await screen.findByTestId('header-actions-more')).toBeInTheDocument()
+  })
+
   describe('Rendering', () => {
     it('is a button with its icon and a label that drops to the icon below sm, named by aria-label', () => {
       box.scroll = 300
