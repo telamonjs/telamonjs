@@ -149,3 +149,26 @@ describe('StatCard — href and permission', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 })
+
+describe('StatCard — fills a stretched grid cell', () => {
+  // a grid row stretches the button or link: the card fills it and centers its
+  // content, so cards with and without a subtitle line up in one row
+  it.each(['tinted', 'outlined', 'accent'] as const)('%s with onClick', variant => {
+    render(<StatCard {...baseProps} variant={variant} value={1} onClick={() => undefined} />)
+    const button = screen.getByRole('button')
+    expect(button).toHaveClass('grid')
+    expect(button.firstElementChild).toHaveClass('flex', 'flex-col', 'justify-center')
+  })
+
+  it('with href', () => {
+    render(<StatCard {...baseProps} value={1} href='/orders' />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveClass('grid')
+    expect(link.firstElementChild).toHaveClass('flex', 'flex-col', 'justify-center')
+  })
+
+  it('a plain card is not stretched', () => {
+    const { container } = render(<StatCard {...baseProps} value={1} />)
+    expect(container.firstElementChild).not.toHaveClass('justify-center')
+  })
+})

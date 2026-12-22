@@ -386,15 +386,19 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
       : animatedProps.badge,
   }
 
+  // grid on the link or button: a grid row stretches it, and the card fills it
+  // with its content centered, so cards with and without a subtitle line up
+  const filling = { ...cardProps, helpTarget: undefined, className: cn('flex flex-col justify-center', cardProps.className) }
+
   if (href && actionGranted(permission, undefined, undefined, providerCan)) {
     return (
       <Link
         href={href}
-        className='block text-left w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        className='grid text-left w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         data-testid='stat-card-link'
         data-help-target={props.helpTarget}
       >
-        <CardComponent {...cardProps} helpTarget={undefined} />
+        <CardComponent {...filling} />
       </Link>
     )
   }
@@ -404,11 +408,11 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
       <button
         type='button'
         onClick={onClick}
-        className='text-left w-full cursor-pointer'
+        className='grid text-left w-full cursor-pointer'
         data-testid='stat-card-button'
         data-help-target={props.helpTarget}
       >
-        <CardComponent {...cardProps} helpTarget={undefined} />
+        <CardComponent {...filling} />
       </button>
     )
   }
