@@ -1,5 +1,5 @@
 import { Worker as BullWorker } from 'bullmq'
-import type { Job as BullJob, JobProgress } from 'bullmq'
+import type { Job as BullJob, JobProgress, KeepJobs } from 'bullmq'
 import type { RedisConfig, WorkerConfig, IJob, JobOptions } from './types.js'
 import type { ILogger } from '@telamonjs/logger'
 import { NoOpLogger } from '@telamonjs/logger'
@@ -9,6 +9,13 @@ import { JobTimeoutError } from '../utils/errors.js'
 // Node fires a setTimeout delay above 2^31-1 ms after 1 ms, which would fail
 // every job of the queue at once.
 const MAX_TIMER_MS = 2_147_483_647
+
+/** A job option (`true`, `false`, a count or `KeepJobs`) as BullMQ's worker default. */
+function keepJobs(option: JobOptions['removeOnComplete'], fallback: number): KeepJobs {
+  if (typeof option === 'object') return option
+  if (typeof option === 'boolean') return { count: option ? 0 : -1 }
+  return { count: option ?? fallback }
+}
 
 /**
  * Type-safe Worker wrapper around BullMQ
@@ -62,6 +69,11 @@ export class Worker<TData = unknown, TResult = unknown> {
         concurrency: config.concurrency || 5,
         limiter: config.limiter,
         autorun: config.autoRun !== false,
+        // For a job that carries no retention of its own: added through the raw queue
+        // (repeatables, job schedulers) or by a class whose `options` leave it out.
+        // BullMQ would keep every finished one, until Redis is full.
+        removeOnComplete: keepJobs(jobInstance.options?.removeOnComplete, 100),
+        removeOnFail: keepJobs(jobInstance.options?.removeOnFail, 500),
       }
     )
 

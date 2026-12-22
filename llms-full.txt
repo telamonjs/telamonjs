@@ -27722,7 +27722,7 @@ it('processes an enqueued job', async () => {
 - **Keep jobs idempotent** — jobs should be safe to retry
 - **Validate input** — use the `validate()` hook with a Zod schema
 - **Use bulk operations** for batches — one Redis round-trip instead of N
-- **Clean old jobs** — set `removeOnComplete` / `removeOnFail` and run periodic cleans
+- **Clean old jobs** — a worker keeps the newest 100 completed and 500 failed jobs of its queue; set `removeOnComplete` / `removeOnFail` in the class's `options` to change it (`false` keeps every job, and Redis grows without limit). A job added through the raw queue (`getRawQueue()`) follows the class too
 - **Secure Redis and the dashboard** — password-protect both, never expose Redis publicly
 - **Monitor queue sizes and the DLQ** — alert on backlog and failure growth
 

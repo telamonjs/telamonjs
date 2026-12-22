@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { Queue as BullQueue } from 'bullmq'
 import { Worker } from './Worker'
 import { Job } from './Job'
@@ -295,6 +295,72 @@ describe.skipIf(!redisAvailable)('Worker', () => {
       })
 
       expect(worker.isActive()).toBe(false)
+    })
+  })
+
+  // Jobs added through the raw queue (repeatables, job schedulers) or by a class whose
+  // `options` drop the base ones used to stay in Redis forever.
+  describe('Retention of finished jobs', () => {
+    const name = 'retention-worker'
+    let seq = 0
+    let prefix: string
+    let queue: BullQueue
+
+    beforeEach(() => {
+      prefix = `test-retention-${Date.now()}-${seq++}`
+      queue = new BullQueue(name, { connection: redis, prefix })
+    })
+
+    afterEach(async () => {
+      await queue.close()
+      await cleanupTestQueues(prefix)
+    })
+
+    const run = async (job: Job<never, unknown>, total: number, opts: JobOptions = {}) => {
+      await queue.addBulk(Array.from({ length: total }, () => ({ name, data: { message: 'x' }, opts: { attempts: 1, ...opts } })))
+      let done = 0
+      worker = new Worker(name, job as never, redis, { concurrency: 20, autoRun: false }, prefix)
+      worker.getRawWorker().on('completed', () => done++).on('failed', () => done++)
+      void worker.getRawWorker().run()
+      await vi.waitFor(() => expect(done).toBe(total), { timeout: 10_000 })
+      // closed here: the last job is trimmed when BullMQ has settled it
+      await worker.close()
+      return queue.getJobCounts('completed', 'failed')
+    }
+
+    class NoRetentionJob extends TestJob {
+      override options: JobOptions = { attempts: 1 }
+    }
+    class KeepThreeJob extends TestJob {
+      override options: JobOptions = { removeOnComplete: 3, removeOnFail: 2 }
+    }
+    class KeepThreeFailingJob extends KeepThreeJob {
+      override async process(): Promise<string> {
+        throw new Error('no')
+      }
+    }
+    class KeepAllJob extends TestJob {
+      override options: JobOptions = { removeOnComplete: false }
+    }
+
+    it('keeps the newest 100 when neither the job nor its class says', async () => {
+      expect((await run(new NoRetentionJob() as never, 120)).completed).toBe(100)
+    })
+
+    it("follows the class's own options for a job added without any", async () => {
+      expect((await run(new KeepThreeJob() as never, 10)).completed).toBe(3)
+    })
+
+    it("follows the class's removeOnFail for a job added without any", async () => {
+      expect((await run(new KeepThreeFailingJob() as never, 10)).failed).toBe(2)
+    })
+
+    it('keeps every job of a class that asks for it', async () => {
+      expect((await run(new KeepAllJob() as never, 120)).completed).toBe(120)
+    })
+
+    it('the options of the job itself win', async () => {
+      expect((await run(new KeepThreeJob() as never, 10, { removeOnComplete: 7 })).completed).toBe(7)
     })
   })
 
