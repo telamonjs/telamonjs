@@ -282,6 +282,8 @@ function formType(f: NormalizedField): string {
 
 function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): string {
   const lines = [`name: ${q(f.column)}`, `label: ${fieldMsg(mod, f)}`, `type: ${q(formType(f))}`]
+  // `1.500` typed in a 2-place column is 1500, in a 3-place one 1.5
+  if (f.type === 'decimal') lines.push(`scale: ${f.scale}`)
   if (!f.optional) lines.push('required: true')
   if (first) lines.push('focus: true')
   if (f.description) lines.push(`description: msg(${q(`${mod.name}.descriptions.${f.name}`)})`)

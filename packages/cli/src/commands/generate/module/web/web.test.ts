@@ -237,6 +237,13 @@ describe('planWeb — single-file messages and menu', () => {
     expect(readFileSync(join(root, 'apps/web/src/app/admin/plots/config.tsx'), 'utf-8')).not.toContain('placeholder')
   })
 
+  it('a decimal field carries its scale, so the form can read a typed thousands separator', () => {
+    const config = (m: string) => readFileSync(join(root, `apps/web/src/app/admin/${m}/config.tsx`), 'utf-8')
+    expect(config('plots')).toMatch(/name: 'price',[^}]*type: 'float',\n\s*scale: 2,/)
+    expect(config('communities')).toMatch(/name: 'area',[^}]*type: 'float',\n\s*scale: 3,/)
+    expect(config('communities')).toMatch(/name: 'latitude',[^}]*type: 'float',\n\s*\}/)
+  })
+
   it('one tone map per module colors the status buttons, the status column and the header badge', () => {
     const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
     // a value takes its group's tone; untoned values are left out (neutral where read)

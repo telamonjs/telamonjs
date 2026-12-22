@@ -10,7 +10,7 @@ export default defineModule({
     origin: { type: 'ref', module: 'territories', label: 'Território de origem', optional: true },
     name: { type: 'text', label: 'Nome' },
     kind: { type: 'enum', label: 'Tipo', values: { settlement: 'Assentamento', quilombo: 'Quilombo', other: 'Outro' } },
-    area: { type: 'decimal', label: 'Área', optional: true },
+    area: { type: 'decimal', label: 'Área', optional: true, precision: 10, scale: 3 },
     latitude: { type: 'coordinate', axis: 'lat', optional: true, label: 'Latitude' },
   },
   unique: [{ fields: ['territory', 'name'], message: 'Já existe uma comunidade com este nome no território' }],
