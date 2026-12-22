@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 
 import { cn } from '../utils'
+import { skipHeaderActionsFocus } from '../utils/skip-header-actions-focus'
 import { useTelamonjsT } from '../i18n/use-t'
 
 const Dialog = DialogPrimitive.Root
@@ -60,7 +61,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, ...props }, ref) => {
   const t = useTelamonjsT()
   const [hasDescription, setHasDescription] = React.useState(false)
   const [hasNestedTitle, setHasNestedTitle] = React.useState(false)
@@ -89,6 +90,10 @@ const DialogContent = React.forwardRef<
         )}
         {...describedBy}
         {...props}
+        onOpenAutoFocus={e => {
+          onOpenAutoFocus?.(e)
+          skipHeaderActionsFocus(e)
+        }}
       >
         <TitlePresence.Provider value={setHasNestedTitle}>
           <DescriptionPresence.Provider value={setHasDescription}>

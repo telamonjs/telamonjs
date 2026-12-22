@@ -125,7 +125,7 @@ export function DialogFrame({
             ) : (
               // pr-12 clears the close button
               <SheetHeader className='px-4 pt-4 pb-3 pr-12 text-left'>
-                {withHeaderActions(<SheetTitle className='truncate'>{title}</SheetTitle>, headerActions)}
+                {withHeaderActions(<SheetTitle className='truncate'>{title}</SheetTitle>, headerActions, 'sheet')}
               </SheetHeader>
             )}
           </div>

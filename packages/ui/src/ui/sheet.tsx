@@ -6,6 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { X } from 'lucide-react'
 
 import { cn } from '../utils'
+import { skipHeaderActionsFocus } from '../utils/skip-header-actions-focus'
 import { useTelamonjsT } from '../i18n/use-t'
 
 /** See DescriptionPresence in ./dialog — same Radix "Missing Description" fix. */
@@ -63,7 +64,7 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = 'right', className, children, showClose = true, ...props }, ref) => {
+>(({ side = 'right', className, children, showClose = true, onOpenAutoFocus, ...props }, ref) => {
   const t = useTelamonjsT()
   const [hasDescription, setHasDescription] = React.useState(false)
   const describedBy =
@@ -76,6 +77,10 @@ const SheetContent = React.forwardRef<
         className={cn(sheetVariants({ side }), className)}
         {...describedBy}
         {...props}
+        onOpenAutoFocus={e => {
+          onOpenAutoFocus?.(e)
+          skipHeaderActionsFocus(e)
+        }}
       >
         <SheetDescriptionPresence.Provider value={setHasDescription}>
           {children}

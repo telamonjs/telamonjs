@@ -173,7 +173,8 @@ export function CrudDialogShell({
   const withActions = (titleNode: React.ReactNode) =>
     withHeaderActions(
       titleNode,
-      resolveActions(actions, { mode: actionsMode, title, item: actionsItem, helpKey })
+      resolveActions(actions, { mode: actionsMode, title, item: actionsItem, helpKey }),
+      isMobile ? 'sheet' : 'dialog'
     )
 
   // Mobile: the whole screen (Sheet keeps Radix focus trap, Esc and aria).

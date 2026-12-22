@@ -2,6 +2,7 @@
 
 /* eslint-disable react-refresh/only-export-components -- internal helpers shared by DialogHeaderContent and DetailHeader, plus the one badge they both render */
 
+import { cn } from '../../utils'
 import type { ReactNode } from 'react'
 import type { useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
@@ -87,16 +88,30 @@ export function HeaderBadge<T>({
 }
 
 /**
+ * The box of a dialog header's actions: as tall as the close button's icon and centered on it,
+ * whatever the height of the controls inside. The close button does not follow the header's
+ * padding (its center is 24px from the top, 28px in a full-screen sheet), so each header
+ * offsets the box to that line.
+ */
+export const HEADER_ACTIONS = 'flex h-4 flex-shrink-0 items-center gap-1 self-start'
+
+/** Header under the dialog's own `p-6`, header with `py-4`, and full-screen sheet with `pt-4 pr-12`. */
+const ACTIONS_OFFSET = { dialog: '-mt-2 mr-4', bar: 'mr-4', sheet: 'mt-1' } as const
+
+/**
  * A default dialog header's title with its actions at the right (`null`,
  * `undefined` or `false` actions: the title alone).
  */
-export function withHeaderActions(titleNode: ReactNode, actions: ReactNode) {
+export function withHeaderActions(
+  titleNode: ReactNode,
+  actions: ReactNode,
+  header: keyof typeof ACTIONS_OFFSET = 'dialog'
+) {
   if (actions == null || actions === false) return titleNode
   return (
     <div className='flex items-start justify-between gap-4'>
       {titleNode}
-      {/* mr-6 clears the close button */}
-      <div data-slot='dialog-header-actions' className='mr-6 flex flex-shrink-0 items-center gap-1'>
+      <div data-slot='dialog-header-actions' className={cn(HEADER_ACTIONS, ACTIONS_OFFSET[header])}>
         {actions}
       </div>
     </div>

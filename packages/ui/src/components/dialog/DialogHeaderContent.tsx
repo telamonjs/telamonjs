@@ -10,7 +10,7 @@ import {
 } from '../../utils/color-presets'
 import { StatsRow, StatsStrip } from './StatsGrid'
 import { useIsMobile } from '../../hooks/use-mobile'
-import { HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
+import { HEADER_ACTIONS, HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
 
@@ -106,7 +106,8 @@ export function DialogHeaderContent<T>({
             )}
           </div>
           {actions != null && actions !== false && (
-            <div data-slot='dialog-header-actions' className='flex flex-shrink-0 items-center gap-1'>
+            // on the close button's line, not centered on a two-line subtitle
+            <div data-slot='dialog-header-actions' className={cn(HEADER_ACTIONS, '-mr-2 mt-2')}>
               {actions}
             </div>
           )}
@@ -154,10 +155,10 @@ export function DialogHeaderContent<T>({
         </div>
 
         {actions != null && actions !== false && (
-          // mr-6 clears the dialog's close button, unless StatsRow (which has it) follows
+          // mr-4 clears the dialog's close button, unless StatsRow (which has it) follows
           <div
             data-slot='dialog-header-actions'
-            className={cn('flex flex-shrink-0 items-center gap-1', !hasStats && 'mr-6')}
+            className={cn(HEADER_ACTIONS, !hasStats && 'mr-4')}
           >
             {actions}
           </div>

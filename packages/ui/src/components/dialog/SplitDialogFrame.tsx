@@ -145,7 +145,7 @@ export function SplitDialogFrame({
             ) : (
               // pr-12 clears the close button
               <div className="px-4 py-4 pr-12 border-b">
-                {withHeaderActions(<SheetTitle className="truncate">{title}</SheetTitle>, headerActions)}
+                {withHeaderActions(<SheetTitle className="truncate">{title}</SheetTitle>, headerActions, 'sheet')}
               </div>
             )}
           </div>
@@ -195,7 +195,7 @@ export function SplitDialogFrame({
           </>
         ) : (
           <div className="px-6 py-4 border-b shrink-0">
-            {withHeaderActions(<DialogTitle className="text-lg">{title}</DialogTitle>, headerActions)}
+            {withHeaderActions(<DialogTitle className="text-lg">{title}</DialogTitle>, headerActions, 'bar')}
           </div>
         )}
 
