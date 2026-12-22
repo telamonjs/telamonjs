@@ -248,6 +248,7 @@ function TabToolbarSelect({
   onChange,
   className,
   'aria-label': ariaLabel,
+  helpTarget,
 }: {
   options: SelectOption[]
   value: string
@@ -255,11 +256,14 @@ function TabToolbarSelect({
   className?: string
   /** Accessible name of the combobox: what it filters (the trigger only shows the value) */
   'aria-label'?: string
+  /** Renders `data-help-target`: a help step's "Show on screen" can point here. */
+  helpTarget?: string
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         aria-label={ariaLabel}
+        data-help-target={helpTarget}
         className={cn('w-32 h-10 md:h-8 text-xs', className)}
       >
         <SelectValue />

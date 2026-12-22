@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
 /** What a dialog header knows when it asks for the default header actions. */
 export interface DialogHeaderActionsContext {
@@ -25,13 +25,24 @@ export interface DialogDefaultsProviderProps {
    * button): the CrudConfig view/edit/create dialogs, `ViewDialog`,
    * `EditDialog`, `CreateDialog`, `ViewPortalDialog`, `DialogFrame`,
    * `SplitDialogFrame` and any `DialogHeaderContent`. A dialog's own `actions` (`DialogHeaderConfig.actions`,
-   * the `ViewDialog`/`ViewPortalDialog` prop) replaces this default; `null` hides it.
+   * the `ViewDialog`/`ViewPortalDialog` prop) replaces this default (see `headerActionsMode`); `null` hides it.
    */
   headerActions?: HeaderActionsDefault
+  /**
+   * What a dialog's own `actions` do to `headerActions`: `'replace'` it (default), or
+   * `'append'`: the dialog's own controls, then the default ones. `actions: null` hides
+   * the default either way. A nested provider without it keeps the outer provider's mode.
+   */
+  headerActionsMode?: 'replace' | 'append'
   children: ReactNode
 }
 
-const DialogDefaultsContext = createContext<HeaderActionsDefault | undefined>(undefined)
+interface DialogDefaults {
+  headerActions?: HeaderActionsDefault
+  mode: 'replace' | 'append'
+}
+
+const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace' })
 
 /**
  * App-wide defaults for the library dialogs. Without it nothing changes.
@@ -46,9 +57,12 @@ const DialogDefaultsContext = createContext<HeaderActionsDefault | undefined>(un
  * </DialogDefaultsProvider>
  * ```
  */
-export function DialogDefaultsProvider({ headerActions, children }: DialogDefaultsProviderProps) {
+export function DialogDefaultsProvider({ headerActions, headerActionsMode, children }: DialogDefaultsProviderProps) {
+  const outer = useContext(DialogDefaultsContext)
+  const mode = headerActionsMode ?? outer.mode
+  const value = useMemo(() => ({ headerActions, mode }), [headerActions, mode])
   return (
-    <DialogDefaultsContext.Provider value={headerActions}>
+    <DialogDefaultsContext.Provider value={value}>
       {children}
     </DialogDefaultsContext.Provider>
   )
@@ -57,20 +71,41 @@ export function DialogDefaultsProvider({ headerActions, children }: DialogDefaul
 /** A dialog's own header actions, same shape as `DialogHeaderConfig.actions`. */
 export type HeaderActionsOverride<T> = ReactNode | ((item: T | null) => ReactNode)
 
+const RESOLVED = Symbol('resolved header actions')
+
+/**
+ * Marks header actions that already went through the resolver, for a dialog that renders
+ * another one (`ViewPortalDialog` over `ViewDialog`): the inner one takes them as they are.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export const resolvedHeaderActions = <T,>(render: (item: T | null) => ReactNode) =>
+  Object.assign(render, { [RESOLVED]: true })
+
+const rendersNothing = (node: ReactNode) => node == null || typeof node === 'boolean' || node === ''
+
 /**
  * Returns `resolve(override, ctx)`: the dialog's own `actions` when set
- * (`null` included), else the `DialogDefaultsProvider` default.
+ * (`null` included), else the `DialogDefaultsProvider` default; both under
+ * `headerActionsMode='append'`.
  *
  * @internal
  */
 // eslint-disable-next-line react-refresh/only-export-components -- provider + its reader hook, tied together on purpose (same as PermissionsProvider)
 export function useHeaderActionsResolver() {
-  const fallback = useContext(DialogDefaultsContext)
+  const { headerActions: fallback, mode } = useContext(DialogDefaultsContext)
   return <T,>(
     override: HeaderActionsOverride<T> | undefined,
     ctx: DialogHeaderActionsContext
   ): ReactNode => {
     if (override === undefined) return fallback?.(ctx)
-    return typeof override === 'function' ? override(ctx.item as T | null) : override
+    const own = typeof override === 'function' ? override(ctx.item as T | null) : override
+    if (mode === 'replace' || override === null) return own
+    if (typeof override === 'function' && RESOLVED in override) return own
+    const extra = fallback?.(ctx)
+    if (rendersNothing(extra)) return own
+    if (rendersNothing(own)) return extra
+    return <>{own}{extra}</>
   }
 }

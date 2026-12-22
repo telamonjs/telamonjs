@@ -172,6 +172,13 @@ describe('TabToolbar.Select', () => {
       'Retirada e entrega'
     )
   })
+
+  it('marks the trigger as a help target', () => {
+    render(
+      <TabToolbar.Select aria-label='Entrega' helpTarget='orders.delivery' options={options} value='all' onChange={vi.fn()} />
+    )
+    expect(screen.getByRole('combobox', { name: 'Entrega' })).toHaveAttribute('data-help-target', 'orders.delivery')
+  })
 })
 
 describe('TabToolbar.PeriodSelector', () => {

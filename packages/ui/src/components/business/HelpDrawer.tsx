@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ArrowLeft, BookOpen, Link2, Maximize2, PlayCircle, Search, X } from 'lucide-react'
@@ -349,6 +349,7 @@ function DrawerView({
   onUnread,
   onFeedback,
   linkTo,
+  isCurrent,
 }: {
   articles: Loaded
   drawerTitle: string
@@ -358,6 +359,7 @@ function DrawerView({
   onUnread?: (id: string) => void
   onFeedback?: HelpDrawerProps['onFeedback']
   linkTo?: (id: string) => string
+  isCurrent: (link: HTMLAnchorElement) => boolean
 }) {
   const t = useTelamonjsT()
   const text = useText()
@@ -410,6 +412,17 @@ function DrawerView({
       setShowList(true)
       focusSearch.current = 'screen'
     }
+  }
+
+  // A link to the key already open changes no key, so nothing remounts: show its articles from here
+  const onLink = (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]:not([href^="#"], [target="_blank"])')
+    if (!link || !isCurrent(link)) return
+    setTab('screen')
+    setOpenId(null)
+    setShowList(false)
+    setQuery('')
   }
 
   const articleTitle = article ? (text(article.title) ?? article.id) : ''
@@ -592,7 +605,7 @@ function DrawerView({
         )}
       </header>
       {article?.parent && tab === 'screen' && <HelpParentBanner title={article.parent.title} href={article.parent.href} />}
-      <div ref={scrollRef} data-slot='help-body' className='min-h-0 flex-1 overflow-y-auto px-4 py-5'>
+      <div ref={scrollRef} data-slot='help-body' className='min-h-0 flex-1 overflow-y-auto px-4 py-5' onClick={onLink}>
         {extraTab ? (
           <>
             <TabsContent value='screen' className='mt-0 border-0 p-0'>
@@ -716,6 +729,9 @@ export function HelpDrawer({
             onUnread={reloading(onUnread)}
             onFeedback={onFeedback}
             linkTo={linkTo}
+            isCurrent={link =>
+              link.origin === window.location.origin && new URLSearchParams(link.search).get(param) === key
+            }
           />
         </div>
       </SheetContent>

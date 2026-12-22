@@ -183,6 +183,71 @@ describe('DialogDefaultsProvider', () => {
     })
   })
 
+  describe("headerActionsMode='append'", () => {
+    const withAppend = (ui: ReactNode) =>
+      render(<DialogDefaultsProvider headerActions={help} headerActionsMode='append'>{ui}</DialogDefaultsProvider>)
+    const viewProps = { id: '1', open: true, onOpenChange: vi.fn(), fetchAction: async () => entity, title: 'Record' }
+
+    it("adds the default after the dialog's own actions", async () => {
+      withAppend(
+        <ViewDialog<Entity>
+          {...viewProps}
+          headerConfig={{ ...headerConfig, actions: <button type='button'>Open record</button> }}
+          renderContent={() => null}
+        />
+      )
+      const own = await screen.findByRole('button', { name: 'Open record' })
+      expect(own.nextElementSibling).toBe(screen.getByRole('button', { name: 'help view Alice Alice' }))
+    })
+
+    it('null still hides everything; own actions that render nothing keep the default', () => {
+      const header = (actions: DialogHeaderConfig<Entity>['actions']) => (
+        <DialogDefaultsProvider headerActions={help} headerActionsMode='append'>
+          <DialogHeaderContent<Entity> item={entity} mode='view' config={{ ...headerConfig, actions }} />
+        </DialogDefaultsProvider>
+      )
+      const { rerender } = render(header(null))
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      rerender(header(() => null))
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+      rerender(header(false))
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+    })
+
+    it('ViewPortalDialog adds it once, as "portal", from the prop and from headerConfig; null hides it', async () => {
+      const props = { ...viewProps, sections: portalSections }
+      const own = <span>own</span>
+      for (const ui of [
+        <ViewPortalDialog<Entity> key='a' {...props} actions={own} />,
+        <ViewPortalDialog<Entity> key='b' {...props} headerConfig={headerConfig} actions={own} />,
+        <ViewPortalDialog<Entity> key='c' {...props} headerConfig={{ ...headerConfig, actions: own }} />,
+      ]) {
+        const { unmount } = withAppend(ui)
+        expect(await screen.findByText('own')).toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: /^help/ }).map(b => b.textContent)).toEqual(['help portal Record Alice'])
+        unmount()
+      }
+      withAppend(<ViewPortalDialog<Entity> {...props} actions={null} />)
+      expect(await screen.findByTestId('content-portal-item-a')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^help/ })).not.toBeInTheDocument()
+    })
+
+    it('a nested provider keeps the mode unless it sets its own', () => {
+      const nested = (mode?: 'replace') => (
+        <DialogDefaultsProvider headerActions={help} headerActionsMode='append'>
+          <DialogDefaultsProvider headerActions={() => <span>page help</span>} headerActionsMode={mode}>
+            <DialogHeaderContent<Entity> item={entity} mode='view' config={{ ...headerConfig, actions: <span>own</span> }} />
+          </DialogDefaultsProvider>
+        </DialogDefaultsProvider>
+      )
+      const { rerender } = render(nested())
+      expect(screen.getByText('page help')).toBeInTheDocument()
+      rerender(nested('replace'))
+      expect(screen.queryByText('page help')).not.toBeInTheDocument()
+      expect(screen.getByText('own')).toBeInTheDocument()
+    })
+  })
+
   describe('helpKey', () => {
     const keyed = vi.fn((ctx: DialogHeaderActionsContext) => (
       <button type='button'>{`help ${ctx.mode} ${ctx.helpKey ?? 'none'}`}</button>

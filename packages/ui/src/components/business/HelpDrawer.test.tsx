@@ -249,6 +249,36 @@ describe('HelpDrawer', () => {
       await user.click(screen.getByRole('tab', { name: 'Contact' }))
       expect(screen.getByText('Write to the team.')).toBeVisible()
     })
+
+    it('a link to the key already in the URL goes back to its article; other links do not', async () => {
+      const user = userEvent.setup()
+      // jsdom does not navigate
+      const stay = (e: Event) => e.preventDefault()
+      document.addEventListener('click', stay)
+      renderDrawer('help=statuses', {
+        getArticle,
+        extraTab: {
+          label: 'Search',
+          content: (
+            <>
+              <a href='#top'>Anchor</a>
+              <a href='/admin/orders?help=refunds'>Another</a>
+              <a href='/admin/orders?help=statuses' target='_blank'>New tab</a>
+              <a href='/admin/orders?help=statuses'>Same</a>
+            </>
+          ),
+        },
+      })
+      await user.click(screen.getByRole('tab', { name: 'Search' }))
+      for (const name of ['Anchor', 'Another', 'New tab']) {
+        await user.click(screen.getByRole('link', { name }))
+        expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+      }
+      await user.click(screen.getByRole('link', { name: 'Same' }))
+      expect(screen.getByRole('tab', { name: 'On this screen' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('article', { name: 'Order statuses' })).toBeInTheDocument()
+      document.removeEventListener('click', stay)
+    })
   })
 
   describe('State Management', () => {

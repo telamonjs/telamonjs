@@ -279,10 +279,15 @@ dialogs: {
 `DialogFrame` and `SplitDialogFrame` also take their own `actions` (a node at the right of the
 default header), which replaces the provider default; `null` hides it.
 
-**Precedence:** a dialog's own actions replace the default, they do not add to it —
+**Precedence:** by default, a dialog's own actions replace the provider's, they do not add to them —
 `headerConfig.actions`, then the `actions` prop of `ViewDialog` / `ViewPortalDialog`, then the
 provider. `actions: null` hides the default in that one dialog. Nest another
 `DialogDefaultsProvider` around a page to change the default there (a help topic per module).
+
+To keep the default next to a dialog's own controls (an "open record" button and the help
+button), set `headerActionsMode='append'` on the provider: the dialog's own actions come first,
+then the default. `actions: null` still hides everything, and own actions that render nothing
+for a record leave the default alone.
 
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`

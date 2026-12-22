@@ -158,7 +158,8 @@ export interface DialogHeaderConfig<T = any> {
   /**
    * Extra controls at the right of the header (e.g. a help button), in the view,
    * edit and create dialogs. The function form receives the item, `null` in a
-   * create dialog.
+   * create dialog. Replaces the `DialogDefaultsProvider` default (or goes before it,
+   * under its `headerActionsMode='append'`); `null` hides it.
    */
   actions?: ReactNode | ((item: T | null) => ReactNode)
   /**

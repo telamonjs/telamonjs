@@ -18,7 +18,7 @@ import {
 } from '../../hooks/useUnsavedChangesGuard'
 import { useRecordRefresh } from '../../contexts/RecordRefreshContext'
 import { Button } from '../../ui/button'
-import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
+import { resolvedHeaderActions, useHeaderActionsResolver, type HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 /** Config that turns a `ViewPortalSection` editable inline. */
 export interface PortalSectionEdit {
@@ -308,13 +308,15 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   const { title, helpKey, headerConfig } = viewDialogProps
   // Own `actions`, else the DialogDefaultsProvider default asked as 'portal'
   // (ViewDialog would ask as 'view'); `headerConfig.actions` still wins.
-  const portalActions = (item: T | null) =>
-    resolveActions(actions, {
-      mode: 'portal',
-      title: typeof title === 'function' ? (item ? title(item) : '') : title,
-      item,
-      helpKey: helpKey ?? headerConfig?.helpKey,
-    })
+  const portalActions = (own: HeaderActionsOverride<T> | undefined) =>
+    resolvedHeaderActions((item: T | null) =>
+      resolveActions(own, {
+        mode: 'portal',
+        title: typeof title === 'function' ? (item ? title(item) : '') : title,
+        item,
+        helpKey: helpKey ?? headerConfig?.helpKey,
+      })
+    )
 
   // Pre-6.6 consumers still pass onEdit/onDelete at runtime (the type already
   // rejects them); swallowing here guarantees the ViewDialog footer never
@@ -347,7 +349,12 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
     <>
       <ViewDialog<T>
         {...safeViewDialogProps}
-        actions={portalActions}
+        headerConfig={
+          headerConfig?.actions === undefined
+            ? headerConfig
+            : { ...headerConfig, actions: portalActions(headerConfig.actions) }
+        }
+        actions={portalActions(actions)}
         onOpenChange={handleOpenChange}
         renderContent={data => (
           <PortalBody<T>
