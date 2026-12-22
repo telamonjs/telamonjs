@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.69.1 (2026-12-22)
+
+- `@telamonjs/ui` a clickable `StatCard` (`onClick` or `href`) fills the height of its grid cell and centers its content: cards with and without a subtitle line up in one row.
+
 ## ui 1.69.0 (2026-12-21)
 
 - `@telamonjs/ui` help drawer redesign. `HelpDrawer` has a sticky header (icon tile, `eyebrow`, title, Search / Copy link / Open as page / Close), `sections` pills that scroll to each part and mark the one being read, the `summary` as a 16 px lead, and a sticky footer with "Was this helpful?" (`onFeedback`, once per article and session) and a date-only "Updated on". It also has a segmented `extraTab` control (with `search: true`, the header's Search button opens that tab), cards for a key with several articles, and a "Part of the guide" banner for dialog help (`parent`). New content primitives in `@telamonjs/ui/business`: `HelpSection`, `HelpSubheading`, `HelpSteps`, `HelpFieldCards`, `HelpStatusList`, `HelpExample`, `HelpCallout`, `HelpFaq`, `HelpLinkChips`, `HelpLinkGrid`, `HelpParentBanner`, `HelpShortcuts`, `HelpInlineLink`, `HelpSearchResults`, and `Kbd` in `@telamonjs/ui`. "Show on screen": `showHelpTarget` / `HelpShowOnScreen` / a step's `target` dim the page around a `[data-help-target]` element while the drawer collapses to a strip. `useHelpTarget(id)` marks an element; `helpTarget` props cover `ListPage` filters and status options, `toolbar.helpTargets`, `TabToolbar` controls, `TabItem` and `StatCard`. `SheetContent` takes `showClose={false}`.
