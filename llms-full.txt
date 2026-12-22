@@ -743,8 +743,9 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 
-Module keys: `name`, `model`, `label: { one, other, new? }` (`new`: the create
-dialog's title, e.g. `'New project'`; default `one`), `display` (a field, or a
+Module keys: `name`, `model`, `label: { one, other, new?, counter? }` (`new`: the create
+dialog's title, e.g. `'New project'`; default `one`; `counter: { one, other }`: the noun of the row
+counter when the title is not a plural), `display` (a field, or a
 required `ref` that names the row with its parent's display), `fields`,
 `server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
 server writes: omitted from every generated query, absent from the DTOs, the

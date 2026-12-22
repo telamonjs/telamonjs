@@ -54,4 +54,13 @@ describe('messagesBlock', () => {
     expect(render(block, 'counter', { count: 1 })).toBe('1 item #{a}')
     expect(render(block, 'counter', { count: 0 })).toBe('0 itens #{a}')
   })
+
+  it("label.counter names the rows when the title is singular, written as is", async () => {
+    const { modules } = await loadModules(join(import.meta.dirname, '__fixtures__', 'app'))
+    const orders = structuredClone(modules.find(m => m.name === 'orders')!)
+    orders.label = { one: 'Item da vitrine', other: 'Vitrine', counter: { one: 'SKU', other: 'SKUs' } }
+    const block = messagesBlock(orders)
+    expect(block.title).toBe('Vitrine')
+    expect([0, 1, 3].map(count => render(block, 'counter', { count }))).toEqual(['0 SKUs', '1 SKU', '3 SKUs'])
+  })
 })

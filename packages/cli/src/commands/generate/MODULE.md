@@ -161,7 +161,9 @@ keys as copies for `i18n-untranslated` to flag):
 The `=0` branch repeats the plural form: some locales (pt-BR) read 0 as `one`.
 `label: { one, other, new? }` adds `"new": "New project"` when the definition sets
 `new`, the create dialog's title (its form varies by language, so it is written
-out); without it the create title is `one`.
+out); without it the create title is `one`. `label.counter: { one, other }` replaces
+the noun in `counter`, as written, for a title that is not the plural of the rows
+(`Catalog`: `3 items`).
 
 ## Other field types
 

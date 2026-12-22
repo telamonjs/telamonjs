@@ -90,7 +90,11 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   else {
     for (const k of ['one', 'other']) if (!isText(d.label[k])) add(`label.${k}`, 'must be a non-empty string')
     if (d.label.new !== undefined && !isText(d.label.new)) add('label.new', 'must be a non-empty string (the create title, e.g. "New order")')
-    for (const k of Object.keys(d.label)) if (!['one', 'other', 'new'].includes(k)) add(`label.${k}`, `unknown key "${k}" (expected one of: one, other, new)`)
+    const c = d.label.counter
+    if (c !== undefined && !(isObj(c) && isText(c.one) && isText(c.other) && Object.keys(c).length === 2)) {
+      add('label.counter', 'must be { one, other }: the noun after the count, e.g. { one: "item", other: "items" }')
+    }
+    for (const k of Object.keys(d.label)) if (!['one', 'other', 'new', 'counter'].includes(k)) add(`label.${k}`, `unknown key "${k}" (expected one of: one, other, new, counter)`)
   }
 
   // ── fields ────────────────────────────────────────────────────────────────

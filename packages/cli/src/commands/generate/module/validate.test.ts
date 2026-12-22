@@ -117,6 +117,14 @@ describe('validateModule', () => {
       expectIssue(d => (d.label = { one: 'Comunidade', other: 'Comunidades', neww: 'x' }), 'label.neww', /unknown key "neww"/)
     })
 
+    it('label.counter (the noun of the list counter) is optional, { one, other } when set', () => {
+      const label = { one: 'Vitrine', other: 'Vitrine' }
+      expect(issuesOf(d => (d.label = { ...label, counter: { one: 'item', other: 'itens' } }))).toEqual([])
+      expectIssue(d => (d.label = { ...label, counter: 'itens' }), 'label.counter', /\{ one, other \}/)
+      expectIssue(d => (d.label = { ...label, counter: { one: 'item' } }), 'label.counter', /\{ one, other \}/)
+      expectIssue(d => (d.label = { ...label, counter: { one: 'item', other: 'itens', zero: 'x' } }), 'label.counter', /\{ one, other \}/)
+    })
+
     it('requires display to name a field', () => {
       expectIssue(d => (d.display = 'title'), 'display', /"title" is not a field/)
     })

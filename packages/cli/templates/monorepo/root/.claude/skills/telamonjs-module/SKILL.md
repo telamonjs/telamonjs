@@ -203,6 +203,8 @@ export default defineModule({
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
 - **`label.new`**: the create dialog's title (`'New invoice'`), written out because its form (gender,
   word order) varies by language; without it the title is `label.one`. Messages get `<name>.new`.
+- **`label.counter: { one, other }`**: the noun after the row count when the title is not the plural of the
+  rows (`'Catalog'` would read "3 catalog"; with `{ one: 'item', other: 'items' }`, "3 items").
 - **`counter`** (generated): `{count, plural, =0 {# invoices} one {# invoice} other {# invoices}}`. Keep
   the `=0` branch in the plural form when editing a counter by hand: some locales read 0 as `one`.
 - **`detail.tabs`**: when a record has more than its form (children, history, a summary). The tab with id

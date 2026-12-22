@@ -315,9 +315,11 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   /**
    * The singular and plural labels (source language). `new` is the title of the
    * create dialog, e.g. `'New order'` (gender varies by language, so it is
-   * written out); default: `one`.
+   * written out); default: `one`. `counter` is the noun after the row count, as
+   * written, for a title that is not the plural of the rows ("Catalog": `{ one:
+   * 'item', other: 'items' }`); default: `one`/`other`, lowercase first letter.
    */
-  label: { one: string; other: string; new?: string }
+  label: { one: string; other: string; new?: string; counter?: { one: string; other: string } }
   /**
    * Text under the title in the header of the list page (source language, like
    * labels). The header also carries the title, the menu icon and, with create
@@ -461,7 +463,7 @@ export interface NormalizedModule {
   file: string
   name: string
   model: string
-  label: { one: string; other: string; new?: string }
+  label: { one: string; other: string; new?: string; counter?: { one: string; other: string } }
   /** Text under the title of the list page. */
   description?: string
   display: string

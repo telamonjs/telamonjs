@@ -84,8 +84,9 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])),
     ...(status?.labels ? [[status.field, status.labels]] : []),
   ])
-  const one = icuText(lower(mod.label.one), true)
-  const other = icuText(lower(mod.label.other), true)
+  const noun = mod.label.counter ?? { one: lower(mod.label.one), other: lower(mod.label.other) }
+  const one = icuText(noun.one, true)
+  const other = icuText(noun.other, true)
   const texts = {
     title: mod.label.other,
     one: mod.label.one,
