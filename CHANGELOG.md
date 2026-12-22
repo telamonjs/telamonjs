@@ -1,5 +1,10 @@
 # Changelog
 
+## queue 1.10.0, cli 1.27.1 (2026-12-22)
+
+- `@telamonjs/queue` a worker keeps the newest 100 completed and 500 failed jobs when a job carries no retention of its own. **Update if you have frequent schedules**: a class with its own `options` and no `removeOnComplete`, or a repeatable added through the raw queue, kept every finished run until Redis was full. The class's `removeOnComplete` / `removeOnFail` now apply to raw jobs too; `false` keeps everything.
+- `@telamonjs/cli` the template's scheduler example uses `upsertJobScheduler` with a retention; the `telamonjs-ui` skill says what a phone gets out of the box.
+
 ## ui 1.71.0, cli 1.27.0 (2026-12-22)
 
 - `@telamonjs/ui` `FormField.scale` on `float` fields: a lone thousands separator before three digits (pt-BR `1.500`) is 1500 with `scale` 0 to 2, and 1.5 with 3 or more or without `scale`. **Update from 1.70.0**, which read it as 1500 in every field: a value with three decimals typed with a dot (`1.025`) was stored a thousand times larger. Declare `scale: 2` in the money and percentage fields written by hand.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.27.1
+
+### Patch Changes
+
+- a87e6f3: The scheduler example of a new monorepo app uses `upsertJobScheduler` with a retention, instead of a raw repeatable that kept every finished run in Redis.
+- b4a2241: The `telamonjs-ui` skill of a new app says what a list, a dialog and a detail page already do on a phone, so an agent does not rebuild it.
+
 ## 1.27.0
 
 ### Minor Changes
