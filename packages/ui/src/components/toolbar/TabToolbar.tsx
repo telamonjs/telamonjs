@@ -345,13 +345,20 @@ function TabToolbarPeriodSelector({
 // STATS PILLS (inline stat badges)
 // ============================================================================
 
-function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
+function TabToolbarStatsPills({
+  items,
+  helpTarget,
+}: {
+  items: StatPill[]
+  /** Renders `data-help-target` around all the pills: a help step's "Show on screen" can point here. */
+  helpTarget?: string
+}) {
   const format = useFormat()
   const validItems = items.filter(item => item.value != null && item.value !== '')
 
   if (validItems.length === 0) return null
 
-  return (
+  const pills = (
     <>
       <div className='w-px h-5 bg-border' />
       {validItems.map(item => {
@@ -371,6 +378,16 @@ function TabToolbarStatsPills({ items }: { items: StatPill[] }) {
         )
       })}
     </>
+  )
+  if (!helpTarget) return pills
+  // one box to point at, laid out like the row: its own line on phones, never squeezed from lg
+  return (
+    <div
+      data-help-target={helpTarget}
+      className='col-span-2 flex flex-wrap items-center gap-2 lg:max-w-full lg:shrink-0'
+    >
+      {pills}
+    </div>
   )
 }
 

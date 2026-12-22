@@ -150,6 +150,19 @@ describe('TabToolbar.StatsPills', () => {
     expect(screen.getByText('Espera mais antiga').parentElement).toHaveAttribute('title', 'Desde 13:52')
   })
 
+  it('helpTarget marks one box around all the pills; without it they stay loose in the row', () => {
+    const items = [
+      { key: 'a', label: 'Online', value: 3, icon: Icon, color: '' },
+      { key: 'b', label: 'Offline', value: 1, icon: Icon, color: '' },
+    ]
+    const { container, rerender } = render(<TabToolbar.StatsPills items={items} helpTarget='live.totals' />)
+    const box = container.querySelector('[data-help-target="live.totals"]')
+    expect(box).toContainElement(screen.getByText('Online'))
+    expect(box).toContainElement(screen.getByText('Offline'))
+    rerender(<TabToolbar.StatsPills items={items} />)
+    expect(screen.getByText('Online').parentElement!.parentElement).toBe(container)
+  })
+
   it('skips an empty text value like a missing number', () => {
     const { container } = render(
       <TabToolbar.StatsPills items={[{ key: 'x', label: 'X', value: '', icon: Icon, color: '' }]} />
