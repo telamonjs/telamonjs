@@ -205,6 +205,21 @@ export function RailShell({
     )
   const panelHeadingClass = 'truncate text-sm font-semibold text-foreground'
 
+  // The link's own name covers the images inside it
+  const logoLink = (logo: ReactNode) =>
+    navigation.logoHref && logoUrl ? (
+      <Link
+        href={navigation.logoHref}
+        aria-label={text(navigation.logoLabel) ?? `${logoAlt}: ${t('shell.breadcrumbHome')}`}
+        onClick={closeLayers}
+        className='flex min-w-0 max-w-full items-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      >
+        {logo}
+      </Link>
+    ) : (
+      logo
+    )
+
   const layout = (
     <div className='relative flex h-screen flex-col overflow-hidden bg-background'>
       {bannerOnTop && banner}
@@ -236,24 +251,28 @@ export function RailShell({
           >
             <Menu className='h-5 w-5' />
           </Button>
-          {logoUrl && (
-            <img
-              src={logoUrl}
-              alt={logoAlt}
-              className={cn(
-                // --shell-logo-height (44px) tunes it; the width stays inside the slot
-                'h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-[40vw] object-contain lg:max-w-full',
-                collapsed && (compactLogoUrl ? 'lg:hidden' : 'lg:max-w-12'),
-                logoClassName
+          {logoLink(
+            <>
+              {logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt={logoAlt}
+                  className={cn(
+                    // --shell-logo-height (44px) tunes it; the width stays inside the slot
+                    'h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-[40vw] object-contain lg:max-w-full',
+                    collapsed && (compactLogoUrl ? 'lg:hidden' : 'lg:max-w-12'),
+                    logoClassName
+                  )}
+                />
               )}
-            />
-          )}
-          {collapsed && compactLogoUrl && (
-            <img
-              src={compactLogoUrl}
-              alt={logoAlt}
-              className={cn('hidden h-8 w-8 object-contain lg:block', logoClassName)}
-            />
+              {collapsed && compactLogoUrl && (
+                <img
+                  src={compactLogoUrl}
+                  alt={logoAlt}
+                  className={cn('hidden h-8 w-8 object-contain lg:block', logoClassName)}
+                />
+              )}
+            </>
           )}
         </div>
 
@@ -460,9 +479,18 @@ export function RailShell({
             className='fixed inset-y-0 left-0 z-50 flex w-[328px] max-w-[90vw] flex-col bg-background shadow-2xl lg:hidden'
           >
             <div className='flex h-16 shrink-0 items-center justify-between border-b border-border px-4'>
-              <DialogPrimitive.Title className='text-sm font-semibold'>
+              <DialogPrimitive.Title className={navigation.logoHref && logoUrl ? 'sr-only' : 'text-sm font-semibold'}>
                 {t('shell.menu')}
               </DialogPrimitive.Title>
+              {navigation.logoHref &&
+                logoUrl &&
+                logoLink(
+                  <img
+                    src={logoUrl}
+                    alt={logoAlt}
+                    className={cn('h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-full object-contain', logoClassName)}
+                  />
+                )}
               <DialogPrimitive.Close asChild>
                 <Button variant='ghost' size='icon' aria-label={t('shell.closeMenu')}>
                   <X className='h-5 w-5' />

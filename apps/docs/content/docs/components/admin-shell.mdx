@@ -183,7 +183,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   with the compact logo while collapsed), up to 44px tall and as wide as the block allows (set
   `--shell-logo-height` on a parent, e.g. `[--shell-logo-height:52px]`, to change it), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
   still opens the palette), and
-  `headerActions`. There is no breadcrumb: the page title stays in the content. Below `sm`
+  `headerActions`. `logoHref` makes the logo a link to the app's start page, here and in the
+  mobile drawer (`logoLabel` names it; default: `systemName` and "Home"). There is no breadcrumb: the page title stays in the content. Below `sm`
   (640px) the search is an icon button with the same action.
 - **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
   block, `footer` in the rest. `footerStart` may be a function, `({ collapsed }) => ReactNode`,
@@ -314,7 +315,7 @@ global CSS, as HSL channels like the other tokens:
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
-        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, logoHref?, logoLabel?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
       type: 'AdminNavigation',
     },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },

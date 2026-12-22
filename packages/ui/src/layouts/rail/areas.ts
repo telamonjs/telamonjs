@@ -43,6 +43,10 @@ export interface AdminNavigation {
    * collapsed panel stays as a 64px column of item icons. Below `lg` both are the same.
    */
   layout?: 'bar' | 'columns'
+  /** Makes the logo a link (the app's start page) in the top bar; the mobile drawer then shows it too. Without it the logo is only an image. */
+  logoHref?: string
+  /** Accessible name of the logo link. Default: `systemName` and the localized "Home" */
+  logoLabel?: I18nText
   /** Rendered at the top of the area panel, above the items (pinned items, a filter); hidden in the compact column */
   panelTop?: ReactNode
   /**

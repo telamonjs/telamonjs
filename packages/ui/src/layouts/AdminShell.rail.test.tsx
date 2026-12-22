@@ -146,6 +146,35 @@ describe('AdminShell rail layout', () => {
       expect(logo.className).not.toMatch(/max-w-\[min\(200px/)
     })
 
+    it('without logoHref the logo is only an image', () => {
+      renderRail()
+      expect(screen.getByRole('img', { name: 'Acme' }).closest('a')).toBeNull()
+    })
+
+    it.each(['bar', 'columns'] as const)('%s: logoHref makes the logo a link, one for both logos', layout => {
+      localStorage.setItem('telamonjs-rail-panel', 'collapsed')
+      renderRail({}, { layout, logoHref: '/admin' })
+      const link = screen.getByRole('link', { name: 'Acme: Home' })
+      expect(link).toHaveAttribute('href', '/admin')
+      expect([...link.querySelectorAll('img')].map(i => i.getAttribute('src'))).toEqual(['/logo.svg', '/logo-compact.svg'])
+    })
+
+    it('logoLabel names the link', () => {
+      renderRail({}, { logoHref: '/admin', logoLabel: 'Back to the start' })
+      expect(screen.getByRole('link', { name: 'Back to the start' })).toHaveAttribute('href', '/admin')
+    })
+
+    it('logoHref puts the linked logo in the drawer, which a click closes', async () => {
+      const user = userEvent.setup()
+      renderRail({}, { logoHref: '/admin' })
+      await user.click(screen.getByRole('button', { name: 'Open menu' }))
+      const drawer = screen.getByRole('dialog', { name: 'Menu' })
+      const link = within(drawer).getByRole('link', { name: 'Acme: Home' })
+      link.addEventListener('click', e => e.preventDefault())
+      await user.click(link)
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
+    })
+
     it('shows the full logo while the panel is expanded', () => {
       renderRail()
       const logos = screen.getAllByRole('img', { name: 'Acme' })
