@@ -11,6 +11,7 @@ import {
   FloatRenderer,
   CurrencyRenderer,
   parseLocaleNumber,
+  parseTypedNumber,
 } from './number-renderers'
 import type { FieldRenderer } from './types'
 
@@ -53,6 +54,36 @@ describe('number renderers', () => {
       expect(parseLocaleNumber('')).toBeUndefined()
       expect(parseLocaleNumber('-')).toBeUndefined()
       expect(parseLocaleNumber(',')).toBeUndefined()
+    })
+  })
+
+  describe('parseTypedNumber', () => {
+    it.each([
+      // [pt-BR, en, value]
+      ['1.500', '1,500', 1500],
+      ['1.500,00', '1,500.00', 1500],
+      ['1.234.567,89', '1,234,567.89', 1234567.89],
+      ['-1.500', '-1,500', -1500],
+      ['1.500,', '1,500.', 1500],
+      ['1500,5', '1500.5', 1500.5],
+      ['0,125', '0.125', 0.125],
+      // the other separator alone is still a decimal one where it cannot be thousands
+      ['12.5', '12,5', 12.5],
+      ['12.50', '12,50', 12.5],
+      ['0.500', '0,500', 0.5],
+      ['1234.500', '1234,500', 1234.5],
+      ['.5', ',5', 0.5],
+      // neither reading fits: no guess
+      ['1.500.0', '1,500,0', null],
+      ['12.5,0', '12,5.0', null],
+    ])('%s in pt-BR and %s in en are %s', (br, en, value) => {
+      expect(parseTypedNumber(br, 'pt-BR')).toBe(value)
+      expect(parseTypedNumber(en, 'en')).toBe(value)
+    })
+
+    it('has nothing to say about text without digits', () => {
+      expect(parseTypedNumber('-', 'pt-BR')).toBeUndefined()
+      expect(parseTypedNumber(',', 'pt-BR')).toBeUndefined()
     })
   })
 
@@ -138,6 +169,29 @@ describe('number renderers', () => {
       await userEvent.type(input, '12,50')
       expect(input).toHaveValue('12,50')
       expect(last(onValue)).toBe('12.5')
+    })
+
+    it('typing a thousands separator: 1.500,00 is 1500, not 1.5', async () => {
+      const onValue = vi.fn()
+      render(<Harness renderer={FloatRenderer} onValue={onValue} />)
+      const input = screen.getByPlaceholderText('valor')
+      await userEvent.type(input, '1.500,00')
+      expect(input).toHaveValue('1.500,00')
+      expect(last(onValue)).toBe('1500')
+      fireEvent.blur(input)
+      expect(input).toHaveValue('1500')
+    })
+
+    it('a stored "1.500" (a decimal column with 3 places) is still 1.5', () => {
+      render(<Harness renderer={FloatRenderer} initial='1.500' onValue={vi.fn()} />)
+      expect(screen.getByPlaceholderText('valor')).toHaveValue('1,5')
+    })
+
+    it('a text that is no number never leaves the previous value behind', async () => {
+      const onValue = vi.fn()
+      render(<Harness renderer={FloatRenderer} onValue={onValue} />)
+      await userEvent.type(screen.getByPlaceholderText('valor'), '1.500.0')
+      expect(last(onValue)).toBeNull()
     })
 
     it('emits null when cleared (an optional decimal is not stored as 0)', async () => {

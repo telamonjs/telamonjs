@@ -6,17 +6,45 @@ import { Input } from '../../ui/input'
 import { getFieldAccessibilityAttrs } from '../../utils/test-ids'
 import type { FieldRenderer } from './types'
 
-/** Partial decimal input accepted while typing: `-`, `12`, `12.`, `12,5`, `.5`. */
-const PARTIAL_DECIMAL = /^-?\d*([.,]\d*)?$/
 /** `number` fields are integers (legacy `parseInt` contract): only digits and a leading `-`. */
 const PARTIAL_INTEGER = /^-?\d*$/
 
-/** `"12,5"` → `12.5`; `""`/`"-"`/`"."` → `undefined`. Accepts `,` or `.` as decimal separator. */
+/**
+ * A field's stored value (`12.5`, `"12.50"`, `"12,5"`) as a number; `""`/`"-"`/`"."` → `undefined`.
+ * One separator, always decimal: what the user types goes through `parseTypedNumber`.
+ */
 export function parseLocaleNumber(raw: string): number | undefined {
   const normalized = raw.trim().replace(',', '.')
   if (normalized === '' || normalized === '-' || normalized === '.' || normalized === '-.') return undefined
   const n = Number(normalized)
   return Number.isNaN(n) ? undefined : n
+}
+
+/** Decimal and thousands separators of `locale`, escaped for a RegExp (`,`/`.` or `.`/`,`). */
+function separators(locale: string): { decimal: string; group: string } {
+  const comma = new Intl.NumberFormat(locale).format(1.5).includes(',')
+  return comma ? { decimal: ',', group: '\\.' } : { decimal: '\\.', group: ',' }
+}
+
+/** Decimal text accepted while typing: digits, thousands separators, then one decimal separator. */
+const isPartialDecimal = (raw: string, locale: string): boolean => {
+  const { decimal, group } = separators(locale)
+  return new RegExp(`^-?[\\d${group}]*(${decimal}\\d*)?$`).test(raw)
+}
+
+/**
+ * Typed text as a number, read as the locale writes it: in pt-BR `1.500` and `1.500,00` are
+ * 1500. The thousands separator where it cannot be one (`12.5`, `0.500`) is a decimal one.
+ * `undefined` without digits; `null` when no reading fits (`1.500.0`).
+ */
+export function parseTypedNumber(raw: string, locale: string): number | null | undefined {
+  const text = raw.trim()
+  if (!/\d/.test(text)) return undefined
+  const { decimal, group } = separators(locale)
+  if (new RegExp(`^-?[1-9]\\d{0,2}(${group}\\d{3})+(${decimal}\\d*)?$`).test(text)) {
+    return parseLocaleNumber(text.replace(new RegExp(group, 'g'), '')) ?? null
+  }
+  return parseLocaleNumber(text) ?? null
 }
 
 /** Field value → text in the active locale's decimal separator, without grouping (stays editable). */
@@ -75,11 +103,11 @@ function NumericInput({ field, mode }: NumericInputProps) {
     required: field.required,
     onChange: (evt: React.ChangeEvent<HTMLInputElement>) => {
       const raw = evt.target.value
-      if (!(mode === 'number' ? PARTIAL_INTEGER : PARTIAL_DECIMAL).test(raw)) return
+      if (!(mode === 'number' ? PARTIAL_INTEGER.test(raw) : isPartialDecimal(raw, locale))) return
       setDraft(raw)
-      const n = parseLocaleNumber(raw)
-      if (n !== undefined) field.onChange(mode === 'number' ? n : String(n))
-      else if (raw === '') field.onChange(null)
+      const n = parseTypedNumber(raw, locale)
+      if (n === null || raw === '') field.onChange(null)
+      else if (n !== undefined) field.onChange(mode === 'number' ? n : String(n))
       // partial without digits (`-`, `,`): keep the draft, emit nothing yet
     },
   })
