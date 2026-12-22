@@ -50,6 +50,24 @@ const enumImport = (mod: NormalizedModule, fields: NormalizedField[], sharedPack
 // Messages
 // ---------------------------------------------------------------------------
 
+/**
+ * A definition's text as a message that renders it as written: braces and `<` are
+ * syntax in ICU, and one bad message shows its key on screen. `plural`: inside a
+ * plural branch, where `#` is the count.
+ */
+export function icuText(text: string, plural = false): string {
+  if (!(plural ? /[{}<#]|''/ : /[{}<]|''/).test(text)) return text
+  return text.replace(/'/g, "''").replace(plural ? /[{}<>#]+/g : /[{}<>]+/g, "'$&'")
+}
+
+/** `icuText` on every string of a block. */
+const icuTexts = (value: unknown): unknown =>
+  typeof value === 'string'
+    ? icuText(value)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, icuTexts(v)]))
+      : value
+
 /** The module's namespace in the source locale: every text the web templates reference. */
 export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   const lower = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1)
@@ -66,13 +84,14 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])),
     ...(status?.labels ? [[status.field, status.labels]] : []),
   ])
-  return {
+  const one = icuText(lower(mod.label.one), true)
+  const other = icuText(lower(mod.label.other), true)
+  const texts = {
     title: mod.label.other,
     one: mod.label.one,
     ...(mod.label.new ? { new: mod.label.new } : {}),
     ...(mod.description ? { description: mod.description } : {}),
-    // =0 in the plural form: some locales (pt-BR) read 0 as `one`
-    counter: `{count, plural, =0 {# ${lower(mod.label.other)}} one {# ${lower(mod.label.one)}} other {# ${lower(mod.label.other)}}}`,
+    counter: '',
     fields,
     ...(Object.keys(descriptions).length ? { descriptions } : {}),
     ...(Object.keys(placeholders).length ? { placeholders } : {}),
@@ -84,6 +103,11 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
       : {}),
     ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
     ...tabMessages(mod),
+  }
+  return {
+    ...(icuTexts(texts) as Record<string, unknown>),
+    // =0 in the plural form: some locales (pt-BR) read 0 as `one`
+    counter: `{count, plural, =0 {# ${other}} one {# ${one}} other {# ${other}}}`,
   }
 }
 
