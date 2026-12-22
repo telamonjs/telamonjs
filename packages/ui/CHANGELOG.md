@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.70.0
+
+### Minor Changes
+
+- 187ea6a: `DialogDefaultsProvider` takes `headerActionsMode='append'`: a dialog's own header `actions` keep the default ones (a help button) next to them instead of replacing them; `actions: null` still hides everything. `TabToolbar.Select` and `TabToolbar.StatsPills` take `helpTarget`. In `HelpDrawer`, a link to the article already in the URL, clicked in the extra tab, goes back to "On this screen".
+- 579cd87: `AdminShell` rail navigation: `navigation.logoHref` makes the logo a link (the top bar at every width, and the mobile drawer, which then shows the logo); `navigation.logoLabel` names it (default: `systemName` and the localized "Home").
+
+### Patch Changes
+
+- 70898e5: Dialog header `actions` line up with the close button, on desktop and on a phone, and a dialog no longer opens with the focus on them: it goes to the first field, as it does without header actions.
+- a03de0b: The `float` field reads what is typed as the locale writes it: in pt-BR, `1.500` and `1.500,00` are 1500 (they were 1.5 and rejected), in en `1,500` is 1500. A separator that cannot be a thousands one stays decimal (`12.5`, `0.500`). Stored values are read as before.
+- 8c01e6f: `HelpStatusList`: a long status label wraps instead of being cut on both sides.
+
 ## 1.69.2
 
 ### Patch Changes

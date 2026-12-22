@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.26.0
+
+### Minor Changes
+
+- e85a570: `defineModule` takes `label.counter: { one, other }`: the noun of the list's row counter, for a module whose title is not the plural of its rows ("3 items" instead of "3 catalog").
+
+### Patch Changes
+
+- f38aa34: `generate module` writes the texts of a definition (labels, descriptions, placeholders, options) as messages that render as written: braces and `<` are escaped, where `Accepts {{...}}` used to produce an invalid message and the screen showed its key. Regenerate to fix an existing one. A text already escaped by hand (`'{'`) now shows its quotes: write it plain.
+
 ## 1.25.0
 
 ### Minor Changes

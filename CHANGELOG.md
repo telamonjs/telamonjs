@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.70.0, cli 1.26.0 (2026-12-22)
+
+- `@telamonjs/ui` the `float` field reads a typed thousands separator: in pt-BR `1.500` and `1.500,00` are 1500 (they were 1.5 and rejected), in en `1,500` is 1500. Stored values are read as before. Dialogs: `DialogDefaultsProvider` `headerActionsMode='append'` keeps the default header actions next to a dialog's own; header actions line up with the close button and no longer take the initial focus. `AdminShell` rail: `navigation.logoHref` and `logoLabel` make the logo a link. Help: `helpTarget` on `TabToolbar.Select` and `TabToolbar.StatsPills`, a `HelpDrawer` link to the open article leaves the extra tab, and `HelpStatusList` wraps a long label.
+- `@telamonjs/cli` `generate module`: `label.counter: { one, other }` names the rows in the list counter, and the texts of a definition render as written (braces and `<` are escaped; a text escaped by hand now shows its quotes).
+
 ## ui 1.69.2 (2026-12-22)
 
 - `@telamonjs/ui` the `ListPage` toolbar (and any `TabToolbar collapse='auto'`) collapses when content reaches the row without the toolbar rendering again, such as a section header's action that waits for the session. Before, the row overflowed and cut its last control. The `AdminShell` top bar measures its `HeaderAction`s the same way.
