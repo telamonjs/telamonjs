@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.74.0, cli 1.29.0 (2026-12-23)
+
+- `@telamonjs/cli` `generate module`: date range filters (`date`, `datetime` and `createdAt` in `list.filters`, with shortcuts, in the list and in the status counts); enums whose values the app also creates at runtime (`open`); an `enum` used as `display` shows its label instead of the code (needs ui 1.74.0); a generated tab pointed at your own component is left alone, without the unused import. `telamonjs lint` no longer has the rule `actions-icon-tooltip`: `actionsConfig.standard.view/edit/delete` may be `true`. Regenerate your modules after updating.
+- `@telamonjs/ui` `BarChart height='auto'` follows the number of vertical bars; a `?tab=` the user may not see is replaced in the URL by the tab shown; `dialogs.view/edit.title`, `list.reorder.getLabel` and the options a URL filter loads accept `msg()`.
+
 ## ui 1.73.0, cli 1.28.1 (2026-12-23)
 
 - `@telamonjs/ui` rows that open in place: `expand` in `InfiniteList`, `DataTable` and `list.expand` of a `CrudConfig`. An arrow opens the row and `render` shows what goes under it, mounted only while it is open: one block (`layout: 'content'`) or `SubRow`s aligned to the columns (`layout: 'rows'`), also inside the mobile cards. The row click keeps doing what it did. Guide: https://telamonjs.com/docs/components/expandable-rows. `DataTable`'s `enableExpandableRows` and `expandableRowContent` keep working and are deprecated; **check after updating** tests that find their arrow by its old Portuguese name or by its place after the first column.
