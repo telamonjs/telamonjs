@@ -1,6 +1,6 @@
 'use client'
 
-import React, { memo } from 'react'
+import { Fragment, memo, type ReactNode } from 'react'
 import { Card, CardContent, CardHeader } from '../ui/card'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import { ColumnDef, flexRender } from '@tanstack/react-table'
-import type { CellContext } from '@tanstack/react-table'
+import type { CellContext, Row } from '@tanstack/react-table'
 import { useTelamonjsT } from '../i18n/use-t'
 import { getColumnLabel } from './column-label'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
@@ -33,6 +33,12 @@ interface MobileCardProps<TData, TValue = unknown> {
   /** Table column definitions from TanStack Table. Used to extract and render data. */
   columns: ColumnDef<TData, TValue>[]
 
+  /**
+   * The table's row, when there is a table: a column's `cell` then gets its real context (`table`,
+   * selection state). Without it, `cell` gets the row's data, `getValue` and `row.getValue`.
+   */
+  row?: Row<TData>
+
   /** Callback when card is clicked. Used for row selection. */
   onSelect?: (data: TData) => void
 
@@ -50,6 +56,25 @@ interface MobileCardProps<TData, TValue = unknown> {
   }>
 }
 
+/** Columns DataTable adds for itself, or a list adds by the same name: they have no place on a card */
+const TABLE_ONLY = ['select', 'expand', 'reorder']
+
+type AnyColumn<TData> = ColumnDef<TData, unknown> & {
+  accessorKey?: string
+  accessorFn?: (row: TData, index: number) => unknown
+}
+
+/** A column's id by TanStack's own rule */
+const columnId = <TData,>(col: AnyColumn<TData>): string | undefined =>
+  col.id ?? col.accessorKey?.replaceAll('.', '_') ?? (typeof col.header === 'string' ? col.header : undefined)
+
+function columnValue<TData>(col: AnyColumn<TData> | undefined, data: TData): unknown {
+  if (col?.accessorFn) return col.accessorFn(data, 0)
+  return col?.accessorKey
+    ?.split('.')
+    .reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], data)
+}
+
 /**
  * MobileCard - Card component for mobile-responsive table data display
  *
@@ -63,6 +88,7 @@ interface MobileCardProps<TData, TValue = unknown> {
  *
  * **Key Features:**
  * - **Auto column mapping:** Uses first 4 columns (excluding select/actions/id)
+ * - **Column cells:** A column's own `cell` renders as in the table
  * - **Structured layout:** Title, subtitle, and detail fields with labels
  * - **Actions dropdown:** 3-dot menu in top-right corner
  * - **Selection support:** Click to select with visual ring indicator
@@ -74,6 +100,7 @@ interface MobileCardProps<TData, TValue = unknown> {
  * - **Column 1:** Title (large, bold)
  * - **Column 2:** Subtitle (small, muted)
  * - **Columns 3-4:** Detail fields with labels
+ * - **Display columns without a header** (a button, for example), from the third on: foot of the card
  *
  * **When to use:**
  * - **Automatically:** DataTable uses this automatically on mobile screens
@@ -257,70 +284,58 @@ interface MobileCardProps<TData, TValue = unknown> {
  * @see {@link DataTable} for automatic mobile view
  * @see {@link ListPage} for complete list page with mobile support
  */
-function MobileCardImpl<TData, TValue = unknown>({
+export function MobileCardImpl<TData, TValue = unknown>({
   data,
   columns,
+  row,
   onSelect,
   label,
   isSelected,
   actions,
 }: MobileCardProps<TData, TValue>) {
   const t = useTelamonjsT()
-  // Function to extract values from the columns
-  const getColumnValue = (
-    column: ColumnDef<TData, TValue>,
-    data: TData
-  ): React.ReactNode => {
-    // Intersection cast to access accessor properties across the ColumnDef union
-    const colDef = column as ColumnDef<TData, TValue> & {
-      accessorKey?: string
-      accessorFn?: (row: TData, index: number) => unknown
-    }
+  const defs = columns as AnyColumn<TData>[]
+  const cells = row && new Map(row.getAllCells().map(cell => [cell.column.id, cell]))
 
-    if (colDef.accessorKey) {
-      return (data as Record<string, unknown>)[
-        colDef.accessorKey
-      ] as React.ReactNode
+  // The column's own cell as the table renders it, else its value
+  const render = (col: AnyColumn<TData>): ReactNode => {
+    const value = columnValue(col, data)
+    if (!col.cell) return value as ReactNode
+    const id = columnId(col)
+    // ponytail: alone (no table) the context has what a cell usually reads, not the whole table API
+    const context = cells?.get(id ?? '')?.getContext() ?? {
+      getValue: () => value,
+      renderValue: () => value,
+      row: {
+        original: data,
+        getValue: (key: string) => columnValue(defs.find(c => columnId(c) === key), data),
+        getIsSelected: () => !!isSelected,
+      },
+      column: { ...col, id, columnDef: col },
+      table: { options: {} },
     }
-    if (colDef.accessorFn) {
-      return colDef.accessorFn(data, 0) as React.ReactNode
-    }
-    if (colDef.cell) {
-      // Simplified rendering to avoid complex typing problems
-      try {
-        return flexRender(colDef.cell, {
-          getValue: () => data,
-          row: { original: data },
-          column,
-          table: {},
-        } as unknown as CellContext<TData, TValue>)
-      } catch {
-        return String(data)
-      }
-    }
-    return null
+    return flexRender(col.cell, context as CellContext<TData, unknown>)
   }
 
-  // Take the first relevant columns for the card
-  const primaryColumns = columns
-    .filter(col => {
-      const colDef = col as ColumnDef<TData, TValue> & { accessorKey?: string }
-      return (
-        colDef.accessorKey !== 'select' &&
-        col.id !== 'actions' &&
-        colDef.accessorKey !== 'id'
-      )
-    })
-    .slice(0, 4)
+  // A cell of its own and nothing to name it: no label to show it beside
+  const isDisplay = (col: AnyColumn<TData>) => !col.accessorKey && !col.accessorFn
+  const isUnnamed = (col: AnyColumn<TData>) => isDisplay(col) && !!col.cell && !col.header && !getColumnLabel(col)
 
-  const titleColumn = primaryColumns[0]
-  const subtitleColumn = primaryColumns[1]
-  const detailColumns = primaryColumns.slice(2)
+  const shown = defs.filter(
+    col =>
+      col.accessorKey !== 'select' &&
+      col.accessorKey !== 'id' &&
+      col.id !== 'actions' &&
+      !(isDisplay(col) && TABLE_ONLY.includes(col.id ?? ''))
+  )
+  const [titleColumn, subtitleColumn, ...rest] = shown
+  const detailColumns = rest.filter(col => !isUnnamed(col)).slice(0, 2)
+  const footColumns = rest.filter(
+    col => isUnnamed(col) && cells?.get(columnId(col) ?? '')?.column.getIsVisible() !== false
+  )
 
-  const titleValue = titleColumn ? getColumnValue(titleColumn, data) : ''
-  const subtitleValue = subtitleColumn
-    ? getColumnValue(subtitleColumn, data)
-    : ''
+  const titleValue = titleColumn ? render(titleColumn) : ''
+  const subtitleValue = subtitleColumn ? render(subtitleColumn) : ''
 
   return (
     <Card
@@ -337,9 +352,10 @@ function MobileCardImpl<TData, TValue = unknown>({
           <div className='flex-1 min-w-0'>
             <h3 className='font-semibold text-sm truncate'>{titleValue}</h3>
             {subtitleValue && (
-              <p className='text-xs text-muted-foreground truncate mt-1'>
+              // div, not p: a cell may return a block element
+              <div className='text-xs text-muted-foreground truncate mt-1 empty:hidden'>
                 {subtitleValue}
-              </p>
+              </div>
             )}
           </div>
 
@@ -380,22 +396,22 @@ function MobileCardImpl<TData, TValue = unknown>({
         <CardContent className='pt-0'>
           <div className='space-y-2'>
             {detailColumns.map((column, colIdx) => {
-              const value = getColumnValue(column, data)
+              const value = render(column)
               const header = getColumnLabel(column)
-              const columnId = column.id || header || `col-${colIdx}`
 
               if (!value) return null
 
               return (
                 <div
-                  key={columnId}
-                  className='flex justify-between items-center text-xs'
+                  key={columnId(column) ?? `col-${colIdx}`}
+                  // a cell that renders nothing hides its label too
+                  className='flex justify-between items-center text-xs [&:has(>:last-child:empty)]:hidden'
                 >
                   <span className='text-muted-foreground font-medium'>
                     {header ?? t('data.fieldFallback', { n: colIdx + 3 })}
                     :
                   </span>
-                  <span className='truncate ml-2 max-w-[60%]'>
+                  <div className='truncate ml-2 max-w-[60%]'>
                     {typeof value === 'boolean' ? (
                       <Badge
                         variant={value ? 'default' : 'secondary'}
@@ -406,11 +422,19 @@ function MobileCardImpl<TData, TValue = unknown>({
                     ) : (
                       value
                     )}
-                  </span>
+                  </div>
                 </div>
               )
             })}
           </div>
+        </CardContent>
+      )}
+
+      {footColumns.length > 0 && (
+        <CardContent data-slot='mobile-card-footer' className='flex flex-wrap items-center gap-2 pt-0 empty:hidden'>
+          {footColumns.map((column, i) => (
+            <Fragment key={columnId(column) ?? i}>{render(column)}</Fragment>
+          ))}
         </CardContent>
       )}
     </Card>
@@ -419,6 +443,7 @@ function MobileCardImpl<TData, TValue = unknown>({
 
 /**
  * Memoized version of MobileCard for better performance.
- * Prevents unnecessary re-renders when parent component updates.
+ * Prevents unnecessary re-renders when parent component updates. DataTable renders the plain one:
+ * its cells may read table state (visibility, meta) that no prop shows.
  */
 export const MobileCard = memo(MobileCardImpl) as typeof MobileCardImpl

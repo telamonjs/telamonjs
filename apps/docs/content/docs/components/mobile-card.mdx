@@ -48,6 +48,7 @@ export function UserCard({ user }: { user: User }) {
 {
   data: TData // Row data (required)
   columns: ColumnDef<TData, TValue>[] // TanStack column definitions (required)
+  row?: Row<TData> // The TanStack row, when there is a table: `cell` gets its real context
   onSelect?: (data: TData) => void // Card click
   isSelected?: boolean // Shows a ring border when true
   actions?: Array<{
@@ -70,7 +71,11 @@ The card uses the first 4 columns, skipping `select`, `actions` and an `id` acce
 - **Column 1:** title (bold)
 - **Column 2:** subtitle (small, muted)
 - **Columns 3-4:** detail rows, labelled with the column `header`; empty values are skipped
+- **Foot of the card:** from the third column on, every display column (an `id` and a `cell`, no
+  accessor) without a `header`, such as one that holds a button. It has no label and does not take
+  one of the four places
 
+A column's own `cell` renders as in the table; a column without one shows its value.
 Boolean values render as a localized Yes/No badge. Put the most important data in the first
 columns and keep headers short — they become the labels.
 
@@ -80,17 +85,18 @@ columns and keep headers short — they become the labels.
 
 ### Custom Rendering
 
-A column with an `accessorKey` (or `accessorFn`) shows the raw value. To render custom content,
-define the column with an `id` and a `cell` instead:
+A column with a `cell` renders it, with or without an accessor. Used on its own, the card gives
+`cell` the record (`row.original`), `getValue()` and `row.getValue(id)`; inside `DataTable`, or
+with the `row` prop, it gets the real table context (`table`, `row.getIsSelected()`, etc.):
 
 ```tsx
-import { Badge } from '@telamonjs/ui'
+import { Badge, Button } from '@telamonjs/ui'
 
 const columns: ColumnDef<User>[] = [
   { accessorKey: 'name', header: 'Name' },
   { accessorKey: 'email', header: 'Email' },
   {
-    id: 'role',
+    accessorKey: 'role',
     header: 'Role',
     cell: ({ row }) => (
       <Badge variant={row.original.role === 'ADMIN' ? 'default' : 'secondary'}>
@@ -99,10 +105,12 @@ const columns: ColumnDef<User>[] = [
     ),
   },
   {
-    id: 'createdAt',
+    accessorKey: 'createdAt',
     header: 'Created',
     cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString(),
   },
+  // No header: at the foot of the card. Its click does not reach the card's onSelect
+  { id: 'call', cell: ({ row }) => <Button size='sm' onClick={() => call(row.original)}>Call</Button> },
 ]
 
 <MobileCard data={user} columns={columns} />

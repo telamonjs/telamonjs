@@ -5,7 +5,7 @@ import { ColumnDef, Table } from '@tanstack/react-table'
 import { Grid3X3 } from 'lucide-react'
 import { SkeletonCard } from '../../components/skeletons/SkeletonCard'
 import { PullToRefresh } from '../../components/utilities/PullToRefresh'
-import { MobileCard } from '../MobileCard'
+import { MobileCardImpl } from '../MobileCard'
 import { renderIcon } from '../../utils/icon'
 import { DataTableCardActions } from './types'
 import type { HeadingLevel } from '../../ui/heading-level'
@@ -100,9 +100,10 @@ export function TableCardsView<TData, TValue>({
             }
 
             return (
-              <MobileCard
+              <MobileCardImpl
                 key={row.id}
                 data={row.original}
+                row={row}
                 columns={columns}
                 onSelect={handleRowClick}
                 label={rowLabel?.(row.original)}
