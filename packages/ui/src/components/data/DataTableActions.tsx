@@ -385,6 +385,7 @@ function ActionButton<TData>({
       {...accessibilityAttrs}
       title={tooltipContent || accessibleName}
       data-tooltip-text={tooltipContent || undefined}
+      data-help-target={action.helpTarget}
       variant={action.variant || 'ghost'}
       size={action.size || 'xs'}
       onClick={handleClick}
@@ -657,9 +658,10 @@ export function DataTableActions<TData>({
 
   // The trigger shows only when the row has a menu item to show: an action
   // hidden by `visible` for this row would otherwise leave an empty menu.
-  const hasMenuItems = overflowActions.some(a =>
+  const menuItems = overflowActions.filter(a =>
     actionVisible(a.config, row.original)
   )
+  const hasMenuItems = menuItems.length > 0
 
   // Calculate spacing classes
   const spacingClass =
@@ -699,6 +701,7 @@ export function DataTableActions<TData>({
               size='xs'
               className='h-8 w-8 p-0'
               data-testid='row-action-menu'
+              data-help-target={menuItems.map(a => a.config.helpTarget).filter(Boolean).join(' ') || undefined}
               aria-label={t('list.moreActions')}
             >
               <MoreHorizontal className='h-4 w-4' />

@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 
@@ -24,6 +25,8 @@ import {
 } from './primitives'
 import { HelpSearchResults } from './search-results'
 import { highlightMatches, pickActiveSection } from './utils'
+import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover'
+import { Tabs, TabsList, TabsTrigger } from '../../../ui/tabs'
 import { dismissHelpTarget, showHelpTarget, useHelpTarget } from './spotlight'
 
 expect.extend(axeMatchers)
@@ -31,6 +34,7 @@ expect.extend(axeMatchers)
 vi.unmock('../../../ui/button')
 vi.unmock('../../../ui/tabs')
 vi.unmock('../../../ui/input')
+vi.unmock('../../../ui/popover')
 vi.mock('../../../hooks/use-mobile', () => ({ useIsMobile: () => false }))
 
 let mockSearch = ''
@@ -178,6 +182,7 @@ describe('showHelpTarget', () => {
     target('no-box') // jsdom: no client rects, like display:none
     expect(showHelpTarget('no-box')).toBe('hidden')
     const panel = document.createElement('div')
+    panel.setAttribute('role', 'tabpanel')
     panel.setAttribute('data-state', 'inactive')
     panel.setAttribute('data-test-target', '')
     document.body.appendChild(panel)
@@ -225,6 +230,103 @@ describe('showHelpTarget', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('shows the closed trigger of a menu or popover and a tab that is not the open one', () => {
+    // Radix writes data-state="closed"/"inactive" on them: it is about what they open
+    render(
+      <>
+        <Popover>
+          <PopoverTrigger data-help-target='filters'>Filters</PopoverTrigger>
+          <PopoverContent>Panel</PopoverContent>
+        </Popover>
+        <Tabs value='a'>
+          <TabsList>
+            <TabsTrigger value='a'>A</TabsTrigger>
+            <TabsTrigger value='b' data-help-target='tab-b'>B</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </>
+    )
+    const filters = screen.getByRole('button', { name: 'Filters' })
+    expect(filters).toHaveAttribute('data-state', 'closed')
+    layOut(filters)
+    expect(showHelpTarget('filters')).toBe('shown')
+    const tab = screen.getByRole('tab', { name: 'B' })
+    expect(tab).toHaveAttribute('data-state', 'inactive')
+    layOut(tab)
+    expect(showHelpTarget('tab-b')).toBe('shown')
+  })
+
+  describe('label beside the collapsed drawer', () => {
+    const tagOf = (id: string) => document.querySelector<HTMLElement>(`[data-help-spotlight="${id}"]`)!.lastElementChild as HTMLElement
+    let width: { mockRestore: () => void }
+    beforeEach(() => {
+      width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    })
+    afterEach(() => width.mockRestore())
+    // near the right edge of the 1024 px window, just left of the 56 px strip
+    const nearEdge = { top: 100, left: 860, width: 90, height: 32 }
+
+    it('ends left of the strip', () => {
+      const drawer = target('drawer')
+      drawer.setAttribute('data-help-drawer', '')
+      layOut(target('new'), nearEdge)
+      expect(showHelpTarget('new', { label: 'Open New order' })).toBe('shown')
+      expect(parseFloat(tagOf('new').style.left) + 300).toBeLessThanOrEqual(window.innerWidth - 56)
+    })
+
+    it('uses the whole width without a drawer, or when the strip is out of the way', () => {
+      layOut(target('new'), nearEdge)
+      showHelpTarget('new', { label: 'Open New order' })
+      expect(parseFloat(tagOf('new').style.left)).toBe(window.innerWidth - 300 - 8)
+      const drawer = target('drawer')
+      drawer.setAttribute('data-help-drawer', '')
+      layOut(target('under'), { ...nearEdge, left: 930 })
+      showHelpTarget('under', { label: 'Open New order' })
+      expect(parseFloat(tagOf('under').style.left)).toBe(window.innerWidth - 300 - 8)
+    })
+  })
+
+  describe('a target that several elements carry (a row action)', () => {
+    it('points at the first one in view, not at a row scrolled out of its list', () => {
+      const list = target('list')
+      list.style.overflowY = 'auto'
+      layOut(list, { top: 100, left: 0, width: 500, height: 300 })
+      const rows = [60, 140, 180].map(top => {
+        const el = target('row-approve')
+        list.appendChild(el)
+        layOut(el, { top, left: 10, width: 40, height: 30 })
+        el.scrollIntoView = vi.fn()
+        return el
+      })
+      expect(showHelpTarget('row-approve')).toBe('shown')
+      const hole = document.querySelector('[data-help-spotlight]')!.firstElementChild as HTMLElement
+      expect(hole.style.top).toBe(`${140 - 8}px`)
+      rows.forEach(r => expect(r.scrollIntoView).not.toHaveBeenCalled())
+    })
+
+    it('scrolls to the first one when none is in view, also inside a scrolling list', () => {
+      const list = target('list')
+      list.style.overflowY = 'auto'
+      layOut(list, { top: 100, left: 0, width: 500, height: 300 })
+      const [first, second] = [420, 460].map(top => {
+        const el = target('row-approve')
+        list.appendChild(el)
+        layOut(el, { top, left: 10, width: 40, height: 30 })
+        el.scrollIntoView = vi.fn()
+        return el
+      })
+      expect(showHelpTarget('row-approve')).toBe('shown')
+      expect(first!.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+      expect(second!.scrollIntoView).not.toHaveBeenCalled()
+    })
+
+    it('finds one id among several on an element that stands for them (a "⋯" menu)', () => {
+      layOut(target('orders-export orders-refresh'))
+      expect(showHelpTarget('orders-refresh')).toBe('shown')
+      expect(showHelpTarget('orders')).toBe('missing')
+    })
   })
 
   it('useHelpTarget returns the attribute', () => {
@@ -323,12 +425,24 @@ describe('HelpDrawer redesign', () => {
     expect(screen.getByText('Dialog · Orders')).toBeInTheDocument()
   })
 
-  it('the Search button opens the search tab and focuses its input', async () => {
-    open({ extraTab: { label: 'Search', search: true, content: <input aria-label='Query' /> } })
-    expect(screen.getByRole('tab', { name: 'On this screen' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Search help' }))
+  it('with a search tab there is no second Search button: the tab focuses its input', async () => {
+    const user = userEvent.setup()
+    open({ searchable: true, extraTab: { label: 'Search', search: true, content: <input aria-label='Query' /> } })
+    expect(screen.queryByRole('button', { name: 'Search help' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Search' }))
     expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Query' })).toHaveFocus())
+  })
+
+  it('arrow keys reach the search tab without leaving the tab list', async () => {
+    const user = userEvent.setup()
+    open({ extraTab: { label: 'Search', search: true, content: <input aria-label='Query' /> } })
+    act(() => screen.getByRole('tab', { name: 'On this screen' }).focus())
+    await user.keyboard('{ArrowRight}')
+    const tab = screen.getByRole('tab', { name: 'Search' })
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    await act(() => new Promise(r => setTimeout(r, 50)))
+    expect(tab).toHaveFocus()
   })
 
   it('"Show on screen" collapses the drawer to a strip; the strip restores it', () => {

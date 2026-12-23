@@ -135,6 +135,28 @@ describe('DataTableActions', () => {
       ).toBeInTheDocument()
     })
 
+    it('helpTarget marks an inline action, standard or custom', () => {
+      renderActions({
+        standard: { edit: { helpTarget: 'orders-edit' }, view: true },
+        custom: [{ id: 'approve', label: 'Approve', helpTarget: 'orders-approve' }],
+      })
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.edit(1))).toHaveAttribute('data-help-target', 'orders-edit')
+      expect(screen.getByRole('button', { name: /Approve/ })).toHaveAttribute('data-help-target', 'orders-approve')
+      expect(screen.getByTestId(TEST_IDS.ROW_ACTION.view(1))).not.toHaveAttribute('data-help-target')
+    })
+
+    it('the "⋯" button carries the targets of the actions this row has in the menu', () => {
+      renderActions({
+        display: { mode: 'dropdown' },
+        custom: [
+          { id: 'approve', label: 'Approve', helpTarget: 'orders-approve' },
+          { id: 'copy', label: 'Copy', helpTarget: 'orders-copy' },
+          { id: 'void', label: 'Void', helpTarget: 'orders-void', visible: false },
+        ],
+      })
+      expect(screen.getByTestId('row-action-menu')).toHaveAttribute('data-help-target', 'orders-approve orders-copy')
+    })
+
     it('view/edit standard buttons carry a localized aria-label including the entity label', () => {
       renderActions({ standard: { view: true, edit: true } })
 

@@ -92,6 +92,8 @@ export interface ExportMenuProps<T> {
   onExportError?: (error: Error) => void
   disabled?: boolean
   className?: string
+  /** Renders `data-help-target` on the button (or `trigger`): a help step's "Show on screen" can point at it. */
+  helpTarget?: string
   /**
    * Custom trigger (e.g. a "⋯" icon button) — the menu becomes the list's
    * actions menu. Must forward ref/props (asChild).
@@ -120,6 +122,7 @@ export function ExportMenu<T>({
   onExportError,
   disabled = false,
   className,
+  helpTarget,
   trigger,
   children,
 }: ExportMenuProps<T>) {
@@ -314,7 +317,7 @@ export function ExportMenu<T>({
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-      <DropdownMenuTrigger asChild {...triggerProps}>
+      <DropdownMenuTrigger asChild {...triggerProps} data-help-target={helpTarget}>
         {trigger ?? (
           <Button
             variant='outline'

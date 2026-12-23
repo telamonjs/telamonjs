@@ -428,8 +428,12 @@ vi.mock('../ui/popover', () => ({
 vi.mock('../ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: any) =>
     React.createElement('div', { 'data-testid': 'dropdown-menu' }, children),
-  DropdownMenuTrigger: ({ children }: any) =>
-    React.createElement('div', { 'data-testid': 'dropdown-trigger' }, children),
+  DropdownMenuTrigger: ({ children, 'data-help-target': helpTarget }: any) =>
+    React.createElement(
+      'div',
+      { 'data-testid': 'dropdown-trigger', 'data-help-target': helpTarget },
+      children
+    ),
   DropdownMenuContent: ({ children }: any) =>
     React.createElement('div', { 'data-testid': 'dropdown-content' }, children),
   DropdownMenuItem: ({ children, onClick }: any) =>

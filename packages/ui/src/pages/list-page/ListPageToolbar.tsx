@@ -232,6 +232,12 @@ export function ListPageToolbar<TData>({
   const desktopMenu = actionsMenu || actionsCollapsed
   const showRefresh = list.toolbar?.showRefresh !== false
   const showCounter = list.toolbar?.showCounter !== false
+  // The "⋯" button stands for the controls inside it
+  const helpTargets = list.toolbar?.helpTargets
+  const menuHelpTarget =
+    [exportEnabled && helpTargets?.export, showRefresh && helpTargets?.refresh]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   // Active filters: what is cutting the list, removable one by one
   const activeChips = chips.length > 0 && (
@@ -348,7 +354,7 @@ export function ListPageToolbar<TData>({
                 placeholder={text(list.searchPlaceholder) || t('list.search')}
                 value={localSearch}
                 onChange={onSearchChange}
-                helpTarget={list.toolbar?.helpTargets?.search}
+                helpTarget={helpTargets?.search}
                 // text-base: iOS zooms into a focused field under 16px
                 className='w-auto min-w-0 flex-1 [&_input]:h-10 [&_input]:text-base [&_svg]:top-3'
               />
@@ -366,7 +372,7 @@ export function ListPageToolbar<TData>({
                     )}
                     aria-label={t('list.filters')}
                     data-testid='list-filters-trigger'
-                    data-help-target={list.toolbar?.helpTargets?.filters}
+                    data-help-target={helpTargets?.filters}
                   >
                     <SlidersHorizontal className='h-4 w-4' />
                     {activeCount > 0 && (
@@ -444,6 +450,7 @@ export function ListPageToolbar<TData>({
                   className={iconButton}
                   aria-label={t('data.export')}
                   data-testid='export-menu-trigger'
+                  data-help-target={helpTargets?.export}
                 >
                   <Download className='h-4 w-4' />
                 </Button>
@@ -459,7 +466,7 @@ export function ListPageToolbar<TData>({
                 disabled={isFetching}
                 className={iconButton}
                 aria-label={t('list.refresh')}
-                data-help-target={list.toolbar?.helpTargets?.refresh}
+                data-help-target={helpTargets?.refresh}
               >
                 <RefreshCw
                   className={cn('h-4 w-4', isFetching && 'animate-spin')}
@@ -475,6 +482,7 @@ export function ListPageToolbar<TData>({
                   className={iconButton}
                   aria-label={t('list.moreActions')}
                   data-testid='list-actions-menu'
+                  data-help-target={menuHelpTarget}
                 >
                   <MoreHorizontal className='h-4 w-4' />
                 </Button>,
@@ -494,7 +502,7 @@ export function ListPageToolbar<TData>({
                 onClick={onAdd}
                 onPrefetch={prefetchCreateDialog}
                 className='h-10 shrink-0'
-                helpTarget={list.toolbar?.helpTargets?.add}
+                helpTarget={helpTargets?.add}
               />
             )}
           </div>
@@ -526,7 +534,7 @@ export function ListPageToolbar<TData>({
             placeholder={text(list.searchPlaceholder) || t('list.search')}
             value={localSearch}
             onChange={onSearchChange}
-            helpTarget={list.toolbar?.helpTargets?.search}
+            helpTarget={helpTargets?.search}
             className='ml-0 col-span-2 lg:col-span-1 lg:flex-none lg:shrink-0 lg:w-64'
           />
         )}
@@ -582,7 +590,7 @@ export function ListPageToolbar<TData>({
                 size='sm'
                 className='h-8 gap-1.5 shrink-0'
                 data-testid='list-filters-trigger'
-                data-help-target={list.toolbar?.helpTargets?.filters}
+                data-help-target={helpTargets?.filters}
               >
                 <SlidersHorizontal className='h-4 w-4' />
                 {t('list.filters')}
@@ -664,6 +672,7 @@ export function ListPageToolbar<TData>({
               formats={list.exportFormats}
               {...exportMenu}
               className='h-8'
+              helpTarget={helpTargets?.export}
             />
           )}
 
@@ -675,12 +684,12 @@ export function ListPageToolbar<TData>({
             <TabToolbar.AddButton
               onClick={onAdd}
               onPrefetch={prefetchCreateDialog}
-              helpTarget={list.toolbar?.helpTargets?.add}
+              helpTarget={helpTargets?.add}
             />
           )}
 
           {showRefresh && !desktopMenu && (
-            <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} helpTarget={list.toolbar?.helpTargets?.refresh} />
+            <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} helpTarget={helpTargets?.refresh} />
           )}
 
           {/* Third level: counter, export and refresh in one "⋯" menu */}
@@ -704,6 +713,7 @@ export function ListPageToolbar<TData>({
                   aria-label={t('list.moreActions')}
                   title={t('list.moreActions')}
                   data-testid='list-actions-menu'
+                  data-help-target={menuHelpTarget}
                 >
                   <MoreHorizontal className='h-4 w-4' />
                 </Button>

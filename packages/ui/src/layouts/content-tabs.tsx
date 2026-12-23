@@ -299,6 +299,7 @@ export function ContentTabs({
                   aria-controls={mountedTabs.has(tab.value) ? panelId(i) : undefined}
                   tabIndex={isActive ? 0 : -1}
                   data-tab-value={tab.value}
+                  data-help-target={tab.helpTarget}
                   data-testid={`content-tab-${tab.value}`}
                   title={text(tab.description)}
                   onClick={() => handleValueChange(tab.value)}

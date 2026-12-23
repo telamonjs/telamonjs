@@ -33,6 +33,11 @@ describe('ContentTabs', () => {
       expect(screen.getByRole('tabpanel')).toHaveClass('h-full', 'overflow-y-auto')
     })
 
+    it('helpTarget marks the tab in the default variant too', () => {
+      render(<ContentTabs tabs={[makeTab({ helpTarget: 'orders-items' })]} />)
+      expect(screen.getByRole('tab')).toHaveAttribute('data-help-target', 'orders-items')
+    })
+
     it('renders without icon when no icon provided', () => {
       const tabs = [makeTab()]
       render(<ContentTabs tabs={tabs} />)

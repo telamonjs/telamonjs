@@ -227,8 +227,9 @@ export interface ToolbarConfig {
   /**
    * `data-help-target` values for the toolbar's own controls, so a help step's
    * "Show on screen" can point at them: `{ add: 'orders-new', filters: 'orders-filters' }`.
+   * While Export and Refresh are inside the "⋯" menu, theirs point at its button.
    */
-  helpTargets?: { add?: string; refresh?: string; filters?: string; search?: string }
+  helpTargets?: { add?: string; refresh?: string; filters?: string; search?: string; export?: string }
   /**
    * Counter label (default: localized "{count} results").
    * - string / function → rendered as `"{n} {label}"` (legacy).

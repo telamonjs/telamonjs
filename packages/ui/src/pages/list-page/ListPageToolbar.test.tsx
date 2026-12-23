@@ -265,6 +265,32 @@ describe('ListPageToolbar levels (7.14)', () => {
     expect(onFilterChange).toHaveBeenCalledWith('status', 'ANY')
   })
 
+  it('helpTargets: Filters and Export carry theirs', () => {
+    renderLevels({
+      list: {
+        ...statusList,
+        columns: [],
+        enableExport: true,
+        toolbar: { ...statusList.toolbar, helpTargets: { filters: 'orders-filters', export: 'orders-export' } },
+      } as ListConfig<unknown>,
+    })
+    expect(screen.getByTestId('list-filters-trigger')).toHaveAttribute('data-help-target', 'orders-filters')
+    // on the trigger: the menu mock wraps the button instead of merging into it
+    expect(screen.getByTestId('export-menu-trigger').closest('[data-help-target="orders-export"]')).not.toBeNull()
+  })
+
+  it('helpTargets: the "⋯" menu stands for the Export and Refresh inside it', () => {
+    renderLevels({
+      list: {
+        ...statusList,
+        columns: [],
+        enableExport: true,
+        toolbar: { ...statusList.toolbar, actionsMenu: true, helpTargets: { export: 'orders-export', refresh: 'orders-refresh' } },
+      } as ListConfig<unknown>,
+    })
+    expect(screen.getByTestId('list-actions-menu')).toHaveAttribute('data-help-target', 'orders-export orders-refresh')
+  })
+
   it('actionsMenu: one "⋯" button instead of export + refresh', () => {
     renderLevels({
       list: {

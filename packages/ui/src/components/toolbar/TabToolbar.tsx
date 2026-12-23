@@ -290,6 +290,7 @@ function TabToolbarPeriodSelector({
   loading = false,
   icon: Icon = Calendar,
   className,
+  helpTarget,
   'aria-label': ariaLabel,
 }: {
   options: PeriodOption[]
@@ -298,6 +299,8 @@ function TabToolbarPeriodSelector({
   loading?: boolean
   icon?: React.ComponentType<{ className?: string }>
   className?: string
+  /** Renders `data-help-target` on the group: a help step's "Show on screen" can point here. */
+  helpTarget?: string
   /** Accessible name of the group of period buttons */
   'aria-label'?: string
 }) {
@@ -305,6 +308,7 @@ function TabToolbarPeriodSelector({
     <div
       role='group'
       aria-label={ariaLabel}
+      data-help-target={helpTarget}
       className={cn('flex items-center gap-1 ml-auto', className)}
     >
       <Icon className='h-4 w-4 text-muted-foreground mr-1' />

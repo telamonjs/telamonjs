@@ -91,11 +91,11 @@ export interface HelpDrawerProps {
   param?: string
   /**
    * A second tab after "On this screen" (a search, a contact form, a glossary). With
-   * `search: true` it is the help's search: the header's Search button opens it and focuses
-   * its first input (render `HelpSearchResults` in it).
+   * `search: true` it is the help's search: opening it focuses its first input (render
+   * `HelpSearchResults` in it), and the header has no Search button beside it.
    */
   extraTab?: { label: I18nText; content: ReactNode; search?: boolean }
-  /** A search box over the "On this screen" cards, by title (case- and accent-insensitive), and the header's Search button. */
+  /** A search box over the "On this screen" cards, by title (case- and accent-insensitive), and the header's Search button (without a search `extraTab`). */
   searchable?: boolean
   /** Shows "Mark as read" on an open article not yet read (no `readAt`). */
   onRead?: (articleId: string) => void | Promise<void>
@@ -373,7 +373,8 @@ function DrawerView({
   const scrollRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const extraRef = useRef<HTMLDivElement>(null)
-  const focusSearch = useRef<'screen' | 'extra' | null>(null)
+  // a new object per request, so asking twice focuses twice
+  const [focusSearch, setFocusSearch] = useState<{ where: 'screen' | 'extra' } | null>(null)
 
   const list = Array.isArray(articles) ? (articles as readonly HelpArticle[]) : null
   const article =
@@ -388,14 +389,16 @@ function DrawerView({
 
   // the search field exists only after the switch renders (a tab panel's content one frame later)
   useEffect(() => {
-    const where = focusSearch.current
-    if (!where) return
-    focusSearch.current = null
-    requestAnimationFrame(() => {
-      const el = where === 'extra' ? extraRef.current?.querySelector<HTMLElement>('input, textarea') : searchRef.current
+    if (!focusSearch) return
+    const frame = requestAnimationFrame(() => {
+      const el =
+        focusSearch.where === 'extra'
+          ? extraRef.current?.querySelector<HTMLElement>('input, textarea')
+          : searchRef.current
       el?.focus()
     })
-  })
+    return () => cancelAnimationFrame(frame)
+  }, [focusSearch])
 
   // a new article starts at the top
   useEffect(() => {
@@ -403,15 +406,10 @@ function DrawerView({
   }, [article?.id])
 
   const onSearch = () => {
-    if (extraTab?.search) {
-      setTab('extra')
-      focusSearch.current = 'extra'
-    } else {
-      setTab('screen')
-      setOpenId(null)
-      setShowList(true)
-      focusSearch.current = 'screen'
-    }
+    setTab('screen')
+    setOpenId(null)
+    setShowList(true)
+    setFocusSearch({ where: 'screen' })
   }
 
   // A link to the key already open changes no key, so nothing remounts: show its articles from here
@@ -533,7 +531,7 @@ function DrawerView({
             <SheetDescription className='sr-only'>{t('business.help.description')}</SheetDescription>
           </div>
           <div className='-mr-1.5 flex shrink-0 items-center'>
-            {(searchable || extraTab?.search) && (
+            {searchable && !extraTab?.search && (
               <button type='button' className={iconButton} aria-label={t('business.help.searchHelp')} onClick={onSearch}>
                 <Search aria-hidden='true' className='h-4 w-4' />
               </button>
@@ -594,6 +592,8 @@ function DrawerView({
             </TabsTrigger>
             <TabsTrigger
               value='extra'
+              // a click (Enter and Space too), not the arrow keys: those stay on the tabs
+              onClick={extraTab.search ? () => setFocusSearch({ where: 'extra' }) : undefined}
               className='h-7 flex-1 rounded-md text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm'
             >
               {text(extraTab.label)}

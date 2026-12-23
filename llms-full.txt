@@ -10254,7 +10254,7 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | Sub-component | Purpose | Main props |
 | --- | --- | --- |
 | `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange`, `aria-label?` (what it filters: the trigger shows only the value) |
-| `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `aria-label?` (names the group) |
+| `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `helpTarget?`, `aria-label?` (names the group) |
 | `TabToolbar.StatsPills` | Inline stat badges | `items: TabToolbarStatPill[]`, `helpTarget?` |
 | `TabToolbar.Search` | Search input with icon; `urlParam` keeps it in the URL instead | `placeholder`, `value`, `onChange`, or `urlParam`, `debounceMs?` (default 300) |
 | `TabToolbar.Refresh` | Refresh button with spin | `onClick`, `loading?` |
@@ -20721,11 +20721,12 @@ export function Help() {
 - **One or several articles**: a single article opens directly. Several show as compact cards
   (icon, title, summary); a card opens its article, with an "All guides for this screen" link back.
 - **Tabs**: with `extraTab`, a segmented control under the header switches between "On this
-  screen" and yours. Without it there is no tab bar. With `extraTab.search`, the header's Search
-  button opens that tab and focuses its first input (render `HelpSearchResults` in it).
+  screen" and yours. Without it there is no tab bar. With `extraTab.search`, a click on that
+  tab focuses its first input (render `HelpSearchResults` in it) and the header has no Search
+  button of its own.
 - **Header**: sticky, with the page-chrome shadow. A 36 px tile with the article's `icon` (a book
   by default), the `eyebrow` line ("Area · Group"), the title, then icon buttons: Search (with
-  `searchable` or `extraTab.search`), "Copy link" (with `getArticle`), "Open as page" (with
+  `searchable`, unless `extraTab.search` already is the search), "Copy link" (with `getArticle`), "Open as page" (with
   `href`) and Close.
 - **Section pills**: `sections` (`{ id, label, count? }`) adds a pill per section under the title.
   A click scrolls the body to the `HelpSection` with that `id`; the section being read is marked
@@ -20899,7 +20900,8 @@ around the element with a rounded cut-out (8 px padding, accent ring) and shows 
 A click, Esc or the timeout (6 s) ends it; the drawer comes back and focus returns to
 `returnFocus`. It returns `'shown'`, or `'missing'` / `'hidden'` when the element is not there or
 not visible (no box, or inside a closed dialog or an inactive tab), and never throws;
-`HelpShowOnScreen` then reads "Not on screen now" for 2 s. Motion follows
+`HelpShowOnScreen` then reads "Not on screen now" for 2 s. When several elements carry the same
+target, it points at the first one in view, or scrolls to the first one when none is. Motion follows
 `prefers-reduced-motion`.
 
 Mark elements with `useHelpTarget(id)` (returns `{ 'data-help-target': id }`) or the attribute
@@ -20907,8 +20909,14 @@ itself. Library components take a `helpTarget` prop that renders it:
 
 - `ListPage` status buttons and filters: `helpTarget` on a `toolbar.filters` entry (the button
   group or select) and on each option (one status button);
-- `ListPage` toolbar controls: `toolbar.helpTargets` `{ add?, refresh?, filters?, search? }`;
-- `TabToolbar.FilterButtons` (and its options), `FilterSelect`, `Search`, `AddButton`, `Refresh`;
+- `ListPage` toolbar controls: `toolbar.helpTargets` `{ add?, refresh?, filters?, search?, export? }`.
+  While Export and Refresh are inside the "⋯" menu, their targets point at its button;
+- row actions: `helpTarget` on an entry of `actionsConfig.standard` or `actionsConfig.custom`. Every row has the
+  action, so the target means "this action, on the first row in view that has it"; when the action
+  is in the row's "⋯" menu, it points at that button;
+- `ExportMenu` (its button or `trigger`);
+- `TabToolbar.FilterButtons` (and its options), `FilterSelect`, `PeriodSelector`, `Search`,
+  `AddButton`, `Refresh`;
 - `ShellPage` / `AdminTabs` / `ContentTabs` tabs and `ContentPortal` items: `TabItem.helpTarget`;
 - `StatCard`.
 
@@ -20952,8 +20960,8 @@ ignoring case and accents, and an empty state.
     getArticles: { description: 'The articles for the key in the URL param; may return a Promise (skeleton while it resolves)', type: '(key: string) => readonly HelpArticle[] | Promise<readonly HelpArticle[]>', required: true },
     getArticle: { description: 'One article by id, tried before getArticles (shows it alone); also turns on "Copy link". May return a Promise', type: '(id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>' },
     param: { description: 'URL param that opens the drawer; its value is the key', type: 'string', default: "'help'" },
-    extraTab: { description: 'A second tab after "On this screen"; with search, the header Search button opens it', type: '{ label: I18nText; content: ReactNode; search?: boolean }' },
-    searchable: { description: 'A search box filtering the "On this screen" cards by title, and the header Search button', type: 'boolean', default: 'false' },
+    extraTab: { description: 'A second tab after "On this screen"; with search, a click on it focuses its first input', type: '{ label: I18nText; content: ReactNode; search?: boolean }' },
+    searchable: { description: 'A search box filtering the "On this screen" cards by title, and the header Search button (without a search extraTab)', type: 'boolean', default: 'false' },
     onFeedback: { description: '"Was this helpful?" in the footer; called once per article and session', type: '(articleId: string, helpful: boolean) => void | Promise<void>' },
     onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
@@ -22993,6 +23001,7 @@ import type { ColumnDef } from '@tanstack/react-table'
     onExportError: { description: 'Called on failure', type: '(error: Error) => void' },
     disabled: { description: 'Disable the menu', type: 'boolean' },
     className: { description: 'Additional classes', type: 'string' },
+    helpTarget: { description: 'Renders data-help-target on the button, for the "Show on screen" of a help step', type: 'string' },
     trigger: { description: 'Custom trigger, such as a "⋯" icon button. Must forward ref/props (asChild)', type: 'ReactNode' },
     children: { description: 'Extra items above the export section, such as "Refresh"', type: 'ReactNode' },
   }}

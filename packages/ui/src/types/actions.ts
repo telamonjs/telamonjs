@@ -160,6 +160,12 @@ export interface ActionConfig<TData = any> {
   /** Tooltip configuration */
   tooltip?: I18nText | TooltipConfig | ((row: TData) => string)
 
+  /**
+   * Renders `data-help-target` on the action in every row: a help step's "Show on screen" points at
+   * the first row in view that has it, or at that row's "⋯" button when the action is in the menu.
+   */
+  helpTarget?: string
+
   // Behavior (mutually exclusive - use only one)
   /** Navigation URL */
   href?: string | ((row: TData) => string)

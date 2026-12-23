@@ -194,6 +194,11 @@ describe('TabToolbar.Select', () => {
   })
 })
 
+it('PeriodSelector takes a helpTarget, on the group', () => {
+  render(<TabToolbar.PeriodSelector aria-label='Period' helpTarget='sales.period' options={[{ value: '7d', label: '7d' }]} value='7d' onChange={vi.fn()} />)
+  expect(screen.getByRole('group', { name: 'Period' })).toHaveAttribute('data-help-target', 'sales.period')
+})
+
 describe('TabToolbar.PeriodSelector', () => {
   it('names the group with aria-label and marks the chosen period', () => {
     const options = [

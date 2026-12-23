@@ -62,20 +62,49 @@ export function useHelpTarget(id: string): { 'data-help-target': string } {
   return { [ATTR]: id } as { 'data-help-target': string }
 }
 
-/** Not laid out, empty, or inside something closed (an inactive tab, a closed panel). */
+/**
+ * Radix content that is closed or closing. By role: `data-state` alone also says "closed" on the
+ * visible trigger of a menu, popover or tooltip, and "inactive" on a tab that is not the open one.
+ */
+const CLOSED_CONTENT = [
+  '[hidden]',
+  '[inert]',
+  '[role="tabpanel"][data-state="inactive"]',
+  ...['dialog', 'alertdialog', 'menu', 'listbox', 'region'].map(role => `[role="${role}"][data-state="closed"]`),
+].join(', ')
+
+/** Not laid out, empty, or inside something closed (an inactive tab's panel, a closed dialog). */
 function isHidden(el: HTMLElement): boolean {
   if (el.getClientRects().length === 0) return true
   const r = el.getBoundingClientRect()
   if (r.width === 0 && r.height === 0) return true
-  return el.closest('[hidden], [inert], [data-state="inactive"], [data-state="closed"]') !== null
+  return el.closest(CLOSED_CONTENT) !== null
 }
 
+/** Inside the window's height and every scrolling box around it: no vertical scroll needed to see it. */
+function inViewY(el: HTMLElement): boolean {
+  const { top, bottom } = el.getBoundingClientRect()
+  if (top < 0 || bottom > window.innerHeight) return false
+  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
+    const clip = box.getBoundingClientRect()
+    if (top < clip.top || bottom > clip.bottom) return false
+  }
+  return true
+}
+
+/**
+ * The element `target` names. An action every row has marks one element per row: the first in view
+ * stands for them all. An element may list several ids, space-separated (a "⋯" menu, for its items).
+ */
 function findTarget(target: string): { el: HTMLElement | null; hidden: boolean } {
+  const id = CSS.escape(target)
   const all = Array.from(
-    document.querySelectorAll<HTMLElement>(`[${ATTR}="${CSS.escape(target)}"]`)
+    document.querySelectorAll<HTMLElement>(`[${ATTR}="${id}"], [${ATTR}~="${id}"]`)
   ).filter(el => !el.closest(`[${HELP_DRAWER_ATTR}]`))
-  const visible = all.find(el => !isHidden(el))
-  return { el: visible ?? null, hidden: !visible && all.length > 0 }
+  const visible = all.filter(el => !isHidden(el))
+  const el = visible.find(inViewY) ?? visible[0] ?? null
+  return { el, hidden: !el && all.length > 0 }
 }
 
 const reducedMotion = () =>
@@ -103,7 +132,7 @@ export function showHelpTarget(target: string, options: ShowHelpTargetOptions = 
 
   const motion = !reducedMotion()
   const rect0 = el.getBoundingClientRect()
-  const outY = rect0.top < 0 || rect0.bottom > window.innerHeight
+  const outY = !inViewY(el)
   // the drawer's strip covers the right edge: bring a sideways-scrolled element out from under it
   const outX = rect0.left < 0 || rect0.right > window.innerWidth - STRIP - PAD
   if (outY || outX) {
@@ -141,7 +170,6 @@ export function showHelpTarget(target: string, options: ShowHelpTargetOptions = 
     tag.textContent = options.label
     Object.assign(tag.style, {
       position: 'fixed',
-      maxWidth: 'min(320px, calc(100vw - 16px))',
       padding: '6px 10px',
       borderRadius: '8px',
       font: '600 13px/1.3 inherit',
@@ -156,7 +184,8 @@ export function showHelpTarget(target: string, options: ShowHelpTargetOptions = 
 
   const place = () => {
     const r = el.getBoundingClientRect()
-    setPeeking(r.right + PAD > window.innerWidth - STRIP ? 'hidden' : 'strip')
+    const underStrip = r.right + PAD > window.innerWidth - STRIP
+    setPeeking(underStrip ? 'hidden' : 'strip')
     Object.assign(hole.style, {
       top: `${r.top - PAD}px`,
       left: `${r.left - PAD}px`,
@@ -166,7 +195,11 @@ export function showHelpTarget(target: string, options: ShowHelpTargetOptions = 
     if (tag) {
       const below = r.bottom + PAD + 8
       const top = below + 40 > window.innerHeight ? Math.max(8, r.top - PAD - 44) : below
-      const left = Math.min(Math.max(8, r.left - PAD), window.innerWidth - tag.offsetWidth - 8)
+      // the strip is drawn over the spotlight: the label stays left of it
+      const strip = !underStrip && document.querySelector(`[${HELP_DRAWER_ATTR}]`) ? STRIP : 0
+      const right = window.innerWidth - strip - 8
+      tag.style.maxWidth = `${Math.min(320, right - 8)}px`
+      const left = Math.min(Math.max(8, r.left - PAD), right - tag.offsetWidth)
       Object.assign(tag.style, { top: `${top}px`, left: `${Math.max(8, left)}px` })
     }
   }
