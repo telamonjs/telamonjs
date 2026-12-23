@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.28.0
+
+### Minor Changes
+
+- 5e936e9: `generate module`: `list.extraFilters` declares filters that are not a field, such as `{ expiring: { label: 'Expiring', type: 'boolean' } }` or `{ answeredDays: { label: 'Answered', options: { '7': 'Last 7 days', '30': 'Last 30 days' } } }`. Each one is in the Filters panel, in the URL and a removable chip while active, and the list query of the API takes its parameter.
+
+  The rule is yours: write it in `listWhere` of the owned service. The generated service answers 400 for a value outside the options and 501 for a filter `listWhere` does not read, so a filter never looks applied while it does nothing. A name that is already a field, a column or a list parameter is refused when the definition loads. Output of existing definitions does not change.
+
+- 11ca037: `generate module`: a module can go without a menu entry. `menu: { entry: false }` in a definition skips that module, and `menu: false` in `telamonjs.config.ts` skips all of them, for an app whose menu is written by hand and has no `src/config/menu.ts`. Nothing is written and nothing is warned; `menu.icon` still heads the module's page and dialogs. An entry an earlier run wrote is not removed.
+- ebef05e: `generate module`: `list.rowHref: true` makes a row of the list a link to the module's detail page, instead of opening the view dialog. The view stays in the row's "..." menu and the "Open record" arrow goes away. It needs `detail` and `@telamonjs/ui` 1.62.0 or later. Output of existing definitions does not change.
+
 ## 1.27.1
 
 ### Patch Changes

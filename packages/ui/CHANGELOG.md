@@ -1,5 +1,80 @@
 # Changelog
 
+## 1.72.0
+
+### Minor Changes
+
+- 922a8ed: The actions of `DetailHeader` and `AdminHeader` no longer push the title out of the row. When they would leave it less than a readable width, those wrapped in `<HeaderAction priority="low">` move into a "⋯" menu and come back once there is room; the main action, at the default priority, stays visible. Actions that are plain nodes stay in the row and wrap onto another line when needed.
+- e626a5d: An empty `ListPage` with an active filter of the Filters panel (`activeFilters`) now says "No results found" instead of inviting the user to add the first record. A filter on its default does not count, as with the toolbar filters: `useUrlFilters` marks those chips, and `ActiveFilterChip` has a new optional `isDefault` for the chips you build yourself.
+- a9e1064: `FileUpload` without `uploadEndpoint` or `presigned` no longer says "Uploaded" for a file it never sent. A picked file now shows "Selected, not sent yet", with no progress bar and no check mark. `onChange` gets the same files at the same moment as before.
+
+  The text under the drop zone is readable: MIME types show as extensions (`application/pdf` is "PDF"), a very large `maxSize` meant as "no limit" is left out, gigabytes show as GB, and long text wraps. The new `hint` prop replaces that text, and `hint={false}` hides it. `accept='*/*'` now accepts any file instead of rejecting every one.
+
+- e4f01b0: A `float` field that is not focused shows the thousands separator of the locale: `1.500,5` in pt-BR, `1,500.5` in en. While focused, it shows the plain number and what the user types, as before. No decimals are dropped and the value never changes.
+
+  A whole number from 1,000 to 999,999 is grouped only when the field sets `scale` to 0, 1 or 2. Without it, or with 3 or more, `1.500` means 1.5, so the field keeps showing `1500`. Tests that read a `float` field's text may need the separator.
+
+- 3634a49: "Show on screen" in `HelpDrawer` reaches more of the page:
+
+  - `showHelpTarget` no longer answers "hidden" for a visible button that opens something closed, such as the `ListPage` Filters button, a select, a "⋯" menu, or a tab that is not the open one.
+  - The label stays left of the collapsed drawer instead of running under it.
+  - New `helpTarget` on `TabToolbar.PeriodSelector`, `ExportMenu` and row actions (`ActionConfig`), and `export` in the list's `toolbar.helpTargets`. A row action's target points at the first row in view that has the action, or at that row's "⋯" button when the action is in the menu.
+  - `ContentTabs` renders `TabItem.helpTarget` in the default variant too.
+  - A target inside a scrolling box is scrolled into view when that box hides it.
+
+  With `extraTab.search`, the drawer's header no longer repeats the search as a second button: a click on the search tab opens it and focuses its input.
+
+- 45b55c0: The row actions stay in view when a list is wider than its box. In `ListPage`, `InfiniteList` and `DataTable` (reorderable lists included), the column built from the row actions is pinned to the right edge while the table scrolls sideways, with a thin line on its left while other columns are hidden behind it. Before, the buttons and the "⋯" menu could be past the right edge with nothing to show they existed.
+
+  - A table that fits looks the same as before, and so do the cards on phones.
+  - The column is not pinned when it takes more than half of the width, such as several inline buttons on a phone: the other columns could not be read.
+  - A column of your own with the id `actions` is not pinned.
+
+- 82442b4: New CSS variable `--rail-active` (HSL channels) for the bar next to the shown area in the `AdminShell` rail. It defaults to `--primary`; set it when your primary color is as dark as the rail and the bar disappears.
+- 94ea57e: A menu item's badge can have its own link in the `AdminShell` rail panel: set `badgeHref` (for example, the list already filtered to what the badge counts) and, for screen readers, `badgeLabel`. The item keeps its own link. The default sidebar shows the badge as before, without the link.
+- 1827fb6: `list.reorder` is now off while a filter of the Filters panel (`activeFilters`) hides rows, as it already was with a toolbar filter, so a partial order is no longer saved. The `within` filter stays allowed, named by its URL param or its API key, and `partial: true` still reorders under any filter. `disabled: false` no longer skips these checks. `ActiveFilterChip` has two new optional fields, filled by `useUrlFilters`: `apiKey`, and `isAll` for a filter's explicit "all", which hides no row.
+- c81e126: New optional props, each replacing a local workaround:
+
+  - `StatCard` `tone`: colors the card by status tone and wins over `color`, which is now optional.
+  - `Progress` `tone` and `indicatorClassName`: color or style the bar itself.
+  - `TabItem` `permission`: the tab shows only when the `PermissionsProvider` grants it, in `ContentTabs`, `AdminTabs`, `ContentPortal` and `AdminPortal`. A URL or default that names a denied tab opens the first tab left (the launcher, in a portal), and the denied content is never mounted.
+  - `SemanticCard` `bodyClassName`: styles the div around the children.
+  - `BarChart` `maxBarSize` and `tickFontSize`.
+  - `AuditChangesViewer` `unredactKeys`: shows exact keys that the built-in redaction masks by accident, such as `tokensIn`. Every other key stays masked.
+
+  `ContentTabs` with `onValueChange` but no `value` now changes tab in the default variant too, as the other variants already did.
+
+### Patch Changes
+
+- 931a33d: Audit diffs report what changed, field by field:
+
+  - `computeDiff` (and `diff: true` of `createAuditInterceptor`) no longer reports a secret field that a form sent back as the mask (`'[REDACTED]'`), at any depth (`redactKeys` when you redact with your own list; the interceptor uses its `redact`), nor a nested object whose keys only came in another order.
+  - `diff: 'deep'` in `createAuditInterceptor`, and `{ deep: true }` in `computeDiff` and `computeChanges`, report nested objects per changed key, by dotted path: `{ 'address.city': { old, new } }`. `redactPayload` masks a path when one of its keys is secret, also with `match: 'exact'`. The default shape does not change.
+  - `AuditChangesViewer` keeps the before/after table when the server masked one of the changed fields (before, a single masked field turned the whole diff into a key/value list), and shows the server's mask as hidden.
+
+- 9bf21bb: `<Button size="xs">` no longer has a fixed icon width, so a button with text fits its label. An icon-only button keeps its size.
+- efb7400: A custom row action with the id `delete` now gets the row in its `handler`, like every other custom action. Only the standard delete (`actionsConfig.standard.delete`) gets the row's id.
+- 549bb4d: An empty `color` field no longer looks like black was chosen. The text input is empty, the swatch is crossed out and announced as "No color chosen" (new message `telamonjs.form.colorEmpty`), and picking black from that state now sets the value. Before, a required color was refused on save although a color was on screen.
+- 0880f78: The filter choices outside the button row now tell screen readers which one is on (`aria-pressed`), as the status buttons already did: the options of a filter dropdown (`TabToolbar.FilterSelect`, also what the status buttons become on a narrow row) and the `more` options in the Filters panel.
+- 07534b4: The stats of dialog headers and of `DetailHeader` say what each value is: the label comes first, above the value in the cards and as "Type: Estimate" in the detail page badges (before: "Estimate Type"). Screen readers hear the same phrase. `label: ''` still shows the value alone.
+- 934c56b: `display.maxInline` of the row actions now counts only the actions the row shows. An action hidden by `visible` used to take the place, so a row whose only action came second showed just the "⋯" menu. The menu's separator is also in the right place when some inline actions do not fit.
+- 27c5b17: The cards that replace the table on phones (`MobileCard`) render a column's own `cell`, such as a status badge. Before, a column with an accessor always showed its raw value.
+
+  - Inside `DataTable` and `ListPage` the cell gets the table's real context; used on its own, `MobileCard` gives it `row.original`, `getValue()` and `row.getValue(id)`. New optional `row` prop to pass the real row yourself.
+  - A `cell` may return a block element.
+  - A column with a `cell` and no `header`, such as one that holds a button, shows at the foot of the card without a label, instead of being dropped or labelled "Field 3". In the first two places it is still the title or subtitle. Pressing the button does not also open the card.
+  - A nested `accessorKey` (`customer.name`) shows its value on the card.
+
+- 228de22: On phones, the create, view and view-portal dialogs with `headerConfig` or `renderHeader` now have an accessible name (their `title`), as they already had on desktop. Screen readers announced them as an unnamed dialog.
+- 5000334: On phones, a long dialog title takes up to two lines instead of being cut on the first one, in the CRUD dialogs, `DialogFrame`, `SplitDialogFrame` and `headerConfig` headers. The header actions and the close button stay in place. Desktop is unchanged.
+- 112efe9: A late URL write (the debounced search of a `urlSync` `ListPage`, any `useUrlSync` setter) no longer brings back the previous tab. Writes from different components did not see each other while a navigation was loading, so the search put the old `?tab` back. A write now builds on the URL as it is at that moment, including a change made with `window.history`, and does nothing after the user moved to another page. When it interrupts a tab change that is still loading, it keeps that tab's history entry, so Back returns to the previous tab.
+- Updated dependencies [931a33d]
+- Updated dependencies [2036c09]
+- Updated dependencies [84c5dea]
+- Updated dependencies [1f37304]
+- Updated dependencies [8839f8b]
+  - @telamonjs/data@1.10.0
+
 ## 1.71.0
 
 ### Minor Changes

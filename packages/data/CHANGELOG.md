@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.10.0
+
+### Minor Changes
+
+- 931a33d: Audit diffs report what changed, field by field:
+
+  - `computeDiff` (and `diff: true` of `createAuditInterceptor`) no longer reports a secret field that a form sent back as the mask (`'[REDACTED]'`), at any depth (`redactKeys` when you redact with your own list; the interceptor uses its `redact`), nor a nested object whose keys only came in another order.
+  - `diff: 'deep'` in `createAuditInterceptor`, and `{ deep: true }` in `computeDiff` and `computeChanges`, report nested objects per changed key, by dotted path: `{ 'address.city': { old, new } }`. `redactPayload` masks a path when one of its keys is secret, also with `match: 'exact'`. The default shape does not change.
+  - `AuditChangesViewer` keeps the before/after table when the server masked one of the changed fields (before, a single masked field turned the whole diff into a key/value list), and shows the server's mask as hidden.
+
+- 2036c09: `createAuditRecorder`: `record()` takes `dedupKey`, one more part of the dedup key per call. Revealing two fields of the same customer within the window is then two records. It is not on the record; `dedup.recent` gets it in its key when the call gave one.
+- 84c5dea: `createAuditRecorder`: `record()` takes `ipAddress` and `userAgent`, and the record handed to `write` carries both. The recorder reads no request, so pass them from yours; an empty value is left out.
+- 1f37304: `createAuditRecorder`: `system: true` accepts an actor that is not a user, `{ id: null, label: 'job:sync-prices' }`, for a job or a webhook. The record has `userId: null` and the label in `actorLabel`; dedup tells such actors apart by the label. The table needs a nullable `userId` and a column for the label.
+
+  Without the option nothing changes: `AuditRecord['userId']` stays `string` and such an actor does not compile. With it, `write` gets `AuditRecord<Subject, true>`, where `userId` is `string | null`.
+
+- 8839f8b: `createAuditRecorder`: `record(input, { tx })` hands the app's transaction to `write(record, { tx })`, so the record commits or rolls back with the work it audits. Name the client's type as the second type parameter (`createAuditRecorder<'customerId', Prisma.TransactionClient>`) or in `write`; a recorder that names none refuses `tx` at compile time.
+
+  The in-memory dedup window now opens when `write` resolves, not before: a read during a write that fails is no longer swallowed. Two equal reads at the same moment are both written. A rollback after `write` resolved is not seen by the recorder; `dedup.recent` covers that case.
+
 ## 1.9.0
 
 ### Minor Changes

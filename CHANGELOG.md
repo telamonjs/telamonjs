@@ -1,5 +1,11 @@
 # Changelog
 
+## ui 1.72.0, data 1.10.0, cli 1.28.0 (2026-12-22)
+
+- `@telamonjs/ui` lists: row actions stay pinned to the right edge of a table wider than its box; `maxInline` counts only the actions a row shows; a custom action with the id `delete` gets the row; an empty list says "No results found" under a Filters-panel filter, which also turns `list.reorder` off; a late URL write no longer brings back the previous tab; phone cards render a column's `cell`. Headers: actions wrapped in `<HeaderAction priority="low">` move to a "⋯" menu before the title is squeezed, stats read label first ("Type: Estimate"), and dialogs on phones have an accessible name and a title of up to two lines. Forms: an empty `color` field no longer looks black, a `float` at rest shows the thousands separator, and `FileUpload` without an endpoint says "Selected, not sent yet" (new `hint`). New props: `StatCard` and `Progress` `tone`, `TabItem.permission`, `SemanticCard.bodyClassName`, `BarChart` `maxBarSize` and `tickFontSize`, `AuditChangesViewer.unredactKeys`, `badgeHref` and `badgeLabel` on menu items, more `helpTarget`s, and the `--rail-active` CSS variable. **Check after updating**: tests that read a header stat, a `float` field or the raw value on a phone card, and code that typed `StatCardProps['color']` as required.
+- `@telamonjs/data` `createAuditRecorder` takes `ipAddress`, `userAgent`, `dedupKey`, a transaction (`record(input, { tx })`) and, with `system: true`, actors that are not users. Audit diffs leave out a secret sent back as the mask and nested keys that only changed order; `diff: 'deep'` reports nested objects per key.
+- `@telamonjs/cli` `generate module`: `list.extraFilters` (filters that are not a field), `list.rowHref` (the row links to the detail page) and modules without a menu entry (`menu: { entry: false }`, or `menu: false` in the config).
+
 ## queue 1.10.0, cli 1.27.1 (2026-12-22)
 
 - `@telamonjs/queue` a worker keeps the newest 100 completed and 500 failed jobs when a job carries no retention of its own. **Update if you have frequent schedules**: a class with its own `options` and no `removeOnComplete`, or a repeatable added through the raw queue, kept every finished run until Redis was full. The class's `removeOnComplete` / `removeOnFail` now apply to raw jobs too; `false` keeps everything.
