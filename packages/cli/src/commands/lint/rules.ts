@@ -103,30 +103,6 @@ const listPagesize: ConfigRule = (ctx) => {
 }
 
 // ---------------------------------------------------------------------------
-// actionsConfig.standard.*
-// ---------------------------------------------------------------------------
-
-const actionsIconTooltip: ConfigRule = (ctx) => {
-  const out: Finding[] = []
-  for (const name of ['view', 'edit', 'delete']) {
-    const v = get(ctx.sf, ctx.config, `actionsConfig.standard.${name}`)
-    if (v === undefined || v === 'unknown' || isFalse(v)) continue
-    const d = deref(ctx.sf, v)
-    if (isTrue(v) || (d && d !== 'unknown' && !ts.isObjectLiteralExpression(d))) {
-      out.push(at(ctx, node(v), 'actions-icon-tooltip', 'error', `\`actionsConfig.standard.${name}\` needs \`{ icon: getIcon('…'), tooltip }\`${name === 'delete' ? ' + `confirmDialog`' : ''}`))
-      continue
-    }
-    if (!d || d === 'unknown' || !ts.isObjectLiteralExpression(d)) continue
-    const missing = ['icon', 'tooltip'].filter((k) => prop(ctx.sf, d, k) === undefined)
-    if (name === 'delete' && prop(ctx.sf, d, 'confirmDialog') === undefined) missing.push('confirmDialog')
-    if (missing.length) {
-      out.push(at(ctx, node(v), 'actions-icon-tooltip', 'error', `\`actionsConfig.standard.${name}\` is missing ${missing.map((m) => `\`${m}\``).join(', ')}`))
-    }
-  }
-  return out
-}
-
-// ---------------------------------------------------------------------------
 // dialogs.view.*
 // ---------------------------------------------------------------------------
 
@@ -435,7 +411,6 @@ export const configRules: Record<string, ConfigRule> = {
   'list-infinite': listInfinite,
   'list-title-empty': listTitleEmpty,
   'list-pagesize': listPagesize,
-  'actions-icon-tooltip': actionsIconTooltip,
   'view-header': viewHeader,
   'view-content': viewContent,
   'view-tabs': viewTabs,

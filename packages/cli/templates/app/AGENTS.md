@@ -418,8 +418,9 @@ The source of truth is the `FieldType` union in
 | `list.serverSidePagination` | `true` | search/sort/page handled by the API |
 | `list.title` / `list.description` | `''` | no in-page header — the shell breadcrumb already names the page |
 | `list.toolbar.counterLabel` | `n => (n === 1 ? 'usuário' : 'usuários')` | counter in the toolbar (`showCounter` default `true`, leave it) |
-| `actionsConfig.standard.view/edit` | `{ icon: getIcon('Eye'/'Pencil'), tooltip }` | icon-only row actions with tooltip; never `true` |
-| `actionsConfig.standard.delete` | `{ icon: getIcon('Trash2'), tooltip, confirmDialog: { title, description, confirmText, cancelText, variant: 'destructive' } }` | destructive confirm before the mutation |
+| `actionsConfig.standard.view/edit` | `true`, or an object with only what differs from the default (`tooltip`, `permission`, `visible`…) | icon-only row actions; the icon and the localized tooltip are built in |
+| `actionsConfig.standard.delete` | `true`, or `{ confirmDialog: { title: r => …, description, confirmText, variant: 'destructive' } }` to name the record | asks for confirmation before the mutation either way |
+| `actionsConfig.custom[]` | `{ id, icon: getIcon('…'), tooltip (or label), href \| onClick \| handler }` | nothing is built in: without `icon` and `label` the button is empty, without `label`/`tooltip` it is announced by its `id` |
 | `dialogs.view.headerConfig` | `{ icon, iconColor, title, gradient, badge }` (`icon` is a STRING) | rich header, shared by view/edit; create spreads it with `title` overridden and `badge: undefined` |
 | `dialogs.view.renderContent` | `item => <XDetail x={item} />` | ≤5 sections — `_components/XDetail.tsx` |
 | `dialogs.view.portal` | `{ sections: data => [...] }` | 6+ sections — replaces `renderContent` (mutually exclusive) |
@@ -470,7 +471,6 @@ statically (spreads of imported objects, computed keys) are never reported.
 | `list-infinite` | error | `list.infiniteScroll === false` |
 | `list-title-empty` | warning | `list.title` or `list.description` is a non-empty string |
 | `list-pagesize` | warning | `list.defaultPageSize` missing or `< 50` |
-| `actions-icon-tooltip` | error | `standard.view/edit/delete` is `true` or lacks `icon`/`tooltip`; `delete` lacks `confirmDialog` |
 | `view-header` | error / warning | `dialogs.view` has neither `headerConfig` nor `renderHeader` / `headerConfig` lacks `icon` or `title` |
 | `view-content` | error | `dialogs.view` has neither `renderContent` nor `portal` |
 | `view-tabs` | error | the `renderContent` component imports `Tabs`/`TabsList` from Radix or the lib |

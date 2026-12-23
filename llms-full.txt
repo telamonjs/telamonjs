@@ -1030,7 +1030,6 @@ Portuguese.
 | `list-infinite` | error | `list.infiniteScroll: false`: lists use infinite scroll, the default |
 | `list-title-empty` | warning | `list.title` / `list.description` should be `''`: the shell breadcrumb names the page |
 | `list-pagesize` | warning | `list.defaultPageSize` missing or below 50 (use 100 with infinite scroll) |
-| `actions-icon-tooltip` | error | `actionsConfig.standard.view/edit/delete` needs `{ icon, tooltip }`, and `delete` also a `confirmDialog` |
 | `view-header` | error / warning | `dialogs.view` without `headerConfig` or `renderHeader` (error); a `headerConfig` without `icon` or `title` (warning) |
 | `view-content` | error | `dialogs.view` without `renderContent` or `portal` |
 | `view-tabs` | error | The view dialog body imports raw `Tabs`/`TabsList`/`TabsTrigger`/`TabsContent` instead of `ContentTabs` |
@@ -2999,8 +2998,8 @@ dialogs: {
 ## Row Actions
 
 `actionsConfig.standard` turns on view/edit/delete (`true` or an `ActionConfig`); view and
-edit open the dialogs, delete asks for confirmation and runs `mutations.delete`. Pass an
-`ActionConfig` to change the icon, tooltip or confirmation text:
+edit open the dialogs, delete asks for confirmation and runs `mutations.delete`. The icon, the
+localized tooltip and the confirmation are built in; pass an `ActionConfig` to change any of them:
 
 ```tsx
 actionsConfig: {
@@ -3033,7 +3032,8 @@ actionsConfig: {
 },
 ```
 
-`actionsConfig.custom` adds actions beyond CRUD. After a custom `handler` succeeds, the list
+`actionsConfig.custom` adds actions beyond CRUD. Nothing is built in there: give each one an `id`,
+an `icon` and a `label` or `tooltip` (its accessible name). After a custom `handler` succeeds, the list
 refetches by itself; resolve `{ success: false }` to skip that. Set `actionsConfig: false` to
 hide the actions column.
 

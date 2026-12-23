@@ -21,7 +21,6 @@ describe('telamonjs lint', () => {
       'list-infinite',
       'list-title-empty',
       'list-pagesize',
-      'actions-icon-tooltip',
       'no-fetch-in-config',
       'no-crud-pages',
       'icons-from-registry',

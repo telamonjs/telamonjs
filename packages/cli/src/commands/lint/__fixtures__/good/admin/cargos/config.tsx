@@ -153,11 +153,11 @@ export const cargosConfig: CrudConfig<CargoRow, CargoFormData> = {
 
   actionsConfig: {
     standard: {
-      view: { icon: getIcon('Eye'), tooltip: 'Ver detalhes' },
-      edit: { icon: getIcon('Pencil'), tooltip: 'Editar cargo' },
+      // icon, tooltip and the delete confirmation have defaults
+      view: true,
+      edit: { permission: 'cargos.write' },
       delete: {
         icon: getIcon('Trash2'),
-        tooltip: 'Excluir cargo',
         confirmDialog: {
           title: (row: CargoRow) => `Excluir cargo ${row.descricao}?`,
           description: () =>

@@ -260,8 +260,8 @@ dialogs: {
 ## Row Actions
 
 `actionsConfig.standard` turns on view/edit/delete (`true` or an `ActionConfig`); view and
-edit open the dialogs, delete asks for confirmation and runs `mutations.delete`. Pass an
-`ActionConfig` to change the icon, tooltip or confirmation text:
+edit open the dialogs, delete asks for confirmation and runs `mutations.delete`. The icon, the
+localized tooltip and the confirmation are built in; pass an `ActionConfig` to change any of them:
 
 ```tsx
 actionsConfig: {
@@ -294,7 +294,8 @@ actionsConfig: {
 },
 ```
 
-`actionsConfig.custom` adds actions beyond CRUD. After a custom `handler` succeeds, the list
+`actionsConfig.custom` adds actions beyond CRUD. Nothing is built in there: give each one an `id`,
+an `icon` and a `label` or `tooltip` (its accessible name). After a custom `handler` succeeds, the list
 refetches by itself; resolve `{ success: false }` to skip that. Set `actionsConfig: false` to
 hide the actions column.
 

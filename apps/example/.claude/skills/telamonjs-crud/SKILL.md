@@ -86,8 +86,9 @@ before asking questions about shape or wiring.
 - [ ] `list` has `title: ''`, `description: ''`, `serverSidePagination: true`,
       `defaultPageSize: 100`, `toolbar.counterLabel` — and never
       `infiniteScroll: false`.
-- [ ] `actionsConfig.standard.view/edit/delete` are `{ icon: getIcon('…'),
-      tooltip }` objects (delete with `confirmDialog`), never `true`.
+- [ ] `actionsConfig.standard.view/edit/delete` are `true` or objects with only
+      what differs from the built-in icon, tooltip and delete confirmation; each
+      `actionsConfig.custom` action has an `id`, an `icon` and a `tooltip` or `label`.
 - [ ] `dialogs.view` has `headerConfig` + `renderContent` (≤5 sections) or
       `portal` (6+); the Detail wraps each tab in
       `h-[min(600px,60vh)] overflow-y-auto`.
