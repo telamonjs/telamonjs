@@ -4,8 +4,11 @@
  * header) ancestor of the trigger cannot cut it off or cover it.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './alert-dialog'
+import { Dialog, DialogContent, DialogTitle } from './dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './hover-card'
 import {
@@ -17,6 +20,9 @@ import {
 } from './dropdown-menu'
 
 vi.unmock('./dropdown-menu')
+vi.unmock('./dialog')
+vi.unmock('./alert-dialog')
+vi.unmock('@radix-ui/react-dialog')
 
 const outsideClip = (content: HTMLElement) => {
   const clip = screen.getByTestId('clip')
@@ -65,5 +71,60 @@ describe('floating content is portaled out of the trigger’s ancestors', () => 
       </DropdownMenu>
     )
     outsideClip(screen.getByTestId('content'))
+  })
+})
+
+describe('a tooltip inside a dialog', () => {
+  const hint = (
+    <TooltipProvider>
+      <Tooltip defaultOpen>
+        <TooltipTrigger>Info</TooltipTrigger>
+        <TooltipContent data-testid='content'>The hint</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+
+  it('opens above the dialog; a press on it keeps the dialog, one outside closes it', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Order</DialogTitle>
+          {hint}
+        </DialogContent>
+      </Dialog>
+    )
+    const content = screen.getByTestId('content')
+    expect(screen.getByRole('dialog').contains(content)).toBe(false)
+    expect(screen.getByRole('dialog')).toHaveClass('z-50')
+    expect(content).toHaveClass('z-[110]')
+    // Radix listens for outside presses from the next task on
+    await new Promise(resolve => setTimeout(resolve, 0))
+    fireEvent.pointerDown(content)
+    fireEvent.click(content)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('opens above an alert dialog (z-[100]); Esc closes the tooltip, then the dialog', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <AlertDialog open onOpenChange={onOpenChange}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Delete?</AlertDialogTitle>
+          {hint}
+        </AlertDialogContent>
+      </AlertDialog>
+    )
+    expect(screen.getByRole('alertdialog')).toHaveClass('z-[100]')
+    expect(screen.getByRole('alertdialog').contains(screen.getByTestId('content'))).toBe(false)
+    expect(screen.getByTestId('content')).toHaveClass('z-[110]')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('content')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
