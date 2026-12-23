@@ -190,6 +190,11 @@ export interface AuditRecordInput<Subject extends string = string> {
   subjects?: Partial<Record<Subject, string | null | undefined>>
   /** Wins over the `tenant` resolver: a job with no request context passes it. */
   tenantId?: string
+  /**
+   * One more part of the dedup key: calls that differ in it are written apart, e.g. the
+   * field of a `REVEAL`. Not on the record; `dedup.recent` gets it in its key.
+   */
+  dedupKey?: string
 }
 
 export interface AuditRecorderOptions<Subject extends string = string> {
@@ -199,7 +204,7 @@ export interface AuditRecorderOptions<Subject extends string = string> {
   tenant?: () => string | null | undefined | Promise<string | null | undefined>
   /**
    * Reads recorded once per window: the same actor, action, entity type, id
-   * and tenant within `minutes` is written once. Only `actions` are
+   * and tenant (and `dedupKey`) within `minutes` is written once. Only `actions` are
    * deduplicated (default `['READ']`); every other action is always written.
    */
   dedup?: {
@@ -208,10 +213,18 @@ export interface AuditRecorderOptions<Subject extends string = string> {
     /**
      * Whether an equal record exists since `since`, looked up in the store, so
      * every instance shares the window. The key's missing values are `null`,
-     * ready for a Prisma `where`. Default: an in-memory window per process.
+     * ready for a Prisma `where`; `dedupKey` is there only when the call gave one:
+     * look it up where you store it. Default: an in-memory window per process.
      */
     recent?: (
-      key: { tenantId: string | null; userId: string; action: string; entityType: string; entityId: string | null },
+      key: {
+        tenantId: string | null
+        userId: string
+        action: string
+        entityType: string
+        entityId: string | null
+        dedupKey?: string
+      },
       since: Date
     ) => boolean | Promise<boolean>
   }
@@ -276,7 +289,14 @@ export function createAuditRecorder<Subject extends string = string>(
     }
 
     const now = Date.now()
-    const key = { tenantId: tenantId ?? null, userId: actor.id, action, entityType, entityId: entityId ?? null }
+    const key = {
+      tenantId: tenantId ?? null,
+      userId: actor.id,
+      action,
+      entityType,
+      entityId: entityId ?? null,
+      ...(input.dedupKey !== undefined && { dedupKey: input.dedupKey }),
+    }
     if (dedup.recent) {
       if (await dedup.recent(key, new Date(now - dedup.minutes * 60_000))) return false
       await options.write(entry)

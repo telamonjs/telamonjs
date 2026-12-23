@@ -484,6 +484,16 @@ await audit.record({
   },
   ```
 
+  `dedupKey` on a call is one more part of the key: revealing `taxId` and then `phone` of the same
+  customer is two records. It is not on the record. With `recent` it comes in the key, only when the
+  call gave one, so take it out of the `where` and match what you store:
+
+  ```ts
+  await audit.record({ ...reveal, metadata: { field: 'taxId' }, dedupKey: 'taxId' })
+  // recent: ({ dedupKey, ...key }, since) => … where: { ...key, createdAt: { gte: since },
+  //   ...(dedupKey && { metadata: { path: ['field'], equals: dedupKey } }) }
+  ```
+
 - **Failures**: unlike the interceptor, `record()` rejects when the tenant resolver or `write` fails.
   Await it before handing out what it audits: a reveal whose record could not be written fails too.
 

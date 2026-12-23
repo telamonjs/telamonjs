@@ -135,6 +135,27 @@ describe('createAuditRecorder', () => {
       expect(rows).toHaveLength(5)
     })
 
+    it('dedupKey tells apart two reads of the same record; it is not on the record', async () => {
+      const { rows, options } = store({ dedup: { minutes: 10, actions: ['REVEAL'] } })
+      const recorder = createAuditRecorder(options)
+      const reveal = { ...read, action: 'REVEAL' }
+      expect(await recorder.record({ ...reveal, dedupKey: 'taxId' })).toBe(true)
+      expect(await recorder.record({ ...reveal, dedupKey: 'phone' })).toBe(true)
+      expect(await recorder.record(reveal)).toBe(true)
+      expect(await recorder.record({ ...reveal, dedupKey: 'taxId' })).toBe(false)
+      expect(rows).toHaveLength(3)
+      expect(rows[0]).not.toHaveProperty('dedupKey')
+    })
+
+    it('dedup.recent gets the dedupKey of the call, and no such key without one', async () => {
+      const recent = vi.fn(async () => false)
+      const recorder = createAuditRecorder(store({ dedup: { minutes: 5, recent } }).options)
+      await recorder.record({ ...read, dedupKey: 'taxId' })
+      await recorder.record(read)
+      const key = { tenantId: null, userId: 'u-1', action: 'READ', entityType: 'customers', entityId: 'c-1' }
+      expect(recent.mock.calls.map(([first]: unknown[]) => first)).toStrictEqual([{ ...key, dedupKey: 'taxId' }, key])
+    })
+
     it('only dedup.actions are deduplicated (default READ): domain actions are always recorded', async () => {
       const { rows, options } = store({ dedup: { minutes: 10 } })
       const recorder = createAuditRecorder(options)
