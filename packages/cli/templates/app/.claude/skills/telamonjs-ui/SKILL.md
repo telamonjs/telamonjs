@@ -157,6 +157,23 @@ same list. Two mechanisms, and they must not share a param:
 sibling element: a sibling breaks the list's height and pushes the footer off screen. Totals of the current
 filter can also go in `footerContent`.
 
+**Rows that open in place** (`list.expand`; `expand` in `InfiniteList` and `DataTable`): an arrow opens the
+row, the row click keeps opening the view. Use it for short content that helps decide or fix something
+right there (the items of an order, what blocks an invoice); a long record or a big form stays in the
+dialog, and what fits in a column stays in a column. `render` returns a component, mounted only while the
+row is open: put the `useQuery` in it. Never build this with a custom cell or a `useState` of open ids.
+
+```tsx
+// a block across the table
+expand: { canExpand: (o) => o.itemCount > 0, render: (o) => <OrderItems orderId={o.id} /> },
+// or lines under the table's own columns: OrderLots maps to <SubRow cells={{ number: lot.code, total: lot.total }} />
+expand: { layout: 'rows', render: (o) => <OrderLots orderId={o.id} /> },
+```
+
+`SubRow` cells go by column id (`customer.name` is `customer_name`), and `<SubRow>Loading…</SubRow>` is one
+line across. `mode: 'single'` keeps one row open. Recent: check `expand` in the installed `.d.ts` first.
+Working example: `src/app/admin/papeis/`; guide: https://telamonjs.com/docs/components/expandable-rows.
+
 **On phones** (below 768px): inside `AdminPortal`/`ContentPortal` pass `mobileFill`; the open section
 scrolls by itself, so no scroll wrapper per panel. Cards instead of table rows are opt-in:
 `list.mobile: 'cards'`, with `meta.mobile: 'title' | 'subtitle' | 'detail' | 'badge' | false` on the columns

@@ -11,6 +11,7 @@ import {
 import { msg, Msg } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { rolesApi, type Role } from '@/lib/api/roles-client'
+import { RolePermissions } from './_components/RolePermissions'
 
 // ============================================================================
 // 1. VALIDATION SCHEMA
@@ -144,6 +145,11 @@ export const papeisConfig: CrudConfig<Role, RoleFormData> = {
     infiniteScroll: true,
     defaultPageSize: 100,
     toolbar: { counterLabel: msg('papeis.counter') },
+    // The arrow opens the row in place; the permissions load when it opens
+    expand: {
+      canExpand: (role) => role._count.permissions > 0,
+      render: (role) => <RolePermissions roleId={role.id} />,
+    },
   },
 
   form: { sections: formSections, validation: validationSchema },

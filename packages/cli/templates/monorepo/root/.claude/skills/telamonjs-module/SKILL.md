@@ -277,6 +277,8 @@ export default defineModule({
   in a preset's `spec.setup`, or own the spec.
 - **`list.columns` cannot name `createdAt` or `updatedAt`**: only definition fields. Sort by them with
   `list.sort`; to show one, add the column in `config.custom.tsx`.
+- **Rows that open in place** have no key in the definition: `customize()` in `config.custom.tsx` returns
+  `list: { ...config.list, expand: { render: (row) => <OrderItems orderId={row.id} /> } }`.
 - **After adding a `ref`, regenerate the parent too.** A run that names only the child leaves the parent's
   model and spec stale; `--check` lists them. Run without names.
 - **A CLI upgrade changes generated output** (`page.tsx` above all: header, filters, URL state). After
