@@ -510,7 +510,7 @@ export const openRecord = (item: ${mod.model} | null) =>
 `
     : ''
 }
-/** The view dialog's body (a row click opens it): the fields it has, but those the header shows. */
+/** The view dialog's body (${mod.list.rowHref ? 'the row menu' : 'a row click'} opens it): the fields it has, but those the header shows. */
 function RecordView({ row }: { row: ${mod.model} }) {
 ${usesFormat ? '  const format = useFormat()\n' : ''}  return (
     <div className='p-6'>
@@ -698,7 +698,7 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
         ? ''
         : `\n    defaultSortBy: ${q(sortBy)},\n    defaultSortOrder: ${q(sort.order)},`
     }
-    serverSidePagination: true,
+${mod.list.rowHref ? `    // The row is a link to the detail hub\n    rowHref: (row) => \`/admin/${mod.name}/\${row.id}\`,\n` : ''}    serverSidePagination: true,
     infiniteScroll: true,
     defaultPageSize: 100,
     toolbar: { counterLabel: msg(${q(`${mod.name}.counter`)})${mod.list.search.length ? '' : ', showSearch: false'} },${reorderConfig(mod)}
@@ -743,7 +743,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
     }
   },`}
 
-  actionsConfig: {${mod.detail ? `
+  actionsConfig: {${mod.detail && !mod.list.rowHref ? `
     // One inline action, the way to the detail hub (/admin/${mod.name}/<id>); the rest in the "..." menu
     display: { maxInline: 1 },
     custom: [
@@ -758,7 +758,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
     // Every row action in the "..." menu: no button repeats the row click, no trash icon on every row
     display: { mode: 'dropdown' },`}
     standard: {
-      // A row click opens the view dialog; the menu item is the way there for keyboard users
+      // ${mod.list.rowHref ? 'The view dialog opens from here: the row itself leads to the detail hub' : 'A row click opens the view dialog; the menu item is the way there for keyboard users'}
       view: { icon: getIcon('Eye'), tooltip: msg('telamonjs.common.view') },${
         mod.insertOnly || ro
           ? `
@@ -781,7 +781,7 @@ ${ro ? `  // Read-only: the server writes the rows, the list has no create, upda
     },
   },
 
-  // A row click opens the view (its footer offers edit and delete as the row does)
+  // ${mod.list.rowHref ? 'The row menu' : 'A row click'} opens the view (its footer offers edit and delete as the row does)
   dialogs: {
     view: {
       urlParam: 'view',

@@ -225,7 +225,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, extraFilters, status, empty }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'extraFilters', 'status', 'empty', 'reorder'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'extraFilters', 'status', 'empty', 'reorder', 'rowHref'].includes(key)) add('list', `unknown key "${key}"`)
       if (l.reorder !== undefined) validateReorder(l.reorder, d, filters, fields, add)
       if (l.empty !== undefined) {
         if (!isObj(l.empty)) add('list.empty', 'must be { title, description?, icon? }')
@@ -246,6 +246,8 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         )
       }
       if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
+      if (l.rowHref !== undefined && typeof l.rowHref !== 'boolean') add('list.rowHref', 'must be a boolean: the row links to the detail page')
+      else if (l.rowHref && d.detail === undefined) add('list.rowHref', "needs detail: { tabs: [{ id: 'data', label: '…', order: 10 }] }, the page the row opens")
       if (l.extraFilters !== undefined) validateExtraFilters(l.extraFilters, fields, server, reserved, add)
       if (l.sort !== undefined) {
         if (!isObj(l.sort)) add('list.sort', "must be { by, order: 'asc' | 'desc' }")

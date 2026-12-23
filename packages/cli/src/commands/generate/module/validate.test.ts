@@ -282,6 +282,12 @@ describe('validateModule', () => {
     })
   })
 
+  it('list.rowHref: true needs a detail page', () => {
+    expect(issuesOf(d => (d.list.rowHref = true))).toEqual([])
+    expectIssue(d => ((d.list.rowHref = true), delete d.detail), 'list.rowHref', /needs detail/)
+    expectIssue(d => (d.list.rowHref = '/admin/x'), 'list.rowHref', /must be a boolean/)
+  })
+
   describe('list.extraFilters', () => {
     const extra = (name: string, filter: unknown) => (d: Record<string, any>) => (d.list.extraFilters = { [name]: filter })
 

@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `list.extraFilters`, `list.reorder`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.extraFilters`, `list.rowHref`, `list.reorder`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -231,7 +231,8 @@ export default defineModule({
   any of it; change a part in `config.custom.tsx` only when the definition cannot say it.
 - **Row actions**: one inline action at most, the rest in the row's "..." menu. With `detail`, the "Open
   record" arrow is the inline one (the view's header offers it too); without it, view, edit and delete
-  are all in the menu. Do not put an eye or a trash button back on every row.
+  are all in the menu. `list.rowHref: true` (needs `detail`) makes the row itself a link to the detail page,
+  for a module people open to work in rather than to peek at; the view moves to the menu. Do not put an eye or a trash button back on every row.
 - **The detail hub's header** is the view dialog's header drawn as one compact line (`DetailHeader`):
   icon, title and subtitle, the status and the stats as badges, and at the right, always in this order,
   the view header's extra `actions`, Edit (for writers; opens the list's edit dialog on the page), then

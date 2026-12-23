@@ -258,6 +258,12 @@ export interface ModuleList<K extends string = string> {
    * `field asc`. Not with `readOnly` nor `insertOnly`.
    */
   reorder?: { field: K; within?: K }
+  /**
+   * `true`: a row is a link to the detail page (`/admin/<name>/<id>`) instead of
+   * opening the view dialog, which stays in the row's "..." menu; the "Open
+   * record" arrow goes away. Needs `detail` and `@telamonjs/ui` >= 1.62.0. Default `false`.
+   */
+  rowHref?: boolean
 }
 
 /** Color of the module's icon in the dialog headers: the `ColorPreset` of `@telamonjs/ui`. */
@@ -517,6 +523,8 @@ export interface NormalizedModule {
     empty: { title?: string; description?: string; icon: string }
     /** `list.reorder` with its columns; its `field` is normalized hidden from the list and the form. */
     reorder?: { field: string; column: string; within?: { field: string; column: string } }
+    /** Set when a row links to the detail page. */
+    rowHref?: true
   }
   /** `layout` defaulted to `'tabs'`. */
   detail?: { tabs: ModuleTab[]; layout: 'tabs' | 'rail'; defaultTab?: string }

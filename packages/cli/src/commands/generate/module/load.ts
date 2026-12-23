@@ -229,6 +229,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
               },
             }
           : {}),
+        ...(list.rowHref ? { rowHref: true as const } : {}),
         empty: { ...list.empty, icon: list.empty?.icon ?? icon },
         ...(reorder
           ? {

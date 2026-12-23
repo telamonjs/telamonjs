@@ -284,7 +284,9 @@ stays inline and view, edit and delete go to the "..." menu (the view's header o
 record" too); without it, every action is in the menu. A row click still opens the view, and the
 row itself is focusable (Enter opens it); a view that would be the menu's only item is left out.
 To bring the buttons
-back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`.
+back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`. With
+`list.rowHref: true` (needs `detail`) the row is a [link to the detail page](/docs/components/list-page):
+the arrow goes away and the view dialog opens from the "..." menu.
 
 **The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
 groups the fields under titled headings with a Lucide icon, each listing its fields in the order

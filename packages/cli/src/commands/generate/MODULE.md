@@ -409,7 +409,8 @@ A row shows one inline action at most. With `detail`: the arrow to the hub
 record" too. Without `detail`: every action in the menu (`display: { mode:
 'dropdown' }`). The menu trigger is focusable, so the view stays reachable from
 the keyboard; `config.custom.tsx` can set `display: { mode: 'inline' }` to bring
-the buttons back.
+the buttons back. With `list.rowHref: true` (needs `detail`) the row is a link to the
+hub (`list.rowHref` of the ListPage): no arrow, and the view dialog opens from the menu.
 
 The view, edit and create dialogs share one `header` (exported from
 `config.tsx`) built from the definition:

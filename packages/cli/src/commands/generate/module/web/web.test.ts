@@ -728,6 +728,23 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
   })
 })
 
+describe('planWeb — list.rowHref', () => {
+  it('the row is a link to the detail page: no arrow repeats it, the view dialog stays in the "..." menu; it type-checks', async () => {
+    const root = copyFixture()
+    const def = join(root, 'telamonjs/modules/communities.ts')
+    writeFileSync(def, readFileSync(def, 'utf-8').replace('list: { ', 'list: { rowHref: true, '))
+    ;(await plan(root)).apply()
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/communities/config.tsx'), 'utf-8')
+    const list = config.slice(config.indexOf('  list: {'), config.indexOf('  form: {'))
+    expect(list).toContain('rowHref: (row) => `/admin/communities/${row.id}`,')
+    expect(config).toContain("display: { mode: 'dropdown' },")
+    expect(config).not.toContain("id: 'open'")
+    expect(config).toContain('view: { icon:')
+    expect(config).not.toContain('row click opens the view')
+    typeCheckWeb(join(root, 'apps/web'))
+  })
+})
+
 describe('planWeb — list.extraFilters', () => {
   let root: string
   const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')
