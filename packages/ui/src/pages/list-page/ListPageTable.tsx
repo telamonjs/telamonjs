@@ -13,7 +13,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { actionGranted } from '../../components/data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { resolveColumns } from './resolve-columns'
-import type { ListPageProps } from './types'
+import type { ActiveFilterChip, ListPageProps } from './types'
 import type { I18nText } from '../../i18n/msg'
 
 interface ListPageTableProps<TData> {
@@ -56,6 +56,8 @@ interface ListPageTableProps<TData> {
   hasActiveQuery?: boolean
   /** The filters the list query applies (keyed by filter key), for `list.reorder`. */
   activeFilters?: Record<string, unknown>
+  /** The Filters panel's chips (ListPage `activeFilters`), for `list.reorder`. */
+  panelFilters?: ActiveFilterChip[]
 }
 
 /**
@@ -98,6 +100,7 @@ export function ListPageTable<TData>({
   onAdd,
   hasActiveQuery = false,
   activeFilters = {},
+  panelFilters = [],
 }: ListPageTableProps<TData>) {
   const t = useTelamonjsT()
   // A search/filter with no match is not an empty list: don't say "start by adding".
@@ -161,9 +164,13 @@ export function ListPageTable<TData>({
   const reorderGranted =
     listReorder !== undefined &&
     actionGranted(listReorder.permission, actionsConfig?.userPermissions, actionsConfig?.can, providerCan)
-  const otherFilter = Object.keys(activeFilters).some(key => key !== listReorder?.within)
+  const within = listReorder?.within
+  const otherFilter =
+    Object.keys(activeFilters).some(key => key !== within) ||
+    panelFilters.some(f => !f.isAll && f.key !== within && (f.apiKey ?? f.key) !== within)
+  // `||`: `disabled: false` is "no reason of mine", the rows can still be a subset
   const reorderOff =
-    listReorder?.disabled ??
+    listReorder?.disabled ||
     (listReorder?.partial
       ? undefined // the server keeps the rows a filter or the page hides
       : otherFilter

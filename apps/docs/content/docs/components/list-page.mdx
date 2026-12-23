@@ -121,7 +121,7 @@ interface ListPageProps<TData> {
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
   filtersPanel?: ReactNode
-  activeFilters?: Array<{ key: string; label: string; onRemove: () => void; isDefault?: boolean }>
+  activeFilters?: Array<{ key: string; label: string; onRemove: () => void; apiKey?: string; isDefault?: boolean; isAll?: boolean }>
   onClearFilters?: () => void
   footerContent?: ReactNode
   embedded?: boolean
@@ -257,8 +257,9 @@ list: {
 
 With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
 `activeFilters`), the list says "No results found" instead. A filter the list opens on (its
-`defaultValue`) is not a search: the empty texts above still show. `useUrlFilters` marks those
-chips; in chips you build yourself, set `isDefault: true`.
+`defaultValue`) is not a search, nor is its explicit "all" (`noDefaultValue`): the empty texts above
+still show. `useUrlFilters` marks those chips; in chips you build yourself, set `isDefault: true` or
+`isAll: true`.
 
 ---
 
@@ -300,9 +301,10 @@ A reorderable list is the paginated table, not infinite scroll, under the list's
 filters, status buttons and counter); the table brings no toolbar, column sort nor pager of its own
 while every row fits on the page. It refetches after each save. The
 handles show only for users with `permission` (checked as the row actions are). Dragging is off,
-with the reason on the handles, while a search, a column sort or a toolbar filter other than
-`within` hides or moves rows, or while the page does not hold every row. `within` names the filter
-of the group the order lives in (the rows of one pipeline); whether it must be set is yours to say
+with the reason on the handles, while a search, a column sort or a filter other than `within`
+(toolbar or Filters panel, one on its default included) hides or moves rows, or while the page does
+not hold every row. `within` names the filter of the group the order lives in (the rows of one
+pipeline), by its URL param or its API key; whether it must be set is yours to say
 with `disabled` ("Filter by pipeline to reorder"), since the page may scope the rows another way
 (a tab of the parent's record). With `partial: true`, `onReorder` gets the rows on screen only and your server keeps the rows a
 filter, a search or the page hides in their places (the generated `PATCH /<name>/reorder` does):

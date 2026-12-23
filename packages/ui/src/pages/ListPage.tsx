@@ -552,12 +552,13 @@ export function ListPage<TData>({
               Boolean(search) ||
               // a filter on its default is how the list opens, not a filter:
               // the panel's chips (`isDefault`), then the toolbar's (`defaultValue`)
-              Boolean(activeFilters?.some(chip => !chip.isDefault)) ||
+              Boolean(activeFilters?.some(chip => !chip.isDefault && !chip.isAll)) ||
               Object.entries(allFilters).some(
                 ([k, v]) => list.toolbar?.filters?.find(f => f.key === k)?.defaultValue !== v
               )
             }
             activeFilters={allFilters}
+            panelFilters={activeFilters}
           />
         </div>
       </ListToolbarSlotContext.Provider>

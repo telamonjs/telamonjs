@@ -10,6 +10,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
 import type { CrudConfig } from '../types/crud'
+import type { ActiveFilterChip } from './list-page/types'
 
 vi.unmock('../ui/button')
 vi.unmock('../ui/table')
@@ -43,7 +44,11 @@ const rows: Category[] = [
 ]
 
 let n = 0
-function renderList(reorder: Partial<NonNullable<CrudConfig<Category>['list']['reorder']>> = {}) {
+function renderList(
+  reorder: Partial<NonNullable<CrudConfig<Category>['list']['reorder']>> = {},
+  /** Chips of the Filters panel; with them the list has no toolbar filter */
+  activeFilters?: ActiveFilterChip[]
+) {
   const config: CrudConfig<Category> = {
     module: { name: 'categories', title: 'Categories', route: `/admin/categories-${++n}` },
     list: {
@@ -51,7 +56,7 @@ function renderList(reorder: Partial<NonNullable<CrudConfig<Category>['list']['r
       serverSidePagination: true,
       toolbar: {
         showAdd: false,
-        filters: [
+        filters: activeFilters ? [] : [
           {
             key: 'active',
             label: 'Status',
@@ -77,7 +82,7 @@ function renderList(reorder: Partial<NonNullable<CrudConfig<Category>['list']['r
   }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ListPage<Category> config={config} />
+      <ListPage<Category> config={config} activeFilters={activeFilters} />
     </QueryClientProvider>
   )
 }
@@ -111,5 +116,38 @@ describe('ListPage reorder', () => {
     renderList({ partial: true })
     const books = await handle('Books')
     expect(books).not.toHaveAttribute('aria-disabled')
+  })
+
+  describe('with a filter of the Filters panel (activeFilters)', () => {
+    const chip = (over: Partial<ActiveFilterChip> = {}): ActiveFilterChip => ({
+      key: 'customer',
+      label: 'Customer: Acme',
+      onRemove: vi.fn(),
+      ...over,
+    })
+    const pipeline = { key: 'pPipeline', apiKey: 'pipelineId', label: 'Pipeline: Sales' }
+
+    it.each<[string, Parameters<typeof renderList>[0], ActiveFilterChip[]]>([
+      ['a filter hides rows', {}, [chip()]],
+      ['a filter on its default hides rows too', {}, [chip({ isDefault: true })]],
+      ['another filter next to `within`', { within: 'pipelineId' }, [chip(pipeline), chip()]],
+      ['`disabled: false` does not force it on', { disabled: false }, [chip()]],
+    ])('off: %s', async (_, reorder, chips) => {
+      renderList(reorder, chips)
+      const books = await handle('Books')
+      expect(books).toHaveAttribute('aria-disabled', 'true')
+      expect(books).toHaveAttribute('title', 'Limpe os filtros para ordenar')
+    })
+
+    it.each<[string, Parameters<typeof renderList>[0], ActiveFilterChip[]]>([
+      ['no filter', {}, []],
+      ['the explicit "all" hides nothing', {}, [chip({ isAll: true })]],
+      ['`within`, by its API key', { within: 'pipelineId' }, [chip(pipeline)]],
+      ['`within`, by its URL param', { within: 'pPipeline' }, [chip(pipeline)]],
+      ['`partial`', { partial: true }, [chip()]],
+    ])('on: %s', async (_, reorder, chips) => {
+      renderList(reorder, chips)
+      expect(await handle('Books')).not.toHaveAttribute('aria-disabled')
+    })
   })
 })

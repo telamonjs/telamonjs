@@ -886,8 +886,8 @@ export interface ListReorderConfig<T> {
   getLabel?: (row: T) => string
   /**
    * The filter key of the group the order lives in (`pipelineId`): it may be
-   * active, any other toolbar filter turns dragging off. Whether it must be
-   * set is the caller's call, through `disabled`.
+   * active, any other filter (toolbar or Filters panel) turns dragging off.
+   * Whether it must be set is the caller's call, through `disabled`.
    */
   within?: string
   /** Who may reorder (checked as the row actions are); without it, everyone who sees the list. */

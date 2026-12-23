@@ -144,12 +144,15 @@ export interface ActiveFilterChip {
   /** e.g. "Customer: ACME" */
   label: string
   onRemove: () => void
+  /** The filter's name in the API when `key` is another (a URL param); `list.reorder.within` matches either. */
+  apiKey?: string
   /**
-   * The list opens on this value (or it is the filter's explicit "all"), so an
-   * empty list keeps its own empty texts instead of "No results found".
-   * `useUrlFilters` sets it from `defaultValue`/`noDefaultValue`.
+   * The list opens on this value, so an empty list keeps its own empty texts
+   * instead of "No results found". It still hides rows: `list.reorder` is off.
    */
   isDefault?: boolean
+  /** The filter's explicit "all": it hides no row, so it is no search and leaves `list.reorder` on. */
+  isAll?: boolean
 }
 
 // Lives with ListConfig (`list.onExport` receives it); re-exported for existing imports

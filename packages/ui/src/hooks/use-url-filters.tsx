@@ -151,8 +151,9 @@ export function useUrlFilters(
       until: date => t('list.filterUntil', { date }),
     }),
     onRemove: () => write(paramsOnRemove(defs, a)),
-    isDefault:
-      a.def.kind === 'options' && (a.value === a.def.defaultValue || a.value === a.def.noDefaultValue),
+    apiKey: filterApiKey(a.def),
+    isDefault: a.def.kind === 'options' && a.value === a.def.defaultValue,
+    isAll: a.def.kind === 'options' && a.value === a.def.noDefaultValue,
   }))
 
   // `minmax(0,1fr)` at both levels: a long value truncates inside its control

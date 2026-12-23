@@ -146,10 +146,10 @@ describe('ListPage empty state with a filter of the Filters panel (activeFilters
     expect(screen.queryByText('Nothing pending')).not.toBeInTheDocument()
   })
 
-  it('a chip on its default is how the list opens: the custom empty texts show', async () => {
+  it.each(['isDefault', 'isAll'])('a chip that is not a search (%s): the custom empty texts show', async flag => {
     renderConfig(makeConfig(true), {
       filtersPanel: <p>panel</p>,
-      activeFilters: [{ ...chip, isDefault: true }],
+      activeFilters: [{ ...chip, [flag]: true }],
     })
     expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
     expect(screen.queryByText('No results found')).not.toBeInTheDocument()
