@@ -848,6 +848,62 @@ export default defineModule({
   })
 })
 
+describe('planWeb — an enum display shows its label, never the code', () => {
+  let root: string
+  const web = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8').replace(/\s+/g, ' ')
+  const definition = (name: string, model: string, body: string) =>
+    `import { defineModule } from '@telamonjs/cli/module'\n\nexport default defineModule({ name: '${name}', model: '${model}', label: { one: '${model}', other: '${model}s' }, ${body} })\n`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, body: string) => writeFileSync(join(root, `telamonjs/modules/${name}.ts`), definition(name, model, body))
+    const period = "period: { type: 'enum', label: 'Period', values: { morning: 'Morning', night: 'Night' } }"
+    put('shifts', 'Shift', `display: 'period', fields: { ${period}, position: { type: 'int', label: 'Position' } }, list: { reorder: { field: 'position' } }, detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] }`)
+    put('badges', 'Badge', "display: 'level', fields: { level: { type: 'enum', label: 'Level', optional: true, values: { gold: 'Gold', silver: 'Silver' } } }")
+    // refs to both: toolbar selects, columns, the subtitle (shift), a stat, the data tab
+    put('rosters', 'Roster', "display: 'title', fields: { title: { type: 'text', label: 'Title' }, shift: { type: 'ref', module: 'shifts', label: 'Shift' }, badge: { type: 'ref', module: 'badges', label: 'Badge', optional: true }, backup: { type: 'ref', module: 'shifts', label: 'Backup', optional: true } }, list: { filters: ['shift', 'badge'] }, view: { stats: ['backup'] }, detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] }")
+    // named by a ref whose parent is named by an enum
+    put('shift-slots', 'ShiftSlot', "display: 'shift', fields: { shift: { type: 'ref', module: 'shifts', label: 'Shift' } }")
+    put('slot-notes', 'SlotNote', "fields: { slot: { type: 'ref', module: 'shift-slots', label: 'Slot' }, note: { type: 'text', label: 'Note' }, done: { type: 'enum', label: 'Done', values: { y: 'Yes', n: 'No' } } }, list: { filters: ['slot', 'done'], status: { field: 'done' } }")
+    ;(await plan(root)).apply()
+  })
+
+  it('names the row by the message in the header, the dialog titles, the delete confirmation and the drag label', () => {
+    const config = web('app/admin/shifts/config.tsx')
+    expect(config.match(/title: \(item\) => msg\(`shifts\.options\.period\.\$\{item\.period\}`\)/g)).toHaveLength(3)
+    expect(config).toContain('title: (row) => msg(`shifts.options.period.${row.period}`),')
+    expect(config).toContain('getLabel: (row) => msg(`shifts.options.period.${row.period}`),')
+    expect(config).not.toContain('String(')
+  })
+
+  it('an optional one: the module label in the header, no text elsewhere without a value', () => {
+    const config = web('app/admin/badges/config.tsx')
+    expect(config).toContain("title: (item) => item.level === null ? msg('badges.one') : msg(`badges.options.level.${item.level}`),")
+    expect(config).toContain("title: (row) => row.level === null ? '' : msg(`badges.options.level.${row.level}`),")
+  })
+
+  it('a ref to it: columns, the subtitle, stats, the data tab and the select options', () => {
+    const config = web('app/admin/rosters/config.tsx')
+    expect(config).toMatch(/cell: \(\{ row \}\) => row\.original\.shift\.period \? \( <Msg k=\{`shifts\.options\.period\.\$\{row\.original\.shift\.period\}`\} \/> \) : null,/)
+    expect(config).toMatch(/row\.original\.badge\?\.level \? \( <Msg k=\{`badges\.options\.level\.\$\{row\.original\.badge\?\.level\}`\}/)
+    expect(config).toContain('subtitle: (item) => item.shift.period ? msg(`shifts.options.period.${item.shift.period}`) : null,')
+    expect(config).toContain('value: (item) => item.backup?.period ? msg(`shifts.options.period.${item.backup?.period}`) : null,')
+    expect(config).toContain("label: row.level ? msg(`badges.options.level.${row.level}`) : '',")
+    expect(web('app/admin/rosters/_components/DataTab.tsx')).toMatch(/row\.badge\?\.level \? \( <Msg k=\{`badges\.options\.level\./)
+  })
+
+  it('through a join module named by a ref: the label is the one of the module the value belongs to', () => {
+    expect(web('app/admin/shift-slots/config.tsx')).toContain("item.shift.period ? msg(`shifts.options.period.${item.shift.period}`) : ''")
+    expect(web('app/admin/slot-notes/config.tsx')).toContain("label: row.shift.period ? msg(`shifts.options.period.${row.shift.period}`) : '',")
+    expect(web('app/admin/slot-notes/page.tsx')).toContain('load: (search) => shiftSlotsOptions(search),')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('generated validation schema (runtime)', () => {
   // The preprocessors config.tsx emits, evaluated as written there.
   it('sends dates as YYYY-MM-DD, empties as null, numbers as numbers, money as cents, JSON parsed, upper-cases codes', async () => {

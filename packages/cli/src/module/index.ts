@@ -445,6 +445,8 @@ export interface ResolvedRef {
   display: string
   /** Set when the parent's `display` is a ref: the field of that ref's parent shown through it. */
   displayField?: string
+  /** Set when the field shown is an enum of a definition: the prefix of its labels, e.g. `shifts.options.period`. */
+  displayOptions?: string
   /** `true` when the parent has a definition (its model is generated too). */
   generated: boolean
   /** Prisma relation name, set when the module has more than one ref to the same model, or refers to itself. */

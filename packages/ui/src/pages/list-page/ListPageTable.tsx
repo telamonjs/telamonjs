@@ -179,6 +179,7 @@ export function ListPageTable<TData>({
         : total > data.length
           ? t('data.reorderOffPage')
           : undefined)
+  const reorderLabel = listReorder?.getLabel
   const reorder: DataTableReorder<TData> | undefined =
     listReorder && reorderGranted
       ? {
@@ -186,7 +187,7 @@ export function ListPageTable<TData>({
             await listReorder.onReorder(ids)
             await onRefresh()
           },
-          getLabel: listReorder.getLabel,
+          getLabel: reorderLabel && (row => text(reorderLabel(row)) ?? ''),
           disabled: reorderOff,
           partial: listReorder.partial,
         }

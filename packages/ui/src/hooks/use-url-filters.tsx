@@ -4,7 +4,7 @@ import { useId, useMemo, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useFormatter, useTimeZone } from 'next-intl'
 import { useUrlSync } from './useUrlSync'
-import { useTelamonjsT, useText } from '../i18n/use-t'
+import { resolveLabel, useTelamonjsT, useText } from '../i18n/use-t'
 import type { RichSelectorItem } from '../components/selectors/RichSelector'
 import { DateRangeFilter, OptionsFilter, TextFilter } from './url-filters-panel'
 import { LIB_QUERY_META } from '../utils/query-meta'
@@ -112,7 +112,10 @@ export function useUrlFilters(
     }),
   })
   const remoteItems = new Map<string, RichSelectorItem<string> | null | undefined>(
-    remote.map((a, i) => [a.def.param, labelQueries[i]?.data])
+    remote.map((a, i) => {
+      const item = labelQueries[i]?.data
+      return [a.def.param, item && resolveLabel(text, item)]
+    })
   )
   const remoteLabel = (a: ActiveUrlFilter): string | undefined => {
     const item = remoteItems.get(a.def.param)

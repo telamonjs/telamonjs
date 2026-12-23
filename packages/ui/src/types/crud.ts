@@ -566,7 +566,7 @@ export interface MutationsConfig<T, TFormData = T, TResult = T> {
  */
 export interface DialogConfig<T> {
   /** Dialog title (I18nText or function that receives item) */
-  title: I18nText | ((item: T) => string)
+  title: I18nText | ((item: T) => I18nText)
   /** Description/subtitle */
   description?: I18nText
   /**
@@ -893,7 +893,7 @@ export interface ListReorderConfig<T> {
   /** Saves every listed row id in the new order; a rejection puts the order back. */
   onReorder: (ids: string[]) => Promise<unknown> | unknown
   /** The row's name in the handle's label and the announcements. Default: its id. */
-  getLabel?: (row: T) => string
+  getLabel?: (row: T) => I18nText
   /**
    * The filter key of the group the order lives in (`pipelineId`): it may be
    * active, any other filter (toolbar or Filters panel) turns dragging off.

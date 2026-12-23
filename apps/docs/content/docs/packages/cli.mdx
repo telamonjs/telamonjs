@@ -238,7 +238,8 @@ sub-resource, customizes them, adds a preset and runs the specs.
 
 Module keys: `name`, `model`, `label: { one, other, new?, counter? }` (`new`: the create
 dialog's title, e.g. `'New project'`; default `one`; `counter: { one, other }`: the noun of the row
-counter when the title is not a plural), `display` (a field, or a
+counter when the title is not a plural), `display` (a field, an `enum` one
+by the label of its value, or a
 required `ref` that names the row with its parent's display), `fields`,
 `server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
 server writes: omitted from every generated query, absent from the DTOs, the

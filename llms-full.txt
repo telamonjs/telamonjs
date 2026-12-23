@@ -745,7 +745,8 @@ sub-resource, customizes them, adds a preset and runs the specs.
 
 Module keys: `name`, `model`, `label: { one, other, new?, counter? }` (`new`: the create
 dialog's title, e.g. `'New project'`; default `one`; `counter: { one, other }`: the noun of the row
-counter when the title is not a plural), `display` (a field, or a
+counter when the title is not a plural), `display` (a field, an `enum` one
+by the label of its value, or a
 required `ref` that names the row with its parent's display), `fields`,
 `server: { fields: [{ name, type, attributes? }] }` (Prisma columns only the
 server writes: omitted from every generated query, absent from the DTOs, the
@@ -25134,7 +25135,7 @@ server search:
 | Field | Description |
 | --- | --- |
 | `options` | Fixed `{ value, label }[]`, searched in the browser. A URL value outside it is ignored |
-| `load`, `queryKey` | `load(search, { parent, selected, signal })` returns `RichSelectorItem[]`. Return the `selected` items too, so their labels show. A URL value is always kept; its chip label comes from `load('', { selected: [value] })`, cached for 5 minutes |
+| `load`, `queryKey` | `load(search, { parent, selected, signal })` returns `RichSelectorItem[]`, whose `label` may be a `msg()`. Return the `selected` items too, so their labels show. A URL value is always kept; its chip label comes from `load('', { selected: [value] })`, cached for 5 minutes |
 | `dependsOn` | `param` of the parent filter. Changing or removing the parent clears this one, and its own dependents, in the same write. `load` receives the parent value |
 | `requireParent`, `parentPlaceholder` | Without a parent value the selector is disabled and shows `parentPlaceholder` |
 | `defaultValue` | Value when the param is absent. It shows as a chip — an invisible default would make the list look complete |

@@ -2,7 +2,8 @@
 
 /** Controls of the `useUrlFilters` panel. Internal — not exported from the barrel. */
 import { useCallback, useMemo, useState } from 'react'
-import { useTelamonjsT, useText } from '../i18n/use-t'
+import { useLocale } from 'next-intl'
+import { resolveLabel, useTelamonjsT, useText } from '../i18n/use-t'
 import {
   RichSelector,
   type RichSelectorItem,
@@ -37,6 +38,7 @@ export function OptionsFilter({
 }) {
   const t = useTelamonjsT()
   const text = useText()
+  const locale = useLocale()
   const missingParent = Boolean(def.requireParent && !parent)
   const all = text(def.allLabel) ?? t('list.all')
   const common = {
@@ -66,16 +68,16 @@ export function OptionsFilter({
     [options, text]
   )
   const loadItems = useCallback(
-    (search: string, { selected, signal }: RichSelectorLoadContext<string>) =>
-      load ? load(search, { parent, selected, signal }) : Promise.resolve([]),
-    [load, parent]
+    async (search: string, { selected, signal }: RichSelectorLoadContext<string>) =>
+      load ? (await load(search, { parent, selected, signal })).map(i => resolveLabel(text, i)) : [],
+    [load, parent, text]
   )
   if (items) return <RichSelector<string> {...common} items={items} />
   return (
     <RichSelector<string>
       {...common}
       load={loadItems}
-      queryKey={[...(def.queryKey ?? []), parent]}
+      queryKey={[...(def.queryKey ?? []), parent, locale]}
       lazy
       selectedItems={selectedItem ? [selectedItem] : undefined}
     />

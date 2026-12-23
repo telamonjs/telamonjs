@@ -32,6 +32,14 @@ const optionsVar = (ref: RefNormalizedField['ref']) => `${lowerFirst(ref.client.
 /** The parent's display as a property path: `name`, or `task.title` when the parent is named by a ref. */
 const displayPath = (ref: RefNormalizedField['ref']) => (ref.displayField ? `${ref.display}.${ref.displayField}` : ref.display)
 
+/** The parent's display read from `v` (`row.shift.period`). */
+const refPath = (f: RefNormalizedField, v: string) => `${v}.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}`
+/** The label of an enum display at `path`; `empty` when the parent (an optional ref) or its display is missing. */
+const refLabel = (ref: RefNormalizedField['ref'], path: string, empty: string, as: 'msg' | 'Msg' = 'msg') => {
+  const k = `\`${ref.displayOptions}.\${${path}}\``
+  return `${path} ? ${as === 'msg' ? `msg(${k})` : `<Msg k={${k}} />`} : ${empty}`
+}
+
 const fieldMsg = (mod: NormalizedModule, f: NormalizedField) => `msg(${q(`${mod.name}.fields.${f.name}`)})`
 const refs = (fields: NormalizedField[]) => fields.filter((f): f is RefNormalizedField => f.type === 'ref')
 /** One entry per parent client, in first-use order. */
@@ -340,7 +348,7 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
   }
   switch (f.type) {
     case 'ref':
-      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n  },`
+      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => ${refPath(f, 'row')}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n${f.ref.displayOptions ? `    cell: ({ row }) =>\n      ${refLabel(f.ref, refPath(f, 'row.original'), 'null', 'Msg')},\n` : ''}  },`
     case 'enum':
       // the labels of a list, comma separated; a list has no order to sort by
       if (f.multiple) return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    enableSorting: false,\n    cell: ({ row }) => ${listLabels(mod, f, v)},\n  },`
@@ -417,7 +425,7 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return `item.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? ' ?? null' : ''}`
+      return f.ref.displayOptions ? refLabel(f.ref, refPath(f, 'item'), 'null') : `${refPath(f, 'item')}${f.optional ? ' ?? null' : ''}`
     case 'enum':
       return guard(`msg(\`${mod.name}.options.${f.name}.\${${v}}\`)`)
     case 'boolean':
@@ -457,13 +465,11 @@ function headerFields(mod: NormalizedModule): Set<string> {
 function renderDialogParts(mod: NormalizedModule, section: number): string {
   const status = mod.list.status
   const second = subtitleField(mod)
-  const subtitle = second && (second.type === 'ref' ? `item.${second.name}${second.optional ? '?.' : '.'}${displayPath(second.ref)}` : `item.${second.column}`)
+  const subtitle =
+    second &&
+    (second.type !== 'ref' ? `item.${second.column}` : second.ref.displayOptions ? refLabel(second.ref, refPath(second, 'item'), 'null') : refPath(second, 'item'))
   // an empty title would read "Loading…" in the header: a row without its optional display shows the module's label
-  const display = field(mod, mod.display)
-  const title =
-    display.optional && display.type !== 'ref'
-      ? `item.${display.column} === null ? msg(${q(`${mod.name}.one`)}) : String(item.${display.column})`
-      : displayValue(mod, 'item')
+  const title = displayValue(mod, 'item', `msg(${q(`${mod.name}.one`)})`)
   const lines = [`icon: ${q(mod.icon)},`, `iconColor: ${q(mod.color)},`, `title: (item) => ${title},`]
   if (subtitle) lines.push(`subtitle: (item) => ${subtitle},`)
   if (status) {
@@ -541,7 +547,7 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const used = new Set<Preprocess>([...zod.map(z => z.pre), ...(formFields.some(f => f.type === 'json') ? ['json' as const] : [])])
   const helpers = (Object.keys(PREPROCESS) as Preprocess[]).filter(p => used.has(p)).map(p => PREPROCESS[p])
   const record = recordFields(mod, '')
-  const usesMsgComponent = record.usesMsg || !!mod.detail || columns.some(f => (f.type === 'enum' && !isStatusColumn(mod, f)) || f.type === 'boolean')
+  const usesMsgComponent = record.usesMsg || !!mod.detail || columns.some(f => (f.type === 'enum' && !isStatusColumn(mod, f)) || f.type === 'boolean' || (f.type === 'ref' && !!f.ref.displayOptions))
   const statusBadge = columns.some(f => isStatusColumn(mod, f))
   const uiTypes = ['CrudColumnDef', 'CrudConfig', 'DialogHeaderConfig', ...(ro ? [] : ['FormSection']), ...(mod.list.status ? ['StatusTone'] : [])]
   const uiValues = [...(mod.detail ? ['Button'] : []), ...(statusBadge ? ['StatusBadge'] : [])]
@@ -567,7 +573,7 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
  * Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}): the first 100
  * matching the typed \`search\` (the parent's list.search)${ref.displayField ? '' : `, by ${ref.display}`}${ref.generated ? ', and the saved `id` when that page leaves it out' : ''}.
  */
-export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: string }>> => {
+export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: ${ref.displayOptions ? 'I18nText' : 'string'} }>> => {
   // a react-query queryFn passes its context first (queryFn: ${optionsVar(ref)}): only text is a search
   const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, search: typeof search === 'string' ? search : undefined${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
 ${ref.generated ? `  const rows = [...data]
@@ -576,7 +582,7 @@ ${ref.generated ? `  const rows = [...data]
     if (saved) rows.unshift(saved)
   }
   return rows.map` : `  // ponytail: a client the generator did not write offers \`list\` only: a saved row past this page shows no label
-  return data.map`}((row) => ({ value: row.id, label: String(row.${displayPath(ref)}) }))
+  return data.map`}((row) => ({ value: row.id, label: ${ref.displayOptions ? refLabel(ref, `row.${displayPath(ref)}`, "''") : `String(row.${displayPath(ref)})`} }))
 }`
   )
 
@@ -601,7 +607,7 @@ ${ref.generated ? `  const rows = [...data]
 
 ${mod.detail ? "import Link from 'next/link'\n" : ''}${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
 import { DetailCard } from '@telamonjs/ui/detail'
-import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''} } from '@telamonjs/ui/i18n'
+import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''}${parents(loaderFields).some(ref => ref.displayOptions) ? ', type I18nText' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
@@ -1338,11 +1344,23 @@ ${entries.map(e => `  ${e}`).join('\n')}
 `
 }
 
-/** The text that names a row \`v\`: its display field, or the parent's display for a ref display. */
-function displayValue(mod: NormalizedModule, v: string): string {
+/**
+ * The text that names a row `v`: its display field (an enum's label), or the parent's
+ * display for a ref display. `empty`: the expression for a row without an optional one.
+ */
+function displayValue(mod: NormalizedModule, v: string, empty?: string): string {
   const display = field(mod, mod.display)
-  if (display.type === 'ref') return `String(${v}.${display.name}.${displayPath(display.ref)})`
-  return `String(${v}.${display.column}${display.optional ? " ?? ''" : ''})`
+  if (display.type === 'ref') {
+    const path = refPath(display, v)
+    return display.ref.displayOptions ? refLabel(display.ref, path, empty ?? "''") : `String(${path})`
+  }
+  const value = `${v}.${display.column}`
+  if (display.type === 'enum') {
+    const label = `msg(\`${mod.name}.options.${display.name}.\${${value}}\`)`
+    return display.optional ? `${value} === null ? ${empty ?? "''"} : ${label}` : label
+  }
+  if (!display.optional) return `String(${value})`
+  return empty ? `${value} === null ? ${empty} : String(${value})` : `String(${value} ?? '')`
 }
 
 export function renderDetailPage(mod: NormalizedModule): string {
@@ -1451,7 +1469,7 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return `row.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}${f.optional ? ' ?? null' : ''}`
+      return f.ref.displayOptions ? refLabel(f.ref, refPath(f, 'row'), 'null', 'Msg') : `${refPath(f, 'row')}${f.optional ? ' ?? null' : ''}`
     case 'enum':
       // an empty list is empty: hideEmpty leaves it out
       if (f.multiple) return `${v}.length === 0 ? null : ${listLabels(mod, f, v)}`
@@ -1484,7 +1502,7 @@ function recordFields(mod: NormalizedModule, indent: string) {
   const inHeader = headerFields(mod)
   const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')) && !inHeader.has(f.name))
   return {
-    usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean'),
+    usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean' || (f.type === 'ref' && !!f.ref.displayOptions)),
     // instants and money in the app's locale, time zone and currency
     usesFormat: shown.some(f => f.type === 'datetime' || f.type === 'money'),
     fields: shown.map(f => `${indent}{ name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`),

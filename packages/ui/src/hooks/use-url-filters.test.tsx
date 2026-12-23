@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
+import { msg } from '../i18n/msg'
 import { useUrlFilters, type UrlFilterDef, type UseUrlFiltersOptions } from './use-url-filters'
 
 expect.extend(axeMatchers)
@@ -196,6 +197,26 @@ describe('useUrlFilters (state)', () => {
     const short: UrlFilterDef = { ...STATE, chipLabel: i => String(i.description) }
     const shortHook = hook([short])
     await waitFor(() => expect(shortHook.result.current.activeFilters[0].label).toBe('UF: RN'))
+  })
+
+  it('remote labels may be messages: resolved in the chip and in the selector', async () => {
+    setUrl('answer=y')
+    const ANSWER: UrlFilterDef = {
+      kind: 'options',
+      param: 'answer',
+      label: 'Answer',
+      queryKey: ['answers'],
+      load: async () => [
+        { value: 'y', label: msg('telamonjs.common.yes') },
+        { value: 'n', label: 'Nope' },
+      ],
+    }
+    const { result } = hook([ANSWER])
+    await waitFor(() => expect(result.current.activeFilters[0].label).toBe('Answer: Sim'))
+    renderPanel([ANSWER])
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Answer' }))
+    expect(await screen.findByRole('option', { name: 'Sim' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Nope' })).toBeInTheDocument()
   })
 
   it('a remote value load does not return falls back to the raw value', async () => {

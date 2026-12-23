@@ -226,7 +226,7 @@ export default defineModule({
   writes no entry for the module; `defineConfig({ menu: false })`, for none (a menu written elsewhere).
 - **The dialogs come with the list.** A row click opens the view dialog, edit and delete in its footer
   when the row allows them; every list has it, `readOnly` ones too. View, edit and create share a header
-  built from the definition: the icon, the `display` field as title, a second column as subtitle, the
+  built from the definition: the icon, the `display` field as title (an enum by its label), a second column as subtitle, the
   `list.status` value as a badge in the same tone as its list column. The view's body shows the other
   fields, label above value, and leaves out empty ones and anything the header shows. Do not hand-write
   any of it; change a part in `config.custom.tsx` only when the definition cannot say it.

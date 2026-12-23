@@ -427,7 +427,7 @@ The view, edit and create dialogs share one `header` (exported from
 | --- | --- |
 | `icon` | `menu.icon`, else the first parent's, else `'FileText'` |
 | `iconColor` | `color` (a ui `ColorPreset`), else the first parent's, else `'blue'` |
-| `title` | the `display` field; in create `<name>.new` (`label.new`), else `<name>.one` |
+| `title` | the `display` field, an `enum` one by the label of its value; in create `<name>.new` (`label.new`), else `<name>.one` |
 | `subtitle` | the first text or `ref` column that is neither the display nor the status; in create the `description`, else none |
 | `badge` | the `list.status` value, its label from the messages, its tone from `statusTones` (`badge.tones`; neutral without one) |
 | `stats` | `view: { stats: ['total', 'dueDate'] }`, up to 4 fields, view only (any field but `json`, `datetime` and a multiple `enum`) |

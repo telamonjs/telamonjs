@@ -116,7 +116,7 @@ server search:
 | Field | Description |
 | --- | --- |
 | `options` | Fixed `{ value, label }[]`, searched in the browser. A URL value outside it is ignored |
-| `load`, `queryKey` | `load(search, { parent, selected, signal })` returns `RichSelectorItem[]`. Return the `selected` items too, so their labels show. A URL value is always kept; its chip label comes from `load('', { selected: [value] })`, cached for 5 minutes |
+| `load`, `queryKey` | `load(search, { parent, selected, signal })` returns `RichSelectorItem[]`, whose `label` may be a `msg()`. Return the `selected` items too, so their labels show. A URL value is always kept; its chip label comes from `load('', { selected: [value] })`, cached for 5 minutes |
 | `dependsOn` | `param` of the parent filter. Changing or removing the parent clears this one, and its own dependents, in the same write. `load` receives the parent value |
 | `requireParent`, `parentPlaceholder` | Without a parent value the selector is disabled and shows `parentPlaceholder` |
 | `defaultValue` | Value when the param is absent. It shows as a chip — an invisible default would make the list look complete |

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import '../../test/ui-mocks'
+import { msg } from '../../i18n/msg'
 import { CrudViewDialog } from './crud-view-dialog'
 
 vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => false }))
@@ -48,6 +49,19 @@ describe('CrudViewDialog', () => {
       />
     )
     await waitFor(() => expect(getForEdit).toHaveBeenCalledWith('3'))
+  })
+
+  it('a title function may return a message', async () => {
+    const getForView = vi.fn().mockResolvedValue({ id: '3', nome: 'yes' })
+    render(
+      <CrudViewDialog<Row>
+        config={{ dialogs: { view: { ...view, title: (r: Row) => msg(`telamonjs.common.${r.nome}`) } }, mutations: { getForView }, form: {} } as never}
+        id='3'
+        open
+        onOpenChange={vi.fn()}
+      />
+    )
+    expect(await screen.findByRole('heading', { name: 'Sim' })).toBeInTheDocument()
   })
 
   it('renders nothing without dialogs.view', () => {

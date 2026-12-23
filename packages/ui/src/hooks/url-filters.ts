@@ -64,9 +64,12 @@ export interface UrlFilterLocalOptionsDef extends UrlFilterOptionsCommon {
   queryKey?: never
 }
 
+/** An item of a remote `'options'` filter: a `RichSelectorItem` whose label may be a message. */
+export type UrlFilterItem = Omit<RichSelectorItem<string>, 'label'> & { label: I18nText }
+
 /** Searched on the server. Any URL value is kept; its label comes from `load('', { selected: [value] })`. */
 export interface UrlFilterRemoteOptionsDef extends UrlFilterOptionsCommon {
-  load: (search: string, context: UrlFilterLoadContext) => Promise<RichSelectorItem<string>[]>
+  load: (search: string, context: UrlFilterLoadContext) => Promise<UrlFilterItem[]>
   /** Identifies the list (the parent value is appended). */
   queryKey: readonly unknown[]
   options?: never

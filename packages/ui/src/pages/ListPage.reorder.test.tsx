@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
+import { msg } from '../i18n/msg'
 import type { CrudConfig } from '../types/crud'
 import type { ActiveFilterChip } from './list-page/types'
 
@@ -90,6 +91,12 @@ function renderList(
 const handle = (name: string) => screen.findByRole('button', { name: `Mover ${name}` })
 
 describe('ListPage reorder', () => {
+  it('getLabel may return a message', async () => {
+    renderList({ getLabel: row => (row.id === 'a' ? msg('telamonjs.common.yes') : row.name) })
+    expect(await handle('Sim')).toBeInTheDocument()
+    expect(await handle('Music')).toBeInTheDocument()
+  })
+
   it("keeps ListPage's own bar: the status buttons, and no New when showAdd is false", async () => {
     renderList()
     await handle('Books')

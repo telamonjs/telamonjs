@@ -322,7 +322,12 @@ function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
   if (parent) {
     const { model, meta } = parent.definition
     const through = parent.displayField ? { displayField: parent.displayField } : {}
-    return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, ...through, generated: true, meta: meta ?? {} }
+    // the field the text comes from: the parent's own, or the one its ref display shows
+    const own = parent.definition.fields[parent.display]
+    const source = own.type === 'ref' ? byName.get(own.module)?.definition : parent.definition
+    const shown = parent.displayField ?? parent.display
+    const labels = source?.fields[shown].type === 'enum' ? { displayOptions: `${source.name}.options.${shown}` } : {}
+    return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, ...through, ...labels, generated: true, meta: meta ?? {} }
   }
   // validateModule guarantees all three when the module has no definition.
   return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }
