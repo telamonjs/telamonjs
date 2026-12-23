@@ -19,6 +19,13 @@ export interface ComputeDiffOptions {
    * as `null`; arrays stay one value. Default `false`: a nested object is one value.
    */
   deep?: boolean
+  /**
+   * The keys `redactPayload` masks, matched the same way. The mask in one of
+   * them is a form sent back as shown, not a change; in any other key it is a
+   * value like another. Default `DEFAULT_REDACT_KEYS`; pass your own list when
+   * you redact with one.
+   */
+  redactKeys?: readonly string[]
 }
 
 const DIFF_IGNORE = ['createdAt', 'updatedAt']
@@ -35,9 +42,9 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
 
 const isNumeric = (value: unknown): boolean => typeof value === 'number' || typeof value === 'bigint'
 
-function changed(before: unknown, after: unknown, strict: boolean): boolean {
+function changed(before: unknown, after: unknown, strict: boolean, isSecret: (key: string) => boolean, secret: boolean): boolean {
   // The client sent back the mask it was shown: nobody typed a value
-  if (after === REDACTED) return false
+  if (secret && after === REDACTED) return false
   if (before == null || after == null) return (before == null) !== (after == null)
   if (before instanceof Date || after instanceof Date) {
     return new Date(before as Date | string).getTime() !== new Date(after as Date | string).getTime()
@@ -48,8 +55,8 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
   if (typeof a === 'number' || typeof b === 'number') return Number(a) !== Number(b)
   if (typeof a === 'bigint' || typeof b === 'bigint') return String(a) !== String(b)
   // Inside a nested value '1' is not 1, as in its JSON; key order does not count (jsonb reorders)
-  if (Array.isArray(a) && Array.isArray(b)) return a.length !== b.length || a.some((item, i) => changed(item, b[i], true))
-  if (isPlainObject(a) && isPlainObject(b)) return Object.keys({ ...a, ...b }).some((key) => changed(a[key], b[key], true))
+  if (Array.isArray(a) && Array.isArray(b)) return a.length !== b.length || a.some((item, i) => changed(item, b[i], true, isSecret, secret))
+  if (isPlainObject(a) && isPlainObject(b)) return Object.keys({ ...a, ...b }).some((key) => changed(a[key], b[key], true, isSecret, secret || isSecret(key)))
   if (typeof a === 'object' || typeof b === 'object') return JSON.stringify(a) !== JSON.stringify(b)
   return a !== b
 }
@@ -59,8 +66,8 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
  * (`{}` when nothing changed). Reads only the keys of `after`, so a partial DTO
  * works, and skips its `undefined` values. Shallow: a nested object or array is
  * one value, compared by content (`deep` reports a nested object per key). A
- * value that is `redactPayload`'s own mask (`'[REDACTED]'`) is not a change: it is
- * a form sent back as shown. `null` equals `undefined`; dates compare by
+ * secret key holding `redactPayload`'s own mask (`'[REDACTED]'`) is not a change: it
+ * is a form sent back as shown (`redactKeys`). `null` equals `undefined`; dates compare by
  * instant (Date or ISO string); a Decimal-like (`toNumber()`) or numeric string
  * compares as a number (`strict` makes `'1'` vs `1` a change). `computeChanges`
  * returns the same result as `{ before, after }`.
@@ -72,18 +79,21 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
  */
 export function computeDiff(before: object, after: object, options: ComputeDiffOptions = {}): Record<string, FieldChange> {
   const ignore = options.ignore ?? DIFF_IGNORE
+  const fragments = (options.redactKeys ?? DEFAULT_REDACT_KEYS).map(normalize)
+  const isSecret = (key: string): boolean => fragments.some((fragment) => normalize(key).includes(fragment))
   const diff: Record<string, FieldChange> = {}
-  const walk = (old: Record<string, unknown>, next: object, path: string): void => {
+  const walk = (old: Record<string, unknown>, next: object, path: string, within: boolean): void => {
     for (const [key, value] of Object.entries(next)) {
       if (value === undefined || ignore.includes(key)) continue
       const was = old[key]
+      const secret = within || isSecret(key)
       if (options.deep && isPlainObject(was) && isPlainObject(value)) {
         // A nested object is sent whole: a key it lacks was removed
-        walk(was, { ...Object.fromEntries(Object.keys(was).map((name) => [name, null])), ...value }, `${path}${key}.`)
-      } else if (changed(was, value, options.strict ?? false)) diff[path + key] = { old: was ?? null, new: value }
+        walk(was, { ...Object.fromEntries(Object.keys(was).map((name) => [name, null])), ...value }, `${path}${key}.`, secret)
+      } else if (changed(was, value, options.strict ?? false, isSecret, secret)) diff[path + key] = { old: was ?? null, new: value }
     }
   }
-  walk(before as Record<string, unknown>, after, '')
+  walk(before as Record<string, unknown>, after, '', false)
   return diff
 }
 

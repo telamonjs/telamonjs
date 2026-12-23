@@ -75,6 +75,11 @@ describe('computeDiff', () => {
     it("a value that is redactPayload's own mask is not a change: the client sent back what it was shown", () => {
       expect(computeDiff({ apiToken: 't' }, { apiToken: '[REDACTED]' })).toEqual({})
       expect(computeDiff({ settings: { apiToken: 't', theme: 'a' } }, { settings: { apiToken: '[REDACTED]', theme: 'a' } })).toEqual({})
+      expect(computeDiff({ credentials: { user: 'u' } }, { credentials: { user: '[REDACTED]' } }, { deep: true })).toEqual({})
+      // Only a secret key is ever shown masked: on any other one the text is a value like another
+      expect(computeDiff({ name: 'Ann' }, { name: '[REDACTED]' })).toEqual({ name: { old: 'Ann', new: '[REDACTED]' } })
+      expect(computeDiff({ card: { ssn: '1' } }, { card: { ssn: '[REDACTED]' } })).toHaveProperty('card')
+      expect(computeDiff({ card: { ssn: '1' } }, { card: { ssn: '[REDACTED]' } }, { redactKeys: ['ssn'] })).toEqual({})
       // A real value over a masked record was typed in: a change
       expect(computeDiff({ apiToken: '[REDACTED]' }, { apiToken: 'new' })).toHaveProperty('apiToken')
     })

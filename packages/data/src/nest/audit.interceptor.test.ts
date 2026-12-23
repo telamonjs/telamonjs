@@ -637,6 +637,16 @@ describe('createAuditInterceptor — before, diff and ip', () => {
     expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: 'Bea' } })
   })
 
+  it('diff: true takes the mask as unchanged only in secret keys, those of `redact` included', async () => {
+    const { entries, options } = recorder()
+    const before = (): object => ({ ...OLD, ssn: '1' })
+    await request((await boot({ ...options, before, diff: true, redact: ['ssn'] }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: '[REDACTED]', ssn: '[REDACTED]' })
+    expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: '[REDACTED]' } })
+  })
+
   it("diff: 'deep' reports nested changes by path, secrets masked", async () => {
     const { entries, options } = recorder()
     const before = (): object => ({ ...OLD, settings: { apiToken: 't', clientSecret: 's', theme: 'a' } })

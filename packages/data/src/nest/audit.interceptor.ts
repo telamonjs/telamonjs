@@ -288,7 +288,7 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
           tenantFailure = { error }
         }
         const changes =
-          options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body, { deep: options.diff === 'deep' }) : req.body
+          options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body, { deep: options.diff === 'deep', redactKeys: keys }) : req.body
         // userId is missing only when `anonymous` let the request through
         const entry = {
           ...(tenantId != null && { tenantId }),

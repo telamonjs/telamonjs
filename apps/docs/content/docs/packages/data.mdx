@@ -422,7 +422,7 @@ redactPayload(body, { keys: ['token', 'apikey'], match: 'exact' })   // masks To
 `computeDiff(before, after)` returns the fields of `after` that changed, as `{ key: { old, new } }`.
 It reads only the keys of `after`, so a partial DTO works; `null` equals `undefined`, dates compare
 by instant, a Decimal or numeric string compares as a number, and nested objects and arrays compare
-by content (key order does not count). `'[REDACTED]'`, the mask of `redactPayload`, is never a change. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
+by content (key order does not count). `'[REDACTED]'`, the mask of `redactPayload`, is not a change in a secret key (`{ redactKeys }` when you redact with your own list); in any other key it is a value. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
 already load the record, for an `UPDATE` row with before and after:
 
 ```ts
