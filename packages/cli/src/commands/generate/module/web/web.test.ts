@@ -728,6 +728,41 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
   })
 })
 
+describe('planWeb — no menu entry', () => {
+  /** The fixture app with its menu written by hand elsewhere: no config/menu.ts. */
+  function railApp(): string {
+    const root = copyFixture()
+    rmSync(join(root, 'apps/web/src/config/menu.ts'))
+    return root
+  }
+  const written = (p: GenerationPlan) => p.split().created.filter(path => path.includes('config/menu'))
+
+  it('without an opt-out, an app with no config/menu.ts is warned for every module', async () => {
+    const { warnings } = await plan(railApp())
+    expect(warnings.some(w => w.includes('config/menu.ts'))).toBe(true)
+  })
+
+  it('menu: false in telamonjs.config.ts: nothing written, nothing warned; the modules keep their icon', async () => {
+    const root = railApp()
+    writeFileSync(join(root, 'telamonjs.config.ts'), "import { defineConfig } from '@telamonjs/cli/module'\nexport default defineConfig({ menu: false })\n")
+    const p = await plan(root)
+    expect(p.warnings).toEqual([])
+    expect(written(p)).toEqual([])
+    expect(p.read(join(root, 'apps/web/src/app/admin/communities/page.tsx'))).toContain('icon="Home"')
+  })
+
+  it('menu.entry: false: that module only', async () => {
+    const root = copyFixture()
+    const def = join(root, 'telamonjs/modules/communities.ts')
+    writeFileSync(def, readFileSync(def, 'utf-8').replace('menu: { ', 'menu: { entry: false, '))
+    const p = await plan(root)
+    const menu = p.read(join(root, 'apps/web/src/config/menu.ts'))
+    expect(menu).not.toContain("href: '/admin/communities'")
+    expect(menu).toContain("href: '/admin/orders'")
+    expect(p.read(join(root, 'apps/web/src/app/admin/communities/page.tsx'))).toContain('icon="Home"')
+  })
+})
+
 describe('planWeb — list.rowHref', () => {
   it('the row is a link to the detail page: no arrow repeats it, the view dialog stays in the "..." menu; it type-checks', async () => {
     const root = copyFixture()

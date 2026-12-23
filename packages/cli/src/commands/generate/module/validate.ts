@@ -328,10 +328,11 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     }
   }
   if (d.menu !== undefined) {
-    if (!isObj(d.menu)) add('menu', 'must be { icon?, group?, order? }')
+    if (!isObj(d.menu)) add('menu', 'must be { icon?, group?, order?, entry? }')
     else {
       for (const k of ['icon', 'group']) if (d.menu[k] !== undefined && !isText(d.menu[k])) add(`menu.${k}`, 'must be a non-empty string')
       if (d.menu.order !== undefined && typeof d.menu.order !== 'number') add('menu.order', 'must be a number')
+      if (d.menu.entry !== undefined && typeof d.menu.entry !== 'boolean') add('menu.entry', 'must be a boolean (false: no menu entry)')
     }
   }
   if (d.color !== undefined && !(COLORS as readonly unknown[]).includes(d.color)) add('color', `must be one of: ${COLORS.join(', ')}`)

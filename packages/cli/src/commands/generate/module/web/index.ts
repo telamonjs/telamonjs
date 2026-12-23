@@ -76,7 +76,7 @@ export async function planWeb(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   await emit(join(dir, 'config.custom.tsx'), preset.render('web.config.custom', mod, () => renderConfigCustom(mod)), undefined, true)
   if (standalone) {
     await emit(join(dir, 'page.tsx'), preset.render('web.page', mod, () => renderPage(mod, ctx.sharedPackage, preset)))
-    await planMenu(plan, mod, ctx, emit)
+    if (ctx.config.menu !== false && mod.menu.entry !== false) await planMenu(plan, mod, ctx, emit)
   }
   if (mod.detail) await planDetail(plan, mod, ctx, emit)
   for (const p of mod.parents) if (p.tab) await planChildTab(plan, mod, p.field, ctx, emit)

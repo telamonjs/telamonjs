@@ -393,6 +393,14 @@ filters and search leave dragging on); `page.tsx` keeps dragging off until the U
 filters by the `within` parent, the parent's tab drags at once. Refused with
 `readOnly`, `insertOnly`, an optional field or a `unique` holding it.
 
+## No menu entry
+
+Every module with a page of its own gets an entry in `src/config/menu.ts` (or
+`src/config/menu/`), also without `menu` in its definition. `menu: { entry: false }`
+leaves one module out. An app that writes its areas by hand somewhere else sets
+`defineConfig({ menu: false })`: no entry, no warning, and each module's `menu.icon`
+still heads its page and dialogs. An entry written by an earlier run is not removed.
+
 ## The dialogs
 
 A row click opens the view dialog (`dialogs.view`, `?view=<id>`) on every list,

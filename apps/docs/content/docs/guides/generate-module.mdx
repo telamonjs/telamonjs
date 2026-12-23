@@ -269,6 +269,18 @@ status filter. An unknown id or rows of two parents answer 400, and a new row go
 by the parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once. It is refused
 with `readOnly`, `insertOnly`, an optional field or a `unique` that holds the field.
 
+**No menu entry.** Every module with its own page gets an entry in `src/config/menu.ts`, also without
+`menu` in the definition. `menu: { icon: 'Receipt', entry: false }` leaves one module out. An app that
+writes its areas by hand (a rail, for example) and has no `config/menu.ts` turns the entries off for
+every module:
+
+```ts title="telamonjs.config.ts"
+export default defineConfig({ i18n: { source: 'en' }, menu: false })
+```
+
+Nothing is written and nothing is warned; each module's `menu.icon` still heads its page and dialogs.
+An entry an earlier run wrote is yours to delete.
+
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit
 and create dialogs share a rich header: the menu icon in the definition's `color`, the `display`

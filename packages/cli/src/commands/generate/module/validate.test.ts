@@ -368,6 +368,8 @@ describe('validateModule', () => {
     it('menu keys are typed', () => {
       expectIssue(d => (d.menu = { icon: 3 }), 'menu.icon', /non-empty string/)
       expectIssue(d => (d.menu = { order: 'first' }), 'menu.order', /number/)
+      expectIssue(d => (d.menu = { entry: 'no' }), 'menu.entry', /boolean/)
+      expect(issuesOf(d => (d.menu = { icon: 'Home', entry: false }))).toEqual([])
     })
 
     it('color is a color preset of the dialog headers', () => {

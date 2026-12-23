@@ -16,6 +16,8 @@ import { assertValidModule } from './validate.js'
 export interface ResolvedModuleConfig {
   modulesDir: string
   i18n: { source: string }
+  /** Set when no module gets a menu entry. */
+  menu?: false
   presets: ModulePreset[]
   /** `presets` composed in order (design §4.3). */
   preset: ComposedPreset
@@ -125,12 +127,14 @@ function resolveConfig(value: unknown, file: string): ResolvedModuleConfig {
   const i18n = c.i18n as { source?: unknown } | undefined
   if (i18n !== undefined && (typeof i18n !== 'object' || i18n === null)) throw fail('i18n', 'must be { source? }')
   if (i18n?.source !== undefined && typeof i18n.source !== 'string') throw fail('i18n.source', 'must be a locale, e.g. "pt-BR"')
+  if (c.menu !== undefined && typeof c.menu !== 'boolean') throw fail('menu', 'must be a boolean (false: no module gets a menu entry)')
   if (c.presets !== undefined && !Array.isArray(c.presets)) throw fail('presets', 'must be an array of definePreset({ … })')
   const presets = (c.presets ?? []) as unknown[]
   presets.forEach((p, i) => assertValidPreset(p, (key, message) => fail(`presets[${i}]${key}`, message)))
   return {
     modulesDir: (c.modulesDir as string | undefined) ?? DEFAULT_MODULES_DIR,
     i18n: { source: (i18n?.source as string | undefined) ?? 'pt-BR' },
+    ...(c.menu === false ? { menu: false as const } : {}),
     presets: presets as ModulePreset[],
     preset: composePresets(presets as ModulePreset[]),
   }

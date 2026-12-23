@@ -178,7 +178,7 @@ validator); a definition uses the kind's name as `type`.
 | `detail` | `{ tabs: [{ id, label, order }], layout?, defaultTab? }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub. `layout`: `'tabs'` (default: horizontal tabs, each with its icon) or `'rail'` (the sections on a vertical rail with icons, `AdminPortal`, opening on an "All sections" launcher). `defaultTab` (rail only): the section a URL without `?tab` opens instead, `'data'`, a declared tab or a sub-resource's; the launcher stays on the rail at `?tab=all` (`all` is reserved). Needs the `@telamonjs/ui` that accepts `defaultTab` with `allowNone` |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write?, extra? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines. `extra`, `[{ code, description }]`, lists codes the module's hand-written code uses (a custom endpoint, the writes of a `readOnly` module): each gets a catalog line and is never dropped as a stale default |
-| `menu` | `{ icon?, group?, order? }`; `icon` is a name from the app's icon registry, also the icon of the dialog headers |
+| `menu` | `{ icon?, group?, order?, entry? }`; `icon` is a name from the app's icon registry, also the icon of the dialog headers. Without `menu` the module still gets an entry (no icon, top level); `entry: false` writes none. An app whose menu is not `src/config/menu.ts` sets `menu: false` in `telamonjs.config.ts` instead, for every module |
 | `color` | the icon color of the dialog headers, a `ColorPreset` of `@telamonjs/ui` (`'emerald'`); default the first parent's, else `'blue'` |
 | `view` | `{ stats? }`: up to 4 fields shown as stat cards in the view dialog's header (`{ stats: ['total', 'dueDate'] }`); any field but `json`, `datetime` and a multiple `enum` |
 | `form` | `{ sections?, tabs? }`: the create/edit form. `sections` (`[{ label, description?, icon?, fields }]`) groups the fields under titled headings, in the order each section lists them; `label` and `description` are source-language text like labels, `icon` a Lucide name (`'MapPin'`). Every form field (one not hidden from the form) goes in exactly one section: a field missing from all of them is refused. `tabs: true` shows a tab per section in both dialogs (two or more sections; default: tabs only past 20 fields). Without `sections`, one "Details" section with every field. Not with `readOnly` |
@@ -190,7 +190,8 @@ validator); a definition uses the kind's name as `type`.
 
 `telamonjs.config.ts` (optional, `defineConfig`): `modulesDir` (default
 `telamonjs/modules`), `i18n.source` (the locale the labels are written in,
-default `pt-BR`) and `presets`. Definitions are validated before anything is
+default `pt-BR`), `menu` (`false`: no module writes a menu entry, nor warns about
+a missing `src/config/menu.ts`) and `presets`. Definitions are validated before anything is
 planned; every error names the file and the key.
 
 ### Generated and owned files

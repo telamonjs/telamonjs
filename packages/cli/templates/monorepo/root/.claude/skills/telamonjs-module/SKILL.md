@@ -222,7 +222,8 @@ export default defineModule({
   `detail.defaultTab: 'data'` (rail only) opens the hub on that section instead of the launcher, which stays on
   the rail at `?tab=all` (a declared or sub-resource tab id; never a tab named `all`).
 - **`menu`**: `icon` is a name from `apps/web/src/lib/icons.ts`; add the icon there, or it renders as a
-  circle. `group` and `order` place the entry. The icon also heads the module's dialogs.
+  circle. `group` and `order` place the entry. The icon also heads the module's dialogs. `entry: false`
+  writes no entry for the module; `defineConfig({ menu: false })`, for none (a menu written elsewhere).
 - **The dialogs come with the list.** A row click opens the view dialog, edit and delete in its footer
   when the row allows them; every list has it, `readOnly` ones too. View, edit and create share a header
   built from the definition: the icon, the `display` field as title, a second column as subtitle, the

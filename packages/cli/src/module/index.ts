@@ -384,8 +384,11 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
    * gets a catalog line in `rbac.ts` and is never dropped as a stale default.
    */
   permissions?: { read?: string; write?: string; extra?: Array<{ code: string; description: string }> }
-  /** `icon` is a name from the app's icon registry; also the icon of the dialog headers. */
-  menu?: { icon?: string; group?: string; order?: number }
+  /**
+   * `icon` is a name from the app's icon registry; also the icon of the dialog headers.
+   * `entry: false` writes no menu entry (every module: `menu: false` in `defineConfig`).
+   */
+  menu?: { icon?: string; group?: string; order?: number; entry?: boolean }
   /** The icon color of the dialog headers. Default: the first parent's, else `'blue'`. */
   color?: ModuleColor
   /** The view dialog a row click opens: the record's fields read-only, edit from its footer. */
@@ -534,7 +537,7 @@ export interface NormalizedModule {
   parents: Array<{ field: string; module: string; tab?: { label: string; order: number }; standalone: boolean }>
   /** `extra`: `[]` without `permissions.extra`. */
   permissions: { read: string; write: string; extra: Array<{ code: string; description: string }> }
-  menu: { icon?: string; group?: string; order?: number }
+  menu: { icon?: string; group?: string; order?: number; entry?: boolean }
   /** The dialog headers' icon: `menu.icon`, else the first parent's, else `'FileText'`. */
   icon: string
   /** The dialog headers' icon color: `color`, else the first parent's, else `'blue'`. */
@@ -802,6 +805,11 @@ export interface ModuleConfig {
   modulesDir?: string
   /** `source` defaults to `pt-BR`: the locale the definitions' labels are written in. */
   i18n?: { source?: string }
+  /**
+   * `false`: no module writes a menu entry, for an app whose menu is not
+   * `src/config/menu.ts`. The modules' `menu.icon` still heads their pages. Default `true`.
+   */
+  menu?: boolean
   presets?: ModulePreset[]
 }
 
