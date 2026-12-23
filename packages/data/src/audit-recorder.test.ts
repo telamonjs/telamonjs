@@ -53,6 +53,23 @@ describe('createAuditRecorder', () => {
     })
   })
 
+  describe('Rendering — where from', () => {
+    it('ipAddress and userAgent of the input are on the record', async () => {
+      const { rows, options } = store()
+      await createAuditRecorder(options).record({ ...read, ipAddress: '203.0.113.7', userAgent: 'curl/8' })
+      expect(rows).toEqual([
+        { userId: 'u-1', action: 'READ', entityType: 'customers', entityId: 'c-1', ipAddress: '203.0.113.7', userAgent: 'curl/8' },
+      ])
+    })
+
+    it('a missing header (null) leaves the key out', async () => {
+      const { rows, options } = store()
+      await createAuditRecorder(options).record({ ...read, ipAddress: undefined, userAgent: null })
+      expect(rows[0]).not.toHaveProperty('ipAddress')
+      expect(rows[0]).not.toHaveProperty('userAgent')
+    })
+  })
+
   describe('State Management', () => {
     it('tenant fills tenantId from the resolver, sync or async', async () => {
       const sync = store({ tenant: () => 't-1' })

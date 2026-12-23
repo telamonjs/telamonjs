@@ -167,6 +167,9 @@ export interface AuditRecord<Subject extends string = string> {
   entityId?: string
   /** The input's metadata, redacted. */
   metadata?: unknown
+  /** The input's, when given. */
+  ipAddress?: string
+  userAgent?: string
   /** The subjects the record concerns, without empty values; absent when none is left. */
   subjects?: Partial<Record<Subject, string>>
 }
@@ -180,6 +183,9 @@ export interface AuditRecordInput<Subject extends string = string> {
   entityId?: string
   /** What else matters (the field revealed, the filters of an export); secrets are redacted. */
   metadata?: object
+  /** Where the request came from. The recorder reads no request: pass both; an empty value is left out. */
+  ipAddress?: string | null
+  userAgent?: string | null
   /** Domain subjects the record concerns, e.g. `{ customerId }`: one indexed column each in the table. */
   subjects?: Partial<Record<Subject, string | null | undefined>>
   /** Wins over the `tenant` resolver: a job with no request context passes it. */
@@ -260,6 +266,8 @@ export function createAuditRecorder<Subject extends string = string>(
       entityType,
       ...(entityId !== undefined && { entityId }),
       ...(input.metadata !== undefined && { metadata: redactPayload(input.metadata, keys) }),
+      ...(input.ipAddress && { ipAddress: input.ipAddress }),
+      ...(input.userAgent && { userAgent: input.userAgent }),
       ...(Object.keys(subjects).length > 0 && { subjects }),
     }
     if (!dedup || !deduplicated.includes(action)) {

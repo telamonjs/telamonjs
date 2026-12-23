@@ -472,6 +472,8 @@ await audit.record({
 - **Subjects**: the type parameter names the domain subjects a record can link to, one indexed
   column each in your table, so "everything that touched customer X" is one query. Empty values are
   dropped; with none left the record has no `subjects`.
+- **Where from**: `ipAddress` and `userAgent` of the input go on the record as given. The recorder
+  reads no request, so pass both from yours; an empty value is left out.
 - **Dedup**: with `dedup`, the same actor, action, entity type, id and tenant within `minutes` is
   written once (`record()` resolves `false` for the swallowed ones). Only `dedup.actions` are
   deduplicated (default `['READ']`): every other action is always written. The window is in memory,
