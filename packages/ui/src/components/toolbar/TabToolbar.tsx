@@ -887,6 +887,7 @@ function TabToolbarFilterSelect({
           return (
             <button
               key={opt.value}
+              aria-pressed={isActive}
               onClick={() => {
                 onChange(
                   isAllOption

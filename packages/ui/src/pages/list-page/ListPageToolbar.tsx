@@ -287,6 +287,7 @@ export function ListPageToolbar<TData>({
               data-testid={`list-filter-option-${f.key}-${o.value}`}
               variant='outline'
               size='sm'
+              aria-pressed={current === o.value}
               className={cn(
                 'h-7 gap-1.5',
                 current === o.value &&

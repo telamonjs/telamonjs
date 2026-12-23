@@ -7,7 +7,7 @@
  * controls (Spacer, Counter, Add, Refresh) must therefore live in a single
  * `col-span-2 lg:contents` flex group, same pattern as the filters row.
  */
-import { act, render, screen, cleanup } from '@testing-library/react'
+import { act, fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ListPageToolbar } from './ListPageToolbar'
 import { msg } from '../../i18n/msg'
@@ -199,6 +199,15 @@ describe('ListPageToolbar levels (7.14)', () => {
     expect(screen.getByTestId('filter-button-ABERTA')).toBeInTheDocument()
     expect(screen.queryByTestId('filter-button-PENDENTE')).toBeNull()
     expect(screen.getByTestId('list-filters-trigger')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['PENDENTE', 'true'],
+    ['ABERTA', 'false'],
+  ])('a `more` option in the panel says whether it is on (status %s)', (status, pressed) => {
+    renderLevels({ toolbarFilters: { status } })
+    fireEvent.click(screen.getByTestId('list-filters-trigger'))
+    expect(screen.getByTestId('list-filter-option-status-PENDENTE')).toHaveAttribute('aria-pressed', pressed)
   })
 
   it('active `more` option and activeFilters become removable chips', () => {
