@@ -156,11 +156,16 @@ export function redactPayload(
 /**
  * One explicit audit row (a read of sensitive data, a domain action), ready
  * for the app to persist. Keys that were not given are absent.
+ * `AuditRecord<Subject, true>` is what a recorder built with `system: true`
+ * writes: `userId` may be null there. Plain `AuditRecord` keeps it a string.
  */
-export interface AuditRecord<Subject extends string = string> {
+export interface AuditRecord<Subject extends string = string, System extends boolean = false> {
   /** From the `tenant` resolver, or the input's `tenantId`. */
   tenantId?: string
-  userId: string
+  /** `null` only with `system: true`, for an actor that is not a user. */
+  userId: System extends true ? string | null : string
+  /** The label of an actor that is not a user, e.g. `job:sync-prices`. */
+  actorLabel?: string
   impersonatedBy?: string
   action: string
   entityType: string
@@ -174,9 +179,9 @@ export interface AuditRecord<Subject extends string = string> {
   subjects?: Partial<Record<Subject, string>>
 }
 
-export interface AuditRecordInput<Subject extends string = string> {
-  /** Who acts. */
-  actor: { id: string; impersonatedBy?: string }
+export interface AuditRecordInput<Subject extends string = string, System extends boolean = false> {
+  /** Who acts. With `system: true` also a job or a webhook, named by its label: `{ id: null, label: 'job:sync-prices' }`. */
+  actor: { id: string; impersonatedBy?: string } | (System extends true ? { id: null; label: string } : never)
   /** `READ`, `REVEAL`, `EXPORT`, or any domain action. */
   action: string
   entityType: string
@@ -197,12 +202,19 @@ export interface AuditRecordInput<Subject extends string = string> {
   dedupKey?: string
 }
 
-export interface AuditRecorderOptions<Subject extends string = string, Tx = never> {
+export interface AuditRecorderOptions<Subject extends string = string, Tx = never, System extends boolean = false> {
   /**
    * Persists one record. A rejection rejects `record()`. `tx` is the transaction
    * the call passed (`record(input, { tx })`): write through it when it is there.
    */
-  write: (record: AuditRecord<Subject>, context: { tx?: Tx }) => unknown
+  write: (record: AuditRecord<Subject, System>, context: { tx?: Tx }) => unknown
+  /**
+   * Also take actors that are not users (`{ id: null, label }`): their record
+   * has `userId: null` and `actorLabel`, so `write` gets `AuditRecord<Subject, true>`
+   * and the table needs a nullable `userId` and a column for the label.
+   * Default `false`: the types refuse such an actor.
+   */
+  system?: System
   /** The app's tenant resolver; `null`/`undefined` leaves `tenantId` out. A throw rejects `record()`. */
   tenant?: () => string | null | undefined | Promise<string | null | undefined>
   /**
@@ -222,7 +234,9 @@ export interface AuditRecorderOptions<Subject extends string = string, Tx = neve
     recent?: (
       key: {
         tenantId: string | null
-        userId: string
+        userId: AuditRecord<Subject, System>['userId']
+        /** Only for an actor that is not a user, whose `userId` is null. */
+        actorLabel?: string
         action: string
         entityType: string
         entityId: string | null
@@ -235,7 +249,7 @@ export interface AuditRecorderOptions<Subject extends string = string, Tx = neve
   redact?: string[]
 }
 
-export interface AuditRecorder<Subject extends string = string, Tx = never> {
+export interface AuditRecorder<Subject extends string = string, Tx = never, System extends boolean = false> {
   /**
    * Records one action; resolves `false` when the dedup window swallowed it.
    * Rejects when the tenant resolver or `write` fails: await it before
@@ -247,7 +261,7 @@ export interface AuditRecorder<Subject extends string = string, Tx = never> {
    * swallowed. Audit last in the transaction, or look the window up in the
    * store (`dedup.recent`), where a rolled-back row does not exist.
    */
-  record: (input: AuditRecordInput<Subject>, context?: { tx?: Tx }) => Promise<boolean>
+  record: (input: AuditRecordInput<Subject, System>, context?: { tx?: Tx }) => Promise<boolean>
 }
 
 /**
@@ -266,24 +280,31 @@ export interface AuditRecorder<Subject extends string = string, Tx = never> {
  *   metadata: { field: 'taxId' }, subjects: { customerId: id } })
  * ```
  */
-export function createAuditRecorder<Subject extends string = string, Tx = never>(
-  options: AuditRecorderOptions<Subject, Tx>
-): AuditRecorder<Subject, Tx> {
+export function createAuditRecorder<Subject extends string = string, Tx = never, System extends boolean = false>(
+  options: AuditRecorderOptions<Subject, Tx, System>
+): AuditRecorder<Subject, Tx, System> {
   const keys = [...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])]
   const { dedup } = options
   const deduplicated = dedup?.actions ?? ['READ']
   // ponytail: per-process window, pruned past 10k keys; `dedup.recent` shares it across instances.
   const windows = new Map<string, number>()
 
-  const record = async (input: AuditRecordInput<Subject>, context: { tx?: Tx } = {}): Promise<boolean> => {
+  const record = async (input: AuditRecordInput<Subject, System>, context: { tx?: Tx } = {}): Promise<boolean> => {
     const tenantId = input.tenantId ?? (await options.tenant?.()) ?? undefined
-    const { actor, action, entityType, entityId } = input
+    const { action, entityType, entityId } = input
+    // The two shapes behind the conditional type, which does not narrow
+    const actor: { id: string | null; label?: string; impersonatedBy?: string } = input.actor
+    // userId is null only when `system` let the actor through
+    const who = { userId: actor.id, ...(actor.id === null && { actorLabel: actor.label }) } as Pick<
+      AuditRecord<Subject, System>,
+      'userId' | 'actorLabel'
+    >
     const subjects = Object.fromEntries(
       Object.entries(input.subjects ?? {}).filter(([, value]) => value != null)
     ) as Partial<Record<Subject, string>>
-    const entry: AuditRecord<Subject> = {
+    const entry: AuditRecord<Subject, System> = {
       ...(tenantId != null && { tenantId }),
-      userId: actor.id,
+      ...who,
       ...(actor.impersonatedBy && { impersonatedBy: actor.impersonatedBy }),
       action,
       entityType,
@@ -301,7 +322,7 @@ export function createAuditRecorder<Subject extends string = string, Tx = never>
     const now = Date.now()
     const key = {
       tenantId: tenantId ?? null,
-      userId: actor.id,
+      ...who,
       action,
       entityType,
       entityId: entityId ?? null,
@@ -312,7 +333,7 @@ export function createAuditRecorder<Subject extends string = string, Tx = never>
       await options.write(entry, context)
       return true
     }
-    const id = JSON.stringify(Object.values(key))
+    const id = JSON.stringify(key)
     if ((windows.get(id) ?? 0) > now) return false
     await options.write(entry, context)
     // Opened after the write: two reads at once are both written, but none is lost to a write that fails.

@@ -498,6 +498,21 @@ await audit.record({
   //   ...(dedupKey && { metadata: { path: ['field'], equals: dedupKey } }) }
   ```
 
+- **System actions** (a job, a webhook): `system: true` also takes an actor without an id,
+  `{ id: null, label: 'job:sync-prices' }`. Its record has `userId: null` and the label in
+  `actorLabel`, and dedup tells such actors apart by the label. The table needs a nullable `userId`
+  and an `actorLabel` column, and `write` is typed with `AuditRecord<Subject, true>`, where `userId`
+  is `string | null`. Without the option `userId` stays `string` and the types refuse the actor:
+
+  ```ts
+  const audit = createAuditRecorder({
+    system: true,
+    write: ({ subjects, ...record }) => prisma.auditLog.create({ data: record }), // userId: string | null
+  })
+  await audit.record({ actor: { id: null, label: 'job:sync-prices' }, action: 'SYNC', entityType: 'products' })
+  ```
+
+  With explicit type parameters it is the third: `createAuditRecorder<'customerId', Prisma.TransactionClient, true>`.
 - **Transactions**: name the client's type and pass `{ tx }` per call; `write` gets it, so the record
   commits or rolls back with the work it audits:
 

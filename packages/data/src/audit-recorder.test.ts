@@ -110,6 +110,48 @@ describe('createAuditRecorder', () => {
     })
   })
 
+  describe('Interactions — system actors', () => {
+    const job = { id: null, label: 'job:sync-prices' } as const
+
+    it('system: true takes an actor without an id: userId null and its label on the record', async () => {
+      const rows: AuditRecord<string, true>[] = []
+      const recorder = createAuditRecorder({ system: true, write: (record) => void rows.push(record) })
+      await recorder.record({ actor: job, action: 'SYNC', entityType: 'products' })
+      await recorder.record({ actor, action: 'SYNC', entityType: 'products' })
+      expect(rows).toEqual([
+        { userId: null, actorLabel: 'job:sync-prices', action: 'SYNC', entityType: 'products' },
+        { userId: 'u-1', action: 'SYNC', entityType: 'products' },
+      ])
+    })
+
+    it('dedup uses the label: another job is another actor; recent gets it in the key', async () => {
+      const rows: unknown[] = []
+      const recorder = createAuditRecorder({ system: true, dedup: { minutes: 10 }, write: (record) => void rows.push(record) })
+      expect(await recorder.record({ ...read, actor: job })).toBe(true)
+      expect(await recorder.record({ ...read, actor: { id: null, label: 'webhook:payments' } })).toBe(true)
+      expect(await recorder.record({ ...read, actor: job })).toBe(false)
+      expect(rows).toHaveLength(2)
+
+      const recent = vi.fn(() => false)
+      await createAuditRecorder({ system: true, dedup: { minutes: 10, recent }, write: () => undefined }).record({ ...read, actor: job })
+      expect(recent).toHaveBeenCalledWith(
+        { tenantId: null, userId: null, actorLabel: 'job:sync-prices', action: 'READ', entityType: 'customers', entityId: 'c-1' },
+        expect.any(Date)
+      )
+    })
+
+    it('userId is nullable only with system: true, so typed writes keep compiling', () => {
+      expectTypeOf<AuditRecord['userId']>().toEqualTypeOf<string>()
+      expectTypeOf<AuditRecord<string, true>['userId']>().toEqualTypeOf<string | null>()
+      const strict = (record: AuditRecord): string => record.userId
+      const plain = createAuditRecorder({ write: strict })
+      // @ts-expect-error a system actor needs system: true
+      void plain.record({ actor: job, action: 'SYNC', entityType: 'products' })
+      // @ts-expect-error a write that needs a userId cannot take system records
+      createAuditRecorder({ system: true, write: strict })
+    })
+  })
+
   describe('Interactions — transaction', () => {
     interface Tx {
       insert: (row: AuditRecord) => void
