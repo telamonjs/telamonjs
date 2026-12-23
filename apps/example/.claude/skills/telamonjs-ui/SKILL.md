@@ -336,7 +336,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
 - **Permissions**: the app already mounts `PermissionsProvider` with the session's `can`
   (`src/lib/permissions.ts`, wired in `src/components/providers/LayoutProviders.tsx`). Gate with data, not
   with `if`s in JSX: `permission` on a menu item, `permissions: { view, create, edit, delete, export }` in
-  the `CrudConfig`, `permission` on an `actionsConfig.custom` action or a hub tab. Hiding is UX only: the
+  the `CrudConfig`, `permission` on an `actionsConfig.custom` action or a hub tab
+  (a denied `?tab=` in the URL is replaced by the tab shown when `onValueChange={setTab}` is passed as is). Hiding is UX only: the
   server checks the same code (`requirePermission` in a Route Handler, or the API's guard in a monorepo).
   Adding a permission: `AGENTS.md`, "Roles and permissions".
 

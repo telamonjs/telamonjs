@@ -1,12 +1,24 @@
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
 type PermissionChecker = (permission: string) => boolean
 
 const PermissionsContext = createContext<PermissionChecker | undefined>(
   undefined
 )
+
+/** Checkers that granted something at least once. */
+const grantedOnce = new WeakSet<PermissionChecker>()
+
+/**
+ * Whether `can` has granted anything yet. One that never did may still be waiting for the
+ * session: enough to hide things, not to act on a denial (rewrite a URL).
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- reads the provider's checker, tied to it as usePermissionChecker below
+export const hasGranted = (can: PermissionChecker): boolean => grantedOnce.has(can)
 
 export interface PermissionsProviderProps {
   /**
@@ -35,8 +47,17 @@ export interface PermissionsProviderProps {
  * ```
  */
 export function PermissionsProvider({ can, children }: PermissionsProviderProps) {
+  const checker = useMemo(() => {
+    if (!can) return undefined
+    const checked: PermissionChecker = permission => {
+      const granted = can(permission)
+      if (granted) grantedOnce.add(checked)
+      return granted
+    }
+    return checked
+  }, [can])
   return (
-    <PermissionsContext.Provider value={can}>
+    <PermissionsContext.Provider value={checker}>
       {children}
     </PermissionsContext.Provider>
   )

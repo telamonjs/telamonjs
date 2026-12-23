@@ -88,7 +88,8 @@ Any dashboard with tabs built on [ShellPage](/docs/components/shell-page) + [Adm
 <Callout type='info' title='Invalid tabs fall back'>
   If the URL carries a `?tab` value that is not in `tabs` (e.g. a tab hidden by
   permissions), the hook falls back to `defaultTab` instead of rendering an
-  empty panel.
+  empty panel. The URL keeps the stale value. To have it corrected, pass every tab here and give the
+  hidden ones a `permission` in the strip: see [Tabs by permission](/docs/components/admin-tabs#tabs-by-permission).
 </Callout>
 
 ---

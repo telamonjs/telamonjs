@@ -63,6 +63,11 @@ item's) and it shows only when the `can` of the
 
 A `value` (a `?tab=costs` link) or a default that names a denied tab opens the first tab the user may
 see; in `AdminPortal` and `ContentPortal` it opens the launcher. The denied content is never mounted.
+A `?tab=` that names a denied tab shows the first tab left and, when `onValueChange` is the `setTab`
+of [`useTabUrlSync`](/docs/hooks/use-tab-url-sync) itself, is replaced in the URL (no history entry,
+other params kept), so a copied link names the tab on screen. It waits until the checker has granted
+something: while the session loads and everything is denied, the link stays as it came.
+
 Without a provider every tab shows. This hides the tab only: the API must check the permission too.
 
 ---

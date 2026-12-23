@@ -1,10 +1,17 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 import { useUrlSync } from './useUrlSync'
 
 /** The URL value of the no-tab stage when `allowNone` and `defaultTab` are both set. */
 const NONE_TOKEN = 'all'
+
+/**
+ * Carried by `setTab`: writes the tab over the one in the URL (history replace), and nothing when
+ * the URL names none. How a tab strip that received `setTab` as its `onValueChange` drops a
+ * `?tab=` the user may not see. Internal: not exported from the barrel.
+ */
+export const REPLACE_TAB = Symbol('replaceTab')
 
 export interface UseTabUrlSyncOptions {
   /**
@@ -120,15 +127,23 @@ export function useTabUrlSync({
     : (defaultTab ?? tabs[0])
   const activeTab = isValid ? urlTab : isNone ? null : fallback
 
-  const setTab = useCallback(
-    (value: string | null) => {
-      const next = value ?? noneToken
-      // Re-selecting the tab already in the URL is a no-op (no history entry,
-      // no navigation that could race a dialog's ?view/?edit). An implicit
-      // default (no param yet) still gets written.
-      if (getParam(paramKey) === next) return
-      setParam(paramKey, next, { replace: history === 'replace' })
-    },
+  const setTab = useMemo(
+    () =>
+      Object.assign(
+        (value: string | null) => {
+          const next = value ?? noneToken
+          // Re-selecting the tab already in the URL is a no-op (no history entry,
+          // no navigation that could race a dialog's ?view/?edit). An implicit
+          // default (no param yet) still gets written.
+          if (getParam(paramKey) === next) return
+          setParam(paramKey, next, { replace: history === 'replace' })
+        },
+        {
+          [REPLACE_TAB]: (value: string | null) => {
+            if (getParam(paramKey) !== null) setParam(paramKey, value ?? noneToken, { replace: true })
+          },
+        }
+      ),
     [getParam, setParam, paramKey, history, noneToken]
   )
 

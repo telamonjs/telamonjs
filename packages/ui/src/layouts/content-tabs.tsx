@@ -12,7 +12,7 @@ import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
 import { getIcon } from '../utils/icon'
 import { PAGE_CHROME, PageTabsContext } from './shell/page-chrome'
-import { useGrantedTabs } from './use-granted-tabs'
+import { useGrantedTabs, useReplaceDeniedTab } from './use-granted-tabs'
 
 /** Resolve string-or-component icon to a renderable component. */
 function resolveIcon(icon: string | IconComponent): IconComponent {
@@ -42,7 +42,8 @@ export interface TabItem {
   /**
    * Who sees the tab (any of them grants), checked with the `PermissionsProvider`'s `can`, as
    * `MenuItem.permission` is. Denied: the tab is gone, and a `value` or default that names it opens
-   * the first tab left (the launcher, in a `ContentPortal`). Without a provider it shows.
+   * the first tab left (the launcher, in a `ContentPortal`), and a `?tab=` that named it is replaced
+   * when `onValueChange` is `useTabUrlSync`'s `setTab`. Without a provider it shows.
    */
   permission?: string | readonly string[]
   content: React.ReactNode
@@ -164,6 +165,7 @@ export function ContentTabs({
   const requested = value ?? internalValue
   const currentValue =
     requested === undefined || isDenied(requested) ? tabs[0]?.value : requested
+  useReplaceDeniedTab(isDenied(value), currentValue, onValueChange)
   const handleValueChange = (next: string) => {
     setInternalValue(next)
     onValueChange?.(next)

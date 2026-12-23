@@ -9,7 +9,7 @@ import { useTelamonjsT, useText } from '../i18n/use-t'
 import { cardColorStyles } from '../components/cards/colors'
 import type { CardColor } from '../components/cards/types'
 import type { TabItem } from './content-tabs'
-import { useGrantedTabs } from './use-granted-tabs'
+import { useGrantedTabs, useReplaceDeniedTab } from './use-granted-tabs'
 
 export type PortalItem = TabItem & {
   /** Accent color for the icon/rail state. Default: 'blue'. */
@@ -265,6 +265,7 @@ export function ContentPortal({
   })
   const requested = isControlled ? value : internalActive
   const active = isDenied(requested) ? null : requested
+  useReplaceDeniedTab(isDenied(value), active, onValueChange)
 
   const setActive = (next: string | null) => {
     if (!isControlled) setInternalActive(next)
