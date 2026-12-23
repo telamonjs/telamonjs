@@ -40,7 +40,7 @@ describe('DialogHeaderContent on mobile', () => {
     expect(title.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('up to 3 stats: a grid of equal columns, value over label, no icon boxes', () => {
+  it('up to 3 stats: a grid of equal columns, label over value, no icon boxes', () => {
     render(<DialogHeaderContent<V> item={item} mode='view' config={config(3)} />)
     const strip = document.querySelector<HTMLElement>('[data-slot="dialog-header-stats"]')!
     expect(strip).toHaveClass('grid', 'grid-cols-3')

@@ -65,7 +65,10 @@ export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public generic default; consumers write `StatItem`/`DialogHeaderConfig` without type args and expect free item-field access (mirrors CrudConfig's documented default, see types/crud.ts)
 export interface StatItem<T = any> {
-  /** Label displayed above the value (literal or `msg()`, resolved via `useText()`; I18nText) */
+  /**
+   * What the value is, shown before it: above it in the dialog cards, "Label: value" in the
+   * `DetailHeader` badges. A literal or `msg()` (I18nText); `''` shows the value alone.
+   */
   label: I18nText
   /**
    * Value to display: literal, number, `msg()` or a function of the item that returns any of them

@@ -424,7 +424,7 @@ included), so a dialog customized once shows the same on the list and on the hub
 Its header is the view's (`dialogs.view.headerConfig`, else `header`) drawn as
 one line by `DetailHeader` (the height of `AdminHeader`): the icon, the title and
 the subtitle under it, then the status (toned) and the stats as inline badges
-("2 pets"). At the right, always in this order: the view header's own `actions`
+("Pets: 2"). At the right, always in this order: the view header's own `actions`
 (but the generated `openRecord`, which leads to this page), an Edit button
 (primary, with the `Pencil` icon, icon-only below `sm`) for users with the write
 permission (not for `readOnly` or `insertOnly`), and the maximize button. It fetches the record with

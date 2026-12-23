@@ -59,6 +59,18 @@ function StatLink<T>({
   )
 }
 
+/** The label over its value; the colon ("Type: Estimate") is for screen readers. Empty label: nothing. */
+function StatLabel<T>({ stat, text, className }: { stat: StatItem<T>; text: Text; className: string }) {
+  const label = text(stat.label)
+  if (!label) return null
+  return (
+    <p className={className}>
+      {label}
+      <span className='sr-only'>: </span>
+    </p>
+  )
+}
+
 /**
  * StatsRow Component - Inline stats displayed on the right side of header
  *
@@ -82,8 +94,8 @@ export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
 }
 
 /**
- * StatsStrip - the stats of a dialog header on a phone: value over a small
- * label, no icon boxes. Up to 3 share the width in equal columns; more scroll
+ * StatsStrip - the stats of a dialog header on a phone: a small label
+ * over the value, no icon boxes. Up to 3 share the width in equal columns; more scroll
  * sideways with snap (never clipped).
  *
  * @internal
@@ -109,15 +121,16 @@ export function StatsStrip<T>({ item, stats }: StatsGridProps<T>) {
           item={item}
           stat={stat}
           className={cn(
-            'min-w-0 rounded-md border-l-[3px] bg-card px-2.5 py-1.5',
+            // relative: holds the label's sr-only colon inside the strip's scroll
+            'relative min-w-0 rounded-md border-l-[3px] bg-card px-2.5 py-1.5',
             getColorClasses(stat.color).accentBorder,
             !fits && 'snap-start shrink-0 min-w-[6.5rem]'
           )}
         >
+          <StatLabel stat={stat} text={text} className='truncate text-[11px] text-muted-foreground' />
           <p className='truncate text-base font-bold leading-tight text-foreground'>
             {resolveValue(item, stat.value, text)}
           </p>
-          <p className='truncate text-[11px] text-muted-foreground'>{text(stat.label)}</p>
         </StatLink>
       ))}
     </div>
@@ -125,24 +138,34 @@ export function StatsStrip<T>({ item, stats }: StatsGridProps<T>) {
 }
 
 /**
- * StatBadges - each visible stat as one compact badge ("2 pets": icon, value,
- * label), for a one-line page header (`DetailHeader`). Same `value`, `hidden`
+ * StatBadges - each visible stat as one compact badge ("Pets: 2": icon, label,
+ * value), for a one-line page header (`DetailHeader`). Same `value`, `hidden`
  * and `href` resolution as the cards.
  */
 export function StatBadges<T>({ item, stats }: StatsGridProps<T>) {
   const text = useText()
   return stats.items
     .filter(stat => !isHidden(item, stat.hidden))
-    .map((stat, i) => (
-      <StatLink key={i} item={item} stat={stat} className='rounded-md'>
-        <Badge variant='secondary' data-slot='detail-stat' className='gap-1 font-normal'>
-          {renderIcon(stat.icon, 'h-3 w-3 text-muted-foreground')}
-          <span className='font-semibold'>{resolveValue(item, stat.value, text)}</span>{' '}
-          {/* the space keeps "2 pets" one phrase for screen readers (flex drops it visually) */}
-          <span>{text(stat.label)}</span>
-        </Badge>
-      </StatLink>
-    ))
+    .map((stat, i) => {
+      const label = text(stat.label)
+      return (
+        <StatLink key={i} item={item} stat={stat} className='rounded-md'>
+          <Badge variant='secondary' data-slot='detail-stat' className='gap-1 font-normal'>
+            {renderIcon(stat.icon, 'h-3 w-3 text-muted-foreground')}
+            {label && (
+              <>
+                <span>
+                  {label}
+                  <span>:</span>
+                </span>{' '}
+                {/* the space keeps "Pets: 2" one phrase for screen readers (flex drops it visually) */}
+              </>
+            )}
+            <span className='font-semibold'>{resolveValue(item, stat.value, text)}</span>
+          </Badge>
+        </StatLink>
+      )
+    })
 }
 
 /**
@@ -210,10 +233,10 @@ function StatCardInline<T>({ item, stat, text }: StatCardProps<T>) {
         </div>
 
         <div className='min-w-0'>
+          <StatLabel stat={stat} text={text} className='text-[10px] text-muted-foreground' />
           <p className='text-lg font-bold leading-none text-foreground'>
             {value}
           </p>
-          <p className='text-[10px] text-muted-foreground'>{text(stat.label)}</p>
         </div>
       </div>
     </StatLink>
@@ -249,7 +272,7 @@ function StatCardGrid<T>({ item, stat, text }: StatCardProps<T>) {
           {renderIcon(stat.icon, 'h-4 w-4 text-white')}
         </div>
         <div className='min-w-0 flex-1'>
-          <p className='text-xs text-muted-foreground truncate'>{text(stat.label)}</p>
+          <StatLabel stat={stat} text={text} className='text-xs text-muted-foreground truncate' />
           <p className='text-sm font-semibold truncate text-foreground'>
             {value}
           </p>

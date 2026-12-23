@@ -59,17 +59,17 @@ describe('DetailHeader', () => {
       expect(screen.getByText('Active')).toHaveClass('bg-green-100')
     })
 
-    it('shows each visible stat as one inline badge: value and label', () => {
+    it('shows each visible stat as one inline badge: label and value', () => {
       inShell(<DetailHeader config={config} item={owner} />)
-      expect(screen.getByText('pets').closest('[data-slot="detail-stat"]')).toHaveTextContent('2 pets')
-      expect(screen.getByText('visits').closest('[data-slot="detail-stat"]')).toHaveTextContent('5 visits')
+      expect(screen.getByText('pets').closest('[data-slot="detail-stat"]')).toHaveTextContent('pets: 2')
+      expect(screen.getByText('visits').closest('[data-slot="detail-stat"]')).toHaveTextContent('visits: 5')
       expect(screen.queryByText('hidden')).not.toBeInTheDocument()
     })
 
     it('a stat with href is a link', () => {
       inShell(<DetailHeader config={config} item={owner} />)
       expect(screen.getByRole('link')).toHaveAttribute('href', '/pets?owner=7')
-      expect(screen.getByRole('link')).toHaveTextContent('2 pets')
+      expect(screen.getByRole('link')).toHaveTextContent('pets: 2')
     })
 
     it('resolves msg() title, label and stat values', () => {
@@ -85,7 +85,7 @@ describe('DetailHeader', () => {
         { wrapper: withAppMessages({ owners: { one: 'Owner', pets: 'pets', count: '{count} total' } }) }
       )
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Owner')
-      expect(screen.getByText('pets').closest('[data-slot="detail-stat"]')).toHaveTextContent('2 total pets')
+      expect(screen.getByText('pets').closest('[data-slot="detail-stat"]')).toHaveTextContent('pets: 2 total')
     })
   })
 

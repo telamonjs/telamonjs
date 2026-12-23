@@ -9,7 +9,7 @@ built on it. It takes the same `DialogHeaderConfig` as the dialogs (usually the 
 
 - **Left:** the icon, the title (the page's `h1`, truncated when long) and the subtitle under it, small.
 - **After the title:** the status (`badge`) as a `StatusBadge` in its tone (`tones`/`getTone`), and
-  each `stats` item as a compact badge, value then label ("2 pets"). On narrow screens the badges wrap
+  each `stats` item as a compact badge, label then value ("Pets: 2"; an empty `label` leaves the value alone). On narrow screens the badges wrap
   under the title.
 - **Right, always in this order:** `config.actions`, the `actions` prop (e.g. Edit) and the maximize
   button, which toggles the [ShellPage](/docs/components/shell-page) fullscreen.
