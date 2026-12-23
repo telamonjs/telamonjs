@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, type PointerEvent } from 'react'
 
 const CLOSE_DELAY = 300
-/** Window in which a pointerdown on the trigger counts as the click behind onOpenChange */
+/** How long a press on the trigger may last and still count as the click behind onOpenChange */
 const CLICK_WINDOW_MS = 1000
 
 interface UseHoverPopoverOptions {
@@ -20,13 +20,18 @@ interface UseHoverPopoverOptions {
  * and close what the hover had just opened ("opens every other click"). Now a
  * click on a hover-opened trigger keeps it open; a click on a click-opened
  * one still toggles. Touch has no hover, so it keeps the plain toggle.
+ *
+ * One click may ask for the close more than once: a DropdownMenu trigger toggles
+ * on pointerdown, then the dismissable layer sees the same press (and the focus
+ * it moves) as outside the content. All of them are ignored until the click ends.
  */
 export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   const { disabled = false, onOpenChange, keepOpen } = options
   const [open, setOpenState] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openedByHover = useRef(false)
-  const lastPointerDown = useRef(0)
+  /** When the press that must not close a hover-opened popover began; 0: none */
+  const keepingPress = useRef(0)
   const lastPointerType = useRef<string | undefined>(undefined)
   const keepOpenRef = useRef(keepOpen)
   useEffect(() => {
@@ -43,12 +48,7 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   const setOpen = useCallback(
     (next: boolean) => {
       clearTimer()
-      const fromClick = Date.now() - lastPointerDown.current < CLICK_WINDOW_MS
-      lastPointerDown.current = 0
-      if (!next && fromClick && openedByHover.current) {
-        openedByHover.current = false
-        return
-      }
+      if (!next && Date.now() - keepingPress.current < CLICK_WINDOW_MS) return
       if (!next) openedByHover.current = false
       setOpenState(next)
       onOpenChange?.(next)
@@ -90,7 +90,17 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
     onMouseLeave: handleLeave,
     onPointerDown: (event?: PointerEvent) => {
       lastPointerType.current = event?.pointerType
-      lastPointerDown.current = Date.now()
+      keepingPress.current = openedByHover.current ? Date.now() : 0
+      // from here on it is open by click: the next press toggles
+      openedByHover.current = false
+      if (!keepingPress.current) return
+      // After the click's own handlers (Popover toggles there), a close is a close again
+      // (an item chosen, Esc). Capture: a stopPropagation in the app does not hide the click.
+      document.addEventListener(
+        'click',
+        () => setTimeout(() => (keepingPress.current = 0)),
+        { once: true, capture: true }
+      )
     }
   }
 
