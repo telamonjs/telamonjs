@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.73.0, cli 1.28.1 (2026-12-23)
+
+- `@telamonjs/ui` rows that open in place: `expand` in `InfiniteList`, `DataTable` and `list.expand` of a `CrudConfig`. An arrow opens the row and `render` shows what goes under it, mounted only while it is open: one block (`layout: 'content'`) or `SubRow`s aligned to the columns (`layout: 'rows'`), also inside the mobile cards. The row click keeps doing what it did. Guide: https://telamonjs.com/docs/components/expandable-rows. `DataTable`'s `enableExpandableRows` and `expandableRowContent` keep working and are deprecated; **check after updating** tests that find their arrow by its old Portuguese name or by its place after the first column.
+- `@telamonjs/cli` a new app's roles list opens each role to show its permissions, and the `telamonjs-ui` and `telamonjs-module` skills cover `expand`.
+
 ## ui 1.72.0, data 1.10.0, cli 1.28.0 (2026-12-22)
 
 - `@telamonjs/ui` lists: row actions stay pinned to the right edge of a table wider than its box; `maxInline` counts only the actions a row shows; a custom action with the id `delete` gets the row; an empty list says "No results found" under a Filters-panel filter, which also turns `list.reorder` off; a late URL write no longer brings back the previous tab; phone cards render a column's `cell`. Headers: actions wrapped in `<HeaderAction priority="low">` move to a "⋯" menu before the title is squeezed, stats read label first ("Type: Estimate"), and dialogs on phones have an accessible name and a title of up to two lines. Forms: an empty `color` field no longer looks black, a `float` at rest shows the thousands separator, and `FileUpload` without an endpoint says "Selected, not sent yet" (new `hint`). New props: `StatCard` and `Progress` `tone`, `TabItem.permission`, `SemanticCard.bodyClassName`, `BarChart` `maxBarSize` and `tickFontSize`, `AuditChangesViewer.unredactKeys`, `badgeHref` and `badgeLabel` on menu items, more `helpTarget`s, and the `--rail-active` CSS variable. **Check after updating**: tests that read a header stat, a `float` field or the raw value on a phone card, and code that typed `StatCardProps['color']` as required.

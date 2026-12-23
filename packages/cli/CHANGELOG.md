@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.1
+
+### Patch Changes
+
+- d72dc14: The roles list of a new app opens each role in place to show the permissions it grants (`list.expand`). The `telamonjs-ui` and `telamonjs-module` skills explain when and how to use rows that open.
+
 ## 1.28.0
 
 ### Minor Changes
