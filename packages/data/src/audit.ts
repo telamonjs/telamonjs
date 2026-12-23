@@ -13,16 +13,31 @@ export interface ComputeDiffOptions {
    * compares as a number and dates still compare by instant.
    */
   strict?: boolean
+  /**
+   * Nested plain objects are reported per changed key, by dotted path:
+   * `{ 'address.city': { old, new } }`. A nested key left out of `after` counts
+   * as `null`; arrays stay one value. Default `false`: a nested object is one value.
+   */
+  deep?: boolean
 }
 
 const DIFF_IGNORE = ['createdAt', 'updatedAt']
+const REDACTED = '[REDACTED]'
 
 const isDecimal = (value: unknown): value is { toNumber(): number } =>
   typeof value === 'object' && value !== null && typeof (value as { toNumber?: unknown }).toNumber === 'function'
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
 const isNumeric = (value: unknown): boolean => typeof value === 'number' || typeof value === 'bigint'
 
 function changed(before: unknown, after: unknown, strict: boolean): boolean {
+  // The client sent back the mask it was shown: nobody typed a value
+  if (after === REDACTED) return false
   if (before == null || after == null) return (before == null) !== (after == null)
   if (before instanceof Date || after instanceof Date) {
     return new Date(before as Date | string).getTime() !== new Date(after as Date | string).getTime()
@@ -32,6 +47,9 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
   if (strict && (isNumeric(a) || isNumeric(b)) && typeof a !== typeof b) return true
   if (typeof a === 'number' || typeof b === 'number') return Number(a) !== Number(b)
   if (typeof a === 'bigint' || typeof b === 'bigint') return String(a) !== String(b)
+  // Inside a nested value '1' is not 1, as in its JSON; key order does not count (jsonb reorders)
+  if (Array.isArray(a) && Array.isArray(b)) return a.length !== b.length || a.some((item, i) => changed(item, b[i], true))
+  if (isPlainObject(a) && isPlainObject(b)) return Object.keys({ ...a, ...b }).some((key) => changed(a[key], b[key], true))
   if (typeof a === 'object' || typeof b === 'object') return JSON.stringify(a) !== JSON.stringify(b)
   return a !== b
 }
@@ -40,7 +58,9 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
  * The fields of `after` whose value differs from `before`, as `{ key: { old, new } }`
  * (`{}` when nothing changed). Reads only the keys of `after`, so a partial DTO
  * works, and skips its `undefined` values. Shallow: a nested object or array is
- * one value, compared as JSON. `null` equals `undefined`; dates compare by
+ * one value, compared by content (`deep` reports a nested object per key). A
+ * value that is `redactPayload`'s own mask (`'[REDACTED]'`) is not a change: it is
+ * a form sent back as shown. `null` equals `undefined`; dates compare by
  * instant (Date or ISO string); a Decimal-like (`toNumber()`) or numeric string
  * compares as a number (`strict` makes `'1'` vs `1` a change). `computeChanges`
  * returns the same result as `{ before, after }`.
@@ -52,12 +72,18 @@ function changed(before: unknown, after: unknown, strict: boolean): boolean {
  */
 export function computeDiff(before: object, after: object, options: ComputeDiffOptions = {}): Record<string, FieldChange> {
   const ignore = options.ignore ?? DIFF_IGNORE
-  const old = before as Record<string, unknown>
   const diff: Record<string, FieldChange> = {}
-  for (const [key, value] of Object.entries(after)) {
-    if (value === undefined || ignore.includes(key)) continue
-    if (changed(old[key], value, options.strict ?? false)) diff[key] = { old: old[key] ?? null, new: value }
+  const walk = (old: Record<string, unknown>, next: object, path: string): void => {
+    for (const [key, value] of Object.entries(next)) {
+      if (value === undefined || ignore.includes(key)) continue
+      const was = old[key]
+      if (options.deep && isPlainObject(was) && isPlainObject(value)) {
+        // A nested object is sent whole: a key it lacks was removed
+        walk(was, { ...Object.fromEntries(Object.keys(was).map((name) => [name, null])), ...value }, `${path}${key}.`)
+      } else if (changed(was, value, options.strict ?? false)) diff[path + key] = { old: was ?? null, new: value }
+    }
   }
+  walk(before as Record<string, unknown>, after, '')
   return diff
 }
 
@@ -98,16 +124,9 @@ export const DEFAULT_REDACT_KEYS: readonly string[] = [
   'credential',
 ]
 
-const REDACTED = '[REDACTED]'
 // Array.isArray does not narrow a readonly array out of a union
 const isReadonlyArray = (value: unknown): value is readonly string[] => Array.isArray(value)
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '')
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== 'object' || value === null) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
 
 export interface RedactPayloadOptions {
   /** Key names or fragments to mask. Default: `DEFAULT_REDACT_KEYS`. */
@@ -115,7 +134,8 @@ export interface RedactPayloadOptions {
   /**
    * `'contains'` (default): a key containing one of `keys` is secret.
    * `'exact'`: only a key equal to one of them, still case-insensitive and
-   * ignoring `-`/`_` (`token` masks `Token`, not `accessToken`).
+   * ignoring `-`/`_` (`token` masks `Token`, not `accessToken`). A dotted path
+   * (`computeDiff` with `deep`) is secret when one of its keys is.
    */
   match?: 'contains' | 'exact'
 }
@@ -139,7 +159,9 @@ export function redactPayload(
     : keysOrOptions
   const fragments = keys.map(normalize)
   const secret = (name: string): boolean =>
-    match === 'exact' ? fragments.includes(name) : fragments.some((fragment) => name.includes(fragment))
+    match === 'exact'
+      ? [name, ...name.split('.')].some((part) => fragments.includes(part))
+      : fragments.some((fragment) => name.includes(fragment))
   const walk = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(walk)
     if (!isPlainObject(node)) return node

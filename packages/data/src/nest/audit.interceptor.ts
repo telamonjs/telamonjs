@@ -90,11 +90,13 @@ export interface AuditInterceptorOptions<Anonymous extends boolean = false> {
   tenant?: (context: ExecutionContext, ...deps: never[]) => string | null | undefined | Promise<string | null | undefined>
   /**
    * With `before`: `changes` becomes `computeDiff(before, body)`, only the
-   * fields that changed as `{ field: { old, new } }`, redacted. Used when
-   * both are objects and the body is not empty; otherwise `changes` stays the
-   * body. Default `false`.
+   * fields that changed as `{ field: { old, new } }`, a secret one as
+   * `'[REDACTED]'`. `'deep'` reports nested objects per changed key, by dotted
+   * path (`{ 'address.city': { old, new } }`). Used when both are objects and
+   * the body is not empty; otherwise `changes` stays the body. Resolve the raw
+   * record in `before`: values are compared first and masked after. Default `false`.
    */
-  diff?: boolean
+  diff?: boolean | 'deep'
   /**
    * The caller's address, e.g. `(req) => req.headers['cf-connecting-ip']`
    * behind Cloudflare; `undefined` leaves `ipAddress` out. Default `request.ip`.
@@ -286,7 +288,7 @@ export function createAuditInterceptor<Anonymous extends boolean = false>(
           tenantFailure = { error }
         }
         const changes =
-          options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body) : req.body
+          options.diff && isObject(before) && isObject(req.body) ? computeDiff(before, req.body, { deep: options.diff === 'deep' }) : req.body
         // userId is missing only when `anonymous` let the request through
         const entry = {
           ...(tenantId != null && { tenantId }),

@@ -160,6 +160,21 @@ describe('AuditChangesViewer', () => {
       expect(rows()).toEqual(['cpf | oculto | oculto', 'pin | 1 | 2'])
     })
 
+    it('a diff whose secrets the server masked whole stays a diff, the mask on both sides', () => {
+      render(
+        <AuditChangesViewer
+          changes={{ name: { old: 'Ann', new: 'Bea' }, 'settings.theme': { old: 'a', new: 'b' }, passwordHash: '[REDACTED]', taxId: '[REDACTED]' }}
+        />
+      )
+      expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Campo', 'Antes', 'Depois'])
+      expect(rows()).toEqual(['name | Ann | Bea', 'settings.theme | a | b', 'passwordHash | oculto | oculto', 'taxId | oculto | oculto'])
+    })
+
+    it('a request body with a masked field is still key/value', () => {
+      render(<AuditChangesViewer changes={{ email: 'a@b.c', taxId: '[REDACTED]' }} />)
+      expect(rows()).toEqual(['email | a@b.c', 'taxId | oculto'])
+    })
+
     it('unredactKeys shows the exact key named, at any depth, and nothing else', () => {
       const { container } = render(
         <AuditChangesViewer

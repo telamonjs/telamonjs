@@ -42,6 +42,9 @@ export interface AuditChangesViewerProps {
 // Substring match also masks harmless keys like `tokenCount`: errs on the safe side, `unredactKeys` lets them through.
 const DEFAULT_REDACT = ['password', 'passwd', 'senha', 'secret', 'token', 'apikey', 'authorization', 'cookie', 'privatekey']
 
+// What `redactPayload` of @telamonjs/data writes in place of a secret
+const SERVER_MASK = '[REDACTED]'
+
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const normalize = (k: string) => k.toLowerCase().replace(/[_-]/g, '')
@@ -124,7 +127,7 @@ export function AuditChangesViewer({
   const redacted = t('admin.auditChanges.redacted')
 
   const renderValue = (key: string, v: unknown): ReactNode => {
-    if (secret(key)) return <span className='italic text-muted-foreground'>{redacted}</span>
+    if (secret(key) || v === SERVER_MASK) return <span className='italic text-muted-foreground'>{redacted}</span>
     if (v === undefined) return <span className='text-muted-foreground'>—</span>
     if (v === null) return <span className='italic text-muted-foreground'>null</span>
     if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no')
@@ -161,7 +164,10 @@ export function AuditChangesViewer({
     payload = undefined
   } else if (isObj(payload) && Object.keys(payload).length > 0) {
     const entries = Object.entries(payload)
-    const diffs = entries.map(([, v]) => diffEntry(v))
+    const own = entries.map(([, v]) => diffEntry(v))
+    // The server masks a changed secret whole, not as { old, new }: between diff entries it is one of them
+    const isDiff = own.some(d => d !== undefined)
+    const diffs = entries.map(([, v], i) => own[i] ?? (isDiff && v === SERVER_MASK ? ([v, v, undefined] as const) : undefined))
     diff = diffs.every(d => d !== undefined)
     rows = entries.map(([key, v], i) => {
       const d = diffs[i]

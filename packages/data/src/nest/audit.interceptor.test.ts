@@ -627,6 +627,29 @@ describe('createAuditInterceptor — before, diff and ip', () => {
     expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: 'Bea' }, passwordHash: '[REDACTED]' })
   })
 
+  it('diff: true does not report a masked field that did not change, nor one sent back as the mask', async () => {
+    const { entries, options } = recorder()
+    const before = (): object => ({ ...OLD, settings: { apiToken: 't', theme: 'a' } })
+    await request((await boot({ ...options, before, diff: true }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ name: 'Bea', passwordHash: '[REDACTED]', settings: { theme: 'a', apiToken: '[REDACTED]' } })
+    expect(entries[0].changes).toEqual({ name: { old: 'Ann', new: 'Bea' } })
+  })
+
+  it("diff: 'deep' reports nested changes by path, secrets masked", async () => {
+    const { entries, options } = recorder()
+    const before = (): object => ({ ...OLD, settings: { apiToken: 't', clientSecret: 's', theme: 'a' } })
+    await request((await boot({ ...options, before, diff: 'deep' }, [ItemsController])).getHttpServer())
+      .patch('/v1/items/i-1')
+      .set('x-user', USER)
+      .send({ settings: { apiToken: 't', clientSecret: 's2', theme: 'b' } })
+    expect(entries[0].changes).toEqual({
+      'settings.clientSecret': '[REDACTED]',
+      'settings.theme': { old: 'a', new: 'b' },
+    })
+  })
+
   it('diff: true keeps the plain body when before resolves nothing', async () => {
     const { entries, options } = recorder()
     await request((await boot({ ...options, before: () => null, diff: true }, [ItemsController])).getHttpServer())

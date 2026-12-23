@@ -355,7 +355,12 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 its result, redacted, is the entry's `before`. With `diff: true`, `changes` becomes
 `computeDiff(before, body)` instead of the body: only the fields that changed, as
 `{ field: { old, new } }` (the body stays when `before` resolved nothing or the body is empty, as
-on a `DELETE`). A `before` that throws or rejects never blocks the request: the error goes to
+on a `DELETE`). A changed secret is `'[REDACTED]'` instead of its `{ old, new }`. Resolve the raw
+record in `before`: values are compared first and masked after, so an unchanged secret is not
+reported, nor is the mask itself (`'[REDACTED]'`) sent back by a form. A mask of your own format
+(`***.123`) is an ordinary value here: leave such a field out of the body when it was not edited.
+`diff: 'deep'` reports nested objects per changed key, by dotted path (`{ 'address.city': { old, new } }`),
+which [`AuditChangesViewer`](/docs/components/audit-changes-viewer) shows one per row. A `before` that throws or rejects never blocks the request: the error goes to
 `onError` with the entry, which is still written, without `before`.
 
 ```ts
@@ -417,7 +422,7 @@ redactPayload(body, { keys: ['token', 'apikey'], match: 'exact' })   // masks To
 `computeDiff(before, after)` returns the fields of `after` that changed, as `{ key: { old, new } }`.
 It reads only the keys of `after`, so a partial DTO works; `null` equals `undefined`, dates compare
 by instant, a Decimal or numeric string compares as a number, and nested objects and arrays compare
-as JSON. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
+by content (key order does not count). `'[REDACTED]'`, the mask of `redactPayload`, is never a change. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
 already load the record, for an `UPDATE` row with before and after:
 
 ```ts
@@ -429,7 +434,9 @@ const changes = computeDiff(before, dto)   // { status: { old: 'OPEN', new: 'PAI
 ```
 
 `{ strict: true }` makes a value of another type a change (`'1'` vs `1`), for columns where the type
-itself matters; a Decimal still compares as a number and dates by instant. For an audit row with
+itself matters; a Decimal still compares as a number and dates by instant. `{ deep: true }` reports
+a nested object per changed key, by dotted path (`'address.city'`): the object is taken as sent whole,
+so a key it lacks is a change to `null`; arrays stay one value. `redactPayload` masks those paths too. For an audit row with
 `before`/`after` columns, `computeChanges` takes the same arguments and returns the changed fields as
 two records:
 

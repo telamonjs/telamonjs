@@ -41,6 +41,10 @@ export function AuditEntryChanges({ log }: { log: AuditLogRow }) {
   (`before={null}`) lists every field of `after`. When nothing differs, the viewer says so and the
   toggle still shows every field. Unchanged fields render muted.
 - `null` shows as `null` and a missing value as `—`, so "cleared" and "not recorded" stay distinct.
+- A secret the server already masked (`'[REDACTED]'`, as `redactPayload` of
+  [`@telamonjs/data`](/docs/packages/data) writes it) shows as hidden, on both sides of a diff.
+- For **nested changes** one per row, store the diff by dotted path: `diff: 'deep'` of the audit
+  interceptor, or `computeDiff(before, after, { deep: true })`, writes `{ 'address.city': { old, new } }`.
 - Booleans show as a localized "Yes" / "No".
 
 ## Field names

@@ -60,6 +60,25 @@ describe('computeDiff', () => {
       })
     })
 
+    it('nested objects compare by value: key order (jsonb reorders), Decimal-like and dates do not count', () => {
+      const at = new Date('2026-01-02T03:04:05.000Z')
+      expect(
+        computeDiff(
+          { address: { city: 'X', zip: '1', at, price: { toNumber: () => 2 } } },
+          { address: { zip: '1', at: at.toISOString(), price: 2, city: 'X' } }
+        )
+      ).toEqual({})
+      // A nested key that was left out is a change: the object was sent without it
+      expect(computeDiff({ address: { city: 'X', zip: '1' } }, { address: { city: 'X' } })).toHaveProperty('address')
+    })
+
+    it("a value that is redactPayload's own mask is not a change: the client sent back what it was shown", () => {
+      expect(computeDiff({ apiToken: 't' }, { apiToken: '[REDACTED]' })).toEqual({})
+      expect(computeDiff({ settings: { apiToken: 't', theme: 'a' } }, { settings: { apiToken: '[REDACTED]', theme: 'a' } })).toEqual({})
+      // A real value over a masked record was typed in: a change
+      expect(computeDiff({ apiToken: '[REDACTED]' }, { apiToken: 'new' })).toHaveProperty('apiToken')
+    })
+
     it('compares bigints', () => {
       expect(computeDiff({ n: 1n }, { n: 1n })).toEqual({})
       expect(computeDiff({ n: 1n }, { n: 2n })).toEqual({ n: { old: 1n, new: 2n } })
@@ -84,6 +103,42 @@ describe('computeDiff', () => {
         constructor(public name: string) {}
       }
       expect(computeDiff(new UpdateDto('Ann'), new UpdateDto('Bea'))).toEqual({ name: { old: 'Ann', new: 'Bea' } })
+    })
+
+    it('deep: nested objects are reported per changed key, by dotted path', () => {
+      expect(
+        computeDiff(
+          { name: 'Ann', address: { city: 'X', zip: '1', geo: { lat: 1 } }, tags: ['a'] },
+          { name: 'Ann', address: { city: 'Y', zip: '1', geo: { lat: 2 } }, tags: ['b'] },
+          { deep: true }
+        )
+      ).toEqual({
+        'address.city': { old: 'X', new: 'Y' },
+        'address.geo.lat': { old: 1, new: 2 },
+        tags: { old: ['a'], new: ['b'] },
+      })
+    })
+
+    it('deep: a nested key left out is reported as null; ignore works at every level; null to an object is one value', () => {
+      expect(computeDiff({ settings: { a: 1, updatedAt: 1 } }, { settings: { updatedAt: 2 } }, { deep: true })).toEqual({
+        'settings.a': { old: 1, new: null },
+      })
+      expect(computeDiff({ settings: null }, { settings: { a: 1 } }, { deep: true })).toEqual({
+        settings: { old: null, new: { a: 1 } },
+      })
+    })
+
+    it('deep: redactPayload masks the changed secret by its path, and an unchanged one is not reported', () => {
+      const before = { settings: { apiToken: 't', theme: 'a' }, credentials: { user: 'u' } }
+      const themed = { settings: { apiToken: 't', theme: 'b' }, credentials: { user: 'v' } }
+      expect(redactPayload(computeDiff(before, themed, { deep: true }))).toEqual({
+        'settings.theme': { old: 'a', new: 'b' },
+        'credentials.user': '[REDACTED]',
+      })
+      const rotated = computeDiff(before, { settings: { apiToken: 't2', theme: 'a' } }, { deep: true })
+      expect(redactPayload(rotated)).toEqual({ 'settings.apiToken': '[REDACTED]' })
+      expect(redactPayload(rotated, { keys: ['apiToken'], match: 'exact' })).toEqual({ 'settings.apiToken': '[REDACTED]' })
+      expect(redactPayload(rotated, { keys: ['settings'], match: 'exact' })).toEqual({ 'settings.apiToken': '[REDACTED]' })
     })
 
     it('does not mutate its inputs', () => {
