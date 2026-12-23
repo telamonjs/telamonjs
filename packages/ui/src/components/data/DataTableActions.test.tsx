@@ -507,6 +507,19 @@ describe('DataTableActions', () => {
       expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
     })
 
+    it('maxInline counts only the actions this row shows', () => {
+      renderActions({
+        custom: [
+          { id: 'start', label: 'Start', position: 'before', visible: () => false, handler: vi.fn() },
+          { id: 'finish', label: 'Finish', position: 'before', handler: vi.fn() },
+        ],
+        display: { mode: 'inline', maxInline: 1 },
+      })
+
+      expect(screen.getByRole('button', { name: /Finish/ })).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+    })
+
     describe('ListDefaultsProvider', () => {
       const all = { standard: { view: true, edit: true, delete: true } } as const
       it('without a provider every action stays inline (no menu)', () => {

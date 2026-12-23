@@ -594,16 +594,19 @@ export function DataTableActions<TData>({
     }
   }, [allActions, config.userPermissions, config.can, providerCan])
 
-  // hideLoneView: a view that is all this row would show repeats the row click
+  // Only what this row shows, so `maxInline` never spends a place on a hidden
+  // action. hideLoneView: a view that is all it would show repeats the row click
   const { filteredInlineActions, filteredDropdownActions } = useMemo(() => {
-    const shown = [...grantedInline, ...grantedDropdown].filter(a =>
+    const visible = (a: { config: ActionConfig<TData> }) =>
       actionVisible(a.config, row.original)
-    )
+    const inline = grantedInline.filter(visible)
+    const dropdown = grantedDropdown.filter(visible)
+    const shown = [...inline, ...dropdown]
     const loneView =
       config.hideLoneView && shown.length === 1 && shown[0].id === 'view'
     return loneView
       ? { filteredInlineActions: [], filteredDropdownActions: [] }
-      : { filteredInlineActions: grantedInline, filteredDropdownActions: grantedDropdown }
+      : { filteredInlineActions: inline, filteredDropdownActions: dropdown }
   }, [grantedInline, grantedDropdown, config.hideLoneView, row.original])
 
   // Menu action awaiting confirmation. Its dialog lives outside the
@@ -656,12 +659,8 @@ export function DataTableActions<TData>({
     return { inlineActions: inline, overflowActions: overflow }
   }, [displayMode, maxInline, filteredInlineActions, filteredDropdownActions])
 
-  // The trigger shows only when the row has a menu item to show: an action
-  // hidden by `visible` for this row would otherwise leave an empty menu.
-  const menuItems = overflowActions.filter(a =>
-    actionVisible(a.config, row.original)
-  )
-  const hasMenuItems = menuItems.length > 0
+  // The menu's separator: between the inline actions that did not fit and its own
+  const menuOwnStart = overflowActions.length - filteredDropdownActions.length
 
   // Calculate spacing classes
   const spacingClass =
@@ -693,7 +692,7 @@ export function DataTableActions<TData>({
       ))}
 
       {/* Overflow dropdown */}
-      {hasMenuItems && (
+      {overflowActions.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -701,7 +700,7 @@ export function DataTableActions<TData>({
               size='xs'
               className='h-8 w-8 p-0'
               data-testid='row-action-menu'
-              data-help-target={menuItems.map(a => a.config.helpTarget).filter(Boolean).join(' ') || undefined}
+              data-help-target={overflowActions.map(a => a.config.helpTarget).filter(Boolean).join(' ') || undefined}
               aria-label={t('list.moreActions')}
             >
               <MoreHorizontal className='h-4 w-4' />
@@ -709,9 +708,6 @@ export function DataTableActions<TData>({
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
             {overflowActions.map(({ id, config: actionConfig }, index) => {
-              // Check visibility
-              if (!actionVisible(actionConfig, row.original)) return null
-
               const isEnabled = actionEnabled(actionConfig, row.original)
 
               // Same tooltip forms the inline button accepts (string, msg(),
@@ -735,7 +731,7 @@ export function DataTableActions<TData>({
 
               return (
                 <React.Fragment key={id}>
-                  {index > 0 && index === filteredInlineActions.length && (
+                  {index > 0 && index === menuOwnStart && (
                     <DropdownMenuSeparator />
                   )}
                   <DropdownMenuItem
