@@ -98,8 +98,6 @@ export interface CrudDialogShellProps {
   sheetHeaderClassName?: string
   /** className for the default SheetTitle (when no custom header) */
   sheetTitleClassName?: string
-  /** Render an sr-only SheetTitle alongside the custom header (EditDialog) */
-  sheetSrOnlyTitle?: boolean
 
   // --- Desktop (Dialog) configuration ---
   /** DialogContent className (from getDialogClassName / caller-computed) */
@@ -152,7 +150,6 @@ export function CrudDialogShell({
   sheetBodyClassName,
   sheetHeaderClassName,
   sheetTitleClassName,
-  sheetSrOnlyTitle = false,
   dialogContentClassName,
   dialogBodyClassName,
   dialogHeaderClassName,
@@ -190,9 +187,7 @@ export function CrudDialogShell({
             <div data-slot='mobile-dialog-header' className={MOBILE_DIALOG_HEADER}>
               {hasCustomHeader ? (
                 <>
-                  {sheetSrOnlyTitle && (
-                    <SheetTitle className='sr-only'>{title}</SheetTitle>
-                  )}
+                  <SheetTitle className='sr-only'>{title}</SheetTitle>
                   {description && (
                     <SheetDescription className='sr-only'>
                       {description}

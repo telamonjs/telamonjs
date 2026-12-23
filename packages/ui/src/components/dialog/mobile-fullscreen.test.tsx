@@ -8,10 +8,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { axe } from 'vitest-axe'
 
 import { CreateDialog } from './create-dialog'
 import { EditDialog } from './edit-dialog'
 import { ViewDialog } from './view-dialog'
+import { ViewPortalDialog } from './view-portal-dialog'
 import { DialogFrame } from './DialogFrame'
 import { SplitDialogFrame } from './SplitDialogFrame'
 import { CrudViewDialog } from './crud-view-dialog'
@@ -182,6 +184,66 @@ describe('CRUD dialogs on mobile: full screen', () => {
     await screen.findByText('Truck 7')
     expect(screen.getByTestId('dialog')).toBeInTheDocument()
     expect(document.querySelector('[data-slot="mobile-dialog-header"]')).toBeNull()
+  })
+})
+
+describe('CRUD dialogs on mobile: accessible name', () => {
+  const base = { open: true, onOpenChange: vi.fn(), title: 'Vehicle' }
+  const headerConfig = { icon: 'Truck', title: 'Truck 7', subtitle: 'Fleet' }
+  const custom = { renderHeader: () => <p>Custom header</p> }
+  const make = {
+    CreateDialog: (header: object) => (
+      <CreateDialog<E> {...base} createAction={vi.fn()} sections={sections} {...header} />
+    ),
+    EditDialog: (header: object) => (
+      <EditDialog<E>
+        {...base}
+        id='1'
+        fetchAction={fetchOne()}
+        updateAction={vi.fn()}
+        sections={sections}
+        {...header}
+      />
+    ),
+    ViewDialog: (header: object) => (
+      <ViewDialog<E>
+        {...base}
+        id='1'
+        fetchAction={fetchOne()}
+        renderContent={() => <p>Body</p>}
+        {...header}
+      />
+    ),
+    ViewPortalDialog: (header: object) => (
+      <ViewPortalDialog<E>
+        {...base}
+        id='1'
+        fetchAction={fetchOne()}
+        sections={() => [{ value: 'data', label: 'Data', icon: 'User', content: <p>Body</p> }]}
+        {...header}
+      />
+    ),
+  }
+  const names = Object.keys(make) as (keyof typeof make)[]
+
+  it.each(names)('%s with headerConfig is named by its title', async name => {
+    const { baseElement } = render(make[name]({ headerConfig }))
+    await screen.findByText('Fleet')
+    expect(screen.getByRole('dialog', { name: 'Vehicle' })).toBeInTheDocument()
+    const { violations } = await axe(baseElement, { runOnly: ['aria-dialog-name'] })
+    expect(violations).toEqual([])
+  })
+
+  it.each(names)('%s with renderHeader is named by its title', async name => {
+    render(make[name](custom))
+    await screen.findByText('Custom header')
+    expect(screen.getByRole('dialog', { name: 'Vehicle' })).toBeInTheDocument()
+  })
+
+  it.each(names)('%s with the default header has only the visible title', async name => {
+    render(make[name]({}))
+    const dialog = await screen.findByRole('dialog', { name: 'Vehicle' })
+    expect(within(dialog).getAllByText('Vehicle')).toHaveLength(1)
   })
 })
 

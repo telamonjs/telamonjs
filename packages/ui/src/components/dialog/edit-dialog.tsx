@@ -430,7 +430,6 @@ export function EditDialog<T extends Record<string, unknown>>({
         // The form brings its own padding; loading/error states get some
         sheetBodyClassName={data ? undefined : 'px-4'}
         sheetTitleClassName='text-base'
-        sheetSrOnlyTitle
         dialogContentClassName={finalDialogClassName}
         dialogBodyClassName={
           hasCustomHeader
