@@ -121,7 +121,7 @@ interface ListPageProps<TData> {
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
   filtersPanel?: ReactNode
-  activeFilters?: Array<{ key: string; label: string; onRemove: () => void }>
+  activeFilters?: Array<{ key: string; label: string; onRemove: () => void; isDefault?: boolean }>
   onClearFilters?: () => void
   footerContent?: ReactNode
   embedded?: boolean
@@ -255,9 +255,10 @@ list: {
 },
 ```
 
-With a search, or a toolbar filter off its `defaultValue`, the list says "No results found"
-instead. A filter the list opens on (its `defaultValue`) is not a search: the empty texts above
-still show.
+With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
+`activeFilters`), the list says "No results found" instead. A filter the list opens on (its
+`defaultValue`) is not a search: the empty texts above still show. `useUrlFilters` marks those
+chips; in chips you build yourself, set `isDefault: true`.
 
 ---
 

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { telamonjsMessages } from '../i18n/messages'
 import { ListPage } from './ListPage'
+import type { ListPageProps } from './list-page/types'
 import type { CrudConfig } from '../types/crud'
 
 vi.mock('next/navigation', () => ({
@@ -76,12 +77,15 @@ describe('ListPage empty-state icon (list.emptyIcon)', () => {
   })
 })
 
-function renderConfig(config: CrudConfig<User, { name: string }>) {
+function renderConfig(
+  config: CrudConfig<User, { name: string }>,
+  props: Partial<ListPageProps<User>> = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
-        <ListPage<User> config={config} />
+        <ListPage<User> config={config} {...props} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   )
@@ -125,6 +129,28 @@ describe('ListPage empty state with a toolbar filter on its defaultValue', () =>
 
   it('opening on the default is not "filtered": the custom empty texts show', async () => {
     renderPage(true, status('PENDING'))
+    expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument()
+  })
+})
+
+describe('ListPage empty state with a filter of the Filters panel (activeFilters)', () => {
+  const chip = { key: 'customer', label: 'Customer: Acme', onRemove: vi.fn() }
+
+  it.each([
+    ['InfiniteList', true],
+    ['paginated DataTable', false],
+  ])('%s: an active panel filter says "no results"', async (_, infiniteScroll) => {
+    renderConfig(makeConfig(infiniteScroll), { filtersPanel: <p>panel</p>, activeFilters: [chip] })
+    expect(await screen.findByText('No results found')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing pending')).not.toBeInTheDocument()
+  })
+
+  it('a chip on its default is how the list opens: the custom empty texts show', async () => {
+    renderConfig(makeConfig(true), {
+      filtersPanel: <p>panel</p>,
+      activeFilters: [{ ...chip, isDefault: true }],
+    })
     expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
     expect(screen.queryByText('No results found')).not.toBeInTheDocument()
   })

@@ -112,6 +112,21 @@ describe('useUrlFilters (state)', () => {
     expect(result.current.activeFilters.map(c => c.label)).toEqual(['Status: Todos'])
   })
 
+  it('marks the chips that do not narrow the list: the default, and its noDefaultValue', () => {
+    setUrl('aStatus=X')
+    const flags = () =>
+      Object.fromEntries(
+        hook([PENDING, STATUS]).result.current.activeFilters.map(c => [c.key, c.isDefault])
+      )
+    expect(flags()).toEqual({ bStatus: true, aStatus: false })
+    setUrl('bStatus=TODOS')
+    expect(flags()).toEqual({ bStatus: true })
+    // another value of a filter that has a default does narrow it
+    setUrl('aStatus=Y')
+    const withDefault = { ...STATUS, defaultValue: 'X' } as UrlFilterDef
+    expect(hook([withDefault]).result.current.activeFilters[0].isDefault).toBe(false)
+  })
+
   it("removing the default's chip writes noDefaultValue, so the filter really leaves", () => {
     const { result } = hook([PENDING])
     act(() => result.current.activeFilters[0].onRemove())

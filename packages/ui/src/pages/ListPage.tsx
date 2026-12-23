@@ -550,7 +550,9 @@ export function ListPage<TData>({
             onAdd={handleAdd}
             hasActiveQuery={
               Boolean(search) ||
-              // a toolbar filter on its `defaultValue` is how the list opens, not a filter
+              // a filter on its default is how the list opens, not a filter:
+              // the panel's chips (`isDefault`), then the toolbar's (`defaultValue`)
+              Boolean(activeFilters?.some(chip => !chip.isDefault)) ||
               Object.entries(allFilters).some(
                 ([k, v]) => list.toolbar?.filters?.find(f => f.key === k)?.defaultValue !== v
               )

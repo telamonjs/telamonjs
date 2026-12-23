@@ -144,6 +144,12 @@ export interface ActiveFilterChip {
   /** e.g. "Customer: ACME" */
   label: string
   onRemove: () => void
+  /**
+   * The list opens on this value (or it is the filter's explicit "all"), so an
+   * empty list keeps its own empty texts instead of "No results found".
+   * `useUrlFilters` sets it from `defaultValue`/`noDefaultValue`.
+   */
+  isDefault?: boolean
 }
 
 // Lives with ListConfig (`list.onExport` receives it); re-exported for existing imports
