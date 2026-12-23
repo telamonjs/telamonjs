@@ -46,6 +46,7 @@ export interface ReadinessGroup {
 }
 
 export interface ReadinessChecklistProps {
+  /** Shown in the order given; only the items inside each group are sorted. */
   groups: ReadinessGroup[]
   /**
    * Shown on failing and unknown items (or per `ReadinessItem.canMarkNotUsed`): "we do not use this",

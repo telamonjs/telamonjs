@@ -164,6 +164,19 @@ describe('ReadinessChecklist', () => {
       expect(order()).toEqual(['f', 'g', 'c', 'd', 'a', 'h', 'b', 'e'])
     })
 
+    it('keeps the groups in the order given, a blocking one included', () => {
+      render(
+        <ReadinessChecklist
+          groups={[
+            { id: 'one', title: 'One', items: [item('a', 'passing')] },
+            { id: 'two', title: 'Two', items: [item('b', 'failing', { blocking: true })] },
+          ]}
+        />,
+        { wrapper }
+      )
+      expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['One', 'Two'])
+    })
+
     it('recounts when a status changes', () => {
       const { rerender } = render(<ReadinessChecklist groups={groups} />, { wrapper })
       const next = [{ ...groups[0]!, items: groups[0]!.items.map(i => (i.id === 'c' ? { ...i, status: 'notUsed' as const } : i)) }]

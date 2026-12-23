@@ -77,6 +77,9 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
   dash and "No checks to count", and no progress bar.
 - **Order** inside each group: failing and `blocking`, failing, not checked (`unknown`), passing,
   not used, not applicable. Checks of the same class keep the order you gave.
+- **Groups** show in the order of the `groups` array, so the order is yours: they often follow the
+  steps of the go-live. To put the ones that block it first, sort the array before passing it
+  ([example](#blocking-groups-first)).
 - **Each check** shows its status (icon and tone), its title (a link when `href` is set), the
   check sentence, when it was checked as relative time ("checked 5 minutes ago", the full date in
   the tooltip), the estimated minutes, and the Blocking / Optional markers.
@@ -114,6 +117,15 @@ export function BranchGoLive({ branchId }: { branchId: string }) {
   ]}
   onNotUsed={id => markNotUsed(id)}
 />
+```
+
+### Blocking groups first
+
+```tsx
+const blocked = (g: ReadinessGroup) => g.items.some(i => i.blocking && i.status === 'failing')
+
+// Array.prototype.sort is stable: the groups keep your order within each half
+<ReadinessChecklist groups={[...groups].sort((a, b) => Number(blocked(b)) - Number(blocked(a)))} />
 ```
 
 ## Props
