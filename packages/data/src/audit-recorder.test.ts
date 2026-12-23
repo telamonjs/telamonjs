@@ -110,6 +110,37 @@ describe('createAuditRecorder', () => {
     })
   })
 
+  describe('Interactions — transaction', () => {
+    interface Tx {
+      insert: (row: AuditRecord) => void
+    }
+
+    it('record(input, { tx }) hands tx to write; without it write gets an empty context', async () => {
+      const inserted: AuditRecord[] = []
+      const tx: Tx = { insert: (row) => void inserted.push(row) }
+      const contexts: unknown[] = []
+      const recorder = createAuditRecorder<string, Tx>({
+        write: (record, context) => {
+          contexts.push(context)
+          context.tx?.insert(record)
+        },
+      })
+      await recorder.record(read, { tx })
+      await recorder.record(read)
+      expect(inserted).toHaveLength(1)
+      expect(contexts).toEqual([{ tx }, {}])
+    })
+
+    it('the app types tx, by parameter or from write; a recorder that names none refuses it', () => {
+      const tx: Tx = { insert: () => undefined }
+      const inferred = createAuditRecorder({ write: (_record: AuditRecord, _context: { tx?: Tx }) => undefined })
+      expectTypeOf(inferred.record).parameter(1).toEqualTypeOf<{ tx?: Tx } | undefined>()
+      const plain = createAuditRecorder({ write: () => undefined })
+      // @ts-expect-error write would ignore the transaction
+      void plain.record(read, { tx })
+    })
+  })
+
   describe('Interactions — dedup', () => {
     it('the same actor reading the same record within the window is recorded once', async () => {
       vi.useFakeTimers()
@@ -154,6 +185,21 @@ describe('createAuditRecorder', () => {
       await recorder.record(read)
       const key = { tenantId: null, userId: 'u-1', action: 'READ', entityType: 'customers', entityId: 'c-1' }
       expect(recent.mock.calls.map(([first]: unknown[]) => first)).toStrictEqual([{ ...key, dedupKey: 'taxId' }, key])
+    })
+
+    it('the window opens once write resolved: a read during a write that then fails is not swallowed', async () => {
+      const rows: AuditRecord[] = []
+      let fail!: (error: Error) => void
+      const write = vi.fn(async (record: AuditRecord): Promise<void> => void rows.push(record))
+      write.mockImplementationOnce(() => new Promise<void>((_, reject) => (fail = reject)))
+      const recorder = createAuditRecorder({ write, dedup: { minutes: 10 } })
+      const first = recorder.record(read)
+      expect(await recorder.record(read)).toBe(true)
+      fail(new Error('rolled back'))
+      await expect(first).rejects.toThrow('rolled back')
+      // The failure of the first does not close the window the second opened
+      expect(await recorder.record(read)).toBe(false)
+      expect(rows).toHaveLength(1)
     })
 
     it('only dedup.actions are deduplicated (default READ): domain actions are always recorded', async () => {

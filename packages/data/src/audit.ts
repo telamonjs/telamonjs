@@ -197,9 +197,12 @@ export interface AuditRecordInput<Subject extends string = string> {
   dedupKey?: string
 }
 
-export interface AuditRecorderOptions<Subject extends string = string> {
-  /** Persists one record. A rejection rejects `record()`. */
-  write: (record: AuditRecord<Subject>) => unknown
+export interface AuditRecorderOptions<Subject extends string = string, Tx = never> {
+  /**
+   * Persists one record. A rejection rejects `record()`. `tx` is the transaction
+   * the call passed (`record(input, { tx })`): write through it when it is there.
+   */
+  write: (record: AuditRecord<Subject>, context: { tx?: Tx }) => unknown
   /** The app's tenant resolver; `null`/`undefined` leaves `tenantId` out. A throw rejects `record()`. */
   tenant?: () => string | null | undefined | Promise<string | null | undefined>
   /**
@@ -232,19 +235,26 @@ export interface AuditRecorderOptions<Subject extends string = string> {
   redact?: string[]
 }
 
-export interface AuditRecorder<Subject extends string = string> {
+export interface AuditRecorder<Subject extends string = string, Tx = never> {
   /**
    * Records one action; resolves `false` when the dedup window swallowed it.
    * Rejects when the tenant resolver or `write` fails: await it before
    * handing out what it audits.
+   *
+   * `tx` reaches `write`, so the record commits or rolls back with the work it
+   * audits. The dedup window opens when `write` resolves; a rollback after that
+   * is not seen from here, and an equal read within the window is then
+   * swallowed. Audit last in the transaction, or look the window up in the
+   * store (`dedup.recent`), where a rolled-back row does not exist.
    */
-  record: (input: AuditRecordInput<Subject>) => Promise<boolean>
+  record: (input: AuditRecordInput<Subject>, context?: { tx?: Tx }) => Promise<boolean>
 }
 
 /**
  * Explicit audit records, beside the HTTP mutations `createAuditInterceptor`
  * writes: reads of sensitive data and domain actions. ORM-agnostic: `write`
- * persists. `Subject` names the subject columns of the table.
+ * persists. `Subject` names the subject columns of the table; `Tx` is the app's
+ * transaction client, for `record(input, { tx })`.
  *
  * ```ts
  * const audit = createAuditRecorder<'customerId'>({
@@ -256,16 +266,16 @@ export interface AuditRecorder<Subject extends string = string> {
  *   metadata: { field: 'taxId' }, subjects: { customerId: id } })
  * ```
  */
-export function createAuditRecorder<Subject extends string = string>(
-  options: AuditRecorderOptions<Subject>
-): AuditRecorder<Subject> {
+export function createAuditRecorder<Subject extends string = string, Tx = never>(
+  options: AuditRecorderOptions<Subject, Tx>
+): AuditRecorder<Subject, Tx> {
   const keys = [...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])]
   const { dedup } = options
   const deduplicated = dedup?.actions ?? ['READ']
   // ponytail: per-process window, pruned past 10k keys; `dedup.recent` shares it across instances.
   const windows = new Map<string, number>()
 
-  const record = async (input: AuditRecordInput<Subject>): Promise<boolean> => {
+  const record = async (input: AuditRecordInput<Subject>, context: { tx?: Tx } = {}): Promise<boolean> => {
     const tenantId = input.tenantId ?? (await options.tenant?.()) ?? undefined
     const { actor, action, entityType, entityId } = input
     const subjects = Object.fromEntries(
@@ -284,7 +294,7 @@ export function createAuditRecorder<Subject extends string = string>(
       ...(Object.keys(subjects).length > 0 && { subjects }),
     }
     if (!dedup || !deduplicated.includes(action)) {
-      await options.write(entry)
+      await options.write(entry, context)
       return true
     }
 
@@ -299,19 +309,14 @@ export function createAuditRecorder<Subject extends string = string>(
     }
     if (dedup.recent) {
       if (await dedup.recent(key, new Date(now - dedup.minutes * 60_000))) return false
-      await options.write(entry)
+      await options.write(entry, context)
       return true
     }
     const id = JSON.stringify(Object.values(key))
     if ((windows.get(id) ?? 0) > now) return false
-    // Opened before the write, so a concurrent read waits for nothing; a failed write closes it again.
+    await options.write(entry, context)
+    // Opened after the write: two reads at once are both written, but none is lost to a write that fails.
     windows.set(id, now + dedup.minutes * 60_000)
-    try {
-      await options.write(entry)
-    } catch (error) {
-      windows.delete(id)
-      throw error
-    }
     if (windows.size > 10_000) for (const [stale, until] of windows) if (until <= now) windows.delete(stale)
     return true
   }

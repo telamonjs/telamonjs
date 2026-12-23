@@ -498,5 +498,23 @@ await audit.record({
   //   ...(dedupKey && { metadata: { path: ['field'], equals: dedupKey } }) }
   ```
 
+- **Transactions**: name the client's type and pass `{ tx }` per call; `write` gets it, so the record
+  commits or rolls back with the work it audits:
+
+  ```ts
+  const audit = createAuditRecorder<'customerId', Prisma.TransactionClient>({
+    write: ({ subjects, ...record }, { tx }) =>
+      (tx ?? prisma).auditLog.create({ data: { ...record, ...subjects } }),
+  })
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } })
+    await audit.record({ actor, action: 'CANCEL', entityType: 'orders', entityId: id }, { tx })
+  })
+  ```
+
+  The dedup window opens when `write` resolves, so a failed write is never remembered as done (two
+  equal reads at the same moment are both written). A rollback after `write` resolved cannot be seen
+  from the recorder: an equal read within the window is then swallowed. For a deduplicated action
+  inside a transaction, record last, or use `dedup.recent`: a rolled-back row is not in the store.
 - **Failures**: unlike the interceptor, `record()` rejects when the tenant resolver or `write` fails.
   Await it before handing out what it audits: a reveal whose record could not be written fails too.
