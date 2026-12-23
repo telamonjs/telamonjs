@@ -90,7 +90,7 @@ async `loadField`), `'multiselect'`, `'richtext'` and 31 more; there is no
 | Auth | `SignInForm` (credentials over next-auth, same-origin `?callbackUrl` only, optional `secondFactor` code step), `ForgotPasswordForm`, `ResetPasswordForm` (new password twice, token errors) |
 | Field system | 36 field types; `registerFieldRenderer` adds your own |
 | Shell | `AdminShell` (sidebar, breadcrumb, header, Cmd+K palette fed from your menu), `ShellPage`, `AdminTabs`, `ImpersonationBanner` |
-| Data | `DataTable`, `VirtualDataTable`, `InfiniteList`, bulk actions, Excel/CSV/PDF export, `QueryErrorState` (error + pending "Try again" for your own `useQuery`) |
+| Data | `DataTable`, `VirtualDataTable`, `InfiniteList`, rows that open in place (`expand`, `SubRow`), bulk actions, Excel/CSV/PDF export, `QueryErrorState` (error + pending "Try again" for your own `useQuery`) |
 | Admin | `PermissionMatrix` (roles × permissions grid), `AuditChangesViewer` (field diff, before/after or payload, secrets masked) |
 | Dashboards and charts | `DashboardGrid`, `DashboardShell`, `StatCard`, `ChartWidget`, `LineChart`, `BarChart`, `PieChart`, `AreaChart`, `KPICard` |
 | Queue UI | `@telamonjs/ui/queue`: `QueueTabbedDashboard`, `QueueApiProvider`, `createNestJSAdapter`, a frontend for `@telamonjs/queue` |

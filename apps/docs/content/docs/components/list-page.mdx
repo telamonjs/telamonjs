@@ -243,6 +243,27 @@ keeps it.
 
 ---
 
+## Rows that open in place
+
+`list.expand` adds an arrow to each row and shows what `render` returns under it, loaded when the row
+opens. The row click keeps opening the view dialog (or whatever it does):
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  expand: {
+    canExpand: order => order.itemCount > 0,
+    render: order => <OrderItems orderId={order.id} />,
+  },
+},
+```
+
+It works in the infinite list, the paginated table and the mobile cards. When to use it instead of the
+dialog, sub-rows aligned to the columns and the open rows in the URL are in
+[Expandable rows](/docs/components/expandable-rows). A list with `list.reorder` ignores it.
+
+---
+
 ## Empty state
 
 An empty list shows `list.emptyTitle` and `list.emptyDescription`. The description invites
@@ -401,6 +422,7 @@ action into the "..." menu below 768px and keeps them inline on larger screens.
 ## Related Components
 
 - [DataTable](/docs/components/data-table) - Lower-level table (more customization)
+- [Expandable rows](/docs/components/expandable-rows) - Rows that open in place
 - [MobileCard](/docs/components/mobile-card) - Card component for mobile view
 
 ---

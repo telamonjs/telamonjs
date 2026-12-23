@@ -313,6 +313,15 @@ checker instead, so a bypass role with no listed permissions still sees the acti
 
 ---
 
+## View Dialog or Open Row
+
+A row click opens `dialogs.view`: the whole record, with its own link. `list.expand` opens the row in
+place, for the few lines that help decide or fix something without leaving the list (the items of an
+order, the reason an import failed). The two work together: the arrow opens the row, the rest of the
+row opens the dialog. See [Expandable rows](/docs/components/expandable-rows).
+
+---
+
 ## Bulk Actions
 
 `enableBulkActions` adds a checkbox column and a toolbar for the selected rows, in both the
@@ -829,4 +838,5 @@ It reads the parent's `?view=<id>`. Pass `dialogUrlSync={false}` to the inner `L
 - [Admin Module Structure](/docs/patterns/admin-module-structure) - What goes in `config.tsx`
 - [Form Pattern](/docs/patterns/form-pattern) - Forms used by the dialogs
 - [Dialogs](/docs/patterns/dialogs) - View, edit and create dialogs
+- [Expandable rows](/docs/components/expandable-rows) - Rows that open in place
 - [Field Types](/docs/reference/field-types) - All field types

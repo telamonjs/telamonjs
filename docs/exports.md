@@ -264,6 +264,7 @@ Runtime:
 - `StatusFilter` — deprecated here, import from `@telamonjs/ui/filters`
 - `Stepper`
 - `SubList`
+- `SubRow`
 - `Switch`
 - `SystemConfigProvider`
 - `TELAMONJS_LOCALES` — deprecated here, import from `@telamonjs/ui/i18n`
@@ -629,6 +630,7 @@ Types:
 - `RichSelectorSingleProps` (type)
 - `RichSelectorValue` (type)
 - `RichTextEditorProps` (type)
+- `RowExpandConfig` (type)
 - `SelectorGroup` (type)
 - `SelectorItem` (type)
 - `SemanticCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
@@ -662,6 +664,7 @@ Types:
 - `StepperProps` (type)
 - `SubListField` (type)
 - `SubListProps` (type)
+- `SubRowProps` (type)
 - `SystemConfig` (type)
 - `TabItem` (type)
 - `TabToolbarCollapseStage` (type)

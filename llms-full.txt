@@ -3050,6 +3050,15 @@ checker instead, so a bypass role with no listed permissions still sees the acti
 
 ---
 
+## View Dialog or Open Row
+
+A row click opens `dialogs.view`: the whole record, with its own link. `list.expand` opens the row in
+place, for the few lines that help decide or fix something without leaving the list (the items of an
+order, the reason an import failed). The two work together: the arrow opens the row, the rest of the
+row opens the dialog. See [Expandable rows](/docs/components/expandable-rows).
+
+---
+
 ## Bulk Actions
 
 `enableBulkActions` adds a checkbox column and a toolbar for the selected rows, in both the
@@ -3566,6 +3575,7 @@ It reads the parent's `?view=<id>`. Pass `dialogUrlSync={false}` to the inner `L
 - [Admin Module Structure](/docs/patterns/admin-module-structure) - What goes in `config.tsx`
 - [Form Pattern](/docs/patterns/form-pattern) - Forms used by the dialogs
 - [Dialogs](/docs/patterns/dialogs) - View, edit and create dialogs
+- [Expandable rows](/docs/components/expandable-rows) - Rows that open in place
 - [Field Types](/docs/reference/field-types) - All field types
 
 ---
@@ -6219,6 +6229,9 @@ export const customize = (config: CrudConfig<Project, ProjectFormData>): CrudCon
 })
 ```
 
+Whatever `CrudConfig` takes goes there, [rows that open in place](/docs/components/expandable-rows#in-a-generated-module)
+(`list.expand`) included.
+
 **Tabs.** The `notes` tab got an owned `_components/NotesTab.tsx` stub that receives the record's
 `id`; fill it in. Only the tab with id `data` is generated.
 
@@ -8205,6 +8218,7 @@ Not sure which one fits? See the [decision trees](/docs/reference).
 | --- | --- |
 | [ListPage](/docs/components/list-page) | The list of a module, rendered from its `CrudConfig`, with its dialogs |
 | [DataTable](/docs/components/data-table) | Table with sorting, filtering, pagination and row selection |
+| [Expandable rows](/docs/components/expandable-rows) | Rows of a list that open in place, with a block or aligned sub-rows (`expand`, `SubRow`) |
 | [ReportTable](/docs/components/report-table) | Read-only report table with "load more" pagination |
 | [FlatTable](/docs/components/flat-table) | Plain table without paging: sticky header, keyboard row click, empty state |
 | [RecordLink](/docs/components/record-link) | Text link to a record that turns into plain text without permission |
@@ -10702,6 +10716,27 @@ keeps it.
 
 ---
 
+## Rows that open in place
+
+`list.expand` adds an arrow to each row and shows what `render` returns under it, loaded when the row
+opens. The row click keeps opening the view dialog (or whatever it does):
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  expand: {
+    canExpand: order => order.itemCount > 0,
+    render: order => <OrderItems orderId={order.id} />,
+  },
+},
+```
+
+It works in the infinite list, the paginated table and the mobile cards. When to use it instead of the
+dialog, sub-rows aligned to the columns and the open rows in the URL are in
+[Expandable rows](/docs/components/expandable-rows). A list with `list.reorder` ignores it.
+
+---
+
 ## Empty state
 
 An empty list shows `list.emptyTitle` and `list.emptyDescription`. The description invites
@@ -10860,6 +10895,7 @@ action into the "..." menu below 768px and keeps them inline on larger screens.
 ## Related Components
 
 - [DataTable](/docs/components/data-table) - Lower-level table (more customization)
+- [Expandable rows](/docs/components/expandable-rows) - Rows that open in place
 - [MobileCard](/docs/components/mobile-card) - Card component for mobile view
 
 ---
@@ -10944,6 +10980,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     onRowClick: { description: 'Fired when a row is clicked', type: '(row: TData) => void', default: "router.push('${pathname}/${id}')" },
     rowClickNavigation: { description: 'Default row-click navigation when there is no onRowClick; false for lists without a detail route', type: 'boolean', default: 'true' },
     rowLabel: { description: 'Accessible name of a clickable row (default: its text)', type: '(row: TData) => string | undefined' },
+    expand: { description: 'Rows that open in place: an arrow column and what the open row shows ([Expandable rows](/docs/components/expandable-rows))', type: 'RowExpandConfig<TData>' },
     reorder: { description: 'Rows the user reorders by dragging a handle, with the arrow keys or from the row menu (see below)', type: 'DataTableReorder<TData>' },
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
@@ -11136,6 +11173,28 @@ For server-side pagination, wire `onSearchChange` instead (debounced 300ms):
 
 `cardComponent` (type `React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>`)
 replaces the default mobile card renderer.
+
+### Rows That Open in Place
+
+```tsx
+<DataTable
+  columns={columns}
+  data={orders}
+  expand={{
+    canExpand: order => order.itemCount > 0,
+    render: order => <OrderItems orderId={order.id} />,
+  }}
+/>
+```
+
+`expand` adds an arrow column, first or right after the checkbox. The arrow opens the row; a click on
+the rest of it keeps doing `onRowClick` or `rowHref`. `render` is mounted only while the row is open,
+so a query inside loads on demand, and in the cards view it opens inside the card. With
+`layout: 'rows'` it returns `SubRow`s aligned to the table's columns. Both layouts, one row at a time
+and the open rows in the URL are in [Expandable rows](/docs/components/expandable-rows).
+
+`enableExpandableRows` with `expandableRowContent` is the deprecated spelling of `expand={{ render }}`.
+A table with `reorder` ignores `expand`.
 
 ### Reordering Rows
 
@@ -11375,6 +11434,333 @@ const columns = useMemo<ColumnDef<User>[]>(
 ---
 
 **Status:** ✅ Stable
+
+---
+
+# Expandable rows
+
+> Rows of a list that open in place, with a block of content or sub-rows aligned to the columns
+
+Source: apps/docs/content/docs/components/expandable-rows.mdx
+
+`expand` adds an arrow to each row of a list. The arrow opens the row in place and shows what
+`render` returns under it. It is the same prop in the three lists:
+
+| Where | How |
+| --- | --- |
+| [ListPage](/docs/components/list-page) and generated modules | `list.expand` in the `CrudConfig` |
+| `InfiniteList` | `expand` |
+| [DataTable](/docs/components/data-table) | `expand` |
+
+Only the arrow opens the row. A click on the rest of it keeps doing what it did: `onRowClick`,
+`rowHref`, the view dialog.
+
+## When to use
+
+Use it for a few lines that help decide or fix something **right there**, without losing the place in
+the list:
+
+- the items of an order, before approving it;
+- what stops an invoice from being issued, each problem with its button;
+- the lots behind a stock balance, under the same columns.
+
+## When not to
+
+- **The whole record, or anything long.** That is the [view dialog](/docs/patterns/dialogs) or a detail
+  page: they have a link of their own, and a tall open row pushes the rest of the list away.
+- **A form with more than a couple of fields.** Use the edit dialog: a row that
+  scrolls far away drops what was typed in it.
+- **Information that fits in the row.** Put it in a column, or as a second line of a cell. An arrow
+  that reveals one value costs a click per row.
+
+---
+
+## A block of content
+
+The default layout, `'content'`, is one block across the table. In a table wider than its box, the block
+keeps the visible width and stays put while the columns scroll sideways, so its buttons are never off
+screen.
+
+```tsx
+import { InfiniteList } from '@telamonjs/ui'
+
+<InfiniteList
+  {...listProps}
+  expand={{
+    canExpand: order => order.itemCount > 0, // no arrow on the others
+    render: order => <OrderItems orderId={order.id} />,
+  }}
+/>
+```
+
+### Loading on demand
+
+`render` is mounted only while its row is open. Return a component and put the query in it: the request
+goes out when the row opens, and React Query's cache answers the next time.
+
+```tsx title="order-items.tsx"
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { QueryErrorState } from '@telamonjs/ui'
+import { ordersApi } from '@/lib/api/orders-client'
+
+export function OrderItems({ orderId }: { orderId: string }) {
+  const { data, error, refetch } = useQuery({
+    queryKey: ['orders', orderId, 'items'],
+    queryFn: () => ordersApi.items(orderId),
+  })
+
+  if (error) return <QueryErrorState error={error} onRetry={refetch} />
+  if (!data) return <p className='text-sm text-muted-foreground'>Loading items…</p>
+  return (
+    <ul className='divide-y rounded-md border bg-card px-3 text-sm'>
+      {data.map(item => (
+        <li key={item.id} className='flex justify-between py-2'>
+          <span>{item.name}</span>
+          <span>{item.quantity}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+```
+
+The list measures the row again when the data arrives, and the rows on screen stay where they are even if
+the open row is above them.
+
+<Callout type='warn' title='State inside an open row'>
+  An infinite list only keeps the rows near the screen mounted. The row stays open when you scroll away
+  and back, but its content mounts again: keep in React Query (or in the page) whatever must survive, not
+  in a `useState` inside `render`.
+</Callout>
+
+---
+
+## Sub-rows aligned to the columns
+
+With `layout: 'rows'`, `render` returns `SubRow`s: lines under the table's own columns.
+
+```tsx
+import { InfiniteList, SubRow } from '@telamonjs/ui'
+
+<InfiniteList
+  {...listProps}
+  expand={{
+    layout: 'rows',
+    render: item =>
+      item.lots.map(lot => (
+        <SubRow
+          key={lot.id}
+          label={`Open ${lot.code}`}
+          href={`/admin/lots/${lot.id}`}
+          cells={{
+            name: lot.code,
+            balance: <div className='text-right'>{lot.balance}</div>,
+          }}
+        />
+      )),
+  }}
+/>
+```
+
+- **Cells go by column id**, in any order. A column without a cell stays blank, and a column the user hid
+  is hidden in the sub-rows too. The id is the column's `id`, or its `accessorKey` with every `.` turned
+  into `_` (`customer.name` is `customer_name`). In development, an id the table does not have is
+  reported in the console.
+- **Alignment** comes from what a cell renders, as in the columns: a column whose `cell` wraps its value in
+  `text-right` needs the same wrapper here.
+- **Buttons** can go in `cells.actions`, under the row actions, when the table has that column.
+- **`onClick` or `href`** make a sub-row open something, with the keyboard and link behavior of a list row;
+  `label` names it. Without them it is plain text.
+- **Sub-rows are not items of the list**: they have no checkbox and are left out of the counter, bulk
+  actions, sorting and export.
+
+### Loading, empty and error lines
+
+A component that loads and maps works here too. `SubRow` with children instead of `cells` is one line
+across every column:
+
+```tsx title="item-lots.tsx"
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { SubRow } from '@telamonjs/ui'
+import { itemsApi } from '@/lib/api/items-client'
+
+export function ItemLots({ itemId }: { itemId: string }) {
+  const { data, isError } = useQuery({
+    queryKey: ['items', itemId, 'lots'],
+    queryFn: () => itemsApi.lots(itemId),
+  })
+
+  if (isError) return <SubRow>Could not load the lots</SubRow>
+  if (!data) return <SubRow>Loading lots…</SubRow>
+  if (data.length === 0) return <SubRow>No lots</SubRow>
+  return data.map(lot => <SubRow key={lot.id} cells={{ name: lot.code, balance: lot.balance }} />)
+}
+```
+
+```tsx
+expand={{ layout: 'rows', render: item => <ItemLots itemId={item.id} /> }}
+```
+
+---
+
+## One open row at a time
+
+`mode: 'single'` closes the open row when another opens. The default, `'multiple'`, lets the user compare
+rows.
+
+```tsx
+expand={{ mode: 'single', render: order => <OrderItems orderId={order.id} /> }}
+```
+
+---
+
+## Open rows in the URL
+
+The list keeps the open rows by `id`, through refetches and new pages. To keep them yourself, pass
+`expandedIds` and `onExpandedChange`. With `useUrlState`, a reload or a shared link opens the same rows:
+
+```tsx title="page.tsx"
+'use client'
+
+import { useMemo } from 'react'
+import { ListPage, useUrlState, type CrudConfig } from '@telamonjs/ui'
+import { ordersConfig, type Order, type OrderFormData } from './config'
+import { OrderItems } from './order-items'
+
+export default function OrdersPage() {
+  const [open, setOpen] = useUrlState<string[]>('open', {
+    parse: value => value.split(','),
+    serialize: ids => ids.join(','),
+    default: [],
+  })
+
+  const config = useMemo<CrudConfig<Order, OrderFormData>>(
+    () => ({
+      ...ordersConfig,
+      list: {
+        ...ordersConfig.list,
+        expand: {
+          render: order => <OrderItems orderId={order.id} />,
+          expandedIds: open,
+          onExpandedChange: setOpen,
+        },
+      },
+    }),
+    [open, setOpen]
+  )
+
+  return <ListPage config={config} />
+}
+```
+
+An id that is not in the loaded rows opens nothing until its row loads.
+
+---
+
+## In a ListPage
+
+```tsx title="config.tsx"
+list: {
+  title: 'Orders',
+  description: 'Orders of every store',
+  columns,
+  expand: {
+    canExpand: order => order.itemCount > 0,
+    render: order => <OrderItems orderId={order.id} />,
+  },
+},
+```
+
+The row click still opens `dialogs.view`. A list with
+[`list.reorder`](/docs/components/list-page#reordering) ignores `expand`, with a warning in development.
+
+### In a generated module
+
+The module definition has no key for it. `customize()` in the module's own `config.custom.tsx` adds it to
+the generated config:
+
+```tsx title="apps/web/src/app/admin/orders/config.custom.tsx"
+import type { CrudConfig } from '@telamonjs/ui'
+import type { Order } from '@/lib/api/orders-client'
+import type { OrderFormData } from './config'
+import { OrderItems } from './_components/OrderItems'
+
+export const customize = (config: CrudConfig<Order, OrderFormData>): CrudConfig<Order, OrderFormData> => ({
+  ...config,
+  list: {
+    ...config.list,
+    expand: { render: order => <OrderItems orderId={order.id} /> },
+  },
+})
+```
+
+---
+
+## On mobile
+
+Where the list shows cards (`list.mobile: 'cards'`, `mobileCards`, or the cards view of `DataTable`), the
+arrow is in the card and the content opens inside it, with nothing else to configure. With your own
+`cardComponent`, the arrow sits beside your card and the content opens under it.
+
+A `SubRow` in a card is a small block: its first filled cell, in column order, is the title, and the others
+are lines of label and value, named by the column header (or `meta.label`).
+
+---
+
+## Accessibility
+
+- The arrow is a button with `aria-expanded`, and `aria-controls` points at the content while it is open.
+- It is named "Details", in the user's language, plus the row's label when there is one: `rowLabel`, or
+  what `ListPage` builds from the title of `dialogs.view`. Give rows a label, so that a screen reader
+  does not list many equal buttons.
+- Clicks and keys inside the open content never reach the row.
+- A `SubRow` with `onClick` or `href` takes the focus and answers to Enter (and Space, with `onClick`). Pass
+  `label` to name it.
+
+---
+
+## Props
+
+### `expand` (`RowExpandConfig<T>`)
+
+<TypeTable
+  type={{
+    render: { description: 'What the open row shows; mounted only while it is open', type: '(row: T) => ReactNode', required: true },
+    layout: { description: 'One block across the table, or `SubRow`s aligned to the columns', type: "'content' | 'rows'", default: "'content'" },
+    canExpand: { description: 'Whether a row has an arrow', type: '(row: T) => boolean', default: 'every row' },
+    mode: { description: 'How many rows can be open', type: "'multiple' | 'single'", default: "'multiple'" },
+    expandedIds: { description: 'The ids of the open rows, when you keep them', type: 'string[]' },
+    onExpandedChange: { description: 'Called with the ids of the open rows after each click on an arrow', type: '(ids: string[]) => void' },
+  }}
+/>
+
+Rows are identified by their `id`.
+
+### `SubRow`
+
+Only inside `expand.render` with `layout: 'rows'`. It takes `cells` or `children`, not both.
+
+<TypeTable
+  type={{
+    cells: { description: 'What goes under each column, by column id', type: 'Record<string, ReactNode>' },
+    children: { description: 'One line across every column', type: 'ReactNode' },
+    onClick: { description: 'Click, Enter or Space on the sub-row', type: '() => void' },
+    href: { description: 'The page the sub-row opens, as a link; wins over `onClick`', type: 'string' },
+    label: { description: 'Accessible name of a sub-row that opens something', type: 'string' },
+  }}
+/>
+
+---
+
+## Related
+
+- [ListPage](/docs/components/list-page) - The list of a module, from its `CrudConfig`
+- [DataTable](/docs/components/data-table) - The table, with every prop
+- [Dialogs](/docs/patterns/dialogs) - Where the whole record goes
 
 ---
 

@@ -17,6 +17,7 @@
     "---CRUD & Data---",
     "list-page",
     "data-table",
+    "expandable-rows",
     "query-builder",
     "report-table",
     "flat-table",

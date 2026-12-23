@@ -178,6 +178,9 @@ export const customize = (config: CrudConfig<Project, ProjectFormData>): CrudCon
 })
 ```
 
+Whatever `CrudConfig` takes goes there, [rows that open in place](/docs/components/expandable-rows#in-a-generated-module)
+(`list.expand`) included.
+
 **Tabs.** The `notes` tab got an owned `_components/NotesTab.tsx` stub that receives the record's
 `id`; fill it in. Only the tab with id `data` is generated.
 

@@ -71,6 +71,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     onRowClick: { description: 'Fired when a row is clicked', type: '(row: TData) => void', default: "router.push('${pathname}/${id}')" },
     rowClickNavigation: { description: 'Default row-click navigation when there is no onRowClick; false for lists without a detail route', type: 'boolean', default: 'true' },
     rowLabel: { description: 'Accessible name of a clickable row (default: its text)', type: '(row: TData) => string | undefined' },
+    expand: { description: 'Rows that open in place: an arrow column and what the open row shows ([Expandable rows](/docs/components/expandable-rows))', type: 'RowExpandConfig<TData>' },
     reorder: { description: 'Rows the user reorders by dragging a handle, with the arrow keys or from the row menu (see below)', type: 'DataTableReorder<TData>' },
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
@@ -263,6 +264,28 @@ For server-side pagination, wire `onSearchChange` instead (debounced 300ms):
 
 `cardComponent` (type `React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>`)
 replaces the default mobile card renderer.
+
+### Rows That Open in Place
+
+```tsx
+<DataTable
+  columns={columns}
+  data={orders}
+  expand={{
+    canExpand: order => order.itemCount > 0,
+    render: order => <OrderItems orderId={order.id} />,
+  }}
+/>
+```
+
+`expand` adds an arrow column, first or right after the checkbox. The arrow opens the row; a click on
+the rest of it keeps doing `onRowClick` or `rowHref`. `render` is mounted only while the row is open,
+so a query inside loads on demand, and in the cards view it opens inside the card. With
+`layout: 'rows'` it returns `SubRow`s aligned to the table's columns. Both layouts, one row at a time
+and the open rows in the URL are in [Expandable rows](/docs/components/expandable-rows).
+
+`enableExpandableRows` with `expandableRowContent` is the deprecated spelling of `expand={{ render }}`.
+A table with `reorder` ignores `expand`.
 
 ### Reordering Rows
 
