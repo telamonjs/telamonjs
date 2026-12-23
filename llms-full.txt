@@ -3314,7 +3314,7 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | Option | Where | Effect |
 | --- | --- | --- |
 | `filtersPanel` | `ListPage` prop | Content of a "Filters" popover (selects of client, period...) |
-| `activeFilters` | `ListPage` prop | `ActiveFilterChip[]` (`key`, `label`, `onRemove`) shown as removable chips under the toolbar |
+| `activeFilters` | `ListPage` prop | `ActiveFilterChip[]` (`key`, `label`, `onRemove`, `isDefault?`) shown as removable chips under the toolbar |
 | `onClearFilters` | `ListPage` prop | "Clear filters" next to the chips |
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
@@ -10488,7 +10488,7 @@ interface ListPageProps<TData> {
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
   filtersPanel?: ReactNode
-  activeFilters?: Array<{ key: string; label: string; onRemove: () => void }>
+  activeFilters?: Array<{ key: string; label: string; onRemove: () => void; isDefault?: boolean }>
   onClearFilters?: () => void
   footerContent?: ReactNode
   embedded?: boolean
@@ -10622,9 +10622,10 @@ list: {
 },
 ```
 
-With a search, or a toolbar filter off its `defaultValue`, the list says "No results found"
-instead. A filter the list opens on (its `defaultValue`) is not a search: the empty texts above
-still show.
+With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
+`activeFilters`), the list says "No results found" instead. A filter the list opens on (its
+`defaultValue`) is not a search: the empty texts above still show. `useUrlFilters` marks those
+chips; in chips you build yourself, set `isDefault: true`.
 
 ---
 
@@ -24251,8 +24252,14 @@ setParam('status', null) // removes the param
 | `clearParam` | `(key: string) => void` | Remove one param |
 | `clearAllParams` | `() => void` | Remove all params |
 
-All writes use `router.push(..., { scroll: false })` by default. Writes in the same tick, from
-any component, build on each other: the second keeps the first one's params.
+All writes use `router.push(..., { scroll: false })` by default. A write changes only its own
+params, over the URL as it is at that moment. Writes from any component build on each other, also
+while a navigation is still loading: a debounced search that fires right after a tab change keeps
+the new tab. A late write from a page the user already left does nothing.
+
+This covers navigations made with this hook (and `useTabUrlSync`, `useUrlState`, `ListPage`) or
+with `window.history`. A `<Link>` or a `router.push` of your own is not visible until it finishes
+loading, so change the params of the same page, tabs included, with one of these hooks.
 
 ---
 

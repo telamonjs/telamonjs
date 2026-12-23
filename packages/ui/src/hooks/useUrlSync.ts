@@ -1,16 +1,52 @@
 'use client'
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { useCallback } from 'react'
+import { useCallback, useLayoutEffect } from 'react'
 
 /**
- * The last query a `useUrlSync` asked for, and the `searchParams` snapshot it
- * saw then: until `searchParams` changes, that write is still in flight, and
- * the next write (from any component, in the same tick) builds on it instead
- * of on the stale snapshot, so two setters do not overwrite each other.
- * Module-level: every hook instance reads the same snapshot object.
+ * Navigations asked for whose `searchParams` have not arrived yet, oldest
+ * first. The next write (from any component) builds on the last one instead of
+ * on the stale snapshot, so two writes, or a write and a tab change, do not
+ * undo each other. Module-level: every hook instance reads the same URL.
  */
-let pending: { from: URLSearchParams; query: string } | null = null
+let inFlight: { query: string; push: boolean }[] = []
+
+/** The last committed snapshot, and the address bar at that moment */
+let landed: {
+  query: string
+  pathname: string
+  locationPathname: string
+  locationSearch: string
+} | null = null
+
+/** Mounted hooks: with none left, a navigation that never landed is forgotten */
+let instances = 0
+
+/** Compared by content: Next hands each component its own `searchParams` object */
+function land(query: string, pathname: string) {
+  if (landed?.query === query && landed.pathname === pathname) return
+  landed = {
+    query,
+    pathname,
+    locationPathname: window.location.pathname,
+    locationSearch: window.location.search,
+  }
+  // One of ours: the later ones are still coming. Anything else (Back, a link)
+  // replaced them all.
+  const at = inFlight.map(w => w.query).lastIndexOf(query)
+  inFlight = at < 0 ? [] : inFlight.slice(at + 1)
+}
+
+/** The query the URL has, or is about to have */
+function currentQuery(searchParams: URLSearchParams): string {
+  // `window.history.pushState` and Back move the address bar before the
+  // snapshot, and Next drops the navigation that was in flight
+  if (landed && landed.locationSearch !== window.location.search) {
+    landed.locationSearch = window.location.search
+    inFlight = [{ query: new URLSearchParams(window.location.search).toString(), push: false }]
+  }
+  return inFlight.at(-1)?.query ?? landed?.query ?? searchParams.toString()
+}
 
 /**
  * Hook to sync state with URL query params
@@ -21,11 +57,16 @@ export function useUrlSync() {
   const router = useRouter()
   const pathname = usePathname()
 
-  // The query of the last write still in flight (see `pending` above)
-  const base = useCallback(
-    () => new URLSearchParams(pending?.from === searchParams ? pending.query : searchParams.toString()),
-    [searchParams]
-  )
+  // Layout effects: they run before any effect of the page that writes the URL
+  useLayoutEffect(() => {
+    if (instances++ === 0) landed = null
+    return () => {
+      if (--instances === 0) inFlight = []
+    }
+  }, [])
+  useLayoutEffect(() => land(searchParams.toString(), pathname), [searchParams, pathname])
+
+  const base = useCallback(() => new URLSearchParams(currentQuery(searchParams)), [searchParams])
 
   /**
    * Navigates to `params`, or does nothing when the query would not change.
@@ -34,15 +75,27 @@ export function useUrlSync() {
    * "Would not change" counts a request still in flight: a write back to the
    * current URL right after another write must still go out, or the earlier
    * one wins.
+   *
+   * A late call (a timer, an awaited handler) from a page the user already
+   * left does nothing: it would bring them back.
    */
   const navigate = useCallback(
     (params: URLSearchParams, options?: { replace?: boolean }) => {
+      if (
+        landed &&
+        (landed.pathname !== pathname || landed.locationPathname !== window.location.pathname)
+      )
+        return
       const query = params.toString()
-      const current = pending?.from === searchParams ? pending.query : searchParams.toString()
-      if (query === current) return
-      pending = { from: searchParams, query }
+      if (query === currentQuery(searchParams)) return
+      // Next drops a navigation in flight when another starts. If that one was
+      // a push (a tab), this one has to add its history entry, or Back skips it.
+      const push = !options?.replace || inFlight.some(w => w.push)
+      // Back to the committed URL: nothing will land, only what was in flight is off
+      inFlight =
+        query === (landed?.query ?? searchParams.toString()) ? [] : [...inFlight, { query, push }]
       const newUrl = query ? `${pathname}?${query}` : pathname
-      if (options?.replace) {
+      if (!push) {
         router.replace(newUrl, { scroll: false })
       } else {
         router.push(newUrl, { scroll: false })

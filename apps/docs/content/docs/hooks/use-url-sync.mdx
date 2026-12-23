@@ -39,8 +39,14 @@ setParam('status', null) // removes the param
 | `clearParam` | `(key: string) => void` | Remove one param |
 | `clearAllParams` | `() => void` | Remove all params |
 
-All writes use `router.push(..., { scroll: false })` by default. Writes in the same tick, from
-any component, build on each other: the second keeps the first one's params.
+All writes use `router.push(..., { scroll: false })` by default. A write changes only its own
+params, over the URL as it is at that moment. Writes from any component build on each other, also
+while a navigation is still loading: a debounced search that fires right after a tab change keeps
+the new tab. A late write from a page the user already left does nothing.
+
+This covers navigations made with this hook (and `useTabUrlSync`, `useUrlState`, `ListPage`) or
+with `window.history`. A `<Link>` or a `router.push` of your own is not visible until it finishes
+loading, so change the params of the same page, tabs included, with one of these hooks.
 
 ---
 

@@ -3,9 +3,9 @@
  * the same page (Next keeps it mounted), a remount with a different link, and
  * params ListPage does not own (useUrlFilters) left alone.
  */
-import { useEffect, useSyncExternalStore } from 'react'
-import { act, render, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
 import { useDataTableStore } from '../stores/datatable-store'
@@ -49,8 +49,11 @@ const mockPush = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace, refresh: vi.fn() }),
   usePathname: () => '/admin/users',
-  useSearchParams: () =>
-    useSyncExternalStore(subscribe, () => currentSearchParams),
+  // As in Next: every component gets an object of its own
+  useSearchParams: () => {
+    const current = useSyncExternalStore(subscribe, () => currentSearchParams)
+    return useMemo(() => new URLSearchParams(current), [current])
+  },
 }))
 
 interface User {
@@ -212,6 +215,49 @@ describe('ListPage urlSync - URL changes after mount', () => {
     currentSearchParams = new URLSearchParams()
     renderList()
     await waitFor(() => expect(currentSearchParams.get('page')).toBe('4'))
+  })
+
+  describe('typing in the search, then changing the ?tab of the page', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      window.history.replaceState(null, '', '/')
+    })
+
+    const type = async () => {
+      window.history.replaceState(null, '', '/admin/users?tab=a')
+      currentSearchParams = new URLSearchParams('tab=a')
+      const list = renderList({ infiniteScroll: true })
+      await waitFor(() => expect(list.queryFn).toHaveBeenCalled())
+      vi.useFakeTimers()
+      mockReplace.mockClear()
+      mockPush.mockClear()
+      fireEvent.change(screen.getByPlaceholderText(/buscar|search/i), { target: { value: 'ana' } })
+      return list
+    }
+
+    it.each([
+      ['window.history.pushState', () => window.history.pushState(null, '', '/admin/users?tab=b')],
+      [
+        'useUrlSync',
+        () => {
+          mockPush.mockImplementationOnce(() => undefined) // still in flight
+          other.writer!.setParam('tab', 'b')
+        },
+      ],
+    ])('the debounced search keeps the new tab (%s)', async (_, changeTab) => {
+      await type()
+      act(changeTab)
+      act(() => vi.advanceTimersByTime(400))
+      expect(Object.fromEntries(currentSearchParams)).toEqual({ tab: 'b', search: 'ana' })
+    })
+
+    it('a list that left with its tab writes nothing', async () => {
+      const { unmount } = await type()
+      unmount()
+      act(() => vi.advanceTimersByTime(400))
+      expect(mockReplace).not.toHaveBeenCalled()
+      expect(mockPush).not.toHaveBeenCalled()
+    })
   })
 
   it('leaves params it does not own alone (useUrlFilters)', async () => {
