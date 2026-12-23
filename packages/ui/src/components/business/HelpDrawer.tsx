@@ -85,6 +85,7 @@ export interface HelpDrawerProps {
   /**
    * One article by id, tried before `getArticles`: when it finds one, the drawer shows that article
    * alone. Also turns on "Copy link" on each article (`?<param>=<article id>`). May return a Promise.
+   * Ids and `getArticles` keys share that one value, so an article id must differ from every key.
    */
   getArticle?: (id: string) => HelpArticle | undefined | Promise<HelpArticle | undefined>
   /** URL param that opens the drawer; its value is the key. Default: `'help'`. */

@@ -124,7 +124,10 @@ export function Help() {
   returns an article, the drawer shows that article alone, otherwise it falls back to
   `getArticles(value)`. It also adds "Copy link" to the header of an open article: the current page's
   absolute URL with `param` set to the article id (`?help=create-order`, other params kept), so
-  the link opens that article. It confirms with an inline "Link copied"; when the clipboard is not
+  the link opens that article. Screen keys and article ids share that one value and an article
+  wins, so give them different names: with an article `orders` and a screen `orders`, `?help=orders`
+  always opens the article and the screen's list cannot be reached. Name the article
+  `orders-overview`, for example, and keep `orders` for the screen. It confirms with an inline "Link copied"; when the clipboard is not
   available or refuses, it shows the link in a read-only field to copy by hand.
 - **Help button**: put it in `AdminShell` `headerActions`, which already sits at the right of the
   top bar next to the search; there is no separate slot for it. `useActiveNavigation()` gives the
