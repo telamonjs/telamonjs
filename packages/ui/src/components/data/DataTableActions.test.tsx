@@ -293,6 +293,28 @@ describe('DataTableActions', () => {
       await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(1))
     })
 
+    it.each(['inline', 'dropdown'] as const)(
+      'only the standard delete gets the id: a custom action named "delete" gets the row (%s)',
+      async mode => {
+        const custom = vi.fn().mockResolvedValue(undefined)
+        const { unmount } = renderActions({
+          custom: [{ id: 'delete', label: 'Remove', handler: custom }],
+          display: { mode },
+        })
+        fireEvent.click(screen.getByText('Remove'))
+        await vi.waitFor(() => expect(custom.mock.calls).toEqual([[item]]))
+        unmount()
+
+        const standard = vi.fn().mockResolvedValue(undefined)
+        renderActions({
+          standard: { delete: { label: 'Delete', handler: standard, confirmDialog: false } },
+          display: { mode },
+        })
+        fireEvent.click(screen.getByText('Delete'))
+        await vi.waitFor(() => expect(standard.mock.calls).toEqual([[1]]))
+      }
+    )
+
     it('a custom action with confirmDialog renders confirm/cancel and runs onClick only after confirm', async () => {
       const onClick = vi.fn().mockResolvedValue(undefined)
       renderActions({

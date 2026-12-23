@@ -124,8 +124,7 @@ async function runAction<TData>({
 }): Promise<true | string> {
   onLoadingChange?.(true)
   // Handlers written before `inputs` keep being called with the row alone
-  const args = (arg: unknown): [TData, ActionContext?] =>
-    ctx ? [arg as TData, ctx] : [arg as TData]
+  const args = (arg: TData): [TData, ActionContext?] => (ctx ? [arg, ctx] : [arg])
 
   try {
     let result: unknown
@@ -139,9 +138,7 @@ async function runAction<TData>({
     } else if (action.onClick) {
       result = await action.onClick(...args(row))
     } else if (action.handler) {
-      // Pass row.id (string) for standard delete actions, full row for custom handlers
-      const handlerArg = actionId === 'delete' ? row.id : row
-      result = await action.handler(...args(handlerArg))
+      result = await action.handler(...args(row))
     }
 
     // Handle success
@@ -526,7 +523,19 @@ export function DataTableActions<TData>({
               confirmDialog: config.standard.delete.confirmDialog !== false,
               ...config.standard.delete,
             }
-      actions.push({ id: 'delete', config: deleteConfig })
+      // The standard delete's handler takes the id, not the row. Bound here, not
+      // by action id: an app's own action may be named 'delete' too.
+      const { handler } = deleteConfig
+      actions.push({
+        id: 'delete',
+        config: handler
+          ? {
+              ...deleteConfig,
+              handler: (_row, ...ctx) =>
+                handler(row.original.id as unknown as TData, ...ctx),
+            }
+          : deleteConfig,
+      })
     }
 
     return actions
