@@ -756,7 +756,8 @@ schema's generator block), `index: [['status', 'createdAt']]` (`@@index`),
 is never the `display`, in a `unique`, an `index`, a `where` or the `sort`),
 `detail: { tabs, layout, defaultTab }` (`layout`: `'tabs'`, the default, or `'rail'`; `defaultTab`, rail only: the section a URL without `?tab` opens instead of the launcher, which moves to `?tab=all`), `parent: { field, tab, standalone }` or an array of them (a
 join module listed in a tab of each parent), `permissions`, `menu` (its `icon`
-is also the dialog headers'), `color` (the headers' icon color, a ui
+is also the dialog headers'; `entry: false` writes no menu entry, and `menu: false` in
+`telamonjs.config.ts` none for any module), `color` (the headers' icon color, a ui
 `ColorPreset`; default the first parent's, else `'blue'`), `view: { stats }` (up
 to 4 fields as stat cards in the view dialog's header), `form: { sections, tabs }`
 (titled sections `[{ label, description?, icon?, fields }]` that place every
@@ -769,7 +770,10 @@ cannot be combined with `insertOnly`), `description` (text under the title of th
 list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
-dialog header badge alike), `list.empty` (`{ title, description?, icon? }`: the
+dialog header badge alike), `list.extraFilters` (filters that are not a field, by
+query parameter: `{ label, type: 'boolean' }` or `{ label, options }`; in the Filters
+panel and the URL, the rule in the owned service's `listWhere`), `list.rowHref`
+(`true`: a row links to the detail page instead of opening the view dialog; needs `detail`), `list.empty` (`{ title, description?, icon? }`: the
 empty state's text and icon; the module's icon by default), `list.reorder` (`{ field, within? }`:
 rows ordered by dragging, `field` an `int` position the server writes, out of the form;
 `PATCH /<name>/reorder`; needs the ListPage reordering of `@telamonjs/ui`), `spec: { body, change, together }` (example values for the generated spec),
@@ -6244,6 +6248,37 @@ library's own lists. The field may be a `boolean` too: `labels: { true: 'Active'
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
 
+**Filters that are not a field.** `list.extraFilters` declares a filter whose rule is yours, by
+query parameter name:
+
+```ts
+list: {
+  filters: ['status'],
+  extraFilters: {
+    expiring: { label: 'Expiring', type: 'boolean' },
+    answeredDays: { label: 'Answered', options: { '7': 'Last 7 days', '30': 'Last 30 days' } },
+  },
+},
+```
+
+Each one is in the Filters panel, in the URL and a removable chip while active. The generated
+service refuses a value outside the list (400) and leaves the condition to `listWhere` of the owned
+service, which the list and the status counts share:
+
+```ts title="apps/api/src/modules/quotes/quotes.service.ts"
+protected async listWhere(query: QuotesListQuery): Promise<Prisma.QuoteWhereInput> {
+  const days = Number(query.answeredDays)
+  return {
+    ...(query.expiring === 'true' && { dueOn: { lte: inSevenDays() } }),
+    ...(days && { answeredAt: { gte: daysAgo(days) } }),
+  }
+}
+```
+
+Until `listWhere` reads a parameter, a request that sends it answers 501: a filter never looks
+applied while it does nothing. A name that is already a field, a column or a parameter of the list
+(`page`, `search`, `sortBy`…) is refused when the definition loads.
+
 **Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
 adds the module's own text (source language, like labels; written to every locale as
 `<name>.empty.*`) and, optionally, another icon:
@@ -6275,6 +6310,18 @@ status filter. An unknown id or rows of two parents answer 400, and a new row go
 by the parent ("Filter by Pipeline to reorder"); the parent's detail tab drags at once. It is refused
 with `readOnly`, `insertOnly`, an optional field or a `unique` that holds the field.
 
+**No menu entry.** Every module with its own page gets an entry in `src/config/menu.ts`, also without
+`menu` in the definition. `menu: { icon: 'Receipt', entry: false }` leaves one module out. An app that
+writes its areas by hand (a rail, for example) and has no `config/menu.ts` turns the entries off for
+every module:
+
+```ts title="telamonjs.config.ts"
+export default defineConfig({ i18n: { source: 'en' }, menu: false })
+```
+
+Nothing is written and nothing is warned; each module's `menu.icon` still heads its page and dialogs.
+An entry an earlier run wrote is yours to delete.
+
 **The dialogs.** A row click opens the view dialog (`?view=<id>`) on every list, read-only and
 insert-only ones too, with edit and delete in its footer when the row offers them. The view, edit
 and create dialogs share a rich header: the menu icon in the definition's `color`, the `display`
@@ -6290,7 +6337,9 @@ stays inline and view, edit and delete go to the "..." menu (the view's header o
 record" too); without it, every action is in the menu. A row click still opens the view, and the
 row itself is focusable (Enter opens it); a view that would be the menu's only item is left out.
 To bring the buttons
-back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`.
+back, set `actionsConfig.display: { mode: 'inline' }` in `config.custom.tsx`. With
+`list.rowHref: true` (needs `detail`) the row is a [link to the detail page](/docs/components/list-page):
+the arrow goes away and the view dialog opens from the "..." menu.
 
 **The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
 groups the fields under titled headings with a Lucide icon, each listing its fields in the order
@@ -6550,7 +6599,7 @@ protected async listWhere(query: TasksListQuery & { overdue?: string }): Promise
 }
 ```
 
-On the web, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
+To show the filter on screen, declare it in `list.extraFilters` instead. By hand, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
 client sends every filter as a query parameter.
 
 ## Related
@@ -17737,6 +17786,10 @@ export function AuditEntryChanges({ log }: { log: AuditLogRow }) {
   (`before={null}`) lists every field of `after`. When nothing differs, the viewer says so and the
   toggle still shows every field. Unchanged fields render muted.
 - `null` shows as `null` and a missing value as `—`, so "cleared" and "not recorded" stay distinct.
+- A secret the server already masked (`'[REDACTED]'`, as `redactPayload` of
+  [`@telamonjs/data`](/docs/packages/data) writes it) shows as hidden, on both sides of a diff.
+- For **nested changes** one per row, store the diff by dotted path: `diff: 'deep'` of the audit
+  interceptor, or `computeDiff(before, after, { deep: true })`, writes `{ 'address.city': { old, new } }`.
 - Booleans show as a localized "Yes" / "No".
 
 ## Field names
@@ -25262,7 +25315,12 @@ attempts. There is no response body, so `entityId` comes from the `:id` param on
 its result, redacted, is the entry's `before`. With `diff: true`, `changes` becomes
 `computeDiff(before, body)` instead of the body: only the fields that changed, as
 `{ field: { old, new } }` (the body stays when `before` resolved nothing or the body is empty, as
-on a `DELETE`). A `before` that throws or rejects never blocks the request: the error goes to
+on a `DELETE`). A changed secret is `'[REDACTED]'` instead of its `{ old, new }`. Resolve the raw
+record in `before`: values are compared first and masked after, so an unchanged secret is not
+reported, nor is the mask itself (`'[REDACTED]'`) sent back by a form. A mask of your own format
+(`***.123`) is an ordinary value here: leave such a field out of the body when it was not edited.
+`diff: 'deep'` reports nested objects per changed key, by dotted path (`{ 'address.city': { old, new } }`),
+which [`AuditChangesViewer`](/docs/components/audit-changes-viewer) shows one per row. A `before` that throws or rejects never blocks the request: the error goes to
 `onError` with the entry, which is still written, without `before`.
 
 ```ts
@@ -25324,7 +25382,7 @@ redactPayload(body, { keys: ['token', 'apikey'], match: 'exact' })   // masks To
 `computeDiff(before, after)` returns the fields of `after` that changed, as `{ key: { old, new } }`.
 It reads only the keys of `after`, so a partial DTO works; `null` equals `undefined`, dates compare
 by instant, a Decimal or numeric string compares as a number, and nested objects and arrays compare
-as JSON. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
+by content (key order does not count). `'[REDACTED]'`, the mask of `redactPayload`, is never a change. `createdAt` and `updatedAt` are skipped (`{ ignore }` replaces that list). Use it where you
 already load the record, for an `UPDATE` row with before and after:
 
 ```ts
@@ -25336,7 +25394,9 @@ const changes = computeDiff(before, dto)   // { status: { old: 'OPEN', new: 'PAI
 ```
 
 `{ strict: true }` makes a value of another type a change (`'1'` vs `1`), for columns where the type
-itself matters; a Decimal still compares as a number and dates by instant. For an audit row with
+itself matters; a Decimal still compares as a number and dates by instant. `{ deep: true }` reports
+a nested object per changed key, by dotted path (`'address.city'`): the object is taken as sent whole,
+so a key it lacks is a change to `null`; arrays stay one value. `redactPayload` masks those paths too. For an audit row with
 `before`/`after` columns, `computeChanges` takes the same arguments and returns the changed fields as
 two records:
 
@@ -25379,6 +25439,8 @@ await audit.record({
 - **Subjects**: the type parameter names the domain subjects a record can link to, one indexed
   column each in your table, so "everything that touched customer X" is one query. Empty values are
   dropped; with none left the record has no `subjects`.
+- **Where from**: `ipAddress` and `userAgent` of the input go on the record as given. The recorder
+  reads no request, so pass both from yours; an empty value is left out.
 - **Dedup**: with `dedup`, the same actor, action, entity type, id and tenant within `minutes` is
   written once (`record()` resolves `false` for the swallowed ones). Only `dedup.actions` are
   deduplicated (default `['READ']`): every other action is always written. The window is in memory,
@@ -25393,6 +25455,49 @@ await audit.record({
   },
   ```
 
+  `dedupKey` on a call is one more part of the key: revealing `taxId` and then `phone` of the same
+  customer is two records. It is not on the record. With `recent` it comes in the key, only when the
+  call gave one, so take it out of the `where` and match what you store:
+
+  ```ts
+  await audit.record({ ...reveal, metadata: { field: 'taxId' }, dedupKey: 'taxId' })
+  // recent: ({ dedupKey, ...key }, since) => … where: { ...key, createdAt: { gte: since },
+  //   ...(dedupKey && { metadata: { path: ['field'], equals: dedupKey } }) }
+  ```
+
+- **System actions** (a job, a webhook): `system: true` also takes an actor without an id,
+  `{ id: null, label: 'job:sync-prices' }`. Its record has `userId: null` and the label in
+  `actorLabel`, and dedup tells such actors apart by the label. The table needs a nullable `userId`
+  and an `actorLabel` column, and `write` is typed with `AuditRecord<Subject, true>`, where `userId`
+  is `string | null`. Without the option `userId` stays `string` and the types refuse the actor:
+
+  ```ts
+  const audit = createAuditRecorder({
+    system: true,
+    write: ({ subjects, ...record }) => prisma.auditLog.create({ data: record }), // userId: string | null
+  })
+  await audit.record({ actor: { id: null, label: 'job:sync-prices' }, action: 'SYNC', entityType: 'products' })
+  ```
+
+  With explicit type parameters it is the third: `createAuditRecorder<'customerId', Prisma.TransactionClient, true>`.
+- **Transactions**: name the client's type and pass `{ tx }` per call; `write` gets it, so the record
+  commits or rolls back with the work it audits:
+
+  ```ts
+  const audit = createAuditRecorder<'customerId', Prisma.TransactionClient>({
+    write: ({ subjects, ...record }, { tx }) =>
+      (tx ?? prisma).auditLog.create({ data: { ...record, ...subjects } }),
+  })
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } })
+    await audit.record({ actor, action: 'CANCEL', entityType: 'orders', entityId: id }, { tx })
+  })
+  ```
+
+  The dedup window opens when `write` resolves, so a failed write is never remembered as done (two
+  equal reads at the same moment are both written). A rollback after `write` resolved cannot be seen
+  from the recorder: an equal read within the window is then swallowed. For a deduplicated action
+  inside a transaction, record last, or use `dedup.recent`: a rolled-back row is not in the store.
 - **Failures**: unlike the interceptor, `record()` rejects when the tenant resolver or `write` fails.
   Await it before handing out what it audits: a reveal whose record could not be written fails too.
 

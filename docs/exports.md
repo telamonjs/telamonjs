@@ -1652,6 +1652,7 @@ Types:
 - `ModuleColor` (type)
 - `ModuleConfig` (type)
 - `ModuleDefinition` (type)
+- `ModuleExtraFilter` (type)
 - `ModuleField` (type)
 - `ModuleFieldKinds` (type)
 - `ModuleFieldType` (type)
