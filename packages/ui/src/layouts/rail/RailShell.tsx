@@ -566,7 +566,7 @@ function railButtonClass(selected: boolean, wide = false): string {
       'bg-[hsl(var(--rail-foreground,210_40%_98%)/0.14)] text-[hsl(var(--rail-foreground,210_40%_98%))]',
     selected &&
       !wide &&
-      'before:absolute before:-left-[10px] before:bottom-2 before:top-2 before:w-[3px] before:rounded-r-full before:bg-primary'
+      'before:absolute before:-left-[10px] before:bottom-2 before:top-2 before:w-[3px] before:rounded-r-full before:bg-[hsl(var(--rail-active,var(--primary)))]'
   )
 }
 

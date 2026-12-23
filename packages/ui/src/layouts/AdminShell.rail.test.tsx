@@ -204,6 +204,12 @@ describe('AdminShell rail layout', () => {
       expect(quotes?.className).toContain(STATUS_TONE_BADGE.info)
     })
 
+    it('colors the bar of the shown area with --rail-active, --primary by default', () => {
+      renderRail()
+      expect(railButton(/^Sales/)).toHaveClass('before:bg-[hsl(var(--rail-active,var(--primary)))]')
+      expect(railButton(/^Inventory/).className).not.toContain('--rail-active')
+    })
+
     it('shows the Work | Configure switch only for an area with configItems', async () => {
       const user = userEvent.setup()
       renderRail()
