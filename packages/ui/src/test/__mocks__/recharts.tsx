@@ -43,11 +43,12 @@ export const Line = ({ dataKey, stroke }: any) =>
     'data-stroke': stroke,
   })
 
-export const Bar = ({ dataKey, fill, radius }: any) =>
+export const Bar = ({ dataKey, fill, radius, maxBarSize }: any) =>
   React.createElement('div', {
     'data-testid': `bar-${dataKey}`,
     'data-fill': fill,
     'data-radius': radius === undefined ? undefined : JSON.stringify(radius),
+    'data-max-bar-size': maxBarSize,
   })
 
 export const Area = ({ dataKey, fill }: any) =>
@@ -76,6 +77,7 @@ export const XAxis = ({ dataKey, label, allowDecimals, stroke, tick }: any) =>
     'data-allow-decimals': allowDecimals,
     'data-stroke': stroke,
     'data-tick-fill': tick?.fill,
+    'data-tick-font-size': tick?.fontSize,
   })
 
 export const YAxis = ({ label, allowDecimals, width, stroke, tick }: any) =>
@@ -86,6 +88,7 @@ export const YAxis = ({ label, allowDecimals, width, stroke, tick }: any) =>
     'data-width': width,
     'data-stroke': stroke,
     'data-tick-fill': tick?.fill,
+    'data-tick-font-size': tick?.fontSize,
   })
 
 export const CartesianGrid = ({ stroke }: any) =>

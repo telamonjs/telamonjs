@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
+import { cardColors } from './colors'
 import { StatCard } from './stat-card'
 import { PermissionsProvider } from '../../providers/PermissionsProvider'
 
@@ -170,5 +171,24 @@ describe('StatCard — fills a stretched grid cell', () => {
   it('a plain card is not stretched', () => {
     const { container } = render(<StatCard {...baseProps} value={1} />)
     expect(container.firstElementChild).not.toHaveClass('justify-center')
+  })
+})
+
+describe('StatCard — tone', () => {
+  it.each([
+    ['neutral', 'gray'],
+    ['info', 'blue'],
+    ['success', 'green'],
+    ['warning', 'yellow'],
+    ['danger', 'red'],
+  ] as const)('tone %s is the card palette %s, and wins over color', (tone, color) => {
+    const { container } = render(<StatCard {...baseProps} color='purple' variant='accent' value={1} tone={tone} />)
+    expect(container.firstElementChild).toHaveClass(cardColors.accent[color].accentBorder)
+    expect(container.firstElementChild).not.toHaveClass(cardColors.accent.purple.accentBorder)
+  })
+
+  it('needs no color', () => {
+    const { container } = render(<StatCard label='Overdue' icon='activity' variant='tinted' value={1} tone='danger' />)
+    expect(container.firstElementChild).toHaveClass('bg-red-50')
   })
 })

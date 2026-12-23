@@ -1,5 +1,6 @@
 import type { IconInput } from '../../utils/icon'
 import type { I18nText } from '../../i18n/msg'
+import type { StatusTone } from '../../types/dialog-header'
 
 export type CardColor =
   | 'blue'
@@ -26,7 +27,10 @@ export interface StatCardProps {
   label: I18nText
   value: string | number
   icon: CardIcon
-  color: CardColor
+  /** Palette color; blue without it or `tone`. */
+  color?: CardColor
+  /** Colors the card by status tone, the hue its `StatusBadge` has. Wins over `color`. */
+  tone?: StatusTone
   variant?: StatCardVariant
   size?: StatCardSize
   badge?: StatCardBadge

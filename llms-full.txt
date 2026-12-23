@@ -4099,7 +4099,9 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
   `compact` and a controlled `value`/`onValueChange`.
 
 `SemanticCard` colors follow a convention: **blue** for identification, **green** for
-contact, **purple** for location (address, coordinates), **orange** for metrics and status.
+contact, **purple** for location (address, coordinates), **orange** for metrics and status. `className` styles the card and `bodyClassName`
+the div around its children: for a card whose body scrolls, `className='flex min-h-0 flex-col'`
+with `bodyClassName='min-h-0 flex-1 overflow-auto'`.
 
 ### Portal view (6+ sections)
 
@@ -10106,7 +10108,7 @@ export default function AlertsPage() {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, content); `description` is the tab's tooltip |
+| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, helpTarget, permission, content); `description` is the tab's tooltip |
 | `value` | `string` | - | Controlled active tab |
 | `onValueChange` | `(value: string) => void` | - | Tab change callback |
 | `fillHeight` | `boolean` | `true` | Fill remaining height — use for full-height content like maps |
@@ -10122,6 +10124,22 @@ Each tab's content is a section: an [AdminHeader](/docs/components/admin-header#
 inside it goes compact (only its actions, in the list toolbar when it is a `ListPage` header), so a
 page mounted in a tab does not repeat the tab label under the strip. `AdminPortal` does the same,
 and shows an item's `description` as the rail tooltip.
+
+---
+
+## Tabs by permission
+
+Give a tab a `permission` (a string, or an array where any of them grants, the same rule as a menu
+item's) and it shows only when the `can` of the
+[`PermissionsProvider`](/docs/getting-started/crud-config#one-checker-for-the-whole-app) grants it:
+
+```tsx
+{ value: 'costs', label: 'Costs', permission: 'costs.read', content: <CostsTab /> }
+```
+
+A `value` (a `?tab=costs` link) or a default that names a denied tab opens the first tab the user may
+see; in `AdminPortal` and `ContentPortal` it opens the launcher. The denied content is never mounted.
+Without a provider every tab shows. This hides the tab only: the API must check the permission too.
 
 ---
 
@@ -17709,6 +17727,17 @@ covered. `redactKeys` adds keys to that list:
 <AuditChangesViewer changes={log.changes} redactKeys={['taxId', 'birthDate']} />
 ```
 
+The match is broad on purpose, so it also masks counters such as `tokensIn` or `maxTokens`. Name
+those in `unredactKeys` to show them:
+
+```tsx
+<AuditChangesViewer changes={log.changes} unredactKeys={['tokensIn', 'tokensOut', 'maxTokens']} />
+```
+
+Each entry shows that exact key (case-sensitive, at any depth) and no other: `tokensIn` never
+unmasks `token` or `tokensInKey`. What sits under a masked key, or matches `redactKeys`, stays
+masked.
+
 Redaction only hides values on screen. Keep secrets out of the audit trail on the server too.
 
 ## Props
@@ -17719,6 +17748,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `unredactKeys` | `string[]`, exact keys the built-in list masks and that should show | — |
 | `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |
 
@@ -18214,7 +18244,7 @@ export function RevenueCard() {
 }
 ```
 
-`icon` and `color` are required. Numbers are formatted with the active locale
+`icon` is required; give the card a `color`, or a `tone` when it counts a status. Numbers are formatted with the active locale
 (`formatNumber`, on by default); strings render as given.
 
 ---
@@ -18233,7 +18263,11 @@ export function RevenueCard() {
     color: {
       description: 'Color of the icon and accents',
       type: "'blue' | 'green' | 'yellow' | 'red' | 'purple' | 'orange' | 'gray'",
-      required: true,
+      default: "'blue'",
+    },
+    tone: {
+      description: 'Colors the card by status tone, the hue its StatusBadge has. Wins over `color`',
+      type: "'neutral' | 'info' | 'success' | 'warning' | 'danger'",
     },
     variant: { description: 'Visual style', type: "'outlined' | 'tinted' | 'accent'", default: "'outlined'" },
     size: {
@@ -18279,6 +18313,15 @@ with a trend arrow and a target, use [KPICard](/docs/components/kpi-card).
 <StatCard variant='outlined' label='Users' value={2543} icon={Users} color='blue' />
 <StatCard variant='tinted' label='Users' value={2543} icon={Users} color='blue' />
 <StatCard variant='accent' label='Users' value={2543} icon={Users} color='blue' />
+```
+
+### Colored by status
+
+`tone` takes the module's status tone, so the card, the list column and the filter button of one
+status share a color without a second map:
+
+```tsx
+<StatCard label='Overdue' value={stats.overdue} icon='AlertTriangle' tone={orderStatus.toneOf('overdue')} />
 ```
 
 ### Delta in a badge
@@ -18557,6 +18600,13 @@ import { KPICard } from '@telamonjs/ui/charts'
 `footer` accepts any `ReactNode`, rendered below a top border — there is no
 built-in `badge` prop; render a `Badge`/`StatusBadge` inside `footer` (or next
 to `title`) if you need one.
+
+`Progress` takes a `tone` (`'neutral' | 'info' | 'success' | 'warning' | 'danger'`) for a bar colored
+by range, and `indicatorClassName` for any other bar style (`className` is the track):
+
+```tsx
+<Progress value={used} tone={used < 70 ? 'success' : used < 90 ? 'warning' : 'danger'} />
+```
 
 ### Loading State
 
@@ -18966,6 +19016,8 @@ export default function SalesByCategory() {
     yAxisLabel: { description: 'Y axis label', type: 'string' },
     allowDecimals: { description: 'Whether the value axis may show fractional ticks — pass `false` for counts', type: 'boolean', default: 'true' },
     categoryAxisWidth: { description: "Width in px of the category axis (the `name` labels) in `layout='vertical'`; ignored in `'horizontal'`", type: 'number', default: '60' },
+    maxBarSize: { description: 'Widest a bar may get, in px, so one or two bars do not fill the whole chart', type: 'number' },
+    tickFontSize: { description: 'Font size in px of the tick labels, on both axes', type: 'number' },
     className: { description: 'Additional classes on the wrapper', type: 'string' },
   }}
 />

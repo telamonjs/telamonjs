@@ -74,6 +74,17 @@ covered. `redactKeys` adds keys to that list:
 <AuditChangesViewer changes={log.changes} redactKeys={['taxId', 'birthDate']} />
 ```
 
+The match is broad on purpose, so it also masks counters such as `tokensIn` or `maxTokens`. Name
+those in `unredactKeys` to show them:
+
+```tsx
+<AuditChangesViewer changes={log.changes} unredactKeys={['tokensIn', 'tokensOut', 'maxTokens']} />
+```
+
+Each entry shows that exact key (case-sensitive, at any depth) and no other: `tokensIn` never
+unmasks `token` or `tokensInKey`. What sits under a masked key, or matches `redactKeys`, stays
+masked.
+
 Redaction only hides values on screen. Keep secrets out of the audit trail on the server too.
 
 ## Props
@@ -84,6 +95,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `unredactKeys` | `string[]`, exact keys the built-in list masks and that should show | — |
 | `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |
 

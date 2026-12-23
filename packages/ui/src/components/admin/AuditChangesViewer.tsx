@@ -24,6 +24,12 @@ export interface AuditChangesViewerProps {
    */
   redactKeys?: readonly string[]
   /**
+   * Keys the built-in list masks but that hold no secret (`tokensIn`, `maxTokens`). Each name shows
+   * that exact key (case-sensitive), at any depth, and no other; a key that `redactKeys` matches, or
+   * that sits under a masked one, stays masked.
+   */
+  unredactKeys?: readonly string[]
+  /**
    * Display names for the fields: a map or a function of the raw key (`undefined`
    * falls back to the key). A `label` carried in a diff entry wins over it. A
    * renamed field keeps its raw key as the row header's `title`.
@@ -33,7 +39,7 @@ export interface AuditChangesViewerProps {
 }
 
 // Key names (data, not UI text), normalized: lowercase, no `_`/`-`. `senha` covers pt-BR schemas.
-// ponytail: substring match also masks harmless keys like `tokenCount` — errs on the safe side.
+// Substring match also masks harmless keys like `tokenCount`: errs on the safe side, `unredactKeys` lets them through.
 const DEFAULT_REDACT = ['password', 'passwd', 'senha', 'secret', 'token', 'apikey', 'authorization', 'cookie', 'privatekey']
 
 type Obj = Record<string, unknown>
@@ -101,6 +107,7 @@ export function AuditChangesViewer({
   before,
   after,
   redactKeys = [],
+  unredactKeys = [],
   fieldLabels,
   className,
 }: AuditChangesViewerProps) {
@@ -110,8 +117,10 @@ export function AuditChangesViewer({
     text(r.label ?? (typeof fieldLabels === 'function' ? fieldLabels(r.key) : fieldLabels?.[r.key])) || r.key
   const [showAll, setShowAll] = useState(false)
 
-  const patterns = [...DEFAULT_REDACT, ...redactKeys.map(normalize)]
-  const secret = (key: string) => patterns.some(p => normalize(key).includes(p))
+  const ownPatterns = redactKeys.map(normalize)
+  const matches = (key: string, patterns: readonly string[]) => patterns.some(p => normalize(key).includes(p))
+  const secret = (key: string) =>
+    matches(key, ownPatterns) || (matches(key, DEFAULT_REDACT) && !unredactKeys.includes(key))
   const redacted = t('admin.auditChanges.redacted')
 
   const renderValue = (key: string, v: unknown): ReactNode => {

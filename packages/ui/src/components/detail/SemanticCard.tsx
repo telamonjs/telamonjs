@@ -55,6 +55,8 @@ export interface SemanticCardProps {
   color: CardColor
   children: ReactNode
   className?: string
+  /** Classes of the div around `children`, e.g. `min-h-0 flex-1 overflow-auto` for a body that scrolls. */
+  bodyClassName?: string
   /** Semantic level of the title heading (default 3). Visual style is unchanged. */
   headingLevel?: HeadingLevel
 }
@@ -66,6 +68,7 @@ export function SemanticCard({
   color,
   children,
   className,
+  bodyClassName,
   headingLevel = 3,
 }: SemanticCardProps) {
   const Heading = `h${headingLevel}` as const
@@ -90,7 +93,7 @@ export function SemanticCard({
         <Icon className={cn('h-4 w-4', styles.icon)} />
         {text(title)}
       </Heading>
-      <div className='space-y-2.5'>{children}</div>
+      <div className={cn('space-y-2.5', bodyClassName)}>{children}</div>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import type { StatusTone } from '../../types/dialog-header'
 import type { CardColor } from './types'
 
 export interface TintedColorStyles {
@@ -162,6 +163,15 @@ const accent: Record<CardColor, AccentColorStyles> = {
     accentBorder: 'border-l-slate-400',
     ring: 'ring-slate-500/30'
   }
+}
+
+/** The card palette color of each status tone, the hue of `STATUS_TONE_DOT`. */
+export const STATUS_TONE_CARD_COLOR: Record<StatusTone, CardColor> = {
+  neutral: 'gray',
+  info: 'blue',
+  success: 'green',
+  warning: 'yellow',
+  danger: 'red',
 }
 
 export const cardColors = { tinted, outlined, accent } as const

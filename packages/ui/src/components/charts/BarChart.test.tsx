@@ -152,5 +152,21 @@ describe('BarChart', () => {
 
       expect(screen.getByTestId('y-axis')).toHaveAttribute('data-width', '160')
     })
+
+    it('maxBarSize reaches every bar', () => {
+      render(<BarChart data={mockData} dataKeys={['vendas', 'lucro']} maxBarSize={32} />)
+
+      expect(screen.getByTestId('bar-vendas')).toHaveAttribute('data-max-bar-size', '32')
+      expect(screen.getByTestId('bar-lucro')).toHaveAttribute('data-max-bar-size', '32')
+    })
+
+    it.each(['horizontal', 'vertical'] as const)('tickFontSize sizes both axes and keeps their color (%s)', layout => {
+      render(<BarChart data={mockData} dataKeys={['vendas']} layout={layout} tickFontSize={11} />)
+
+      for (const axis of ['x-axis', 'y-axis']) {
+        expect(screen.getByTestId(axis)).toHaveAttribute('data-tick-font-size', '11')
+        expect(screen.getByTestId(axis)).toHaveAttribute('data-tick-fill', 'hsl(var(--muted-foreground))')
+      }
+    })
   })
 })

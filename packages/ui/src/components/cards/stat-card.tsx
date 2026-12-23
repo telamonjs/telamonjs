@@ -6,7 +6,7 @@ import { useAnimatedCounter } from '../../dashboard/hooks/useAnimatedCounter'
 import { resolveIcon } from '../../utils/icon'
 import { cn } from '../../utils/cn'
 import { Badge } from '../../ui/badge'
-import { cardColorStyles } from './colors'
+import { cardColorStyles, STATUS_TONE_CARD_COLOR } from './colors'
 import { useStatsGridDense } from './stats-grid'
 import { useFormat } from '../../i18n/use-format'
 import { useText } from '../../i18n/use-t'
@@ -379,6 +379,7 @@ export const StatCard = memo(function StatCard(props: StatCardProps) {
   // AccentCard keep receiving plain strings.
   const cardProps = {
     ...animatedProps,
+    color: props.tone ? STATUS_TONE_CARD_COLOR[props.tone] : props.color,
     label: text(animatedProps.label) ?? '',
     subtitle: text(animatedProps.subtitle),
     badge: animatedProps.badge

@@ -160,6 +160,31 @@ describe('AuditChangesViewer', () => {
       expect(rows()).toEqual(['cpf | oculto | oculto', 'pin | 1 | 2'])
     })
 
+    it('unredactKeys shows the exact key named, at any depth, and nothing else', () => {
+      const { container } = render(
+        <AuditChangesViewer
+          changes={{ tokensIn: 120, tokensInKey: 'k', TOKENSIN: 'x', apiToken: 'x', usage: { tokensIn: 7, token: 'x', nested: { tokensIn: { apiToken: 'x' } } } }}
+          unredactKeys={['tokensIn']}
+        />
+      )
+      expect(rows().slice(0, 4)).toEqual(['tokensIn | 120', 'tokensInKey | oculto', 'TOKENSIN | oculto', 'apiToken | oculto'])
+      const pre = container.querySelector('pre')?.textContent ?? ''
+      expect(pre).toContain('"tokensIn": 7')
+      expect(pre).toContain('"token": "oculto"')
+      expect(pre).toContain('"apiToken": "oculto"')
+    })
+
+    it('unredactKeys does not unmask a key under a masked one, nor one that redactKeys names', () => {
+      render(
+        <AuditChangesViewer
+          changes={{ secret: { tokensIn: 1 }, maxTokens: 9 }}
+          redactKeys={['maxTokens']}
+          unredactKeys={['tokensIn', 'maxTokens']}
+        />
+      )
+      expect(rows()).toEqual(['secret | oculto', 'maxTokens | oculto'])
+    })
+
     it('shows the empty message for null, undefined and empty objects', () => {
       const { rerender } = render(<AuditChangesViewer />)
       expect(screen.getByText('Nenhuma alteração registrada.')).toBeInTheDocument()

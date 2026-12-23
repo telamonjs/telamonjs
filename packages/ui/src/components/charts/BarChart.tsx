@@ -39,6 +39,10 @@ export interface BarChartProps {
    * axis is the X axis and this is ignored. Default: recharts' 60
    */
   categoryAxisWidth?: number
+  /** Widest a bar may get, in px: one or two bars do not fill the whole chart. */
+  maxBarSize?: number
+  /** Font size in px of the tick labels, on both axes. */
+  tickFontSize?: number
 }
 
 // Round only the bar's end: the top in `horizontal` layout (vertical bars), the
@@ -88,7 +92,13 @@ export function BarChart({
   layout = 'horizontal',
   allowDecimals = true,
   categoryAxisWidth,
+  maxBarSize,
+  tickFontSize,
 }: BarChartProps) {
+  const axisProps =
+    tickFontSize === undefined
+      ? AXIS_PROPS
+      : { ...AXIS_PROPS, tick: { ...AXIS_PROPS.tick, fontSize: tickFontSize } }
   return (
     <div className={cn('w-full', className)}>
       <ResponsiveContainer width='100%' height={height}>
@@ -108,7 +118,7 @@ export function BarChart({
           {layout === 'horizontal' ? (
             <>
               <XAxis
-                {...AXIS_PROPS}
+                {...axisProps}
                 dataKey='name'
                 label={
                   xAxisLabel
@@ -121,7 +131,7 @@ export function BarChart({
                 }
               />
               <YAxis
-                {...AXIS_PROPS}
+                {...axisProps}
                 allowDecimals={allowDecimals}
                 label={
                   yAxisLabel
@@ -133,7 +143,7 @@ export function BarChart({
           ) : (
             <>
               <XAxis
-                {...AXIS_PROPS}
+                {...axisProps}
                 type='number'
                 allowDecimals={allowDecimals}
                 label={
@@ -147,7 +157,7 @@ export function BarChart({
                 }
               />
               <YAxis
-                {...AXIS_PROPS}
+                {...axisProps}
                 dataKey='name'
                 type='category'
                 width={categoryAxisWidth}
@@ -167,6 +177,7 @@ export function BarChart({
               dataKey={key}
               fill={colors[index % colors.length]}
               radius={BAR_RADIUS[layout]}
+              maxBarSize={maxBarSize}
             />
           ))}
         </RechartsBarChart>

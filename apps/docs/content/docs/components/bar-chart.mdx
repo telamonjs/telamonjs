@@ -62,6 +62,8 @@ export default function SalesByCategory() {
     yAxisLabel: { description: 'Y axis label', type: 'string' },
     allowDecimals: { description: 'Whether the value axis may show fractional ticks — pass `false` for counts', type: 'boolean', default: 'true' },
     categoryAxisWidth: { description: "Width in px of the category axis (the `name` labels) in `layout='vertical'`; ignored in `'horizontal'`", type: 'number', default: '60' },
+    maxBarSize: { description: 'Widest a bar may get, in px, so one or two bars do not fill the whole chart', type: 'number' },
+    tickFontSize: { description: 'Font size in px of the tick labels, on both axes', type: 'number' },
     className: { description: 'Additional classes on the wrapper', type: 'string' },
   }}
 />

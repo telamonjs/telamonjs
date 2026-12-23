@@ -32,7 +32,7 @@ export default function AlertsPage() {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, content); `description` is the tab's tooltip |
+| `tabs` | `TabItem[]` | - | Tab definitions (value, label, shortLabel, icon, badge, description, helpTarget, permission, content); `description` is the tab's tooltip |
 | `value` | `string` | - | Controlled active tab |
 | `onValueChange` | `(value: string) => void` | - | Tab change callback |
 | `fillHeight` | `boolean` | `true` | Fill remaining height — use for full-height content like maps |
@@ -48,6 +48,22 @@ Each tab's content is a section: an [AdminHeader](/docs/components/admin-header#
 inside it goes compact (only its actions, in the list toolbar when it is a `ListPage` header), so a
 page mounted in a tab does not repeat the tab label under the strip. `AdminPortal` does the same,
 and shows an item's `description` as the rail tooltip.
+
+---
+
+## Tabs by permission
+
+Give a tab a `permission` (a string, or an array where any of them grants, the same rule as a menu
+item's) and it shows only when the `can` of the
+[`PermissionsProvider`](/docs/getting-started/crud-config#one-checker-for-the-whole-app) grants it:
+
+```tsx
+{ value: 'costs', label: 'Costs', permission: 'costs.read', content: <CostsTab /> }
+```
+
+A `value` (a `?tab=costs` link) or a default that names a denied tab opens the first tab the user may
+see; in `AdminPortal` and `ContentPortal` it opens the launcher. The denied content is never mounted.
+Without a provider every tab shows. This hides the tab only: the API must check the permission too.
 
 ---
 

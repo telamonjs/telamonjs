@@ -9,6 +9,7 @@ import { useTelamonjsT, useText } from '../i18n/use-t'
 import { cardColorStyles } from '../components/cards/colors'
 import type { CardColor } from '../components/cards/types'
 import type { TabItem } from './content-tabs'
+import { useGrantedTabs } from './use-granted-tabs'
 
 export type PortalItem = TabItem & {
   /** Accent color for the icon/rail state. Default: 'blue'. */
@@ -243,7 +244,7 @@ const GRID_STAGE_CLASS = 'rounded-2xl bg-muted/50 p-6 overflow-y-auto'
  * @category Layout
  */
 export function ContentPortal({
-  tabs,
+  tabs: allTabs,
   defaultValue,
   value,
   onValueChange,
@@ -255,13 +256,15 @@ export function ContentPortal({
 }: ContentPortalProps) {
   const t = useTelamonjsT()
   const isControlled = value !== undefined
+  const { tabs, isDenied } = useGrantedTabs(allTabs)
   // A defaultValue that doesn't match any tab (stale/hidden section) falls
   // back to the grid rather than opening an empty section stage.
   const [internalActive, setInternalActive] = useState<string | null>(() => {
     if (!defaultValue) return null
-    return tabs.some(t => t.value === defaultValue) ? defaultValue : null
+    return allTabs.some(t => t.value === defaultValue) ? defaultValue : null
   })
-  const active = isControlled ? value : internalActive
+  const requested = isControlled ? value : internalActive
+  const active = isDenied(requested) ? null : requested
 
   const setActive = (next: string | null) => {
     if (!isControlled) setInternalActive(next)

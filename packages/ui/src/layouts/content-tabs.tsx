@@ -12,6 +12,7 @@ import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
 import { getIcon } from '../utils/icon'
 import { PAGE_CHROME, PageTabsContext } from './shell/page-chrome'
+import { useGrantedTabs } from './use-granted-tabs'
 
 /** Resolve string-or-component icon to a renderable component. */
 function resolveIcon(icon: string | IconComponent): IconComponent {
@@ -38,6 +39,12 @@ export interface TabItem {
   description?: I18nText
   /** Renders `data-help-target` on the tab: a help step's "Show on screen" can point at it. */
   helpTarget?: string
+  /**
+   * Who sees the tab (any of them grants), checked with the `PermissionsProvider`'s `can`, as
+   * `MenuItem.permission` is. Denied: the tab is gone, and a `value` or default that names it opens
+   * the first tab left (the launcher, in a `ContentPortal`). Without a provider it shows.
+   */
+  permission?: string | readonly string[]
   content: React.ReactNode
 }
 
@@ -135,7 +142,7 @@ const contentStyles: Record<Exclude<ContentTabsVariant, 'default'>, string> = {
  * - gradient: blue-purple gradient
  */
 export function ContentTabs({
-  tabs,
+  tabs: allTabs,
   variant = 'default',
   defaultValue,
   value,
@@ -149,21 +156,26 @@ export function ContentTabs({
   const text = useText()
   // Right under the page header (AdminTabs): the strip is a chrome band
   const pageChrome = useContext(PageTabsContext)
-  // For variant="default", use internal state when there is no external control
+  const { tabs, isDenied } = useGrantedTabs(allTabs)
+  // Used when there is no external control
   const [internalValue, setInternalValue] = useState(
     defaultValue ?? tabs[0]?.value
   )
-  const currentValue = value ?? internalValue
-  const handleValueChange = onValueChange ?? setInternalValue
+  const requested = value ?? internalValue
+  const currentValue =
+    requested === undefined || isDenied(requested) ? tabs[0]?.value : requested
+  const handleValueChange = (next: string) => {
+    setInternalValue(next)
+    onValueChange?.(next)
+  }
   const idBase = useId()
   const tabId = (i: number) => `${idBase}-tab-${i}`
   const panelId = (i: number) => `${idBase}-panel-${i}`
 
   // Lazy mount: only render tabs when first visited (keep-alive pattern)
-  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => {
-    const initial = value ?? defaultValue ?? tabs[0]?.value
-    return initial ? new Set([initial]) : new Set()
-  })
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(
+    () => new Set(currentValue ? [currentValue] : [])
+  )
 
   // Updated during render (not an effect) per React's "adjusting state when
   // a prop changes" pattern — guarded by the `has()` check so it only fires
@@ -392,9 +404,8 @@ export function ContentTabs({
   // Other variants - use Radix Tabs components
   return (
     <Tabs
-      defaultValue={defaultValue ?? tabs[0]?.value}
-      value={value}
-      onValueChange={onValueChange}
+      value={currentValue}
+      onValueChange={handleValueChange}
       className={cn('w-full', className)}
     >
       <TabsList className={cn('justify-start', listStyles[variant])}>
