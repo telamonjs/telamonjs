@@ -2,8 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
 import { render, screen, waitFor, fireEvent } from '../../test/test-utils'
 import userEvent from '@testing-library/user-event'
+import { axe } from 'vitest-axe'
+import * as axeMatchers from 'vitest-axe/matchers'
 import { FileUpload } from './FileUpload'
+import { msg } from '../../i18n/msg'
 import { uploadMultipart, MissingETagError, type UploadMultipartOptions } from './multipart-upload'
+
+expect.extend(axeMatchers)
 
 vi.mock('./multipart-upload', async importOriginal => ({
   ...(await importOriginal<typeof import('./multipart-upload')>()),
@@ -36,7 +41,60 @@ describe('FileUpload', () => {
     it('shows accepted file types', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} accept='image/*' />)
 
-      expect(screen.getByText(/Extensões: image\/\*/)).toBeInTheDocument()
+      expect(screen.getByText(/Extensões: imagens/)).toBeInTheDocument()
+    })
+
+    it('writes MIME types as the extensions people know, once each', () => {
+      render(
+        <FileUpload
+          accept='application/pdf, .pdf,image/jpeg,image/svg+xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.docx,video/*'
+        />
+      )
+
+      expect(screen.getByText(/Extensões: PDF, JPG, SVG, XLSX, DOCX, vídeos/)).toBeInTheDocument()
+    })
+
+    it('*/* is any type, and the rejection names the readable types too', () => {
+      const { rerender } = render(<FileUpload accept='*/*' />)
+      expect(screen.getByText(/Qualquer tipo de arquivo/)).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('File upload input'), {
+        target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] },
+      })
+      expect(screen.queryByText(/Tipo de arquivo não aceito/)).toBeNull()
+
+      rerender(<FileUpload accept='application/pdf' />)
+      fireEvent.change(screen.getByLabelText('File upload input'), {
+        target: { files: [new File(['x'], 'b.txt', { type: 'text/plain' })] },
+      })
+      expect(screen.getByText('Tipo de arquivo não aceito. Extensões: PDF')).toBeInTheDocument()
+    })
+
+    it.each([Number.MAX_SAFE_INTEGER, Infinity, 0])('a maxSize that is no real limit (%s) shows no limit', maxSize => {
+      const { container } = render(<FileUpload maxSize={maxSize} />)
+      expect(screen.queryByText(/Limite/)).toBeNull()
+      expect(container.textContent).not.toMatch(/arquivo0/)
+    })
+
+    it('shows a limit of gigabytes in GB', () => {
+      render(<FileUpload maxSize={5 * 1024 ** 3} />)
+      expect(screen.getByText(/Limite: 5\.0 GB/)).toBeInTheDocument()
+    })
+
+    it('hint replaces the helper text, false hides it', () => {
+      const { rerender } = render(<FileUpload accept='.pdf' hint='One signed PDF' />)
+      expect(screen.getByText('One signed PDF')).toBeInTheDocument()
+      expect(screen.queryByText(/Extensões|Limite|Máx/)).toBeNull()
+      rerender(<FileUpload accept='.pdf' hint={false} />)
+      expect(screen.queryByText(/One signed PDF|Extensões|Limite|Máx/)).toBeNull()
+      rerender(<FileUpload accept='.pdf' hint={msg('telamonjs.form.singleFileOnly')} />)
+      expect(screen.getByText('Apenas 1 arquivo')).toBeInTheDocument()
+    })
+
+    it('the helper text wraps inside a narrow drop zone', () => {
+      render(<FileUpload accept='.pdf' />)
+      const line = screen.getByText(/Extensões/)
+      expect(line).toHaveClass('break-words')
+      expect(line.parentElement).toHaveClass('w-full')
     })
 
     it('shows max file size', () => {
@@ -318,18 +376,47 @@ describe('FileUpload', () => {
       expect(mockOnChange).not.toHaveBeenCalled()
     })
 
-    it('cancels the simulated upload when unmounted mid-upload', () => {
+    it('without an endpoint a picked file is selected, never uploaded', () => {
       vi.useFakeTimers()
       try {
-        const { unmount } = render(<FileUpload value={[]} onChange={mockOnChange} />)
-        fireEvent.change(screen.getByLabelText('File upload input'), {
-          target: { files: [new File(['content'], 'test.txt', { type: 'text/plain' })] },
-        })
-        unmount()
-        expect(vi.getTimerCount()).toBe(0)
+        render(<FileUpload onChange={mockOnChange} />)
+        const file = new File(['content'], 'test.txt', { type: 'text/plain' })
+        fireEvent.change(screen.getByLabelText('File upload input'), { target: { files: [file] } })
+        act(() => void vi.advanceTimersByTime(5000))
+        expect(screen.getByText('Selecionado, ainda não enviado')).toBeInTheDocument()
+        expect(screen.queryByText('Enviado')).toBeNull()
+        expect(screen.queryByRole('progressbar')).toBeNull()
+        expect(file).not.toHaveProperty('uploaded')
+        // the form gets the file at once, as before
+        expect(mockOnChange).toHaveBeenCalledTimes(1)
+        expect(mockOnChange).toHaveBeenCalledWith([file])
       } finally {
         vi.useRealTimers()
       }
+    })
+
+    it('a rejected file is not selected', () => {
+      render(<FileUpload onChange={mockOnChange} maxSize={2} />)
+      fireEvent.change(screen.getByLabelText('File upload input'), {
+        target: { files: [new File(['content'], 'test.txt', { type: 'text/plain' })] },
+      })
+      expect(screen.getByText(/Arquivo muito grande/)).toBeInTheDocument()
+      expect(screen.queryByText('Selecionado, ainda não enviado')).toBeNull()
+      expect(mockOnChange).toHaveBeenCalledWith([])
+    })
+
+    it('with an endpoint the file goes from uploading to uploaded, never "selected"', async () => {
+      let respond: (r: Response) => void = () => {}
+      vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(resolve => (respond = resolve)))
+      render(<FileUpload uploadEndpoint='/api/upload' />)
+      fireEvent.change(screen.getByLabelText('File upload input'), {
+        target: { files: [new File(['content'], 'test.txt', { type: 'text/plain' })] },
+      })
+      expect(screen.getByRole('progressbar')).toBeInTheDocument()
+      expect(screen.queryByText('Selecionado, ainda não enviado')).toBeNull()
+      respond({ ok: true, json: async () => ({ url: 'https://b/x', key: 'x' }) } as Response)
+      expect(await screen.findByText('Enviado')).toBeInTheDocument()
+      expect(screen.queryByText('Selecionado, ainda não enviado')).toBeNull()
     })
 
     describe('replacing the existing file (maxFiles=1, uploadEndpoint)', () => {
@@ -481,4 +568,13 @@ describe('FileUpload direct-to-storage (presigned)', () => {
     unmount()
     expect(options.signal!.aborted).toBe(true)
   })
+})
+
+it('FileUpload has no axe violations with a selected file', async () => {
+  const { container } = render(<FileUpload accept='.pdf' />)
+  fireEvent.change(screen.getByLabelText('File upload input'), {
+    target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] },
+  })
+  expect(screen.getByText('Selecionado, ainda não enviado')).toBeInTheDocument()
+  expect(await axe(container)).toHaveNoViolations()
 })

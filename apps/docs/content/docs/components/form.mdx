@@ -146,6 +146,16 @@ The `type` of each field picks its renderer:
 - `'file'` - File upload
 - `'fileupload'` - Advanced file upload
 
+#### Selected or uploaded (`FileUpload`)
+
+Without `uploadEndpoint` or `presigned`, `FileUpload` sends nothing: a picked file shows "Selected, not sent yet", `onChange` hands the `File[]` over, and your form sends it. "Uploaded" and the progress bar only appear for a file that really went to the endpoint or the bucket.
+
+The text under the drop zone comes from `accept` (MIME types are written as extensions: `application/pdf` is "PDF", `image/*` is "images"), `maxSize` and `maxFiles`. A `maxSize` of 1 TB or more, such as `Number.MAX_SAFE_INTEGER`, counts as no limit there. `hint` replaces that text, and `hint={false}` hides it:
+
+```tsx
+<FileUpload value={files} onChange={setFiles} accept='application/pdf' hint='One PDF, signed' />
+```
+
 #### Direct-to-storage uploads (`FileUpload`)
 
 For large files, the `FileUpload` component can send each file straight to an S3-compatible bucket (AWS S3, MinIO, R2) as a multipart upload, without passing the bytes through your server. Pass a `presigned` adapter (it takes precedence over `uploadEndpoint`); your server only creates, signs, completes and aborts the multipart upload:

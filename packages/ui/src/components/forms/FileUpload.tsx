@@ -12,6 +12,9 @@
  *   maxFiles={3}
  *   maxSize={5 * 1024 * 1024}
  * />
+ *
+ * Without `uploadEndpoint` or `presigned` nothing is sent: a picked file is
+ * selected, and the form that takes `onChange` sends it.
  */
 
 'use client'
@@ -30,7 +33,8 @@ import { Button } from '../../ui/button'
 import { Progress } from '../../ui/progress'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
-import { useTelamonjsT } from '../../i18n/use-t'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { MissingETagError, uploadMultipart, type PresignedUpload } from './multipart-upload'
 
 export type { PresignedUpload, PresignedUploadPart, PresignedUploadSession } from './multipart-upload'
@@ -44,7 +48,7 @@ export interface FileUploadProps {
   accept?: string
   /** Maximum number of files */
   maxFiles?: number
-  /** Maximum file size in bytes */
+  /** Maximum file size in bytes. 1 TB or more counts as no limit in the helper text */
   maxSize?: number
   /** Disable upload */
   disabled?: boolean
@@ -52,6 +56,11 @@ export interface FileUploadProps {
   multiple?: boolean
   /** Show preview */
   showPreview?: boolean
+  /**
+   * Replaces the helper text of the drop zone (accepted types, size limit, file
+   * count); `false` hides it. Default: that text, from the props above
+   */
+  hint?: I18nText | React.ReactNode
   /** Class name for container */
   className?: string
   /** Error message */
@@ -97,7 +106,47 @@ type FileItem = FileWithPreview | ExistingFile
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+}
+
+/** A `maxSize` from here on (`Number.MAX_SAFE_INTEGER`, `Infinity`) is how apps say "no limit". */
+const NO_LIMIT = 1024 ** 4
+
+/** MIME subtypes whose extension is not the subtype itself (`application/pdf` is PDF). */
+const MIME_EXTENSION: Record<string, string> = {
+  jpeg: 'JPG',
+  plain: 'TXT',
+  markdown: 'MD',
+  mpeg: 'MP3',
+  quicktime: 'MOV',
+  msword: 'DOC',
+  'vnd.ms-excel': 'XLS',
+  'vnd.ms-powerpoint': 'PPT',
+  'vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+  'vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'vnd.openxmlformats-officedocument.presentationml.presentation': 'PPTX',
+  'vnd.oasis.opendocument.text': 'ODT',
+  'vnd.oasis.opendocument.spreadsheet': 'ODS',
+  'x-zip-compressed': 'ZIP',
+}
+
+const isAnyType = (type: string) => type === '*/*' || type === '*'
+
+/** `accept` as people read it (`PDF, JPG, images`); `undefined` when it accepts any type. */
+function readableAccept(accept: string | undefined, t: ReturnType<typeof useTelamonjsT>): string | undefined {
+  const types = (accept ?? '').split(',').map(a => a.trim()).filter(Boolean)
+  if (types.length === 0 || types.some(isAnyType)) return undefined
+  const names = types.map(type => {
+    if (type.startsWith('.')) return type.slice(1).toUpperCase()
+    if (type === 'image/*') return t('form.typeImages')
+    if (type === 'video/*') return t('form.typeVideos')
+    if (type === 'audio/*') return t('form.typeAudio')
+    if (type === 'video/mpeg') return 'MPEG'
+    const subtype = type.slice(type.indexOf('/') + 1).toLowerCase()
+    return MIME_EXTENSION[subtype] ?? subtype.replace(/^x-|\+.*$/g, '').toUpperCase()
+  })
+  return [...new Set(names)].join(', ')
 }
 
 // Derives `files` state from the `value` prop. Returns `undefined` when the
@@ -254,6 +303,14 @@ function FilePreview({
                 />
               )}
 
+            {/* Selected: nothing has sent it (no progress), the form will */}
+            {(file as FileWithPreview).progress === undefined &&
+              !(file as FileWithPreview).error && (
+                <p className='mt-1 text-xs text-muted-foreground'>
+                  {t('form.fileSelected')}
+                </p>
+              )}
+
             {/* Uploaded */}
             {(file as FileWithPreview).uploaded && (
               <div className='flex items-center gap-1 mt-1 text-xs text-green-600 dark:text-green-300'>
@@ -302,6 +359,7 @@ export function FileUpload({
   disabled = false,
   multiple = true,
   showPreview = true,
+  hint,
   className,
   error,
   uploadEndpoint,
@@ -310,6 +368,8 @@ export function FileUpload({
   presigned,
 }: FileUploadProps) {
   const t = useTelamonjsT()
+  const text = useText()
+  const accepted = readableAccept(accept, t)
   const [files, setFiles] = useState<FileItem[]>(
     () => filesFromValue(value, t) ?? []
   )
@@ -318,17 +378,11 @@ export function FileUpload({
     error
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
-  // Pending simulated uploads, cancelled on unmount so none fires afterwards
-  const simulatedUploads = useRef(new Set<ReturnType<typeof setTimeout>>())
   // Direct-to-storage uploads in flight, aborted on remove and on unmount
   const presignedUploads = useRef(new Map<File, AbortController>())
   useEffect(() => {
-    const timers = simulatedUploads.current
     const uploads = presignedUploads.current
-    return () => {
-      timers.forEach(clearTimeout)
-      uploads.forEach(controller => controller.abort())
-    }
+    return () => uploads.forEach(controller => controller.abort())
   }, [])
 
   // Convert value to files on change (React "adjusting state when a prop
@@ -357,6 +411,7 @@ export function FileUpload({
         const fileExt = `.${file.name.split('.').pop()?.toLowerCase()}`
 
         const isAccepted = acceptedTypes.some(type => {
+          if (isAnyType(type)) return true
           if (type.startsWith('.')) {
             return fileExt === type.toLowerCase()
           }
@@ -368,13 +423,13 @@ export function FileUpload({
         })
 
         if (!isAccepted) {
-          return t('form.uploadInvalidType', { accept })
+          return t('form.uploadInvalidType', { accept: accepted ?? accept })
         }
       }
 
       return undefined
     },
-    [maxSize, accept, t]
+    [maxSize, accept, accepted, t]
   )
 
   const processFiles = useCallback(
@@ -499,16 +554,6 @@ export function FileUpload({
           }
 
           performUpload()
-        } else {
-          // Fallback: simulate upload (backward compatibility)
-          fileWithPreview.progress = 0
-          const timer = setTimeout(() => {
-            simulatedUploads.current.delete(timer)
-            fileWithPreview.progress = 100
-            fileWithPreview.uploaded = true
-            setFiles(prev => [...prev])
-          }, 500)
-          simulatedUploads.current.add(timer)
         }
 
         return fileWithPreview
@@ -649,22 +694,35 @@ export function FileUpload({
           )}
         >
           <Upload className='h-8 w-8 text-muted-foreground mb-3' />
-          <div className='text-center'>
+          {/* w-full: bounded, so a long text wraps inside a narrow drop zone */}
+          <div className='w-full text-center'>
             <p className='text-sm font-medium'>
               {isDragging ? t('form.dropHere') : t('form.uploadDrop')}
             </p>
-            <p className='text-xs text-muted-foreground mt-1'>
-              {accept
-                ? t('form.acceptedExtensions', { accept })
-                : t('form.anyFileType')}
-              {maxSize &&
-                ` • ${t('form.uploadLimit', { size: formatFileSize(maxSize) })}`}
-            </p>
-            <p className='text-xs text-muted-foreground'>
-              {multiple
-                ? t('form.maxFiles', { count: maxFiles })
-                : t('form.singleFileOnly')}
-            </p>
+            {hint === undefined ? (
+              <>
+                <p className='mt-1 break-words text-xs text-muted-foreground'>
+                  {accepted
+                    ? t('form.acceptedExtensions', { accept: accepted })
+                    : t('form.anyFileType')}
+                  {maxSize > 0 &&
+                    maxSize < NO_LIMIT &&
+                    ` • ${t('form.uploadLimit', { size: formatFileSize(maxSize) })}`}
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  {multiple
+                    ? t('form.maxFiles', { count: maxFiles })
+                    : t('form.singleFileOnly')}
+                </p>
+              </>
+            ) : (
+              hint !== false &&
+              hint !== null && (
+                <div className='mt-1 break-words text-xs text-muted-foreground'>
+                  {isMessageRef(hint) ? text(hint) : hint}
+                </div>
+              )
+            )}
           </div>
 
           <input

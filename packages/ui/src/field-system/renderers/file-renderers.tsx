@@ -113,6 +113,7 @@ const FileUploadField = ({ field }: FieldRendererProps) => {
       disabled={field.readOnly}
       multiple={field.multiple !== false}
       showPreview={field.showPreview !== false}
+      hint={field.hint}
       error={field.hasError ? t('validation.required') : undefined}
       uploadEndpoint={field.uploadEndpoint}
       uploadParams={resolvedUploadParams}
