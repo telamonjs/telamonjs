@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.74.1
+
+### Patch Changes
+
+- 9ff2f82: The "⋯" menu of a list's toolbar stays open on the first mouse click. Hover had just opened it, and the click closed it again; only a second click kept it open.
+
 ## 1.74.0
 
 ### Minor Changes

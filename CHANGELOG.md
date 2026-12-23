@@ -1,5 +1,9 @@
 # Changelog
 
+## ui 1.74.1 (2026-12-23)
+
+- `@telamonjs/ui` the "⋯" menu of a list's toolbar stays open on the first mouse click: hover had just opened it, and the click closed it again.
+
 ## ui 1.74.0, cli 1.29.0 (2026-12-23)
 
 - `@telamonjs/cli` `generate module`: date range filters (`date`, `datetime` and `createdAt` in `list.filters`, with shortcuts, in the list and in the status counts); enums whose values the app also creates at runtime (`open`); an `enum` used as `display` shows its label instead of the code (needs ui 1.74.0); a generated tab pointed at your own component is left alone, without the unused import. `telamonjs lint` no longer has the rule `actions-icon-tooltip`: `actionsConfig.standard.view/edit/delete` may be `true`. Regenerate your modules after updating.
