@@ -207,6 +207,37 @@ library's own lists. The field may be a `boolean` too: `labels: { true: 'Active'
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
 
+**Filters that are not a field.** `list.extraFilters` declares a filter whose rule is yours, by
+query parameter name:
+
+```ts
+list: {
+  filters: ['status'],
+  extraFilters: {
+    expiring: { label: 'Expiring', type: 'boolean' },
+    answeredDays: { label: 'Answered', options: { '7': 'Last 7 days', '30': 'Last 30 days' } },
+  },
+},
+```
+
+Each one is in the Filters panel, in the URL and a removable chip while active. The generated
+service refuses a value outside the list (400) and leaves the condition to `listWhere` of the owned
+service, which the list and the status counts share:
+
+```ts title="apps/api/src/modules/quotes/quotes.service.ts"
+protected async listWhere(query: QuotesListQuery): Promise<Prisma.QuoteWhereInput> {
+  const days = Number(query.answeredDays)
+  return {
+    ...(query.expiring === 'true' && { dueOn: { lte: inSevenDays() } }),
+    ...(days && { answeredAt: { gte: daysAgo(days) } }),
+  }
+}
+```
+
+Until `listWhere` reads a parameter, a request that sends it answers 501: a filter never looks
+applied while it does nothing. A name that is already a field, a column or a parameter of the list
+(`page`, `search`, `sortBy`…) is refused when the definition loads.
+
 **Empty state.** An empty list shows the module's icon. `list.empty: { title, description?, icon? }`
 adds the module's own text (source language, like labels; written to every locale as
 `<name>.empty.*`) and, optionally, another icon:
@@ -513,7 +544,7 @@ protected async listWhere(query: TasksListQuery & { overdue?: string }): Promise
 }
 ```
 
-On the web, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
+To show the filter on screen, declare it in `list.extraFilters` instead. By hand, a toolbar filter keyed `overdue` added in `config.custom.tsx` reaches it: the generated
 client sends every filter as a query parameter.
 
 ## Related

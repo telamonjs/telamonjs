@@ -336,3 +336,82 @@ describe('generated service base — list hook, server columns, self refs', () =
     expect(calls.update).toHaveLength(1)
   })
 })
+
+describe('generated service base — list.extraFilters', () => {
+  const DEFINITION = `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'quotes',
+  model: 'Quote',
+  label: { one: 'Cotação', other: 'Cotações' },
+  fields: {
+    title: { type: 'text', label: 'Título' },
+    status: { type: 'enum', label: 'Status', values: { open: 'Aberta', closed: 'Fechada' } },
+  },
+  list: {
+    filters: ['status'],
+    status: { field: 'status' },
+    extraFilters: {
+      expiring: { label: 'A vencer', type: 'boolean' },
+      answeredDays: { label: 'Respondida há', options: { '7': '7 dias', '30': '30 dias' } },
+    },
+  },
+})
+`
+  type Args = { where: { AND: unknown[] } & Record<string, unknown> }
+
+  /** The service over a client that records its queries; `rule` overrides \`listWhere\`, as the app's service does. */
+  async function quotes(rule?: (query: Record<string, string>) => object) {
+    makeMonorepo(root)
+    writeFileSync(join(root, 'telamonjs/modules/quotes.ts'), DEFINITION)
+    const run = await generateModule(['quotes'], { cwd: root })
+    expect([run.exitCode, run.warnings]).toEqual([0, []])
+    const calls: Args[] = []
+    const call = (result: unknown) => async (args: Args) => (calls.push(args), result)
+    const svc = service('quotes', { quote: { findMany: call([]), count: async () => 0, groupBy: call([]) } })
+    if (rule) svc.listWhere = async (query) => rule(query as Record<string, string>)
+    return { svc, calls }
+  }
+
+  it('hands the value to listWhere and never to Prisma as a column, in the list and in the counts', async () => {
+    const { svc, calls } = await quotes((query) => (query.expiring === 'true' ? { dueOn: { lt: 'soon' } } : {}))
+    await svc.list({ expiring: 'true' })
+    await svc.statusCounts({ expiring: 'true' })
+    expect(calls).toHaveLength(2)
+    for (const { where } of calls) {
+      expect(where.AND).toContainEqual({ dueOn: { lt: 'soon' } })
+      expect(Object.keys(where)).toEqual(['AND'])
+    }
+  })
+
+  it('refuses a value outside the options, or not true/false (400), before the rule runs', async () => {
+    const { svc, calls } = await quotes(() => {
+      throw new Error('the rule ran')
+    })
+    await expect(svc.list({ answeredDays: '8' })).rejects.toMatchObject({ status: 400, message: 'answeredDays must be one of: 7, 30' })
+    await expect(svc.statusCounts({ expiring: '1' })).rejects.toMatchObject({ status: 400, message: 'expiring must be one of: true, false' })
+    await expect(svc.list({ expiring: ['true', 'false'] })).rejects.toMatchObject({ status: 400 })
+    expect(calls).toEqual([])
+  })
+
+  it('answers 501 for a filter whose rule was not written, also when listWhere is overridden for something else', async () => {
+    const { svc, calls } = await quotes()
+    await expect(svc.list({ expiring: 'true' })).rejects.toMatchObject({ status: 501, message: expect.stringContaining('listWhere of quotes.service.ts') })
+    svc.listWhere = async (query) => ((query as Record<string, string>).expiring ? { dueOn: null } : {})
+    await expect(svc.list({ expiring: 'true', answeredDays: '7' })).rejects.toMatchObject({ status: 501, message: expect.stringContaining('answeredDays') })
+    expect(calls).toEqual([])
+    // absent or empty: no filter, nothing to answer for
+    await svc.list({ expiring: '' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('types the query, and the generated spec asks for every value', async () => {
+    await quotes()
+    const read = (rel: string) => readFileSync(join(root, 'apps/api/src/modules/quotes', rel), 'utf-8')
+    expect(read('generated/quotes.dto.ts')).toMatch(/expiring\?: string\n[\s\S]*answeredDays\?: string\n/)
+    expect(read('quotes.service.ts')).toContain('query.expiring, query.answeredDays')
+    const spec = read('generated/quotes.int.spec.ts')
+    expect(spec).toContain('answers every value of answeredDays (its rule is in listWhere of quotes.service.ts)')
+    expect(spec).toContain('answeredDays outside the list answers 400')
+  })
+})

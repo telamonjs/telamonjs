@@ -207,6 +207,14 @@ export interface ModuleListStatus<K extends string = string> {
   tones?: Record<string, ModuleStatusTone>
 }
 
+/**
+ * A list filter that is not a field: `type: 'boolean'` (yes or no, sent as
+ * `'true'`/`'false'`) or `options` (value → label, one of them is sent).
+ */
+export type ModuleExtraFilter =
+  | { label: string; type: 'boolean'; options?: never }
+  | { label: string; options: Record<string, string>; type?: never }
+
 export interface ModuleList<K extends string = string> {
   /** Default: every field but `json` ones and those hidden from the list, in order. */
   columns?: K[]
@@ -221,6 +229,15 @@ export interface ModuleList<K extends string = string> {
    * go in the Filters panel as removable chips.
    */
   filters?: K[]
+  /**
+   * Filters that are not a field, by query parameter name: `{ expiring: { label:
+   * 'Expiring', type: 'boolean' } }`. Each is in the Filters panel, in the URL
+   * and a removable chip while active. The generated service checks the value
+   * (400) and leaves the rule to the app: `listWhere` of the owned service reads
+   * `query.expiring` and returns the condition. A filter `listWhere` does not
+   * read answers 501, so it never looks applied while it does nothing.
+   */
+  extraFilters?: Record<string, ModuleExtraFilter>
   /** Draws one enum filter as status buttons with counts (see `ModuleListStatus`). */
   status?: ModuleListStatus<K>
   /**
@@ -480,6 +497,8 @@ export interface NormalizedModule {
     search: string[]
     sort: { by: string; order: 'asc' | 'desc' }
     filters: string[]
+    /** `list.extraFilters`, when there is any; `options` is unset for a boolean, whose `values` are `'true'` and `'false'`. */
+    extraFilters?: Array<{ name: string; label: string; values: string[]; options?: Record<string, string> }>
     /** The status buttons, normalized: every group as `{ id, label, values }`, `more` and `tones` defaulted. */
     status?: {
       field: string

@@ -78,11 +78,13 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
   const sections = Object.fromEntries(
     mod.form.sections.map(s => [s.fields[0], { label: s.label, ...(s.description ? { description: s.description } : {}) }])
   )
+  const extras = mod.list.extraFilters ?? []
   // a boolean status names its two values too (`list.status.labels`)
   const status = mod.list.status
   const options = Object.fromEntries([
     ...mod.fields.flatMap(f => (f.type === 'enum' ? [[f.name, f.values]] : [])),
     ...(status?.labels ? [[status.field, status.labels]] : []),
+    ...extras.flatMap(f => (f.options ? [[f.name, f.options]] : [])),
   ])
   const noun = mod.label.counter ?? { one: lower(mod.label.one), other: lower(mod.label.other) }
   const one = icuText(noun.one, true)
@@ -98,6 +100,7 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...(Object.keys(placeholders).length ? { placeholders } : {}),
     ...(Object.keys(sections).length ? { sections } : {}),
     ...(Object.keys(options).length ? { options } : {}),
+    ...(extras.length ? { filters: Object.fromEntries(extras.map(f => [f.name, f.label])) } : {}),
     ...(mod.list.status?.groups.length ? { statusGroups: Object.fromEntries(mod.list.status.groups.map(g => [g.id, g.label])) } : {}),
     ...(mod.list.empty.title
       ? { empty: { title: mod.list.empty.title, ...(mod.list.empty.description ? { description: mod.list.empty.description } : {}) } }
@@ -974,7 +977,19 @@ ${statusMore.join('\n')}
 `
     : ''
 
-  const panelDefs = panel.map(f =>
+  // the filters that are not a field are always in the panel
+  const extras = (mod.list.extraFilters ?? []).map(f => {
+    const optionLabel = (v: string) => (f.options ? `${mod.name}.options.${f.name}.${v}` : v === 'true' ? 'telamonjs.common.yes' : 'telamonjs.common.no')
+    return `  {
+    kind: 'options',
+    param: ${q(f.name)},
+    label: msg(${q(`${mod.name}.filters.${f.name}`)}),
+    options: [
+${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },`).join('\n')}
+    ],
+  },`
+  })
+  const panelDefs = [...panel.map(f =>
     f.type === 'ref'
       ? `  {
     kind: 'options',
@@ -989,8 +1004,9 @@ ${statusMore.join('\n')}
     label: ${fieldMsg(mod, f)},
     options: ${enumOptions(mod, f)},
   },`
-  )
-  const panelConsts = panel.length
+  ), ...extras]
+  const hasPanel = panelDefs.length > 0
+  const panelConsts = hasPanel
     ? `
 /** The Filters panel: URL-backed, each active filter is a removable chip. */
 const FILTERS: UrlFilterDef[] = [
@@ -1110,17 +1126,18 @@ ${toolbarFilters}
   })`)),
     ...(status
       ? [`  const counts = useQuery({
-    queryKey: [${q(mod.name)}, 'status-counts'${panel.length ? ', values' : ''}],
-    queryFn: () => ${api}.${status.column}Counts(${panel.length ? 'values' : ''}),
+    queryKey: [${q(mod.name)}, 'status-counts'${hasPanel ? ', values' : ''}],
+    queryFn: () => ${api}.${status.column}Counts(${hasPanel ? 'values' : ''}),
     staleTime: 30_000,
   })`]
       : []),
   ]
-  const panelHook = `${panel.length ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''}${
+  const panelHook = `${hasPanel ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''}${
     withinParam ? `  const { getParam } = useUrlSync()\n  const ${within.column} = getParam(${q(within.column)})\n` : ''
   }${within ? '  const text = useText()\n' : ''}`
   const deps = [
-    ...(status ? ['counts.data', ...(panel.length ? ['values'] : [])] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+    ...(status ? ['counts.data'] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+    ...(hasPanel ? ['values'] : []),
     ...(withinParam ? [within.column] : []),
     ...(within ? ['text'] : []),
   ]
@@ -1132,9 +1149,9 @@ ${toolbarFilters}
   const listProps = [
     ...(urlKeys.length ? ['urlSync urlFilters={URL_FILTERS}'] : []),
     `header={${headerJsx}}`,
-    ...(panel.length ? ['filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={onClearFilters}'] : []),
+    ...(hasPanel ? ['filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={onClearFilters}'] : []),
   ]
-  const needsMemo = status || selects.length > 0
+  const needsMemo = status || selects.length > 0 || hasPanel
   const reactImports = needsMemo ? `import { useMemo } from 'react'\n` : ''
   const queryImport = queries.length ? `import { useQuery } from '@tanstack/react-query'\n` : ''
   const uiNames = [
@@ -1142,14 +1159,14 @@ ${toolbarFilters}
     'ListPage',
     ...(dots ? ['STATUS_TONE_DOT'] : []),
     ...(canCreate ? ['TabToolbar'] : []),
-    ...(panel.length ? ['useUrlFilters', 'type UrlFilterDef'] : []),
+    ...(hasPanel ? ['useUrlFilters', 'type UrlFilterDef'] : []),
     ...(canCreate || withinParam ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
   const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within ? ['useText'] : [])]
   const configNames = [config, ...parentRefs.map(optionsVar), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),
-    ...(status ? [`import { ${api} } from '@/lib/api/${clientFile(api)}'`] : []),
+    ...(status || hasPanel ? [`import { ${api} } from '@/lib/api/${clientFile(api)}'`] : []),
     ...(canCreate ? ["import { can } from '@/lib/permissions'"] : []),
   ]
   const domainNames = [
@@ -1169,15 +1186,15 @@ ${appImports.map(l => `${l}\n`).join('')}${domain}${imports}import { ${configNam
   const note = status
     ? '// Status buttons with counts, the other filters in the Filters panel; all of it in the URL.'
     : selects.length
-      ? '// One toolbar select per list filter, kept in the URL.'
-      : ''
+      ? `// One toolbar select per list filter, kept in the URL.${hasPanel ? ' The filters that are not a field are in the Filters panel.' : ''}`
+      : hasPanel ? '// The filters that are not a field are in the Filters panel, kept in the URL.' : ''
 
   const body = needsMemo
     ? `export default function ${Page}() {
 ${panelHook}${queries.join('\n')}
   const config = useMemo(
     (): typeof ${config} => {
-${countHelpers}      return ${pageConfig('      ', Boolean(status && panel.length))}
+${countHelpers}      return ${pageConfig('      ', hasPanel)}
     },
     [${deps.join(', ')}]
   )

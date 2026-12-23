@@ -282,6 +282,40 @@ describe('validateModule', () => {
     })
   })
 
+  describe('list.extraFilters', () => {
+    const extra = (name: string, filter: unknown) => (d: Record<string, any>) => (d.list.extraFilters = { [name]: filter })
+
+    it('accepts a boolean one and one with options', () => {
+      expect(
+        issuesOf(d => (d.list.extraFilters = { expiring: { label: 'A vencer', type: 'boolean' }, answeredDays: { label: 'Respondida há', options: { '7': '7 dias', '30': '30 dias' } } }))
+      ).toEqual([])
+    })
+
+    it('refuses a name that is a field, a column, a server column or a parameter the list already has', () => {
+      const flag = { label: 'X', type: 'boolean' }
+      expectIssue(extra('kind', flag), 'list.extraFilters.kind', /already a field.*list\.filters/)
+      expectIssue(extra('territoryId', flag), 'list.extraFilters.territoryId', /column of ref "territory"/)
+      expectIssue(d => ((d.server = { fields: [{ name: 'hash', type: 'String' }] }), extra('hash', flag)(d)), 'list.extraFilters.hash', /server column/)
+      for (const name of ['page', 'pageSize', 'search', 'sortBy', 'sortOrder', 'create', 'view', 'edit']) {
+        expectIssue(extra(name, flag), `list.extraFilters.${name}`, /already a parameter of the list/)
+      }
+      expectIssue(extra('createdAt', flag), 'list.extraFilters.createdAt', /reserved/)
+      expectIssue(extra('due-soon', flag), 'list.extraFilters.due-soon', /camelCase/)
+    })
+
+    it('checks the shape: a label, and either type boolean or options', () => {
+      expectIssue(d => (d.list.extraFilters = ['expiring']), 'list.extraFilters', /object of name/)
+      expectIssue(extra('expiring', { type: 'boolean' }), 'list.extraFilters.expiring.label', /non-empty string/)
+      expectIssue(extra('expiring', { label: 'X' }), 'list.extraFilters.expiring', /type: 'boolean' or options/)
+      expectIssue(extra('expiring', { label: 'X', type: 'boolean', options: { a: 'A' } }), 'list.extraFilters.expiring', /type: 'boolean' or options/)
+      expectIssue(extra('expiring', { label: 'X', type: 'date' }), 'list.extraFilters.expiring', /type: 'boolean' or options/)
+      expectIssue(extra('expiring', { label: 'X', type: 'boolean', icon: 'Clock' }), 'list.extraFilters.expiring', /unknown key "icon"/)
+      expectIssue(extra('days', { label: 'X', options: {} }), 'list.extraFilters.days.options', /at least one/)
+      expectIssue(extra('days', { label: 'X', options: { 'a.b': 'A' } }), 'list.extraFilters.days.options.a.b', /letters, digits/)
+      expectIssue(extra('days', { label: 'X', options: { '7': '' } }), 'list.extraFilters.days.options.7', /non-empty string/)
+    })
+  })
+
   describe('detail, parent, permissions, menu, own, meta', () => {
     it('detail tabs need unique ids, a label and a numeric order', () => {
       expectIssue(d => d.detail.tabs.push({ id: 'data', label: 'Outra', order: 20 }), 'detail.tabs[1].id', /repeats "data"/)

@@ -171,6 +171,9 @@ function dtoProperty(f: NormalizedField, mod: NormalizedModule, mode: 'create' |
   return [...lines, declaration].map((l) => `  ${l}`).join('\n')
 }
 
+/** `list.extraFilters`: the list's filters whose rule the app writes. */
+const extraFilters = (mod: NormalizedModule) => mod.list.extraFilters ?? []
+
 /** Import lines of `slot` plus `extra`, each once, in order. */
 const importLines = (preset: ComposedPreset, name: 'dto.imports' | 'controller.imports' | 'service.imports', mod: NormalizedModule, extra: string[] = []) =>
   [...new Set([...extra, ...preset.fragments(name, mod).flatMap((t) => t.split('\n'))])].map((l) => `${l}\n`).join('')
@@ -190,6 +193,7 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const lists = enums(mod.fields).map((f) => enumConst(mod.model, f.name))
   const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
+  const extras = extraFilters(mod).map((f) => `  /** ${f.values.map(q).join(' | ')}: its rule is in listWhere of the service. */\n  ${f.name}?: string\n`)
 
   const query = `/** Query string of the list (not validated by the pipe: unknown keys are ignored). */
 export interface ${n.query} {
@@ -198,7 +202,7 @@ export interface ${n.query} {
   search?: string
   sortBy?: string
   sortOrder?: string
-${filters.join('')}}
+${filters.join('')}${extras.join('')}}
 `
   // read-only: nothing is written through the API, so there is no body to validate
   if (mod.readOnly) return query
@@ -466,10 +470,35 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 `
     : ''
 
+  const extras = extraFilters(mod)
+  // the app's conditions: with extra filters, their values are checked and their rules asked for
+  const appWhere = extras.length ? 'this.extraWhere(query)' : 'this.listWhere(query)'
+  const extraWhere = extras.length
+    ? `  /**
+   * \`listWhere\`, asked for the rule of each extra filter of the request
+   * (\`list.extraFilters\`): 400 for a value outside its list, 501 for one that
+   * \`listWhere\` never read. It is not a column, and it must not look applied.
+   */
+  private async extraWhere(query: ${n.query}): Promise<Prisma.${M}WhereInput> {
+    const sent = (Object.keys(EXTRA_FILTERS) as Array<keyof typeof EXTRA_FILTERS>).filter((name) => query[name])
+    for (const name of sent) {
+      const values: readonly string[] = EXTRA_FILTERS[name]
+      if (!values.includes(query[name] as string)) throw new BadRequestException(\`\${name} must be one of: \${values.join(', ')}\`)
+    }
+    const read = new Set<string | symbol>()
+    const where = await this.listWhere(new Proxy(query, { get: (target, name) => (read.add(name), Reflect.get(target, name)) }))
+    const missing = sent.find((name) => !read.has(name))
+    if (missing) throw new NotImplementedException(\`\${missing}: write its condition in listWhere of ${mod.name}.service.ts\`)
+    return where
+  }
+
+`
+    : ''
+
   const enumImports = [...enumFilters.map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
   const nestImports = mod.readOnly
-    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag ? ['BadRequestException'] : [])].sort()
-    : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException']
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
+    : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException', ...(extras.length ? ['NotImplementedException'] : [])]
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
   // list.reorder: a new row goes last (of its parent's group)
@@ -534,7 +563,7 @@ ${mod.readOnly ? '' : "import { isPrismaKnownRequestError } from '@telamonjs/dat
 ${importLines(preset, 'service.imports', mod)}import { ${(mod.readOnly ? [`type ${n.query}`] : [n.create, `type ${n.query}`, ...(reorder ? [n.reorder] : []), n.update]).join(', ')} } from './${mod.name}.dto'
 
 const SORTABLE = new Set([${sortable.map(q).join(', ')}])
-
+${extras.length ? `\n/** The values each filter that is not a field takes (\`list.extraFilters\`). */\nconst EXTRA_FILTERS = {\n${extras.map((f) => `  ${f.name}: [${f.values.map(q).join(', ')}],\n`).join('')}} as const\n` : ''}
 ${mod.readOnly ? '' : `/** Unique constraints of the definition: a violation answers 409 with its message. */
 const UNIQUES: Array<{ columns: string[]; index: string; message: string }> = ${uniques}
 
@@ -557,7 +586,7 @@ export class ${n.base} {
     const sortBy = query.sortBy && SORTABLE.has(query.sortBy) ? query.sortBy : ${q(sortColumn)}
     const sortOrder = query.sortOrder === 'asc' || query.sortOrder === 'desc' ? query.sortOrder : ${q(sortOrder)}
 
-    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await this.listWhere(query)] }
+    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await ${appWhere}] }
 ${listWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const [rows, total] = await Promise.all([
       this.prisma.client.${n.delegate}.findMany({
@@ -579,7 +608,7 @@ ${
     ? `
   /** Rows per ${status.column}, under the conditions of the list but its own ${status.column} filter: the counts of the status buttons. */
   async ${status.column}Counts(query: ${n.query}): Promise<Record<string, number>> {
-    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await this.listWhere(query)] }
+    const where: Prisma.${M}WhereInput = { AND: [this.scope(), await ${appWhere}] }
 ${countWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const rows = await this.prisma.client.${n.delegate}.groupBy({ by: [${q(status.column)}], where, _count: { _all: true } })
     return Object.fromEntries(rows.map((row) => [${flag ? `String(row.${status.column})` : `row.${status.column}`}, row._count._all]))
@@ -633,7 +662,7 @@ ${mod.insertOnly ? '' : `
   /** Hook: runs before a row is deleted; throw to refuse. */
   protected async beforeDelete(_id: string): Promise<void> {}
 `}
-`}  /**
+`}${extraWhere}  /**
    * Hook: conditions of the list only, from its query string, ANDed with
    * \`scope()\` and the filters. A query parameter the definition cannot declare
    * arrives here (the query is not whitelisted): type it in the subclass as
@@ -707,6 +736,7 @@ export const PROVIDERS = [${n.service}]
 export function ownedServiceFile(mod: NormalizedModule): string {
   const n = nestNames(mod)
   const findParent = mod.fields.some((f) => f.type === 'ref') ? ', findParent' : ''
+  const extras = extraFilters(mod)
   return `import { Injectable } from '@nestjs/common'
 import { ${n.base} } from './generated/${mod.name}.service.base'
 
@@ -714,7 +744,7 @@ import { ${n.base} } from './generated/${mod.name}.service.base'
  * Business rules of ${mod.name}. Created once by \`telamonjs generate module\`
  * and never rewritten: override the hooks of ${n.base} (${mod.readOnly ? '' : 'beforeCreate,'}
  * ${mod.insertOnly || mod.readOnly ? '' : 'beforeUpdate, beforeDelete, '}scope, listWhere, toOutput${findParent}) or any public method.
- */
+${extras.length ? ` * The rule of ${extras.map((f) => `query.${f.name}`).join(', ')} (list.extraFilters) goes in listWhere: the list answers 501 until it reads it.\n` : ''} */
 @Injectable()
 export class ${n.service} extends ${n.base} {}
 `

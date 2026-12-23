@@ -728,6 +728,74 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
   })
 })
 
+describe('planWeb — list.extraFilters', () => {
+  let root: string
+  const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')
+  /** One module per shape of list: status buttons, toolbar selects, no field filter at all. */
+  const definition = (name: string, model: string, list: string) => `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: '${name}',
+  model: '${model}',
+  label: { one: 'Cotação', other: 'Cotações' },
+  fields: {
+    title: { type: 'text', label: 'Título' },
+    status: { type: 'enum', label: 'Status', values: { open: 'Aberta', closed: 'Fechada' } },
+  },
+  list: {
+    ${list}
+    extraFilters: {
+      expiring: { label: 'A vencer', type: 'boolean' },
+      answeredDays: { label: 'Respondida há', options: { '7': '7 dias', '30': '30 dias' } },
+    },
+  },
+})
+`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, list: string) => writeFileSync(join(root, `telamonjs/modules/${name}.ts`), definition(name, model, list))
+    put('quotes', 'Quote', "filters: ['status'], status: { field: 'status' },")
+    put('bids', 'Bid', "filters: ['status'],")
+    put('offers', 'Offer', '')
+    const generated = await plan(root)
+    expect(generated.warnings).toEqual([])
+    generated.apply()
+  })
+
+  it.each(['quotes', 'bids', 'offers'])('%s: each one is in the Filters panel, in the URL, with a chip, and reaches the query', name => {
+    const source = page(name)
+    expect(source).toContain(
+      `{ kind: 'options', param: 'expiring', label: msg('${name}.filters.expiring'), options: [ { value: 'true', label: msg('telamonjs.common.yes') }, { value: 'false', label: msg('telamonjs.common.no') }, ], },`
+    )
+    expect(source).toContain(
+      `{ kind: 'options', param: 'answeredDays', label: msg('${name}.filters.answeredDays'), options: [ { value: '7', label: msg('${name}.options.answeredDays.7') }, { value: '30', label: msg('${name}.options.answeredDays.30') }, ], },`
+    )
+    expect(source).toContain('useUrlFilters(FILTERS)')
+    expect(source).toMatch(/filtersPanel=\{filtersPanel\}\s*activeFilters=\{activeFilters\}\s*onClearFilters=\{onClearFilters\}/)
+    expect(source).toMatch(/filters: \{ \.\.\.params\.filters, \.\.\.values \}/)
+  })
+
+  it('a field filter stays where it was: a status button group, or a toolbar select', () => {
+    expect(page('quotes')).toContain('counts = useQuery({ queryKey: [\'quotes\', \'status-counts\', values]')
+    expect(page('bids')).toContain("const URL_FILTERS = { status: 'string' } as const")
+    expect(page('bids')).toContain("displayMode: 'select'")
+    expect(page('offers')).not.toContain('URL_FILTERS')
+  })
+
+  it('the labels and the option texts are messages', () => {
+    const messages = JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))
+    expect(messages.quotes.filters).toEqual({ expiring: 'A vencer', answeredDays: 'Respondida há' })
+    expect(messages.quotes.options.answeredDays).toEqual({ '7': '7 dias', '30': '30 dias' })
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    const report = lintProject(join(root, 'apps/web/src/app/admin'))
+    expect(report.findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('generated validation schema (runtime)', () => {
   // The preprocessors config.tsx emits, evaluated as written there.
   it('sends dates as YYYY-MM-DD, empties as null, numbers as numbers, money as cents, JSON parsed, upper-cases codes', async () => {

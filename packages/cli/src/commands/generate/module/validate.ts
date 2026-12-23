@@ -222,10 +222,10 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
   // ── list ──────────────────────────────────────────────────────────────────
   const filters: unknown[] = isObj(d.list) && Array.isArray(d.list.filters) ? d.list.filters : []
   if (d.list !== undefined) {
-    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, status, empty }')
+    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, extraFilters, status, empty }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'status', 'empty', 'reorder'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'extraFilters', 'status', 'empty', 'reorder'].includes(key)) add('list', `unknown key "${key}"`)
       if (l.reorder !== undefined) validateReorder(l.reorder, d, filters, fields, add)
       if (l.empty !== undefined) {
         if (!isObj(l.empty)) add('list.empty', 'must be { title, description?, icon? }')
@@ -246,6 +246,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
         )
       }
       if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
+      if (l.extraFilters !== undefined) validateExtraFilters(l.extraFilters, fields, server, reserved, add)
       if (l.sort !== undefined) {
         if (!isObj(l.sort)) add('list.sort', "must be { by, order: 'asc' | 'desc' }")
         else {
@@ -536,6 +537,39 @@ function validateReorder(reorder: unknown, d: Obj, filters: unknown[], fields: R
 }
 
 const TONES = ['neutral', 'info', 'success', 'warning', 'danger']
+
+/** Query parameters of the list and URL parameters of its page (the dialogs): an extra filter cannot take one. */
+const LIST_PARAMS = ['page', 'pageSize', 'search', 'sortBy', 'sortOrder', 'create', 'view', 'edit']
+
+/** `list.extraFilters`: free parameter names, each a boolean or a list of options. */
+function validateExtraFilters(extra: unknown, fields: Record<string, Obj>, server: string[], reserved: Set<string>, add: (key: string, message: string) => void): void {
+  if (!isObj(extra)) return add('list.extraFilters', "must be an object of name → { label, type: 'boolean' } or { label, options }")
+  const refColumns = new Map(Object.keys(fields).filter((n) => fields[n].type === 'ref').map((n) => [`${n}Id`, n]))
+  for (const [name, filter] of Object.entries(extra)) {
+    const at = `list.extraFilters.${name}`
+    if (!CAMEL.test(name)) add(at, `must be a camelCase identifier: it is the query parameter (got "${name}")`)
+    else if (fields[name]) add(at, `"${name}" is already a field: filter by it in list.filters, or use another name`)
+    else if (refColumns.has(name)) add(at, `"${name}" is the column of ref "${refColumns.get(name)}": add the ref to list.filters, or use another name`)
+    else if (server.includes(name)) add(at, `"${name}" is a server column; use another name`)
+    else if (LIST_PARAMS.includes(name)) add(at, `"${name}" is already a parameter of the list (${LIST_PARAMS.join(', ')})`)
+    else if (reserved.has(name)) add(at, `"${name}" is reserved (${[...reserved].join(', ')})`)
+    if (!isObj(filter)) {
+      add(at, "must be { label, type: 'boolean' } or { label, options }")
+      continue
+    }
+    for (const key of Object.keys(filter)) if (!['label', 'type', 'options'].includes(key)) add(at, `unknown key "${key}" (expected one of: label, type, options)`)
+    if (!isText(filter.label)) add(`${at}.label`, 'must be a non-empty string')
+    const { options } = filter
+    if (options === undefined ? filter.type !== 'boolean' : filter.type !== undefined) add(at, "takes either type: 'boolean' or options (value → label)")
+    if (options === undefined) continue
+    if (!isObj(options) || Object.keys(options).length === 0) add(`${at}.options`, "must declare at least one value → label, e.g. { '7': 'Last 7 days' }")
+    else
+      for (const [value, label] of Object.entries(options)) {
+        if (!ENUM_VALUE.test(value)) add(`${at}.options.${value}`, 'values may only use letters, digits, "_" and "-"')
+        if (!isText(label)) add(`${at}.options.${value}`, 'the label must be a non-empty string')
+      }
+  }
+}
 
 /** `list.status`: one single enum (or a boolean) of `list.filters`, groups over its values, a default, `more` and `tones`. */
 function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (key: string, message: string) => void): void {

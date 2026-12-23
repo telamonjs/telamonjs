@@ -366,6 +366,13 @@ place a boolean filter is accepted: `labels: { true, false }` names its two
 buttons (and the badge, as `<name>.options.<field>.true|false`), it takes no
 `groups` nor `more`, and `default`/`tones` use `'true'` and `'false'`.
 
+`list.extraFilters: { expiring: { label, type: 'boolean' }, answeredDays: { label,
+options: { '7': '…', '30': '…' } } }` adds filters that are not a field: each is in the
+Filters panel (with or without `status`), in the URL and a chip while active. The query
+type gets the parameter, the service base answers 400 for a value outside the list and
+501 until `listWhere` of the owned service reads it, and the spec requests every value.
+The labels are `<name>.filters.<filter>` and `<name>.options.<filter>.<value>`.
+
 `list.empty: { title, description?, icon? }` gives the empty list the module's
 own text (`<name>.empty.*` messages, source language like labels) and icon.
 Without it the library's texts stay, with the module's icon (`menu.icon`, else

@@ -291,6 +291,18 @@ export function specFile(
 `
   })
 
+  const extraFilters = (mod.list.extraFilters ?? []).map(
+    (f) => `
+    it(${q(`answers every value of ${f.name} (its rule is in listWhere of ${mod.name}.service.ts)`)}, async () => {
+      for (const value of [${f.values.map(q).join(', ')}]) expect((await list(\`${f.name}=\${value}\`)).status).toBe(200)
+    })
+
+    it(${q(`${f.name} outside the list answers 400`)}, async () => {
+      expect((await list('${f.name}=not-an-option')).status).toBe(400)
+    })
+`
+  )
+
   const byName = new Map(modules.map((m) => [m.name, m]))
   // an insert-only row is never deleted: nothing to refuse
   const children = (mod.insertOnly || ro ? [] : mod.inverse)
@@ -600,7 +612,7 @@ ${readerCase}  })
       const dates = res.body.data.map((r: Row) => r.createdAt)
       expect(dates).toEqual([...dates].sort())
     })
-${search}${filters.join('')}${subResource}  })
+${search}${filters.join('')}${extraFilters.join('')}${subResource}  })
 ${reorderCases(mod)}${extra ? `\n${extra}` : ''}})
 `
 }

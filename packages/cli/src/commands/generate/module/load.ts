@@ -207,6 +207,15 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
         sort: list.sort ?? (reorder ? { by: reorder.field, order: 'asc' } : { by: 'createdAt', order: 'desc' }),
         filters: list.filters ?? [],
+        ...(list.extraFilters && Object.keys(list.extraFilters).length
+          ? {
+              extraFilters: Object.entries(list.extraFilters).map(([name, { label, options }]) => ({
+                name,
+                label,
+                ...(options ? { values: Object.keys(options), options } : { values: ['true', 'false'] }),
+              })),
+            }
+          : {}),
         ...(list.status
           ? {
               status: {

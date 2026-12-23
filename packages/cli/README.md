@@ -174,7 +174,7 @@ validator); a definition uses the kind's name as `type`.
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
-| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `extraFilters` (filters that are not a field, see [below](#filters-that-are-not-a-field)), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
 | `detail` | `{ tabs: [{ id, label, order }], layout?, defaultTab? }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub. `layout`: `'tabs'` (default: horizontal tabs, each with its icon) or `'rail'` (the sections on a vertical rail with icons, `AdminPortal`, opening on an "All sections" launcher). `defaultTab` (rail only): the section a URL without `?tab` opens instead, `'data'`, a declared tab or a sub-resource's; the launcher stays on the rail at `?tab=all` (`all` is reserved). Needs the `@telamonjs/ui` that accepts `defaultTab` with `allowNone` |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write?, extra? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines. `extra`, `[{ code, description }]`, lists codes the module's hand-written code uses (a custom endpoint, the writes of a `readOnly` module): each gets a catalog line and is never dropped as a stale default |
@@ -213,7 +213,8 @@ are created when missing and never touched again. The seams:
 - **A query parameter of your own**: the list query is not whitelisted, so
   `GET /tasks?overdue=1` reaches `listWhere(query)`. Override it with the
   parameter typed (`query: TasksListQuery & { overdue?: string }`) and return
-  the condition; on the web, a toolbar filter keyed `overdue` added in
+  the condition. To have the filter on screen too, declare it in
+  `list.extraFilters`; by hand, a toolbar filter keyed `overdue` added in
   `config.custom.tsx` is sent as that parameter by the generated client.
 - **`config.custom.tsx`**: `config.tsx` exports `customize(baseConfig)`; the
   owned `customize` receives the whole `CrudConfig` and returns it changed
@@ -329,6 +330,43 @@ The API answers `?<field>=<group id or value>` (a group expands to `in`) and
 its own status filter; the page sums a group's values. The groups live in the
 module's domain file (`<MODEL>_<FIELD>_GROUPS`), and the group labels in the
 messages (`<name>.statusGroups.<id>`).
+
+### Filters that are not a field
+
+`list.extraFilters` adds a filter whose rule is not "this column equals that value":
+
+```ts
+list: {
+  filters: ['status'],
+  extraFilters: {
+    expiring: { label: 'Expiring', type: 'boolean' },
+    answeredDays: { label: 'Answered', options: { '7': 'Last 7 days', '30': 'Last 30 days' } },
+  },
+},
+```
+
+The key is the query parameter. Each one is in the Filters panel (also without
+`status`, where the field filters stay toolbar selects), in the URL, and a removable
+chip while active; a `boolean` offers Yes and No (`'true'`, `'false'`). The generated
+service checks the value (400 outside the list) and applies no condition of its own: the
+rule goes in `listWhere` of the owned service, for the list and the status counts alike:
+
+```ts
+protected async listWhere(query: QuotesListQuery): Promise<Prisma.QuoteWhereInput> {
+  const days = Number(query.answeredDays)
+  return {
+    ...(query.expiring === 'true' && { dueOn: { lte: inSevenDays() } }),
+    ...(days && { answeredAt: { gte: daysAgo(days) } }),
+  }
+}
+```
+
+Until `listWhere` reads a parameter, a request that sends it answers 501, so a filter
+never looks applied while it does nothing; the generated spec requests every value. A
+name that is a field, a ref's column, a server column, a reserved name or a parameter
+of the list (`page`, `pageSize`, `search`, `sortBy`, `sortOrder`, `create`, `view`,
+`edit`) is refused when the definition loads. A sub-resource's tab has no Filters panel,
+so it does not show them.
 
 ### Reordering rows
 
