@@ -155,7 +155,9 @@ export interface FormField<TValue = unknown> {
    * `float` fields: decimal places of the value (the column's scale). It decides
    * what a lone thousands separator before three digits means: pt-BR `1.500` is
    * 1500 with `scale` 0 to 2, and 1.5 with 3 or more or without `scale`.
-   * `1.500,00` is 1500 either way. It does not round or limit what is typed
+   * `1.500,00` is 1500 either way. The value at rest is grouped only where it reads
+   * back the same, so 1500 shows as `1.500` with 0 to 2 and as `1500` otherwise. It
+   * does not round or limit what is typed
    */
   scale?: number
   dependsOn?: string

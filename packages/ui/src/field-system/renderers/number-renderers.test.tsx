@@ -206,7 +206,7 @@ describe('number renderers', () => {
     })
 
     it.each([
-      [2, '1025', '1025'],
+      [2, '1025', '1.025'],
       [4, '1.025', '1,025'],
       [undefined, '1.025', '1,025'],
     ])('typing 1.025 with scale %s emits %s and shows %s', async (scale, emitted, shown) => {
@@ -259,6 +259,61 @@ describe('number renderers', () => {
         { wrapper: withAppMessages({}) }
       )
       expect(screen.getByPlaceholderText('valor')).toHaveValue('12.34')
+    })
+  })
+
+  describe('FloatRenderer thousands separator', () => {
+    const input = () => screen.getByRole<HTMLInputElement>('textbox')
+    const inLocale = (locale: string) => (locale === 'en' ? { wrapper: withAppMessages({}) } : {})
+
+    it.each([
+      ['pt-BR', '1500.5', undefined, '1.500,5', '1500,5'],
+      ['pt-BR', '1500', 2, '1.500', '1500'],
+      ['pt-BR', '-1234567.891', 3, '-1.234.567,891', '-1234567,891'],
+      ['en', '1500.5', undefined, '1,500.5', '1500.5'],
+      ['en', '1500', 0, '1,500', '1500'],
+    ])('%s: %s (scale %s) reads %s, and %s while editing', (locale, stored, scale, shown, editing) => {
+      const onValue = vi.fn()
+      render(<Harness renderer={FloatRenderer} initial={stored} scale={scale} onValue={onValue} />, inLocale(locale))
+      expect(input()).toHaveValue(shown)
+      fireEvent.focus(input())
+      expect(input()).toHaveValue(editing)
+      fireEvent.blur(input())
+      expect(input()).toHaveValue(shown)
+      expect(onValue).not.toHaveBeenCalled()
+    })
+
+    it.each([undefined, 3])('leaves 1500 ungrouped with scale %s: "1.500" would read as 1.5', scale => {
+      render(<Harness renderer={FloatRenderer} initial='1500' scale={scale} onValue={vi.fn()} />)
+      expect(input()).toHaveValue('1500')
+    })
+
+    it('an integer field stays ungrouped: it accepts no separator', () => {
+      render(<Harness renderer={NumberRenderer} initial={1500} onValue={vi.fn()} />)
+      expect(input()).toHaveValue('1500')
+    })
+
+    const magnitudes = [
+      0, 0.001, 0.5, 1, 1.5, 1.005, 12.345, 999, 999.999, 1000, 1000.001, 1500, 1500.5, 1500.55, 1500.125, 1500.1234567,
+      9999, 10000, 12345.678, 100000, 999999, 1000000, 1234567, 1234567.8, 1234567.891, 987654321.12, 123456789012,
+      0.1 + 0.2, 1e-7, 1e15, 1e21,
+    ]
+    const cases = ['pt-BR', 'en'].flatMap(locale => [undefined, 0, 2, 3].map(scale => [locale, scale] as const))
+    it.each(cases)('%s, scale %s: the text shown reads back to the same value', (locale, scale) => {
+      for (const n of magnitudes.flatMap(m => (m ? [m, -m] : [m]))) {
+        const onValue = vi.fn()
+        const view = render(
+          <Harness renderer={FloatRenderer} initial={String(n)} scale={scale} onValue={onValue} />,
+          inLocale(locale)
+        )
+        expect(parseTypedNumber(input().value, locale, scale)).toBe(n)
+        fireEvent.focus(input())
+        expect(parseTypedNumber(input().value, locale, scale)).toBe(n)
+        fireEvent.blur(input())
+        expect(parseTypedNumber(input().value, locale, scale)).toBe(n)
+        expect(onValue).not.toHaveBeenCalled()
+        view.unmount()
+      }
     })
   })
 

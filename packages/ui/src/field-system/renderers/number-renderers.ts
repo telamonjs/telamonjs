@@ -59,6 +59,18 @@ function formatNumberForInput(value: unknown, locale: string): string {
   return new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(n)
 }
 
+/**
+ * A `float` value at rest, with the locale's thousands separator only where the text still reads
+ * back as the same number: `1.500` is 1.5 to a field without `scale`, so 1500 stays `1500` there.
+ */
+function formatFloatAtRest(value: unknown, locale: string, scale?: number): string {
+  const plain = formatNumberForInput(value, locale)
+  const n = parseTypedNumber(plain, locale, scale)
+  if (n === null || n === undefined) return plain
+  const grouped = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(n)
+  return parseTypedNumber(grouped, locale, scale) === n ? grouped : plain
+}
+
 interface NumericInputProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same untyped merged RHF field as FieldRendererProps.field
   field: any
@@ -74,7 +86,7 @@ interface NumericInputProps {
 /**
  * Controlled numeric input that keeps the typed text while editing — the
  * intermediate `12.`/`12,` is never rewritten by the parsed value — and shows
- * the value with the locale's decimal separator when not focused.
+ * the value as the locale writes it when not focused (`float` with thousands separators).
  */
 function NumericInput({ field, mode }: NumericInputProps) {
   const locale = useLocale()
@@ -93,7 +105,11 @@ function NumericInput({ field, mode }: NumericInputProps) {
     inputMode: mode === 'number' ? 'numeric' : 'decimal',
     ...accessibilityAttrs,
     name: field.name,
-    value: draft ?? formatNumberForInput(field.value, locale),
+    value:
+      draft ??
+      (mode === 'float'
+        ? formatFloatAtRest(field.value, locale, field.scale)
+        : formatNumberForInput(field.value, locale)),
     onFocus: () => setDraft(formatNumberForInput(field.value, locale)),
     onBlur: (evt: React.FocusEvent<HTMLInputElement>) => {
       setDraft(null)

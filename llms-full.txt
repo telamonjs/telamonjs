@@ -28012,6 +28012,8 @@ A `float` field reads what is typed as the locale writes it: in pt-BR, `1.500,00
 { name: 'factor', label: 'Factor', type: 'float', scale: 4 }
 ```
 
+While it is not focused, the field shows the thousands separator of the locale: 1500.5 reads `1.500,5` in pt-BR and `1,500.5` in en, with every decimal. Focus removes the separator, so the number is plain to edit. A whole number from 1,000 to 999,999 needs a `scale` of 0 to 2 to be grouped: otherwise `1.500` would mean 1.5, so the field shows `1500`.
+
 `scale` does not round or limit what is typed: that is the schema's job. `generate module` writes it from the `decimal` field of the definition.
 
 ## Categories
