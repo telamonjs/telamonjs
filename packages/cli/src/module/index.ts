@@ -115,8 +115,9 @@ export interface ModuleOptionsLoader {
   /** The import line in `config.tsx`, e.g. `import { colorOptions } from '@/components/colors'`. */
   import: string
   /**
-   * An expression, e.g. `colorOptions`: a function that gets the typed search and the
-   * saved value, as a form field's `loadField`, and resolves `{ value, label }[]`.
+   * An expression, e.g. `colorOptions`: a function `(search: string, saved: string[])`
+   * that resolves `{ value, label }[]`. `saved` is always a list: the saved value of a
+   * select, those of a `multiple` field, the filter's selection, or empty.
    */
   loader: string
 }

@@ -375,7 +375,8 @@ value that is not a date) and covered by the generated spec. A `date` travels as
 An `enum` with `open: { validator, options, filterOptions? }` takes values the app creates:
 the DTO has `@IsString()` and the validator's decorator instead of `@IsIn`, the form
 `z.string().min(1)`, and `config.tsx` exports the loaders (`<field>FieldLoader`, and
-`<field>FilterLoader` with `filterOptions`) that the form and the list filter call. The
+`<field>FilterLoader` with `filterOptions`) that the form and the list filter call; the
+app's loader gets `(search, saved)`, `saved` always a list. The
 service filters by any value, and the spec expects a blank value refused and an unknown
 filter value to answer an empty list.
 

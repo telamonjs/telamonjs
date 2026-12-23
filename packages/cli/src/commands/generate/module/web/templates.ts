@@ -603,9 +603,11 @@ ${ref.generated ? `  const rows = [...data]
   ])
   if (openLoaders.size) {
     optionLoaders.push(
-      `/** The options of a field whose values are created in the app: gets the typed search and the saved value. */
-type OptionsLoader = (search?: string, saved?: string) => Promise<Array<{ value: string; label: I18nText }>>
-${[...openLoaders].map(([name, { loader }]) => `export const ${name}: OptionsLoader = ${loader}`).join('\n')}`
+      `/** The options of a field whose values are created in the app: gets the typed search and the saved values. */
+type OptionsLoader = (search: string, saved: string[]) => Promise<Array<{ value: string; label: I18nText }>>
+/** A select passes the saved value (null when empty), a multiselect a list of them: the loader always gets a list. */
+const savedAsList = (load: OptionsLoader) => (search = '', saved: string | string[] = []) => load(search, [saved].flat().filter(Boolean))
+${[...openLoaders].map(([name, { loader }]) => `export const ${name} = savedAsList(${loader})`).join('\n')}`
     )
   }
   const openImports = [...new Set([...openLoaders.values()].map(o => o.import))]
@@ -1044,7 +1046,7 @@ ${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },
     param: ${q(f.column)},
     label: ${fieldMsg(mod, f)},
     queryKey: [${q(mod.name)}, 'options', ${q(f.name)}],
-    load: (search, { selected }) => ${filterLoader(f)}(search, selected[0]),
+    load: (search, { selected }) => ${filterLoader(f)}(search, selected),
   },`
         : `  {
     kind: 'options',

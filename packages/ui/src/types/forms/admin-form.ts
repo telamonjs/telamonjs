@@ -120,7 +120,8 @@ export interface FormField<TValue = unknown> {
   /**
    * Options of a `relationship`/`multiselect`. The select calls it with the
    * typed text, the saved value and the dependent field's value; a loader that
-   * ignores them gives the same options whatever is typed.
+   * ignores them gives the same options whatever is typed. A `multiselect` passes
+   * the list of saved values as the second argument, although the type says `string`.
    */
   loadField?: (
     search?: string,

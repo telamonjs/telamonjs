@@ -6280,7 +6280,9 @@ color: {
 ```
 
 The validator is your class-validator decorator (it must accept `values` too; with `multiple`, write
-`{ each: true }` in it). The loader is a function `(search?, saved?) => Promise<{ value, label }[]>`;
+`{ each: true }` in it). The loader is a function
+`(search: string, saved: string[]) => Promise<{ value, label }[]>`: `saved` is always a list (one value for
+a select, several with `multiple`), whose options it returns even when the search leaves them out;
 `filterOptions`, of the same shape, gives the list filter other options, such as values no longer offered
 in the form. Filtering by an unknown value finds nothing instead of answering 400.
 
@@ -28514,7 +28516,8 @@ Reference for all **36 field types** registered in the telamonjs-ui field system
 value and the value of the `dependsOn` field. A short list can ignore them and return every option; a
 large one sends `search` to the server and, when the saved `id` is not in the page it got back, adds
 that option so the field still shows its label. Pair it with `dependsOn` to reload options when
-another field changes.
+another field changes. A `multiselect` passes the list of saved values as the second argument,
+although the type says `string`.
 
 ---
 

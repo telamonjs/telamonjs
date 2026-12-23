@@ -956,8 +956,8 @@ export default defineModule({
     mkdirSync(join(root, 'apps/web/src/components'), { recursive: true })
     writeFileSync(
       join(root, 'apps/web/src/components/colors.ts'),
-      `// one loader ignores what the select passes, the other one reads the search
-export const colorOptions = async () => [{ value: 'teal', label: 'Teal' }]
+      `// one loader returns the saved values its list leaves out, the other one ignores them
+export const colorOptions = async (_search: string, saved: string[]) => ['teal', ...saved].map((value) => ({ value, label: value }))
 export const everyColor = async (_module: string, _search?: string) => [{ value: 'gold', label: 'Gold' }]
 `
     )
@@ -968,7 +968,7 @@ export const everyColor = async (_module: string, _search?: string) => [{ value:
     const config = read('items/config.tsx')
     expect(config).toContain('color: z.preprocess(option, z.string().min(1))')
     expect(config).toContain('accents: z.preprocess(list, z.array(z.string().min(1)))')
-    expect(config).toContain('colorFieldLoader: OptionsLoader = colorOptions')
+    expect(config).toContain('colorFieldLoader = savedAsList(colorOptions)')
     expect(config).toContain('loadField: colorFieldLoader')
     expect(config).toContain('loadField: accentsFieldLoader')
     // closed enums stay closed
@@ -977,11 +977,25 @@ export const everyColor = async (_module: string, _search?: string) => [{ value:
     expect(config.match(/import \{ colorOptions \}/g)).toHaveLength(1)
   })
 
+  it('the loader always gets the saved values as a list: a select passes one, a multiselect several, the filter its selection', async () => {
+    const config = readFileSync(join(root, 'apps/web/src/app/admin/items/config.tsx'), 'utf-8')
+    const helper = config.match(/^type OptionsLoader =[\s\S]*?(?=^export const colorFieldLoader)/m)?.[0] ?? ''
+    const { outputText } = ts.transpileModule(helper, { compilerOptions: { target: ts.ScriptTarget.ES2021 } })
+    type Load = (search?: string | null, saved?: string | string[] | null) => Promise<unknown>
+    const savedAsList = new Function(`${outputText}; return savedAsList`)() as (load: (...args: unknown[]) => Promise<unknown>) => Load
+    const load = savedAsList(async (...args) => args)
+    expect(await load()).toEqual(['', []])
+    expect(await load('te', 'gold')).toEqual(['te', ['gold']])
+    expect(await load('', ['gold', 'teal'])).toEqual(['', ['gold', 'teal']])
+    // the form's empty values
+    for (const empty of [null, undefined, '', []]) expect(await load('', empty)).toEqual(['', []])
+  })
+
   it("the Filters panel loads the filter's options, with their own loader when there is one", () => {
-    expect(read('items/config.tsx')).toMatch(/colorFilterLoader: OptionsLoader = \(search\) => everyColor\('items', search\)/)
+    expect(read('items/config.tsx')).toMatch(/colorFilterLoader = savedAsList\(\s*\(search\) => everyColor\('items', search\)\s*\)/)
     const page = read('items/page.tsx')
-    expect(page).toContain("queryKey: ['items', 'options', 'color'], load: (search, { selected }) => colorFilterLoader(search, selected[0]),")
-    expect(page).toContain("queryKey: ['items', 'options', 'accents'], load: (search, { selected }) => accentsFieldLoader(search, selected[0]),")
+    expect(page).toContain("queryKey: ['items', 'options', 'color'], load: (search, { selected }) => colorFilterLoader(search, selected),")
+    expect(page).toContain("queryKey: ['items', 'options', 'accents'], load: (search, { selected }) => accentsFieldLoader(search, selected),")
     expect(page).not.toContain('ITEM_COLOR')
   })
 
@@ -990,7 +1004,7 @@ export const everyColor = async (_module: string, _search?: string) => [{ value:
     expect(page).toMatch(/const colorQuery = useQuery\(\{ queryKey: \['boxes', 'options', 'color'\], queryFn: \(\) => colorFieldLoader\(\), staleTime: 60_000,? \}\)/)
     expect(page).toContain('...(colorQuery.data ?? [])')
     expect(page).toContain('[colorQuery.data]')
-    expect(read('crates/config.tsx')).toContain('colorFieldLoader: OptionsLoader = colorOptions')
+    expect(read('crates/config.tsx')).toContain('colorFieldLoader = savedAsList(colorOptions)')
     expect(read('crates/config.tsx')).not.toContain('accentsFieldLoader')
   })
 

@@ -226,7 +226,9 @@ color: {
 ```
 
 The validator is your class-validator decorator (it must accept `values` too; with `multiple`, write
-`{ each: true }` in it). The loader is a function `(search?, saved?) => Promise<{ value, label }[]>`;
+`{ each: true }` in it). The loader is a function
+`(search: string, saved: string[]) => Promise<{ value, label }[]>`: `saved` is always a list (one value for
+a select, several with `multiple`), whose options it returns even when the search leaves them out;
 `filterOptions`, of the same shape, gives the list filter other options, such as values no longer offered
 in the form. Filtering by an unknown value finds nothing instead of answering 400.
 

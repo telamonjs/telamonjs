@@ -357,9 +357,11 @@ color: {
   text. It must accept the `values` too (the generated spec creates rows with the first
   one) and refuse a blank. With `multiple` it decorates the whole array: write
   `@IsColor({ each: true })`.
-- **`loader`** is an expression, a function `(search?, saved?) => Promise<{ value, label }[]>`
-  as a form field's `loadField`: filter by `search`, and return the `saved` value too when
-  the list leaves it out, or the select cannot show its label.
+- **`loader`** is an expression, a function
+  `(search: string, saved: string[]) => Promise<{ value, label }[]>`: filter by `search`,
+  and return the `saved` values too when the list leaves them out, or the select cannot
+  show their labels. `saved` is always a list: one value for a select, several with
+  `multiple`, the selection of the list filter, or empty.
 - **Filter**: an unknown value finds nothing (200) instead of answering 400.
 - **Domain file**: the constant keeps the factory values, typed `readonly string[]`, and the
   field's type is `string`.
