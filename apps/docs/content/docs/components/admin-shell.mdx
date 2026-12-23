@@ -414,7 +414,8 @@ import { Bell, HelpCircle, Star } from 'lucide-react'
   menu at its end (as a row with its icon and label, or `label` beside your control), and comes
   back once there is room. Default `'high'`: always in the bar. Nothing is removed.
 
-Both layouts (sidebar and rail) measure the bar the same way. Plain elements in `headerActions`
+Both layouts (sidebar and rail) measure the bar the same way, and so do the `actions` of
+[AdminHeader](/docs/components/admin-header) and [DetailHeader](/docs/components/detail-header#many-actions). Plain elements in `headerActions`
 still render as before, but do not move or drop their labels.
 
 | Prop       | Type                       | Default  | Description                                       |

@@ -42,7 +42,7 @@ export interface HeaderActionProps {
   /** Navigates instead of `onClick` */
   href?: string
   /**
-   * `'low'`: when the top bar does not fit, the action moves into a "⋯" menu at
+   * `'low'`: when the bar does not fit (or, in a page header, squeezes the title), the action moves into a "⋯" menu at
    * the end of the bar (rendered there only while the menu is open). Default `'high'`: always in the bar.
    */
   priority?: 'high' | 'low'
@@ -52,7 +52,8 @@ export interface HeaderActionProps {
 }
 
 /**
- * One action of `AdminShell`'s `headerActions`. Below `sm` its label drops to the
+ * One action of a header: `AdminShell`'s `headerActions`, or the `actions` of `AdminHeader`
+ * and `DetailHeader`. Below `sm` its label drops to the
  * icon (kept as `aria-label` and tooltip); with `priority='low'` it leaves the bar
  * for a "⋯" menu while the bar does not fit. Nothing is ever removed.
  */
@@ -125,10 +126,19 @@ export function HeaderAction({ label: labelText, icon, onClick, href, priority =
 }
 
 /**
- * The actions end of a top bar (internal): measures the row it sits in and, while
- * it does not fit, moves the `priority='low'` `HeaderAction`s into a "⋯" menu.
+ * The actions end of a top bar or page header (internal): measures the row it sits in and,
+ * while it does not fit, moves the `priority='low'` `HeaderAction`s into a "⋯" menu.
+ * `trailing` comes after that menu.
  */
-export function HeaderActionsBar({ children, className }: { children: ReactNode; className?: string }) {
+export function HeaderActionsBar({
+  children,
+  trailing,
+  className,
+}: {
+  children: ReactNode
+  trailing?: ReactNode
+  className?: string
+}) {
   const t = useTelamonjsT()
   const ref = useRef<HTMLDivElement>(null)
   const [lows, setLows] = useState(0)
@@ -168,15 +178,27 @@ export function HeaderActionsBar({ children, className }: { children: ReactNode;
             </PopoverContent>
           </Popover>
         )}
+        {trailing}
       </div>
     </HeaderActionsContext.Provider>
   )
 }
 
+/** The width a truncated `[data-fit-title]` is entitled to; a shorter title needs only its own */
+const TITLE_MIN_WIDTH = 160
+
+/** How many px the row lacks: what overflows, plus what its title is short of */
+function missingWidth(row: HTMLElement): number {
+  const title = row.querySelector<HTMLElement>('[data-fit-title]')
+  const squeezed = title ? Math.min(title.scrollWidth, TITLE_MIN_WIDTH) - title.clientWidth : 0
+  return row.scrollWidth - row.clientWidth + Math.max(0, squeezed)
+}
+
 /**
- * Whether the row holding `ref` (its parent) is wider than its box. It turns
- * true when the content overflows and false once the box is as wide as the
- * content was; measured after every render, on resize and when the content changes.
+ * Whether the row holding `ref` (its parent) is wider than its box, or fits only
+ * by squeezing its title. It turns true when that happens and false once the box
+ * is as wide as the content needed; measured after every render, on resize and
+ * when the content changes.
  */
 function useRowOverflow(ref: React.RefObject<HTMLElement | null>): boolean {
   const [collapsed, setCollapsed] = useState(false)
@@ -187,8 +209,9 @@ function useRowOverflow(ref: React.RefObject<HTMLElement | null>): boolean {
     measure.current = () => {
       const row = ref.current?.parentElement
       if (!row) return
-      if (!current.current && row.scrollWidth > row.clientWidth + 1) {
-        needed.current = row.scrollWidth
+      const missing = current.current ? 0 : missingWidth(row)
+      if (missing > 1) {
+        needed.current = row.clientWidth + missing
         current.current = true
         setCollapsed(true)
       } else if (current.current && row.clientWidth >= needed.current) {

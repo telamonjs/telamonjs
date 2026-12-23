@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { DetailHeader } from './DetailHeader'
 import { ShellPage } from '../../layouts/shell/ShellPage'
 import { AdminTabs } from '../../layouts/shell/AdminTabs'
+import { HeaderAction } from '../../layouts/header-actions'
 import { msg } from '../../i18n/msg'
 import { withAppMessages } from '../../test/intl'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
@@ -15,6 +16,7 @@ expect.extend(axeMatchers)
 // The real primitives: axe must see the production markup, and the tone lives in Badge's className
 vi.unmock('../../ui/badge')
 vi.unmock('../../ui/button')
+vi.unmock('../../ui/popover')
 vi.unmock('@radix-ui/react-slot')
 
 interface Owner {
@@ -143,6 +145,61 @@ describe('DetailHeader', () => {
     it('variants keep working for a non-toned badge', () => {
       inShell(<DetailHeader config={{ ...config, badge: { field: 'status', variants: { active: 'destructive' } } }} item={owner} />)
       expect(screen.getByText('active')).toHaveClass('bg-destructive')
+    })
+  })
+
+  // jsdom has no layout: the title's width while the actions leave it (almost) none
+  describe('Actions that do not fit', () => {
+    const onArchive = vi.fn()
+    const spies: Array<{ mockRestore: () => void }> = []
+    const squeeze = (title: { shown: number; full: number }) => {
+      for (const [prop, width] of [['clientWidth', title.shown], ['scrollWidth', title.full]] as const)
+        spies.push(
+          vi.spyOn(HTMLElement.prototype, prop, 'get').mockImplementation(function (this: HTMLElement) {
+            return this.tagName === 'H1' ? width : 700
+          })
+        )
+    }
+    // not vi.restoreAllMocks(): it would also reset the matchMedia stub of the test setup
+    afterEach(() => spies.splice(0).forEach(spy => spy.mockRestore()))
+    const actions = (
+      <>
+        <HeaderAction label='Archive' icon='Archive' onClick={onArchive} priority='low' />
+        <HeaderAction label='Print' icon='Printer' href='/print' priority='low' />
+        <button type='button'>Edit</button>
+      </>
+    )
+
+    it('low-priority actions leave for the "⋯" menu once the title is squeezed; the others stay', async () => {
+      squeeze({ shown: 50, full: 390 })
+      const user = userEvent.setup()
+      const { container } = inShell(<DetailHeader config={config} item={owner} actions={actions} />)
+      expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Print' })).not.toBeInTheDocument()
+      const names = screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)
+      expect(names).toEqual(['Edit', 'Mais ações', 'Maximizar'])
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+      expect(await screen.findByRole('link', { name: 'Print' })).toHaveAttribute('href', '/print')
+      await user.click(screen.getByRole('button', { name: 'Archive' }))
+      expect(onArchive).toHaveBeenCalledOnce()
+    })
+
+    it('a title cut only at its end keeps every action in the row', () => {
+      squeeze({ shown: 200, full: 390 })
+      inShell(<DetailHeader config={config} item={owner} actions={actions} />)
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+    })
+
+    it('plain nodes cannot go into the menu: they wrap and the title keeps its width', () => {
+      squeeze({ shown: 0, full: 390 })
+      inShell(<DetailHeader config={config} item={owner} actions={<button type='button'>Edit</button>} />)
+      expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+      const bar = screen.getByRole('button', { name: 'Edit' }).parentElement!
+      expect(bar).toHaveAttribute('data-collapsed')
+      expect(bar).toHaveClass('data-[collapsed]:flex-wrap')
     })
   })
 

@@ -15,6 +15,7 @@ import { getIcon } from '../../utils/icon'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { PAGE_CHROME } from './page-chrome'
+import { HeaderActionsBar } from '../header-actions'
 import { useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
 
 export interface AdminHeaderProps {
@@ -52,6 +53,10 @@ export interface AdminHeaderProps {
   icon?: string | IconComponent
   status?: DashboardStatus
   statusLabel?: I18nText
+  /**
+   * Controls at the right. When they would squeeze the title, the ones wrapped in
+   * `HeaderAction priority='low'` move into a "⋯" menu and the rest wrap.
+   */
   actions?: ReactNode
   /** Enable fullscreen button (default: true). Only shown when inside ShellPage or when manual overrides provided. */
   allowFullscreen?: boolean
@@ -166,6 +171,7 @@ export function AdminHeader({
   const dense = density === 'compact'
   const heading = (
     <h1
+      data-fit-title=''
       className={cn(
         'min-w-0 max-w-full font-semibold truncate leading-tight',
         dense ? 'text-base' : 'text-lg'
@@ -222,10 +228,10 @@ export function AdminHeader({
           {!dense && descriptionNode}
         </div>
       </div>
-      <div className='flex items-center gap-2 shrink-0'>
-        {status && <StatusIndicator status={status} label={statusLabel} />}
-        {actions}
-        {showFullscreen && (
+      <HeaderActionsBar
+        // what still does not fit without the low-priority actions wraps, leaving 13rem to icon and title
+        className='gap-2 data-[collapsed]:max-w-[max(45%,calc(100%-13rem))] data-[collapsed]:flex-wrap data-[collapsed]:justify-end'
+        trailing={showFullscreen && (
           <Button
             variant='outline'
             size='sm'
@@ -247,7 +253,10 @@ export function AdminHeader({
             )}
           </Button>
         )}
-      </div>
+      >
+        {status && <StatusIndicator status={status} label={statusLabel} />}
+        {actions}
+      </HeaderActionsBar>
     </div>
   )
 }

@@ -17,7 +17,11 @@ export interface DetailHeaderProps<T> {
   config: DialogHeaderConfig<T>
   /** The record; `null` while it loads (the title reads "Loading", no badges). */
   item: T | null
-  /** Controls after `config.actions` and before the maximize button, e.g. Edit. */
+  /**
+   * Controls after `config.actions` and before the maximize button, e.g. Edit. Wrap the
+   * secondary ones (here or in `config.actions`) in `HeaderAction priority='low'`: they move
+   * into a "⋯" menu when the row would squeeze the title. Other nodes stay, wrapping if needed.
+   */
   actions?: ReactNode
   /** The maximize button, which toggles the `ShellPage` fullscreen (default `true`). */
   maximizable?: boolean

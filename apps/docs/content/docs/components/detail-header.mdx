@@ -34,6 +34,29 @@ import { ordersConfig, header } from '../config'
 with `detail.layout: 'rail'`, above the rail ([`AdminPortal`](/docs/components/admin-tabs#a-rail-instead-of-tabs)); see
 [Generate a module](/docs/guides/generate-module).
 
+## Many actions
+
+The title keeps a readable width (160px, or its own when shorter). When the actions would take it,
+the ones wrapped in [`HeaderAction`](/docs/components/admin-shell#header-actions) with
+`priority='low'` move into a "⋯" menu, and come back once there is room. The others stay in the row:
+leave the main action at the default priority. This works in `config.actions` too.
+
+```tsx
+<DetailHeader
+  config={header}
+  item={data ?? null}
+  actions={
+    <>
+      <HeaderAction label='Duplicate' icon='Copy' onClick={duplicate} priority='low' />
+      <HeaderAction label='Print' icon='Printer' href={`/orders/${id}/print`} priority='low' />
+      <Button size='sm' onClick={() => setEditing(true)}>Edit</Button>
+    </>
+  }
+/>
+```
+
+Any other node cannot become a menu row, so it stays and wraps onto a second line when needed.
+
 ---
 
 ## Props
@@ -42,7 +65,7 @@ with `detail.layout: 'rail'`, above the rail ([`AdminPortal`](/docs/components/a
 | --- | --- | --- | --- |
 | `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
-| `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize |
+| `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
 | `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
 | `titleAddon` | `ReactNode` | - | Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |
 | `className` | `string` | - | Extra classes on the header |
