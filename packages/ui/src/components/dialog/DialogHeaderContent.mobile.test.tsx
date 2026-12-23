@@ -1,6 +1,6 @@
 /**
  * Rich dialog header on a phone (< 768px): the record's identity first (icon,
- * title, subtitle, badge; the title truncates, never hidden), then the stats
+ * title, subtitle, badge; the title takes up to two lines, never hidden), then the stats
  * as a compact strip that fits the width. Desktop keeps the inline stat cards.
  */
 import { render, screen } from '@testing-library/react'
@@ -30,10 +30,11 @@ beforeEach(() => {
 })
 
 describe('DialogHeaderContent on mobile', () => {
-  it('shows the title and subtitle before the stats, the title truncating', () => {
+  it('shows the title and subtitle before the stats, the title on up to two lines', () => {
     render(<DialogHeaderContent<V> item={item} mode='view' config={config(3)} />)
     const title = screen.getByRole('heading', { name: 'ABC-1234' })
-    expect(title).toHaveClass('truncate')
+    expect(title).toHaveClass('line-clamp-2', 'break-words')
+    expect(title).not.toHaveClass('truncate')
     expect(screen.getByText('Heavy truck')).toBeInTheDocument()
     const strip = document.querySelector('[data-slot="dialog-header-stats"]')!
     // DOM order: identity first, then the strip
@@ -61,5 +62,6 @@ describe('DialogHeaderContent on mobile', () => {
     render(<DialogHeaderContent<V> item={item} mode='view' config={config(3)} />)
     expect(document.querySelector('[data-slot="dialog-header-stats"]')).toBeNull()
     expect(screen.getAllByTestId('icon-route')).toHaveLength(3)
+    expect(screen.getByRole('heading', { name: 'ABC-1234' })).toHaveClass('truncate')
   })
 })

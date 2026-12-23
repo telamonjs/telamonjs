@@ -21,6 +21,7 @@ import { DialogSize, DIALOG_SIZES, resolveDialogSize } from '../../utils/spacing
 import {
   MOBILE_DIALOG_BODY,
   MOBILE_DIALOG_HEADER,
+  MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
@@ -125,7 +126,7 @@ export function DialogFrame({
             ) : (
               // pr-12 clears the close button
               <SheetHeader className='px-4 pt-4 pb-3 pr-12 text-left'>
-                {withHeaderActions(<SheetTitle className='truncate'>{title}</SheetTitle>, headerActions, 'sheet')}
+                {withHeaderActions(<SheetTitle className={MOBILE_DIALOG_TITLE}>{title}</SheetTitle>, headerActions, 'sheet')}
               </SheetHeader>
             )}
           </div>

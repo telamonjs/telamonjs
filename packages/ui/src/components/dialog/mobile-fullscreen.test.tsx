@@ -276,3 +276,32 @@ describe('DialogFrame / SplitDialogFrame on mobile: full screen', () => {
     expect(within(body).getByText('Map')).toBeInTheDocument()
   })
 })
+
+describe('A long title on mobile', () => {
+  const long = 'Annual maintenance contract of the northern region warehouses'
+  const help = <button type='button'>Help</button>
+  it.each([
+    [
+      'CreateDialog',
+      () => (
+        <CreateDialog<E> open onOpenChange={vi.fn()} createAction={vi.fn()} sections={sections} title={long} />
+      ),
+    ],
+    ['DialogFrame', () => <DialogFrame open onOpenChange={vi.fn()} title={long} actions={help}>Body</DialogFrame>],
+    [
+      'SplitDialogFrame',
+      () => <SplitDialogFrame open onOpenChange={vi.fn()} title={long} actions={help} sidePanel='Side'>Main</SplitDialogFrame>,
+    ],
+  ])('%s: wraps to two lines instead of being cut on the first', (_, dialog) => {
+    render(dialog())
+    const title = screen.getByText(long)
+    expect(title).toHaveClass('line-clamp-2', 'break-words')
+    expect(title).not.toHaveClass('truncate')
+  })
+
+  it('DialogFrame: the header actions keep their place beside it', () => {
+    render(<DialogFrame open onOpenChange={vi.fn()} title={long} actions={help}>Body</DialogFrame>)
+    const actions = screen.getByRole('button', { name: 'Help' }).closest('[data-slot="dialog-header-actions"]')
+    expect(actions).toHaveClass('flex-shrink-0', 'self-start')
+  })
+})

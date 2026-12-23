@@ -10,6 +10,7 @@ import {
 } from '../../utils/color-presets'
 import { StatsRow, StatsStrip } from './StatsGrid'
 import { useIsMobile } from '../../hooks/use-mobile'
+import { MOBILE_DIALOG_TITLE } from './mobile-fullscreen'
 import { HEADER_ACTIONS, HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
@@ -94,7 +95,7 @@ export function DialogHeaderContent<T>({
           </div>
           <div className='min-w-0 flex-1'>
             <div className='flex min-w-0 items-center gap-2'>
-              <h2 className='min-w-0 truncate text-base font-semibold text-foreground'>
+              <h2 className={cn('min-w-0 text-base font-semibold text-foreground', MOBILE_DIALOG_TITLE)}>
                 {heading}
               </h2>
               {config.badge && item && (

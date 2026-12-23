@@ -19,6 +19,7 @@ import { DialogSize, DIALOG_SIZES, resolveDialogSize } from '../../utils/spacing
 import {
   MOBILE_DIALOG_BODY,
   MOBILE_DIALOG_HEADER,
+  MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
@@ -145,7 +146,7 @@ export function SplitDialogFrame({
             ) : (
               // pr-12 clears the close button
               <div className="px-4 py-4 pr-12 border-b">
-                {withHeaderActions(<SheetTitle className="truncate">{title}</SheetTitle>, headerActions, 'sheet')}
+                {withHeaderActions(<SheetTitle className={MOBILE_DIALOG_TITLE}>{title}</SheetTitle>, headerActions, 'sheet')}
               </div>
             )}
           </div>

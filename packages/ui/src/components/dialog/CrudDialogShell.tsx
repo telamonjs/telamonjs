@@ -22,6 +22,7 @@ import { DialogLoadingState } from './DialogLoadingState'
 import {
   MOBILE_DIALOG_BODY,
   MOBILE_DIALOG_HEADER,
+  MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
   MobileDialogContext,
   SAFE_AREA_BOTTOM,
@@ -199,7 +200,7 @@ export function CrudDialogShell({
                 // pr-12 clears the close button
                 <SheetHeader className={cn('px-4 pt-4 pb-3 pr-12 text-left', sheetHeaderClassName)}>
                   {withActions(
-                    <SheetTitle className={cn('truncate', sheetTitleClassName)}>{title}</SheetTitle>
+                    <SheetTitle className={cn(MOBILE_DIALOG_TITLE, sheetTitleClassName)}>{title}</SheetTitle>
                   )}
                   {description && (
                     <SheetDescription>{description}</SheetDescription>

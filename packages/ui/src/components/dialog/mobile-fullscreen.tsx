@@ -24,6 +24,8 @@ export const SHEET_CLOSE_TARGET =
 
 /** Header slot: never scrolls, below the iOS status bar/notch. @internal */
 export const MOBILE_DIALOG_HEADER = 'shrink-0 pt-[env(safe-area-inset-top)]'
+/** A dialog's title on a phone: up to two lines, a word longer than a line breaks. @internal */
+export const MOBILE_DIALOG_TITLE = 'line-clamp-2 break-words'
 /** Body slot: the only part that scrolls. @internal */
 export const MOBILE_DIALOG_BODY = 'flex-1 min-h-0 overflow-y-auto flex flex-col'
 /** Last element of the screen: clears the iOS home indicator. @internal */
