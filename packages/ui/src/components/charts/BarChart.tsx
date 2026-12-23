@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import { cn } from '../../utils'
 import { AXIS_PROPS, GRID_STROKE, TOOLTIP_CONTENT_STYLE } from './chart-theme'
+import { barChartHeight } from './bar-chart-height'
 import type { ChartData } from './LineChart'
 
 /**
@@ -21,7 +22,11 @@ export interface BarChartProps {
   data: ChartData[]
   dataKeys: string[]
   colors?: string[]
-  height?: number
+  /**
+   * Height in px. `'auto'` follows the number of bars in `vertical` layout, from a
+   * minimum of 120; in `horizontal` layout it is the default. Default: 300
+   */
+  height?: number | 'auto'
   showGrid?: boolean
   showLegend?: boolean
   className?: string
@@ -79,29 +84,29 @@ const DEFAULT_COLORS = [
  * />
  * ```
  */
-export function BarChart({
-  data,
-  dataKeys,
-  colors = DEFAULT_COLORS,
-  height = 300,
-  showGrid = true,
-  showLegend = true,
-  className,
-  xAxisLabel,
-  yAxisLabel,
-  layout = 'horizontal',
-  allowDecimals = true,
-  categoryAxisWidth,
-  maxBarSize,
-  tickFontSize,
-}: BarChartProps) {
+export function BarChart(props: BarChartProps) {
+  const {
+    data,
+    dataKeys,
+    colors = DEFAULT_COLORS,
+    showGrid = true,
+    showLegend = true,
+    className,
+    xAxisLabel,
+    yAxisLabel,
+    layout = 'horizontal',
+    allowDecimals = true,
+    categoryAxisWidth,
+    maxBarSize,
+    tickFontSize,
+  } = props
   const axisProps =
     tickFontSize === undefined
       ? AXIS_PROPS
       : { ...AXIS_PROPS, tick: { ...AXIS_PROPS.tick, fontSize: tickFontSize } }
   return (
     <div className={cn('w-full', className)}>
-      <ResponsiveContainer width='100%' height={height}>
+      <ResponsiveContainer width='100%' height={barChartHeight(props)}>
         <RechartsBarChart
           data={data}
           layout={layout}

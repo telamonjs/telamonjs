@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { BarChart } from './BarChart'
+import { BarChartLazy } from './lazy'
 
 // Mock Recharts
 vi.mock('recharts', () => import('../../test/__mocks__/recharts'))
@@ -70,6 +71,37 @@ describe('BarChart', () => {
         'data-radius',
         '[0,4,4,0]'
       )
+    })
+  })
+
+  describe("height: 'auto'", () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Item ${i}`, a: 1, b: 2 }))
+    const heightOf = (props: Partial<React.ComponentProps<typeof BarChart>>) => {
+      const { unmount } = render(<BarChart data={rows(1)} dataKeys={['a']} layout='vertical' height='auto' {...props} />)
+      const height = Number(screen.getByTestId('responsive-container').getAttribute('data-height'))
+      unmount()
+      return height
+    }
+
+    it('grows with the bars of a vertical layout, from a minimum', () => {
+      expect(heightOf({})).toBe(120)
+      expect(heightOf({ data: [] })).toBe(120)
+      expect(heightOf({ data: rows(10) })).toBe(464) // 10 rows of 24 + 16, axis and margins 40, legend 24
+      expect(heightOf({ data: rows(10), showLegend: false })).toBe(440)
+    })
+
+    it('counts every series and follows maxBarSize', () => {
+      expect(heightOf({ data: rows(10), dataKeys: ['a', 'b'] })).toBe(704)
+      expect(heightOf({ data: rows(10), maxBarSize: 12 })).toBe(344)
+    })
+
+    it('is the default 300 in the horizontal layout, where the bar count changes the width', () => {
+      expect(heightOf({ data: rows(40), layout: 'horizontal' })).toBe(300)
+    })
+
+    it('the lazy variant reserves the same height while it loads', () => {
+      const { container } = render(<BarChartLazy data={rows(10)} dataKeys={['a']} layout='vertical' height='auto' className='mine' />)
+      expect(container.querySelector('.mine')).toHaveStyle({ height: '464px' })
     })
   })
 

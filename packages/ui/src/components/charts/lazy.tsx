@@ -16,6 +16,7 @@
 
 import React, { Suspense } from 'react'
 import { Skeleton } from '../../ui/skeleton'
+import { barChartHeight } from './bar-chart-height'
 import type { LineChartProps, ChartData } from './LineChart'
 import type { BarChartProps } from './BarChart'
 import type { PieChartProps } from './PieChart'
@@ -111,7 +112,10 @@ export function BarChartLazy(props: BarChartProps) {
   return (
     <Suspense
       fallback={
-        <ChartSkeleton height={props.height} className={props.className} />
+        <ChartSkeleton
+          height={barChartHeight(props)}
+          className={props.className}
+        />
       }
     >
       <BarChartImpl {...props} />

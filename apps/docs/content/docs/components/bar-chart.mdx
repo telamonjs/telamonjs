@@ -50,7 +50,7 @@ export default function SalesByCategory() {
     data: { description: 'Chart data — each point needs a `name` field (category) plus numeric series fields', type: 'ChartData[]', required: true },
     dataKeys: { description: 'Field names plotted as bar series (grouped side by side)', type: 'string[]', required: true },
     colors: { description: 'Bar colors, matched by index to dataKeys (defaults to the built-in palette)', type: 'string[]' },
-    height: { description: 'Chart height in pixels', type: 'number', default: '300' },
+    height: { description: "Chart height in pixels; `'auto'` follows the number of bars in `layout='vertical'`", type: "number | 'auto'", default: '300' },
     layout: {
       description: "'horizontal' = vertical bars over a category X axis (default); 'vertical' = horizontal bars with categories on the Y axis",
       type: "'horizontal' | 'vertical'",
@@ -95,9 +95,14 @@ const data = [
   data={topProducts}
   dataKeys={['sales']}
   layout='vertical'
-  height={400}
+  height='auto'
 />
 ```
+
+`height='auto'` gives each bar 24px (or `maxBarSize`) plus the space between rows, from a
+minimum of 120px, so one row does not sit in an empty panel and thirty are not squeezed. While
+`data` is empty the chart has the minimum height. In the default layout more bars take width, not
+height, so `'auto'` is the same as leaving `height` out.
 
 Horizontal bars (`layout='vertical'`) work well for long category labels and
 rankings. The rounded corners follow the layout: each bar is rounded at
