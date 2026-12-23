@@ -1,8 +1,10 @@
 'use client'
 
-import React, { useRef } from 'react'
+import { useRef } from 'react'
 import {
+  type Column,
   ColumnDef,
+  type Row,
   SortingState,
   Table as TanStackTable,
   flexRender,
@@ -34,6 +36,13 @@ import {
   usePinnedActions,
 } from './pinned-actions'
 import { BodyRow } from './reorder-rows'
+import {
+  expandCellClass,
+  OPEN_ROW_CLASS,
+  useRowBoxWidth,
+  type RowExpandState,
+} from '../row-expand'
+import { OpenRow } from '../row-expand-parts'
 import { useTelamonjsT } from '../../i18n/use-t'
 
 export interface TableDesktopViewProps<TData, TValue> {
@@ -46,9 +55,8 @@ export interface TableDesktopViewProps<TData, TValue> {
   storePageSize: number
   pageSize: number
   viewMode: ViewMode
-  expandedRows: Record<string, boolean>
-  enableExpandableRows: boolean
-  expandableRowContent?: (row: TData) => React.ReactNode
+  /** Rows that open in place. */
+  rowExpand?: RowExpandState<TData>
   /** Absent: the rows are not clickable. */
   handleRowClick?: (row: TData) => void
   rowLabel?: (row: TData) => string | undefined
@@ -67,7 +75,7 @@ export interface TableDesktopViewProps<TData, TValue> {
 
 /**
  * Desktop table rendering: header groups with multi-sort indicators,
- * animated body rows, expandable row content, skeleton loading, and
+ * body rows, the content of open rows, skeleton loading, and
  * the empty state with optional "add item" action.
  *
  * @internal Extracted from DataTable.tsx (desktop table render)
@@ -81,9 +89,7 @@ export function TableDesktopView<TData, TValue>({
   storePageSize,
   pageSize,
   viewMode,
-  expandedRows,
-  enableExpandableRows,
-  expandableRowContent,
+  rowExpand,
   handleRowClick,
   rowLabel,
   rowHref,
@@ -100,6 +106,51 @@ export function TableDesktopView<TData, TValue>({
   const Heading = `h${headingLevel}` as const
   const boxRef = useRef<HTMLDivElement>(null)
   usePinnedActions(boxRef)
+  useRowBoxWidth(boxRef, Boolean(rowExpand))
+
+  const cellClass = (column: Column<TData, unknown>) =>
+    cn(
+      'transition-colors whitespace-nowrap',
+      getDensityStyles(viewMode),
+      isPinnedActions(column) && cn(PINNED_CELL_CLASS, 'before:bg-card'),
+      expandCellClass(column)
+    )
+
+  const renderRow = (row: Row<TData>, rowClass?: string) => {
+    const href = rowHref?.(row.original)
+    const label = rowLabel?.(row.original)
+    return (
+      <BodyRow
+        key={row.id}
+        id={row.id}
+        className={cn(
+          'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
+          rowClass,
+          (handleRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
+        )}
+        data-state={row.getIsSelected() && 'selected'}
+        onClick={e => {
+          if (handleRowClick && isOwnRowClick(e)) handleRowClick(row.original)
+        }}
+        {...rowKeyboardProps(
+          handleRowClick && (() => handleRowClick(row.original)),
+          label
+        )}
+        {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
+      >
+        {row.getVisibleCells().map((cell, index) => (
+          <TableCell key={cell.id} className={cellClass(cell.column)}>
+            {index === 0 && href && (
+              <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
+            )}
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </TableCell>
+        ))}
+      </BodyRow>
+    )
+  }
+
+  const rows = table.getRowModel().rows
   return (
     <div ref={boxRef} className={cn('overflow-x-auto', PINNED_BOX_CLASS)}>
       <Table className='min-w-full'>
@@ -129,7 +180,8 @@ export function TableDesktopView<TData, TValue>({
                       header.column.getCanSort() && 'cursor-pointer select-none',
                       isPinnedActions(header.column) &&
                         // the header's tint is on the thead, not on its row
-                        cn(PINNED_CELL_CLASS, 'before:bg-card after:bg-muted/50')
+                        cn(PINNED_CELL_CLASS, 'before:bg-card after:bg-muted/50'),
+                      expandCellClass(header.column)
                     )}
                     onClick={header.column.getToggleSortingHandler()}
                   >
@@ -180,77 +232,25 @@ export function TableDesktopView<TData, TValue>({
                 : table.getState().pagination?.pageSize || pageSize
             }
           />
+        ) : rowExpand && rows.length > 0 ? (
+          // One <tbody> per item: the row and what it opened
+          rows.map(row => {
+            const open = rowExpand.isOpen(row)
+            return (
+              <tbody
+                key={row.id}
+                id={open && rowExpand.layout === 'rows' ? rowExpand.contentId(row) : undefined}
+                className='border-b last:border-b-0'
+              >
+                {renderRow(row, cn('border-b-0', open && OPEN_ROW_CLASS))}
+                {open && <OpenRow row={row} cellClass={cellClass} />}
+              </tbody>
+            )
+          })
         ) : (
           <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map(row => {
-                const rowId =
-                  table.options.getRowId?.(row.original, row.index) ||
-                  String(row.index)
-                const isExpanded = expandedRows[rowId]
-                const href = rowHref?.(row.original)
-                const label = rowLabel?.(row.original)
-
-                return (
-                  <React.Fragment key={row.id}>
-                    {/* Main row */}
-                    <BodyRow
-                      id={row.id}
-                      className={cn(
-                        'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
-                        (handleRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
-                      )}
-                      data-state={row.getIsSelected() && 'selected'}
-                      onClick={e => {
-                        if (handleRowClick && isOwnRowClick(e)) handleRowClick(row.original)
-                      }}
-                      {...rowKeyboardProps(
-                        handleRowClick && (() => handleRowClick(row.original)),
-                        label
-                      )}
-                      {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
-                    >
-                      {row.getVisibleCells().map((cell, index) => (
-                        <TableCell
-                          key={cell.id}
-                          className={cn(
-                            'transition-colors whitespace-nowrap',
-                            getDensityStyles(viewMode),
-                            isPinnedActions(cell.column) &&
-                              cn(PINNED_CELL_CLASS, 'before:bg-card')
-                          )}
-                        >
-                          {index === 0 && href && (
-                            <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
-                          )}
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </TableCell>
-                      ))}
-                    </BodyRow>
-
-                    {/* Expanded content row */}
-                    {enableExpandableRows &&
-                      expandableRowContent &&
-                      isExpanded && (
-                        <TableRow>
-                          <TableCell
-                            colSpan={row.getVisibleCells().length}
-                            className='p-0'
-                          >
-                            <div className='overflow-hidden animate-in fade-in-0 duration-200 motion-reduce:animate-none'>
-                              <div className='p-4 bg-muted/30'>
-                                {expandableRowContent(row.original)}
-                              </div>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                  </React.Fragment>
-                )
-              })
+            {rows.length ? (
+              rows.map(row => renderRow(row))
             ) : (
               <TableRow>
                 <TableCell

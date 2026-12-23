@@ -33,7 +33,6 @@ import {
 import { useResponsiveViewMode } from '../../hooks/useResponsiveViewMode'
 import { ViewMode } from './types'
 import { resolveSortColumnId } from './sort-field'
-import type { ExpandTableMeta } from './useSpecialColumns'
 
 export interface UseDataTableInstanceOptions<TData, TValue> {
   tableId: string
@@ -49,8 +48,6 @@ export interface UseDataTableInstanceOptions<TData, TValue> {
   defaultViewMode: 'table' | 'cards'
   /** Initial density (store viewMode) applied on first init of this tableId. */
   defaultDensity?: ViewMode
-  /** Forwarded to useReactTable `meta` (read by injected special cells). */
-  expandMeta?: ExpandTableMeta
 }
 
 export interface DataTableInstance<TData> {
@@ -106,7 +103,6 @@ export function useDataTableInstance<TData, TValue>({
   enableSearch,
   defaultViewMode,
   defaultDensity,
-  expandMeta,
 }: UseDataTableInstanceOptions<TData, TValue>): DataTableInstance<TData> {
   // Get state from Zustand store
   const storeColumnFilters = useTableColumnFilters(tableId)
@@ -217,7 +213,6 @@ export function useDataTableInstance<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
-    meta: expandMeta,
     state: {
       sorting,
       columnFilters,

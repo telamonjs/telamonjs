@@ -12,3 +12,9 @@ export function ActionsHeader() {
   const t = useTelamonjsT()
   return <span className='sr-only'>{t('list.actionsColumn')}</span>
 }
+
+/** Header of the arrow column of rows that open in place, by the same rules. @internal */
+export function ExpandHeader() {
+  const t = useTelamonjsT()
+  return <span className='sr-only'>{t('list.rowDetails')}</span>
+}

@@ -10,10 +10,12 @@ import {
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
+  type Column,
   type ColumnDef,
   flexRender,
   getCoreRowModel,
   useReactTable,
+  type Row,
   type RowSelectionState,
   type SortingState,
   type Updater,
@@ -43,6 +45,14 @@ import { cn } from '../utils'
 import { renderIcon } from '../utils/icon'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps, SELECTED_ROW_CLASS } from './row-click'
 import { RowLinkAnchor } from './row-link-anchor'
+import {
+  expandCellClass,
+  OPEN_ROW_CLASS,
+  useRowBoxWidth,
+  useRowExpand,
+  type RowExpandConfig,
+} from './row-expand'
+import { OpenRow, RowExpandProvider } from './row-expand-parts'
 import { useRowNavigate } from './use-row-navigate'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
@@ -87,6 +97,12 @@ export interface InfiniteListProps<TData> {
    * Not the checkbox selection (`enableSelection`).
    */
   isRowSelected?: (row: TData) => boolean
+  /**
+   * Rows that open in place: an arrow column, and what `render` returns under the open
+   * row (inside the card, with `mobileCards`). Rows need an `id`. A row scrolled far
+   * away unmounts, its content included: keep in React Query what must outlive that.
+   */
+  expand?: RowExpandConfig<TData>
   actionsConfig?: DataTableActionsConfig<TData>
   tableId?: string
   emptyTitle?: string
@@ -152,6 +168,7 @@ export function InfiniteList<TData>({
   rowLabel,
   rowHref,
   isRowSelected,
+  expand,
   actionsConfig,
   tableId,
   emptyTitle: emptyTitleProp,
@@ -238,7 +255,7 @@ export function InfiniteList<TData>({
     enableRowSelection: enableSelection,
     enableBulkActions: false,
     enableSelection,
-    enableExpandableRows: false,
+    enableExpand: Boolean(expand),
     enableActions: true,
     actionsConfig: rowActionsConfig,
   })
@@ -291,11 +308,13 @@ export function InfiniteList<TData>({
   })
 
   const { rows } = table.getRowModel()
+  const rowExpand = useRowExpand(expand, rowLabel)
   // Only ids present in the loaded data count (stale ids are ignored)
   const selectedRows = table.getSelectedRowModel().rows
   const selectedCount = selectedRows.length
   const clearSelection = useCallback(() => setRowSelection({}), [])
 
+  const itemKey = useCallback((index: number) => rows[index]?.id || index, [rows])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollContainerRef.current,
@@ -305,15 +324,32 @@ export function InfiniteList<TData>({
     // Without this, rows taller than the estimate make the browser's scroll
     // anchoring fight the virtualizer → scrollbar oscillating in a loop.
     measureElement: el => el.getBoundingClientRect().height,
+    // An open row keeps its height when a refetch moves it to another index
+    getItemKey: expand ? itemKey : undefined,
   })
+
+  // The content of an open row above the screen can grow (its data arrived) or go away
+  // (`mode: 'single'`) at any time: the scroll follows, or the rows on screen would jump.
+  // The virtualizer's default does not while scrolling up.
+  const expands = Boolean(expand)
+  useEffect(() => {
+    if (!expands) return
+    virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+      const top = instance.scrollOffset ?? 0
+      // the first measure replaces an estimate: a row that starts above the screen counts too
+      return instance.itemSizeCache.has(item.key) ? item.end <= top : item.start < top
+    }
+    return () => {
+      virtualizer.shouldAdjustScrollPositionOnItemSizeChange = undefined
+    }
+  }, [virtualizer, expands])
 
   const virtualRows = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
 
-  usePinnedActions(
-    scrollContainerRef,
-    !cardMode && !isLoading && data.length > 0
-  )
+  const showsTable = !cardMode && !isLoading && data.length > 0
+  usePinnedActions(scrollContainerRef, showsTable)
+  useRowBoxWidth(scrollContainerRef, showsTable && expands)
 
   // IntersectionObserver for sentinel element. Implicit root (viewport): it is
   // clipped by every scrolling ancestor, the list's own container included, so
@@ -421,7 +457,70 @@ export function InfiniteList<TData>({
     )
   }
 
-  return (
+  const cellClass = (column: Column<TData, unknown>) =>
+    cn(
+      'py-1.5 px-3 text-xs whitespace-nowrap tabular-nums',
+      isPinnedActions(column) && PINNED_CELL_CLASS,
+      expandCellClass(column)
+    )
+
+  const paddingTop = virtualRows.length > 0 && virtualRows[0].start > 0 && (
+    <tr>
+      <td style={{ height: virtualRows[0].start }} />
+    </tr>
+  )
+  const paddingBottom = virtualRows.length > 0 && (
+    <tr>
+      <td
+        style={{
+          height: totalSize - virtualRows[virtualRows.length - 1].end,
+        }}
+      />
+    </tr>
+  )
+
+  const renderRow = (
+    row: Row<TData>,
+    rowClass: string | undefined,
+    measure?: { ref: (el: Element | null) => void; 'data-index': number }
+  ) => {
+    const href = rowHref?.(row.original)
+    const label = rowLabel?.(row.original)
+    const selected = isRowSelected?.(row.original) || undefined
+    return (
+      <TableRow
+        key={row.id}
+        {...measure}
+        aria-selected={selected}
+        data-state={selected && 'selected'}
+        className={cn(
+          'border-0 transition-colors hover:bg-primary/5',
+          rowClass,
+          (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS),
+          selected && SELECTED_ROW_CLASS
+        )}
+        onClick={e => {
+          if (isOwnRowClick(e)) onRowClick?.(row.original)
+        }}
+        {...rowKeyboardProps(
+          onRowClick && (() => onRowClick(row.original)),
+          label
+        )}
+        {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
+      >
+        {row.getVisibleCells().map((cell, index) => (
+          <TableCell key={cell.id} className={cellClass(cell.column)}>
+            {index === 0 && href && (
+              <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
+            )}
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </TableCell>
+        ))}
+      </TableRow>
+    )
+  }
+
+  const list = (
     <div className={cn('flex-1 min-h-0 flex flex-col', className)}>
       {enableSelection && selectedCount > 0 && bulkActions.length > 0 && (
         <div className='flex-shrink-0 px-3 py-2'>
@@ -494,7 +593,8 @@ export function InfiniteList<TData>({
                         tableId &&
                           header.column.getCanSort() &&
                           'cursor-pointer select-none hover:text-foreground',
-                        isPinnedActions(header.column) && PINNED_CELL_CLASS
+                        isPinnedActions(header.column) && PINNED_CELL_CLASS,
+                        expandCellClass(header.column)
                       )}
                       onClick={
                         tableId
@@ -524,73 +624,40 @@ export function InfiniteList<TData>({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
-              {/* Virtual padding top */}
-              {virtualRows.length > 0 && virtualRows[0].start > 0 && (
-                <tr>
-                  <td style={{ height: virtualRows[0].start }} />
-                </tr>
-              )}
-
-              {virtualRows.map(virtualRow => {
-                const row = rows[virtualRow.index]
-                const href = rowHref?.(row.original)
-                const label = rowLabel?.(row.original)
-                const selected = isRowSelected?.(row.original) || undefined
-                return (
-                  <TableRow
-                    key={row.id}
-                    ref={virtualizer.measureElement}
-                    data-index={virtualRow.index}
-                    aria-selected={selected}
-                    data-state={selected && 'selected'}
-                    className={cn(
-                      'border-0 transition-colors hover:bg-primary/5 even:bg-muted/40',
-                      (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS),
-                      selected && SELECTED_ROW_CLASS
-                    )}
-                    onClick={e => {
-                      if (isOwnRowClick(e)) onRowClick?.(row.original)
-                    }}
-                    {...rowKeyboardProps(
-                      onRowClick && (() => onRowClick(row.original)),
-                      label
-                    )}
-                    {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
-                  >
-                    {row.getVisibleCells().map((cell, index) => (
-                      <TableCell
-                        key={cell.id}
-                        className={cn(
-                          'py-1.5 px-3 text-xs whitespace-nowrap tabular-nums',
-                          isPinnedActions(cell.column) && PINNED_CELL_CLASS
-                        )}
-                      >
-                        {index === 0 && href && (
-                          <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
-                        )}
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                )
-              })}
-
-              {/* Virtual padding bottom */}
-              {virtualRows.length > 0 && (
-                <tr>
-                  <td
-                    style={{
-                      height:
-                        totalSize - virtualRows[virtualRows.length - 1].end,
-                    }}
-                  />
-                </tr>
-              )}
-            </TableBody>
+            {rowExpand ? (
+              <>
+                <tbody>{paddingTop}</tbody>
+                {/* One <tbody> per item: the row and what it opened are measured as one */}
+                {virtualRows.map(({ index }) => {
+                  const row = rows[index]
+                  const open = rowExpand.isOpen(row)
+                  return (
+                    <tbody
+                      key={row.id}
+                      ref={virtualizer.measureElement}
+                      data-index={index}
+                      id={open && rowExpand.layout === 'rows' ? rowExpand.contentId(row) : undefined}
+                    >
+                      {/* striped by item: the sub-rows would shift `even:` */}
+                      {renderRow(row, open ? OPEN_ROW_CLASS : index % 2 === 1 ? 'bg-muted/40' : undefined)}
+                      {open && <OpenRow row={row} cellClass={cellClass} />}
+                    </tbody>
+                  )
+                })}
+                <tbody>{paddingBottom}</tbody>
+              </>
+            ) : (
+              <TableBody>
+                {paddingTop}
+                {virtualRows.map(({ index }) =>
+                  renderRow(rows[index], 'even:bg-muted/40', {
+                    ref: virtualizer.measureElement,
+                    'data-index': index,
+                  })
+                )}
+                {paddingBottom}
+              </TableBody>
+            )}
           </Table>
         )}
 
@@ -639,4 +706,5 @@ export function InfiniteList<TData>({
       </div>
     </div>
   )
+  return <RowExpandProvider value={rowExpand}>{list}</RowExpandProvider>
 }

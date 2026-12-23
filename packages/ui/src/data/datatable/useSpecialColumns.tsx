@@ -1,42 +1,22 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import { ColumnDef, Row } from '@tanstack/react-table'
-import { ChevronDown } from 'lucide-react'
-import { cn } from '../../utils'
 import { Checkbox } from '../../ui/checkbox'
 import { DataTableActions } from '../../components/data/DataTableActions'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
-import { ActionsHeader } from './actions-header'
+import { ActionsHeader, ExpandHeader } from './actions-header'
 import { ReorderCell } from './reorder-rows'
-
-/**
- * Expand state handed to the table through `useReactTable({ meta })` so the
- * expand cell reads it at render time instead of closing over it (which would
- * rebuild every column — and remount every special cell — on each toggle).
- * @internal
- */
-export interface ExpandTableMeta {
-  expandedRows: Record<string, boolean>
-  setExpandedRows: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
-}
-
-function readExpandMeta(meta: unknown): ExpandTableMeta | undefined {
-  if (typeof meta !== 'object' || meta === null) return undefined
-  const m = meta as Partial<ExpandTableMeta>
-  return m.expandedRows && m.setExpandedRows
-    ? (m as ExpandTableMeta)
-    : undefined
-}
+import { ExpandCell } from '../row-expand-parts'
 
 export interface UseSpecialColumnsOptions<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   enableRowSelection: boolean
   enableBulkActions: boolean
   enableSelection: boolean
-  enableExpandableRows: boolean
-  expandableRowContent?: (row: TData) => React.ReactNode
+  /** The arrow column of rows that open in place (`expand`). */
+  enableExpand: boolean
   enableActions: boolean
   actionsConfig?: DataTableActionsConfig<TData>
   /** A drag-handle column before every other (`DataTable` `reorder`). */
@@ -46,7 +26,7 @@ export interface UseSpecialColumnsOptions<TData, TValue> {
 /**
  * Injects DataTable's special columns into the user-provided definitions:
  * 1. Selection checkbox column (first) when row selection is enabled
- * 2. Expand chevron column (second) when expandable rows are enabled
+ * 2. Arrow column (after it) when the rows open in place
  * 3. Actions column (last) when actionsConfig is provided and no 'actions'
  *    column already exists
  *
@@ -57,8 +37,7 @@ export function useSpecialColumns<TData, TValue>({
   enableRowSelection,
   enableBulkActions,
   enableSelection,
-  enableExpandableRows,
-  expandableRowContent,
+  enableExpand,
   enableActions,
   actionsConfig,
   enableReorder = false,
@@ -67,7 +46,20 @@ export function useSpecialColumns<TData, TValue>({
   return useMemo(() => {
     let finalColumns = [...columns]
 
-    // 1. Add checkbox column (first) if row selection is enabled
+    // 1. Add the arrow column, before the data ones, when the rows open in place
+    if (enableExpand) {
+      const expandColumn: ColumnDef<TData, TValue> = {
+        id: 'expand',
+        header: ExpandHeader,
+        cell: ExpandCell,
+        enableSorting: false,
+        enableColumnFilter: false,
+        enableHiding: false,
+      }
+      finalColumns = [expandColumn, ...finalColumns]
+    }
+
+    // 2. Add checkbox column (first) if row selection is enabled
     if (enableRowSelection || (enableBulkActions && enableSelection)) {
       const checkboxColumn: ColumnDef<TData, TValue> = {
         id: 'select',
@@ -91,46 +83,6 @@ export function useSpecialColumns<TData, TValue>({
         enableHiding: false,
       }
       finalColumns = [checkboxColumn, ...finalColumns]
-    }
-
-    // 2. Add expand column (second) if expandable rows are enabled
-    if (enableExpandableRows && expandableRowContent) {
-      const expandColumn: ColumnDef<TData, TValue> = {
-        id: 'expand',
-        header: () => null,
-        cell: ({ row, table }) => {
-          const rowId =
-            table.options.getRowId?.(row.original, row.index) ||
-            String(row.index)
-          const expand = readExpandMeta(table.options.meta)
-          const isExpanded = expand?.expandedRows[rowId]
-          return (
-            <button
-              type='button'
-              onClick={e => {
-                e.stopPropagation()
-                expand?.setExpandedRows(prev => ({
-                  ...prev,
-                  [rowId]: !prev[rowId],
-                }))
-              }}
-              className='p-1 hover:bg-muted rounded transition-colors'
-              aria-label={isExpanded ? 'Recolher linha' : 'Expandir linha'}
-            >
-              <ChevronDown
-                className={cn(
-                  'h-4 w-4 transition-transform',
-                  isExpanded && 'rotate-180'
-                )}
-              />
-            </button>
-          )
-        },
-        enableSorting: false,
-        enableColumnFilter: false,
-        enableHiding: false,
-      }
-      finalColumns = [finalColumns[0], expandColumn, ...finalColumns.slice(1)]
     }
 
     // 3. Add actions column (last) if enabled and not already present
@@ -184,8 +136,7 @@ export function useSpecialColumns<TData, TValue>({
     enableRowSelection,
     enableBulkActions,
     enableSelection,
-    enableExpandableRows,
-    expandableRowContent,
+    enableExpand,
     enableActions,
     actionsConfig,
     t,

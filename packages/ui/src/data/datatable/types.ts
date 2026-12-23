@@ -9,6 +9,7 @@ import { PDFExportOptions } from '../exportUtils'
 import type { ExportMenuProps } from '../ExportMenu'
 import type { I18nText } from '../../i18n/msg'
 import type { ReorderHandler } from '../use-reorder'
+import type { RowExpandConfig } from '../row-expand'
 
 /** `DataTable.exportMenuProps`: what the built-in export menu takes beyond the table rows. */
 export type DataTableExportMenuProps<TData> = Partial<
@@ -263,11 +264,17 @@ export interface DataTableProps<TData, TValue> {
   /** Callback when query builder changes (returns Prisma where object) */
   onQueryBuilderChange?: (where: Record<string, unknown> | undefined) => void
 
-  // Expandable Rows
-  /** Enable row expansion (click chevron to expand row). Default: false */
+  // Rows that open in place
+  /**
+   * Rows that open in place: an arrow column, and what `render` returns under the open
+   * row (inside the card, in the cards view). Ignored with `reorder`.
+   */
+  expand?: RowExpandConfig<TData>
+
+  /** @deprecated Use `expand`: `expand={{ render }}` is this plus `expandableRowContent`. */
   enableExpandableRows?: boolean
 
-  /** Content to render when row is expanded */
+  /** @deprecated Use `expand`: `expand={{ render: expandableRowContent }}`. */
   expandableRowContent?: (row: TData) => React.ReactNode
 
   /** Hide the toolbar (search, filters, actions). Use when an external toolbar controls the table. */

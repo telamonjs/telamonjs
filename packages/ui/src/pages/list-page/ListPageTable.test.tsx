@@ -11,13 +11,16 @@ const tableColumns = vi.hoisted(() => ({
   ids: [] as string[],
   bulk: [] as BulkAction<unknown>[],
   reorder: undefined as DataTableReorder<unknown> | undefined,
+  expand: undefined as unknown,
 }))
 vi.mock('../../data/DataTable', () => ({
   DataTable: ({
     columns,
     bulkActions,
     reorder,
+    expand,
   }: {
+    expand?: unknown
     columns: { id: string }[]
     bulkActions?: BulkAction<unknown>[]
     reorder?: DataTableReorder<unknown>
@@ -25,6 +28,7 @@ vi.mock('../../data/DataTable', () => ({
     tableColumns.ids = columns.map(c => c.id)
     tableColumns.bulk = bulkActions ?? []
     tableColumns.reorder = reorder
+    tableColumns.expand = expand
     return <table />
   },
 }))
@@ -252,6 +256,12 @@ describe('ListPageTable infinite mobile cards', () => {
     expect(infiniteProps.current.rowHref).toBe(rowHref)
   })
 
+  it('passes list.expand to the rows', () => {
+    const expand = { render: () => null }
+    renderInfinite({ expand })
+    expect(infiniteProps.current.expand).toBe(expand)
+  })
+
   it("list.mobile: 'cards' turns the cards on and passes cardComponent", () => {
     renderInfinite({ mobile: 'cards' })
     expect(infiniteProps.current.mobileCards).toBe(true)
@@ -319,7 +329,9 @@ describe('ListPageTable reorder', () => {
       can,
       onRefresh = vi.fn(async () => {}),
       toolbarFilters,
+      expand,
     }: {
+      expand?: ListConfig<unknown>['expand']
       total?: number
       activeFilters?: Record<string, unknown>
       can?: (perm: string) => boolean
@@ -329,7 +341,7 @@ describe('ListPageTable reorder', () => {
   ) => {
     const table = (
       <ListPageTable
-        list={{ columns: [], reorder, toolbar: toolbarFilters && { filters: toolbarFilters } } as unknown as ListConfig<unknown>}
+        list={{ columns: [], reorder, expand, toolbar: toolbarFilters && { filters: toolbarFilters } } as unknown as ListConfig<unknown>}
         data={rows}
         total={total}
         loading={false}
@@ -368,6 +380,15 @@ describe('ListPageTable reorder', () => {
   it('no reorder for a user without its permission', () => {
     renderReorder({ onReorder: vi.fn(), permission: 'stages.write' }, { can: () => false })
     expect(tableColumns.reorder).toBeUndefined()
+  })
+
+  it('ignores list.expand with a warning, whoever sees the handles', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const expand = { render: () => null }
+    renderReorder({ onReorder: vi.fn(), permission: 'stages.write' }, { can: () => false, expand })
+    expect(tableColumns.expand).toBeUndefined()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`expand` is ignored'))
+    warn.mockRestore()
   })
 
   it('an active filter other than `within` turns it off; `within` keeps it on', () => {

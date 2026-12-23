@@ -58,6 +58,7 @@
  */
 
 import type { ColumnDef, HeaderContext } from '@tanstack/react-table'
+import type { RowExpandConfig } from '../data/row-expand'
 import type { z } from 'zod'
 import type {
   UseQueryOptions,
@@ -418,6 +419,14 @@ export interface ListConfig<T> {
    * the list refetches.
    */
   reorder?: ListReorderConfig<T>
+  /**
+   * Rows that open in place: an arrow per row, and what `render` returns under it
+   * (inside the card, on mobile cards). `layout: 'rows'` returns `SubRow`s aligned to
+   * the columns. The row click keeps doing what it does. Ignored with `reorder`.
+   *
+   * @example expand: { render: order => <OrderItems orderId={order.id} /> }
+   */
+  expand?: RowExpandConfig<T>
   /**
    * Infinite scroll below 768px: `'cards'` renders each row as a card instead of a table
    * row: ListPage's `cardComponent` when given, else a card built from the columns'

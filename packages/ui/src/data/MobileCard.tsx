@@ -54,6 +54,12 @@ interface MobileCardProps<TData, TValue = unknown> {
     onClick: (data: TData) => void
     variant?: 'default' | 'destructive'
   }>
+
+  /** The arrow of a row that opens in place, from DataTable's `expand`. @internal */
+  expandArrow?: ReactNode
+
+  /** What the open row shows, at the foot of the card. @internal */
+  openContent?: ReactNode
 }
 
 /** Columns DataTable adds for itself, or a list adds by the same name: they have no place on a card */
@@ -292,6 +298,8 @@ export function MobileCardImpl<TData, TValue = unknown>({
   label,
   isSelected,
   actions,
+  expandArrow,
+  openContent,
 }: MobileCardProps<TData, TValue>) {
   const t = useTelamonjsT()
   const defs = columns as AnyColumn<TData>[]
@@ -359,6 +367,8 @@ export function MobileCardImpl<TData, TValue = unknown>({
             )}
           </div>
 
+          {/* as tall as the menu button beside it */}
+          {expandArrow && <div className='p-2'>{expandArrow}</div>}
           {actions && actions.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -437,6 +447,7 @@ export function MobileCardImpl<TData, TValue = unknown>({
           ))}
         </CardContent>
       )}
+      {openContent}
     </Card>
   )
 }

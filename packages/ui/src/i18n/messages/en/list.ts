@@ -111,6 +111,8 @@ export const list = {
   actionsColumn: 'Actions',
   moreActions: 'More actions',
   openRow: 'Open {title}',
+  rowDetails: 'Details',
+  rowDetailsOf: 'Details: {label}',
   all: 'All',
   resultsCount: '{count, plural, one {# result} other {# results}}',
   autoRefreshAuto: 'Auto',

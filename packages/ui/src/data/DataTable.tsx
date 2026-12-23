@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
 import { cn } from '../utils'
@@ -9,6 +9,8 @@ import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { CustomAction } from '../types/actions'
 import { useReorder } from './use-reorder'
 import { TableReorder } from './datatable/reorder-rows'
+import { useExpandUnlessReorder, useRowExpand } from './row-expand'
+import { RowExpandProvider } from './row-expand-parts'
 import { useTableColumnFilters, useTableGlobalFilter, useTableSorting } from '../stores/datatable-store'
 import { Z_INDEX } from '../constants/z-index'
 import { DataTableProps } from './datatable/types'
@@ -176,20 +178,12 @@ export type { DataTableProps, DataTableExportMenuProps } from './datatable/types
  * ```
  *
  * @example
- * With expandable rows:
+ * With rows that open in place:
  * ```tsx
  * <DataTable
  *   columns={columns}
  *   data={data}
- *   enableExpandableRows
- *   expandableRowContent={(row) => (
- *     <div className="p-4">
- *       <h4 className="font-semibold mb-2">Details for {row.name}</h4>
- *       <p>Address: {row.address}</p>
- *       <p>Phone: {row.phone}</p>
- *       <p>Notes: {row.notes}</p>
- *     </div>
- *   )}
+ *   expand={{ render: order => <OrderItems orderId={order.id} /> }}
  * />
  * ```
  *
@@ -294,7 +288,8 @@ export function DataTable<TData, TValue>({
   enableQueryBuilder = false,
   queryBuilderFields = [],
   onQueryBuilderChange,
-  // Expandable Rows
+  // Rows that open in place
+  expand: expandProp,
   enableExpandableRows = false,
   expandableRowContent,
   // Hide sections
@@ -312,16 +307,13 @@ export function DataTable<TData, TValue>({
   // Use pathname as default tableId if not provided
   const tableId = providedTableId || pathname
 
-  // Expanded rows state
-  const [expandedRows, setExpandedRows] = React.useState<
-    Record<string, boolean>
-  >({})
-
-  // Read by the expand cell via table.options.meta (keeps columns stable on toggle)
-  const expandMeta = React.useMemo(
-    () => ({ expandedRows, setExpandedRows }),
-    [expandedRows]
+  // Rows that open in place; the deprecated pair is `expand` with only `render`
+  const expand = useExpandUnlessReorder(
+    expandProp ??
+      (enableExpandableRows && expandableRowContent ? { render: expandableRowContent } : undefined),
+    Boolean(reorder)
   )
+  const rowExpand = useRowExpand(expand, rowLabel)
 
   // Reorder: the rows in the order the user just made, saved optimistically
   const text = useText()
@@ -387,8 +379,7 @@ export function DataTable<TData, TValue>({
     enableRowSelection,
     enableBulkActions,
     enableSelection,
-    enableExpandableRows,
-    expandableRowContent,
+    enableExpand: Boolean(expand),
     enableActions,
     actionsConfig: effectiveActionsConfig,
     enableReorder: Boolean(reorder),
@@ -431,7 +422,6 @@ export function DataTable<TData, TValue>({
     enableSearch,
     defaultViewMode,
     defaultDensity,
-    expandMeta,
   })
 
   // Notify parent about filter/search/sort changes (server-side)
@@ -512,7 +502,7 @@ export function DataTable<TData, TValue>({
     }
   }, [onAdd, router, pathname])
 
-  return (
+  const content = (
     <div
       className={cn(
         'flex flex-col space-y-4',
@@ -639,9 +629,7 @@ export function DataTable<TData, TValue>({
                 storePageSize={storePageSize}
                 pageSize={pageSize}
                 viewMode={viewMode}
-                expandedRows={expandedRows}
-                enableExpandableRows={enableExpandableRows}
-                expandableRowContent={expandableRowContent}
+                rowExpand={rowExpand}
                 handleRowClick={rowClick}
                 rowLabel={rowLabel}
                 rowHref={rowHref}
@@ -669,6 +657,7 @@ export function DataTable<TData, TValue>({
                 cardActions={cardActions}
                 handleRowClick={cardClick}
                 rowLabel={rowLabel}
+                expandable={Boolean(rowExpand)}
               />
             )}
 
@@ -699,6 +688,7 @@ export function DataTable<TData, TValue>({
       )}
     </div>
   )
+  return <RowExpandProvider value={rowExpand}>{content}</RowExpandProvider>
 }
 
 /** A row's id, the key `reorder` saves (rows without one cannot be reordered). */

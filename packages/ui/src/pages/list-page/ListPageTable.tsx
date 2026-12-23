@@ -3,6 +3,7 @@
 import { useMemo, type ComponentType, type ReactNode } from 'react'
 import { DataTable } from '../../data/DataTable'
 import { InfiniteList } from '../../data/InfiniteList'
+import { useExpandUnlessReorder } from '../../data/row-expand'
 import type { UseInfiniteListQueryReturn } from '../../hooks/useInfiniteListQuery'
 import type { DataTableActionsConfig } from '../../types/actions'
 import type { ListConfig } from '../../types/crud'
@@ -209,6 +210,8 @@ export function ListPageTable<TData>({
     [columns, listReorder]
   )
 
+  const expand = useExpandUnlessReorder(list.expand, listReorder !== undefined)
+
   // DataTable props shared by the embedded and standalone renders
   const sharedTableProps = {
     columns: tableColumns,
@@ -253,6 +256,7 @@ export function ListPageTable<TData>({
     enableActions: true,
     actionsConfig,
     reorder,
+    expand,
   }
 
   // Infinite scroll path: same component for both embedded and standalone.
@@ -271,6 +275,7 @@ export function ListPageTable<TData>({
         onRowClick={onRowClick}
         rowLabel={rowLabel}
         rowHref={list.rowHref}
+        expand={expand}
         actionsConfig={actionsConfig}
         tableId={tableId}
         emptyTitle={emptyTitle}

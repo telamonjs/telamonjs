@@ -9,12 +9,16 @@ const INTERACTIVE = 'button, a[href], input, textarea, select'
  * React bubbles synthetic events through the component tree, not the DOM:
  * a click inside content a cell renders in a portal (a row action's confirm
  * dialog, the "..." menu, a popover) still reaches the row's `onClick`. Only
- * targets inside the row's own DOM count, minus interactive elements.
+ * targets inside the row's own DOM count, minus interactive elements and the
+ * content an open row shows inside its card (`expand`).
  */
 export function isOwnRowClick(event: MouseEvent<Element>): boolean {
   const target = event.target
   if (!(target instanceof Element)) return false
   if (!event.currentTarget.contains(target)) return false
+  // the content of an open row, inside its card; a sub-row in there is a row of its own
+  const content = target.closest('[data-row-content]')
+  if (content && content !== event.currentTarget && event.currentTarget.contains(content)) return false
   return !target.closest(INTERACTIVE)
 }
 

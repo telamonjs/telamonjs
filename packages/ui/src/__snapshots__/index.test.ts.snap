@@ -253,6 +253,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "StatusFilter",
   "Stepper",
   "SubList",
+  "SubRow",
   "Switch",
   "SystemConfigProvider",
   "TELAMONJS_LOCALES",

@@ -6,6 +6,7 @@ import { Grid3X3 } from 'lucide-react'
 import { SkeletonCard } from '../../components/skeletons/SkeletonCard'
 import { PullToRefresh } from '../../components/utilities/PullToRefresh'
 import { MobileCardImpl } from '../MobileCard'
+import { OpenCardContent, RowExpandArrow } from '../row-expand-parts'
 import { renderIcon } from '../../utils/icon'
 import { DataTableCardActions } from './types'
 import type { HeadingLevel } from '../../ui/heading-level'
@@ -32,6 +33,8 @@ export interface TableCardsViewProps<TData, TValue> {
   cardActions: DataTableCardActions<TData, TValue>
   handleRowClick?: (row: TData) => void
   rowLabel?: (row: TData) => string | undefined
+  /** Rows that open in place: the arrow and the content go in the card. */
+  expandable?: boolean
 }
 
 /**
@@ -56,6 +59,7 @@ export function TableCardsView<TData, TValue>({
   cardActions,
   handleRowClick,
   rowLabel,
+  expandable = false,
 }: TableCardsViewProps<TData, TValue>) {
   const Heading = `h${headingLevel}` as const
   return (
@@ -90,12 +94,18 @@ export function TableCardsView<TData, TValue>({
           table.getRowModel().rows.map(row => {
             // Use custom card component if provided, otherwise use default MobileCard
             if (CustomCard) {
+              const card = <CustomCard key={row.id} data={row.original} onClick={handleRowClick} />
+              if (!expandable) return card
               return (
-                <CustomCard
-                  key={row.id}
-                  data={row.original}
-                  onClick={handleRowClick}
-                />
+                <div key={row.id}>
+                  <div className='flex items-start gap-2'>
+                    <div className='min-w-0 flex-1'>{card}</div>
+                    <div className='pt-3'>
+                      <RowExpandArrow row={row} />
+                    </div>
+                  </div>
+                  <OpenCardContent row={row} className='mt-1 rounded-r-md' />
+                </div>
               )
             }
 
@@ -109,6 +119,8 @@ export function TableCardsView<TData, TValue>({
                 label={rowLabel?.(row.original)}
                 isSelected={row.getIsSelected()}
                 actions={cardActions}
+                expandArrow={expandable && <RowExpandArrow row={row} />}
+                openContent={expandable && <OpenCardContent row={row} className='rounded-b-lg' />}
               />
             )
           })

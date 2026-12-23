@@ -5,6 +5,8 @@ import { flexRender, type Cell, type Row } from '@tanstack/react-table'
 import { Card } from '../ui/card'
 import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
+import { OpenCardContent } from './row-expand-parts'
+import { CardLine } from './SubRow'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
 /** `meta.mobile` of a column: its place in the mobile card (`false` hides it). */
@@ -13,7 +15,7 @@ type MobileRole = 'title' | 'subtitle' | 'detail' | 'badge' | false
 const roleOf = <TData,>(cell: Cell<TData, unknown>): MobileRole | undefined =>
   (cell.column.columnDef.meta as { mobile?: MobileRole } | undefined)?.mobile
 
-const SPECIAL = new Set(['select', 'actions'])
+const SPECIAL = new Set(['select', 'expand', 'actions'])
 
 /**
  * Where each cell goes in the default card. `meta.mobile` wins; a column
@@ -64,16 +66,25 @@ export function InfiniteListCard<TData>({
 }: InfiniteListCardProps<TData>) {
   const cells = row.getVisibleCells()
   const select = cells.find(c => c.column.id === 'select')
+  const expand = cells.find(c => c.column.id === 'expand')
   const actions = cells.find(c => c.column.id === 'actions')
 
   if (CustomCard) {
-    return (
+    const card = (
       <div className='flex items-start gap-2'>
         {select && <div className='pt-3'>{renderCell(select)}</div>}
         <div className='min-w-0 flex-1'>
           <CustomCard data={row.original} onClick={onRowClick} />
         </div>
+        {expand && <div className='pt-3'>{renderCell(expand)}</div>}
         {actions && <div className='pt-2'>{renderCell(actions)}</div>}
+      </div>
+    )
+    if (!expand) return card
+    return (
+      <div>
+        {card}
+        <OpenCardContent row={row} className='mt-1 rounded-r-md' />
       </div>
     )
   }
@@ -121,25 +132,19 @@ export function InfiniteListCard<TData>({
             {renderCell(badge)}
           </div>
         )}
+        {expand && <div className='shrink-0 pt-0.5'>{renderCell(expand)}</div>}
         {actions && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
       </div>
       {details.length > 0 && (
         <dl className='space-y-0.5'>
           {details.map(cell => (
-            <div
-              key={cell.id}
-              className='flex items-baseline justify-between gap-3 text-xs leading-5'
-            >
-              <dt className='shrink-0 text-muted-foreground'>
-                {getColumnLabel(cell.column.columnDef) ?? cell.column.id}
-              </dt>
-              <dd className='min-w-0 truncate text-right tabular-nums'>
-                {renderCell(cell)}
-              </dd>
-            </div>
+            <CardLine key={cell.id} label={getColumnLabel(cell.column.columnDef) ?? cell.column.id}>
+              {renderCell(cell)}
+            </CardLine>
           ))}
         </dl>
       )}
+      {expand && <OpenCardContent row={row} className='-mx-3 -mb-3 mt-2 rounded-b-lg' />}
     </Card>
   )
 }
