@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { axe } from 'vitest-axe'
 import { renderWithProviders } from '../test/test-utils'
 import { t } from '../test/i18n'
 import { ptBR as dateFnsLocale } from 'date-fns/locale'
@@ -895,14 +896,44 @@ describe('Field Renderers', () => {
         expect(textInput).toBeInTheDocument()
       })
 
-      it('uses default color when value is null', () => {
+      it.each([null, undefined, ''])('an empty value (%s) shows no color, not black', async value => {
+        mockField.value = value
+        const TestComponent = () =>
+          ColorRenderer.render({ t, dateFnsLocale, field: mockField, value })
+        const { container } = renderWithProviders(<TestComponent />)
+
+        expect(container.querySelector('input[type="text"]')).toHaveValue('')
+        const colorInput = container.querySelector('input[type="color"]')
+        expect(colorInput).toHaveAccessibleDescription(t('form.colorEmpty'))
+        expect(screen.getByTestId('color-empty')).toBeInTheDocument()
+        expect(mockField.onChange).not.toHaveBeenCalled()
+        expect((await axe(container)).violations).toEqual([])
+      })
+
+      it('black can be picked from the empty state', () => {
         mockField.value = null
         const TestComponent = () =>
           ColorRenderer.render({ t, dateFnsLocale, field: mockField, value: null })
         const { container } = renderWithProviders(<TestComponent />)
 
+        // Like a browser, React drops the event when the value does not change
+        fireEvent.change(container.querySelector('input[type="color"]')!, {
+          target: { value: '#000000' },
+        })
+        expect(mockField.onChange).toHaveBeenCalledTimes(1)
+      })
+
+      it('a chosen color, black included, drops the empty look', () => {
+        mockField.value = '#000000'
+        const TestComponent = () =>
+          ColorRenderer.render({ t, dateFnsLocale, field: mockField, value: '#000000' })
+        const { container } = renderWithProviders(<TestComponent />)
+
         const colorInput = container.querySelector('input[type="color"]')
         expect(colorInput).toHaveValue('#000000')
+        expect(colorInput).not.toHaveAccessibleDescription(t('form.colorEmpty'))
+        expect(container.querySelector('input[type="text"]')).toHaveValue('#000000')
+        expect(screen.queryByTestId('color-empty')).not.toBeInTheDocument()
       })
 
       it('handles value change on color input', () => {

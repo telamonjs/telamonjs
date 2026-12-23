@@ -115,6 +115,13 @@ export const WizardRenderer: FieldRenderer = {
   },
 }
 
+/**
+ * A native color input always holds a color. While the field is empty it holds
+ * this one, covered by the "no color" look: a gray nobody picks, because the
+ * browser fires no event when the picked color is the one it already holds.
+ */
+const EMPTY_COLOR = '#808081'
+
 export const ColorRenderer: FieldRenderer = {
   render: ({ field, t }) => {
     const accessibilityAttrs = getFieldAccessibilityAttrs({
@@ -124,24 +131,42 @@ export const ColorRenderer: FieldRenderer = {
       error: field.error,
       description: field.description,
     })
+    const empty = !field.value
+    const emptyId = `${accessibilityAttrs.id}-empty`
 
     return (
       <div className='flex gap-2 items-center'>
-        <Input
-          type='color'
-          {...accessibilityAttrs}
-          name={field.name}
-          value={field.value ?? '#000000'}
-          onChange={field.onChange}
-          onBlur={field.onBlur}
-          ref={field.ref}
-          disabled={field.disabled}
-          required={field.required}
-          className='w-14 h-10 cursor-pointer'
-        />
+        <div className='relative shrink-0'>
+          <Input
+            type='color'
+            {...accessibilityAttrs}
+            aria-describedby={
+              [accessibilityAttrs['aria-describedby'], empty && emptyId].filter(Boolean).join(' ') || undefined
+            }
+            name={field.name}
+            value={field.value || EMPTY_COLOR}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+            disabled={field.disabled}
+            required={field.required}
+            className='w-14 h-10 cursor-pointer'
+          />
+          {empty && (
+            // Clicks go through to the input
+            <span
+              data-testid='color-empty'
+              className='pointer-events-none absolute inset-1.5 rounded-sm border border-dashed border-muted-foreground bg-background bg-[linear-gradient(to_top_right,transparent_47%,hsl(var(--muted-foreground))_47%_53%,transparent_53%)]'
+            >
+              <span id={emptyId} className='sr-only'>
+                {t('form.colorEmpty')}
+              </span>
+            </span>
+          )}
+        </div>
         <Input
           type='text'
-          value={field.value ?? '#000000'}
+          value={field.value ?? ''}
           onChange={field.onChange}
           placeholder='#000000'
           maxLength={7}

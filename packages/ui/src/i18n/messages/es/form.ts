@@ -65,6 +65,7 @@ export const form = {
   richTextEditor: 'Editor de texto',
   svgPlaceholder: 'Ingrese el código SVG...',
   colorTextLabel: '{label} (texto)',
+  colorEmpty: 'Ningún color elegido',
   relationshipMissingLoader: 'El campo relationship requiere una función loadField',
 
   uploadDrop: 'Haga clic para enviar o arrastre y suelte',
