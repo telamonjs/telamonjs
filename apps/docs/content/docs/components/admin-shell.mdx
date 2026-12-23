@@ -176,6 +176,10 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 - **Area panel** (264px): the area title, a Work / Configure switch when the area has
   `configItems`, the `panelTop` slot, then the items. A separator with a `title` heads a group;
   a group shows its children, always open. An item's `badge` takes the color of its `badgeTone`.
+  With `badgeHref`, the badge is a second link beside the item's, e.g. "3" opening the list
+  already filtered: `badgeHref: '/admin/orders?status=overdue'`. `badgeLabel` names that link for
+  screen readers ("3 overdue orders"; default: the item's title and the badge). The default
+  sidebar and the collapsed column show such a badge without the link.
 - **Collapsed panel**: the content takes the width and the choice is saved in `localStorage`.
   A rail click then opens the panel as an overlay over the content, closed by Esc, an outside
   click, navigation or a click on a link in the panel (`panelTop` links included).

@@ -24,6 +24,14 @@ export interface BaseMenuItem {
   badge?: string
   /** Color of `badge` in the `AdminShell` rail layout's panel; the default sidebar ignores it */
   badgeTone?: 'warning' | 'info'
+  /**
+   * Makes `badge` its own link beside the item's (e.g. the list already filtered), in the
+   * `AdminShell` rail layout's panel. The default sidebar and the rail's collapsed column
+   * show the badge without the link.
+   */
+  badgeHref?: string
+  /** Accessible name of the `badgeHref` link, e.g. "3 overdue orders". Default: the item's title and the badge */
+  badgeLabel?: I18nText
   shortcut?: string
   /**
    * Permission(s) needed to see this item (any of them grants, like an action's

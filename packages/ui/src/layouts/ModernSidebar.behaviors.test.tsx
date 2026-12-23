@@ -143,6 +143,19 @@ describe('ModernSidebar - menu rendering, states & mobile drawer', () => {
       expect(screen.getByTestId('icon-users')).toBeInTheDocument()
     })
 
+    it('a badge with badgeHref stays plain text inside the item (the link is the rail’s)', () => {
+      render(
+        <ModernSidebar
+          menuConfig={[
+            { id: 'orders', type: 'single', title: 'Orders', href: '/orders', badge: '7', badgeHref: '/orders?status=overdue' },
+          ]}
+        />
+      )
+      const item = screen.getByRole('button', { name: /Orders/ })
+      expect(item).toHaveTextContent('7')
+      expect(item.querySelector('a')).toBeNull()
+    })
+
     it('renders badge/new/beta indicators for a single item', () => {
       render(<ModernSidebar menuConfig={menuFixture} session={session} />)
       const reportsButton = screen.getByText('Relatórios').closest('button')!

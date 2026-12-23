@@ -691,6 +691,8 @@ function AreaPanel({
   )
 }
 
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
 const groupHeadClass =
   'px-3 pb-1 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground first:pt-0'
 
@@ -757,26 +759,31 @@ function PanelLink({
   active,
   onNavigate,
 }: {
-  item: Pick<SingleMenuItem, 'title' | 'href' | 'icon' | 'badge' | 'badgeTone' | 'isDisabled'>
+  item: Pick<
+    SingleMenuItem,
+    'title' | 'href' | 'icon' | 'badge' | 'badgeTone' | 'badgeHref' | 'badgeLabel' | 'isDisabled'
+  >
   active: boolean
   onNavigate: () => void
 }) {
   const text = useText()
+  const badge = item.badge && (
+    <span
+      data-tone={item.badgeTone ?? 'neutral'}
+      className={cn(
+        'ml-auto shrink-0 rounded-full border px-1.5 text-xs font-medium leading-5',
+        STATUS_TONE_BADGE[item.badgeTone ?? 'neutral']
+      )}
+    >
+      {item.badge}
+    </span>
+  )
+  const badgeHref = item.isDisabled || !badge ? undefined : item.badgeHref
   const body = (
     <>
       {iconNode(item.icon, 'h-4 w-4 shrink-0')}
       <span className='truncate'>{text(item.title)}</span>
-      {item.badge && (
-        <span
-          data-tone={item.badgeTone ?? 'neutral'}
-          className={cn(
-            'ml-auto shrink-0 rounded-full border px-1.5 text-xs font-medium leading-5',
-            STATUS_TONE_BADGE[item.badgeTone ?? 'neutral']
-          )}
-        >
-          {item.badge}
-        </span>
-      )}
+      {!badgeHref && badge}
     </>
   )
   const base = 'flex h-9 items-center gap-3 rounded-md px-3 text-sm'
@@ -787,7 +794,7 @@ function PanelLink({
       </span>
     )
   }
-  return (
+  const link = (
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
@@ -795,12 +802,28 @@ function PanelLink({
       className={cn(
         base,
         'text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active && 'bg-accent font-medium text-primary'
+        focusRing,
+        active && 'bg-accent font-medium text-primary',
+        badgeHref && 'min-w-0 flex-1'
       )}
     >
       {body}
     </Link>
+  )
+  if (!badgeHref) return link
+  // Siblings, never nested: the row keeps the item's background, the badge link its full height
+  return (
+    <div className={cn('flex items-center rounded-md transition-colors hover:bg-accent', active && 'bg-accent')}>
+      {link}
+      <Link
+        href={badgeHref}
+        aria-label={text(item.badgeLabel) ?? `${text(item.title)} (${item.badge})`}
+        onClick={onNavigate}
+        className={cn('flex h-9 shrink-0 items-center rounded-md pl-1 pr-3 hover:brightness-95', focusRing)}
+      >
+        {badge}
+      </Link>
+    </div>
   )
 }
 

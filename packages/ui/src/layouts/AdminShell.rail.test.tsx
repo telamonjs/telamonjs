@@ -77,6 +77,34 @@ const audit: NavigationArea = {
   items: [{ id: 'log', type: 'single', title: 'Log', href: '/admin/audit' }],
 }
 
+// Badges with their own link
+const overdue: NavigationArea = {
+  id: 'sales',
+  title: 'Sales',
+  icon: 'ShoppingCart',
+  items: [
+    {
+      id: 'orders',
+      type: 'single',
+      title: 'Orders',
+      href: '/admin/sales/orders',
+      badge: '3',
+      badgeTone: 'warning',
+      badgeHref: '/admin/sales/orders?status=overdue',
+    },
+    {
+      id: 'quotes',
+      type: 'single',
+      title: 'Quotes',
+      href: '/admin/sales/quotes',
+      badge: '2',
+      badgeHref: '/admin/sales/quotes?status=open',
+      badgeLabel: '2 quotes to approve',
+    },
+    { id: 'returns', type: 'single', title: 'Returns', href: '/x', badge: '1', badgeHref: '/x?y=1', isDisabled: true },
+  ],
+}
+
 const navigation: AdminNavigation = { mode: 'rail', areas: [sales, inventory, audit] }
 
 function renderRail(overrides: Partial<AdminShellProps> = {}, nav: Partial<AdminNavigation> = {}) {
@@ -210,6 +238,24 @@ describe('AdminShell rail layout', () => {
       expect(railButton(/^Inventory/).className).not.toContain('--rail-active')
     })
 
+    it('a badge with badgeHref is its own link, beside the item link', () => {
+      renderRail({}, { areas: [overdue] })
+      const panel = screen.getByRole('navigation', { name: 'Sales' })
+      const item = within(panel).getByRole('link', { name: 'Orders' })
+      const badge = within(panel).getByRole('link', { name: 'Orders (3)' })
+      expect(item).toHaveAttribute('href', '/admin/sales/orders')
+      expect(item).toHaveAttribute('aria-current', 'page')
+      expect(badge).toHaveAttribute('href', '/admin/sales/orders?status=overdue')
+      expect(badge).not.toHaveAttribute('aria-current')
+      expect(badge.querySelector('[data-tone="warning"]')).toHaveTextContent('3')
+      expect(panel.querySelector('a a')).toBeNull()
+      // badgeLabel names the link
+      expect(within(panel).getByRole('link', { name: '2 quotes to approve' })).toHaveAttribute('href', '/admin/sales/quotes?status=open')
+      // a disabled item has no links at all
+      expect(within(panel).getByText('Returns').closest('[aria-disabled]')).toHaveTextContent('Returns1')
+      expect(within(panel).getAllByRole('link')).toHaveLength(4)
+    })
+
     it('shows the Work | Configure switch only for an area with configItems', async () => {
       const user = userEvent.setup()
       renderRail()
@@ -244,6 +290,18 @@ describe('AdminShell rail layout', () => {
   // ── Interactions ───────────────────────────────────────────────────────────
 
   describe('Interactions', () => {
+    it('a click on a badge link closes the overlay, like the item link', async () => {
+      const user = userEvent.setup()
+      localStorage.setItem(RAIL_PANEL_STORAGE_KEY, 'collapsed')
+      renderRail({}, { areas: [overdue] })
+      await user.click(railButton(/^Sales/))
+      await nextTick()
+      const link = within(screen.getByRole('dialog')).getByRole('link', { name: 'Orders (3)' })
+      link.addEventListener('click', e => e.preventDefault())
+      await user.click(link)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
     it('a rail click shows that area in the panel', async () => {
       const user = userEvent.setup()
       renderRail()
@@ -511,6 +569,15 @@ describe('AdminShell rail layout', () => {
   // ── Accessibility ──────────────────────────────────────────────────────────
 
   describe('Accessibility', () => {
+    it('a badge link is reached by keyboard after its item and has no axe violations', async () => {
+      const user = userEvent.setup()
+      const { container } = renderRail({}, { areas: [overdue] })
+      screen.getByRole('link', { name: 'Orders' }).focus()
+      await user.tab()
+      expect(screen.getByRole('link', { name: 'Orders (3)' })).toHaveFocus()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
     it('has no axe violations', async () => {
       const { container } = renderRail({}, { footerStart: <span>v1.2.3</span> })
       expect(await axe(container)).toHaveNoViolations()
