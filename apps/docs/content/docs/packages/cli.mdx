@@ -232,7 +232,7 @@ sub-resource, customizes them, adds a preset and runs the specs.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` |
 | `money` | `Int` of cents, a number of cents on the wire; the form edits units in a `currency` field | `currency` (ISO 4217, default the app's), `min`, `max`, `default` (cents) |
 | `coordinate` | `Decimal @db.Decimal(9, 6)` | `axis: 'lat' \| 'lng'` |
-| `enum` | `String` checked against `values`; with `multiple: true` a `String[]` (never null, may be empty when `optional`) and a multiselect | `values` (value → label), `multiple`, `default` (an array when `multiple`) |
+| `enum` | `String` checked against `values`; with `multiple: true` a `String[]` (never null, may be empty when `optional`) and a multiselect | `values` (value → label), `multiple`, `default` (an array when `multiple`), `open` (the app creates other values: [open enums](/docs/guides/generate-module#4-customize-without-editing-generated-files)) |
 | `json` | `Json`, `unknown` on the wire; JSON text in a textarea, no list column unless `list.columns` names it | none |
 | `ref` | `<field>Id` + relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model; a ref to the module itself (a tree) must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` |
 

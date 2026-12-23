@@ -922,6 +922,84 @@ export default defineModule({
   })
 })
 
+describe('planWeb — an open enum', () => {
+  let root: string
+  const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8').replace(/\s+/g, ' ')
+  const definition = (name: string, model: string, rest: string, filterOptions = '') => `import { defineModule } from '@telamonjs/cli/module'
+
+const open = {
+  validator: { import: "import { IsColor } from '../../../common/is-color'", decorator: '@IsColor()' },
+  options: { import: "import { colorOptions } from '@/components/colors'", loader: 'colorOptions' },${filterOptions}
+}
+
+export default defineModule({
+  name: '${name}',
+  model: '${model}',
+  label: { one: '${model}', other: '${model}s' },
+  fields: {
+    title: { type: 'text', label: 'Title' },
+    stage: { type: 'enum', label: 'Stage', values: { new: 'New', done: 'Done' } },
+    color: { type: 'enum', label: 'Color', values: { red: 'Red', blue: 'Blue' }, open },
+    accents: { type: 'enum', multiple: true, label: 'Accents', optional: true, values: { red: 'Red' }, open: { validator: open.validator, options: open.options } },
+  },
+  ${rest},
+})
+`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, source: string) => writeFileSync(join(root, `telamonjs/modules/${name}.ts`), source)
+    put('items', definition('items', 'Item', "list: { filters: ['stage', 'color', 'accents'], status: { field: 'stage' } }", `
+  filterOptions: { import: "import { everyColor } from '@/components/colors'", loader: "(search) => everyColor('items', search)" },`))
+    put('boxes', definition('boxes', 'Box', "list: { filters: ['color'] }"))
+    put('crates', definition('crates', 'Crate', "readOnly: true, list: { filters: ['color'] }"))
+    mkdirSync(join(root, 'apps/web/src/components'), { recursive: true })
+    writeFileSync(
+      join(root, 'apps/web/src/components/colors.ts'),
+      `// one loader ignores what the select passes, the other one reads the search
+export const colorOptions = async () => [{ value: 'teal', label: 'Teal' }]
+export const everyColor = async (_module: string, _search?: string) => [{ value: 'gold', label: 'Gold' }]
+`
+    )
+    ;(await plan(root)).apply()
+  })
+
+  it('the form takes any non-empty text and loads its options from the app', () => {
+    const config = read('items/config.tsx')
+    expect(config).toContain('color: z.preprocess(option, z.string().min(1))')
+    expect(config).toContain('accents: z.preprocess(list, z.array(z.string().min(1)))')
+    expect(config).toContain('colorFieldLoader: OptionsLoader = colorOptions')
+    expect(config).toContain('loadField: colorFieldLoader')
+    expect(config).toContain('loadField: accentsFieldLoader')
+    // closed enums stay closed
+    expect(config).toContain('stage: z.preprocess(option, z.enum(ITEM_STAGE))')
+    expect(config).toContain("import { ITEM_STAGE } from '@acme/shared/domain/items'")
+    expect(config.match(/import \{ colorOptions \}/g)).toHaveLength(1)
+  })
+
+  it("the Filters panel loads the filter's options, with their own loader when there is one", () => {
+    expect(read('items/config.tsx')).toMatch(/colorFilterLoader: OptionsLoader = \(search\) => everyColor\('items', search\)/)
+    const page = read('items/page.tsx')
+    expect(page).toContain("queryKey: ['items', 'options', 'color'], load: (search, { selected }) => colorFilterLoader(search, selected[0]),")
+    expect(page).toContain("queryKey: ['items', 'options', 'accents'], load: (search, { selected }) => accentsFieldLoader(search, selected[0]),")
+    expect(page).not.toContain('ITEM_COLOR')
+  })
+
+  it('a toolbar select loads them as a ref does; a read-only list has the loader of its filter only', () => {
+    const page = read('boxes/page.tsx')
+    expect(page).toMatch(/const colorQuery = useQuery\(\{ queryKey: \['boxes', 'options', 'color'\], queryFn: \(\) => colorFieldLoader\(\), staleTime: 60_000,? \}\)/)
+    expect(page).toContain('...(colorQuery.data ?? [])')
+    expect(page).toContain('[colorQuery.data]')
+    expect(read('crates/config.tsx')).toContain('colorFieldLoader: OptionsLoader = colorOptions')
+    expect(read('crates/config.tsx')).not.toContain('accentsFieldLoader')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('planWeb — an enum display shows its label, never the code', () => {
   let root: string
   const web = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8').replace(/\s+/g, ' ')

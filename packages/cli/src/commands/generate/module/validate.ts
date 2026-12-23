@@ -32,7 +32,7 @@ const TYPE_KEYS: Record<ModuleFieldType, string[]> = {
   decimal: ['precision', 'scale', 'min', 'max', 'default', 'placeholder'],
   money: ['currency', 'min', 'max', 'default', 'placeholder'],
   coordinate: ['axis', 'placeholder'],
-  enum: ['values', 'multiple', 'default', 'placeholder'],
+  enum: ['values', 'multiple', 'default', 'open', 'placeholder'],
   json: ['placeholder'],
   ref: ['module', 'model', 'client', 'display', 'placeholder'],
 }
@@ -201,7 +201,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
               if (!known.includes(name) && !server.includes(name)) add(`${at}.where`, `"${name}" is not a field (fields: ${[...known, ...server].join(', ')})`)
               else if (unordered(name)) add(`${at}.where`, `${unordered(name)}; a partial unique compares single values`)
               else if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) add(`${at}.where.${name}`, 'must be a string, number, boolean or null')
-              else if (typeOf(name) === 'enum' && isObj(fields[name].values) && !Object.keys(fields[name].values as Obj).includes(value as string)) {
+              else if (typeOf(name) === 'enum' && isObj(fields[name].values) && !(fields[name].open && isText(value)) && !Object.keys(fields[name].values as Obj).includes(value as string)) {
                 add(`${at}.where.${name}`, `must be one of: ${Object.keys(fields[name].values as Obj).join(', ')}`)
               }
             }
@@ -221,6 +221,9 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
 
   // ── list ──────────────────────────────────────────────────────────────────
   const filters: unknown[] = isObj(d.list) && Array.isArray(d.list.filters) ? d.list.filters : []
+  for (const [n, f] of Object.entries(fields)) {
+    if (isObj(f) && isObj(f.open) && f.open.filterOptions !== undefined && !filters.includes(n)) add(`fields.${n}.open.filterOptions`, `"${n}" is not in list.filters`)
+  }
   if (d.list !== undefined) {
     if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, extraFilters, status, empty }')
     else {
@@ -476,6 +479,7 @@ function checkField(
           if (def !== undefined && !(Array.isArray(def) && def.every((v) => values.includes(v)))) add(`${at}.default`, `must be an array of: ${values.join(', ')}`)
         } else if (def !== undefined && !values.includes(def as string)) add(`${at}.default`, `must be one of: ${values.join(', ')}`)
       }
+      if (f.open !== undefined) checkOpen(`${at}.open`, f.open, add)
       break
     case 'ref': {
       const column = `${name}Id`
@@ -491,6 +495,21 @@ function checkField(
       }
       break
     }
+  }
+}
+
+/** `open` of an enum: the app's validator and options loaders, each with its import line. */
+function checkOpen(at: string, open: unknown, add: (path: string, message: string) => void): void {
+  if (!isObj(open)) return add(at, 'must be { validator, options, filterOptions? }')
+  const keys = ['validator', 'options', 'filterOptions']
+  for (const key of Object.keys(open)) if (!keys.includes(key)) add(at, `unknown key "${key}" (expected one of: ${keys.join(', ')})`)
+  for (const key of keys) {
+    const value = open[key]
+    if (key === 'filterOptions' && value === undefined) continue
+    const code = key === 'validator' ? 'decorator' : 'loader'
+    if (!isObj(value) || !isText(value.import) || !isText(value[code]) || Object.keys(value).length !== 2) add(`${at}.${key}`, `must be { import, ${code} }, both non-empty strings`)
+    else if (!value.import.startsWith('import ')) add(`${at}.${key}`, `import must be the whole line, e.g. "import { x } from '...'"`)
+    else if (code === 'decorator' && !(value.decorator as string).startsWith('@')) add(`${at}.${key}`, 'decorator must start with "@", e.g. "@IsColor()"')
   }
 }
 
@@ -609,6 +628,7 @@ function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (
   if (!field || (!flag && (field.type !== 'enum' || field.multiple === true || !isObj(field.values)))) {
     return add('list.status.field', `${JSON.stringify(status.field)} must be a single (not multiple) enum field or a boolean`)
   }
+  if (field.open) add('list.status.field', `"${String(status.field)}" is an open enum: the buttons and their counts need every value in the definition`)
   if (!filters.includes(status.field)) add('list.status.field', `add "${String(status.field)}" to list.filters: the buttons filter through it`)
   // a boolean's buttons are its two values, named by `labels` (the enum's come from its values)
   if (flag) {

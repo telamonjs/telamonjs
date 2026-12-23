@@ -247,13 +247,15 @@ export function specFile(
       case 'coordinate':
         cases.push([`${c}: out of range`, `{ ${c}: ${f.axis === 'lat' ? 91 : 181} }`])
         break
-      case 'enum':
-        if (!f.multiple) cases.push([`${c}: outside the list`, `{ ${c}: 'not-an-option' }`])
+      case 'enum': {
+        const [rule, value] = f.open ? ['refused by its validator', "' '"] : ['outside the list', "'not-an-option'"]
+        if (!f.multiple) cases.push([`${c}: ${rule}`, `{ ${c}: ${value} }`])
         else {
           if (!f.optional) cases.push([`${c}: empty`, `{ ${c}: [] }`])
-          cases.push([`${c}: outside the list`, `{ ${c}: ['not-an-option'] }`], [`${c}: not a list`, `{ ${c}: ${enumConst(mod.model, f.name)}[0] }`])
+          cases.push([`${c}: ${rule}`, `{ ${c}: [${value}] }`], [`${c}: not a list`, `{ ${c}: ${enumConst(mod.model, f.name)}[0] }`])
         }
         break
+      }
       case 'ref':
         if (f.ref.generated) cases.push([`${c}: not a uuid`, `{ ${c}: 'not-a-uuid' }`])
         cases.push([`${c}: unknown ${f.ref.model}`, `{ ${c}: ${q(f.ref.generated ? UNKNOWN_UUID : 'unknown-id')} }`])
@@ -359,9 +361,12 @@ export function specFile(
       expect(res.body.data.every((r: Row) => ${match})).toBe(true)
     })`}
 
-    it(${q(bad[0] as string)}, async () => {
+    ${f.type === 'enum' && f.open ? `it(${q(`a ${c} no row has finds nothing`)}, async () => {
+      const res = await list('${c}=not-an-option')
+      expect([res.status, res.body.data]).toEqual([200, []])
+    })` : `it(${q(bad[0] as string)}, async () => {
       expect((await list('${c}=${bad[1]}')).status).toBe(${bad[2]})
-    })
+    })`}
 `
   })
   const ranges = (mod.list.dateFilters ?? []).map(({ param, column, type }) => {

@@ -37,6 +37,8 @@ export const limitsConst = (mod: NormalizedModule) => enumConst(mod.model, 'limi
 
 /** The enum fields of `fields`. */
 export const enums = (fields: NormalizedField[]) => fields.filter((f): f is EnumField => f.type === 'enum')
+/** The ones whose values are all in the definition: what checks or offers the list. */
+export const closedEnums = (fields: NormalizedField[]) => enums(fields).filter((f) => !f.open)
 
 function wireType(f: NormalizedField, mod: NormalizedModule): string {
   switch (f.type) {
@@ -81,8 +83,13 @@ function limits(f: NormalizedField): string | undefined {
 }
 
 export function domainFile(mod: NormalizedModule): string {
-  const lists = enums(mod.fields).map(
-    (f) => `export const ${enumConst(mod.model, f.name)} = [${Object.keys(f.values).map(q).join(', ')}] as const
+  const lists = enums(mod.fields).map((f) =>
+    f.open
+      ? `/** The values the app ships with; others are created in the app. */
+export const ${enumConst(mod.model, f.name)}: readonly string[] = [${Object.keys(f.values).map(q).join(', ')}]
+export type ${enumType(mod, f.name)} = string
+`
+      : `export const ${enumConst(mod.model, f.name)} = [${Object.keys(f.values).map(q).join(', ')}] as const
 export type ${enumType(mod, f.name)} = (typeof ${enumConst(mod.model, f.name)})[number]
 `
   )

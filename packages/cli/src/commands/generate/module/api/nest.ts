@@ -5,7 +5,7 @@
  */
 import type { NormalizedField, NormalizedModule } from '../load.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
-import { domainImport, enums } from '../domain.js'
+import { closedEnums, domainImport } from '../domain.js'
 import { classPrefix, delegate, enumConst, snakeTable } from './names.js'
 
 type RefField = Extract<NormalizedField, { type: 'ref' }>
@@ -59,7 +59,7 @@ function tsType(f: NormalizedField, mod: NormalizedModule): string {
     case 'boolean':
       return 'boolean'
     case 'enum':
-      return `(typeof ${enumConst(mod.model, f.name)})[number]${f.multiple ? '[]' : ''}`
+      return `${f.open ? 'string' : `(typeof ${enumConst(mod.model, f.name)})[number]`}${f.multiple ? '[]' : ''}`
     case 'json':
       return 'Prisma.InputJsonValue'
     default:
@@ -121,14 +121,17 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
       out.push(need('IsNumber', '@IsNumber({ maxDecimalPlaces: 6 })'), need('Min', `@Min(-${max})`), need('Max', `@Max(${max})`))
       break
     }
-    case 'enum':
+    case 'enum': {
+      // an open enum: any text here, its values are checked by the app's validator (f.validator, below)
+      const value = (each: string) => (f.open ? need('IsString', `@IsString(${each})`) : need('IsIn', `@IsIn(${enumConst(mod.model, f.name)}${each && `, ${each}`})`))
       if (!f.multiple) {
-        out.push(need('IsIn', `@IsIn(${enumConst(mod.model, f.name)})`))
+        out.push(value(''))
         break
       }
-      out.push(need('IsArray', '@IsArray()'), need('IsIn', `@IsIn(${enumConst(mod.model, f.name)}, { each: true })`), need('ArrayUnique', '@ArrayUnique()'))
+      out.push(need('IsArray', '@IsArray()'), value('{ each: true }'), need('ArrayUnique', '@ArrayUnique()'))
       if (!f.optional) out.push(need('ArrayMinSize', '@ArrayMinSize(1)'))
       break
+    }
     case 'json':
       // any JSON value the body parsed; null only where optional (a required one is refused)
       out.push(need('IsDefined', '@IsDefined()'))
@@ -138,7 +141,7 @@ function validators(f: NormalizedField, mod: NormalizedModule, imports: Set<stri
       if (!uuidRef(f)) out.push(need('IsNotEmpty', '@IsNotEmpty()'))
       break
   }
-  // a preset field kind's own check, after the base type's
+  // the check of a preset field kind or of an open enum, after the type's
   if (f.validator) out.push(f.validator.decorator)
   // an optional field accepts null, and an empty string means null (text already maps it); a list is empty instead
   if (isList(f) && f.optional) out.unshift(need('Transform', "@Transform(({ value }) => (value === '' || value === null ? [] : value))"))
@@ -193,7 +196,7 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const createExtra = slot(preset, 'dto.createFields', mod, '  ')
 
   // the value lists live in the client-safe domain file (design §5)
-  const lists = enums(mod.fields).map((f) => enumConst(mod.model, f.name))
+  const lists = closedEnums(mod.fields).map((f) => enumConst(mod.model, f.name))
   const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
   const ranges = dateFilters(mod).map((f) => `  /** ${f.type === 'date' ? 'YYYY-MM-DD' : 'An ISO 8601 instant'}, inclusive. */\n  ${f.param}From?: string\n  ${f.param}To?: string\n`)
@@ -380,7 +383,10 @@ export function serviceBaseFile(mod: NormalizedModule, sharedPackage: string, pr
       }
       where.${f.column} = { in: values }
     }`
-      : `    if (query.${f.column}) {
+      : f.type === 'enum' && f.open
+        ? `    // values are created in the app: one it does not know finds nothing
+    if (query.${f.column}) where.${f.column} = ${isList(f) ? `{ has: String(query.${f.column}) }` : `String(query.${f.column})`}`
+        : `    if (query.${f.column}) {
       if (!(${enumConst(M, f.name)} as readonly string[]).includes(query.${f.column})) {
         throw new BadRequestException(\`${f.column} must be one of: \${${enumConst(M, f.name)}.join(', ')}\`)
       }
@@ -509,9 +515,9 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 `
     : ''
 
-  const enumImports = [...enumFilters.map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
+  const enumImports = [...closedEnums(filters).map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
   const nestImports = mod.readOnly
-    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag || ranges.length || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || closedEnums(filters).length || flag || ranges.length || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
     : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException', ...(extras.length ? ['NotImplementedException'] : [])]
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')

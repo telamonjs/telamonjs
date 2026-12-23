@@ -275,6 +275,34 @@ describe('validateModule', () => {
       expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref, enum, date or datetime fields, createdAt, and a boolean only as list.status.field/)
     })
 
+    it('an open enum: the app checks and lists the values', () => {
+      const open = () => ({
+        validator: { import: "import { IsColor } from '../../../common/is-color'", decorator: '@IsColor()' },
+        options: { import: "import { colorOptions } from '@/components/colors'", loader: 'colorOptions' },
+      })
+      const edit = (change: (o: Record<string, any>, d: Record<string, any>) => void) => (d: Record<string, any>) => {
+        const o: Record<string, any> = open()
+        d.fields.color = { type: 'enum', label: 'Color', values: { red: 'Red' }, open: o }
+        d.list.filters.push('color')
+        change(o, d)
+      }
+      expect(issuesOf(edit(() => {}))).toEqual([])
+      expect(issuesOf(edit(o => (o.filterOptions = open().options)))).toEqual([])
+      expectIssue(edit((_, d) => (d.fields.color.open = true)), 'fields.color.open', /must be \{ validator, options, filterOptions\? \}/)
+      expectIssue(edit(o => (o.loader = 'x')), 'fields.color.open', /unknown key "loader" \(expected one of: validator, options, filterOptions\)/)
+      expectIssue(edit(o => delete o.validator), 'fields.color.open.validator', /must be \{ import, decorator \}/)
+      expectIssue(edit(o => (o.validator.decorator = 'IsColor()')), 'fields.color.open.validator', /decorator.*start with "@"/)
+      expectIssue(edit(o => delete o.options), 'fields.color.open.options', /must be \{ import, loader \}/)
+      expectIssue(edit(o => (o.options.loader = ' ')), 'fields.color.open.options', /must be \{ import, loader \}/)
+      expectIssue(edit(o => (o.filterOptions = { loader: 'x' })), 'fields.color.open.filterOptions', /must be \{ import, loader \}/)
+      expectIssue(edit((o, d) => ((o.filterOptions = open().options), d.list.filters.pop())), 'fields.color.open.filterOptions', /not in list\.filters/)
+      // the buttons and their counts are the values of the definition
+      expectIssue(edit((_, d) => (d.list.status = { field: 'color' })), 'list.status.field', /"color" is an open enum/)
+      // a value of the app is a valid condition; a default is a factory value
+      expect(issuesOf(edit((_, d) => (d.unique = [{ fields: ['name'], message: 'Taken', where: { color: 'teal' } }])))).toEqual([])
+      expectIssue(edit((_, d) => (d.fields.color.default = 'teal')), 'fields.color.default', /must be one of: red/)
+    })
+
     it('filters accept date and datetime fields and createdAt, whose <param>From and <param>To may not clash', () => {
       expect(issuesOf(d => (d.list.filters = ['territory', 'kind', 'foundedOn', 'startsAt', 'createdAt']))).toEqual([])
       expectIssue(d => (d.list.filters = ['territory', 'kind', 'updatedAt']), 'list.filters', /"updatedAt" is not a field/)

@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `list.extraFilters`, `list.rowHref`, `list.reorder`, `list.empty`, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.extraFilters`, `list.rowHref`, `list.reorder`, `list.empty`, date ranges in `list.filters`, `open` enums, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -147,7 +147,8 @@ export default defineModule({
 - **Field types** (`ModuleFieldType` and each `*Field` interface in the `.d.ts`): `date` for a calendar
   day (due, birth; a `'YYYY-MM-DD'` string on the wire), `datetime` for an instant, `money` for amounts
   (integer cents), `decimal` for measures, `enum` for a closed list (stored as text: a new value needs no
-  migration; `multiple: true` for tags), `json` only for data nobody filters or sorts. Every field is
+  migration; `multiple: true` for tags; `open: { validator, options }` when users create values at runtime: the app gives
+  the DTO decorator, the options loader and the messages `<name>.options.<field>.<value>` of its values), `json` only for data nobody filters or sorts. Every field is
   required unless `optional: true`; `hidden: ['list' | 'form']` keeps it out of one place.
 - **`ref`**: a many-to-one link, stored as `<field>Id`. `module` names another definition; a hand-written
   model also needs `model`, `client` and `display`. A ref to the module itself (a tree) must be optional.

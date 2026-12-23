@@ -1666,6 +1666,8 @@ Types:
 - `ModuleList` (type)
 - `ModuleListStatus` (type)
 - `ModuleMeta` (type)
+- `ModuleOpenEnum` (type)
+- `ModuleOptionsLoader` (type)
 - `ModuleParent` (type)
 - `ModulePreset` (type)
 - `ModuleSlot` (type)

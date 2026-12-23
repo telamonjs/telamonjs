@@ -210,6 +210,30 @@ library's own lists. The field may be a `boolean` too: `labels: { true: 'Active'
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
 
+**Open enums.** An `enum` whose values the app also creates at runtime declares `open`: who checks a
+value in the API, and who lists them in the form and in the list filter.
+
+```ts
+color: {
+  type: 'enum',
+  label: 'Color',
+  values: { red: 'Red', blue: 'Blue' }, // the ones the app ships with
+  open: {
+    validator: { import: "import { IsColor } from '../../../common/is-color'", decorator: '@IsColor()' },
+    options: { import: "import { colorOptions } from '@/components/colors'", loader: 'colorOptions' },
+  },
+},
+```
+
+The validator is your class-validator decorator (it must accept `values` too; with `multiple`, write
+`{ each: true }` in it). The loader is a function `(search?, saved?) => Promise<{ value, label }[]>`;
+`filterOptions`, of the same shape, gives the list filter other options, such as values no longer offered
+in the form. Filtering by an unknown value finds nothing instead of answering 400.
+
+Labels are still the messages `<name>.options.<field>.<value>`: add those of the created values to the
+messages you give `AppProviders`. Without one the value itself shows. An open enum cannot be
+`list.status.field`, whose buttons need every value.
+
 **Date ranges.** Put a `date` or `datetime` field, or `createdAt`, in `list.filters`:
 
 ```ts

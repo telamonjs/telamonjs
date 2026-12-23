@@ -9,10 +9,11 @@
  * messages by `messagesBlock`), chrome text comes from the library's own
  * `telamonjs.*` messages.
  */
+import type { ModuleOpenEnum } from '../../../../module/index.js'
 import { childTabId, type NormalizedField, type NormalizedModule } from '../load.js'
 import { camelCase, capitalize, kebabCase, lowerFirst } from '../../utils/formatters.js'
 import { NO_PRESET, slot, type ComposedPreset } from '../presets.js'
-import { domainImport, enums } from '../domain.js'
+import { closedEnums, domainImport } from '../domain.js'
 import { enumConst } from '../api/names.js'
 import { INT4_MAX, INT4_MIN, isList } from '../api/nest.js'
 
@@ -48,9 +49,14 @@ const field = (mod: NormalizedModule, name: string) => mod.fields.find(f => f.na
 /** The select options of an enum: the domain file's list, each value with its message. */
 const enumOptions = (mod: NormalizedModule, f: NormalizedField) =>
   `${enumConst(mod.model, f.name)}.map((value) => ({ value, label: msg(\`${mod.name}.options.${f.name}.\${value}\`) }))`
+/** The options loaders config.tsx exports for an open enum: the form's, and the filter's when it has its own. */
+const fieldLoader = (f: NormalizedField) => `${f.name}FieldLoader`
+const filterLoader = (f: OpenEnumField) => (f.open.filterOptions ? `${f.name}FilterLoader` : fieldLoader(f))
+type OpenEnumField = Extract<NormalizedField, { type: 'enum' }> & { open: ModuleOpenEnum }
+const isOpen = (f: NormalizedField): f is OpenEnumField => f.type === 'enum' && !!f.open
 /** The import of the enum lists `fields` use from the module's domain file, or ''. */
 const enumImport = (mod: NormalizedModule, fields: NormalizedField[], sharedPackage: string) => {
-  const lists = enums(fields).map(f => enumConst(mod.model, f.name))
+  const lists = closedEnums(fields).map(f => enumConst(mod.model, f.name))
   return lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
 }
 
@@ -263,9 +269,11 @@ function zodFor(f: NormalizedField, mod: NormalizedModule): { pre: Preprocess; s
       const limit = f.axis === 'lat' ? 90 : 180
       return { pre: 'num', schema: `z.number().min(-${limit}).max(${limit})` }
     }
-    case 'enum':
-      if (f.multiple) return { pre: 'list', schema: `z.array(z.enum(${enumConst(mod.model, f.name)}))${f.optional ? '' : '.min(1)'}` }
-      return { pre: 'option', schema: `z.enum(${enumConst(mod.model, f.name)})` }
+    case 'enum': {
+      const value = f.open ? 'z.string().min(1)' : `z.enum(${enumConst(mod.model, f.name)})`
+      if (f.multiple) return { pre: 'list', schema: `z.array(${value})${f.optional ? '' : '.min(1)'}` }
+      return { pre: 'option', schema: value }
+    }
     case 'ref':
       return { pre: 'option', schema: 'z.string().min(1)' }
   }
@@ -300,7 +308,7 @@ function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): s
   if (f.description) lines.push(`description: msg(${q(`${mod.name}.descriptions.${f.name}`)})`)
   if (f.placeholder) lines.push(`placeholder: msg(${q(`${mod.name}.placeholders.${f.name}`)})`)
   if (f.type === 'json') lines.push(`span: '2'`)
-  if (f.type === 'enum') lines.push(`loadField: async () => ${enumOptions(mod, f)}`)
+  if (f.type === 'enum') lines.push(`loadField: ${f.open ? fieldLoader(f) : `async () => ${enumOptions(mod, f)}`}`)
   if (f.type === 'ref') lines.push(`loadField: ${optionsVar(f.ref)}`)
   return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
 }
@@ -586,6 +594,23 @@ ${ref.generated ? `  const rows = [...data]
 }`
   )
 
+  // open enums: the app's loaders, for the form and for the filter of the page
+  const openForm = formFields.filter(isOpen)
+  const openFilters = mod.list.filters.map(name => field(mod, name)).filter(isOpen)
+  const openLoaders = new Map([
+    ...openForm.map(f => [fieldLoader(f), f.open.options] as const),
+    ...openFilters.map(f => [filterLoader(f), f.open.filterOptions ?? f.open.options] as const),
+  ])
+  if (openLoaders.size) {
+    optionLoaders.push(
+      `/** The options of a field whose values are created in the app: gets the typed search and the saved value. */
+type OptionsLoader = (search?: string, saved?: string) => Promise<Array<{ value: string; label: I18nText }>>
+${[...openLoaders].map(([name, { loader }]) => `export const ${name}: OptionsLoader = ${loader}`).join('\n')}`
+    )
+  }
+  const openImports = [...new Set([...openLoaders.values()].map(o => o.import))]
+  const textLabels = openLoaders.size > 0 || parents(loaderFields).some(ref => ref.displayOptions)
+
   const defaults = formFields.flatMap(f => {
     const value = 'default' in f && f.default !== undefined ? f.default : f.type === 'boolean' ? false : undefined
     if (value === undefined) return []
@@ -607,10 +632,10 @@ ${ref.generated ? `  const rows = [...data]
 
 ${mod.detail ? "import Link from 'next/link'\n" : ''}${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
 import { DetailCard } from '@telamonjs/ui/detail'
-import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''}${parents(loaderFields).some(ref => ref.displayOptions) ? ', type I18nText' : ''} } from '@telamonjs/ui/i18n'
+import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''}${textLabels ? ', type I18nText' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
-${enumImport(mod, formFields, sharedPackage)}${parentImports.map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
+${enumImport(mod, formFields, sharedPackage)}${[...parentImports, ...openImports].map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
 
 ${ro ? '' : `// ============================================================================
 // 1. VALIDATION SCHEMA
@@ -1013,7 +1038,15 @@ ${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },
     queryKey: [${q(f.ref.module)}, 'options'],
     load: (search) => ${optionsVar(f.ref)}(search),
   },`
-      : `  {
+      : isOpen(f)
+        ? `  {
+    kind: 'options',
+    param: ${q(f.column)},
+    label: ${fieldMsg(mod, f)},
+    queryKey: [${q(mod.name)}, 'options', ${q(f.name)}],
+    load: (search, { selected }) => ${filterLoader(f)}(search, selected[0]),
+  },`
+        : `  {
     kind: 'options',
     param: ${q(f.column)},
     label: ${fieldMsg(mod, f)},
@@ -1062,7 +1095,7 @@ ${headerProps.map(p => `      ${p}`).join('\n')}
   // ── the config the page renders ────────────────────────────────────────────
   const showAdd = canCreate ? 'showAdd: false, ' : ''
   const selectConfig = (f: NormalizedField) => {
-    const options = f.type === 'ref' ? `...(${queryVar(f.ref)}.data ?? [])` : `...${enumOptions(mod, f)}`
+    const options = f.type === 'ref' ? `...(${queryVar(f.ref)}.data ?? [])` : isOpen(f) ? `...(${f.name}Query.data ?? [])` : `...${enumOptions(mod, f)}`
     return `        {
           key: ${q(f.column)},
           label: ${fieldMsg(mod, f)},
@@ -1142,6 +1175,11 @@ ${toolbarFilters}
     queryFn: () => ${optionsVar(ref)}(),
     staleTime: 60_000,
   })`)),
+    ...selects.filter(isOpen).map(f => `  const ${f.name}Query = useQuery({
+    queryKey: [${q(mod.name)}, 'options', ${q(f.name)}],
+    queryFn: () => ${filterLoader(f)}(),
+    staleTime: 60_000,
+  })`),
     ...(status
       ? [`  const counts = useQuery({
     queryKey: [${q(mod.name)}, 'status-counts'${hasPanel ? ', values' : ''}],
@@ -1155,6 +1193,7 @@ ${toolbarFilters}
   }${within ? '  const text = useText()\n' : ''}`
   const deps = [
     ...(status ? ['counts.data'] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+    ...selects.filter(isOpen).map(f => `${f.name}Query.data`),
     ...(hasPanel ? ['values'] : []),
     ...(withinParam ? [within.column] : []),
     ...(within ? ['text'] : []),
@@ -1181,14 +1220,14 @@ ${toolbarFilters}
     ...(canCreate || withinParam ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
   const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within ? ['useText'] : [])]
-  const configNames = [config, ...parentRefs.map(optionsVar), ...(dots ? ['statusTones'] : [])]
+  const configNames = [config, ...parentRefs.map(optionsVar), ...filters.filter(isOpen).map(filterLoader), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),
     ...(status || hasPanel ? [`import { ${api} } from '@/lib/api/${clientFile(api)}'`] : []),
     ...(canCreate ? ["import { can } from '@/lib/permissions'"] : []),
   ]
   const domainNames = [
-    ...enums(status ? panel : filters).map(f => enumConst(mod.model, f.name)),
+    ...closedEnums(status ? panel : filters).map(f => enumConst(mod.model, f.name)),
     ...(groupsConst ? [groupsConst] : []),
   ]
   const domain = domainNames.length ? `import { ${domainNames.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''

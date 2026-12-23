@@ -177,6 +177,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
       const hidden = name === reorder?.field ? [...new Set([...(f.hidden ?? []), 'list', 'form'] as const)] : f.hidden ?? []
       const common = { name, column: name, optional: f.optional ?? false, hidden }
       if (f.type === 'decimal') return { ...f, ...common, precision: f.precision ?? 14, scale: f.scale ?? 2 }
+      if (f.type === 'enum' && f.open) return { ...f, ...common, validator: f.open.validator }
       if (f.type !== 'ref') return { ...f, ...common }
       const ref = resolveRef(f, byName)
       // Two refs to one model, or a ref to the model itself, need a name on both sides of each relation.

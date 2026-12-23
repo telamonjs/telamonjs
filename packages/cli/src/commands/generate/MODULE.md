@@ -372,6 +372,13 @@ inclusive, read by the list and the counts of the service base (`dateParam`: 400
 value that is not a date) and covered by the generated spec. A `date` travels as
 `YYYY-MM-DD`, an instant as the start and the end of the user's days.
 
+An `enum` with `open: { validator, options, filterOptions? }` takes values the app creates:
+the DTO has `@IsString()` and the validator's decorator instead of `@IsIn`, the form
+`z.string().min(1)`, and `config.tsx` exports the loaders (`<field>FieldLoader`, and
+`<field>FilterLoader` with `filterOptions`) that the form and the list filter call. The
+service filters by any value, and the spec expects a blank value refused and an unknown
+filter value to answer an empty list.
+
 `list.extraFilters: { expiring: { label, type: 'boolean' }, answeredDays: { label,
 options: { '7': '…', '30': '…' } } }` adds filters that are not a field: each is in the
 Filters panel (with or without `status`), in the URL and a chip while active. The query

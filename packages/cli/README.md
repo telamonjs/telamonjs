@@ -155,7 +155,7 @@ reserved.
 | `decimal` | `Decimal @db.Decimal(14, 2)`, a number on the wire | `precision`, `scale`, `min`, `max`, `default` | `{ type: 'decimal', label: 'Area', precision: 10, scale: 3, min: 0 }` |
 | `money` | `Int` of cents (up to 21,474,836.47), a number of cents on the wire; the form edits units in a `currency` field, the list and detail show the currency | `currency` (ISO 4217; default the app's, from `TelamonjsI18nProvider`), `min`, `max`, `default` (all in cents) | `{ type: 'money', label: 'Price', min: 0 }` |
 | `coordinate` | `Decimal @db.Decimal(9, 6)`, ±90 / ±180 | `axis: 'lat' \| 'lng'` (required) | `{ type: 'coordinate', label: 'Latitude', axis: 'lat' }` |
-| `enum` | `String` checked against `values` (a new value needs no migration). `multiple: true`: `String[]`, an array on the wire that is never null (`optional` allows it empty), a multiselect in the form, the labels joined in the list | `values` (value → label), `multiple`, `default` (an array when `multiple`) | `{ type: 'enum', label: 'Tags', multiple: true, values: { a: 'A', b: 'B' } }` |
+| `enum` | `String` checked against `values` (a new value needs no migration). `multiple: true`: `String[]`, an array on the wire that is never null (`optional` allows it empty), a multiselect in the form, the labels joined in the list. `open`: the app creates other values, see [below](#open-enums) | `values` (value → label), `multiple`, `default` (an array when `multiple`), `open` | `{ type: 'enum', label: 'Tags', multiple: true, values: { a: 'A', b: 'B' } }` |
 | `json` | `Json`, any JSON value (`unknown` on the wire); a textarea of JSON text in the form, not a list column unless `list.columns` names it | none | `{ type: 'json', label: 'Settings', optional: true }` |
 | `ref` | `<field>Id` + the relation, `onDelete: Restrict`; the other side is inserted into a hand-written parent model. A ref to the module itself (a tree) is a named relation with its other side on the same model, and must be `optional` | `module`; a hand-written parent also `model`, `client`, `display` | `{ type: 'ref', module: 'projects', label: 'Project' }` |
 
@@ -334,6 +334,45 @@ its own status filter; the page sums a group's values. The groups live in the
 module's domain file (`<MODEL>_<FIELD>_GROUPS`), and the group labels in the
 messages (`<name>.statusGroups.<id>`).
 
+### Open enums
+
+When the app creates values at runtime (a colors screen), `values` holds the ones it ships
+with and `open` says who checks and lists the rest:
+
+```ts
+color: {
+  type: 'enum',
+  label: 'Color',
+  values: { red: 'Red', blue: 'Blue' },
+  open: {
+    validator: { import: "import { IsColor } from '../../../common/is-color'", decorator: '@IsColor()' },
+    options: { import: "import { colorOptions } from '@/components/colors'", loader: 'colorOptions' },
+    // optional: other options in the list filter, e.g. the colors no longer offered
+    filterOptions: { import: "import { everyColor } from '@/components/colors'", loader: 'everyColor' },
+  },
+},
+```
+
+- **`validator`** replaces the closed list in the DTO, which only checks that the value is
+  text. It must accept the `values` too (the generated spec creates rows with the first
+  one) and refuse a blank. With `multiple` it decorates the whole array: write
+  `@IsColor({ each: true })`.
+- **`loader`** is an expression, a function `(search?, saved?) => Promise<{ value, label }[]>`
+  as a form field's `loadField`: filter by `search`, and return the `saved` value too when
+  the list leaves it out, or the select cannot show its label.
+- **Filter**: an unknown value finds nothing (200) instead of answering 400.
+- **Domain file**: the constant keeps the factory values, typed `readonly string[]`, and the
+  field's type is `string`.
+- **Labels** on the list, the dialogs and the titles are the messages
+  `<name>.options.<field>.<value>`. The definition writes those of `values`; the app adds
+  the others to the messages it gives `AppProviders`. Without one, the value itself shows
+  (and a warning in development). Keep values to letters, digits, `_` and `-`, as in
+  `values`: a dot splits the message key. In the Filters panel an
+  open enum needs `@telamonjs/ui` >= 1.74.0.
+
+Identical import lines are written once; do not import one name in two different lines. An
+open enum cannot be `list.status.field`, whose buttons need every value.
+
 ### Date ranges
 
 A `date` or `datetime` field in `list.filters`, or `createdAt`, is a date range:
@@ -348,7 +387,7 @@ API takes `?dueOnFrom=` and `?dueOnTo=` (`createdFrom` and `createdTo` for `crea
 either one alone too, both inclusive, in the list and in the status counts: `YYYY-MM-DD` for
 a `date`, an ISO 8601 instant with an offset for the others, whose days are the user's.
 Anything else answers 400. A name another filter already uses is refused when the definition
-loads. It needs `@telamonjs/ui` >= 1.74.0.
+loads. It needs `@telamonjs/ui` >= 1.62.0.
 
 ### Filters that are not a field
 

@@ -107,6 +107,37 @@ export interface EnumField extends FieldBase {
   values: Record<string, string>
   multiple?: false
   default?: string
+  open?: ModuleOpenEnum
+}
+
+/** Where an open enum's options come from. */
+export interface ModuleOptionsLoader {
+  /** The import line in `config.tsx`, e.g. `import { colorOptions } from '@/components/colors'`. */
+  import: string
+  /**
+   * An expression, e.g. `colorOptions`: a function that gets the typed search and the
+   * saved value, as a form field's `loadField`, and resolves `{ value, label }[]`.
+   */
+  loader: string
+}
+
+/**
+ * An `enum` whose `values` are only the ones the app ships with (the list in the
+ * domain file, the default, their labels): the app creates others at runtime, so it
+ * checks a value and lists them. A label is still the message
+ * `<module>.options.<field>.<value>`; the app adds those of its own values (without
+ * one, the value itself shows).
+ */
+export interface ModuleOpenEnum {
+  /**
+   * The DTO check that replaces the closed list; it must accept the `values` too. With
+   * `multiple` it decorates the whole array: write `{ each: true }` in it.
+   */
+  validator: FieldKindValidator
+  /** The options of the form field, and of the list filter without `filterOptions`. */
+  options: ModuleOptionsLoader
+  /** The options of the list filter, when they differ (values no longer offered in the form, say). */
+  filterOptions?: ModuleOptionsLoader
 }
 
 /**
@@ -118,6 +149,7 @@ export interface MultiEnumField extends FieldBase {
   values: Record<string, string>
   multiple: true
   default?: string[]
+  open?: ModuleOpenEnum
 }
 
 /**
@@ -229,7 +261,7 @@ export interface ModuleList<K extends string = string> {
    * go in the Filters panel as removable chips.
    *
    * Also `date` and `datetime` fields and `createdAt`: a date range of the
-   * Filters panel (needs `@telamonjs/ui` >= 1.74.0), `?<field>From=` and
+   * Filters panel (needs `@telamonjs/ui` >= 1.62.0), `?<field>From=` and
    * `?<field>To=` (`createdFrom`, `createdTo`), both ends inclusive.
    */
   filters?: Array<K | 'createdAt'>
@@ -465,7 +497,7 @@ type Normalized<F> = F & {
   column: string
   optional: boolean
   hidden: Array<'list' | 'form'>
-  /** Set on a field of a preset's field kind: its extra DTO validator. */
+  /** Set on a field of a preset's field kind, and on an open enum: its extra DTO validator. */
   validator?: FieldKindValidator
 }
 
