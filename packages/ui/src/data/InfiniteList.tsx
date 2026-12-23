@@ -56,6 +56,12 @@ import { SkeletonTable } from '../components/skeletons/SkeletonTable'
 import { useTableSorting, useDataTableActions } from '../stores/datatable-store'
 import type { SortField } from '../types/pagination'
 import { resolveSortColumnId } from './datatable/sort-field'
+import {
+  isPinnedActions,
+  PINNED_BOX_CLASS,
+  PINNED_CELL_CLASS,
+  usePinnedActions,
+} from './datatable/pinned-actions'
 
 export interface InfiniteListProps<TData> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public prop; columns mix heterogeneous cell value types per-column (tanstack-table idiom), `unknown` breaks TValue-contravariant assignability for typed ColumnDef<TData, string>[] etc.
@@ -304,6 +310,11 @@ export function InfiniteList<TData>({
   const virtualRows = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
 
+  usePinnedActions(
+    scrollContainerRef,
+    !cardMode && !isLoading && data.length > 0
+  )
+
   // IntersectionObserver for sentinel element. Implicit root (viewport): it is
   // clipped by every scrolling ancestor, the list's own container included, so
   // a bounded list behaves as before. With the container as root, a container
@@ -427,7 +438,12 @@ export function InfiniteList<TData>({
         tabIndex={0}
         role='region'
         aria-label={t('list.recordsRegion')}
-        className='flex-1 min-h-0 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+        className={cn(
+          'flex-1 min-h-0 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          PINNED_BOX_CLASS,
+          // the surface of the pinned cells, whatever the list sits on
+          'data-[pin-actions]:bg-background'
+        )}
         // The virtualizer manages positions; native scroll anchoring
         // conflicts with the virtual paddings and causes scrollbar jitter
         style={{ overflowAnchor: 'none' }}
@@ -472,11 +488,13 @@ export function InfiniteList<TData>({
                   {headerGroup.headers.map(header => (
                     <TableHead
                       key={header.id}
+                      data-pinned={isPinnedActions(header.column) || undefined}
                       className={cn(
                         'h-8 px-3 text-xs uppercase tracking-wider font-medium text-muted-foreground border-b border-border/50',
                         tableId &&
                           header.column.getCanSort() &&
-                          'cursor-pointer select-none hover:text-foreground'
+                          'cursor-pointer select-none hover:text-foreground',
+                        isPinnedActions(header.column) && PINNED_CELL_CLASS
                       )}
                       onClick={
                         tableId
@@ -543,7 +561,10 @@ export function InfiniteList<TData>({
                     {row.getVisibleCells().map((cell, index) => (
                       <TableCell
                         key={cell.id}
-                        className='py-1.5 px-3 text-xs whitespace-nowrap tabular-nums'
+                        className={cn(
+                          'py-1.5 px-3 text-xs whitespace-nowrap tabular-nums',
+                          isPinnedActions(cell.column) && PINNED_CELL_CLASS
+                        )}
                       >
                         {index === 0 && href && (
                           <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />

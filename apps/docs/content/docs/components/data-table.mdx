@@ -167,6 +167,10 @@ a menu action to show: actions hidden by `visible` for that row leave no empty m
 for when the row click opens the same view. A config with no action left to show (view,
 edit and delete off, no custom actions) draws no actions column.
 
+When the table is wider than its box, this column stays pinned to the right edge while the
+others scroll under it, unless it takes more than half of the width. Your own column with
+the id `actions` replaces it and is not pinned.
+
 A clickable row (or mobile card) is in the tab order: Enter or Space does what the click
 does, while keys on a control inside the row (checkbox, buttons, the "..." menu) keep
 their own meaning. A row that does nothing on click is not focusable.

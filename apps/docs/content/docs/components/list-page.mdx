@@ -201,6 +201,9 @@ import { ListDefaultsProvider } from '@telamonjs/ui'
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.
 
+A table wider than its box keeps the row actions pinned to its right edge while it scrolls
+sideways (see [DataTable](/docs/components/data-table#with-row-actions)).
+
 `create`/`update`/`delete` row and header actions (edit/view/create dialogs) are wired
 automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and

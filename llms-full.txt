@@ -10660,6 +10660,9 @@ import { ListDefaultsProvider } from '@telamonjs/ui'
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.
 
+A table wider than its box keeps the row actions pinned to its right edge while it scrolls
+sideways (see [DataTable](/docs/components/data-table#with-row-actions)).
+
 `create`/`update`/`delete` row and header actions (edit/view/create dialogs) are wired
 automatically from `config.dialogs` and `config.mutations` — see the
 [Dialog Pattern](/docs/patterns/listpage-pattern#dialogs) and
@@ -11036,6 +11039,10 @@ a menu action to show: actions hidden by `visible` for that row leave no empty m
 `hideLoneView: true` also leaves out a view that is the only action a row would show,
 for when the row click opens the same view. A config with no action left to show (view,
 edit and delete off, no custom actions) draws no actions column.
+
+When the table is wider than its box, this column stays pinned to the right edge while the
+others scroll under it, unless it takes more than half of the width. Your own column with
+the id `actions` replaces it and is not pinned.
 
 A clickable row (or mobile card) is in the tab order: Enter or Space does what the click
 does, while keys on a control inside the row (checkbox, buttons, the "..." menu) keep

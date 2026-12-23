@@ -8,6 +8,7 @@ import { Checkbox } from '../../ui/checkbox'
 import { DataTableActions } from '../../components/data/DataTableActions'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { ActionsHeader } from './actions-header'
 import { ReorderCell } from './reorder-rows'
 
 /**
@@ -144,11 +145,8 @@ export function useSpecialColumns<TData, TValue>({
     if (!hasActionsColumn && enableActions && actionsConfig && !noActions) {
       const actionsColumn: ColumnDef<TData, TValue> = {
         id: 'actions',
-        // Screen-reader-only header: an empty <th> fails the axe rule
-        // empty-table-header. Export ignores this column by id.
-        header: () => (
-          <span className='sr-only'>{t('list.actionsColumn')}</span>
-        ),
+        // Export ignores this column by id
+        header: ActionsHeader,
         cell: ({ row }) => (
           <DataTableActions
             row={

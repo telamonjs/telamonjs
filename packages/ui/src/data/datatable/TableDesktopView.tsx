@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useRef } from 'react'
 import {
   ColumnDef,
   SortingState,
@@ -27,6 +27,12 @@ import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from '
 import { RowLinkAnchor } from '../row-link-anchor'
 import { useRowNavigate } from '../use-row-navigate'
 import { ViewMode } from './types'
+import {
+  isPinnedActions,
+  PINNED_BOX_CLASS,
+  PINNED_CELL_CLASS,
+  usePinnedActions,
+} from './pinned-actions'
 import { BodyRow } from './reorder-rows'
 import { useTelamonjsT } from '../../i18n/use-t'
 
@@ -92,8 +98,10 @@ export function TableDesktopView<TData, TValue>({
   const t = useTelamonjsT()
   const navigate = useRowNavigate()
   const Heading = `h${headingLevel}` as const
+  const boxRef = useRef<HTMLDivElement>(null)
+  usePinnedActions(boxRef)
   return (
-    <div className='overflow-x-auto'>
+    <div ref={boxRef} className={cn('overflow-x-auto', PINNED_BOX_CLASS)}>
       <Table className='min-w-full'>
         <TableHeader>
           {table.getHeaderGroups().map(headerGroup => (
@@ -113,11 +121,15 @@ export function TableDesktopView<TData, TValue>({
                 return (
                   <TableHead
                     key={header.id}
+                    data-pinned={isPinnedActions(header.column) || undefined}
                     className={cn(
                       // no bg here: TableHeader already paints bg-muted/50 —
                       // a second layer drops the header text below 4.5:1
                       'h-12 border-b font-semibold',
-                      header.column.getCanSort() && 'cursor-pointer select-none'
+                      header.column.getCanSort() && 'cursor-pointer select-none',
+                      isPinnedActions(header.column) &&
+                        // the header's tint is on the thead, not on its row
+                        cn(PINNED_CELL_CLASS, 'before:bg-card after:bg-muted/50')
                     )}
                     onClick={header.column.getToggleSortingHandler()}
                   >
@@ -203,7 +215,9 @@ export function TableDesktopView<TData, TValue>({
                           key={cell.id}
                           className={cn(
                             'transition-colors whitespace-nowrap',
-                            getDensityStyles(viewMode)
+                            getDensityStyles(viewMode),
+                            isPinnedActions(cell.column) &&
+                              cn(PINNED_CELL_CLASS, 'before:bg-card')
                           )}
                         >
                           {index === 0 && href && (
