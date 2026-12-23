@@ -995,6 +995,15 @@ ${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },
     ],
   },`
   })
+  const ranges = (mod.list.dateFilters ?? []).map(
+    f => `  {
+    kind: 'dateRange',
+    param: ${q(f.param)},
+    label: msg(${q(f.column === 'createdAt' ? 'telamonjs.detail.createdAt' : `${mod.name}.fields.${f.column}`)}),
+    apiValue: ${f.type === 'date' ? "'date'" : "'instant'"},
+    presets: DATE_PRESETS,
+  },`
+  )
   const panelDefs = [...panel.map(f =>
     f.type === 'ref'
       ? `  {
@@ -1010,10 +1019,13 @@ ${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },
     label: ${fieldMsg(mod, f)},
     options: ${enumOptions(mod, f)},
   },`
-  ), ...extras]
+  ), ...ranges, ...extras]
   const hasPanel = panelDefs.length > 0
   const panelConsts = hasPanel
-    ? `
+    ? `${ranges.length ? `
+/** The shortcuts next to the calendar, in the user's time zone. */
+const DATE_PRESETS = ['today', 'yesterday', 'last7Days', 'last30Days', 'thisMonth', 'lastMonth'] as const
+` : ''}
 /** The Filters panel: URL-backed, each active filter is a removable chip. */
 const FILTERS: UrlFilterDef[] = [
 ${panelDefs.join('\n')}
@@ -1189,11 +1201,13 @@ ${appImports.map(l => `${l}\n`).join('')}${domain}${imports}import { ${configNam
   const comment = mod.readOnly
     ? '// Read-only: the server writes the rows, this list only reads them.'
     : '// All CRUD happens in dialogs on this list: there are no new/ or edit routes.'
+  // what the panel holds in a list without status buttons
+  const inPanel = [...(ranges.length ? ['date ranges'] : []), ...(extras.length ? ['filters that are not a field'] : [])].join(' and the ')
   const note = status
     ? '// Status buttons with counts, the other filters in the Filters panel; all of it in the URL.'
     : selects.length
-      ? `// One toolbar select per list filter, kept in the URL.${hasPanel ? ' The filters that are not a field are in the Filters panel.' : ''}`
-      : hasPanel ? '// The filters that are not a field are in the Filters panel, kept in the URL.' : ''
+      ? `// One toolbar select per list filter, kept in the URL.${hasPanel ? ` The ${inPanel} are in the Filters panel.` : ''}`
+      : hasPanel ? `// The ${inPanel} are in the Filters panel, kept in the URL.` : ''
 
   const body = needsMemo
     ? `export default function ${Page}() {

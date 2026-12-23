@@ -771,7 +771,8 @@ cannot be combined with `insertOnly`), `description` (text under the title of th
 list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
-dialog header badge alike), `list.extraFilters` (filters that are not a field, by
+dialog header badge alike), a `date` or `datetime` field or `createdAt` in `list.filters` (a date range with shortcuts,
+`?<field>From=` and `?<field>To=`, both inclusive), `list.extraFilters` (filters that are not a field, by
 query parameter: `{ label, type: 'boolean' }` or `{ label, options }`; in the Filters
 panel and the URL, the rule in the owned service's `listWhere`), `list.rowHref`
 (`true`: a row links to the detail page instead of opening the view dialog; needs `detail`), `list.empty` (`{ title, description?, icon? }`: the
@@ -6262,6 +6263,17 @@ definition's `description`, the icon and the "New" button, the same `TabToolbar.
 library's own lists. The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
+
+**Date ranges.** Put a `date` or `datetime` field, or `createdAt`, in `list.filters`:
+
+```ts
+list: { filters: ['status', 'dueOn', 'createdAt'] },
+```
+
+Each one is a date range of the Filters panel with shortcuts (today, last 7 days, this month…), in the
+URL and a removable chip while active. The API takes `?dueOnFrom=` and `?dueOnTo=` (`createdFrom` and
+`createdTo` for `createdAt`), both inclusive; a value that is not a date answers 400. A `date` compares
+days; for an instant, a day starts and ends at the user's midnight. The status counts follow the range.
 
 **Filters that are not a field.** `list.extraFilters` declares a filter whose rule is yours, by
 query parameter name:

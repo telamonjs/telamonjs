@@ -868,6 +868,60 @@ export default defineModule({
   })
 })
 
+describe('planWeb — date filters', () => {
+  let root: string
+  const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')
+  const definition = (name: string, model: string, list: string) => `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: '${name}',
+  model: '${model}',
+  label: { one: '${model}', other: '${model}s' },
+  fields: {
+    number: { type: 'text', label: 'Number' },
+    status: { type: 'enum', label: 'Status', values: { open: 'Open', paid: 'Paid' } },
+    dueOn: { type: 'date', label: 'Due on' },
+    paidAt: { type: 'datetime', label: 'Paid at', optional: true },
+  },
+  list: { ${list} },
+})
+`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, list: string) => writeFileSync(join(root, `telamonjs/modules/${name}.ts`), definition(name, model, list))
+    put('invoices', 'Invoice', "filters: ['status', 'dueOn', 'paidAt', 'createdAt'], status: { field: 'status' }")
+    put('receipts', 'Receipt', "filters: ['createdAt', 'status']")
+    put('refunds', 'Refund', "filters: ['dueOn'], extraFilters: { late: { label: 'Late', type: 'boolean' } }")
+    ;(await plan(root)).apply()
+  })
+
+  it('each one is a date range of the Filters panel: a day as it is, an instant in the user time zone, with presets', () => {
+    const source = page('invoices')
+    expect(source).toContain("const DATE_PRESETS = [ 'today', 'yesterday', 'last7Days', 'last30Days', 'thisMonth', 'lastMonth', ] as const")
+    expect(source).toContain("{ kind: 'dateRange', param: 'dueOn', label: msg('invoices.fields.dueOn'), apiValue: 'date', presets: DATE_PRESETS, },")
+    expect(source).toContain("{ kind: 'dateRange', param: 'paidAt', label: msg('invoices.fields.paidAt'), apiValue: 'instant', presets: DATE_PRESETS, },")
+    expect(source).toContain("{ kind: 'dateRange', param: 'created', label: msg('telamonjs.detail.createdAt'), apiValue: 'instant', presets: DATE_PRESETS, },")
+    // the counts follow them
+    expect(source).toContain('invoicesApi.statusCounts(values)')
+  })
+
+  it('without list.status they are in the panel too, next to the toolbar selects', () => {
+    const source = page('receipts')
+    expect(source).toContain("const URL_FILTERS = { status: 'string' } as const")
+    expect(source).toContain("displayMode: 'select'")
+    expect(source).toMatch(/filtersPanel=\{filtersPanel\}\s*activeFilters=\{activeFilters\}/)
+    expect(source).toContain('filters: { ...params.filters, ...values }')
+    expect(page('refunds')).toMatch(/param: 'dueOn',.*param: 'late',/)
+    expect(page('refunds')).not.toContain('URL_FILTERS')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('planWeb — an enum display shows its label, never the code', () => {
   let root: string
   const web = (rel: string) => readFileSync(join(root, 'apps/web/src', rel), 'utf-8').replace(/\s+/g, ' ')

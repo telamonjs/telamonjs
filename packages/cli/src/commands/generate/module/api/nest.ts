@@ -174,6 +174,9 @@ function dtoProperty(f: NormalizedField, mod: NormalizedModule, mode: 'create' |
 /** `list.extraFilters`: the list's filters whose rule the app writes. */
 const extraFilters = (mod: NormalizedModule) => mod.list.extraFilters ?? []
 
+/** The date ranges of `list.filters`: `<param>From` and `<param>To`. */
+const dateFilters = (mod: NormalizedModule) => mod.list.dateFilters ?? []
+
 /** Import lines of `slot` plus `extra`, each once, in order. */
 const importLines = (preset: ComposedPreset, name: 'dto.imports' | 'controller.imports' | 'service.imports', mod: NormalizedModule, extra: string[] = []) =>
   [...new Set([...extra, ...preset.fragments(name, mod).flatMap((t) => t.split('\n'))])].map((l) => `${l}\n`).join('')
@@ -193,6 +196,7 @@ export function dtoFile(mod: NormalizedModule, sharedPackage: string, preset: Co
   const lists = enums(mod.fields).map((f) => enumConst(mod.model, f.name))
   const domain = lists.length ? `import { ${lists.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
   const filters = mod.list.filters.map((name) => mod.fields.find((f) => f.name === name)!).map((f) => `  ${f.column}?: string\n`)
+  const ranges = dateFilters(mod).map((f) => `  /** ${f.type === 'date' ? 'YYYY-MM-DD' : 'An ISO 8601 instant'}, inclusive. */\n  ${f.param}From?: string\n  ${f.param}To?: string\n`)
   const extras = extraFilters(mod).map((f) => `  /** ${f.values.map(q).join(' | ')}: its rule is in listWhere of the service. */\n  ${f.name}?: string\n`)
 
   const query = `/** Query string of the list (not validated by the pipe: unknown keys are ignored). */
@@ -202,7 +206,7 @@ export interface ${n.query} {
   search?: string
   sortBy?: string
   sortOrder?: string
-${filters.join('')}${extras.join('')}}
+${filters.join('')}${ranges.join('')}${extras.join('')}}
 `
   // read-only: nothing is written through the API, so there is no body to validate
   if (mod.readOnly) return query
@@ -399,9 +403,19 @@ ${mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column)
     }`,
       ]
     : []
-  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...flagLine, ...(searchLine ? [searchLine] : [])]
+  const ranges = dateFilters(mod)
+  const rangeLines = ranges.map(({ param, column, type }) => {
+    const end = (name: string, op: 'gte' | 'lte') => `        ...(query.${name} && { ${op}: dateParam('${name}', query.${name}, ${type === 'date' ? 'DAY' : 'INSTANT'}) }),`
+    return `    if (query.${param}From || query.${param}To) {
+      where.${column} = {
+${end(`${param}From`, 'gte')}
+${end(`${param}To`, 'lte')}
+      }
+    }`
+  })
+  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...flagLine, ...rangeLines, ...(searchLine ? [searchLine] : [])]
   // the counts of the status buttons: the list's conditions but its own status filter (a boolean filter is always the status)
-  const countWhere = [...refFilters.map(refLine), ...enumFilters.filter((f) => f.name !== status?.field).map(enumLine), ...(searchLine ? [searchLine] : [])]
+  const countWhere = [...refFilters.map(refLine), ...enumFilters.filter((f) => f.name !== status?.field).map(enumLine), ...rangeLines, ...(searchLine ? [searchLine] : [])]
 
   // dates travel as 'YYYY-MM-DD' strings, date-times as ISO strings, decimals as numbers
   const toDate = [
@@ -497,7 +511,7 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 
   const enumImports = [...enumFilters.map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
   const nestImports = mod.readOnly
-    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || enumFilters.length || flag || ranges.length || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
     : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException', ...(extras.length ? ['NotImplementedException'] : [])]
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
@@ -556,14 +570,31 @@ ${
   const scope = slot(preset, 'service.where', mod, '      ')
   const sortColumn = mod.fields.find((f) => f.name === sortBy)?.column ?? sortBy
 
+  // the formats of the ranges, each with what its 400 says
+  const formats = [
+    ...(ranges.some((f) => f.type === 'date') ? ["const DAY = { shape: /^\\d{4}-\\d{2}-\\d{2}$/, is: 'a date that exists (YYYY-MM-DD)' }"] : []),
+    ...(ranges.some((f) => f.type === 'datetime') ? [`const INSTANT = { shape: /${DATETIME}/, is: 'an ISO 8601 date-time that exists, with an offset' }`] : []),
+  ]
+  const dateParam = ranges.length
+    ? `
+${formats.join('\n')}
+
+/** An end of a date range of the list as a \`Date\` (a day is midnight UTC, as its column): 400 for anything else. */
+function dateParam(name: string, value: string, format: { shape: RegExp; is: string }): Date {
+  if (!format.shape.test(value) || !isISO8601(value, { strict: true })) throw new BadRequestException(\`\${name} must be \${format.is}\`)
+  return new Date(value)
+}
+`
+    : ''
+
   return `import { ${nestImports.join(', ')} } from '@nestjs/common'
 import { Prisma${refs.length || omit ? '' : `, type ${M}`} } from '@prisma/client'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
-${mod.readOnly ? '' : "import { isPrismaKnownRequestError } from '@telamonjs/data/nest'\n"}${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
+${mod.readOnly ? '' : "import { isPrismaKnownRequestError } from '@telamonjs/data/nest'\n"}${ranges.length ? "import { isISO8601 } from 'class-validator'\n" : ''}${enumImports.length ? `import { ${enumImports.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''}import { PrismaService } from '../../../common/prisma/prisma.service'
 ${importLines(preset, 'service.imports', mod)}import { ${(mod.readOnly ? [`type ${n.query}`] : [n.create, `type ${n.query}`, ...(reorder ? [n.reorder] : []), n.update]).join(', ')} } from './${mod.name}.dto'
 
 const SORTABLE = new Set([${sortable.map(q).join(', ')}])
-${extras.length ? `\n/** The values each filter that is not a field takes (\`list.extraFilters\`). */\nconst EXTRA_FILTERS = {\n${extras.map((f) => `  ${f.name}: [${f.values.map(q).join(', ')}],\n`).join('')}} as const\n` : ''}
+${extras.length ? `\n/** The values each filter that is not a field takes (\`list.extraFilters\`). */\nconst EXTRA_FILTERS = {\n${extras.map((f) => `  ${f.name}: [${f.values.map(q).join(', ')}],\n`).join('')}} as const\n` : ''}${dateParam}
 ${mod.readOnly ? '' : `/** Unique constraints of the definition: a violation answers 409 with its message. */
 const UNIQUES: Array<{ columns: string[]; index: string; message: string }> = ${uniques}
 

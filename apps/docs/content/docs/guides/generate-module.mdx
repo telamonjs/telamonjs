@@ -210,6 +210,17 @@ library's own lists. The field may be a `boolean` too: `labels: { true: 'Active'
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
 
+**Date ranges.** Put a `date` or `datetime` field, or `createdAt`, in `list.filters`:
+
+```ts
+list: { filters: ['status', 'dueOn', 'createdAt'] },
+```
+
+Each one is a date range of the Filters panel with shortcuts (today, last 7 days, this month…), in the
+URL and a removable chip while active. The API takes `?dueOnFrom=` and `?dueOnTo=` (`createdFrom` and
+`createdTo` for `createdAt`), both inclusive; a value that is not a date answers 400. A `date` compares
+days; for an instant, a day starts and ends at the user's midnight. The status counts follow the range.
+
 **Filters that are not a field.** `list.extraFilters` declares a filter whose rule is yours, by
 query parameter name:
 

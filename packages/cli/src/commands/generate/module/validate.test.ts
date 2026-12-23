@@ -272,7 +272,21 @@ describe('validateModule', () => {
     })
 
     it('filters accept ref and enum fields (and the boolean of list.status)', () => {
-      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref or enum fields, and a boolean only as list.status.field/)
+      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref, enum, date or datetime fields, createdAt, and a boolean only as list.status.field/)
+    })
+
+    it('filters accept date and datetime fields and createdAt, whose <param>From and <param>To may not clash', () => {
+      expect(issuesOf(d => (d.list.filters = ['territory', 'kind', 'foundedOn', 'startsAt', 'createdAt']))).toEqual([])
+      expectIssue(d => (d.list.filters = ['territory', 'kind', 'updatedAt']), 'list.filters', /"updatedAt" is not a field/)
+      // an extra filter that takes one of the parameters, or the chip's key
+      for (const name of ['createdFrom', 'createdTo', 'created']) {
+        expectIssue(d => ((d.list.filters = ['createdAt']), (d.list.extraFilters = { [name]: { label: 'X', type: 'boolean' } })), 'list.filters', new RegExp(`createdAt.*"${name}".*list\\.extraFilters`))
+      }
+      // another filter
+      expectIssue(d => ((d.fields.created = { type: 'date', label: 'X' }), (d.list.filters = ['created', 'createdAt'])), 'list.filters', /"createdAt".*"created".*list\.filters/)
+      expectIssue(d => ((d.fields.foundedOnTo = { type: 'enum', label: 'X', values: { a: 'A' } }), (d.list.filters = ['foundedOn', 'foundedOnTo'])), 'list.filters', /"foundedOn".*"foundedOnTo"/)
+      // the same names on fields the list does not filter by are free
+      expect(issuesOf(d => ((d.fields.createdFrom = { type: 'date', label: 'X' }), d.list.filters.push('createdAt')))).toEqual([])
     })
 
     it('sort: a scalar field or a timestamp, asc|desc', () => {
@@ -507,7 +521,7 @@ describe('validateModule', () => {
         expectIssue((d) => {
           reorder()(d)
           ;(d.list as Obj).filters = ['territory', 'position']
-        }, 'list.filters', /filters accept ref or enum/)
+        }, 'list.filters', /filters accept ref, enum/)
       })
     })
 

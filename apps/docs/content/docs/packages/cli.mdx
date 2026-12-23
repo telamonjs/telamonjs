@@ -264,7 +264,8 @@ cannot be combined with `insertOnly`), `description` (text under the title of th
 list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
-dialog header badge alike), `list.extraFilters` (filters that are not a field, by
+dialog header badge alike), a `date` or `datetime` field or `createdAt` in `list.filters` (a date range with shortcuts,
+`?<field>From=` and `?<field>To=`, both inclusive), `list.extraFilters` (filters that are not a field, by
 query parameter: `{ label, type: 'boolean' }` or `{ label, options }`; in the Filters
 panel and the URL, the rule in the owned service's `listWhere`), `list.rowHref`
 (`true`: a row links to the detail page instead of opening the view dialog; needs `detail`), `list.empty` (`{ title, description?, icon? }`: the

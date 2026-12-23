@@ -239,11 +239,16 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
       if (l.filters !== undefined) {
         const statusField = isObj(l.status) ? l.status.field : undefined
-        fieldList('list.filters', l.filters, (n, t) =>
-          t === 'ref' || t === 'enum' || (t === 'boolean' && n === statusField)
-            ? undefined
-            : `"${n}" is a ${t} field; filters accept ref or enum fields, and a boolean only as list.status.field`
+        fieldList(
+          'list.filters',
+          l.filters,
+          (n, t) =>
+            t === 'ref' || t === 'enum' || t === 'date' || t === 'datetime' || (t === 'boolean' && n === statusField)
+              ? undefined
+              : `"${n}" is a ${t} field; filters accept ref, enum, date or datetime fields, createdAt, and a boolean only as list.status.field`,
+          ['createdAt']
         )
+        validateDateFilters(filters, isObj(l.extraFilters) ? Object.keys(l.extraFilters) : [], typeOf, add)
       }
       if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
       if (l.rowHref !== undefined && typeof l.rowHref !== 'boolean') add('list.rowHref', 'must be a boolean: the row links to the detail page')
@@ -572,6 +577,27 @@ function validateExtraFilters(extra: unknown, fields: Record<string, Obj>, serve
         if (!isText(label)) add(`${at}.options.${value}`, 'the label must be a non-empty string')
       }
   }
+}
+
+/** A date range sends `<param>From` and `<param>To`, and `<param>` keys its chip: no other filter may use one of them. */
+function validateDateFilters(filters: unknown[], extra: string[], typeOf: (name: string) => ModuleFieldType | undefined, add: (key: string, message: string) => void): void {
+  const used = (name: string) => {
+    const type = name === 'createdAt' ? 'datetime' : typeOf(name)
+    const param = name === 'createdAt' ? 'created' : type === 'ref' ? `${name}Id` : name
+    return { range: type === 'date' || type === 'datetime', params: type === 'date' || type === 'datetime' ? [param, `${param}From`, `${param}To`] : [param] }
+  }
+  const names = filters.filter((n): n is string => typeof n === 'string')
+  names.forEach((name, i) => {
+    const own = used(name)
+    if (!own.range) return
+    const clash = (key: string, other: string) => add('list.filters', `"${name}" is sent as ${own.params[1]} and ${own.params[2]}: it clashes with "${other}" of ${key}; rename one of them`)
+    // two ranges that clash are reported once, by the second
+    names.forEach((other, j) => {
+      const { range, params } = used(other)
+      if (other !== name && (!range || j < i) && params.some((p) => own.params.includes(p))) clash('list.filters', other)
+    })
+    for (const other of extra) if (own.params.includes(other)) clash('list.extraFilters', other)
+  })
 }
 
 /** `list.status`: one single enum (or a boolean) of `list.filters`, groups over its values, a default, `more` and `tones`. */

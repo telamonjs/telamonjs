@@ -329,6 +329,8 @@ export function specFile(
 `
     )
 
+  // ponytail: a textual match; spec.body may leave an optional field empty (two refs that never come together)
+  const maybeEmpty = (f: NormalizedField) => f.optional && !!mod.spec?.body && new RegExp(`\\b${f.column}\\b`).test(mod.spec.body)
   const filters = mod.list.filters.map((name) => {
     const f = field(name)
     const c = f.column
@@ -350,10 +352,8 @@ export function specFile(
     // a multiple enum: the rows that have the first value of the first row
     const value = isList(f) ? `rows[0].${c}[0]` : `rows[0].${c}`
     const match = isList(f) ? `r.${c}.includes(${value})` : `r.${c} === ${value}`
-    // ponytail: a textual match; spec.body may leave an optional field empty (two refs that never come together)
-    const maybeEmpty = f.optional && !!mod.spec?.body && new RegExp(`\\b${c}\\b`).test(mod.spec.body)
     return `
-    ${maybeEmpty ? `it.todo(${q(`filters by ${c} (spec.body sets it, so a row may leave it empty: test it in ../${mod.name}.spec.ts)`)})` : `it(${q(`filters by ${c}`)}, async () => {
+    ${maybeEmpty(f) ? `it.todo(${q(`filters by ${c} (spec.body sets it, so a row may leave it empty: test it in ../${mod.name}.spec.ts)`)})` : `it(${q(`filters by ${c}`)}, async () => {
       const res = await list(\`${c}=\${encodeURIComponent(${value})}&${NEWEST}\`)
       expect(res.body.data.map((r: Row) => r.id)).toContain(rows[0].id)
       expect(res.body.data.every((r: Row) => ${match})).toBe(true)
@@ -361,6 +361,27 @@ export function specFile(
 
     it(${q(bad[0] as string)}, async () => {
       expect((await list('${c}=${bad[1]}')).status).toBe(${bad[2]})
+    })
+`
+  })
+  const ranges = (mod.list.dateFilters ?? []).map(({ param, column, type }) => {
+    const [step, cut, bad] = type === 'date' ? ['86_400_000', '.slice(0, 10)', ['not-a-date', '2026-02-30']] : ['1', '', ['2026-01-15', '2026-02-30T12:00:00Z']]
+    const name = `filters by ${column}: ${param}From and ${param}To, both inclusive`
+    const f = mod.fields.find((x) => x.name === column)
+    return `
+    ${f && maybeEmpty(f) ? `it.todo(${q(`${name} (spec.body sets it, so a row may leave it empty: test it in ../${mod.name}.spec.ts)`)})` : `it(${q(name)}, async () => {
+      const at = (ms: number) => new Date(new Date(rows[0].${column}).getTime() + ms).toISOString()${cut}
+      const ids = async (query: string) => (await list(\`\${query}&${NEWEST}\`)).body.data.map((r: Row) => r.id)
+      expect(await ids(\`${param}From=\${at(0)}&${param}To=\${at(0)}\`)).toContain(rows[0].id)
+      expect(await ids(\`${param}From=\${at(${step})}\`)).not.toContain(rows[0].id)
+      expect(await ids(\`${param}To=\${at(-${step})}\`)).not.toContain(rows[0].id)
+    })`}
+
+    it(${q(`a ${param}From or ${param}To that is not a date answers 400`)}, async () => {
+      for (const value of [${(bad as string[]).map(q).join(', ')}]) {
+        expect((await list(\`${param}From=\${value}\`)).status).toBe(400)
+        expect((await list(\`${param}To=\${value}\`)).status).toBe(400)
+      }
     })
 `
   })
@@ -612,7 +633,7 @@ ${readerCase}  })
       const dates = res.body.data.map((r: Row) => r.createdAt)
       expect(dates).toEqual([...dates].sort())
     })
-${search}${filters.join('')}${extraFilters.join('')}${subResource}  })
+${search}${filters.join('')}${ranges.join('')}${extraFilters.join('')}${subResource}  })
 ${reorderCases(mod)}${extra ? `\n${extra}` : ''}})
 `
 }

@@ -176,7 +176,8 @@ export default defineModule({
 - **`index`**: the columns your list filters and sorts by on large tables (`[['status', 'dueOn']]`).
   Every `ref` column is already indexed; add the composite ones your real queries need.
 - **`list.columns`** (default every field but `json`), **`search`** (text fields only), **`sort`** (one
-  field, or `createdAt` / `updatedAt`; default `createdAt desc`), **`filters`** (`ref` and `enum` fields,
+  field, or `createdAt` / `updatedAt`; default `createdAt desc`), **`filters`** (`date` and `datetime` fields and
+  `createdAt`: a date range with shortcuts, never a hand-written one; `ref` and `enum` fields,
   and a `boolean` that is `list.status.field`; each becomes a URL parameter and a control).
 - **`list.status`**: a short single enum the user switches between (open / paid / cancelled). Buttons with
   a row count each, then "All" last; the field must be in `list.filters`. `groups` when several values make

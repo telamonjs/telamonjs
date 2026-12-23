@@ -140,6 +140,13 @@ function resolveConfig(value: unknown, file: string): ResolvedModuleConfig {
   }
 }
 
+/** A name of `list.filters` that is a date range: a `date` or `datetime` field, or `createdAt` (sent as `created`). */
+function dateFilter(name: string, fields: ModuleDefinition['fields']): NonNullable<NormalizedModule['list']['dateFilters']>[number] | undefined {
+  if (name === 'createdAt') return { param: 'created', column: name, type: 'datetime' }
+  const { type } = fields[name]
+  return type === 'date' || type === 'datetime' ? { param: name, column: name, type } : undefined
+}
+
 type Displayed = { file: string; definition: ModuleDefinition; display: string; displayField?: string }
 
 function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>): NormalizedModule[] {
@@ -210,7 +217,8 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         columns: list.columns ?? fields.filter(f => !f.hidden.includes('list') && f.type !== 'json').map(f => f.name),
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
         sort: list.sort ?? (reorder ? { by: reorder.field, order: 'asc' } : { by: 'createdAt', order: 'desc' }),
-        filters: list.filters ?? [],
+        filters: (list.filters ?? []).filter(name => !dateFilter(name, d.fields)),
+        ...(list.filters?.some(name => dateFilter(name, d.fields)) ? { dateFilters: list.filters.flatMap(name => dateFilter(name, d.fields) ?? []) } : {}),
         ...(list.extraFilters && Object.keys(list.extraFilters).length
           ? {
               extraFilters: Object.entries(list.extraFilters).map(([name, { label, options }]) => ({

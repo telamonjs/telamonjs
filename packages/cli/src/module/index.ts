@@ -227,8 +227,12 @@ export interface ModuleList<K extends string = string> {
    * URL (reload and pasted links keep the list state). Without `status` each is
    * a toolbar select; with it, `status.field` becomes buttons and the others
    * go in the Filters panel as removable chips.
+   *
+   * Also `date` and `datetime` fields and `createdAt`: a date range of the
+   * Filters panel (needs `@telamonjs/ui` >= 1.74.0), `?<field>From=` and
+   * `?<field>To=` (`createdFrom`, `createdTo`), both ends inclusive.
    */
-  filters?: K[]
+  filters?: Array<K | 'createdAt'>
   /**
    * Filters that are not a field, by query parameter name: `{ expiring: { label:
    * 'Expiring', type: 'boolean' } }`. Each is in the Filters panel, in the URL
@@ -507,7 +511,10 @@ export interface NormalizedModule {
     columns: string[]
     search: string[]
     sort: { by: string; order: 'asc' | 'desc' }
+    /** The `ref`, `enum` and `boolean` ones; the date ranges are in `dateFilters`. */
     filters: string[]
+    /** The date ranges of `list.filters`, when there is any: `<param>From` and `<param>To` over `column`. */
+    dateFilters?: Array<{ param: string; column: string; type: 'date' | 'datetime' }>
     /** `list.extraFilters`, when there is any; `options` is unset for a boolean, whose `values` are `'true'` and `'false'`. */
     extraFilters?: Array<{ name: string; label: string; values: string[]; options?: Record<string, string> }>
     /** The status buttons, normalized: every group as `{ id, label, values }`, `more` and `tones` defaulted. */

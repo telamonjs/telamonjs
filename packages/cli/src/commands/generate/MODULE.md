@@ -366,6 +366,12 @@ place a boolean filter is accepted: `labels: { true, false }` names its two
 buttons (and the badge, as `<name>.options.<field>.true|false`), it takes no
 `groups` nor `more`, and `default`/`tones` use `'true'` and `'false'`.
 
+A `date` or `datetime` field of `list.filters`, or `createdAt`, is a `dateRange` of the
+Filters panel with presets: `<field>From` / `<field>To` (`createdFrom` / `createdTo`),
+inclusive, read by the list and the counts of the service base (`dateParam`: 400 for a
+value that is not a date) and covered by the generated spec. A `date` travels as
+`YYYY-MM-DD`, an instant as the start and the end of the user's days.
+
 `list.extraFilters: { expiring: { label, type: 'boolean' }, answeredDays: { label,
 options: { '7': '…', '30': '…' } } }` adds filters that are not a field: each is in the
 Filters panel (with or without `status`), in the URL and a chip while active. The query

@@ -174,7 +174,7 @@ validator); a definition uses the kind's name as `type`.
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
-| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`), `extraFilters` (filters that are not a field, see [below](#filters-that-are-not-a-field)), `rowHref` (`true`: a row links to the detail page, see [The dialogs](#the-dialogs)), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`; `date`/`datetime` fields and `createdAt`: a [date range](#date-ranges)), `extraFilters` (filters that are not a field, see [below](#filters-that-are-not-a-field)), `rowHref` (`true`: a row links to the detail page, see [The dialogs](#the-dialogs)), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
 | `detail` | `{ tabs: [{ id, label, order }], layout?, defaultTab? }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub. `layout`: `'tabs'` (default: horizontal tabs, each with its icon) or `'rail'` (the sections on a vertical rail with icons, `AdminPortal`, opening on an "All sections" launcher). `defaultTab` (rail only): the section a URL without `?tab` opens instead, `'data'`, a declared tab or a sub-resource's; the launcher stays on the rail at `?tab=all` (`all` is reserved). Needs the `@telamonjs/ui` that accepts `defaultTab` with `allowNone` |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write?, extra? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines. `extra`, `[{ code, description }]`, lists codes the module's hand-written code uses (a custom endpoint, the writes of a `readOnly` module): each gets a catalog line and is never dropped as a stale default |
@@ -333,6 +333,22 @@ The API answers `?<field>=<group id or value>` (a group expands to `in`) and
 its own status filter; the page sums a group's values. The groups live in the
 module's domain file (`<MODEL>_<FIELD>_GROUPS`), and the group labels in the
 messages (`<name>.statusGroups.<id>`).
+
+### Date ranges
+
+A `date` or `datetime` field in `list.filters`, or `createdAt`, is a date range:
+
+```ts
+list: { filters: ['status', 'dueOn', 'createdAt'] },
+```
+
+It is in the Filters panel (also without `status`), with shortcuts (today, yesterday, last
+7 and 30 days, this month, last month), in the URL and a removable chip while active. The
+API takes `?dueOnFrom=` and `?dueOnTo=` (`createdFrom` and `createdTo` for `createdAt`),
+either one alone too, both inclusive, in the list and in the status counts: `YYYY-MM-DD` for
+a `date`, an ISO 8601 instant with an offset for the others, whose days are the user's.
+Anything else answers 400. A name another filter already uses is refused when the definition
+loads. It needs `@telamonjs/ui` >= 1.74.0.
 
 ### Filters that are not a field
 
