@@ -598,6 +598,26 @@ export const tabs: DetailTab[] = [
   })
 })
 
+describe('planWeb — a generated tab the app registered with its own component', () => {
+  it.each([
+    ['one line', "  { id: 'access-entries', label: 'Access', order: 40, permission: 'communities.read', component: AccessPanel },"],
+    ['several lines', "  {\n    id: 'access-entries',\n    label: 'Access',\n    order: 40,\n    permission: 'communities.read',\n    component: AccessPanel,\n  },"],
+  ])('%s: neither the import nor a second entry comes back, and --check is clean', async (_, entry) => {
+    const root = copyFixture()
+    ;(await plan(root)).apply()
+    const path = join(root, 'apps/web/src/app/admin/communities/[id]/tabs.ts')
+    const own = readFileSync(path, 'utf-8')
+      .replace(/^import \{ AccessEntriesTab \}.*$/m, "import { AccessPanel } from '@/components/AccessPanel'")
+      .replace(/^ {2}\{ id: 'access-entries'.*$/m, entry)
+    expect(own).toContain(entry)
+    writeFileSync(path, own)
+    const again = await plan(root)
+    expect(again.warnings).toEqual([])
+    expect(again.read(path)).toBe(own)
+    expect(again.files.size).toBe(0)
+  })
+})
+
 describe('planWeb — per-namespace messages and a per-module menu folder', () => {
   let root: string
 

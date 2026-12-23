@@ -315,7 +315,8 @@ is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
 hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds
 that list; one line in the parent's `tabs.ts` registers it, gated by the child's
 read permission. `tabs.ts` is created once and only receives inserted lines, so a
-hand-written tab added the same way survives. `parent.standalone: false` drops
+hand-written tab added the same way survives, and so does a line of a generated
+tab pointed at your own component. `parent.standalone: false` drops
 the child's own page and menu entry.
 
 Each module also gets an integration spec, `generated/<name>.int.spec.ts`

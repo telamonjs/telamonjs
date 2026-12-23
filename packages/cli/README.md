@@ -222,6 +222,8 @@ are created when missing and never touched again. The seams:
   (columns, actions, a dialog's `headerConfig`, the view's `renderContent`).
 - **Owned tabs and `tabs.ts`**: tab stubs are yours to fill; `tabs.ts` only
   receives inserted lines, so hand-written tabs registered the same way stay.
+  To show a component of yours in a generated tab, change that line (same `id`)
+  and its import: only the line's `permission` is still written.
   Each generated line carries an `icon` (Lucide name): `FileText` for `data`, a
   sub-resource's module icon (its `menu.icon`, else its parent's) for its tab;
   give a stub or a hand-written tab its own `icon`, and `color` for the rail.

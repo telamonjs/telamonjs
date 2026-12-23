@@ -92,16 +92,22 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const permissionOf = (line: string) => line.match(/\bpermission: ('(?:[^'\\]|\\.)*')/)?.[1]
 
 /**
- * One tab into a `tabs.ts`: its import and its entry, each at its sorted place; an existing key is left alone but for its permission.
+ * One tab into a `tabs.ts`: its import and its entry, each at its sorted place. A tab whose id the file already has is left
+ * alone but for its permission: the app may have given it another component, so the generated one's import would be unused.
  * A file created before tab icons (no `icon?:` in its `DetailTab`) gets the entry without its icon: it keeps type-checking.
  */
 function insertTab(plan: GenerationPlan, path: string, tab: TabLine, manual: string): void {
+  const id = tab.entry.match(TAB_ENTRY)?.[1] ?? ''
+  // also an entry Prettier spread over several lines
+  const registered = new RegExp(`^\\s*(?:\\{ *)?id: '${escapeRegExp(id)}',`, 'm')
+  if (registered.test(plan.read(path) ?? '')) {
+    const permission = permissionOf(tab.entry)
+    if (permission) plan.setPermission(path, registered, permission)
+    return
+  }
   const line = /^\s*icon\?:/m.test(plan.read(path) ?? '') ? tab : { ...tab, entry: tab.entry.replace(/ icon: '[^']*',/, '') }
   plan.insertLine(path, { item: TAB_IMPORT, line: line.import }, manual)
   plan.insertLine(path, { start: /^export const tabs\b/, end: /^\]/, item: TAB_ENTRY, line: line.entry }, manual)
-  const id = line.entry.match(TAB_ENTRY)?.[1]
-  const permission = permissionOf(line.entry)
-  if (id && permission) plan.setPermission(path, new RegExp(`^\\s*\\{ id: '${escapeRegExp(id)}',`), permission)
 }
 
 /**
