@@ -163,6 +163,9 @@ async authorize(credentials) {
   `autoComplete="one-time-code"`) takes the focus. Spaces in a pasted code are dropped.
 - Submitting signs in again the same way (`signIn('credentials', ...)` or your `onSubmit`) with
   the identifier, the password and the code under `fieldName` (default `'code'`).
+- `codeLength: 6` draws one box per digit over that same input (paste, autofill and screen readers
+  still deal with one field) and sends the code by itself on the last digit. An incomplete code is
+  not sent, and a paste that is not a code is ignored. Leave it out when the code has letters.
 - `invalidCode` shows a localized "Invalid code" and keeps the code step, with the input cleared.
   So does the server asking for `code` again. `errorMessages` still overrides both by code.
 - A "Back" link returns to the first step with the identifier and password still filled in.
@@ -175,6 +178,7 @@ async authorize(credentials) {
 | `code` | `string`, the error code meaning "ask for the code" | required |
 | `invalidCode` | `string`, the error code meaning "wrong code" | — |
 | `fieldName` | `string`, the key the code is sent under | `'code'` |
+| `codeLength` | `number`, the digits of the code: one box each, sent on the last one | one text field |
 | `recovery` | `boolean \| { fieldName?: string }`, offers a recovery code | no recovery |
 | `label` | `I18nText`, the code input's label | localized "Verification code" |
 | `description` | `I18nText`, helper text under the code input | localized "Enter the code from your authenticator app." |

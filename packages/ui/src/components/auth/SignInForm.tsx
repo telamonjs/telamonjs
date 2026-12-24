@@ -7,11 +7,13 @@ import { signIn } from 'next-auth/react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { Eye, EyeOff } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '../../ui/input-otp'
 import { Label } from '../../ui/label'
 import { cn } from '../../utils'
 import { FieldError } from './FieldError'
@@ -53,6 +55,11 @@ export interface SignInFormSecondFactor {
   invalidCode?: string
   /** Key the code is sent under, next to the identifier and password. Default: `'code'`. */
   fieldName?: string
+  /**
+   * How many digits the code has (6 for TOTP): one box per digit, sent by itself on
+   * the last one. Only for a code of digits. Default: one text field, sent by the button.
+   */
+  codeLength?: number
   /** Offers "use a recovery code", sent under `fieldName` (default `'recoveryCode'`). */
   recovery?: boolean | { fieldName?: string }
   /** Label of the code input. Default: localized "Verification code". */
@@ -258,11 +265,14 @@ export function SignInForm({
     })
   )
 
+  const codeLength = step?.recovery ? undefined : secondFactor?.codeLength
+
   const submitFactor = (current: NonNullable<typeof step>) => {
     // An authenticator code may be pasted as "123 456"; a recovery code keeps its inner characters.
     const value = current.recovery ? factorCode.trim() : factorCode.replace(/\s/g, '')
-    if (!value) {
-      setFactorError(t('validation.required'))
+    // A short code is surely wrong, and a wrong code counts towards a lockout.
+    if (!value || (codeLength && value.length !== codeLength)) {
+      setFactorError(value && codeLength ? t('auth.secondFactorIncomplete', { count: codeLength }) : t('validation.required'))
       factorRef.current?.focus()
       return
     }
@@ -280,6 +290,14 @@ export function SignInForm({
   const identifierId = `${id}-identifier`
   const passwordId = `${id}-password`
   const factorId = `${id}-factor`
+  const factorProps = {
+    ref: factorRef,
+    id: factorId,
+    value: factorCode,
+    disabled: pending,
+    'aria-invalid': factorError ? true : undefined,
+    'aria-describedby': [`${factorId}-description`, factorError && `${factorId}-error`].filter(Boolean).join(' '),
+  }
 
   return (
     <form
@@ -310,21 +328,42 @@ export function SignInForm({
               ? t('auth.recoveryCodeLabel')
               : (text(secondFactor?.label) ?? t('auth.secondFactorLabel'))}
           </Label>
-          <Input
-            ref={factorRef}
-            id={factorId}
-            type='text'
-            inputMode={step.recovery ? 'text' : 'numeric'}
-            autoComplete={step.recovery ? 'off' : 'one-time-code'}
-            autoCapitalize='none'
-            autoCorrect='off'
-            spellCheck={false}
-            value={factorCode}
-            onChange={(e) => setFactorCode(e.target.value)}
-            disabled={pending}
-            aria-invalid={factorError ? true : undefined}
-            aria-describedby={[`${factorId}-description`, factorError && `${factorId}-error`].filter(Boolean).join(' ')}
-          />
+          {codeLength ? (
+            <InputOTP
+              {...factorProps}
+              maxLength={codeLength}
+              pattern={REGEXP_ONLY_DIGITS}
+              autoComplete='one-time-code'
+              containerClassName='w-full'
+              onChange={setFactorCode}
+              onComplete={() => submitFactor(step)}
+              // A paste replaces the code. Anything but a code ("1234-5678" may be a recovery
+              // code) is ignored: cut to the length, it would be sent as a wrong code.
+              pasteTransformer={(pasted) => {
+                const digits = pasted.replace(/[\s-]/g, '')
+                if (!/^\d+$/.test(digits) || digits.length > codeLength) return ''
+                factorRef.current?.select()
+                return digits
+              }}
+            >
+              <InputOTPGroup aria-hidden='true' className='w-full'>
+                {Array.from({ length: codeLength }, (_, index) => (
+                  <InputOTPSlot key={index} index={index} className='h-11 w-full text-base' />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
+          ) : (
+            <Input
+              {...factorProps}
+              type='text'
+              inputMode={step.recovery ? 'text' : 'numeric'}
+              autoComplete={step.recovery ? 'off' : 'one-time-code'}
+              autoCapitalize='none'
+              autoCorrect='off'
+              spellCheck={false}
+              onChange={(e) => setFactorCode(e.target.value)}
+            />
+          )}
           <p id={`${factorId}-description`} className='text-sm text-muted-foreground'>
             {step.recovery
               ? t('auth.recoveryCodeDescription')

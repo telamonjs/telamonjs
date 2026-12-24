@@ -19,6 +19,7 @@ export const auth = {
   secondFactorLabel: 'Verification code',
   secondFactorDescription: 'Enter the code from your authenticator app.',
   secondFactorInvalid: 'Invalid code. Please try again.',
+  secondFactorIncomplete: 'Enter the {count} digits of the code.',
   secondFactorSubmit: 'Verify',
   secondFactorBack: 'Back',
   recoveryCodeLabel: 'Recovery code',

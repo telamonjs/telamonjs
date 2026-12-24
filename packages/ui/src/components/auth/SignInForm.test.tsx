@@ -523,6 +523,97 @@ describe('SignInForm', () => {
       })
     })
 
+    describe('codeLength (boxes)', () => {
+      const boxed = { ...mfa, codeLength: 6 }
+      const code = () => screen.getByLabelText('Código de verificação')
+      // jsdom has no layout: input-otp asks for it to make room for a password manager's badge
+      beforeEach(() => {
+        document.elementFromPoint = () => null
+      })
+
+      it('shows one box per digit over a single focused one-time-code input', async () => {
+        const { container } = render(<SignInForm secondFactor={boxed} />)
+        await toCodeStep()
+        expect(screen.getAllByRole('textbox')).toEqual([code()])
+        expect(code()).toHaveAttribute('autocomplete', 'one-time-code')
+        expect(code()).toHaveAttribute('inputmode', 'numeric')
+        expect(code()).toHaveAttribute('maxlength', '6')
+        await waitFor(() => expect(code()).toHaveFocus())
+        expect(code()).toHaveAccessibleDescription('Digite o código do seu aplicativo autenticador.')
+        // the boxes only draw the digits: a screen reader reads the field alone
+        const boxes = container.querySelector('[data-input-otp-container] > [aria-hidden="true"]')
+        expect(boxes?.children).toHaveLength(6)
+        expect(await axe(container)).toHaveNoViolations()
+      })
+
+      it('sends the code by itself on the last digit, once', async () => {
+        render(<SignInForm secondFactor={boxed} />)
+        const user = await toCodeStep()
+        await user.type(code(), '12345')
+        expect(signIn).toHaveBeenCalledTimes(1)
+        await user.type(code(), '6')
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/'))
+        expect(signIn).toHaveBeenCalledTimes(2)
+        expect(signIn.mock.calls[1][1]).toMatchObject({ email: 'ana@example.com', password: 'secret', code: '123456' })
+      })
+
+      it('a pasted "123 456" replaces what was typed, and is sent', async () => {
+        render(<SignInForm secondFactor={boxed} />)
+        const user = await toCodeStep()
+        await user.type(code(), '99')
+        await user.paste('123 456')
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn).toHaveBeenCalledTimes(2)
+        expect(signIn.mock.calls[1][1]).toMatchObject({ code: '123456' })
+      })
+
+      it.each(['1234-5678', 'ab12-cd34-ef56'])('never cuts a longer paste into a code (%s)', async (pasted) => {
+        render(<SignInForm secondFactor={boxed} />)
+        const user = await toCodeStep()
+        await user.click(code())
+        await user.paste(pasted)
+        expect(code()).toHaveValue('')
+        expect(signIn).toHaveBeenCalledTimes(1)
+      })
+
+      it('an incomplete code is not sent', async () => {
+        render(<SignInForm secondFactor={boxed} />)
+        const user = await toCodeStep()
+        await user.type(code(), '123')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        expect(await screen.findByText('Digite os 6 dígitos do código.')).toBeInTheDocument()
+        expect(code()).toHaveAttribute('aria-invalid', 'true')
+        expect(code()).toHaveValue('123')
+        expect(signIn).toHaveBeenCalledTimes(1)
+      })
+
+      it('a wrong code empties the boxes and waits for a whole new code', async () => {
+        render(<SignInForm secondFactor={boxed} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await user.type(code(), '000000')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido')
+        expect(code()).toHaveValue('')
+        await waitFor(() => expect(code()).toHaveFocus())
+        expect(signIn).toHaveBeenCalledTimes(2)
+        await user.type(code(), '123456')
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn).toHaveBeenCalledTimes(3)
+      })
+
+      it('the recovery code has no boxes and is only sent by the button', async () => {
+        const { container } = render(<SignInForm secondFactor={{ ...boxed, recovery: true }} />)
+        const user = await toCodeStep()
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        expect(container.querySelector('[data-input-otp]')).toBeNull()
+        await user.type(screen.getByLabelText('Código de recuperação'), '12345678')
+        expect(signIn).toHaveBeenCalledTimes(1)
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn.mock.calls[1][1]).toMatchObject({ recoveryCode: '12345678' })
+      })
+    })
+
     describe('Accessibility', () => {
       it('has no axe violations on the code step, idle, with a field error and with a wrong code', async () => {
         const { container } = render(<SignInForm secondFactor={{ ...mfa, recovery: true }} />)
