@@ -90,6 +90,14 @@ describe('FileUpload', () => {
       expect(screen.getByText('Apenas 1 arquivo')).toBeInTheDocument()
     })
 
+    it('shows the whole name of a file on hover, and puts the files under a narrow drop zone', () => {
+      const name = 'monthly-statement-december-final.pdf'
+      render(<FileUpload value={[new File(['x'], name, { type: 'application/pdf' })]} />)
+      expect(screen.getByText(name)).toHaveAttribute('title', name)
+      // columns by the room there is, not by the screen: never two that do not fit
+      expect(screen.getByText(name).closest('.grid')).toHaveClass('grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]')
+    })
+
     it('the helper text wraps inside a narrow drop zone', () => {
       render(<FileUpload accept='.pdf' />)
       const line = screen.getByText(/Extensões/)
