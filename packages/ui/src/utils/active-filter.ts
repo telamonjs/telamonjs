@@ -34,7 +34,7 @@ export interface ActiveFilterOptions
 export function activeFilter(
   key = 'active',
   { labels = {}, allValue = 'all', options, ...rest }: ActiveFilterOptions = {}
-): ToolbarFilterConfig {
+): ToolbarFilterConfig & { options: ToolbarFilterOption[] } {
   const generated: ToolbarFilterOption[] = [
     { value: allValue, label: labels.all ?? msg('telamonjs.list.all') },
     { value: 'true', label: labels.active ?? msg('telamonjs.list.activeFilterActive') },

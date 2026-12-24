@@ -180,8 +180,19 @@ export interface ToolbarFilterConfig {
   key: string
   /** Label for accessibility */
   label: I18nText
-  /** Filter options */
-  options: ToolbarFilterOption[]
+  /**
+   * Filter options. With `loadOptions` it is optional and holds the fixed ones, shown
+   * before the loaded ones: the "no filter" choice first (default: "All").
+   */
+  options?: ToolbarFilterOption[]
+  /**
+   * Options that come from the server (clients, units), after the fixed `options`.
+   * `displayMode: 'select'` only. Loaded through React Query when the select first opens,
+   * or at once when the value (e.g. from the URL) is not a fixed option: the trigger shows
+   * the "no filter" wording until its label arrives. More than 10 options get a search
+   * field, over what was loaded: it is not a server search.
+   */
+  loadOptions?: () => Promise<ToolbarFilterOption[]>
   /**
    * Initial value (default: first option). With `allValue` set it applies even
    * when it is the first option.

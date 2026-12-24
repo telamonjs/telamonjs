@@ -26,7 +26,7 @@ export function isFilterReset(
 const hasOwnDefault = (f: FilterRules | undefined): boolean =>
   Boolean(f?.defaultValue) &&
   f!.defaultValue !==
-    (f!.allValue !== undefined ? f!.allValue : f!.options[0]?.value)
+    (f!.allValue !== undefined ? f!.allValue : f!.options?.[0]?.value)
 
 /** Toolbar selection → query filters: drops the "no filter" values */
 export function toolbarQueryFilters(

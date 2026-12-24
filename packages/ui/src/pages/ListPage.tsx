@@ -542,6 +542,7 @@ export function ListPage<TData>({
           {ownToolbar && (
             <ListPageToolbar<TData>
               list={toolbarList}
+              queryKey={config.query.queryKey}
               toolbarPrepend={toolbarPrepend}
               toolbarContent={resolvedToolbarContent}
               filtersPanel={filtersPanel}

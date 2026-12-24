@@ -1,8 +1,9 @@
 'use client'
 
 import { prefetchCreateDialog } from './prefetch-create-dialog'
-import { Children, Fragment, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Children, Fragment, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
+import type { QueryKey } from '@tanstack/react-query'
 import { TabToolbar, type TabToolbarCollapseStage } from '../../components/toolbar/TabToolbar'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, msg } from '../../i18n/msg'
@@ -42,6 +43,7 @@ import {
   X,
 } from 'lucide-react'
 import { resolveColumns } from './resolve-columns'
+import { ToolbarFilterSelect } from './ToolbarFilterSelect'
 import type { ActiveFilterChip } from './types'
 import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
 import { SHEET_CLOSE_TARGET } from '../../components/dialog/mobile-fullscreen'
@@ -86,6 +88,8 @@ const EDITABLE = 'input, textarea, select, [contenteditable="true"]'
 
 interface ListPageToolbarProps<TData> {
   list: ListConfig<TData>
+  /** `query.queryKey` of the list: the options of a filter with `loadOptions` are cached under it */
+  queryKey?: QueryKey
   /** Custom React content to render BEFORE search (e.g. DateRange picker) */
   toolbarPrepend?: ReactNode
   /** Custom React content to render after filters, before Spacer */
@@ -129,6 +133,7 @@ interface ListPageToolbarProps<TData> {
  */
 export function ListPageToolbar<TData>({
   list,
+  queryKey = [],
   toolbarPrepend,
   toolbarContent,
   localSearch,
@@ -193,11 +198,11 @@ export function ListPageToolbar<TData>({
   )
   // Options marked `more` live in the Filters panel; the active one is a chip
   const moreFilters = (list.toolbar?.filters ?? [])
-    .map(f => ({ f, more: f.options.filter(o => o.more) }))
+    .map(f => ({ f, more: (f.options ?? []).filter(o => o.more) }))
     .filter(x => x.more.length > 0)
   // "No filter" choice: `allValue` when declared, else the first option
   const resetOf = (f: ToolbarFilterConfig) =>
-    f.allValue ?? f.options[0]?.value ?? ''
+    f.allValue ?? f.options?.[0]?.value ?? ''
   const valueOf = (f: ToolbarFilterConfig) =>
     toolbarFilters[f.key] || f.defaultValue || resetOf(f)
   const moreChips: ActiveFilterChip[] = moreFilters.flatMap(({ f, more }) => {
@@ -213,6 +218,16 @@ export function ListPageToolbar<TData>({
       : []
   })
   const chips = [...moreChips, ...activeFilters]
+  const ignoredLoad = (list.toolbar?.filters ?? [])
+    .filter(f => f.loadOptions && f.displayMode !== 'select')
+    .map(f => f.key)
+    .join(', ')
+  useEffect(() => {
+    if (!ignoredLoad || process.env.NODE_ENV === 'production') return
+    console.warn(
+      `[telamonjs] \`loadOptions\` needs \`displayMode: 'select'\`: ignored on the toolbar filter(s) ${ignoredLoad}.`
+    )
+  }, [ignoredLoad])
   // Desktop row too narrow (`TabToolbar collapse='auto'`), in stages: the select
   // filters move into the Filters panel ('filters'), then the counter, Export and
   // Refresh into the "⋯" menu ('actions'); TabToolbar does the status buttons and the wrap
@@ -396,16 +411,12 @@ export function ListPageToolbar<TData>({
                   <div className='mt-4 flex flex-col items-stretch gap-4'>
                     {toolbarPrepend}
                     {selectFilters.map(filter => (
-                      <TabToolbar.FilterSelect
+                      <ToolbarFilterSelect
                         key={filter.key}
-                        options={filter.options.map(o => ({
-                          ...o,
-                          label: text(o.label) ?? '',
-                        }))}
+                        filter={filter}
+                        queryKey={queryKey}
                         value={valueOf(filter)}
                         onChange={value => onFilterChange(filter.key, value)}
-                        helpTarget={filter.helpTarget}
-                        label={text(filter.label)}
                         className={cn(
                           'h-10 w-full justify-start',
                           filter.className
@@ -427,7 +438,7 @@ export function ListPageToolbar<TData>({
                 // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid internally (TabToolbar.tsx)
                 <TabToolbar.FilterButtons
                   key={filter.key}
-                  options={filter.options
+                  options={(filter.options ?? [])
                     .filter(o => !o.more)
                     .map(o => ({ ...o, label: text(o.label) ?? '' }))}
                   value={valueOf(filter)}
@@ -555,28 +566,25 @@ export function ListPageToolbar<TData>({
         {list.toolbar?.filters && list.toolbar.filters.length > 0 && (
           <div className='flex items-center gap-2 col-span-2 lg:contents'>
             {list.toolbar.filters.filter(f => !panelSelects.includes(f)).map((filter, index) => {
-              const resolvedOptions = filter.options.map(o => ({
-                ...o,
-                label: text(o.label) ?? '',
-              }))
               return (
                 <Fragment key={filter.key}>
                   {index > 0 && (
                     <div className='w-px h-5 bg-border self-center hidden lg:block' />
                   )}
                   {filter.displayMode === 'select' ? (
-                    <TabToolbar.FilterSelect
-                      options={resolvedOptions}
+                    <ToolbarFilterSelect
+                      filter={filter}
+                      queryKey={queryKey}
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
-                      helpTarget={filter.helpTarget}
-                      label={text(filter.label)}
                       className={filter.className}
                     />
                   ) : (
                     // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid internally (TabToolbar.tsx)
                     <TabToolbar.FilterButtons
-                      options={resolvedOptions.filter(o => !o.more)}
+                      options={(filter.options ?? [])
+                        .filter(o => !o.more)
+                        .map(o => ({ ...o, label: text(o.label) ?? '' }))}
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
                       helpTarget={filter.helpTarget}
@@ -643,12 +651,11 @@ export function ListPageToolbar<TData>({
                   <div className='text-xs font-medium text-muted-foreground'>
                     {text(filter.label)}
                   </div>
-                  <TabToolbar.FilterSelect
-                    options={filter.options.map(o => ({ ...o, label: text(o.label) ?? '' }))}
+                  <ToolbarFilterSelect
+                    filter={filter}
+                    queryKey={queryKey}
                     value={valueOf(filter)}
                     onChange={value => onFilterChange(filter.key, value)}
-                    helpTarget={filter.helpTarget}
-                    label={text(filter.label)}
                     className='w-full'
                   />
                 </div>

@@ -3223,6 +3223,30 @@ counts follow the search, the other filters and the list's invalidations:
 }
 ```
 
+### Options that come from the server (`loadOptions`)
+
+A filter by client or by unit takes `loadOptions` instead of a hook in the page. It needs
+`displayMode: 'select'` (ignored on buttons, with a warning in development):
+
+```tsx
+{
+  key: 'client',
+  label: 'Client',
+  displayMode: 'select',
+  loadOptions: () => clientsApi.options(), // resolves [{ value: '7', label: 'Acme' }, ...]
+  options: [{ value: 'all', label: 'All clients' }], // optional: the fixed ones, shown first
+}
+```
+
+- The options load when the select first opens and stay cached for five minutes under the list's
+  `queryKey`, so invalidating the list also refreshes them. Loading and errors (with a retry) show
+  inside the menu.
+- Without `options` the "no filter" choice reads "All".
+- A value that came from the URL loads them at once. Until its label arrives the button shows the
+  "no filter" wording, never the raw id; the rows are already filtered.
+- Past 10 options the menu has a search field. It searches what was loaded: it is not a server
+  search, so keep it to lists that fit in one request.
+
 ### One status, three places (`defineStatus`)
 
 A status field shows up as the toolbar buttons (a dot per value), the column (a `StatusBadge`)
@@ -10506,7 +10530,7 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
 | `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row) |
-| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option | `options`, `value`, `onChange`, `label?` |
+| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |

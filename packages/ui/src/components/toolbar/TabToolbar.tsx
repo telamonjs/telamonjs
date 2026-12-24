@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Filter,
   Check,
+  LoaderIcon,
 } from 'lucide-react'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
@@ -24,6 +25,7 @@ import {
 } from '../../ui/select'
 import { Skeleton } from '../../ui/skeleton'
 import { cn } from '../../utils'
+import { fold } from '../../utils/fold'
 import { observeFit } from '../../utils/observe-fit'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
@@ -818,6 +820,9 @@ export interface FilterSelectOption {
   count?: number
 }
 
+/** From how many options on a `searchable` select shows its search field */
+const SEARCH_FROM = 11
+
 function TabToolbarFilterSelect({
   options,
   value,
@@ -825,6 +830,11 @@ function TabToolbarFilterSelect({
   label,
   className,
   helpTarget,
+  searchable = false,
+  loading = false,
+  error = false,
+  onRetry,
+  onOpenChange,
 }: {
   options: FilterSelectOption[]
   value: string
@@ -833,11 +843,28 @@ function TabToolbarFilterSelect({
   className?: string
   /** Renders `data-help-target`: a help step's "Show on screen" can point here. */
   helpTarget?: string
+  /** A search field over the options once there are more than 10 (accents and case ignored) */
+  searchable?: boolean
+  /** The rest of `options` is on its way: said in the menu and on the trigger */
+  loading?: boolean
+  /** The rest of `options` failed to load: said in the menu, with a retry when there is `onRetry` */
+  error?: boolean
+  onRetry?: () => void
+  /** Told when the menu opens and closes, e.g. to load the options on the first opening */
+  onOpenChange?: (open: boolean) => void
 }) {
   const t = useTelamonjsT()
   const text = useText()
   const format = useFormat()
-  const { open, setOpen, triggerProps, contentProps } = useHoverPopover()
+  const [search, setSearch] = React.useState('')
+  const { open, setOpen, triggerProps, contentProps } = useHoverPopover({
+    onOpenChange: next => {
+      if (!next) setSearch('')
+      onOpenChange?.(next)
+    },
+    // someone is typing: the pointer may rest anywhere
+    keepOpen: () => search !== '',
+  })
 
   // First option is "all" — used as reset value
   const allOption = options[0]
@@ -848,6 +875,11 @@ function TabToolbarFilterSelect({
   // drawn there), and it has to read as something once they collapse into this
   const allLabel = text(allOption?.label) || t('list.all')
   const displayLabel = selectedOption ? text(selectedOption.label) : allLabel
+  const hasSearch = searchable && options.length >= SEARCH_FROM
+  const labelOf = (opt: FilterSelectOption) => (opt === allOption ? allLabel : (text(opt.label) ?? ''))
+  const shown = search
+    ? options.filter(opt => fold(labelOf(opt)).includes(fold(search.trim())))
+    : options
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -862,8 +894,13 @@ function TabToolbarFilterSelect({
           )}
           data-testid='toolbar-filter-select-trigger'
           data-help-target={helpTarget}
+          aria-busy={loading || undefined}
         >
-          <Filter className='h-3 w-3 text-muted-foreground' />
+          {loading ? (
+            <LoaderIcon className='h-3 w-3 animate-spin text-muted-foreground' />
+          ) : (
+            <Filter className='h-3 w-3 text-muted-foreground' />
+          )}
           {label && (
             <span className='text-muted-foreground'>{text(label)}:</span>
           )}
@@ -875,60 +912,107 @@ function TabToolbarFilterSelect({
               )}
             />
           )}
-          <span>{displayLabel}</span>
+          <span className={cn(searchable && 'max-w-48 truncate')}>{displayLabel}</span>
           <ChevronDown className='h-3 w-3 text-muted-foreground' />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align='start'
-        className='w-auto min-w-[160px] p-1'
+        className={cn(
+          'flex max-h-[min(24rem,var(--radix-popover-content-available-height))] w-auto min-w-[160px] flex-col p-1',
+          searchable && 'max-w-[min(20rem,90vw)]',
+          // filtering must not change the width
+          hasSearch && 'w-72'
+        )}
         {...contentProps}
       >
-        {options.map(opt => {
-          const isActive =
-            value === opt.value || (!selectedOption && opt === allOption)
-          const isAllOption = opt === allOption
+        {hasSearch && (
+          <div className='relative mb-1 shrink-0'>
+            <Search className='absolute left-2 top-3 h-3.5 w-3.5 text-muted-foreground md:top-2' />
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={t('business.selector.searchPlaceholder')}
+              aria-label={t('business.selector.searchAria')}
+              className='h-10 pl-7 text-base md:h-8 md:text-xs'
+              data-testid='filter-select-search'
+            />
+          </div>
+        )}
+        <div className='min-h-0 overflow-y-auto'>
+          {shown.map(opt => {
+            const isActive =
+              value === opt.value || (!selectedOption && opt === allOption)
+            const isAllOption = opt === allOption
 
-          return (
-            <button
-              key={opt.value}
-              aria-pressed={isActive}
-              onClick={() => {
-                onChange(
-                  isAllOption
-                    ? allOption.value
-                    : value === opt.value
+            return (
+              <button
+                key={opt.value}
+                aria-pressed={isActive}
+                onClick={() => {
+                  onChange(
+                    isAllOption
                       ? allOption.value
-                      : opt.value
-                )
-                setOpen(false)
-              }}
-              className={cn(
-                'flex items-center gap-2 w-full px-2 py-1.5 text-xs rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors',
-                isActive && 'bg-accent/50 font-medium'
-              )}
-              data-testid={`filter-select-option-${opt.value}`}
-            >
-              {opt.dot && (
-                <span
-                  className={cn('h-2 w-2 rounded-full shrink-0', opt.dot)}
-                />
-              )}
-              {!opt.dot && <span className='w-2' />}
-              <span className='flex-1 text-left'>{isAllOption ? allLabel : text(opt.label)}</span>
-              {opt.count !== undefined && (
-                <span className='text-[10px] font-semibold text-muted-foreground tabular-nums'>
-                  {format.number(opt.count)}
-                </span>
-              )}
-              {isActive ? (
-                <Check className='h-3 w-3 shrink-0' />
-              ) : (
-                <span className='w-3 shrink-0' />
-              )}
-            </button>
-          )
-        })}
+                      : value === opt.value
+                        ? allOption.value
+                        : opt.value
+                  )
+                  setOpen(false)
+                }}
+                className={cn(
+                  'flex items-center gap-2 w-full px-2 py-1.5 text-xs rounded-sm hover:bg-accent hover:text-accent-foreground transition-colors',
+                  isActive && 'bg-accent/50 font-medium'
+                )}
+                data-testid={`filter-select-option-${opt.value}`}
+              >
+                {opt.dot && (
+                  <span
+                    className={cn('h-2 w-2 rounded-full shrink-0', opt.dot)}
+                  />
+                )}
+                {!opt.dot && <span className='w-2' />}
+                <span className='min-w-0 flex-1 text-left [overflow-wrap:anywhere]'>{labelOf(opt)}</span>
+                {opt.count !== undefined && (
+                  <span className='text-[10px] font-semibold text-muted-foreground tabular-nums'>
+                    {format.number(opt.count)}
+                  </span>
+                )}
+                {isActive ? (
+                  <Check className='h-3 w-3 shrink-0' />
+                ) : (
+                  <span className='w-3 shrink-0' />
+                )}
+              </button>
+            )
+          })}
+        </div>
+        {search && shown.length === 0 && (
+          <p role='status' className='px-2 py-3 text-center text-xs text-muted-foreground'>
+            {t('business.selector.noOptions')}
+          </p>
+        )}
+        {loading && (
+          <p role='status' className='flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground'>
+            <LoaderIcon className='h-3 w-3 animate-spin' />
+            {t('common.loading')}
+          </p>
+        )}
+        {error && !loading && (
+          <div role='alert' className='flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-destructive'>
+            {t('business.selector.loadError')}
+            {onRetry && (
+              <Button
+                variant='outline'
+                size='sm'
+                className='h-10 md:h-7 text-xs text-foreground'
+                onClick={onRetry}
+                data-testid='filter-select-retry'
+              >
+                {t('common.retry')}
+              </Button>
+            )}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   )
