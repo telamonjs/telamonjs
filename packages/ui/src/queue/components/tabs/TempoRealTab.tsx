@@ -145,9 +145,11 @@ function formatTimestamp(
 function QueuesPanel({
   onAction,
   moduleIcons,
+  rowAction,
 }: {
   onAction: (action: QueueAction) => Promise<void>
   moduleIcons?: Record<string, QueueModuleIcon>
+  rowAction?: (queueName: string) => React.ReactNode
 }) {
   const t = useTelamonjsT()
   const titleId = useId()
@@ -180,6 +182,7 @@ function QueuesPanel({
             moduleIcons={moduleIcons}
             onAction={onAction}
             onRefresh={() => refetch()}
+            rowAction={rowAction}
           />
         )}
       </div>
@@ -521,6 +524,8 @@ interface TempoRealTabProps {
   active?: boolean
   /** Timeline poll interval in ms while SSE is down (default: 2000) */
   pollInterval?: number
+  /** The app's own button or link in the open row of a queue */
+  rowAction?: (queueName: string) => React.ReactNode
 }
 
 export default function TempoRealTab({
@@ -528,6 +533,7 @@ export default function TempoRealTab({
   moduleIcons,
   active = true,
   pollInterval,
+  rowAction,
 }: TempoRealTabProps) {
   'use no memo' // useVirtualizer (TanStack) is incompatible with the compiler
   const t = useTelamonjsT()
@@ -642,7 +648,7 @@ export default function TempoRealTab({
   return (
     <div className='grid h-full min-h-0 grid-cols-1 gap-0 lg:grid-cols-[2fr_3fr]'>
       {/* Left: Queues (isolated — subscribes to stats independently) */}
-      <QueuesPanel onAction={handleQueueAction} moduleIcons={moduleIcons} />
+      <QueuesPanel onAction={handleQueueAction} moduleIcons={moduleIcons} rowAction={rowAction} />
 
       {/* Right: Stats + Timeline */}
       <div className='relative flex flex-col overflow-hidden'>

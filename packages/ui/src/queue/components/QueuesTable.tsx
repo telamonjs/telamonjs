@@ -4,7 +4,7 @@
  * QueuesTable - Flat accordion queue listing grouped by module
  */
 
-import React, { useState, useMemo } from 'react'
+import React, { useId, useState, useMemo } from 'react'
 import {
   Play,
   Pause,
@@ -27,10 +27,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '../../ui/alert-dialog'
-import type { QueueHealth, QueueHealthStatus, QueueStats } from '../types'
+import type { JobInfo, QueueHealth, QueueHealthStatus, QueueStats } from '../types'
 import DispatchJobModal from './DispatchJobModal'
 import JobsListModal from './JobsListModal'
 import FailureGroupsModal from './FailureGroupsModal'
+import JobDetailModal from './JobDetailModal'
+import { QueueRunDetails } from './QueueRunDetails'
+import { OPEN_ROW_CLASS } from '../../data/row-expand'
+import { useEscapeToClose } from '../hooks/use-escape-to-close'
 import { useQueueLabels } from './labels-context'
 import { ModuleIcon, type QueueModuleIcon } from './module-icon'
 import { useQueueApi } from '../api/provider'
@@ -60,6 +64,11 @@ interface QueuesTableProps {
   className?: string
   /** Custom module icons (emoji, node or icon component) for visual differentiation */
   moduleIcons?: Record<string, QueueModuleIcon>
+  /**
+   * A button or link of your own in the row that opens in place, after the built-in ones.
+   * Also drawn when read-only: the app decides. `null` draws nothing.
+   */
+  rowAction?: (queueName: string) => React.ReactNode
 }
 
 export type QueueAction =
@@ -172,7 +181,8 @@ export default React.memo(function QueuesTable({
   onAction,
   onRefresh,
   className,
-  moduleIcons: moduleIconsProp
+  moduleIcons: moduleIconsProp,
+  rowAction
 }: QueuesTableProps) {
   const t = useTelamonjsT()
   const readOnly = useQueueReadOnly()
@@ -192,6 +202,11 @@ export default React.memo(function QueuesTable({
   const [jobsFilter, setJobsFilter] = useState<QueueJobsFilter | null>(null)
   const [confirmAction, setConfirmAction] = useState<PendingAction | null>(null)
   const [failuresQueue, setFailuresQueue] = useState<string | null>(null)
+  const [openQueues, setOpenQueues] = useState<Set<string>>(new Set())
+  const [viewedRun, setViewedRun] = useState<JobInfo | null>(null)
+  const closeRun = () => setViewedRun(null)
+  useEscapeToClose(!!viewedRun, closeRun)
+  const baseId = useId()
 
   const groupedQueues = useMemo(() => {
     const grouped = (queues || []).reduce(
@@ -206,6 +221,12 @@ export default React.memo(function QueuesTable({
     // Same group order as the Configuration tab
     return orderModules(Object.keys(grouped)).map(m => [m, grouped[m]] as const)
   }, [queues, orderModules])
+
+  const toggleQueue = (name: string) => {
+    const next = new Set(openQueues)
+    if (!next.delete(name)) next.add(name)
+    setOpenQueues(next)
+  }
 
   const toggleModule = (module: string) => {
     const newExpanded = new Set(expandedModules)
@@ -333,14 +354,20 @@ export default React.memo(function QueuesTable({
 
               {/* Queue Items */}
               {isExpanded && (
-                <div className="border-t bg-muted/10 overflow-x-auto">
+                // inline-size container: an open row is as wide as this box (100cqw), not as the table.
+                // y hidden: the touch area of the last arrow is taller than its row
+                <div className="border-t bg-muted/10 overflow-x-auto overflow-y-hidden [container-type:inline-size]">
                   {/* Fixed layout + fixed column widths: every group's columns line up.
                       The Queue column takes the rest of the panel (~160px in the 665px
                       Real-time panel at 1920px); the min-width keeps 8rem for it and
                       only scrolls in panels narrower than that. */}
                   <table
                     data-testid={`queue-table-${module}`}
-                    className={cn('w-full table-fixed text-sm', health ? 'min-w-[39.5rem]' : 'min-w-[30rem]')}
+                    className={cn(
+                      'w-full table-fixed text-sm',
+                      // below md the touch area of the arrow takes 1.75rem more
+                      health ? 'min-w-[39.5rem] max-md:min-w-[41.25rem]' : 'min-w-[30rem] max-md:min-w-[31.75rem]'
+                    )}
                   >
                     <thead>
                       <tr className="border-b text-muted-foreground text-xs">
@@ -399,19 +426,48 @@ export default React.memo(function QueuesTable({
                       {moduleQueues.map((queue) => {
                         const h = health?.get(queue.name)
                         const meta = statusMeta[h?.status ?? 'ok']
+                        // Nothing to show for a queue that never ran
+                        const canOpen = Boolean(
+                          queue.completed || queue.failed || h?.lastCompletedAt || h?.lastFailedAt
+                        )
+                        const isOpen = canOpen && openQueues.has(queue.name)
+                        const detailsLabel = t('list.rowDetailsOf', { label: jobLabel(queue.name, queue.displayName) })
+                        const detailsId = `${baseId}${encodeURIComponent(queue.name)}`
                         return (
+                        <React.Fragment key={queue.name}>
                         <tr
-                          key={queue.name}
                           className={cn(
-                            'hover:bg-muted/30 transition-colors',
+                            'transition-colors',
+                            isOpen ? OPEN_ROW_CLASS : 'hover:bg-muted/30',
                             queue.paused && 'opacity-50'
                           )}
                         >
-                          <td className="px-3 py-1.5">
+                          <td className="py-1.5 pl-1.5 pr-3 max-md:pl-0">
+                            <div className="flex items-center gap-1">
+                            {/* Kept without the arrow too, so the names line up */}
+                            <span className="flex w-4 shrink-0 justify-center max-md:w-11">
+                              {canOpen && (
+                                <button
+                                  type="button"
+                                  aria-expanded={isOpen}
+                                  aria-controls={isOpen ? detailsId : undefined}
+                                  aria-label={detailsLabel}
+                                  onClick={() => toggleQueue(queue.name)}
+                                  data-testid={`queue-open-${queue.name}`}
+                                  // The look of the arrow of the lists (RowExpandArrow); 44x44 to the touch below md
+                                  className="relative -m-1 block rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:text-primary max-md:after:absolute max-md:after:left-1/2 max-md:after:top-1/2 max-md:after:h-11 max-md:after:w-11 max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2 max-md:after:content-['']"
+                                >
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', !isOpen && '-rotate-90')}
+                                  />
+                                </button>
+                              )}
+                            </span>
                             <button
                               onClick={() => setSelectedQueue(queue)}
                               data-testid={`queue-detail-${queue.name}`}
-                              className="block text-left group max-w-full"
+                              className="block min-w-0 text-left group max-w-full"
                             >
                               {/* Wraps: badges drop below the name instead of squeezing it to nothing */}
                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
@@ -450,6 +506,7 @@ export default React.memo(function QueuesTable({
                                 )}
                               </div>
                             </button>
+                            </div>
                           </td>
                           {health && (
                             <>
@@ -756,6 +813,27 @@ export default React.memo(function QueuesTable({
                             )}
                           </td>
                         </tr>
+                        {isOpen && (
+                          <tr id={detailsId}>
+                            <td colSpan={health ? 9 : 7} className="p-0">
+                              {/* sticky: a wide table scrolls behind it, as in the lists (OpenRow) */}
+                              <div
+                                role="group"
+                                aria-label={detailsLabel}
+                                className="sticky left-0 z-0 w-[100cqw] border-l-[3px] border-primary bg-muted/30 py-3 pl-6 pr-3 max-md:pl-3"
+                              >
+                                <QueueRunDetails
+                                  queue={queue}
+                                  streak={h?.failureStreak}
+                                  onRunNow={() => setSelectedQueue(queue)}
+                                  onViewRun={setViewedRun}
+                                  rowAction={rowAction}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                         )
                       })}
                     </tbody>
@@ -788,6 +866,9 @@ export default React.memo(function QueuesTable({
         queueName={failuresQueue}
         onClose={() => setFailuresQueue(null)}
       />
+
+      {/* One run of an open row */}
+      <JobDetailModal job={viewedRun} onClose={closeRun} />
 
       {/* Confirm Dialog for destructive actions */}
       <AlertDialog

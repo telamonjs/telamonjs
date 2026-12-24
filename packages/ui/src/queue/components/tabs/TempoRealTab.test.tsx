@@ -171,7 +171,7 @@ function makeMockAdapter(overrides: Partial<Adapter> = {}): Adapter {
 
 function renderTab(
   adapterOverrides: Partial<Adapter> = {},
-  componentProps: { enableSSE?: boolean; moduleIcons?: Record<string, string> } = {}
+  componentProps: { enableSSE?: boolean; moduleIcons?: Record<string, string>; rowAction?: (queueName: string) => React.ReactNode } = {}
 ) {
   const adapter = makeMockAdapter(adapterOverrides)
   const queryClient = new QueryClient({
@@ -751,6 +751,14 @@ describe('TempoRealTab', () => {
       renderTab()
       await screen.findByText('gateway')
       expect(screen.queryByTestId('queue-module-status-gateway')).not.toBeInTheDocument()
+    })
+
+    it('draws rowAction in the open row of a queue', async () => {
+      const user = userEvent.setup()
+      renderTab({}, { rowAction: name => <a href={`/runs/${name}`}>Open runs</a> })
+      await user.click(await screen.findByTestId('queue-module-toggle-gateway'))
+      await user.click(screen.getByRole('button', { name: 'Detalhes: Process Data' }))
+      expect(screen.getByRole('link', { name: 'Open runs' })).toHaveAttribute('href', '/runs/gateway_process-data')
     })
 
     it('forwards moduleIcons to the queues table', async () => {

@@ -90,6 +90,12 @@ export interface QueueHealth {
   lastFailedAt: number | null
   completedLastHour: number
   failedLastHour: number
+  /**
+   * Jobs that failed in a row after the last completed one, however old: how many, since when,
+   * and whether retention may have removed older ones (`atLeast`). `null` when there is no
+   * streak to tell. Absent when the server's `@telamonjs/queue` is older than this field.
+   */
+  failureStreak?: { count: number; since: number; atLeast: boolean } | null
   waiting: number
   active: number
   status: QueueHealthStatus

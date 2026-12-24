@@ -30,7 +30,7 @@ vi.mock('./tabs/TempoRealTab', async () => {
   const { useQueueReadOnly } = await import('./read-only-context')
   const { useQueueLabels } = await import('./labels-context')
   return {
-    default: function TempoRealTabStub({ enableSSE, moduleIcons, active, pollInterval }: { enableSSE?: boolean; moduleIcons?: Record<string, string>; active?: boolean; pollInterval?: number }) {
+    default: function TempoRealTabStub({ enableSSE, moduleIcons, active, pollInterval, rowAction }: { enableSSE?: boolean; moduleIcons?: Record<string, string>; active?: boolean; pollInterval?: number; rowAction?: (queueName: string) => React.ReactNode }) {
       const readOnly = useQueueReadOnly()
       const labels = useQueueLabels()
       return React.createElement(
@@ -45,7 +45,8 @@ vi.mock('./tabs/TempoRealTab', async () => {
           'data-joblabel': labels.jobLabel('comunicacoes_enviar-email'),
           'data-modulelabel': labels.moduleLabel('comunicacoes') ?? '',
         },
-        'TempoRealTab stub'
+        'TempoRealTab stub',
+        rowAction?.('billing_send-invoices')
       )
     },
   }
@@ -115,6 +116,11 @@ describe('QueueTabbedDashboard', () => {
       renderDashboard({ enableSSE: false })
       const tab = await screen.findByTestId('tempo-real-tab')
       expect(tab.dataset.enablesse).toBe('false')
+    })
+
+    it('forwards rowAction to TempoRealTab', async () => {
+      renderDashboard({ rowAction: (name: string) => <a href={`/runs/${name}`}>Open runs</a> })
+      expect(await screen.findByRole('link', { name: 'Open runs' })).toHaveAttribute('href', '/runs/billing_send-invoices')
     })
 
     it('forwards moduleIcons to TempoRealTab', async () => {

@@ -11,7 +11,7 @@
  * - syncTabWithUrl: reads/writes active tab to URL searchParams
  */
 
-import { useState, useMemo, lazy, Suspense, useCallback } from 'react'
+import { useState, useMemo, lazy, Suspense, useCallback, type ReactNode } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { getSession } from 'next-auth/react'
 import { Radio, Settings, Database, History } from 'lucide-react'
@@ -88,6 +88,12 @@ export interface QueueTabbedDashboardProps {
    * history, enable/disable jobs and modules, edit job config (default: false)
    */
   readOnly?: boolean
+  /**
+   * A button or link of your own in the open row of a queue (Real-time tab), after the
+   * built-in ones, e.g. a link to the page of that job. Also drawn with `readOnly`: hide it
+   * yourself when it changes something. `null` draws nothing.
+   */
+  rowAction?: (queueName: string) => ReactNode
 }
 
 type CoreProps = Omit<
@@ -107,7 +113,8 @@ function QueueTabbedDashboardCore({
   moduleIcons,
   enableSSE = true,
   pollInterval,
-  onTabChange
+  onTabChange,
+  rowAction
 }: CoreProps) {
   const t = useTelamonjsT()
   const resolvedTitle = title ?? t('queue.dashboard.title')
@@ -138,6 +145,7 @@ function QueueTabbedDashboardCore({
               moduleIcons={moduleIcons}
               active={activeTab === 'tempo-real'}
               pollInterval={pollInterval}
+              rowAction={rowAction}
             />
           </Suspense>
         )
@@ -176,7 +184,7 @@ function QueueTabbedDashboardCore({
         )
       }
     ],
-    [moduleIcons, enableSSE, pollInterval, activeTab, t]
+    [moduleIcons, enableSSE, pollInterval, rowAction, activeTab, t]
   )
 
   const filteredTabs = useMemo(() => {

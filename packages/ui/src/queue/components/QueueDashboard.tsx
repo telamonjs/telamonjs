@@ -6,7 +6,7 @@
  * Integrates all dashboard components with real-time updates.
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { logger } from '../../utils/logger'
@@ -28,12 +28,18 @@ interface QueueDashboardProps {
   showHeader?: boolean
   /** Settings link href (optional) */
   settingsHref?: string
+  /**
+   * A button or link of your own in the open row of a queue, after the built-in ones.
+   * `null` draws nothing.
+   */
+  rowAction?: (queueName: string) => ReactNode
 }
 
 export default function QueueDashboard({
   pollInterval = 10000,
   showHeader = false,
   settingsHref,
+  rowAction,
 }: QueueDashboardProps) {
   const t = useTelamonjsT()
   const { jobLabel } = useQueueLabels()
@@ -114,6 +120,7 @@ export default function QueueDashboard({
               queues={stats.queues}
               onAction={handleQueueAction}
               onRefresh={() => refetch()}
+              rowAction={rowAction}
             />
           </div>
 

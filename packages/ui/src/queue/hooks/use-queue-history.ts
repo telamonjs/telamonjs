@@ -6,6 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useQueueApi } from '../api/provider'
+import { usePageVisibility } from '../../hooks/usePageVisibility'
 import type { HistoryAllResponse } from '../api'
 import { LIB_QUERY_META } from '../../utils/query-meta'
 
@@ -14,6 +15,7 @@ import { LIB_QUERY_META } from '../../utils/query-meta'
  *
  * @param queueName - Queue name
  * @param limit - Maximum number of jobs
+ * @param pollInterval - Refetch interval in ms, paused while the page is hidden (default: none)
  *
  * @example
  * ```tsx
@@ -22,9 +24,11 @@ import { LIB_QUERY_META } from '../../utils/query-meta'
  */
 export function useQueueHistory(
   queueName: string | null | undefined,
-  limit = 50
+  limit = 50,
+  pollInterval?: number
 ) {
   const api = useQueueApi()
+  const isVisible = usePageVisibility()
 
   return useQuery({
     meta: LIB_QUERY_META,
@@ -33,6 +37,7 @@ export function useQueueHistory(
     enabled: !!queueName,
     staleTime: 10_000,
     refetchOnWindowFocus: true,
+    refetchInterval: isVisible && pollInterval ? pollInterval : false,
   })
 }
 

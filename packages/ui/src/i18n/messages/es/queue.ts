@@ -451,6 +451,22 @@ export const queue = {
     viewFailureGroups: 'Ver fallos de {name} agrupados por causa',
     ago: 'hace {value}',
     in: 'en {value}',
+    openRow: {
+      failureStreak:
+        '{count, plural, one {# fallo} other {# fallos seguidos}}, desde {since}',
+      failureStreakAtLeast:
+        '{count, number} o más fallos seguidos, desde {since}',
+      lastError: 'Último error, {time}',
+      earlierError: 'Error de una ejecución anterior, {time}. La última se completó.',
+      showAll: 'Mostrar todo',
+      showLess: 'Mostrar menos',
+      lastRuns: 'Últimas ejecuciones',
+      run: '{status}, {time}',
+      viewLog: 'Ver log',
+      loading: 'Cargando ejecuciones...',
+      loadError: 'No se pudieron cargar las ejecuciones de esta cola.',
+      noRuns: 'No hay ejecuciones guardadas.',
+    },
   },
   failureGroupsModal: {
     title: 'Fallos por causa',

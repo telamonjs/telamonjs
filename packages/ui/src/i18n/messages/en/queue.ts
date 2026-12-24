@@ -447,6 +447,22 @@ export const queue = {
     viewFailureGroups: 'View failures of {name} grouped by cause',
     ago: '{value} ago',
     in: 'in {value}',
+    openRow: {
+      failureStreak:
+        '{count, plural, one {# failure} other {# failures in a row}}, since {since}',
+      failureStreakAtLeast:
+        '{count, number} or more failures in a row, since {since}',
+      lastError: 'Last error, {time}',
+      earlierError: 'Error of an earlier run, {time}. The last one completed.',
+      showAll: 'Show all',
+      showLess: 'Show less',
+      lastRuns: 'Last runs',
+      run: '{status}, {time}',
+      viewLog: 'View log',
+      loading: 'Loading runs...',
+      loadError: 'Could not load the runs of this queue.',
+      noRuns: 'No runs kept.',
+    },
   },
   failureGroupsModal: {
     title: 'Failures by cause',
