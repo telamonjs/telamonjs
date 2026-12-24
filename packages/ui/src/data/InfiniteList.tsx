@@ -30,7 +30,7 @@ import {
   TableRow,
 } from '../ui/table'
 import type { DataTableActionsConfig } from '../types/actions'
-import { mobileDisplay } from '../components/data/mobile-display'
+import { mobileDisplay, showsMainAction } from '../components/data/mobile-display'
 import { useSpecialColumns } from './datatable/useSpecialColumns'
 import { BulkActionsToolbar, type BulkAction } from './BulkActionsToolbar'
 import {
@@ -583,6 +583,7 @@ export function InfiniteList<TData>({
                     onRowClick={cardClick}
                     rowLabel={rowLabel}
                     cardComponent={cardComponent}
+                    actionsBelow={!!maxInlineMobile && !!actionsConfig && showsMainAction(actionsConfig)}
                   />
                 </div>
               )

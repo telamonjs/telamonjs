@@ -50,6 +50,8 @@ export interface InfiniteListCardProps<TData> {
     data: TData
     onClick?: (data: TData) => void
   }>
+  /** Actions on a last line of their own: a visible button would take the room of the title */
+  actionsBelow?: boolean
 }
 
 /**
@@ -64,11 +66,18 @@ export function InfiniteListCard<TData>({
   onRowClick,
   rowLabel,
   cardComponent: CustomCard,
+  actionsBelow,
 }: InfiniteListCardProps<TData>) {
   const cells = row.getVisibleCells()
   const select = cells.find(c => c.column.id === 'select')
   const expand = cells.find(c => c.column.id === 'expand')
   const actions = cells.find(c => c.column.id === 'actions')
+
+  const actionsLine = actions && actionsBelow && (
+    <div data-slot='card-actions' className='flex justify-end'>
+      {renderCell(actions)}
+    </div>
+  )
 
   if (CustomCard) {
     const card = (
@@ -78,14 +87,15 @@ export function InfiniteListCard<TData>({
           <CustomCard data={row.original} onClick={onRowClick} />
         </div>
         {expand && <div className='pt-3'><RowExpandArrow row={row} inCard /></div>}
-        {actions && <div className='pt-2'>{renderCell(actions)}</div>}
+        {actions && !actionsBelow && <div className='pt-2'>{renderCell(actions)}</div>}
       </div>
     )
-    if (!expand) return card
+    if (!expand && !actionsLine) return card
     return (
       <div>
         {card}
-        <OpenCardContent row={row} className='mt-1 rounded-r-md' />
+        {actionsLine}
+        {expand && <OpenCardContent row={row} className='mt-1 rounded-r-md' />}
       </div>
     )
   }
@@ -146,7 +156,7 @@ export function InfiniteListCard<TData>({
           </div>
         )}
         {expand && <div className='shrink-0 pt-0.5'><RowExpandArrow row={row} inCard /></div>}
-        {actions && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
+        {actions && !actionsBelow && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
       </div>
       {details.length > 0 && (
         <dl className='space-y-0.5'>
@@ -157,6 +167,7 @@ export function InfiniteListCard<TData>({
           ))}
         </dl>
       )}
+      {actionsLine}
       {expand && <OpenCardContent row={row} className='-mx-3 -mb-3 mt-2 rounded-b-lg' />}
     </Card>
   )

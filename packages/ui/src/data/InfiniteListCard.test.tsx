@@ -109,6 +109,33 @@ describe('InfiniteListCard', () => {
       expect(screen.queryByTestId('row-action-delete-1')).not.toBeInTheDocument()
     })
 
+    describe('the line of the actions', () => {
+      const display = { maxInlineMobile: 1 }
+      const lineOf = (id: string) => screen.getByTestId(id).closest('[data-slot]')!.getAttribute('data-slot')
+
+      it('is the last one when an action stays visible, so the title keeps the first', () => {
+        show({ actionsConfig: { ...actionsConfig, display }, expand: { render: () => 'items' } })
+        expect(lineOf('row-action-edit-1')).toBe('card-actions')
+        expect(lineOf('row-action-menu')).toBe('card-actions')
+        expect(screen.getByRole('button', { name: /^Details/ }).closest('[data-slot=card-top]')).not.toBeNull()
+      })
+
+      it('is the first one when only the menu shows', () => {
+        show({ actionsConfig })
+        expect(lineOf('row-action-menu')).toBe('card-top')
+      })
+
+      it('is the first one with maxInlineMobile but only view and delete, which are in the menu', () => {
+        show({ actionsConfig: { standard: { view: true, delete: true }, display } })
+        expect(lineOf('row-action-menu')).toBe('card-top')
+      })
+
+      it('is the last one with a cardComponent too', () => {
+        show({ actionsConfig: { ...actionsConfig, display }, cardComponent: () => <p>Mine</p> })
+        expect(lineOf('row-action-edit-1')).toBe('card-actions')
+      })
+    })
+
     it("a table row that is not in mode 'auto' keeps its order", () => {
       show({ mobileCards: false, actionsConfig: { ...actionsConfig, display: { mode: 'inline', maxInline: 1, maxInlineMobile: 1 } } })
       expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()

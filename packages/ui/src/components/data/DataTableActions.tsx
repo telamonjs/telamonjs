@@ -35,7 +35,7 @@ import {
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
 import { getEntityLabel } from './entity-label'
-import { mobileDisplay, type RowActionsDisplay } from './mobile-display'
+import { MENU_FIRST, mobileDisplay, type RowActionsDisplay } from './mobile-display'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
@@ -647,7 +647,7 @@ export function DataTableActions<TData>({
 
     // Inline mode with max limit
     const inline = filteredInlineActions
-      .filter(action => !(mainInline && ['view', 'delete'].includes(action.id)))
+      .filter(action => !(mainInline && MENU_FIRST.includes(action.id)))
       .slice(0, maxInline)
     const overflow = [
       ...filteredInlineActions.filter(action => !inline.includes(action)),
