@@ -9424,6 +9424,8 @@ each menu item, and each group with its own `href`, carries its `badge`, its `ba
   `http(s)` or relative) does what a plain `Enter` does
 - `Esc` - Close palette
 
+A line under the list says these keys (hidden below `sm` and from screen readers).
+
 ---
 
 ## Accessibility

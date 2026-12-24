@@ -82,3 +82,23 @@ describe('CommandPalette: open in another tab', () => {
     expect(open).not.toHaveBeenCalled()
   })
 })
+
+describe('CommandPalette: footer with the keys', () => {
+  it.each([
+    ['Win32', 'Ctrl+Enter'],
+    ['MacIntel', '⌘Enter'],
+  ])('on %s says what the keys do, out of the way of screen readers and phones', (platform, keys) => {
+    const spy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+    show({ href: '/a' })
+    const footer = screen.getByTestId('command-palette-keys')
+    expect([...footer.children].map(c => c.textContent)).toEqual([
+      '↑↓ escolher',
+      'Enter abrir',
+      `${keys} abrir em outra guia`,
+      'Esc fechar',
+    ])
+    expect(footer).toHaveAttribute('aria-hidden', 'true')
+    expect(footer).toHaveClass('hidden', 'sm:flex')
+    spy.mockRestore()
+  })
+})
