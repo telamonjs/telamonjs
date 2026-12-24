@@ -23,6 +23,10 @@ export interface ForgotPasswordFormProps {
   /** Renders a "Back to sign in" link, in the form and in the success state. */
   signInHref?: string
   emailPlaceholder?: I18nText
+  /** The email the field starts with, e.g. the one typed on the sign-in page. Read on mount. */
+  defaultEmail?: string
+  /** Text of the submit button, also while sending. Default: localized "Send reset link" / "Sending...". */
+  submitLabel?: I18nText
   /** Helper text under the email field (e.g. "The link is valid for 1 hour"). */
   description?: I18nText
   /**
@@ -55,6 +59,8 @@ export function ForgotPasswordForm({
   onSubmit,
   signInHref,
   emailPlaceholder,
+  defaultEmail = '',
+  submitLabel,
   description,
   errorMessage,
   autoFocus,
@@ -85,7 +91,7 @@ export function ForgotPasswordForm({
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<{ email: string }>({ resolver: zodResolver(schema), defaultValues: { email: '' } })
+  } = useForm<{ email: string }>({ resolver: zodResolver(schema), defaultValues: { email: defaultEmail } })
 
   const submit = handleSubmit(async ({ email }) => {
     setFailed(false)
@@ -154,7 +160,7 @@ export function ForgotPasswordForm({
       </div>
 
       <Button type='submit' className={cn('w-full', submitClassName)} loading={isSubmitting} data-testid='forgot-password-submit'>
-        {isSubmitting ? t('auth.forgotSending') : t('auth.forgotSubmit')}
+        {text(submitLabel) ?? (isSubmitting ? t('auth.forgotSending') : t('auth.forgotSubmit'))}
       </Button>
 
       {backLink}

@@ -14248,6 +14248,8 @@ the second-factor step. `SignInFormResult` is
 | --- | --- | --- |
 | `onSubmit` | `(email: string) => Promise<unknown>`, the resolved value is ignored | — |
 | `emailPlaceholder` | `I18nText` | — |
+| `defaultEmail` | `string`, the email the field starts with | — |
+| `submitLabel` | `I18nText`, the submit button, also while sending | localized "Send reset link" / "Sending..." |
 | `description` | `I18nText`, helper text under the field (linked with `aria-describedby`) | — |
 | `errorMessage` | `(error: unknown) => I18nText \| undefined`, the message for a rejection | generic error |
 | `autoFocus` | `boolean` | `false` |

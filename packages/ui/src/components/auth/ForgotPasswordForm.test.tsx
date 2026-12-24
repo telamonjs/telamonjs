@@ -1,7 +1,7 @@
 /**
  * ForgotPasswordForm against the REAL Button/Input/Label primitives.
  */
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -46,6 +46,24 @@ describe('ForgotPasswordForm', () => {
       const onSubmit = async (_email: string) => ({ success: true })
       render(<ForgotPasswordForm onSubmit={onSubmit} />)
       expect(screen.getByLabelText('E-mail')).toBeInTheDocument()
+    })
+
+    it('defaultEmail fills the field, which is still validated and editable', async () => {
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      render(<ForgotPasswordForm onSubmit={onSubmit} defaultEmail='ana@example.com' />)
+      expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
+      await submit('.br')
+      expect(await screen.findByRole('status')).toBeInTheDocument()
+      expect(onSubmit).toHaveBeenCalledWith('ana@example.com.br')
+    })
+
+    it('submitLabel names the button, also while sending', async () => {
+      let resolve!: () => void
+      const onSubmit = () => new Promise<void>((r) => (resolve = r))
+      render(<ForgotPasswordForm onSubmit={onSubmit} defaultEmail='ana@example.com' submitLabel='Send code' />)
+      await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send code' })).toHaveAttribute('aria-busy', 'true'))
+      await act(async () => resolve())
     })
 
     it('renders the back-to-sign-in link only with signInHref', () => {
