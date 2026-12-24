@@ -1,6 +1,6 @@
 'use client'
 
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { cn } from '../../utils'
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card'
@@ -10,13 +10,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   format,
+  startOfDay,
   startOfMonth,
   endOfMonth,
   startOfWeek,
   endOfWeek,
-  addDays,
+  eachDayOfInterval,
   addMonths,
-  subMonths,
+  addWeeks,
   isSameMonth,
   isSameDay,
   isToday,
@@ -46,6 +47,16 @@ export interface CalendarEvent {
   description?: string
   /** `false`: this event stays where it is, also with `onEventDrop`. Default `true`. */
   draggable?: boolean
+}
+
+/** The month in weeks, or one week with every event of each day. */
+export type CalendarView = 'month' | 'week'
+
+/** The first and the last day on screen, both at local midnight: load until the end of `to`. */
+export interface CalendarRange {
+  from: Date
+  to: Date
+  view: CalendarView
 }
 
 /**
@@ -79,6 +90,18 @@ export interface CalendarWithEventsProps {
    * called on mount: load the `defaultDate` month yourself
    */
   onMonthChange?: (month: Date) => void
+  /** The view on screen, controlled; change it in `onViewChange`. */
+  view?: CalendarView
+  /** The first view, when `view` is not given. Default `'month'`. */
+  defaultView?: CalendarView
+  onViewChange?: (view: CalendarView) => void
+  /** `['month', 'week']` shows a switch between them. Default: no switch. */
+  views?: CalendarView[]
+  /**
+   * Called with the days on screen when they change: on navigation and on a change of view. Not
+   * called on mount. A month includes the days of its neighbors in the first and the last week.
+   */
+  onRangeChange?: (range: CalendarRange) => void
 }
 
 /** Events a day of the month shows; the others are behind "+N more". */
@@ -91,15 +114,31 @@ type EventChipProps = Omit<ComponentProps<'button'>, 'onClick' | 'ref'> & {
   onClick?: (event: CalendarEvent) => void
   /** Picks the event up: it is a button then, also without `onClick`. */
   dragRef?: Ref<HTMLButtonElement>
+  /** The whole title, after the time of day when it has one. */
+  full?: boolean
 }
 
-function EventChip({ event, onClick, dragRef, className: extra, ...props }: EventChipProps) {
+function EventChip({ event, onClick, dragRef, full, className: extra, ...props }: EventChipProps) {
+  const locale = useDateFnsLocale()
   const { className: colors, style } = eventColor(event.color)
-  const className = cn('block w-full truncate rounded p-1 text-left text-xs', colors, extra)
+  const className = cn(
+    'block w-full rounded p-1 text-left text-xs',
+    full ? 'break-words' : 'truncate',
+    colors,
+    extra
+  )
+  const timed = full && !event.allDay && event.date.getTime() !== startOfDay(event.date).getTime()
+  const content = (
+    <>
+      {/* the space keeps time and title apart in the button's name */}
+      {timed && <><span className='font-semibold tabular-nums'>{format(event.date, 'p', { locale })}</span>{' '}</>}
+      {event.title}
+    </>
+  )
   if (!onClick && !dragRef) {
     return (
       <div className={className} style={style}>
-        {event.title}
+        {content}
       </div>
     )
   }
@@ -119,7 +158,7 @@ function EventChip({ event, onClick, dragRef, className: extra, ...props }: Even
       className={cn(className, focusRing, onClick && 'transition-opacity hover:opacity-80')}
       style={style}
     >
-      {event.title}
+      {content}
     </button>
   )
 }
@@ -131,12 +170,14 @@ function DraggableEvent({
   calendar,
   date,
   pending,
+  full,
 }: {
   event: CalendarEvent
   onClick?: (event: CalendarEvent) => void
   calendar: string
   date: Date
   pending: boolean
+  full: boolean
 }) {
   const t = useTelamonjsT()
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -148,6 +189,7 @@ function DraggableEvent({
     <EventChip
       event={event}
       onClick={onClick}
+      full={full}
       dragRef={setNodeRef}
       data-event-id={event.id}
       aria-roledescription={t('business.calendar.movable')}
@@ -240,7 +282,7 @@ function MoreEvents({
 }
 
 /**
- * CalendarWithEvents - Calendar with events and navigation
+ * CalendarWithEvents - Calendar with events and navigation, by month or by week
  *
  * @example
  * ```tsx
@@ -266,10 +308,19 @@ export function CalendarWithEvents({
   className,
   defaultDate = new Date(),
   onMonthChange,
+  view: controlledView,
+  defaultView = 'month',
+  onViewChange,
+  views = [],
+  onRangeChange,
 }: CalendarWithEventsProps) {
   const t = useTelamonjsT()
   const dateFnsLocale = useDateFnsLocale()
-  const [currentMonth, setCurrentMonth] = useState(defaultDate)
+  // the month or the week on screen is the one of this day
+  const [current, setCurrent] = useState(defaultDate)
+  const [ownView, setOwnView] = useState(defaultView)
+  const view = controlledView ?? ownView
+  const inWeek = view === 'week'
   const calendar = useId()
   const insideDrag = useContext(InsideCalendarDrag)
   const takesDrops = !!onEventDrop || (insideDrag && !!onItemDrop)
@@ -291,31 +342,26 @@ export function CalendarWithEvents({
     target?.focus({ preventScroll: true })
   })
 
-  const monthStart = startOfMonth(currentMonth)
-  const monthEnd = endOfMonth(currentMonth)
-  const calendarStart = startOfWeek(monthStart, { locale: dateFnsLocale })
-  const calendarEnd = endOfWeek(monthEnd, { locale: dateFnsLocale })
+  const weekOptions = { locale: dateFnsLocale }
+  const days = eachDayOfInterval({
+    start: startOfWeek(inWeek ? current : startOfMonth(current), weekOptions),
+    end: endOfWeek(inWeek ? current : endOfMonth(current), weekOptions),
+  })
+  const from = days[0]!
+  const to = days.at(-1)!
+  const weekdays = days.slice(0, 7)
 
-  const days = useMemo(() => {
-    const daysArray: Date[] = []
-    let day = calendarStart
-
-    while (day <= calendarEnd) {
-      daysArray.push(day)
-      day = addDays(day, 1)
-    }
-
-    return daysArray
-  }, [calendarStart, calendarEnd])
-
-  // First 7 days of the grid are the weekday header (calendarStart = start of week).
-  const weekdayLabels = useMemo(
-    () => days.slice(0, 7).map(day => format(day, 'EEEEEE', { locale: dateFnsLocale })),
-    [days, dateFnsLocale]
-  )
+  const range = `${view} ${from.getTime()} ${to.getTime()}`
+  const reportedRange = useRef(range)
+  useEffect(() => {
+    if (reportedRange.current === range) return
+    reportedRange.current = range
+    onRangeChange?.({ from, to, view })
+  })
 
   const getEventsForDay = (date: Date) => {
-    return events.filter(event => isSameDay(dateOf(event), date))
+    const ofDay = events.filter(event => isSameDay(dateOf(event), date))
+    return inWeek ? ofDay.sort((a, b) => dateOf(a).getTime() - dateOf(b).getTime()) : ofDay
   }
 
   const dropOn = (day: Date): DropDay => ({
@@ -333,30 +379,50 @@ export function CalendarWithEvents({
     },
   })
 
-  const goToMonth = (month: Date) => {
-    setCurrentMonth(month)
+  const goTo = (date: Date) => {
+    setCurrent(date)
     // "Today" while already on this month changes nothing — no refetch.
-    if (!isSameMonth(month, currentMonth)) onMonthChange?.(startOfMonth(month))
+    if (!isSameMonth(date, current)) onMonthChange?.(startOfMonth(date))
   }
+  const step = (by: 1 | -1) => goTo(inWeek ? addWeeks(current, by) : addMonths(current, by))
 
-  const handlePrevMonth = () => goToMonth(subMonths(currentMonth, 1))
-
-  const handleNextMonth = () => goToMonth(addMonths(currentMonth, 1))
-
-  const handleToday = () => goToMonth(new Date())
+  const changeView = (next: CalendarView) => {
+    if (next === view) return
+    setOwnView(next)
+    onViewChange?.(next)
+  }
 
   const card = (
     <Card className={className}>
       <CardHeader>
-        <div className='flex items-center justify-between'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
           <CardTitle className='text-xl'>
-            {format(currentMonth, 'MMMM yyyy', { locale: dateFnsLocale })}
+            {inWeek
+              ? // the server and the browser put different spaces around the dash: a hydration error
+                new Intl.DateTimeFormat(dateFnsLocale.code, { dateStyle: 'long' }).formatRange(from, to).replace(/\s/g, ' ')
+              : format(current, 'MMMM yyyy', { locale: dateFnsLocale })}
           </CardTitle>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            {views.length > 1 && (
+              <div role='group' aria-label={t('list.views')} className='flex items-center gap-1'>
+                {views.map(option => (
+                  <Button
+                    key={option}
+                    variant={option === view ? 'default' : 'outline'}
+                    size='sm'
+                    aria-pressed={option === view}
+                    onClick={() => changeView(option)}
+                    data-testid={`calendar-view-${option}`}
+                  >
+                    {t(`business.calendar.${option}`)}
+                  </Button>
+                ))}
+              </div>
+            )}
             <Button
               variant='outline'
               size='sm'
-              onClick={handleToday}
+              onClick={() => goTo(new Date())}
               data-testid='calendar-today-button'
             >
               {t('common.today')}
@@ -365,16 +431,16 @@ export function CalendarWithEvents({
               <Button
                 variant='outline'
                 size='icon'
-                onClick={handlePrevMonth}
-                aria-label={t('business.calendar.prevMonth')}
+                onClick={() => step(-1)}
+                aria-label={t(inWeek ? 'business.calendar.prevWeek' : 'business.calendar.prevMonth')}
               >
                 <ChevronLeft className='w-4 h-4' />
               </Button>
               <Button
                 variant='outline'
                 size='icon'
-                onClick={handleNextMonth}
-                aria-label={t('business.calendar.nextMonth')}
+                onClick={() => step(1)}
+                aria-label={t(inWeek ? 'business.calendar.nextWeek' : 'business.calendar.nextMonth')}
               >
                 <ChevronRight className='w-4 h-4' />
               </Button>
@@ -382,22 +448,33 @@ export function CalendarWithEvents({
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        <div ref={rootRef} className='grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden'>
+      {/* its own width decides, not the screen's: the calendar may be in a column */}
+      <CardContent className='[container-type:inline-size]'>
+        <div
+          ref={rootRef}
+          className={cn(
+            'grid gap-px bg-border rounded-lg overflow-hidden',
+            inWeek ? 'grid-cols-1 [@container_(min-width:40rem)]:grid-cols-7' : 'grid-cols-7'
+          )}
+        >
           {/* Weekday header */}
-          {weekdayLabels.map((day, index) => (
+          {weekdays.map(day => (
             <div
-              key={`${day}-${index}`}
-              className='bg-muted p-2 text-center text-sm font-semibold'
+              key={day.getDay()}
+              className={cn(
+                'bg-muted px-1 py-2 text-center text-sm font-semibold',
+                inWeek && 'hidden [@container_(min-width:40rem)]:block'
+              )}
             >
-              {day}
+              {format(day, 'EEEEEE', { locale: dateFnsLocale })}
             </div>
           ))}
 
           {/* Calendar cells */}
           {days.map(day => {
             const dayEvents = getEventsForDay(day)
-            const isCurrentMonth = isSameMonth(day, currentMonth)
+            const isCurrentMonth = inWeek || isSameMonth(day, current)
+            const shown = inWeek ? dayEvents : dayEvents.slice(0, MAX_PER_DAY)
             const isCurrentDay = isToday(day)
             const dateLabel = format(day, 'PPPP', { locale: dateFnsLocale })
             const DayNumber = onDateClick ? 'button' : 'span'
@@ -409,7 +486,10 @@ export function CalendarWithEvents({
               // the mouse may click anywhere; the keyboard has the day number
               onClick: () => onDateClick?.(day),
               className: cn(
-                'bg-background min-h-[80px] min-w-0 p-2',
+                'bg-background min-w-0',
+                inWeek
+                  ? 'min-h-[3.5rem] p-2 [@container_(min-width:40rem)]:min-h-[12rem]'
+                  : 'min-h-[80px] p-1 [@container_(min-width:30rem)]:p-2',
                 onDateClick && 'cursor-pointer hover:bg-accent transition-colors',
                 !isCurrentMonth && 'text-muted-foreground bg-muted/50',
                 isCurrentDay && 'bg-primary/10'
@@ -417,7 +497,15 @@ export function CalendarWithEvents({
             }
             const content = (
               <>
-                <div className='flex items-center justify-between mb-1'>
+                <div className='flex items-center mb-1'>
+                  {inWeek && (
+                    <span
+                      aria-hidden='true'
+                      className='mr-1.5 text-sm font-semibold [@container_(min-width:40rem)]:hidden'
+                    >
+                      {format(day, 'EEEE', { locale: dateFnsLocale })}
+                    </span>
+                  )}
                   <DayNumber
                     {...(onDateClick && { type: 'button', 'aria-label': dateLabel })}
                     aria-current={isCurrentDay ? 'date' : undefined}
@@ -431,14 +519,20 @@ export function CalendarWithEvents({
                     {format(day, 'd')}
                   </DayNumber>
                   {dayEvents.length > 0 && (
-                    <Badge variant='secondary' className='text-xs h-5'>
+                    <Badge
+                      variant='secondary'
+                      className={cn(
+                        'ml-auto h-5 text-xs',
+                        !inWeek && 'hidden [@container_(min-width:30rem)]:inline-flex'
+                      )}
+                    >
                       {dayEvents.length}
                     </Badge>
                   )}
                 </div>
 
                 <div className='space-y-1'>
-                  {dayEvents.slice(0, MAX_PER_DAY).map(event =>
+                  {shown.map(event =>
                     onEventDrop && event.draggable !== false ? (
                       <DraggableEvent
                         key={event.id}
@@ -447,15 +541,16 @@ export function CalendarWithEvents({
                         calendar={calendar}
                         date={dateOf(event)}
                         pending={isPending(event)}
+                        full={inWeek}
                       />
                     ) : (
-                      <EventChip key={event.id} event={event} onClick={onEventClick} />
+                      <EventChip key={event.id} event={event} onClick={onEventClick} full={inWeek} />
                     )
                   )}
-                  {dayEvents.length > MAX_PER_DAY && (
+                  {dayEvents.length > shown.length && (
                     <MoreEvents
                       events={dayEvents}
-                      hidden={dayEvents.length - MAX_PER_DAY}
+                      hidden={dayEvents.length - shown.length}
                       dateLabel={dateLabel}
                       onEventClick={onEventClick}
                     />

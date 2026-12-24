@@ -104,6 +104,8 @@ export const MonthView: Story = {
 export const WeekView: Story = {
   args: {
     events: sampleEvents,
+    defaultView: 'week',
+    views: ['month', 'week'],
   },
 }
 

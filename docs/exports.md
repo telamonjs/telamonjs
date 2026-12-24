@@ -809,6 +809,8 @@ Types:
 - `CalendarDragItemProps` (type)
 - `CalendarDragProviderProps` (type)
 - `CalendarEvent` (type)
+- `CalendarRange` (type)
+- `CalendarView` (type)
 - `CalendarWithEventsProps` (type)
 - `CountdownProps` (type)
 - `ElapsedTimeProps` (type)

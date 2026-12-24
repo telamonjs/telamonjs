@@ -9,6 +9,8 @@ export type { KanbanCard, KanbanColumn, KanbanBoardProps } from './KanbanBoard'
 export { CalendarWithEvents } from './CalendarWithEvents'
 export type {
   CalendarEvent,
+  CalendarRange,
+  CalendarView,
   CalendarWithEventsProps,
 } from './CalendarWithEvents'
 export { CalendarDragProvider } from './calendar/CalendarDragProvider'

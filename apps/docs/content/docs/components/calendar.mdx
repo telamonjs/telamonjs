@@ -6,7 +6,7 @@ description: Interactive calendar component for date selection and event display
 import { Callout } from 'fumadocs-ui/components/callout'
 
 Two calendar components: `Calendar`, a date picker grid for selecting dates, and
-`CalendarWithEvents`, a month view that lays events out on their days.
+`CalendarWithEvents`, a month or a week that lays events out on their days.
 
 <Callout type='info' title='Which one?'>
   Use `Calendar` (from `@telamonjs/ui`) to pick a date, several dates or a range. Use
@@ -87,6 +87,11 @@ interface CalendarWithEventsProps {
   onItemDrop?: (itemId: string, date: Date) => void | Promise<unknown> // A CalendarDragItem was dropped on a day
   defaultDate?: Date // Month shown first (default: today)
   onMonthChange?: (month: Date) => void // User navigated; gets the 1st day of the new month
+  view?: 'month' | 'week' // Controlled view (with onViewChange)
+  defaultView?: 'month' | 'week' // First view (default: 'month')
+  onViewChange?: (view: 'month' | 'week') => void
+  views?: ('month' | 'week')[] // ['month', 'week'] shows a switch (default: no switch)
+  onRangeChange?: ({ from, to, view }) => void // The days on screen changed
   className?: string // Additional classes
 }
 
@@ -101,8 +106,7 @@ interface CalendarEvent {
 }
 ```
 
-`CalendarWithEvents` shows one month at a time with Today / previous / next month buttons,
-up to two events per day and a "+N more" button that opens the whole day in a popover.
+The month shows up to two events per day and a "+N more" button that opens the whole day in a popover.
 
 `color` takes `blue`, `green`, `gray`, `orange`, `red`, `yellow` or `purple`, or any other CSS color
 (`#3b82f6`, `teal`, `hsl(var(--chart-1))`): the event shows as a light tint of it, with readable text
@@ -271,6 +275,50 @@ the item is pending; take it out of your list and add it to `events` when it is 
 the item in the announcements and under the pointer, and `disabled` keeps it still. Buttons and links
 inside an item stay clickable, and it is moved by mouse, touch and keyboard as the events are. A
 calendar without the provider brings its own context, enough to move its events.
+
+### Week View
+
+```tsx
+<CalendarWithEvents
+  events={events}
+  views={['month', 'week']}
+  defaultView='week'
+  onEventClick={openEvent}
+/>
+```
+
+`views={['month', 'week']}` shows a Month / Week switch; `defaultView`, or `view` with `onViewChange`,
+picks the view. The week has seven columns with every event of each day in the order of `date`. An
+event with a time of day shows it, unless it is `allDay` or at midnight. In a narrow container (its own
+width, not the screen's) the week becomes a list of days. Moving events and dropping items work the
+same in both views.
+
+### Loading Events by the Range on Screen
+
+```tsx
+import { addDays, endOfDay, startOfWeek } from 'date-fns'
+
+const [range, setRange] = useState(() => {
+  const from = startOfWeek(new Date(), { locale }) // the date-fns locale of the app
+  return { from, to: addDays(from, 6) }
+})
+const { data: events = [] } = useQuery({
+  queryKey: ['agenda', range.from.toISOString(), range.to.toISOString()],
+  queryFn: () => agendaApi.list({ from: range.from, to: endOfDay(range.to) }),
+})
+
+<CalendarWithEvents
+  events={events}
+  defaultView='week'
+  views={['month', 'week']}
+  onRangeChange={({ from, to }) => setRange({ from, to })}
+/>
+```
+
+`onRangeChange` gets the first and the last day on screen, both at local midnight, when the user
+navigates or changes the view. A week may belong to two months, and a month shows some days of its
+neighbors, so this is the one to use with the week view. It does not fire on mount. `onMonthChange`
+still fires only when the month changes, in either view.
 
 ### Disabled Dates
 
@@ -464,7 +512,7 @@ import { ptBR } from 'date-fns/locale'
 
 **Optimization tips:**
 
-- Lazy load events (fetch only the visible month)
+- Lazy load events (fetch only the days on screen, with `onMonthChange` or `onRangeChange`)
 - Memoize the `events` array when it is derived from query data
 - Cache formatted dates
 

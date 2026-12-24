@@ -5,6 +5,10 @@ export const business = {
   calendar: {
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
+    prevWeek: 'Previous week',
+    nextWeek: 'Next week',
+    month: 'Month',
+    week: 'Week',
     more: '+{count, number} more',
     movable: 'movable event',
     movableItem: 'movable item',

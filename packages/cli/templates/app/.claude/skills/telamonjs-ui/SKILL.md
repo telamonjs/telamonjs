@@ -264,6 +264,13 @@ cannot, add one local helper (not one per column) that formats with
 `useFormatter().dateTime(d, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })` from
 `next-intl`, marked `// TODO(telamonjs): civilDate`, and replace it after the upgrade.
 
+**Events on a calendar**: `CalendarWithEvents` (`@telamonjs/ui/business`), by month or by week
+(`views={['month', 'week']}`). Its dates are local days, not UTC ones: turn a `@db.Date` into
+`new Date(y, m - 1, d)` first. `onEventDrop(event, date)` moves an event to another day; return the promise
+of the save and a rejection puts the event back (toast the error yourself). For a list beside it, wrap both
+in `CalendarDragProvider` and each entry in `CalendarDragItem`, and handle `onItemDrop(id, date)`. Load
+events with `onRangeChange({ from, to })`: a week may belong to two months.
+
 ## 6. i18n
 
 - In `config.tsx` (no hooks) every text slot is `msg('orders.key')` (`I18nText`). Inside JSX in a cell,
