@@ -130,6 +130,32 @@ describe('CreateDialog (characterization)', () => {
     expect(screen.getByTestId('dialog-title')).toHaveTextContent('Novo Item')
   })
 
+  describe('a function title', () => {
+    const title = (item: Entity) => `Novo item de ${item.name}`
+
+    it('gets the default values of the form', () => {
+      render(<CreateDialog<Entity> {...baseProps} title={title} defaultValues={{ name: 'Acme' }} />)
+      expect(screen.getByTestId('dialog-title')).toHaveTextContent('Novo item de Acme')
+    })
+
+    it('may ignore its argument', () => {
+      render(<CreateDialog<Entity> {...baseProps} title={() => 'Novo pedido'} />)
+      expect(screen.getByTestId('dialog-title')).toHaveTextContent('Novo pedido')
+    })
+
+    it('falls back to the default text when it needs a record', () => {
+      render(<CreateDialog<Entity> {...baseProps} title={item => item.name.toUpperCase()} />)
+      expect(screen.getByTestId('dialog-title')).toHaveTextContent('Novo')
+    })
+
+    it('of a header shared with the view shows the title of the dialog', () => {
+      render(<CreateDialog<Entity> {...baseProps} headerConfig={{ ...headerConfig, title: o => o.name }} />)
+      // the hidden one that names the dialog, and the one of the header
+      expect(screen.getAllByRole('heading', { name: 'Novo Item', level: 2 })).toHaveLength(2)
+      expect(screen.queryByText('Novo', { selector: 'h2' })).not.toBeInTheDocument()
+    })
+  })
+
   it('renders nothing on desktop when closed', () => {
     render(<CreateDialog<Entity> {...baseProps} open={false} />)
 
@@ -361,6 +387,16 @@ describe('EditDialog (characterization)', () => {
       'data-variant',
       'destructive'
     )
+  })
+
+  it.each([false, true])('a failed load does not keep the loading title (mobile: %s)', async mobile => {
+    mockIsMobile = mobile
+    fetchAction.mockRejectedValue(new Error('Falha ao buscar'))
+    render(<EditDialog<Entity> {...baseProps} title={item => `Editar ${item.name}`} />)
+
+    expect(await screen.findByText('Falha ao buscar')).toBeInTheDocument()
+    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.getByText('Erro ao carregar')).toBeInTheDocument()
   })
 
   it('error state offers "Try again", which refetches the record', async () => {
@@ -809,6 +845,16 @@ describe('ViewDialog (characterization)', () => {
     render(<ViewDialog<Entity> {...baseProps} />)
 
     expect(await screen.findByText('Não encontrado')).toBeInTheDocument()
+  })
+
+  it.each([false, true])('a failed load does not keep the loading title (mobile: %s)', async mobile => {
+    mockIsMobile = mobile
+    fetchAction.mockRejectedValue(new Error('Falha ao buscar'))
+    render(<ViewDialog<Entity> {...baseProps} title={item => item.name} />)
+
+    expect(await screen.findByText('Falha ao buscar')).toBeInTheDocument()
+    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.getByText('Erro ao carregar')).toBeInTheDocument()
   })
 
   it('error state offers "Try again" on mobile too, which refetches the record', async () => {

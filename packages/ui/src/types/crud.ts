@@ -621,7 +621,7 @@ export interface MutationsConfig<T, TFormData = T, TResult = T> {
  * Dialog configuration for in-page modals
  */
 export interface DialogConfig<T> {
-  /** Dialog title (I18nText or function that receives item) */
+  /** Dialog title (I18nText or function that receives item; in `create`, the default values of the form) */
   title: I18nText | ((item: T) => I18nText)
   /** Description/subtitle */
   description?: I18nText

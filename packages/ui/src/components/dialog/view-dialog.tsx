@@ -30,6 +30,7 @@ import { QueryErrorState } from '../utilities/QueryErrorState'
 import { logger } from '../../utils/logger'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
+import { useRecordTitle } from './resolve-dialog-title'
 import { CrudDialogShell } from './CrudDialogShell'
 import type { ViewDialogNavigation } from './DialogNavigation'
 import { useIsMobile } from '../../hooks/use-mobile'
@@ -265,13 +266,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [confirmDialogOpen, setConfirmDialogOpen] = React.useState(false)
 
-  // Resolve title (static string or dynamic function)
-  const resolvedTitle = React.useMemo(() => {
-    if (typeof title === 'function') {
-      return data ? title(data) : t('common.loading')
-    }
-    return title
-  }, [title, data, t])
+  const resolvedTitle = useRecordTitle(title, data, Boolean(error))
 
   // A gated action waits for the record: never offer what the gate would refuse
   const gate = (can: ((item: T) => boolean) | undefined) =>

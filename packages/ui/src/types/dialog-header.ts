@@ -141,7 +141,10 @@ export interface DialogHeaderConfig<T = any> {
    * status). Without an item (create dialog) the function form falls back to `'gray'`.
    */
   iconColor: ColorPreset | ((item: T) => ColorPreset)
-  /** Title (I18nText or function that receives item; the function may return a MessageRef) */
+  /**
+   * Title (I18nText or function that receives item; the function may return a MessageRef).
+   * Without an item (create dialog) the function form gives way to the title of the dialog.
+   */
   title: I18nText | ((item: T) => I18nText)
   /**
    * Subtitle: I18nText, any ReactNode (rendered as is), or a function

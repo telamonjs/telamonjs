@@ -25,6 +25,7 @@ import { QueryErrorState } from '../utilities/QueryErrorState'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { formHeaderConfig } from './form-header-config'
+import { useRecordTitle } from './resolve-dialog-title'
 import { lockSectionFields } from './lock-section-fields'
 import { CrudDialogShell } from './CrudDialogShell'
 
@@ -274,14 +275,8 @@ export function EditDialog<T extends Record<string, unknown>>({
     [headerData, headerRow, data]
   )
 
-  // Resolve title (static string or dynamic function). A function waits for
-  // the record (a deep link has no list row): the loading text until then.
-  const resolvedTitle = React.useMemo(() => {
-    if (typeof title === 'function') {
-      return headerSource ? title(headerSource) : t('common.loading')
-    }
-    return title
-  }, [title, headerSource, t])
+  // A function waits for the record (a deep link has no list row)
+  const resolvedTitle = useRecordTitle(title, headerSource, Boolean(error))
 
   const handleSuccess = React.useCallback(
     async (_result: FormActionResult<T>) => {

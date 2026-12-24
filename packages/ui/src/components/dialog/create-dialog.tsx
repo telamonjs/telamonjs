@@ -22,6 +22,7 @@ import {
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createCreateHeaderRenderer } from './DialogHeaderContent'
 import { formHeaderConfig } from './form-header-config'
+import { createTitle } from './resolve-dialog-title'
 import { CrudDialogShell } from './CrudDialogShell'
 
 const FIRST_FIELD = ['input', 'textarea', 'select', '[role=combobox]', '[role=switch]', '[role=checkbox]', '[role=radio]', '[contenteditable=true]']
@@ -43,7 +44,7 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   sections: FormSection[] | readonly FormSection[]
   /** Zod validation schema */
   validation?: z.ZodType
-  /** Dialog title (string or function - note: functions not applicable for create, always treated as string) */
+  /** Dialog title. There is no record yet: a function gets `defaultValues` (`{}` without them) */
   title: string | ((item: T) => string)
   /** Dialog description, rendered below the title (sr-only with a custom header) */
   description?: string
@@ -175,19 +176,23 @@ export function CreateDialog<T extends Record<string, unknown>>({
 }: CreateDialogProps<T>) {
   const t = useTelamonjsT()
   const resolvedSubmitText = submitText ?? t('dialog.createSubmit')
-  // Use renderHeader prop if provided, otherwise create from headerConfig
+  const resolvedTitle = createTitle(title, defaultValues) ?? t('common.create')
+  // Use renderHeader prop if provided, otherwise create from headerConfig. A function title there
+  // is the record's (a header shared with the view): the dialog's own title stands in for it.
   const renderHeader =
     renderHeaderProp ||
     (headerConfig
-      ? createCreateHeaderRenderer(formHeaderConfig(headerConfig, helpKeyProp))
+      ? createCreateHeaderRenderer(
+          formHeaderConfig(
+            typeof headerConfig.title === 'function' ? { ...headerConfig, title: resolvedTitle } : headerConfig,
+            helpKeyProp
+          )
+        )
       : undefined)
 
   // Same discard confirmation as EditDialog: ESC/X/click-outside/Cancel on a
   // dirty form asks before throwing away what was typed.
   const guard = useUnsavedChangesGuard()
-
-  // Resolve title (always string for create - no item data)
-  const resolvedTitle = typeof title === 'string' ? title : t('common.create')
 
   // Check if custom header is being used
   const hasCustomHeader = Boolean(renderHeader)
