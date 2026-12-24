@@ -58,6 +58,7 @@ import { useRowNavigate } from './use-row-navigate'
 import { columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
+import { useListDefaults } from '../providers/ListDefaultsProvider'
 import { useTranslations } from 'next-intl'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import { isMessageRef, msg } from '../i18n/msg'
@@ -198,6 +199,7 @@ export function InfiniteList<TData>({
   cardComponent,
 }: InfiniteListProps<TData>) {
   const t = useTelamonjsT()
+  const { uppercaseHeaders = true } = useListDefaults()
   const navigate = useRowNavigate()
   // Cards have no link semantics: a tap on a row with a page goes there, the others do the row click
   const cardClick = rowHref
@@ -602,7 +604,8 @@ export function InfiniteList<TData>({
                       key={header.id}
                       data-pinned={isPinnedActions(header.column) || undefined}
                       className={cn(
-                        'h-8 px-3 text-xs uppercase tracking-wider font-medium text-muted-foreground border-b border-border/50',
+                        'h-8 px-3 text-xs font-medium text-muted-foreground border-b border-border/50',
+                        uppercaseHeaders && 'uppercase tracking-wider',
                         tableId &&
                           header.column.getCanSort() &&
                           'cursor-pointer select-none hover:text-foreground',

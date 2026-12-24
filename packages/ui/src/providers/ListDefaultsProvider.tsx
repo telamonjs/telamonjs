@@ -29,6 +29,11 @@ export interface ListDefaultsProviderProps {
    * rounded corners and background, unless it sets its own `frame` (`list.frame`). Default: `true`.
    */
   frame?: boolean
+  /**
+   * `false`: the column headers of an infinite list as they are written. Default: `true`,
+   * in uppercase. The headers of a `DataTable` are never changed.
+   */
+  uppercaseHeaders?: boolean
   children: ReactNode
 }
 
@@ -52,11 +57,17 @@ const ListDefaultsContext = createContext<ListDefaults>({})
  * </ListDefaultsProvider>
  * ```
  */
-export function ListDefaultsProvider({ actionsDisplay, toolbar, frame, children }: ListDefaultsProviderProps) {
+export function ListDefaultsProvider({
+  actionsDisplay,
+  toolbar,
+  frame,
+  uppercaseHeaders,
+  children,
+}: ListDefaultsProviderProps) {
   const outer = useContext(ListDefaultsContext)
   const value = useMemo(
-    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame }),
-    [actionsDisplay, toolbar, frame, outer]
+    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders }),
+    [actionsDisplay, toolbar, frame, uppercaseHeaders, outer]
   )
   return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }

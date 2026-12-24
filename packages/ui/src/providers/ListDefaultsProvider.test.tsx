@@ -1,9 +1,10 @@
-/** `ListDefaultsProvider`: how the tables look (`frame`). `toolbar`: ListPage.toolbar-defaults.test; `actionsDisplay`: DataTableActions.test. */
+/** `ListDefaultsProvider`: how the tables look (`frame`, `uppercaseHeaders`). `toolbar`: ListPage.toolbar-defaults.test; `actionsDisplay`: DataTableActions.test. */
 import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { DataTable } from '../data/DataTable'
+import { InfiniteList } from '../data/InfiniteList'
 import { ListPage } from '../pages/ListPage'
 import { withAppMessages } from '../test/intl'
 import { ListDefaultsProvider } from './ListDefaultsProvider'
@@ -75,5 +76,29 @@ describe('frame', () => {
     )
     await screen.findByText('A-1')
     expect(framed()).toBe(false)
+  })
+})
+
+describe('uppercaseHeaders', () => {
+  const list = (
+    <InfiniteList<Order>
+      columns={columns}
+      data={data}
+      total={1}
+      isLoading={false}
+      isFetchingNextPage={false}
+      hasNextPage={false}
+      fetchNextPage={vi.fn()}
+    />
+  )
+  const header = () => screen.getByRole('columnheader', { name: 'Code' })
+
+  it('InfiniteList headers are uppercase by default, as written with false', () => {
+    const { unmount } = show(list)
+    expect(header()).toHaveClass('uppercase', 'tracking-wider')
+    unmount()
+    show(<ListDefaultsProvider uppercaseHeaders={false}>{list}</ListDefaultsProvider>)
+    expect(header()).not.toHaveClass('uppercase')
+    expect(header()).not.toHaveClass('tracking-wider')
   })
 })
