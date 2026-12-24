@@ -180,6 +180,16 @@ describe('focus after a dialog with no trigger closes', () => {
     expect(document.body).toHaveFocus()
   })
 
+  it('a row deleted meanwhile, in a list that takes the focus: to the list', async () => {
+    render(<div role='region' aria-label='Records' tabIndex={0}><List /></div>)
+    await userEvent.click(button('Row 1'))
+    await userEvent.click(button('Delete'))
+    await userEvent.click(button('Yes'))
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Row 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Records' })).toHaveFocus()
+  })
+
   it('opened from a menu: to the button of the menu, since the item is gone', async () => {
     function Page() {
       const [open, setOpen] = useState(false)

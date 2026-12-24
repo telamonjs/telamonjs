@@ -5,7 +5,8 @@ const onScreen: HTMLElement[][] = []
 
 /**
  * `el`, and then what to focus when it is gone by the time the dialog closes: a menu item goes
- * with its menu (the menu's button), "Edit" goes with the view dialog (what opened that one).
+ * with its menu (the menu's button), "Edit" goes with the view dialog (what opened that one), a
+ * deleted row goes from its list (the list, when it is a region that takes the focus).
  */
 function openersFrom(el: Element | null): HTMLElement[] {
   if (!(el instanceof HTMLElement)) return []
@@ -14,7 +15,9 @@ function openersFrom(el: Element | null): HTMLElement[] {
   const layer = el.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')
   const trigger = layer?.id ? document.querySelector(`[aria-controls=${JSON.stringify(layer.id)}]`) : null
   if (trigger && !layer?.contains(trigger)) return [el, ...openersFrom(trigger)]
-  return layer ? [el, ...(onScreen.at(-1) ?? [])] : [el]
+  if (layer) return [el, ...(onScreen.at(-1) ?? [])]
+  const region = el.parentElement?.closest<HTMLElement>('[role="region"][tabindex]')
+  return region ? [el, region] : [el]
 }
 
 /**

@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { Row } from '@tanstack/react-table'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
@@ -390,6 +390,29 @@ describe('DataTableActions', () => {
       })
 
       expect(screen.queryByText('Pred')).not.toBeInTheDocument()
+    })
+
+    it('is disabled only while its handler has something to wait for', async () => {
+      const seen: boolean[] = []
+      let finish = () => {}
+      renderActions({
+        custom: [
+          { id: 'open', label: 'Open', onClick: () => undefined },
+          { id: 'send', label: 'Send', onClick: () => new Promise<void>(r => { finish = r }) },
+        ],
+      })
+      const open = screen.getByTestId(TEST_IDS.ROW_ACTION.custom('open', 1))
+      const send = screen.getByTestId(TEST_IDS.ROW_ACTION.custom('send', 1))
+      const observer = new MutationObserver(() => seen.push((open as HTMLButtonElement).disabled))
+      observer.observe(open, { attributes: true, attributeFilter: ['disabled'] })
+
+      await act(async () => fireEvent.click(open))
+      expect(seen).toEqual([])
+      fireEvent.click(send)
+      await waitFor(() => expect(send).toBeDisabled())
+      await act(async () => finish())
+      expect(send).not.toBeDisabled()
+      observer.disconnect()
     })
 
     it('enabled=false (boolean) disables the button but keeps it rendered', () => {

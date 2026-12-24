@@ -374,11 +374,19 @@ export function ListPageTable<TData>({
   }
 
   // Paginated standalone: full DataTable with built-in toolbar + title.
+  // The region takes the focus only from code: after a row is deleted from its own dialog.
   return (
-    <DataTable
-      {...sharedTableProps}
-      hideToolbar={false}
-      hideTitleSection={false}
-    />
+    <div
+      tabIndex={-1}
+      role='region'
+      aria-label={t('list.recordsRegion')}
+      className='rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    >
+      <DataTable
+        {...sharedTableProps}
+        hideToolbar={false}
+        hideTitleSection={false}
+      />
+    </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import type { DataTableActionsConfig } from '../../types/actions'
+import type { ActionConfig, DataTableActionsConfig } from '../../types/actions'
 import type { CrudConfigWithAnyForm, DialogsConfig } from '../../types/crud'
 
 interface UseListPageActionsParams<TData> {
@@ -124,12 +124,13 @@ export function useListPageActions<TData>({
 
       const editHandler = (row: TData) => {
         openEditForRow(row)
-        return Promise.resolve({ success: true })
+        // not a promise: there is nothing to wait for, and the button stays enabled
+        return { success: true }
       }
 
       modified.standard!.edit = {
         ...editConfig,
-        handler: editHandler,
+        handler: editHandler as unknown as ActionConfig<TData>['handler'],
       }
     }
 
@@ -142,12 +143,12 @@ export function useListPageActions<TData>({
 
       const viewHandler = (row: TData) => {
         openViewForRow(row)
-        return Promise.resolve({ success: true })
+        return { success: true }
       }
 
       modified.standard!.view = {
         ...viewConfig,
-        handler: viewHandler,
+        handler: viewHandler as unknown as ActionConfig<TData>['handler'],
       }
       // The row click opens this same view: a lone "View" item repeats it
       if (rowOpensView) modified.hideLoneView = baseConfig.hideLoneView ?? true

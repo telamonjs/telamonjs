@@ -40,6 +40,7 @@ import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
 import { TEST_IDS, getActionAccessibilityAttrs } from '../../utils/test-ids'
+import { isThenable } from '../../utils/is-thenable'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { isMessageRef } from '../../i18n/msg'
@@ -114,7 +115,6 @@ async function runAction<TData>({
   text: ReturnType<typeof useText>
   fallbackError: string
 }): Promise<true | string> {
-  onLoadingChange?.(true)
   // Handlers written before `inputs` keep being called with the row alone
   const args = (arg: TData): [TData, ActionContext?] => (ctx ? [arg, ctx] : [arg])
 
@@ -127,10 +127,15 @@ async function runAction<TData>({
         typeof action.href === 'function' ? action.href(row) : action.href
       router.push(href)
       return true
-    } else if (action.onClick) {
-      result = await action.onClick(...args(row))
-    } else if (action.handler) {
-      result = await action.handler(...args(row))
+    }
+    if (action.onClick || action.handler) {
+      result = action.onClick ? action.onClick(...args(row)) : action.handler?.(...args(row))
+      // Only while there is something to wait for: the button is disabled meanwhile and loses the
+      // focus, which the dialog that it opened (view, edit) must find to give it back
+      if (isThenable(result)) {
+        onLoadingChange?.(true)
+        result = await result
+      }
     }
 
     // Handle success
