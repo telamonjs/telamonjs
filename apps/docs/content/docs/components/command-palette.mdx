@@ -231,7 +231,8 @@ export function Toolbar({ items }: { items: CommandPaletteItem[] }) {
 <CommandPalette items={items} enableShortcut={false} />  {/* controlled only */}
 ```
 
-The shortcut always combines `shortcutKey` with Cmd/Ctrl — a bare `/` trigger
+The shortcut always combines `shortcutKey` with Cmd/Ctrl, in either case (Caps Lock) and never with
+Shift — a bare `/` trigger
 is not supported.
 
 ---
@@ -335,7 +336,7 @@ A line under the list says these keys (hidden below `sm` and from screen readers
 ## Accessibility
 
 - Keyboard-only operation (cmdk + Radix Dialog)
-- Focus trapped in the dialog while open
+- Focus trapped in the dialog while open, and back to where it was when it closes
 - `shortcut` text renders as a `<kbd>` hint next to the item
 
 ---

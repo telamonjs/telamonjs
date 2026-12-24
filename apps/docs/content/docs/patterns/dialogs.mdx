@@ -800,6 +800,9 @@ The library dialogs share one footer look. If you build your own around `AdminFo
 - Put the form **directly** in the dialog body. A wrapper with its own padding (`px-4`)
   breaks the negative margins and leaves white gaps at the footer's edges.
 - No bottom padding on the body (`pb-0`), or a gap appears under the footer.
+- The focus returns by itself to the element that had it when the dialog opened (`Dialog`, `Sheet` and
+  `AlertDialog`, with or without a trigger). Set `onCloseAutoFocus` only to send it elsewhere, and call
+  `event.preventDefault()` in it.
 
 ---
 

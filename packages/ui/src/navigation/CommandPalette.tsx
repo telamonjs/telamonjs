@@ -301,7 +301,8 @@ export function CommandPalette({
     if (!enableShortcut) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === shortcutKey && (e.metaKey || e.ctrlKey)) {
+      // any case: with Caps Lock on the key is "K"; with Shift the combination is the browser's
+      if (e.key.toLowerCase() === shortcutKey.toLowerCase() && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
         e.preventDefault()
         setOpen((prevOpen: boolean) => !prevOpen)
       }

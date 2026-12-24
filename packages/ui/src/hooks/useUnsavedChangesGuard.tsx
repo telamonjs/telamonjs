@@ -50,8 +50,6 @@ export function useUnsavedChangesGuard(): UseUnsavedChangesGuardReturn {
   const dirtyRef = useRef(false)
   const [open, setOpen] = useState(false)
   const pendingActionRef = useRef<(() => void) | null>(null)
-  // The dialog has no trigger for Radix to return the focus to
-  const askedFromRef = useRef<Element | null>(null)
 
   const setDirty = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty
@@ -67,7 +65,6 @@ export function useUnsavedChangesGuard(): UseUnsavedChangesGuardReturn {
       return
     }
     pendingActionRef.current = action
-    askedFromRef.current = document.activeElement
     setOpen(true)
   }, [])
 
@@ -86,12 +83,7 @@ export function useUnsavedChangesGuard(): UseUnsavedChangesGuardReturn {
 
   const dialog = (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogContent
-        onCloseAutoFocus={e => {
-          e.preventDefault()
-          if (askedFromRef.current instanceof HTMLElement) askedFromRef.current.focus()
-        }}
-      >
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('form.unsavedChanges.title')}</AlertDialogTitle>
           <AlertDialogDescription>

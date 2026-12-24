@@ -674,9 +674,6 @@ export function HelpDrawer({
   const peek = useHelpPeek()
   // bumped after onRead/onUnread settle: an async getArticles brings the new `readAt`
   const [version, setVersion] = useState(0)
-  // Opened by a URL param, the drawer has no Radix trigger to refocus on close:
-  // without this, focus falls to <body> (out of a dialog the drawer opened over)
-  const returnFocus = useRef<HTMLElement | null>(null)
   const articles = useArticles(key, version, getArticles, getArticle)
   const reloading = (fn?: (id: string) => void | Promise<void>) =>
     fn &&
@@ -707,17 +704,6 @@ export function HelpDrawer({
           peek && 'z-[101] !w-14 !max-w-14',
           peek === 'hidden' && 'invisible'
         )}
-        onOpenAutoFocus={() => {
-          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-        }}
-        onCloseAutoFocus={e => {
-          const el = returnFocus.current
-          returnFocus.current = null
-          if (el?.isConnected) {
-            e.preventDefault()
-            el.focus()
-          }
-        }}
         // a click on the spotlight ends it, it does not close the drawer
         onPointerDownOutside={e => {
           if ((e.target as Element | null)?.closest?.('[data-help-spotlight]')) e.preventDefault()

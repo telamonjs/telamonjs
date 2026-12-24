@@ -7,6 +7,7 @@ import { X } from 'lucide-react'
 
 import { cn } from '../utils'
 import { skipHeaderActionsFocus } from '../utils/skip-header-actions-focus'
+import { useReturnFocus } from '../utils/use-return-focus'
 import { useTelamonjsT } from '../i18n/use-t'
 
 /** See DescriptionPresence in ./dialog — same Radix "Missing Description" fix. */
@@ -64,8 +65,9 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = 'right', className, children, showClose = true, onOpenAutoFocus, ...props }, ref) => {
+>(({ side = 'right', className, children, showClose = true, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   const t = useTelamonjsT()
+  const { openerMarker, ...returnFocus } = useReturnFocus(onCloseAutoFocus)
   const [hasDescription, setHasDescription] = React.useState(false)
   const describedBy =
     'aria-describedby' in props || hasDescription ? {} : { 'aria-describedby': undefined }
@@ -81,7 +83,9 @@ const SheetContent = React.forwardRef<
           onOpenAutoFocus?.(e)
           skipHeaderActionsFocus(e)
         }}
+        {...returnFocus}
       >
+        {openerMarker}
         <SheetDescriptionPresence.Provider value={setHasDescription}>
           {children}
         </SheetDescriptionPresence.Provider>

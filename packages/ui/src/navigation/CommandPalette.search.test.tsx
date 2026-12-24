@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CommandPalette, type CommandPaletteItem } from './CommandPalette'
 
@@ -46,5 +46,19 @@ describe('CommandPalette (consumer QA 7.3.1)', () => {
     render(<CommandPalette items={withShortcut} open onOpenChange={() => undefined} />)
     expect(screen.getByText('Ctrl+S')).toBeInTheDocument()
     platform.mockRestore()
+  })
+
+  it('the shortcut works with Caps Lock on, and never with Shift', () => {
+    render(<CommandPalette items={items} />)
+    expect(fireEvent.keyDown(document, { key: 'K', ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'K', ctrlKey: true })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shortcutKey may be written in either case', () => {
+    render(<CommandPalette items={items} shortcutKey='P' />)
+    fireEvent.keyDown(document, { key: 'p', metaKey: true })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

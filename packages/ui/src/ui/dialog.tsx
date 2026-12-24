@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 
 import { cn } from '../utils'
 import { skipHeaderActionsFocus } from '../utils/skip-header-actions-focus'
+import { useReturnFocus } from '../utils/use-return-focus'
 import { useTelamonjsT } from '../i18n/use-t'
 
 const Dialog = DialogPrimitive.Root
@@ -61,8 +62,9 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onOpenAutoFocus, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   const t = useTelamonjsT()
+  const { openerMarker, ...returnFocus } = useReturnFocus(onCloseAutoFocus)
   const [hasDescription, setHasDescription] = React.useState(false)
   const [hasNestedTitle, setHasNestedTitle] = React.useState(false)
   // Check if children already includes a DialogTitle to avoid Radix a11y warning
@@ -94,7 +96,9 @@ const DialogContent = React.forwardRef<
           onOpenAutoFocus?.(e)
           skipHeaderActionsFocus(e)
         }}
+        {...returnFocus}
       >
+        {openerMarker}
         <TitlePresence.Provider value={setHasNestedTitle}>
           <DescriptionPresence.Provider value={setHasDescription}>
             {!hasTitle && (

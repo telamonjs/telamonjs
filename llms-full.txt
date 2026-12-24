@@ -4449,6 +4449,9 @@ The library dialogs share one footer look. If you build your own around `AdminFo
 - Put the form **directly** in the dialog body. A wrapper with its own padding (`px-4`)
   breaks the negative margins and leaves white gaps at the footer's edges.
 - No bottom padding on the body (`pb-0`), or a gap appears under the footer.
+- The focus returns by itself to the element that had it when the dialog opened (`Dialog`, `Sheet` and
+  `AlertDialog`, with or without a trigger). Set `onCloseAutoFocus` only to send it elsewhere, and call
+  `event.preventDefault()` in it.
 
 ---
 
@@ -9371,7 +9374,8 @@ export function Toolbar({ items }: { items: CommandPaletteItem[] }) {
 <CommandPalette items={items} enableShortcut={false} />  {/* controlled only */}
 ```
 
-The shortcut always combines `shortcutKey` with Cmd/Ctrl — a bare `/` trigger
+The shortcut always combines `shortcutKey` with Cmd/Ctrl, in either case (Caps Lock) and never with
+Shift — a bare `/` trigger
 is not supported.
 
 ---
@@ -9475,7 +9479,7 @@ A line under the list says these keys (hidden below `sm` and from screen readers
 ## Accessibility
 
 - Keyboard-only operation (cmdk + Radix Dialog)
-- Focus trapped in the dialog while open
+- Focus trapped in the dialog while open, and back to where it was when it closes
 - `shortcut` text renders as a `<kbd>` hint next to the item
 
 ---
