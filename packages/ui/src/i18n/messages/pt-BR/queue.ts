@@ -201,7 +201,7 @@ export const queue = {
     title: 'Executar Job',
     subtitle: 'Disparo manual',
     close: 'Fechar',
-    queueLabel: 'Queue: {name}',
+    queueLabel: 'Fila: {name}',
     notDispatchableInfo:
       'Este job não pode ser disparado manualmente. Ele é executado automaticamente pelo sistema (cron, eventos, etc.).',
     inputDataTitle: 'Dados de Entrada',

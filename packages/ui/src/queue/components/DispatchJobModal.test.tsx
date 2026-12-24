@@ -83,7 +83,7 @@ describe('DispatchJobModal', () => {
       expect(screen.getByText('Sync clientes')).toBeInTheDocument()
       expect(screen.getByText('SYNC')).toBeInTheDocument()
       expect(screen.getByText('Pulls customers from the ERP')).toBeInTheDocument()
-      expect(screen.getByText('Queue: sync_clientes')).toBeInTheDocument()
+      expect(screen.getByText('Fila: sync_clientes')).toBeInTheDocument()
     })
 
     it('tells a job without input fields needs no data', () => {

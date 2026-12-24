@@ -204,7 +204,7 @@ export const queue = {
     title: 'Ejecutar Job',
     subtitle: 'Ejecución manual',
     close: 'Cerrar',
-    queueLabel: 'Queue: {name}',
+    queueLabel: 'Cola: {name}',
     notDispatchableInfo:
       'Este job no puede ejecutarse manualmente. Se ejecuta automáticamente por el sistema (cron, eventos, etc.).',
     inputDataTitle: 'Datos de Entrada',
