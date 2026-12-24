@@ -343,6 +343,15 @@ describe('addAdmin', () => {
       expect(addAdmin('invitations', { cwd: app })).toMatchObject({ created: [], modified: [], warnings: [] })
     })
 
+    it('invitations: the email leaves out the locales the app dropped', () => {
+      for (const locale of ['en', 'es']) rmSync(join(app, `messages/${locale}.json`))
+      addAdmin('invitations', { cwd: app })
+      const email = read(app, 'src/lib/invitation-email.ts')
+      expect(email).toContain("import ptBR from '../../messages/pt-BR.json'")
+      expect(email).toContain("{ 'pt-BR': ptBR.convites.email }[defaultLocale]")
+      expect(email).not.toMatch(/messages\/e[ns]/)
+    })
+
     it('invitations: the email reads its messages from the files of the app, one per locale or one per namespace', () => {
       splitMessages(app)
       addAdmin('invitations', { cwd: app })
