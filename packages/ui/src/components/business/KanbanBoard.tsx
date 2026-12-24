@@ -23,6 +23,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from '../../utils'
+import { isThenable } from '../../utils/is-thenable'
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '../../ui/avatar'
 import { Badge } from '../../ui/badge'
@@ -141,9 +142,6 @@ const priorityLabelKeys = {
   medium: 'business.kanban.priorityMedium',
   high: 'business.kanban.priorityHigh',
 } as const
-
-const isThenable = (v: unknown): v is PromiseLike<unknown> =>
-  typeof (v as PromiseLike<unknown> | undefined)?.then === 'function'
 
 const laneOf = (lanes: Lane[], id: UniqueIdentifier) =>
   lanes.find(l => l.column.id === id) ?? lanes.find(l => l.cards.some(c => c.id === id))

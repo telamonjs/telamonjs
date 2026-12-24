@@ -7,6 +7,7 @@ export const business = {
     nextMonth: 'Next month',
     more: '+{count, number} more',
     movable: 'movable event',
+    movableItem: 'movable item',
     dragInstructions:
       'To move it, press space, choose the day with the arrow keys and press space again to drop, or escape to cancel.',
     dragStart: 'Moving {item}.',

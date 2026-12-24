@@ -65,6 +65,12 @@ export interface CalendarWithEventsProps {
    * `events` does. Not called when it is dropped on its own day.
    */
   onEventDrop?: (event: CalendarEvent, date: Date) => void | Promise<unknown>
+  /**
+   * An item from outside, a `CalendarDragItem`, was dropped on a day: its `id` and that day at local
+   * midnight. Needs a `CalendarDragProvider` around the calendar and the items. While a promise runs
+   * the item is pending; the new event shows when `events` has it.
+   */
+  onItemDrop?: (itemId: string, date: Date) => void | Promise<unknown>
   className?: string
   defaultDate?: Date
   /**
@@ -256,6 +262,7 @@ export function CalendarWithEvents({
   onDateClick,
   onEventClick,
   onEventDrop,
+  onItemDrop,
   className,
   defaultDate = new Date(),
   onMonthChange,
@@ -265,6 +272,7 @@ export function CalendarWithEvents({
   const [currentMonth, setCurrentMonth] = useState(defaultDate)
   const calendar = useId()
   const insideDrag = useContext(InsideCalendarDrag)
+  const takesDrops = !!onEventDrop || (insideDrag && !!onItemDrop)
   const { dateOf, isPending, move } = useEventMoves(events)
 
   // An event that changes day is drawn again in the other cell, and the focus it had goes with it
@@ -313,8 +321,9 @@ export function CalendarWithEvents({
   const dropOn = (day: Date): DropDay => ({
     calendar,
     date: day,
-    accepts: ({ event }) => !!onEventDrop && event?.calendar === calendar,
-    drop: ({ event: dragged }) => {
+    accepts: ({ event, item }) => (item ? !!onItemDrop : !!onEventDrop && event?.calendar === calendar),
+    drop: ({ event: dragged, item }) => {
+      if (item) return item.track(onItemDrop?.(item.id, day))
       if (!dragged || !onEventDrop || isSameDay(dragged.date, day)) return
       const { event } = dragged
       const date = set(dragged.date, { year: day.getFullYear(), month: day.getMonth(), date: day.getDate() })
@@ -455,7 +464,7 @@ export function CalendarWithEvents({
               </>
             )
             const key = day.toISOString()
-            return onEventDrop ? (
+            return takesDrops ? (
               <DropCell key={key} day={dropOn(day)} {...cellProps}>
                 {content}
               </DropCell>

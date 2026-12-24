@@ -11,6 +11,10 @@ export type {
   CalendarEvent,
   CalendarWithEventsProps,
 } from './CalendarWithEvents'
+export { CalendarDragProvider } from './calendar/CalendarDragProvider'
+export type { CalendarDragProviderProps } from './calendar/CalendarDragProvider'
+export { CalendarDragItem } from './calendar/CalendarDragItem'
+export type { CalendarDragItemProps } from './calendar/CalendarDragItem'
 
 export { TriageQueue } from './TriageQueue'
 export type { TriageAction, TriageQueueProps } from './TriageQueue'

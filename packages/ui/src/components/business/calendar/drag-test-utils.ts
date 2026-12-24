@@ -3,7 +3,7 @@
  * 100x100 box, seven in a row, from y = 100 on; what is in a day has a small box at its top left.
  */
 import { act, fireEvent, screen } from '@testing-library/react'
-import { vi } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 
 function rectFor(el: HTMLElement) {
   const box = (left: number, top: number, width: number, height: number) => {
@@ -56,7 +56,10 @@ export async function dragTo(from: HTMLElement, to: HTMLElement, { drop = true }
   await step(() => fireEvent.mouseDown(from, { button: 0, ...start }))
   await step(() => fireEvent.mouseMove(document, { clientX: start.clientX + 10, clientY: start.clientY }))
   await step(() => fireEvent.mouseMove(document, middleOf(to)))
-  if (drop) await step(() => fireEvent.mouseUp(document, middleOf(to)), 60)
+  const letGo = () => step(() => fireEvent.mouseUp(document, { clientX: 0, clientY: 0, ...(drop && middleOf(to)) }), 60)
+  // a drag left on would swallow the clicks of the next test
+  if (drop) await letGo()
+  else onTestFinished(letGo)
 }
 
 /** Every text the live region says, in order. */

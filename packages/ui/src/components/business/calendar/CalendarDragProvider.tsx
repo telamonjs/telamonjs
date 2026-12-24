@@ -31,10 +31,26 @@ import {
 import { eventColor } from './event-color'
 
 export interface CalendarDragProviderProps {
+  /** The `CalendarWithEvents` and, anywhere beside it, the `CalendarDragItem`s. */
   children: ReactNode
 }
 
-/** The drag context of the days: sensors, announcements and what follows the pointer. */
+/**
+ * CalendarDragProvider - One drag context for a calendar and a list beside it, so that an item of
+ * the list can be dropped on a day. Without it a calendar only moves its own events.
+ *
+ * @example
+ * ```tsx
+ * <CalendarDragProvider>
+ *   {overdue.map(visit => (
+ *     <CalendarDragItem key={visit.id} id={visit.id} label={visit.customer}>
+ *       <VisitCard visit={visit} />
+ *     </CalendarDragItem>
+ *   ))}
+ *   <CalendarWithEvents events={events} onItemDrop={(id, date) => api.plan(id, date)} />
+ * </CalendarDragProvider>
+ * ```
+ */
 export function CalendarDragProvider({ children }: CalendarDragProviderProps) {
   const t = useTelamonjsT()
   const locale = useDateFnsLocale()

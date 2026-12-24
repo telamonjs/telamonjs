@@ -22,6 +22,8 @@ export interface DragSource {
   color?: string
   /** An event, with the calendar it is in and the day it shows on. */
   event?: { calendar: string; event: CalendarEvent; date: Date }
+  /** An item from outside. `track` gets what `onItemDrop` returned: a promise keeps it pending. */
+  item?: { id: string; track: (result: unknown) => void }
 }
 
 /** A day that takes drops: the `data` of a droppable. */

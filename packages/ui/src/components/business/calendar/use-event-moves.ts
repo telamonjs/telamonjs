@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isThenable } from '../../../utils/is-thenable'
 import type { CalendarEvent } from '../CalendarWithEvents'
 
 /** An event shown on another day than the one in `events`. */
@@ -10,9 +11,6 @@ interface Move {
   pending: boolean
 }
 type Moves = Record<string, Move>
-
-const isThenable = (v: unknown): v is PromiseLike<unknown> =>
-  typeof (v as PromiseLike<unknown> | undefined)?.then === 'function'
 
 /** Drops the saved moves that `events` already has. Same object when nothing changes. */
 function prune(moves: Moves, events: CalendarEvent[]): Moves {

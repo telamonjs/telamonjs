@@ -771,6 +771,8 @@ Types:
 
 Runtime:
 
+- `CalendarDragItem`
+- `CalendarDragProvider`
 - `CalendarWithEvents`
 - `Countdown`
 - `ElapsedTime`
@@ -804,6 +806,8 @@ Runtime:
 
 Types:
 
+- `CalendarDragItemProps` (type)
+- `CalendarDragProviderProps` (type)
 - `CalendarEvent` (type)
 - `CalendarWithEventsProps` (type)
 - `CountdownProps` (type)

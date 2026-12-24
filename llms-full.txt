@@ -22356,6 +22356,7 @@ interface CalendarWithEventsProps {
   onDateClick?: (date: Date) => void // A day was clicked, anywhere in its cell
   onEventClick?: (event: CalendarEvent) => void // An event was clicked
   onEventDrop?: (event: CalendarEvent, date: Date) => void | Promise<unknown> // Moved to another day
+  onItemDrop?: (itemId: string, date: Date) => void | Promise<unknown> // A CalendarDragItem was dropped on a day
   defaultDate?: Date // Month shown first (default: today)
   onMonthChange?: (month: Date) => void // User navigated; gets the 1st day of the new month
   className?: string // Additional classes
@@ -22509,6 +22510,39 @@ its own day. `draggable: false` keeps one event still.
   week, Space drops and Escape cancels. Enter still opens the event. Each step is announced.
 
 Events inside the "+N more" popover do not drag.
+
+### Dropping Items From a List
+
+A list beside the calendar, such as orders with no date yet, shares its drag context through
+`CalendarDragProvider`. Each `CalendarDragItem` can be dropped on a day:
+
+```tsx
+import { CalendarDragItem, CalendarDragProvider, CalendarWithEvents } from '@telamonjs/ui/business'
+
+<CalendarDragProvider>
+  <ul>
+    {unscheduled.map(order => (
+      <li key={order.id}>
+        <CalendarDragItem id={order.id} label={order.number}>
+          <span>{order.number}</span>
+          <Button onClick={() => openPlanDialog(order)}>Plan</Button>
+        </CalendarDragItem>
+      </li>
+    ))}
+  </ul>
+  <CalendarWithEvents
+    events={events}
+    onItemDrop={(orderId, date) => planOrder(orderId, date)}
+    onEventDrop={(event, date) => planOrder(event.id, date)}
+  />
+</CalendarDragProvider>
+```
+
+`onItemDrop` receives the item's `id` and the day at local midnight. While a promise it returned runs,
+the item is pending; take it out of your list and add it to `events` when it is saved. `label` names
+the item in the announcements and under the pointer, and `disabled` keeps it still. Buttons and links
+inside an item stay clickable, and it is moved by mouse, touch and keyboard as the events are. A
+calendar without the provider brings its own context, enough to move its events.
 
 ### Disabled Dates
 
