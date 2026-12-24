@@ -296,6 +296,12 @@ export function DealsPipeline({
       type: "'card' | 'flush'",
       default: "'card'",
     },
+    columnWidth: {
+      description:
+        "'fixed': every column is 320px wide. 'fit': the columns share the board's width, 200px each at least, and the board scrolls when they do not fit",
+      type: "'fixed' | 'fit'",
+      default: "'fixed'",
+    },
     className: { description: 'Additional classes on the board', type: 'string' },
   }}
 />

@@ -117,6 +117,11 @@ export interface KanbanBoardProps<
    * sticky header with a strip in `column.color`.
    */
   variant?: 'card' | 'flush'
+  /**
+   * `'fixed'` (default): every column is 320px wide. `'fit'`: the columns share the board's
+   * width, 200px each at least; the board scrolls sideways when they do not fit.
+   */
+  columnWidth?: 'fixed' | 'fit'
   className?: string
 }
 
@@ -296,6 +301,7 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
     onLoadMore,
     getCardLabel,
     variant = 'card',
+    columnWidth = 'fixed',
     className,
   } = props as unknown as KanbanBoardProps<Column> & {
     confirmOnDrop?: (from: Column, to: Column, card: Item) => boolean | Promise<boolean>
@@ -447,6 +453,8 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
 
   const activeCard = activeId == null ? undefined : findCard(activeId)
   const flush = variant === 'flush'
+  const fit = columnWidth === 'fit'
+  const width = fit ? 'min-w-[200px] flex-1' : 'flex-shrink-0 w-80'
   const drawCard = (card: Item) =>
     renderCard ? renderCard(card) : <DefaultCardContent card={card as KanbanCard} />
 
@@ -532,7 +540,8 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
                 role='group'
                 aria-label={column.title}
                 className={cn(
-                  'flex h-full w-80 flex-shrink-0 flex-col bg-muted/30',
+                  'flex h-full flex-col bg-muted/30',
+                  width,
                   i < lanes.length - 1 && 'border-r'
                 )}
               >
@@ -547,7 +556,7 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
             )
           }
           return (
-            <div key={column.id} role='group' aria-label={column.title} className='flex-shrink-0 w-80'>
+            <div key={column.id} role='group' aria-label={column.title} className={width}>
               <Card>
                 <CardHeader className='pb-3'>{header}</CardHeader>
                 <CardContent className='max-h-[70vh] overflow-y-auto'>{body}</CardContent>
@@ -559,7 +568,8 @@ export function KanbanBoard<TColumn extends KanbanColumn<{ id: string }> = Kanba
 
       <DragOverlay>
         {activeCard && (
-          <Card className='w-80 opacity-90'>
+          // the overlay's box already has the width of the card picked up
+          <Card className={cn(fit ? 'w-full' : 'w-80', 'opacity-90')}>
             <CardContent className='p-3'>
               {renderCard ? renderCard(activeCard) : <h4 className='font-semibold text-sm'>{(activeCard as KanbanCard).title}</h4>}
             </CardContent>

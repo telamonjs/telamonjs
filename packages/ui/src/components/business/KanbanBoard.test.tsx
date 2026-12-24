@@ -212,6 +212,18 @@ describe('KanbanBoard', () => {
     })
   })
 
+  describe("Rendering: columnWidth 'fit'", () => {
+    it.each(['card', 'flush'] as const)('%s: the columns share the width, 200px at least, and then scroll', variant => {
+      render(<KanbanBoard variant={variant} columnWidth='fit' columns={stages} renderCard={renderDeal} onCardMove={vi.fn()} />)
+      for (const title of ['Lead', 'Won', 'Lost']) {
+        expect(column(title)).toHaveClass('flex-1', 'min-w-[200px]')
+        expect(column(title)).not.toHaveClass('w-80')
+        expect(column(title)).not.toHaveClass('flex-shrink-0')
+      }
+      expect(column('Lead').parentElement).toHaveClass('overflow-x-auto')
+    })
+  })
+
   describe("Rendering: variant 'flush'", () => {
     const flushCols: Stage[] = [
       { ...stages[0], color: '#3b82f6' },

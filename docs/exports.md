@@ -231,6 +231,7 @@ Runtime:
 - `RichSelectorField`
 - `RichTextEditor`
 - `RichTextEditorLazy`
+- `STATUS_TONE_BADGE`
 - `STATUS_TONE_DOT`
 - `ScrollArea`
 - `ScrollBar`

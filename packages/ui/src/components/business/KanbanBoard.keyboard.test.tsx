@@ -8,6 +8,9 @@ import { act, render, screen, fireEvent } from '../../test/test-utils'
 import { withAppMessages } from '../../test/intl'
 import { KanbanBoard, type KanbanColumn } from './KanbanBoard'
 
+// The global mock drops className
+vi.unmock('../../ui/card')
+
 const columns: KanbanColumn[] = [
   { id: 'todo', title: 'To do', cards: [{ id: 'c1', title: 'Card 1' }] },
   { id: 'doing', title: 'Doing', cards: [{ id: 'c2', title: 'Card 2' }] },
@@ -88,6 +91,20 @@ describe('KanbanBoard (keyboard)', () => {
       await key('Space')
       expect(onCardMove).toHaveBeenCalledWith('c1', 'todo', 'doing')
       expect(said.at(-1)).toBe('Card Card 1 was dropped in column Doing.')
+    })
+
+    it.each([
+      ['fixed', 'w-80'],
+      ['fit', 'w-full'],
+    ] as const)("columnWidth '%s': the dragged card has the column's width", async (columnWidth, width) => {
+      render(<KanbanBoard columnWidth={columnWidth} columns={columns} onCardMove={vi.fn()} />)
+      ;(screen.getByText('Card 1').closest('[aria-roledescription]') as HTMLElement).focus()
+      await key('Space')
+      const dragged = screen.getAllByText('Card 1').find(el => !el.closest('[role="group"]'))!
+      // dnd-kit gives the wrapper the width of the card picked up (300 here)
+      const wrapper = dragged.closest<HTMLElement>('[style*="width: 300px"]')!
+      expect(wrapper.firstElementChild).toHaveClass(width)
+      await key('Escape')
     })
 
     it('escape cancels the move', async () => {

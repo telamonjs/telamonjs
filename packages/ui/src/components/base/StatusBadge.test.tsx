@@ -85,6 +85,28 @@ describe('StatusBadge', () => {
     expect(screen.getByText('Novo')).toBeInTheDocument()
   })
 
+  describe('fullLabel', () => {
+    it('is what a screen reader reads and the tooltip; the short label is only seen', () => {
+      const { container } = render(<StatusBadge label='Pend.' fullLabel='Pending approval' tone='warning' icon={<i data-testid='icon' />} />)
+      expect(screen.getByText('Pend.').closest('[aria-hidden="true"]')).toContainElement(screen.getByTestId('icon'))
+      expect(screen.getByText('Pending approval')).toHaveClass('sr-only')
+      expect(container.firstElementChild).toHaveAttribute('title', 'Pending approval')
+      expect(container.firstElementChild).toHaveClass('bg-amber-100')
+    })
+
+    it('a trend too, and a msg()', () => {
+      render(<StatusBadge type='trend' value={-4} fullLabel={msg('telamonjs.common.create')} />)
+      expect(screen.getByText('4%').closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(screen.getByText('Novo')).toHaveClass('sr-only')
+    })
+
+    it('without it nothing is added', () => {
+      const { container } = render(<StatusBadge label='Active' />)
+      expect(container.firstElementChild).not.toHaveAttribute('title')
+      expect(container.firstElementChild!.innerHTML).toBe('Active')
+    })
+  })
+
   describe('tone', () => {
     it('colors the badge by tone, the same hue as the tone dot', () => {
       render(<StatusBadge label='Accepted' tone='success' />)

@@ -25,6 +25,11 @@ export interface StatusBadgeProps {
   type?: BadgeType
   /** Display text: a literal or a `msg()` ref. */
   label?: I18nText
+  /**
+   * The whole text behind a short `label` (`'Pend.'` → `'Pending approval'`): the tooltip, and
+   * what a screen reader reads instead of the label.
+   */
+  fullLabel?: I18nText
   variant?: BadgeVariant
   value?: number // For trend badges
   className?: string
@@ -116,6 +121,7 @@ function getVariantColorClass(variant: BadgeVariant): string {
 export function StatusBadge({
   type = 'custom',
   label,
+  fullLabel,
   variant,
   value,
   className,
@@ -131,6 +137,19 @@ export function StatusBadge({
   const defaultLabel =
     type === 'new' ? t('common.create') : type === 'beta' ? 'Beta' : ''
   const badgeLabel = text(label) || defaultLabel
+
+  const full = text(fullLabel)
+  const named = (content: ReactNode) =>
+    full ? (
+      <>
+        <span aria-hidden='true' className='contents'>
+          {content}
+        </span>
+        <span className='sr-only'>{full}</span>
+      </>
+    ) : (
+      content
+    )
 
   // Trend Badge
   if (type === 'trend' && value !== undefined) {
@@ -148,7 +167,9 @@ export function StatusBadge({
     return (
       <Badge
         variant={mapToValidBadgeVariant(badgeVariant)}
+        title={full}
         className={cn(
+          full && 'relative', // holds the sr-only text
           'flex items-center gap-1',
           SIZE_CLASSES[size],
           trendColor,
@@ -156,8 +177,12 @@ export function StatusBadge({
           className
         )}
       >
-        <TrendIcon className='h-3 w-3' />
-        <span className='font-semibold'>{Math.abs(value)}%</span>
+        {named(
+          <>
+            <TrendIcon className='h-3 w-3' />
+            <span className='font-semibold'>{Math.abs(value)}%</span>
+          </>
+        )}
       </Badge>
     )
   }
@@ -166,14 +191,20 @@ export function StatusBadge({
   return (
     <Badge
       variant={tone ? 'outline' : mapToValidBadgeVariant(badgeVariant)}
+      title={full}
       className={cn(
+        full && 'relative',
         SIZE_CLASSES[size],
         tone ? STATUS_TONE_BADGE[tone] : getVariantColorClass(badgeVariant),
         className
       )}
     >
-      {icon && <span className='mr-1'>{icon}</span>}
-      {badgeLabel}
+      {named(
+        <>
+          {icon && <span className='mr-1'>{icon}</span>}
+          {badgeLabel}
+        </>
+      )}
     </Badge>
   )
 }

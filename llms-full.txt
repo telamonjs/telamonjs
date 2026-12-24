@@ -4155,7 +4155,7 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
 `SemanticCard` colors follow a convention: **blue** for identification, **green** for
 contact, **purple** for location (address, coordinates), **orange** for metrics and status. `className` styles the card and `bodyClassName`
 the div around its children: for a card whose body scrolls, `className='flex min-h-0 flex-col'`
-with `bodyClassName='min-h-0 flex-1 overflow-auto'`.
+with `bodyClassName='min-h-0 flex-1 overflow-auto'`. `action` puts a button or link at the right of the title.
 
 ### Portal view (6+ sections)
 
@@ -20866,6 +20866,12 @@ export function DealsPipeline({
       type: "'card' | 'flush'",
       default: "'card'",
     },
+    columnWidth: {
+      description:
+        "'fixed': every column is 320px wide. 'fit': the columns share the board's width, 200px each at least, and the board scrolls when they do not fit",
+      type: "'fixed' | 'fit'",
+      default: "'fixed'",
+    },
     className: { description: 'Additional classes on the board', type: 'string' },
   }}
 />
@@ -24514,6 +24520,7 @@ type BadgeVariant =
 interface StatusBadgeProps {
   type?: BadgeType // Badge kind — drives default label/variant (default: 'custom')
   label?: I18nText // Display text: a literal or a msg() ref (overrides the type's default label)
+  fullLabel?: I18nText // The whole text behind a short label: the tooltip, and what a screen reader reads
   variant?: BadgeVariant // Color variant (overrides the type's default variant)
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)

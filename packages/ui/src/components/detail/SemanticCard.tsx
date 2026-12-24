@@ -54,6 +54,8 @@ export interface SemanticCardProps {
   icon: React.ComponentType<{ className?: string }>
   color: CardColor
   children: ReactNode
+  /** A button or link at the right of the title's line (outside the heading). */
+  action?: ReactNode
   className?: string
   /** Classes of the div around `children`, e.g. `min-h-0 flex-1 overflow-auto` for a body that scrolls. */
   bodyClassName?: string
@@ -67,6 +69,7 @@ export function SemanticCard({
   icon: Icon,
   color,
   children,
+  action,
   className,
   bodyClassName,
   headingLevel = 3,
@@ -74,6 +77,18 @@ export function SemanticCard({
   const Heading = `h${headingLevel}` as const
   const text = useText()
   const styles = colorStyles[color]
+  const heading = (
+    <Heading
+      className={cn(
+        'flex items-center gap-2 text-sm font-semibold',
+        action ? 'min-w-0 flex-1 basis-32' : 'mb-3',
+        styles.title
+      )}
+    >
+      <Icon className={cn('h-4 w-4 shrink-0', styles.icon)} />
+      {text(title)}
+    </Heading>
+  )
 
   return (
     <div
@@ -84,15 +99,14 @@ export function SemanticCard({
         className
       )}
     >
-      <Heading
-        className={cn(
-          'mb-3 flex items-center gap-2 text-sm font-semibold',
-          styles.title
-        )}
-      >
-        <Icon className={cn('h-4 w-4', styles.icon)} />
-        {text(title)}
-      </Heading>
+      {action ? (
+        <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+          {heading}
+          <div className='flex shrink-0 items-center gap-1'>{action}</div>
+        </div>
+      ) : (
+        heading
+      )}
       <div className={cn('space-y-2.5', bodyClassName)}>{children}</div>
     </div>
   )

@@ -227,7 +227,9 @@ export const orderStatusCell = (status: string) => <StatusBadge tone={orderTones
 export const orderStatusBadge = { field: 'status', tones: orderTones, getLabel: (o: { status: string }) => label(o.status) }
 ```
 
-- `StatusTone`, `STATUS_TONE_DOT`, `StatusBadge`'s `tone` and the header badge's `tones` are recent: check
+- An element of your own in a tone's colors (a chip, a map legend) takes `STATUS_TONE_BADGE[tone]`; a badge whose
+  label is cut short takes `fullLabel` (tooltip and screen readers).
+- `StatusTone`, `STATUS_TONE_DOT`, `STATUS_TONE_BADGE`, `StatusBadge`'s `tone` and the header badge's `tones` are recent: check
   them in the installed `.d.ts`. Without them, upgrade `@telamonjs/ui` instead of writing your own color
   classes or mapping tones onto the header's four `variants` (a success would turn primary blue there).
 - The map is the one place where status colors are written: no `bg-green-500` literals in columns or
