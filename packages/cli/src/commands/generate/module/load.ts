@@ -328,6 +328,14 @@ function expandKinds(value: unknown, kinds: ComposedPreset['kinds'], validators:
   return { ...d, fields }
 }
 
+/** How the web writes a parent's name that is not a text: a day, an instant, money, a decimal. */
+function displayFormat(f: ModuleField | undefined): Pick<ResolvedRef, 'displayFormat'> {
+  if (f?.type === 'date' || f?.type === 'datetime') return { displayFormat: { type: f.type } }
+  if (f?.type === 'money') return { displayFormat: { type: f.type, ...(f.currency ? { currency: f.currency } : {}) } }
+  if (f?.type === 'decimal') return { displayFormat: { type: f.type, scale: f.scale ?? 2 } }
+  return {}
+}
+
 function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
   const parent = byName.get(f.module)
   if (parent) {
@@ -337,7 +345,7 @@ function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
     const own = parent.definition.fields[parent.display]
     const source = own.type === 'ref' ? byName.get(own.module)?.definition : parent.definition
     const shown = parent.displayField ?? parent.display
-    const labels = source?.fields[shown].type === 'enum' ? { displayOptions: `${source.name}.options.${shown}` } : {}
+    const labels = source?.fields[shown].type === 'enum' ? { displayOptions: `${source.name}.options.${shown}` } : displayFormat(source?.fields[shown])
     return { module: f.module, model, client: `${camelCase(f.module)}Api`, display: parent.display, ...through, ...labels, generated: true, meta: meta ?? {} }
   }
   // validateModule guarantees all three when the module has no definition.

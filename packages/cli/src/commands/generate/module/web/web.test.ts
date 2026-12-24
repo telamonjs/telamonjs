@@ -1164,6 +1164,40 @@ describe('planWeb — an enum display shows its label, never the code', () => {
   })
 })
 
+/**
+ * Runs generated files of a module with the ui's real formatters and renders what they return.
+ * `read` gives a file's source; an import without a stand-in is an empty module.
+ */
+async function moduleRuntime(read: (rel: string) => string, locale: string, timeZone: string) {
+  // the instances the ui itself resolves: one React, one next-intl
+  const fromUi = createRequire(join(cliRoot, 'node_modules/@telamonjs/ui/package.json'))
+  const React = fromUi('react')
+  const i18n = await import('@telamonjs/ui/i18n')
+  const { NextIntlClientProvider } = await import(pathToFileURL(fromUi.resolve('next-intl')).href)
+
+  const run = (rel: string, modules: Record<string, unknown>) => {
+    const js = ts.transpileModule(read(rel), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
+    const exports: Record<string, unknown> = {}
+    const known: Record<string, unknown> = { react: React, 'react/jsx-runtime': fromUi('react/jsx-runtime'), zod: { z }, '@telamonjs/ui/i18n': i18n, ...modules }
+    new Function('require', 'exports', js)((id: string) => known[id] ?? {}, exports)
+    return exports
+  }
+  // stands for the card: its values, one per line
+  const DetailCard = ({ fields }: { fields: Array<{ name: string; value: unknown }> }) =>
+    React.createElement('dl', null, ...fields.map(f => React.createElement('dd', { key: f.name }, `${f.name}=`, f.value)))
+  const Text = ({ value }: { value: unknown }) => i18n.useText()(value as string)
+  const html = (node: unknown) =>
+    (fromUi('react-dom/server').renderToStaticMarkup(
+      React.createElement(
+        NextIntlClientProvider,
+        { locale, timeZone, messages: i18n.telamonjsMessages[locale as 'en'] },
+        React.createElement(i18n.TelamonjsI18nProvider, { currency: 'BRL' }, node)
+      )
+    ) as string).replace(/\u00a0/g, ' ')
+  const text = (value: unknown) => html(React.createElement(Text, { value }))
+  return { React, run, html, text, DetailCard }
+}
+
 describe('planWeb — dates, money and decimals follow the app language', () => {
   let root: string
   const file = (rel: string) => readFileSync(join(root, 'apps/web/src/app/admin/bills', rel), 'utf-8')
@@ -1210,32 +1244,8 @@ export default defineModule({
     ['en', 'America/Los_Angeles', '03/08/2026', 'R$1,234.50', '$5.00', '12,345.600', '7.5'],
     ['es', 'America/Los_Angeles', '08/03/2026', '1234,50 BRL', '5,00 US$', '12.345,600', '7,5'],
   ])('%s in %s: the column, the header and the body of the view, the data tab', async (locale, timeZone, day, total, fee, rate, discount) => {
-    // the instances the ui itself resolves: one React, one next-intl
-    const fromUi = createRequire(join(cliRoot, 'node_modules/@telamonjs/ui/package.json'))
-    const React = fromUi('react')
-    const i18n = await import('@telamonjs/ui/i18n')
-    const { NextIntlClientProvider } = await import(pathToFileURL(fromUi.resolve('next-intl')).href)
     const bill = { id: 'b1', issuedOn: '2026-03-08', dueOn: '2026-03-08', paidOn: null, postedOn: '2026-03-08T00:00:00.000Z', total: 123450, fee: 500, rate: 12345.6, discount: 7.5 }
-
-    const run = (rel: string, modules: Record<string, unknown>) => {
-      const js = ts.transpileModule(file(rel), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
-      const exports: Record<string, unknown> = {}
-      const known: Record<string, unknown> = { react: React, 'react/jsx-runtime': fromUi('react/jsx-runtime'), zod: { z }, '@telamonjs/ui/i18n': i18n, ...modules }
-      new Function('require', 'exports', js)((id: string) => known[id] ?? {}, exports)
-      return exports
-    }
-    // stands for the card: its values, one per line
-    const DetailCard = ({ fields }: { fields: Array<{ name: string; value: unknown }> }) =>
-      React.createElement('dl', null, ...fields.map(f => React.createElement('dd', { key: f.name }, `${f.name}=`, f.value)))
-    const Text = ({ value }: { value: unknown }) => i18n.useText()(value as string)
-    const html = (node: unknown) =>
-      (fromUi('react-dom/server').renderToStaticMarkup(
-        React.createElement(
-          NextIntlClientProvider,
-          { locale, timeZone, messages: i18n.telamonjsMessages[locale as 'en'] },
-          React.createElement(i18n.TelamonjsI18nProvider, { currency: 'BRL' }, node)
-        )
-      ) as string).replace(/\u00a0/g, ' ')
+    const { React, run, html, text, DetailCard } = await moduleRuntime(file, locale, timeZone)
 
     type Bill = typeof bill
     const config = run('config.tsx', { '@telamonjs/ui/detail': { DetailCard }, '@/lib/icons': { getIcon: () => () => null }, '@/lib/api/bills-client': { billsApi: {} }, './config.custom': { customize: (c: unknown) => c } }) as {
@@ -1247,10 +1257,10 @@ export default defineModule({
     expect([cell('dueOn'), cell('paidOn'), cell('postedOn')]).toEqual([day, '', day])
     expect([cell('total'), cell('fee'), cell('rate'), cell('discount')]).toEqual([total, fee, rate, discount])
 
-    expect(html(React.createElement(Text, { value: config.header.title(bill) }))).toBe(day)
+    expect(text(config.header.title(bill))).toBe(day)
     const stats = config.header.stats.items.map(s => s.value(bill))
     expect(stats[1]).toBeNull()
-    expect([0, 2, 3].map(i => html(React.createElement(Text, { value: stats[i] })))).toEqual([day, total, rate])
+    expect([0, 2, 3].map(i => text(stats[i]))).toEqual([day, total, rate])
 
     const view = config.billsConfig.dialogs.view.renderContent
     for (const text of [`postedOn=${day}`, `fee=${fee}`, `discount=${discount}`]) expect(html(view(bill))).toContain(text)
@@ -1261,6 +1271,93 @@ export default defineModule({
       '../config': config,
     })
     for (const text of [`postedOn=${day}`, `fee=${fee}`, `discount=${discount}`]) expect(html(React.createElement(DataTab, { id: 'b1' }))).toContain(text)
+  })
+})
+
+describe('planWeb — a parent named by a date, an instant, money or a decimal', () => {
+  let root: string
+  const file = (rel: string) => readFileSync(join(root, 'apps/web/src/app/admin', rel), 'utf-8')
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, body: string) =>
+      writeFileSync(
+        join(root, `telamonjs/modules/${name}.ts`),
+        `import { defineModule } from '@telamonjs/cli/module'\n\nexport default defineModule({ name: '${name}', model: '${model}', label: { one: '${model}', other: '${model}s' }, ${body} })\n`
+      )
+    put('closings', 'Closing', "display: 'day', fields: { day: { type: 'date', label: 'Day' } }")
+    put('slots', 'Slot', "display: 'startsAt', fields: { startsAt: { type: 'datetime', label: 'Starts at' } }")
+    put('limits', 'Limit', "display: 'amount', fields: { amount: { type: 'money', label: 'Amount', currency: 'USD' } }")
+    put('weights', 'Weight', "display: 'value', fields: { value: { type: 'decimal', label: 'Value', scale: 3 } }")
+    // named by a ref whose parent is named by a date
+    put('closing-notes', 'ClosingNote', "display: 'closing', fields: { closing: { type: 'ref', module: 'closings', label: 'Closing' } }")
+    const ref = (name: string, module: string, extra = '') => `${name}: { type: 'ref', module: '${module}', label: '${name}'${extra} }`
+    put(
+      'receipts',
+      'Receipt',
+      `display: 'code', fields: { code: { type: 'text', label: 'Code' }, ${ref('closing', 'closings')}, ${ref('slot', 'slots')}, ${ref('limit', 'limits')}, ${ref('weight', 'weights', ', optional: true')}, ${ref('note', 'closing-notes', ', optional: true')}, ${ref('backup', 'weights', ', optional: true')} },
+        list: { filters: ['closing', 'weight'] }, view: { stats: ['limit', 'backup'] }, detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] }`
+    )
+    ;(await plan(root)).apply()
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+
+  it.each([
+    ['pt-BR', '08/03/2026', '07/03/2026, 18:05', 'US$ 0,00', '12.345,600'],
+    ['en', '03/08/2026', '03/07/2026, 06:05 PM', '$0.00', '12,345.600'],
+  ])('%s: the column, the subtitle, stats, the view, the data tab, the select options, a title through a join', async (locale, day, instant, amount, weight) => {
+    const { React, run, html, text, DetailCard } = await moduleRuntime(file, locale, 'America/Los_Angeles')
+    // a parent as the app's client gets it (superjson): a day and an instant are `Date`s, a decimal a string, cents a number (0 is a value)
+    const closing = { id: 'c1', day: new Date('2026-03-08T00:00:00.000Z') }
+    const slot = { id: 's1', startsAt: new Date('2026-03-08T02:05:00.000Z') }
+    const limit = { id: 'l1', amount: 0 }
+    const heavy = { id: 'w1', value: '12345.6' }
+    const row = { id: 'r1', code: 'A', closing, slot, limit, weight: heavy, note: { id: 'n1', closing }, backup: null }
+    const list = (rows: unknown[]) => ({ list: async () => ({ data: rows }) })
+    const common = {
+      '@telamonjs/ui/detail': { DetailCard },
+      '@/lib/icons': { getIcon: () => () => null },
+      './config.custom': { customize: (c: unknown) => c },
+      '@/lib/api/receipts-client': { receiptsApi: list([row]) },
+      '@/lib/api/closings-client': { closingsApi: list([closing]) },
+      '@/lib/api/slots-client': { slotsApi: list([slot]) },
+      '@/lib/api/limits-client': { limitsApi: list([limit]) },
+      '@/lib/api/weights-client': { weightsApi: list([heavy]) },
+      '@/lib/api/closing-notes-client': { closingNotesApi: list([{ id: 'n1', closing }]) },
+    }
+    type Config = {
+      columns: Array<{ id?: string; cell: (ctx: { row: { original: typeof row } }) => unknown }>
+      header: { title: (item: unknown) => unknown; subtitle: (item: typeof row) => unknown; stats: { items: Array<{ value: (item: typeof row) => unknown }> } }
+      receiptsConfig: { dialogs: { view: { renderContent: (item: typeof row) => unknown } } }
+    } & Record<`${string}Options`, () => Promise<Array<{ label: unknown }>>>
+    const config = run('receipts/config.tsx', common) as Config
+    const cell = (id: string) => html(config.columns.find(c => c.id === id)?.cell({ row: { original: row } }))
+    expect(['closing', 'slot', 'limit', 'weight', 'note', 'backup'].map(cell)).toEqual([day, instant, amount, weight, day, ''])
+    expect(text(config.header.subtitle(row))).toBe(day)
+    const stats = config.header.stats.items.map(s => s.value(row))
+    expect([text(stats[0]), stats[1]]).toEqual([amount, null])
+
+    const shown = [`slot=${instant}`, `weight=${weight}`, `note=${day}`]
+    const { DataTab } = run('receipts/_components/DataTab.tsx', {
+      '@tanstack/react-query': { useQuery: () => ({ data: row }) },
+      ...common,
+      '../config': config,
+    })
+    for (const body of [html(config.receiptsConfig.dialogs.view.renderContent(row)), html(React.createElement(DataTab, { id: 'r1' }))])
+      for (const value of shown) expect(body).toContain(value)
+
+    const labels = await Promise.all(['closings', 'slots', 'limits', 'weights', 'closingNotes'].map(async name => text((await config[`${name}Options`]())[0].label)))
+    expect(labels).toEqual([day, instant, amount, weight, day])
+
+    const title = (rel: string, item: unknown) => text((run(rel, common) as Config).header.title(item))
+    expect(title('closing-notes/config.tsx', { closing })).toBe(day)
+    expect(title('slots/config.tsx', slot)).toBe(instant)
+    expect(title('limits/config.tsx', limit)).toBe(amount)
+    expect(title('weights/config.tsx', { value: 12345.6 })).toBe(weight)
   })
 })
 

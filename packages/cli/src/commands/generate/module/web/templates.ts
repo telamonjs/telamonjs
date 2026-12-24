@@ -35,15 +35,16 @@ const displayPath = (ref: RefNormalizedField['ref']) => (ref.displayField ? `${r
 
 /** The parent's display read from `v` (`row.shift.period`). */
 const refPath = (f: RefNormalizedField, v: string) => `${v}.${f.name}${f.optional ? '?.' : '.'}${displayPath(f.ref)}`
-/** The label of an enum display at `path`; `empty` when the parent (an optional ref) or its display is missing. */
-const refLabel = (ref: RefNormalizedField['ref'], path: string, empty: string, as: 'msg' | 'Msg' = 'msg') => {
-  const k = `\`${ref.displayOptions}.\${${path}}\``
-  return `${path} ? ${as === 'msg' ? `msg(${k})` : `<Msg k={${k}} />`} : ${empty}`
-}
+/** The parent's name depends on the app's language: an `I18nText`, not a string. */
+const isTranslated = (ref: RefNormalizedField['ref']) => !!(ref.displayOptions || ref.displayFormat)
 
 /** A day, an instant, money or a decimal: its text depends on the app's language. */
-type Formatted = Extract<NormalizedField, { type: 'date' | 'datetime' | 'money' | 'decimal' }>
-const isFormatted = (f: NormalizedField): f is Formatted => ['date', 'datetime', 'money', 'decimal'].includes(f.type)
+type Formatted = NonNullable<RefNormalizedField['ref']['displayFormat']>
+/** The format of what a field shows: its own value, or its parent's name. */
+const formatOf = (f: NormalizedField): Formatted | undefined => {
+  if (f.type === 'ref') return f.ref.displayFormat
+  return f.type === 'date' || f.type === 'datetime' || f.type === 'money' || f.type === 'decimal' ? f : undefined
+}
 /** `v` in the app's language, by `format` (`useFormat()`, in a component) or `fmtText` (a text slot of the config). */
 const formatted = (f: Formatted, v: string, by: 'format' | 'fmtText'): string => {
   switch (f.type) {
@@ -57,6 +58,36 @@ const formatted = (f: Formatted, v: string, by: 'format' | 'fmtText'): string =>
     case 'decimal':
       return `${by}.number(${v}, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`
   }
+}
+/** `v` in a list cell, by the cell components of config.tsx. */
+const formattedCell = (f: Formatted, v: string): string => {
+  switch (f.type) {
+    case 'date':
+      return `<DayCell value={${v}} />`
+    case 'datetime':
+      return `<DateTimeCell value={${v}} />`
+    case 'money':
+      return `<MoneyCell cents={${v}}${f.currency ? ` currency=${q(f.currency)}` : ''} />`
+    case 'decimal':
+      return `<DecimalCell value={${v}} scale={${f.scale}} />`
+  }
+}
+
+/**
+ * The parent's name at `path`, for a text slot (`slot`), a component with `format` (`view`) or a list cell (`cell`):
+ * an enum's label, a value in the app's language, or undefined for a plain text, read as it is. `empty` when the
+ * parent (an optional ref) or its display is missing.
+ */
+const refText = (ref: RefNormalizedField['ref'], path: string, empty: string, as: 'slot' | 'view' | 'cell'): string | undefined => {
+  if (ref.displayOptions) {
+    const k = `\`${ref.displayOptions}.\${${path}}\``
+    return `${path} ? ${as === 'slot' ? `msg(${k})` : `<Msg k={${k}} />`} : ${empty}`
+  }
+  const f = ref.displayFormat
+  if (!f) return undefined
+  // a parent's decimal arrives as a string; 0 is a value, so only a missing one is empty
+  const v = f.type === 'money' || f.type === 'decimal' ? `Number(${path})` : path
+  return `${path} == null ? ${empty} : ${as === 'cell' ? formattedCell(f, v) : formatted(f, v, as === 'slot' ? 'fmtText' : 'format')}`
 }
 
 const fieldMsg = (mod: NormalizedModule, f: NormalizedField) => `msg(${q(`${mod.name}.fields.${f.name}`)})`
@@ -380,24 +411,26 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
     return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(badge)},\n  },`
   }
   switch (f.type) {
-    case 'ref':
-      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => ${refPath(f, 'row')}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n${f.ref.displayOptions ? `    cell: ({ row }) =>\n      ${refLabel(f.ref, refPath(f, 'row.original'), 'null', 'Msg')},\n` : ''}  },`
+    case 'ref': {
+      const cell = refText(f.ref, refPath(f, 'row.original'), 'null', 'cell')
+      return `  {\n    id: ${q(f.name)},\n    ${header},\n    accessorFn: (row) => ${refPath(f, 'row')}${f.optional ? " ?? ''" : ''},\n    enableSorting: false,\n${cell ? `    cell: ({ row }) =>\n      ${cell},\n` : ''}  },`
+    }
     case 'enum':
       // the labels of a list, comma separated; a list has no order to sort by
       if (f.multiple) return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    enableSorting: false,\n    cell: ({ row }) => ${listLabels(mod, f, v)},\n  },`
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)},\n  },`
     case 'datetime':
-      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(`<DateTimeCell value={${v}} />`)},\n  },`
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(formattedCell(f, v))},\n  },`
     case 'money':
-      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(`<MoneyCell cents={${v}}${f.currency ? ` currency=${q(f.currency)}` : ''} />`)},\n  },`
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => ${guard(formattedCell(f, v))},\n  },`
     case 'json':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    enableSorting: false,\n    cell: ({ row }) => JSON.stringify(${v}),\n  },`
     case 'boolean':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => <Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />,\n  },`
     case 'date':
-      return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => <DayCell value={${v}} /> },`
+      return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => ${formattedCell(f, v)} },`
     case 'decimal':
-      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<DecimalCell value={${v}} scale={${f.scale}} />`)},\n  },`
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(formattedCell(f, v))},\n  },`
     default:
       return `  { ${header}, accessorKey: ${q(f.column)} },`
   }
@@ -458,7 +491,7 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return f.ref.displayOptions ? refLabel(f.ref, refPath(f, 'item'), 'null') : `${refPath(f, 'item')}${f.optional ? ' ?? null' : ''}`
+      return refText(f.ref, refPath(f, 'item'), 'null', 'slot') ?? `${refPath(f, 'item')}${f.optional ? ' ?? null' : ''}`
     case 'enum':
       return guard(`msg(\`${mod.name}.options.${f.name}.\${${v}}\`)`)
     case 'boolean':
@@ -495,7 +528,7 @@ function renderDialogParts(mod: NormalizedModule, section: number): string {
   const second = subtitleField(mod)
   const subtitle =
     second &&
-    (second.type !== 'ref' ? `item.${second.column}` : second.ref.displayOptions ? refLabel(second.ref, refPath(second, 'item'), 'null') : refPath(second, 'item'))
+    (second.type !== 'ref' ? `item.${second.column}` : (refText(second.ref, refPath(second, 'item'), 'null', 'slot') ?? refPath(second, 'item')))
   // an empty title would read "Loading…" in the header: a row without its optional display shows the module's label
   const title = displayValue(mod, 'item', `msg(${q(`${mod.name}.one`)})`)
   const lines = [`icon: ${q(mod.icon)},`, `iconColor: ${q(mod.color)},`, `title: (item) => ${title},`]
@@ -583,12 +616,11 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
     ? `import { ${uiValues.join(', ')}, ${uiTypes.map(t => `type ${t}`).join(', ')} } from '@telamonjs/ui'`
     : `import type { ${uiTypes.join(', ')} } from '@telamonjs/ui'`
   const empty = mod.list.empty
-  const dayCell = columns.some(f => f.type === 'date')
-  const dateTimeCell = columns.some(f => f.type === 'datetime')
-  const moneyCell = columns.some(f => f.type === 'money')
-  const decimalCell = columns.some(f => f.type === 'decimal')
-  const usesFormat = columns.some(isFormatted) || record.usesFormat
-  const usesFmtText = field(mod, mod.display).type === 'date' || mod.view.stats.some(name => isFormatted(field(mod, name)))
+  const cells = new Set(columns.map(f => formatOf(f)?.type))
+  const usesFormat = columns.some(formatOf) || record.usesFormat
+  // the header's title, subtitle and stats, and the options of the refs
+  const slots = [mod.display, subtitleField(mod)?.name, ...mod.view.stats].filter(n => n !== undefined).map(name => field(mod, name))
+  const usesFmtText = slots.some(formatOf) || parents(loaderFields).some(ref => ref.displayFormat)
   const edits = formFields.flatMap(f => {
     const value = editValue(f)
     return value ? [`${f.column}: ${value}`] : []
@@ -603,7 +635,7 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
  * Options of the ${ref.module} selects and filters (value: id, label: ${displayPath(ref)}): the first 100
  * matching the typed \`search\` (the parent's list.search)${ref.displayField ? '' : `, by ${ref.display}`}${ref.generated ? ', and the saved `id` when that page leaves it out' : ''}.
  */
-export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: ${ref.displayOptions ? 'I18nText' : 'string'} }>> => {
+export const ${optionsVar(ref)} = async (search?: string, id?: string): Promise<Array<{ value: string; label: ${isTranslated(ref) ? 'I18nText' : 'string'} }>> => {
   // a react-query queryFn passes its context first (queryFn: ${optionsVar(ref)}): only text is a search
   const { data } = await ${ref.client}.list({ page: 1, pageSize: 100, search: typeof search === 'string' ? search : undefined${ref.displayField ? '' : `, sortBy: ${q(ref.display)}, sortOrder: 'asc'`} })
 ${ref.generated ? `  const rows = [...data]
@@ -612,7 +644,7 @@ ${ref.generated ? `  const rows = [...data]
     if (saved) rows.unshift(saved)
   }
   return rows.map` : `  // ponytail: a client the generator did not write offers \`list\` only: a saved row past this page shows no label
-  return data.map`}((row) => ({ value: row.id, label: ${ref.displayOptions ? refLabel(ref, `row.${displayPath(ref)}`, "''") : `String(row.${displayPath(ref)})`} }))
+  return data.map`}((row) => ({ value: row.id, label: ${refText(ref, `row.${displayPath(ref)}`, "''", 'slot') ?? `String(row.${displayPath(ref)})`} }))
 }`
   )
 
@@ -633,7 +665,7 @@ ${[...openLoaders].map(([name, { loader }]) => `export const ${name} = savedAsLi
     )
   }
   const openImports = [...new Set([...openLoaders.values()].map(o => o.import))]
-  const textLabels = openLoaders.size > 0 || parents(loaderFields).some(ref => ref.displayOptions)
+  const textLabels = openLoaders.size > 0 || parents(loaderFields).some(isTranslated)
 
   const defaults = formFields.flatMap(f => {
     const value = 'default' in f && f.default !== undefined ? f.default : f.type === 'boolean' ? false : undefined
@@ -672,7 +704,7 @@ ${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}
 
 export type ${formDataType(mod)} = z.infer<typeof validationSchema>
 `}${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
-    dayCell
+    cells.has('date')
       ? `
 /** A calendar day in the app's language, the same day in every time zone. */
 function DayCell({ value }: { value: string | null }) {
@@ -681,7 +713,7 @@ function DayCell({ value }: { value: string | null }) {
 `
       : ''
   }${
-    dateTimeCell
+    cells.has('datetime')
       ? `
 /** An instant in the app's locale and time zone. */
 function DateTimeCell({ value }: { value: string }) {
@@ -690,7 +722,7 @@ function DateTimeCell({ value }: { value: string }) {
 `
       : ''
   }${
-    moneyCell
+    cells.has('money')
       ? `
 /** Cents in the field's currency, or the app's (TelamonjsI18nProvider). */
 function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
@@ -699,7 +731,7 @@ function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
 `
       : ''
   }${
-    decimalCell
+    cells.has('decimal')
       ? `
 /** A number with \`scale\` decimal places, in the app's locale. */
 function DecimalCell({ value, scale }: { value: number; scale: number }) {
@@ -1436,21 +1468,22 @@ ${entries.map(e => `  ${e}`).join('\n')}
 }
 
 /**
- * The text that names a row `v`: its display field (an enum's label, a day in the app's language), or the parent's
+ * The text that names a row `v`: its display field (an enum's label, a day or a number in the app's language), or the parent's
  * display for a ref display. `empty`: the expression for a row without an optional one.
  */
 function displayValue(mod: NormalizedModule, v: string, empty?: string): string {
   const display = field(mod, mod.display)
   if (display.type === 'ref') {
     const path = refPath(display, v)
-    return display.ref.displayOptions ? refLabel(display.ref, path, empty ?? "''") : `String(${path})`
+    return refText(display.ref, path, empty ?? "''", 'slot') ?? `String(${path})`
   }
   const value = `${v}.${display.column}`
   if (display.type === 'enum') {
     const label = `msg(\`${mod.name}.options.${display.name}.\${${value}}\`)`
     return display.optional ? `${value} === null ? ${empty ?? "''"} : ${label}` : label
   }
-  if (display.type === 'date') return display.optional && empty ? `${value} === null ? ${empty} : fmtText.civilDate(${value})` : `fmtText.civilDate(${value})`
+  const format = formatOf(display)
+  if (format) return `${display.optional ? `${value} === null ? ${empty ?? "''"} : ` : ''}${formatted(format, value, 'fmtText')}`
   if (!display.optional) return `String(${value})`
   return empty ? `${value} === null ? ${empty} : String(${value})` : `String(${value} ?? '')`
 }
@@ -1557,7 +1590,7 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
   const guard = (expr: string) => (f.optional ? `${v} === null ? null : ${expr}` : expr)
   switch (f.type) {
     case 'ref':
-      return f.ref.displayOptions ? refLabel(f.ref, refPath(f, 'row'), 'null', 'Msg') : `${refPath(f, 'row')}${f.optional ? ' ?? null' : ''}`
+      return refText(f.ref, refPath(f, 'row'), 'null', 'view') ?? `${refPath(f, 'row')}${f.optional ? ' ?? null' : ''}`
     case 'enum':
       // an empty list is empty: hideEmpty leaves it out
       if (f.multiple) return `${v}.length === 0 ? null : ${listLabels(mod, f, v)}`
@@ -1588,7 +1621,7 @@ function recordFields(mod: NormalizedModule, indent: string) {
   return {
     usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean' || (f.type === 'ref' && !!f.ref.displayOptions)),
     // in the app's locale, time zone and currency
-    usesFormat: shown.some(isFormatted),
+    usesFormat: shown.some(formatOf),
     fields: shown.map(f => `${indent}{ name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`),
   }
 }

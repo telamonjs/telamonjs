@@ -492,6 +492,8 @@ export interface ResolvedRef {
   displayField?: string
   /** Set when the field shown is an enum of a definition: the prefix of its labels, e.g. `shifts.options.period`. */
   displayOptions?: string
+  /** Set when the field shown is a date, a datetime, money or a decimal of a definition: how to write it in the app's language. */
+  displayFormat?: { type: 'date' | 'datetime' } | { type: 'money'; currency?: string } | { type: 'decimal'; scale: number }
   /** `true` when the parent has a definition (its model is generated too). */
   generated: boolean
   /** Prisma relation name, set when the module has more than one ref to the same model, or refers to itself. */
