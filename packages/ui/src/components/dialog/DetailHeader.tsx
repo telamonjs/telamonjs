@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { AdminHeader } from '../../layouts/shell/AdminHeader'
+import { AdminHeader, type AdminHeaderProps } from '../../layouts/shell/AdminHeader'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { StatBadges } from './StatsGrid'
@@ -20,9 +20,11 @@ export interface DetailHeaderProps<T> {
   /**
    * Controls after `config.actions` and before the maximize button, e.g. Edit. Wrap the
    * secondary ones (here or in `config.actions`) in `HeaderAction priority='low'`: they move
-   * into a "⋯" menu when the row would squeeze the title. Other nodes stay, wrapping if needed.
+   * into a "⋯" menu when the row would squeeze the title or wrap the badges. Other nodes stay, wrapping if needed.
    */
   actions?: ReactNode
+  /** Passed to `AdminHeader`: `'compact'` is one slim row, with the subtitle on the title's line. */
+  density?: AdminHeaderProps['density']
   /** The maximize button, which toggles the `ShellPage` fullscreen (default `true`). */
   maximizable?: boolean
   /** Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` title addon; `null` hides it. */
@@ -44,7 +46,7 @@ export interface DetailHeaderProps<T> {
  * </ShellPage>
  * ```
  */
-export function DetailHeader<T>({ config, item, actions, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
+export function DetailHeader<T>({ config, item, actions, density, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
   // ponytail: no DialogDefaultsProvider fallback here: its default is a dialog's (e.g. a link to this very page)
@@ -73,6 +75,7 @@ export function DetailHeader<T>({ config, item, actions, maximizable = true, tit
         ) : undefined
       }
       allowFullscreen={maximizable}
+      density={density}
       titleAddon={titleAddon}
       // the record's name is not in any tab label: keep it inside a section too
       inSection='full'

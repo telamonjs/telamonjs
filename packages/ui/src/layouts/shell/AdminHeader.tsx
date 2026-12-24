@@ -37,7 +37,8 @@ export interface AdminHeaderProps {
   density?: 'default' | 'compact'
   /**
    * Badges right after the title (e.g. a `StatusBadge` and stat badges). They
-   * wrap under the title on narrow screens; the actions stay at the right.
+   * wrap under the title on narrow screens, once the low-priority actions left for the
+   * "⋯" menu; the actions stay at the right.
    */
   badges?: ReactNode
   /**
@@ -54,7 +55,7 @@ export interface AdminHeaderProps {
   status?: DashboardStatus
   statusLabel?: I18nText
   /**
-   * Controls at the right. When they would squeeze the title, the ones wrapped in
+   * Controls at the right. When they would squeeze the title or wrap the badges, the ones wrapped in
    * `HeaderAction priority='low'` move into a "⋯" menu and the rest wrap.
    */
   actions?: ReactNode
@@ -212,7 +213,7 @@ export function AdminHeader({
               {text(eyebrow)}
             </div>
           )}
-          <div className={cn('flex items-center gap-x-2 gap-y-1', dense ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
+          <div data-fit-line='' className={cn('flex items-center gap-x-2 gap-y-1', dense ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
             {titleAddon != null && titleAddon !== false ? (
               // the addon stays on the title's line: the title truncates first
               <div className='flex min-w-0 max-w-full items-center gap-1.5'>

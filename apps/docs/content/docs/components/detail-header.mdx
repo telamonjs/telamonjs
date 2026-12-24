@@ -36,7 +36,8 @@ with `detail.layout: 'rail'`, above the rail ([`AdminPortal`](/docs/components/a
 
 ## Many actions
 
-The title keeps a readable width (160px, or its own when shorter). When the actions would take it,
+The title keeps a readable width (160px, or its own when shorter). When the actions would take it, or push the badges
+onto a second line,
 the ones wrapped in [`HeaderAction`](/docs/components/admin-shell#header-actions) with
 `priority='low'` move into a "⋯" menu, and come back once there is room. The others stay in the row:
 leave the main action at the default priority. This works in `config.actions` too.
@@ -66,6 +67,7 @@ Any other node cannot become a menu row, so it stays and wraps onto a second lin
 | `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
+| `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row, the subtitle on the title's line ([compact density](/docs/components/admin-header#compact-density)) |
 | `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
 | `titleAddon` | `ReactNode` | - | Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |
 | `className` | `string` | - | Extra classes on the header |

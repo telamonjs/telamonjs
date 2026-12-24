@@ -42,7 +42,7 @@ export interface HeaderActionProps {
   /** Navigates instead of `onClick` */
   href?: string
   /**
-   * `'low'`: when the bar does not fit (or, in a page header, squeezes the title), the action moves into a "⋯" menu at
+   * `'low'`: when the bar does not fit (or, in a page header, squeezes the title or wraps its badges), the action moves into a "⋯" menu at
    * the end of the bar (rendered there only while the menu is open). Default `'high'`: always in the bar.
    */
   priority?: 'high' | 'low'
@@ -187,16 +187,24 @@ export function HeaderActionsBar({
 /** The width a truncated `[data-fit-title]` is entitled to; a shorter title needs only its own */
 const TITLE_MIN_WIDTH = 160
 
-/** How many px the row lacks: what overflows, plus what its title is short of */
+/**
+ * How many px the row lacks: what overflows, plus what its title is short of or what
+ * its `[data-fit-line]` (title and badges, `gap-x-2`) needs to stay on one line
+ */
 function missingWidth(row: HTMLElement): number {
   const title = row.querySelector<HTMLElement>('[data-fit-title]')
   const squeezed = title ? Math.min(title.scrollWidth, TITLE_MIN_WIDTH) - title.clientWidth : 0
-  return row.scrollWidth - row.clientWidth + Math.max(0, squeezed)
+  const line = row.querySelector<HTMLElement>('[data-fit-line]')
+  // fractional widths: rounded ones add up to more than a line that fits exactly
+  const width = (el: Element) => el.getBoundingClientRect().width
+  const room = line ? width(line) : 0 // 0: not on screen (a kept-alive tab)
+  const wrapped = line && room ? [...line.children].reduce((sum, el) => sum + width(el) + 8, -8) - room : 0
+  return row.scrollWidth - row.clientWidth + Math.max(0, squeezed, wrapped)
 }
 
 /**
  * Whether the row holding `ref` (its parent) is wider than its box, or fits only
- * by squeezing its title. It turns true when that happens and false once the box
+ * by squeezing its title or wrapping its badges. It turns true when that happens and false once the box
  * is as wide as the content needed; measured after every render, on resize and
  * when the content changes.
  */

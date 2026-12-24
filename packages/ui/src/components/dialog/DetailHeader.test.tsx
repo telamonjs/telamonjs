@@ -66,6 +66,11 @@ describe('DetailHeader', () => {
       expect(screen.queryByText('hidden')).not.toBeInTheDocument()
     })
 
+    it('density is the AdminHeader one', () => {
+      const { container } = inShell(<DetailHeader config={config} item={owner} density='compact' />)
+      expect(container.querySelector('[data-slot="page-header"]')).toHaveAttribute('data-density', 'compact')
+    })
+
     it('a stat with href is a link', () => {
       inShell(<DetailHeader config={config} item={owner} />)
       expect(screen.getByRole('link')).toHaveAttribute('href', '/pets?owner=7')
@@ -191,6 +196,21 @@ describe('DetailHeader', () => {
       inShell(<DetailHeader config={config} item={owner} actions={actions} />)
       expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+    })
+
+    // the line is 300 px wide; its children (title, status, two stats) ask for 4 x `each` plus the gaps
+    it.each([
+      ['would wrap the badges: the low-priority actions leave first', 80, false],
+      ['leaves the badges on the title line: every action stays', 60, true],
+    ])('a row that %s', (_name, each, stays) => {
+      const line = (el: HTMLElement) => el.hasAttribute('data-fit-line')
+      spies.push(
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          return new DOMRect(0, 0, line(this) ? 300 : each, 20)
+        })
+      )
+      inShell(<DetailHeader config={config} item={owner} actions={actions} />)
+      expect(!!screen.queryByRole('button', { name: 'Archive' })).toBe(stays)
     })
 
     it('plain nodes cannot go into the menu: they wrap and the title keeps its width', () => {
