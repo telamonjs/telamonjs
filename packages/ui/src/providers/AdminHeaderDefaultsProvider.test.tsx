@@ -155,3 +155,35 @@ describe('AdminHeaderDefaultsProvider', () => {
     })
   })
 })
+
+describe('AdminHeaderDefaultsProvider eyebrow', () => {
+  const show = (ui: React.ReactNode) =>
+    render(<AdminHeaderDefaultsProvider eyebrow='Sales · Setup' includeNested>{ui}</AdminHeaderDefaultsProvider>)
+
+  it('goes above the title of a page-level header, DetailHeader included', () => {
+    show(<AdminHeader title='Orders' />)
+    const heading = screen.getByRole('heading', { name: 'Orders' })
+    expect(screen.getByText('Sales · Setup').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    show(<DetailHeader config={{ title: 'Order 42' }} item={{}} />)
+    expect(screen.getAllByText('Sales · Setup')).toHaveLength(2)
+  })
+
+  it("the header's own eyebrow wins, and null hides the default", () => {
+    show(<AdminHeader title='Orders' eyebrow='Work' />)
+    expect(screen.getByText('Work')).toBeInTheDocument()
+    show(<AdminHeader title='Orders' eyebrow={null} />)
+    show(<DetailHeader config={{ title: 'Order 42' }} item={{}} eyebrow={null} />)
+    expect(screen.queryByText('Sales · Setup')).not.toBeInTheDocument()
+  })
+
+  it('a nested header does not repeat it, with includeNested too, but keeps its own', () => {
+    show(
+      <SectionProvider>
+        <AdminHeader title='Orders' inSection='full' />
+        <AdminHeader title='Items' inSection='full' eyebrow='Own' />
+      </SectionProvider>
+    )
+    expect(screen.queryByText('Sales · Setup')).not.toBeInTheDocument()
+    expect(screen.getByText('Own')).toBeInTheDocument()
+  })
+})

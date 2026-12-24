@@ -25,7 +25,7 @@ import { AdminHeader } from '@telamonjs/ui'
 | --- | --- | --- | --- |
 | `title` | `I18nText` | - | Page title (required) |
 | `description` | `I18nText \| ReactNode` | - | Secondary line under the title, small |
-| `eyebrow` | `I18nText` | - | A short line above the title, naming where the page sits (`'Sales · Setup'`) |
+| `eyebrow` | `I18nText \| null` | - | A short line above the title, naming where the page sits (`'Sales · Setup'`). Replaces the [`AdminHeaderDefaultsProvider`](#a-control-on-every-page-header) default; `null` hides it |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row (about 48 px, 56 with an `eyebrow`): smaller icon and title, the description on the title's line ([see below](#compact-density)) |
 | `badges` | `ReactNode` | - | Badges right after the title (status, counts); they wrap under it on narrow screens |
 | `titleAddon` | `ReactNode` | - | Right after the title, before `badges`, always on the title's line (the title truncates first). Replaces the [`AdminHeaderDefaultsProvider`](#a-control-on-every-page-header) default; `null` hides it here |
@@ -168,6 +168,9 @@ import { AdminHeaderDefaultsProvider } from '@telamonjs/ui'
   `SectionProvider`, or in the `header` of an `embedded` `ListPage`) gets nothing, so a page never
   shows the control twice. `includeNested` asks for those too, with `nested: true`.
 - A header's own `titleAddon` replaces the default; `titleAddon={null}` hides it on that header.
+- `eyebrow` is the other default: the line above the title, e.g. the area of the current route
+  (`eyebrow={areaOf(usePathname())}`). A header's own `eyebrow` replaces it, `eyebrow={null}` hides it, and a
+  nested header never repeats it, with `includeNested` or not.
 
 ---
 

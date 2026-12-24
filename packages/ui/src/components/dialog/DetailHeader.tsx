@@ -25,6 +25,8 @@ export interface DetailHeaderProps<T> {
   actions?: ReactNode
   /** Passed to `AdminHeader`: `'compact'` is one slim row, with the subtitle on the title's line. */
   density?: AdminHeaderProps['density']
+  /** Passed to `AdminHeader`: a short line above the title. Replaces the `AdminHeaderDefaultsProvider` default; `null` hides it. */
+  eyebrow?: AdminHeaderProps['eyebrow']
   /** The maximize button, which toggles the `ShellPage` fullscreen (default `true`). */
   maximizable?: boolean
   /** Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` title addon; `null` hides it. */
@@ -46,7 +48,7 @@ export interface DetailHeaderProps<T> {
  * </ShellPage>
  * ```
  */
-export function DetailHeader<T>({ config, item, actions, density, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
+export function DetailHeader<T>({ config, item, actions, density, eyebrow, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
   // ponytail: no DialogDefaultsProvider fallback here: its default is a dialog's (e.g. a link to this very page)
@@ -76,6 +78,7 @@ export function DetailHeader<T>({ config, item, actions, density, maximizable = 
       }
       allowFullscreen={maximizable}
       density={density}
+      eyebrow={eyebrow}
       titleAddon={titleAddon}
       // the record's name is not in any tab label: keep it inside a section too
       inSection='full'

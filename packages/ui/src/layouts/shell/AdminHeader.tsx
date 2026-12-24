@@ -16,7 +16,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { PAGE_CHROME } from './page-chrome'
 import { HeaderActionsBar } from '../header-actions'
-import { useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
+import { useEyebrow, useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
 
 export interface AdminHeaderProps {
   /** Literal or `msg()` (I18nText) */
@@ -25,9 +25,10 @@ export interface AdminHeaderProps {
   description?: I18nText | ReactNode
   /**
    * A short line above the title, naming where the page sits (`'Sales · Setup'`):
-   * a literal or `msg()`.
+   * a literal or `msg()`. Replaces the `AdminHeaderDefaultsProvider` default; `null`
+   * hides it on this header.
    */
-  eyebrow?: I18nText
+  eyebrow?: I18nText | null
   /**
    * `'compact'`: one slim row (about 48 px; 56 with an `eyebrow`) for a section
    * header above a toolbar: smaller icon and title, the description on the title's
@@ -108,7 +109,7 @@ function renderAdminHeaderIcon(
 export function AdminHeader({
   title,
   description,
-  eyebrow,
+  eyebrow: ownEyebrow,
   density = 'default',
   badges,
   titleAddon: ownTitleAddon,
@@ -132,6 +133,7 @@ export function AdminHeader({
     density,
     nested,
   })
+  const eyebrow = useEyebrow(ownEyebrow, nested)
   const listSlot = useListToolbarSlot()
   // Phone: one tight line — no description, no fullscreen (the page already fills the screen)
   const isMobile = useIsMobile()

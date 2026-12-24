@@ -68,6 +68,7 @@ Any other node cannot become a menu row, so it stays and wraps onto a second lin
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row, the subtitle on the title's line ([compact density](/docs/components/admin-header#compact-density)) |
+| `eyebrow` | `I18nText \| null` | - | A short line above the title. Replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |
 | `maximizable` | `boolean` | `true` | Show the maximize button (inside `ShellPage`) |
 | `titleAddon` | `ReactNode` | - | Passed to `AdminHeader`: replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |
 | `className` | `string` | - | Extra classes on the header |
