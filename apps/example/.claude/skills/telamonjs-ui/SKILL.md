@@ -347,6 +347,13 @@ A stat `value` is text, a number or a `msg()`: format it there, it is not a comp
 monorepo all of this is generated from the definition (`menu.icon`, `color`, `display`, `list.status`,
 `view.stats`); see the `telamonjs-module` skill before writing it by hand.
 
+- **The command palette (Ctrl/Cmd+K) also finds records**: `commandPalette={{ search: { load }, pinned }}` on
+  `AdminShell`. `load(query, signal)` returns `CommandPaletteItem[]` from the server (`type: 'search'`, `group`,
+  `href`, `description`), already filtered, ordered and checked for permission; reject on an error. Do not build a second palette
+  for it. `navigation.onSearch` (rail layout) is for an app with a search of its own, a page or a dialog with filters: it
+  replaces the palette, screens and actions included. `pinned` takes ids or hrefs of menu items; the app stores
+  them per user. Recent: check `commandPalette` in the installed `.d.ts`.
+
 ## 8. Dialogs, the detail hub and permissions
 
 - **Dialogs** (`AGENTS.md`, "Lists, dialogs and hubs"): create and edit come from `form.sections`; view is

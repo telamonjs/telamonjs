@@ -7,6 +7,8 @@ export const navigation = {
   pinnedGroupLabel: 'Pinned',
   beta: 'Beta',
   commandPaletteTitle: 'Command palette',
+  searching: 'Searching…',
+  searchFailed: 'Could not search now.',
   keyChoose: 'choose',
   keyOpen: 'open',
   keyNewTab: 'open in another tab',

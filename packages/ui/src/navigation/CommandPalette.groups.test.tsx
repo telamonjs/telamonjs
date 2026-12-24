@@ -123,10 +123,11 @@ describe('CommandPalette pinned', () => {
   it('is the first group, in the order given, by id or href, and does not repeat the items below', () => {
     render(<CommandPalette items={screens} pinned={['/stock', 'orders', 'stock', 'gone', 'audit']} open />)
     expect(shown()).toEqual([
-      ['Fixados', 'Stock', 'Orders'],
+      // out of its group, each says where it is from
+      ['Fixados', 'Stock Inventory', 'Orders Sales'],
       ['Sales', 'Quotes'],
     ])
-    expect(selected()).toBe('Stock')
+    expect(selected()).toBe('Stock Inventory')
   })
 
   it('gives way to the normal groups in a search', async () => {
@@ -135,7 +136,7 @@ describe('CommandPalette pinned', () => {
     expect(shown().map(g => g[0])).not.toContain('Fixados')
     expect(screen.getAllByRole('option', { name: 'Stock' })).toHaveLength(1)
     await userEvent.clear(screen.getByRole('combobox'))
-    expect(shown()[0]).toEqual(['Fixados', 'Stock'])
+    expect(shown()[0]).toEqual(['Fixados', 'Stock Inventory'])
   })
 
   it('shows no empty group', () => {

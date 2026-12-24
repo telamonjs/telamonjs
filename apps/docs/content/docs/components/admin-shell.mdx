@@ -211,6 +211,12 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 
 In this mode the command palette shows one group per area, each item with its own title, plus
 `commandActions`. The name of an area or of a menu group still finds its items.
+
+To find records from the same place, give the palette a
+[server search](/docs/components/command-palette#search-on-the-server) (`commandPalette.search`): it keeps
+the screens, the pinned items and the keyboard. Use `navigation.onSearch` only when the app has a search
+of its own to open instead (a page, a dialog with filters): then the palette never opens, and
+`commandPalette` and `commandActions` have no effect.
 `menuConfig`, the breadcrumb, `session`, the user menu and `sidebarFooter` are not rendered: put
 the user menu in `headerActions`.
 
@@ -320,8 +326,8 @@ global CSS, as HSL channels like the other tokens:
     },
     commandPalette: {
       description:
-        'More of the command palette: pinned (ids or hrefs of the menu items in its first group). See CommandPalette',
-      type: "Pick<CommandPaletteProps, 'pinned'>",
+        'More of the command palette: pinned (ids or hrefs of the menu items in its first group) and search (records from the server). See CommandPalette',
+      type: "Pick<CommandPaletteProps, 'pinned' | 'search'>",
     },
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
@@ -376,7 +382,7 @@ interface AdminShellProps {
   themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
   commandPlaceholder?: I18nText
-  commandPalette?: Pick<CommandPaletteProps, 'pinned'>
+  commandPalette?: Pick<CommandPaletteProps, 'pinned' | 'search'>
   breadcrumbProps?: AdminShellBreadcrumbProps
   navigation?: AdminNavigation
   className?: string

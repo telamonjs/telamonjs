@@ -163,9 +163,11 @@ export interface AdminShellProps {
   commandPlaceholder?: I18nText
   /**
    * More of the command palette: `pinned` (ids or hrefs of the menu items in its
-   * first group, "Pinned"; store them per user and pass them here).
+   * first group, "Pinned"; store them per user and pass them here) and `search`
+   * (records from the server, before the screens). `navigation.onSearch`, the
+   * app's own search, still replaces the whole palette.
    */
-  commandPalette?: Pick<CommandPaletteProps, 'pinned'>
+  commandPalette?: Pick<CommandPaletteProps, 'pinned' | 'search'>
 
   // ── Breadcrumb ──────────────────────────────────────────────────────────
   breadcrumbProps?: AdminShellBreadcrumbProps

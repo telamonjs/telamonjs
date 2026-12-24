@@ -6,6 +6,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import type { AxeMatchers } from 'vitest-axe/matchers'
@@ -27,8 +28,9 @@ vi.unmock('../ui/badge')
 
 let mockPathname = '/admin/sales/orders'
 let mockSearch = ''
+const mockPush = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: mockPush, replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => mockPathname,
   useSearchParams: () => new URLSearchParams(mockSearch),
 }))
@@ -348,7 +350,28 @@ describe('AdminShell rail layout', () => {
       fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
       const group = within(await screen.findByRole('listbox')).getAllByRole('group')[0] as HTMLElement
       expect(group).toHaveAccessibleName('Pinned')
-      expect(within(group).getAllByRole('option').map(o => o.textContent)).toEqual(['Stock'])
+      expect(within(group).getAllByRole('option').map(o => o.textContent)).toEqual(['Stock Inventory'])
+    })
+
+    it('commandPalette.search shows records before the areas, and one navigates like a screen', async () => {
+      const load = vi.fn(async () => [
+        { id: '17', label: 'Order 17', type: 'search' as const, group: 'Records', href: '/admin/sales/orders/17' },
+      ])
+      const view = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AdminShell menuConfig={[]} navigation={navigation} commandPalette={{ search: { load } }}>
+            <h1>Page</h1>
+          </AdminShell>
+        </QueryClientProvider>,
+        { wrapper: withAppMessages({}) }
+      )
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+      await userEvent.type(await screen.findByRole('combobox'), 'orders')
+      await screen.findByRole('option', { name: 'Order 17' })
+      expect(screen.getAllByRole('option').map(o => o.textContent).slice(0, 2)).toEqual(['Order 17', 'Orders 5'])
+      await userEvent.keyboard('{Enter}')
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith('/admin/sales/orders/17')
+      view.unmount()
     })
 
     it('Ctrl+B collapses and expands the panel', () => {
