@@ -221,6 +221,7 @@ async authorize(credentials) {
 | `normalizeIdentifier` | `(value: string) => string` | — |
 | `callbackUrl` | `string`, used when the URL has no same-origin `?callbackUrl` | `'/'` |
 | `forgotPasswordHref` | `string`, renders the "Forgot your password?" link | no link |
+| `forgotPasswordPosition` | `'below' \| 'label'`, under the password field or at the right of its label (Tab reaches it after the password either way) | `'below'` |
 | `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error `code`, then `error`; a node can carry an action link | — |
 | `secondFactor` | `SignInFormSecondFactor`, a code step for a second factor (see above) | — |
 | `initialError` | `I18nText \| ReactNode`, shown before any attempt, cleared by the next submit | — |

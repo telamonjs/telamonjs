@@ -103,6 +103,11 @@ export interface SignInFormProps {
   /** Renders a "Forgot your password?" link. */
   forgotPasswordHref?: string
   /**
+   * Where that link sits: `'below'` the password field, or `'label'`, at the right of the
+   * password label (Tab still reaches it after the password). Default: `'below'`.
+   */
+  forgotPasswordPosition?: 'below' | 'label'
+  /**
    * Messages per next-auth error, looked up by `code` (the `code` of a custom
    * `CredentialsSignin` subclass) and then by `error`. Unmapped errors get the
    * localized "invalid credentials" (`CredentialsSignin`) or a generic failure.
@@ -167,6 +172,7 @@ export function SignInForm({
   normalizeIdentifier,
   callbackUrl = '/',
   forgotPasswordHref,
+  forgotPasswordPosition = 'below',
   errorMessages,
   secondFactor,
   initialError,
@@ -357,6 +363,20 @@ export function SignInForm({
     changeStep(null)
   }
 
+  const besideLabel = Boolean(forgotPasswordHref) && forgotPasswordPosition === 'label'
+  const forgotLink = forgotPasswordHref && (
+    <Link
+      href={forgotPasswordHref}
+      className={cn(
+        'text-sm text-muted-foreground hover:text-foreground hover:underline',
+        // drawn beside the label, but after the field in the document: Tab follows the document
+        besideLabel && 'col-start-2 row-start-1 leading-none'
+      )}
+    >
+      {t('auth.forgotPassword')}
+    </Link>
+  )
+
   const identifierId = `${id}-identifier`
   const passwordId = `${id}-password`
   const factorId = `${id}-factor`
@@ -467,44 +487,38 @@ export function SignInForm({
           </div>
 
           <div className='space-y-2'>
-            <Label htmlFor={passwordId}>{t('auth.passwordLabel')}</Label>
-            <div className='relative'>
-              <Input
-                id={passwordId}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete='current-password'
-                placeholder={text(passwordPlaceholder)}
-                className='pr-10'
-                disabled={pending}
-                aria-invalid={errors.password ? true : undefined}
-                aria-describedby={errors.password ? `${passwordId}-error` : undefined}
-                {...register('password')}
-              />
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                className='absolute right-0 top-0 text-muted-foreground hover:bg-transparent'
-                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                aria-controls={passwordId}
-                onClick={() => setShowPassword((v) => !v)}
-              >
-                {showPassword ? <EyeOff aria-hidden='true' /> : <Eye aria-hidden='true' />}
-              </Button>
+            <div className={besideLabel ? 'grid grid-cols-[1fr_auto] items-center gap-2' : 'space-y-2'}>
+              <Label htmlFor={passwordId}>{t('auth.passwordLabel')}</Label>
+              <div className={cn('relative', besideLabel && 'col-span-2')}>
+                <Input
+                  id={passwordId}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete='current-password'
+                  placeholder={text(passwordPlaceholder)}
+                  className='pr-10'
+                  disabled={pending}
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={errors.password ? `${passwordId}-error` : undefined}
+                  {...register('password')}
+                />
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  className='absolute right-0 top-0 text-muted-foreground hover:bg-transparent'
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  aria-controls={passwordId}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {showPassword ? <EyeOff aria-hidden='true' /> : <Eye aria-hidden='true' />}
+                </Button>
+              </div>
+              {besideLabel && forgotLink}
             </div>
             <FieldError id={`${passwordId}-error`} message={errors.password?.message} />
           </div>
 
-          {forgotPasswordHref && (
-            <div className='flex justify-end'>
-              <Link
-                href={forgotPasswordHref}
-                className='text-sm text-muted-foreground hover:text-foreground hover:underline'
-              >
-                {t('auth.forgotPassword')}
-              </Link>
-            </div>
-          )}
+          {forgotLink && !besideLabel && <div className='flex justify-end'>{forgotLink}</div>}
         </>
       )}
 

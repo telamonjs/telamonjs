@@ -85,6 +85,36 @@ describe('SignInForm', () => {
     })
   })
 
+  describe('forgotPasswordPosition', () => {
+    it("'label': the link is beside the password label, and Tab reaches it after the password", async () => {
+      const user = userEvent.setup()
+      const { container } = render(<SignInForm forgotPasswordHref='/forgot-password' forgotPasswordPosition='label' />)
+      const link = screen.getByRole('link', { name: 'Esqueceu a senha?' })
+      expect(link).toHaveClass('col-start-2', 'row-start-1')
+      expect(link.parentElement).toContainElement(screen.getByLabelText('Senha'))
+      const order = []
+      for (let i = 0; i < 5; i++) {
+        await user.tab()
+        order.push(document.activeElement)
+      }
+      expect(order).toEqual([
+        screen.getByLabelText('E-mail'),
+        screen.getByLabelText('Senha'),
+        screen.getByRole('button', { name: 'Mostrar senha' }),
+        link,
+        screen.getByRole('button', { name: 'Entrar' }),
+      ])
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('has no link without forgotPasswordHref, and stays under the field by default', () => {
+      const { rerender } = render(<SignInForm forgotPasswordPosition='label' />)
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      rerender(<SignInForm forgotPasswordHref='/forgot-password' />)
+      expect(screen.getByRole('link').parentElement).not.toContainElement(screen.getByLabelText('Senha'))
+    })
+  })
+
   describe('Interactions', () => {
     it('signs in with credentials and navigates to "/" by default', async () => {
       render(<SignInForm />)
