@@ -14287,6 +14287,24 @@ The page the reset link lands on. The token stays in your app: close over it in 
 />
 ```
 
+- `renderRules` draws your rules before the button, with what is typed so far. They describe the
+  password field for screen readers and replace the minimum hint. `minLength` is still validated:
+  keep it equal to what the rules say.
+
+```tsx
+<ResetPasswordForm
+  onSubmit={(password) => authApi.resetPassword(token, password)}
+  submitLabel='Create password'
+  minLength={10}
+  renderRules={({ password, confirm }) => (
+    <ul className='text-sm'>
+      <li>{password.length >= 10 ? '✓' : '○'} At least 10 characters</li>
+      <li>{password !== '' && password === confirm ? '✓' : '○'} Both entries match</li>
+    </ul>
+  )}
+/>
+```
+
 | Prop | Type | Default |
 | --- | --- | --- |
 | `onSubmit` | `(password: string) => Promise<ResetPasswordFormResult>` | — |
@@ -14295,6 +14313,8 @@ The page the reset link lands on. The token stays in your app: close over it in 
 | `errorMessages` | `Record<string, I18nText \| ReactNode>`, by error code; overrides the token defaults | — |
 | `tokenErrorCodes` | `string[]`, the codes meaning the link is dead | `['invalidToken', 'expiredToken']` |
 | `description` | `I18nText`, helper text under the new password field | — |
+| `submitLabel` | `I18nText`, the submit button, also while saving | localized "Reset password" / "Saving..." |
+| `renderRules` | `(state: { password: string; confirm: string }) => ReactNode`, your rules before the button, instead of the minimum hint | — |
 | `autoFocus` | `boolean` | `false` |
 | `submitClassName` | `string`, on the submit button | — |
 | `errorClassName` | `string`, merged over the alert style | — |

@@ -2,7 +2,7 @@
 
 import { isValidElement, useId, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
@@ -41,6 +41,14 @@ export interface ResetPasswordFormProps {
   tokenErrorCodes?: string[]
   /** Helper text under the new password field (e.g. "Use letters and numbers"). */
   description?: I18nText
+  /** Text of the submit button, also while saving. Default: localized "Reset password" / "Saving...". */
+  submitLabel?: I18nText
+  /**
+   * The password rules, before the button, called with what is typed so far (e.g. a checklist).
+   * They describe the password field and replace the "minimum N" hint; `minLength` is still
+   * validated, so keep it equal to what the rules say. The server has the last word.
+   */
+  renderRules?: (state: { password: string; confirm: string }) => ReactNode
   /** Focuses the new password field on mount. */
   autoFocus?: boolean
   className?: string
@@ -70,6 +78,8 @@ export function ResetPasswordForm({
   errorMessages,
   tokenErrorCodes = DEFAULT_TOKEN_ERRORS,
   description,
+  submitLabel,
+  renderRules,
   autoFocus,
   className,
   errorClassName,
@@ -97,12 +107,15 @@ export function ResetPasswordForm({
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<{ password: string; confirm: string }>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', confirm: '' },
   })
+
+  const [password = '', confirm = ''] = useWatch({ control, name: ['password', 'confirm'], disabled: !renderRules })
 
   const messageFor = (code: string | undefined): ReactNode => {
     const custom = code && errorMessages?.[code]
@@ -178,15 +191,17 @@ export function ResetPasswordForm({
           disabled={isSubmitting}
           aria-invalid={errors.password ? true : undefined}
           aria-describedby={
-            [`${passwordId}-hint`, description && `${passwordId}-description`, errors.password && `${passwordId}-error`]
+            [!renderRules && `${passwordId}-hint`, description && `${passwordId}-description`, renderRules && `${passwordId}-rules`, errors.password && `${passwordId}-error`]
               .filter(Boolean)
               .join(' ')
           }
           {...register('password')}
         />
-        <p id={`${passwordId}-hint`} className='text-sm text-muted-foreground'>
-          {t('validation.tooSmallString', { min: minLength })}
-        </p>
+        {!renderRules && (
+          <p id={`${passwordId}-hint`} className='text-sm text-muted-foreground'>
+            {t('validation.tooSmallString', { min: minLength })}
+          </p>
+        )}
         {description && (
           <p id={`${passwordId}-description`} className='text-sm text-muted-foreground'>
             {text(description)}
@@ -209,8 +224,10 @@ export function ResetPasswordForm({
         <FieldError id={`${confirmId}-error`} message={errors.confirm?.message} />
       </div>
 
+      {renderRules && <div id={`${passwordId}-rules`}>{renderRules({ password, confirm })}</div>}
+
       <Button type='submit' className={cn('w-full', submitClassName)} loading={isSubmitting} data-testid='reset-password-submit'>
-        {isSubmitting ? t('auth.resetSubmitting') : t('auth.resetSubmit')}
+        {text(submitLabel) ?? (isSubmitting ? t('auth.resetSubmitting') : t('auth.resetSubmit'))}
       </Button>
 
       {backLink}

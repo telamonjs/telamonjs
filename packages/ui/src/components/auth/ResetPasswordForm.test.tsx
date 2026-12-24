@@ -1,7 +1,7 @@
 /**
  * ResetPasswordForm against the REAL Button/Input/Label primitives.
  */
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -58,6 +58,54 @@ describe('ResetPasswordForm', () => {
       expect(password).toHaveAccessibleDescription('Mínimo de 12 caracteres Use letters and numbers')
       expect(screen.getByRole('button').className).toContain('h-12')
       expect(screen.getByRole('link', { name: 'Voltar para o login' })).toHaveAttribute('href', '/sign-in')
+    })
+  })
+
+  describe('submitLabel and renderRules', () => {
+    it('submitLabel names the button, also while saving', async () => {
+      let resolve!: (v: ResetPasswordFormResult) => void
+      render(<ResetPasswordForm onSubmit={() => new Promise((r) => (resolve = r))} submitLabel='Create password' />)
+      const user = userEvent.setup()
+      await user.type(screen.getByLabelText('Nova senha'), 'new-secret-1')
+      await user.type(screen.getByLabelText('Confirme a nova senha'), 'new-secret-1')
+      await user.click(screen.getByRole('button', { name: 'Create password' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Create password' })).toHaveAttribute('aria-busy', 'true'))
+      await act(async () => resolve({ success: true }))
+    })
+
+    it('renderRules follows both fields, before the button, and describes the password instead of the hint', async () => {
+      const { container } = render(
+        <ResetPasswordForm
+          onSubmit={ok}
+          description='Not an old one'
+          renderRules={({ password, confirm }) => (
+            <ul>
+              <li>{password.length >= 8 ? 'Long enough' : 'Too short'}</li>
+              <li>{password !== '' && password === confirm ? 'Both match' : 'No match yet'}</li>
+            </ul>
+          )}
+        />
+      )
+      const password = screen.getByLabelText('Nova senha')
+      expect(screen.queryByText('Mínimo de 8 caracteres')).not.toBeInTheDocument()
+      expect(password).toHaveAccessibleDescription('Not an old one Too short No match yet')
+      const button = screen.getByRole('button', { name: 'Redefinir senha' })
+      expect(screen.getByRole('list').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      const user = userEvent.setup()
+      await user.type(password, 'new-secret-1')
+      expect(screen.getByText('Long enough')).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Confirme a nova senha'), 'new-secret-1')
+      expect(password).toHaveAccessibleDescription('Not an old one Long enough Both match')
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('minLength is still validated with renderRules', async () => {
+      const onSubmit = vi.fn(ok)
+      render(<ResetPasswordForm onSubmit={onSubmit} renderRules={() => <p>Rules</p>} />)
+      await submit('short')
+      expect(await screen.findByText('Senha deve ter no mínimo 8 caracteres')).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
     })
   })
 
