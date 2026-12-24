@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useMemo, type ComponentType, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { DataTable } from '../../data/DataTable'
 import { InfiniteList } from '../../data/InfiniteList'
@@ -265,6 +265,12 @@ export function ListPageTable<TData>({
       }
     : listExpand
 
+  const groupsIgnored = list.groupBy !== undefined && !isInfiniteScroll
+  useEffect(() => {
+    if (!groupsIgnored || process.env.NODE_ENV === 'production') return
+    console.warn('[telamonjs] `list.groupBy` is ignored on a paginated list and on one with `reorder`: it needs the infinite list.')
+  }, [groupsIgnored])
+
   // DataTable props shared by the embedded and standalone renders
   const sharedTableProps = {
     columns: tableColumns,
@@ -333,6 +339,7 @@ export function ListPageTable<TData>({
         rowLabel={rowLabel}
         rowHref={list.rowHref}
         expand={expand}
+        groupBy={list.groupBy}
         actionsConfig={actionsConfig}
         tableId={tableId}
         emptyTitle={emptyTitle}

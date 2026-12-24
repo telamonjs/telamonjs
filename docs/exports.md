@@ -635,6 +635,7 @@ Types:
 - `RichSelectorValue` (type)
 - `RichTextEditorProps` (type)
 - `RowExpandConfig` (type)
+- `RowGroupConfig` (type)
 - `SelectorGroup` (type)
 - `SelectorItem` (type)
 - `SemanticCardProps` (type) — deprecated here, import from `@telamonjs/ui/detail`

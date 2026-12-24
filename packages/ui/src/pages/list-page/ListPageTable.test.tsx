@@ -256,6 +256,12 @@ describe('ListPageTable infinite mobile cards', () => {
     expect(infiniteProps.current.rowHref).toBe(rowHref)
   })
 
+  it('passes list.groupBy to the rows', () => {
+    const groupBy = { key: () => 'a', label: () => 'A' }
+    renderInfinite({ groupBy })
+    expect(infiniteProps.current.groupBy).toBe(groupBy)
+  })
+
   it('passes list.expand to the rows', () => {
     const expand = { render: () => null }
     renderInfinite({ expand })
@@ -330,8 +336,10 @@ describe('ListPageTable reorder', () => {
       onRefresh = vi.fn(async () => {}),
       toolbarFilters,
       expand,
+      groupBy,
     }: {
       expand?: ListConfig<unknown>['expand']
+      groupBy?: ListConfig<unknown>['groupBy']
       total?: number
       activeFilters?: Record<string, unknown>
       can?: (perm: string) => boolean
@@ -341,7 +349,7 @@ describe('ListPageTable reorder', () => {
   ) => {
     const table = (
       <ListPageTable
-        list={{ columns: [], reorder, expand, toolbar: toolbarFilters && { filters: toolbarFilters } } as unknown as ListConfig<unknown>}
+        list={{ columns: [], reorder, expand, groupBy, toolbar: toolbarFilters && { filters: toolbarFilters } } as unknown as ListConfig<unknown>}
         data={rows}
         total={total}
         loading={false}
@@ -380,6 +388,13 @@ describe('ListPageTable reorder', () => {
   it('no reorder for a user without its permission', () => {
     renderReorder({ onReorder: vi.fn(), permission: 'stages.write' }, { can: () => false })
     expect(tableColumns.reorder).toBeUndefined()
+  })
+
+  it('ignores list.groupBy with a warning, as every paginated table does', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderReorder({ onReorder: vi.fn() }, { groupBy: { key: () => 'a', label: () => 'A' } })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`list.groupBy` is ignored'))
+    warn.mockRestore()
   })
 
   it('ignores list.expand with a warning, whoever sees the handles', () => {

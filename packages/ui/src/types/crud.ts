@@ -59,6 +59,7 @@
 
 import type { ColumnDef, HeaderContext } from '@tanstack/react-table'
 import type { RowExpandConfig } from '../data/row-expand'
+import type { RowGroupConfig } from '../data/row-group'
 import type { z } from 'zod'
 import type {
   UseQueryOptions,
@@ -466,6 +467,16 @@ export interface ListConfig<T> {
    * @example expand: { render: order => <OrderItems orderId={order.id} /> }
    */
   expand?: RowExpandConfig<T>
+  /**
+   * A heading whenever `key` changes from one row to the next, e.g. a list by week. The order
+   * comes from the server: the list neither sorts nor gathers, so set `defaultSortBy` to what
+   * the groups follow. Sorted by another column the same group can come back further down;
+   * turn off the sort of the columns that would (`enableSorting: false`). Infinite scroll only:
+   * ignored in the paginated table and with `reorder`.
+   *
+   * @example groupBy: { key: order => order.week, label: week => msg('orders.week', { week }) }
+   */
+  groupBy?: RowGroupConfig<T>
   /**
    * Infinite scroll below 768px: `'cards'` renders each row as a card instead of a table
    * row: ListPage's `cardComponent` when given, else a card built from the columns'

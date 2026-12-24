@@ -163,6 +163,10 @@ sibling element: a sibling breaks the list's height and pushes the footer off sc
 rows goes in `list.notice` (section 7). Totals of the current filter can also go in `footerContent`; as a
 function, `({ selectedRows }) => ...`, it can sum the selection.
 
+**Rows under a heading** (by week, by client): `list.groupBy: { key: o => o.week, label: week => msg(...) }`. The
+server must sort by the same thing (`defaultSortBy`); the list does not gather rows. Infinite list only, and no
+count from `label`'s `rows`: they are just the loaded ones.
+
 **Rows that open in place** (`list.expand`; `expand` in `InfiniteList` and `DataTable`): an arrow opens the
 row, the row click keeps opening the view. Use it for short content that helps decide or fix something
 right there (the items of an order, what blocks an invoice); a long record or a big form stays in the

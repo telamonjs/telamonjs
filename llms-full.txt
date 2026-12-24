@@ -10948,6 +10948,31 @@ dialog, sub-rows aligned to the columns and the open rows in the URL are in
 
 ---
 
+## Rows under a heading
+
+`list.groupBy` puts a heading in the list whenever a key changes from one row to the next: orders by
+week, visits by day, items by client.
+
+```tsx
+list: {
+  columns,
+  defaultSortBy: 'dueDate', // the order the groups follow
+  groupBy: {
+    key: order => order.week,
+    label: week => msg('orders.week', { week }), // a text, a msg() or a node
+  },
+}
+```
+
+- **The order is the server's.** The list neither sorts nor gathers the rows. Sorted by another
+  column, the same group comes back further down, with its heading again: turn off the sort of the
+  columns that would do that (`enableSorting: false`), or answer a `key` that follows the current sort.
+- **`label` also gets the rows of the group**, but only the loaded ones: a count or a sum of them grows
+  as the next pages load. Take totals from the server.
+- It lives with selection, `list.expand` and the mobile cards (the heading goes over the cards).
+- Infinite scroll only: the paginated table and `list.reorder` ignore it, with a warning in development.
+  `InfiniteList` takes the same `groupBy` prop.
+
 ## A notice above the rows
 
 `list.notice` is a component drawn full width between the toolbar and the rows, for something that is

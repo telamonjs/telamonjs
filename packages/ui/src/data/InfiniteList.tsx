@@ -55,6 +55,7 @@ import {
   type RowExpandConfig,
 } from './row-expand'
 import { OpenRow, RowExpandProvider } from './row-expand-parts'
+import { useRowGroups, type RowGroupConfig } from './row-group'
 import { useRowNavigate } from './use-row-navigate'
 import { columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
@@ -107,6 +108,11 @@ export interface InfiniteListProps<TData> {
    * away unmounts, its content included: keep in React Query what must outlive that.
    */
   expand?: RowExpandConfig<TData>
+  /**
+   * A heading whenever `key` changes from one row to the next (by week, by client). The rows
+   * stay in the order they came: sort them by the same thing on the server.
+   */
+  groupBy?: RowGroupConfig<TData>
   actionsConfig?: DataTableActionsConfig<TData>
   tableId?: string
   emptyTitle?: string
@@ -167,6 +173,9 @@ export interface InfiniteListProps<TData> {
   }>
 }
 
+/** Estimate, until it is measured with the first row of its group */
+const GROUP_HEADING_HEIGHT = 32
+
 export function InfiniteList<TData>({
   columns,
   data,
@@ -180,6 +189,7 @@ export function InfiniteList<TData>({
   rowHref,
   isRowSelected,
   expand,
+  groupBy,
   actionsConfig,
   tableId,
   emptyTitle: emptyTitleProp,
@@ -325,6 +335,7 @@ export function InfiniteList<TData>({
 
   const { rows } = table.getRowModel()
   const rowExpand = useRowExpand(expand, actionsConfig?.rowLabelKey)
+  const rowGroups = useRowGroups(groupBy, rows)
   // Only ids present in the loaded data count (stale ids are ignored)
   const selectedRows = table.getSelectedRowModel().rows
   const selectedCount = selectedRows.length
@@ -334,22 +345,24 @@ export function InfiniteList<TData>({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: () => (cardMode ? 112 : estimatedRowHeight),
+    // the heading of a group is measured with its first row
+    estimateSize: index =>
+      (cardMode ? 112 : estimatedRowHeight) + (rowGroups?.startsAt(index) ? GROUP_HEADING_HEIGHT : 0),
     overscan: 10,
     // Measures the real height of each rendered row (via ref on the <tr>s).
     // Without this, rows taller than the estimate make the browser's scroll
     // anchoring fight the virtualizer → scrollbar oscillating in a loop.
     measureElement: el => el.getBoundingClientRect().height,
     // An open row keeps its height when a refetch moves it to another index
-    getItemKey: expand ? itemKey : undefined,
+    getItemKey: expand || groupBy ? itemKey : undefined,
   })
 
   // The content of an open row above the screen can grow (its data arrived) or go away
   // (`mode: 'single'`) at any time: the scroll follows, or the rows on screen would jump.
   // The virtualizer's default does not while scrolling up.
-  const expands = Boolean(expand)
+  const unevenRows = Boolean(expand || groupBy)
   useEffect(() => {
-    if (!expands) return
+    if (!unevenRows) return
     virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
       const top = instance.scrollOffset ?? 0
       // the first measure replaces an estimate: a row that starts above the screen counts too
@@ -358,14 +371,14 @@ export function InfiniteList<TData>({
     return () => {
       virtualizer.shouldAdjustScrollPositionOnItemSizeChange = undefined
     }
-  }, [virtualizer, expands])
+  }, [virtualizer, unevenRows])
 
   const virtualRows = virtualizer.getVirtualItems()
   const totalSize = virtualizer.getTotalSize()
 
   const showsTable = !cardMode && !isLoading && data.length > 0
   usePinnedActions(scrollContainerRef, showsTable)
-  useRowBoxWidth(scrollContainerRef, showsTable && expands)
+  useRowBoxWidth(scrollContainerRef, showsTable && unevenRows)
 
   // IntersectionObserver for sentinel element. Implicit root (viewport): it is
   // clipped by every scrolling ancestor, the list's own container included, so
@@ -578,6 +591,11 @@ export function InfiniteList<TData>({
                   data-index={virtualRow.index}
                   className='pb-2'
                 >
+                  {rowGroups?.startsAt(virtualRow.index) && (
+                    <Heading className='pb-2 pt-1 text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]'>
+                      {rowGroups.heading(virtualRow.index)}
+                    </Heading>
+                  )}
                   <InfiniteListCard
                     row={row}
                     onRowClick={cardClick}
@@ -644,20 +662,30 @@ export function InfiniteList<TData>({
                 </TableRow>
               ))}
             </TableHeader>
-            {rowExpand ? (
+            {rowExpand || rowGroups ? (
               <>
                 <tbody>{paddingTop}</tbody>
-                {/* One <tbody> per item: the row and what it opened are measured as one */}
+                {/* One <tbody> per item: the row, its group's heading and what it opened are measured as one */}
                 {virtualRows.map(({ index }) => {
                   const row = rows[index]
-                  const open = rowExpand.isOpen(row)
+                  const open = rowExpand?.isOpen(row)
                   return (
                     <tbody
                       key={row.id}
                       ref={virtualizer.measureElement}
                       data-index={index}
-                      id={open && rowExpand.layout === 'rows' ? rowExpand.contentId(row) : undefined}
+                      id={open && rowExpand?.layout === 'rows' ? rowExpand.contentId(row) : undefined}
                     >
+                      {rowGroups?.startsAt(index) && (
+                        <tr>
+                          <th scope='rowgroup' colSpan={row.getVisibleCells().length} className='p-0 text-left'>
+                            {/* sticky, as wide as the scroll box (as OpenRow): a wide table scrolls behind it */}
+                            <div className='sticky left-0 z-0 w-[var(--row-box,100%)] whitespace-normal border-b border-border/50 px-3 pb-1 pt-3 text-xs font-semibold'>
+                              {rowGroups.heading(index)}
+                            </div>
+                          </th>
+                        </tr>
+                      )}
                       {/* striped by item: the sub-rows would shift `even:` */}
                       {renderRow(row, open ? OPEN_ROW_CLASS : index % 2 === 1 ? 'bg-muted/40' : undefined)}
                       {open && <OpenRow row={row} cellClass={cellClass} />}
