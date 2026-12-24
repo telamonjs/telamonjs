@@ -1,5 +1,6 @@
 /** The `radio` field type, in AdminForm and WizardForm; in a confirm dialog: confirm-action-dialog.test. */
 import { describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
@@ -96,6 +97,41 @@ describe('radio field', () => {
     await userEvent.click(screen.getByTestId('wizard-next-button'))
     await userEvent.click(await screen.findByTestId('wizard-submit-button'))
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ priority: 1 })))
+  })
+
+  describe('a loadField written inline', () => {
+    const loadField = vi.fn(async () => [{ value: 1, label: 'Low' }])
+    // `rerenders`: the page renders on every keystroke, and each time makes a new loadField
+    function Page({ rerenders }: { rerenders: boolean }) {
+      const [, setText] = useState('')
+      return (
+        <div onInput={e => rerenders && setText((e.target as HTMLInputElement).value)}>
+          <WizardForm
+            onSubmit={async () => {}}
+            steps={[
+              {
+                id: 'a',
+                title: 'A',
+                sections: [{ label: 'S', fields: [{ name: 'note', label: 'Note', type: 'text' }, { ...priority, loadField: () => loadField() }] }],
+              },
+            ]}
+          />
+        </div>
+      )
+    }
+
+    it.each([
+      ['typing in the wizard does not load again', false, 1],
+      ['a page that renders on every keystroke loads once more, when the typing stops', true, 2],
+    ])('%s', async (_name, rerenders, calls) => {
+      loadField.mockClear()
+      render(<Page rerenders={rerenders} />, { wrapper })
+      await screen.findByRole('radio', { name: 'Low' })
+      await userEvent.type(screen.getByLabelText('Note'), 'some long note')
+      await new Promise(r => setTimeout(r, 400))
+      expect(loadField).toHaveBeenCalledTimes(calls)
+      expect(screen.getByRole('radio', { name: 'Low' })).toBeInTheDocument()
+    })
   })
 
   it('has no axe violations', async () => {

@@ -67,9 +67,14 @@ export const RadioField = forwardRef<HTMLDivElement, RadioFieldProps>(({ field, 
     previous.current = dependentValue
   }, [dependentValue])
 
+  // What the options on screen were loaded for; `undefined` until the first load
+  const loadedFor = useRef<{ dependentValue?: string }>(undefined)
   useEffect(() => {
     let ignore = false
+    const isNew = !loadedFor.current || loadedFor.current.dependentValue !== dependentValue
     const load = async () => {
+      loadedFor.current = { dependentValue }
+      if (isNew) setOptions(undefined)
       try {
         const saved = fieldRef.current.value
         const loaded = await loadOptions('', isEmpty(saved) ? undefined : String(saved), dependentValue)
@@ -80,9 +85,12 @@ export const RadioField = forwardRef<HTMLDivElement, RadioFieldProps>(({ field, 
         if (!ignore) setError(err instanceof Error ? err.message : t('business.selector.loadError'))
       }
     }
-    void load()
+    // Only the function changed: an inline `loadField` is a new one on every render of the page.
+    // Wait for the renders to stop, as MultiSelect does, with the options still in sight.
+    const timeoutId = setTimeout(load, isNew ? 0 : 300)
     return () => {
       ignore = true
+      clearTimeout(timeoutId)
     }
   }, [loadOptions, dependentValue, t])
 
