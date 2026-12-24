@@ -52,9 +52,9 @@ describe('ForgotPasswordForm', () => {
       const onSubmit = vi.fn().mockResolvedValue(undefined)
       render(<ForgotPasswordForm onSubmit={onSubmit} defaultEmail='ana@example.com' />)
       expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
-      await submit('.br')
+      await submit('.org')
       expect(await screen.findByRole('status')).toBeInTheDocument()
-      expect(onSubmit).toHaveBeenCalledWith('ana@example.com.br')
+      expect(onSubmit).toHaveBeenCalledWith('ana@example.com.org')
     })
 
     it('submitLabel names the button, also while sending', async () => {
