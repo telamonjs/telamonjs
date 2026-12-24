@@ -777,6 +777,22 @@ describe('TempoRealTab scroll regions and counter contrast', () => {
     for (const el of [queues, jobs, detail]) expect(el).toHaveAttribute('tabindex', '0')
   })
 
+  // jsdom has no layout: these pin the classes that decide who scrolls
+  it('below lg the tab is as tall as its content and only the jobs list scrolls on its own; from lg it fills the page', () => {
+    const { container } = renderTab()
+    const queues = screen.getByRole('region', { name: 'Filas' })
+    const jobs = screen.getByRole('region', { name: 'Lista de jobs' })
+    const detail = screen.getByRole('region', { name: 'Detalhes do job' })
+    expect(container.firstElementChild).toHaveClass('lg:h-full', 'lg:min-h-0')
+    expect(container.firstElementChild).not.toHaveClass('h-full')
+    for (const el of [queues, detail]) {
+      expect(el).toHaveClass('lg:overflow-y-auto')
+      expect(el).not.toHaveClass('overflow-y-auto')
+    }
+    // the list is virtualized: it needs a height of its own
+    expect(jobs).toHaveClass('overflow-y-auto', 'max-lg:h-80')
+  })
+
   it('status counter has no opacity class', async () => {
     renderTab({
       getJobsAll: vi.fn().mockResolvedValue({

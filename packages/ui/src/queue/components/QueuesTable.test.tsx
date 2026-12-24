@@ -578,12 +578,12 @@ describe('QueuesTable', () => {
     // 1920px viewport scrolled sideways, cut "Ações" and hid the name next to "Atrasado".
     // jsdom has no layout, so these pin the structural classes that make it fit.
     describe('Layout (fits the Real-time panel)', () => {
-      it('the table fills its panel and only needs 39.5rem, with fixed narrow columns', async () => {
+      it('the table fills its panel and only needs 40.375rem, with fixed narrow columns', async () => {
         const user = userEvent.setup()
         renderQueuesTable([gatewayQueue1], undefined, undefined, { health })
         await user.click(screen.getByText('gateway'))
         const table = screen.getByTestId('queue-table-gateway')
-        expect(table).toHaveClass('w-full', 'table-fixed', 'min-w-[39.5rem]')
+        expect(table).toHaveClass('w-full', 'table-fixed', 'min-w-[40.375rem]', 'max-md:min-w-[41.75rem]')
         expect(table).not.toHaveClass('min-w-[44rem]')
         const widths = Array.from(table.querySelectorAll('th')).map(th =>
           th.className.split(' ').find(c => /^w-\d+$/.test(c))
@@ -593,11 +593,11 @@ describe('QueuesTable', () => {
         expect(screen.getByText('Ações')).toBeInTheDocument()
       })
 
-      it('the plain table (no health) needs only 30rem', async () => {
+      it('the plain table (no health) needs only 30.875rem', async () => {
         const user = userEvent.setup()
         renderQueuesTable([gatewayQueue1])
         await user.click(screen.getByText('gateway'))
-        expect(screen.getByTestId('queue-table-gateway')).toHaveClass('min-w-[30rem]')
+        expect(screen.getByTestId('queue-table-gateway')).toHaveClass('min-w-[30.875rem]', 'max-md:min-w-[32.25rem]')
       })
 
       it('the name truncates with a tooltip and the status badge wraps instead of hiding it', async () => {

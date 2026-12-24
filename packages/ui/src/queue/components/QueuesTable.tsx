@@ -411,14 +411,14 @@ export default React.memo(function QueuesTable({
                 <div className="border-t bg-muted/10 overflow-x-auto overflow-y-hidden [container-type:inline-size]">
                   {/* Fixed layout + fixed column widths: every group's columns line up.
                       The Queue column takes the rest of the panel (~160px in the 665px
-                      Real-time panel at 1920px); the min-width keeps 8rem for it and
-                      only scrolls in panels narrower than that. */}
+                      Real-time panel at 1920px); the min-width keeps 8rem for it,
+                      plus what the arrow takes, and only scrolls in panels narrower than that. */}
                   <table
                     data-testid={`queue-table-${module}`}
                     className={cn(
                       'w-full table-fixed text-sm',
-                      // below md the touch area of the arrow takes 1.75rem more
-                      health ? 'min-w-[39.5rem] max-md:min-w-[41.25rem]' : 'min-w-[30rem] max-md:min-w-[31.75rem]'
+                      // 0.875rem of it is the arrow; below md, with its touch area, 2.25rem
+                      health ? 'min-w-[40.375rem] max-md:min-w-[41.75rem]' : 'min-w-[30.875rem] max-md:min-w-[32.25rem]'
                     )}
                   >
                     <thead>

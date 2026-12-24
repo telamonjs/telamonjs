@@ -7,3 +7,5 @@ A queue opens in place in the queues table of the jobs dashboard. An arrow befor
 `rowAction` on `QueueTabbedDashboard` and `QueueDashboard` adds a button or link of your own there: `rowAction={name => <Link href={`/admin/jobs/${name}`}>History</Link>}`. It is drawn with `readOnly` too.
 
 The failures in a row need the `failureStreak` of the health endpoint, new in this release of `@telamonjs/queue`, and `QueueTabbedDashboard`. Everything else works with the previous server version.
+
+On a phone or a tablet (below `lg`) the Real-time tab scrolls as one page: the queues panel is as tall as its content instead of a slice of the screen, and the jobs list keeps a height of its own.

@@ -168,7 +168,7 @@ function QueuesPanel({
         tabIndex={0}
         role='region'
         aria-labelledby={titleId}
-        className='flex-1 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+        className='flex-1 lg:overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
       >
         {isLoading || !stats ? (
           <div className='text-muted-foreground flex items-center justify-center py-8'>
@@ -343,7 +343,7 @@ const JobDetailPanel = React.memo(function JobDetailPanel({
 
   if (!job) {
     return (
-      <div className='text-muted-foreground flex h-full flex-col items-center justify-center gap-2'>
+      <div className='text-muted-foreground flex h-full flex-col items-center justify-center gap-2 max-lg:py-8'>
         <FileText className='h-8 w-8' />
         <p className='text-sm'>{t('queue.realtime.selectJob')}</p>
       </div>
@@ -646,7 +646,9 @@ export default function TempoRealTab({
   })
 
   return (
-    <div className='grid h-full min-h-0 grid-cols-1 gap-0 lg:grid-cols-[2fr_3fr]'>
+    // Below lg the panels are stacked at their own height and the page (the tab panel) scrolls;
+    // from lg they share the height of the page and each one scrolls
+    <div className='grid grid-cols-1 gap-0 lg:h-full lg:min-h-0 lg:grid-cols-[2fr_3fr]'>
       {/* Left: Queues (isolated — subscribes to stats independently) */}
       <QueuesPanel onAction={handleQueueAction} moduleIcons={moduleIcons} rowAction={rowAction} />
 
@@ -688,7 +690,7 @@ export default function TempoRealTab({
             tabIndex={0}
             role='region'
             aria-label={t('queue.realtime.jobsListRegion')}
-            className='overflow-y-auto border-r focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+            className='overflow-y-auto border-r max-lg:h-80 max-lg:border-b focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
           >
             {/* Loading */}
             {isLoading && (
@@ -766,7 +768,7 @@ export default function TempoRealTab({
             tabIndex={0}
             role='region'
             aria-label={t('queue.realtime.jobDetailRegion')}
-            className='overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+            className='lg:overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
           >
             <JobDetailPanel job={selectedJob} />
           </div>
