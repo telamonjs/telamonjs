@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useHoverPopover } from './use-hover-popover'
 
@@ -53,6 +53,18 @@ describe('useHoverPopover (hover + click)', () => {
     expect(result.current.open).toBe(true)
     tap(result)
     expect(result.current.open).toBe(false)
+  })
+
+  it("the compatibility mouseleave of a tap elsewhere does not close what a tap opened", () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useHoverPopover())
+    tap(result)
+    act(() => {
+      result.current.triggerProps.onMouseLeave()
+      vi.advanceTimersByTime(1000)
+    })
+    expect(result.current.open).toBe(true)
+    vi.useRealTimers()
   })
 
   it('mouseenter without a pointerenter (no pointer type known) does not open', () => {

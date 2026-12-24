@@ -49,7 +49,7 @@ function renderList(filter: Partial<ToolbarFilterConfig>) {
   )
 }
 
-const trigger = () => screen.getByTestId('toolbar-filter-select-trigger')
+const trigger = () => screen.getByTestId('filter-select-trigger-client')
 
 describe('ListPage - toolbar filter with loadOptions', () => {
   beforeEach(() => {
@@ -106,11 +106,11 @@ describe('ListPage - toolbar filter with loadOptions', () => {
       await waitFor(() => expect(queryFn).toHaveBeenCalled())
       expect(trigger()).toHaveTextContent('All clients')
       expect(trigger()).not.toHaveTextContent('7')
-      expect(trigger()).toHaveAttribute('aria-busy', 'true')
+      expect(screen.getByRole('button', { name: 'Client: All clients' })).toHaveAttribute('aria-busy', 'true')
 
       arrive(CLIENTS)
       await waitFor(() => expect(trigger()).toHaveTextContent('Acme'))
-      expect(trigger()).not.toHaveAttribute('aria-busy')
+      expect(screen.getByRole('button', { name: 'Client: Acme' })).not.toHaveAttribute('aria-busy')
       expect(queryFn.mock.calls.every(([params]) => params.filters.client === '7')).toBe(true)
       expect(replace.mock.calls.every(([url]) => String(url).includes('client=7'))).toBe(true)
     })

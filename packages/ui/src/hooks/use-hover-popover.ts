@@ -71,6 +71,8 @@ export function useHoverPopover(options: UseHoverPopoverOptions = {}) {
   }, [disabled, clearTimer, onOpenChange])
 
   const handleLeave = useCallback(() => {
+    // a tap elsewhere sends a mouseleave too: what a tap opened, a tap closes
+    if (lastPointerType.current !== 'mouse') return
     clearTimer()
     timerRef.current = setTimeout(() => {
       if (keepOpenRef.current?.()) return

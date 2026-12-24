@@ -354,8 +354,9 @@ describe("TabToolbar collapse='auto'", () => {
     expect(await screen.findByTestId('filter-select-option-all')).toHaveTextContent('9')
     expect(screen.getByTestId('filter-select-option-open')).toHaveTextContent('4')
     // as a dropdown it still says which one is on
-    expect(screen.getByTestId('filter-select-option-open')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('filter-select-option-all')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('listbox', { name: 'Status' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Open/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('option', { name: /All/ })).toHaveAttribute('aria-selected', 'false')
   })
 
   it('wraps onto a second line as the last stage, children never shrinking', () => {

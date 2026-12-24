@@ -26,6 +26,7 @@ export function ToolbarFilterSelect(props: ToolbarFilterSelectProps) {
       value={value}
       onChange={onChange}
       helpTarget={filter.helpTarget}
+      filterKey={filter.key}
       label={filter.label}
       className={className}
     />
@@ -59,6 +60,7 @@ function LoadedFilterSelect({
       value={value}
       onChange={onChange}
       helpTarget={filter.helpTarget}
+      filterKey={filter.key}
       label={filter.label}
       className={className}
       searchable

@@ -444,6 +444,7 @@ export function ListPageToolbar<TData>({
                   value={valueOf(filter)}
                   onChange={value => onFilterChange(filter.key, value)}
                   helpTarget={filter.helpTarget}
+                  filterKey={filter.key}
                   className={cn('h-10 [&>button]:h-10', filter.className)}
                   allValue={filter.allValue}
                   showAll={filter.showAll}
@@ -588,6 +589,7 @@ export function ListPageToolbar<TData>({
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
                       helpTarget={filter.helpTarget}
+                      filterKey={filter.key}
                       className={filter.className}
                       allValue={filter.allValue}
                       showAll={filter.showAll}

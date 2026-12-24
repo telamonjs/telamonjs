@@ -10530,10 +10530,16 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
 | `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row) |
-| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
+| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `filterKey?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
+
+`TabToolbar.FilterSelect`, and the dropdown that `FilterButtons` becomes in a collapsed row, is a button
+that opens a `listbox`: arrows, Home and End walk the options, typing jumps to one, Enter picks, Escape
+closes, and the focus goes back to the button. Its accessible name is the label and the value
+("Status: Open"). With `filterKey` the button's test id is `filter-select-trigger-<key>` (a `ListPage` sets
+it from the filter's `key`), and each option has `filter-select-option-<value>`.
 
 Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed, stage) => void`.
 
