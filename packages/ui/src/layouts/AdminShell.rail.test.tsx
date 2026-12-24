@@ -343,6 +343,14 @@ describe('AdminShell rail layout', () => {
       expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('By region')
     })
 
+    it('commandPalette.pinned puts those screens first, only the ones the user may see', async () => {
+      renderRail({ commandPalette: { pinned: ['refunds', 'stock'] }, can: perm => perm !== 'refunds.read' })
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+      const group = within(await screen.findByRole('listbox')).getAllByRole('group')[0] as HTMLElement
+      expect(group).toHaveAccessibleName('Pinned')
+      expect(within(group).getAllByRole('option').map(o => o.textContent)).toEqual(['Stock'])
+    })
+
     it('Ctrl+B collapses and expands the panel', () => {
       renderRail()
       fireEvent.keyDown(document, { key: 'b', ctrlKey: true })

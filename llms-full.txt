@@ -8734,6 +8734,7 @@ interface AdminShellProps {
   themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
   commandPlaceholder?: I18nText
+  commandPalette?: Pick<CommandPaletteProps, 'pinned'>
   breadcrumbProps?: AdminShellBreadcrumbProps
   navigation?: AdminNavigation
   className?: string
@@ -9211,6 +9212,7 @@ Press `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) to open (enabled by default).
 <TypeTable
   type={{
     items: { description: 'Command items — grouped in the UI by their type', type: 'CommandPaletteItem[]', required: true },
+    pinned: { description: 'Ids or hrefs of the items in the first group, "Pinned"', type: 'string[]', default: '[]' },
     onSelect: { description: 'Called with the selected item (after the item’s own onSelect). The palette closes automatically', type: '(item: CommandPaletteItem) => void' },
     placeholder: { description: 'Search input placeholder (localized default from the shell.searchPlaceholder message)', type: 'I18nText', default: "t('shell.searchPlaceholder')" },
     open: { description: 'Controlled open state (pair with onOpenChange)', type: 'boolean' },
@@ -9272,6 +9274,20 @@ const items: CommandPaletteItem[] = [
 ]
 
 <CommandPalette items={items} />
+```
+
+### Pinned
+
+`pinned` puts some items in a first group, "Pinned", in the order you give. Each entry is an item's
+`id` or `href`; one that matches no item (or an item the user may not see) is skipped. The group is
+there only while nothing is typed, and its items are not repeated below. There is no pin button and
+no storage: keep each user's choice in your app and pass it.
+
+```tsx
+<CommandPalette items={items} pinned={['/admin/orders', 'dashboard']} />
+
+{/* in the shell */}
+<AdminShell menuConfig={menuConfig} commandPalette={{ pinned: user.pinnedScreens }}>
 ```
 
 ### Controlled

@@ -318,6 +318,11 @@ global CSS, as HSL channels like the other tokens:
       description: 'Search placeholder of the command palette (default: localized "Type a command or search...")',
       type: 'I18nText',
     },
+    commandPalette: {
+      description:
+        'More of the command palette: pinned (ids or hrefs of the menu items in its first group). See CommandPalette',
+      type: "Pick<CommandPaletteProps, 'pinned'>",
+    },
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
@@ -371,6 +376,7 @@ interface AdminShellProps {
   themeToggle?: boolean | 'menu' // default false
   commandActions?: CommandPaletteItem[]
   commandPlaceholder?: I18nText
+  commandPalette?: Pick<CommandPaletteProps, 'pinned'>
   breadcrumbProps?: AdminShellBreadcrumbProps
   navigation?: AdminNavigation
   className?: string

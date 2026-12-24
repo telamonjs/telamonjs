@@ -4,6 +4,7 @@ import type { navigation as base } from '../pt-BR/navigation'
 export const navigation = {
   navigationGroupLabel: 'Navigation',
   searchGroupLabel: 'Search',
+  pinnedGroupLabel: 'Pinned',
   beta: 'Beta',
   commandPaletteTitle: 'Command palette',
   itemDisabled: '{title} (disabled)',

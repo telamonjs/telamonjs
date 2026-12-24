@@ -82,6 +82,13 @@ export interface CommandPaletteProps {
   items: CommandPaletteItem[]
 
   /**
+   * Ids or hrefs of the items in a first group, "Pinned", in this order; ids
+   * with no item are skipped. The group is there only while nothing is typed, and
+   * its items are not repeated below. The app stores each user's choice.
+   */
+  pinned?: string[]
+
+  /**
    * Callback when item is selected
    */
   onSelect?: (item: CommandPaletteItem) => void
@@ -211,6 +218,7 @@ function matching(options: Option[], query: string) {
  */
 export function CommandPalette({
   items,
+  pinned = [],
   onSelect,
   placeholder,
   open: controlledOpen,
@@ -296,7 +304,15 @@ export function CommandPalette({
     label: text(item.label) ?? '',
     heading: text(item.group) ?? groupLabels[item.type] ?? item.type,
   }))
-  const groups = query.trim() ? matching(options, query.trim()) : byHeading(options)
+  const pins = new Set(
+    pinned.flatMap(key => options.find(o => o.item.id === key || o.item.href === key) ?? [])
+  )
+  const groups = query.trim()
+    ? matching(options, query.trim())
+    : byHeading([
+        ...[...pins].map(o => ({ ...o, heading: t('navigation.pinnedGroupLabel') })),
+        ...options.filter(o => !pins.has(o)),
+      ])
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

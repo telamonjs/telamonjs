@@ -101,3 +101,35 @@ describe('CommandPalette badge', () => {
     expect(screen.getByRole('option', { name: 'Refunds' })).toBeInTheDocument()
   })
 })
+
+describe('CommandPalette pinned', () => {
+  const screens: CommandPaletteItem[] = [
+    { id: 'orders', label: 'Orders', type: 'navigation', group: 'Sales', href: '/orders' },
+    { id: 'quotes', label: 'Quotes', type: 'navigation', group: 'Sales', href: '/quotes' },
+    { id: 'stock', label: 'Stock', type: 'navigation', group: 'Inventory', href: '/stock' },
+    { id: 'audit', label: 'Audit', type: 'navigation', group: 'Inventory', href: '/audit', disabled: true },
+  ]
+
+  it('is the first group, in the order given, by id or href, and does not repeat the items below', () => {
+    render(<CommandPalette items={screens} pinned={['/stock', 'orders', 'stock', 'gone', 'audit']} open />)
+    expect(shown()).toEqual([
+      ['Fixados', 'Stock', 'Orders'],
+      ['Sales', 'Quotes'],
+    ])
+    expect(selected()).toBe('Stock')
+  })
+
+  it('gives way to the normal groups in a search', async () => {
+    render(<CommandPalette items={screens} pinned={['stock']} open />)
+    await type('s')
+    expect(shown().map(g => g[0])).not.toContain('Fixados')
+    expect(screen.getAllByRole('option', { name: 'Stock' })).toHaveLength(1)
+    await userEvent.clear(screen.getByRole('combobox'))
+    expect(shown()[0]).toEqual(['Fixados', 'Stock'])
+  })
+
+  it('shows no empty group', () => {
+    render(<CommandPalette items={screens} pinned={['gone']} open />)
+    expect(shown().map(g => g[0])).toEqual(['Sales', 'Inventory'])
+  })
+})

@@ -15,7 +15,7 @@ import { ModernSidebar } from './ModernSidebar'
 import { ThemeToggle } from './ThemeToggle'
 import { HeaderActionsBar } from './header-actions'
 import type { ModernSidebarProps } from './ModernSidebar'
-import type { CommandPaletteItem } from '../navigation/CommandPalette'
+import type { CommandPaletteItem, CommandPaletteProps } from '../navigation/CommandPalette'
 
 // cmdk is only needed once the palette is first opened (Cmd/Ctrl+K)
 const CommandPalette = lazy(() =>
@@ -161,6 +161,11 @@ export interface AdminShellProps {
   commandActions?: CommandPaletteItem[]
   /** Search placeholder of the command palette. Default: localized "Type a command or search..." */
   commandPlaceholder?: I18nText
+  /**
+   * More of the command palette: `pinned` (ids or hrefs of the menu items in its
+   * first group, "Pinned"; store them per user and pass them here).
+   */
+  commandPalette?: Pick<CommandPaletteProps, 'pinned'>
 
   // ── Breadcrumb ──────────────────────────────────────────────────────────
   breadcrumbProps?: AdminShellBreadcrumbProps
@@ -326,6 +331,7 @@ export function AdminShell({
   themeToggle = false,
   commandActions,
   commandPlaceholder,
+  commandPalette,
   breadcrumbProps,
   navigation,
 }: AdminShellProps) {
@@ -420,6 +426,7 @@ export function AdminShell({
   const palette = paletteMounted && (
     <Suspense fallback={null}>
       <CommandPalette
+        {...commandPalette}
         items={allCommandItems}
         placeholder={commandPlaceholder}
         open={paletteOpen}

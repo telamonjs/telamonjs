@@ -1,6 +1,7 @@
 export const navigation = {
   navigationGroupLabel: 'Navegação',
   searchGroupLabel: 'Busca',
+  pinnedGroupLabel: 'Fixados',
   beta: 'Beta',
   commandPaletteTitle: 'Paleta de comandos',
   itemDisabled: '{title} (desativado)',
