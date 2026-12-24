@@ -63,6 +63,25 @@ const zLayer = (el: Element) => Number(/(?:^|\s)z-\[?(\d+)\]?(?=\s|$)/.exec(el.c
 
 describe('ConfirmActionDialog', () => {
   describe('Rendering', () => {
+    it('a radio input shows its options, starts focused and is required like the others', async () => {
+      const onConfirm = vi.fn()
+      const { user } = setup({
+        onConfirm,
+        inputs: [
+          { name: 'kind', label: 'Kind', type: 'radio', required: true, options: ['A', { value: 'b', label: 'Second' }] },
+        ],
+      })
+      const group = screen.getByRole('radiogroup', { name: /^Kind/ })
+      await waitFor(() => expect(group).toContainElement(document.activeElement as HTMLElement))
+      await user.click(screen.getByTestId('modal-confirm'))
+      expect(onConfirm).not.toHaveBeenCalled()
+      expect(group).toHaveAttribute('aria-invalid', 'true')
+      expect(await axe(screen.getByRole('alertdialog'))).toHaveNoViolations()
+      await user.click(screen.getByRole('radio', { name: 'Second' }))
+      await user.click(screen.getByTestId('modal-confirm'))
+      expect(onConfirm).toHaveBeenCalledWith({ kind: 'b' })
+    })
+
     it("opens a select input's list above the dialog, not behind it", async () => {
       const { user } = setup({
         inputs: [{ name: 'kind', label: 'Kind', type: 'select', options: ['A', 'B'] }],

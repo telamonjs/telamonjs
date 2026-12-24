@@ -1,9 +1,9 @@
 ---
 title: Field Types
-description: All 36 field types registered in the telamonjs-ui field system
+description: The field types registered in the telamonjs-ui field system
 ---
 
-Reference for all **36 field types** registered in the telamonjs-ui field system (list them with `getAvailableFieldTypes()`). Use these in `FormSection.fields[].type`.
+Reference for the field types registered in the telamonjs-ui field system (list them with `getAvailableFieldTypes()`). Use these in `FormSection.fields[].type`.
 
 <Callout type='error' title="'select' does NOT exist">
   There is no `'select'` field type. **Always use `'relationship'`** for
@@ -34,6 +34,22 @@ that option so the field still shows its label. Pair it with `dependsOn` to relo
 another field changes. A `multiselect` passes the list of saved values as the second argument,
 although the type says `string`.
 
+A `'radio'` takes the same `loadField`, called once (and again when the `dependsOn` field changes), and shows
+every option: use it for two to five short choices, and `'relationship'` for the rest. The form keeps the
+option's `value` as it is, so a number stays a number.
+
+```typescript
+{
+  name: 'priority',
+  label: 'Priority',
+  type: 'radio',
+  loadField: async () => [
+    { value: 'LOW', label: 'Low' },
+    { value: 'HIGH', label: 'High' },
+  ],
+}
+```
+
 ---
 
 ## Quick Reference
@@ -53,6 +69,7 @@ although the type says `string`.
 | `'masked-datetime'` | Masked date/time | `mask` |
 | **`'relationship'`** | **Dropdown / select** | `loadField`, `dependsOn` |
 | `'multiselect'` | Multiple select | `loadField`, `dependsOn` |
+| `'radio'` | One of a few options, all in sight | `loadField`, `dependsOn` |
 | `'image'` | Image upload | `uploadFn`, `path` |
 | `'file'` | File upload | `uploadFn`, `path`, `resolveUrl` |
 | `'masked'` | Masked input (CPF, phone) | `mask`, `maskType` — see [Masks](#masks) |
@@ -137,7 +154,7 @@ While it is not focused, the field shows the thousands separator of the locale: 
 | Number | `number`, `float`, `currency` |
 | Boolean | `boolean`, `checkbox` |
 | Date/Time | `date`, `datetime`, `masked-date`, `masked-datetime`, `time`, `daterange`, `month`, `week` |
-| Select | `relationship`, `multiselect` |
+| Select | `relationship`, `multiselect`, `radio` |
 | File | `image`, `file`, `fileupload` |
 | HTML5 | `url`, `tel`, `color`, `range`, `search` |
 | Advanced | `richtext`, `wizard` |

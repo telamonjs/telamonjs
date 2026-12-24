@@ -69,6 +69,7 @@ export const form = {
   colorTextLabel: '{label} (texto)',
   colorEmpty: 'Nenhuma cor escolhida',
   relationshipMissingLoader: 'Campo relationship requer uma função loadField',
+  radioMissingLoader: 'Campo radio requer uma função loadField',
 
   // File upload
   uploadDrop: 'Clique para enviar ou arraste e solte',

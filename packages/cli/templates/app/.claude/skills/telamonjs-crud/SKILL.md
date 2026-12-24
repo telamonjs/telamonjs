@@ -64,7 +64,7 @@ before asking questions about shape or wiring.
 - [ ] `config.tsx` has `'use client'` on line 1.
 - [ ] `form.sections[].fields[].label` — not `title`.
 - [ ] `form.sections[].fields[].description` — not `helperText`.
-- [ ] `relationship` / `multiselect` fields use `loadField: async () =>
+- [ ] `relationship` / `multiselect` / `radio` fields use `loadField: async () =>
       IOption[]` — there is no `options` prop on `FormField`.
 - [ ] `query.queryFn` resolves `PaginatedResponse<T>` (`page`, `totalPages`,
       `total`), not a bare array — infinite scroll is the default and needs

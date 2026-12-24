@@ -118,10 +118,11 @@ export interface FormField<TValue = unknown> {
   span?: string
   // Advanced field properties
   /**
-   * Options of a `relationship`/`multiselect`. The select calls it with the
+   * Options of a `relationship`/`multiselect`/`radio`. The select calls it with the
    * typed text, the saved value and the dependent field's value; a loader that
    * ignores them gives the same options whatever is typed. A `multiselect` passes
    * the list of saved values as the second argument, although the type says `string`.
+   * A `radio` has no search: it calls it once, and again when the dependent field changes.
    */
   loadField?: (
     search?: string,

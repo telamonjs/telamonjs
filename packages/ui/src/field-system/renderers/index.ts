@@ -38,6 +38,7 @@ export {
 export {
   RelationshipRenderer,
   MultiSelectRenderer,
+  RadioRenderer,
 } from './select-renderers'
 
 // File renderers

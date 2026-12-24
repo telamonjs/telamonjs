@@ -56,7 +56,7 @@ export interface ConfirmDialogConfig<TData = any> {
   disableUntilValid?: boolean
 }
 
-/** Choice of a `select` input: `value` reaches the action, `label` is shown */
+/** Choice of a `select` or `radio` input: `value` reaches the action, `label` is shown */
 export interface ConfirmDialogOption {
   value: string
   label: I18nText
@@ -71,10 +71,10 @@ export interface ConfirmDialogInput {
   name: string
   label: I18nText
   /** `date` is the native date input; its value is `YYYY-MM-DD` (`''` when empty) */
-  type: 'text' | 'textarea' | 'select' | 'date'
+  type: 'text' | 'textarea' | 'select' | 'radio' | 'date'
   /** Confirming is blocked while it is empty */
   required?: boolean
-  /** Choices of a `select`: a string is both value and label */
+  /** Choices of a `select` or `radio`: a string is both value and label */
   options?: (string | ConfirmDialogOption)[]
   defaultValue?: string
   /** Placeholder of a `text`/`textarea`/`date`, or the `select` prompt */

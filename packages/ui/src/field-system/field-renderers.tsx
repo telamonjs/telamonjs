@@ -14,7 +14,7 @@
  * - renderers/textarea-renderers.tsx - Textarea, SVG
  * - renderers/boolean-renderers.tsx  - Boolean (Switch), Checkbox
  * - renderers/date-renderers.tsx     - Date, DateTime, MaskedDateTime
- * - renderers/select-renderers.tsx   - Relationship (Combobox), MultiSelect
+ * - renderers/select-renderers.tsx   - Relationship (Combobox), MultiSelect, Radio
  * - renderers/file-renderers.tsx     - Image, File, FileUpload
  * - renderers/advanced-renderers.tsx - RichText, DateRange, Time, Wizard, Color, Range, Masked
  * - renderers/special-renderers.tsx  - Component, Space, Hidden, Crud
@@ -59,7 +59,7 @@ export {
 } from './renderers'
 
 // Select renderers
-export { RelationshipRenderer, MultiSelectRenderer } from './renderers'
+export { RelationshipRenderer, MultiSelectRenderer, RadioRenderer } from './renderers'
 
 // File renderers
 export { ImageRenderer, FileRenderer, FileUploadRenderer } from './renderers'

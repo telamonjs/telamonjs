@@ -79,7 +79,7 @@ a type definition, a test. When there is no evidence, ask instead of guessing.
 ## Traps that cost the most time
 
 1. **There is no `'select'` field type** — use `'relationship'`.
-2. **`relationship`/`multiselect` load options via `loadField`**, an async
+2. **`relationship`/`multiselect`/`radio` load options via `loadField`**, an async
    function returning options. There is no `options` prop on `FormField`.
 3. **Field props are `label` and `description`** — not `title`, not `helperText`.
 4. **`BaseForm` is CSS Grid, not flexbox**: `className: 'w-full'` is ignored.

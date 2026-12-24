@@ -33,7 +33,7 @@ import { Button, ConfirmActionDialog } from '@telamonjs/ui'
 - **Failure**: when it rejects, the dialog stays open and shows the error's `message` (or a
   localized fallback). Resolve `false` instead to stay open without a message — for an error
   you already reported, such as in a toast.
-- **Inputs**: `text`, `textarea`, `select` and `date` (the native date input, value
+- **Inputs**: `text`, `textarea`, `select`, `radio` and `date` (the native date input, value
   `YYYY-MM-DD`). A `required` input left empty (or blank), a trimmed value outside
   `minLength`/`maxLength`, a `date` outside `min`/`max` and an input whose `validate` returns a
   message block the confirm and are marked invalid. Values reach `onConfirm` keyed by `name`;
@@ -119,7 +119,7 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `minLength` / `maxLength` | `text`, `textarea` | length of the trimmed value; live count while it fails. `minLength` checks an optional field only once it is filled |
 | `min` / `max` | `date` | `YYYY-MM-DD`, set on the native input (the picker greys out other days) and validated |
 | `validate(value, values)` | all | your rule: return the message, or `undefined` |
-| `options` | `select` | strings, or `{ value, label }` when the value is a code (the label is `I18nText`) |
+| `options` | `select`, `radio` | strings, or `{ value, label }` when the value is a code (the label is `I18nText`) |
 | `placeholder` | all | the `select` prompt, or the native placeholder |
 | `description` | all | help text under the field, announced with it |
 | `rows` | `textarea` | visible rows |

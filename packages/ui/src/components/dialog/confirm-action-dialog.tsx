@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '../../ui/select'
 import { Textarea } from '../../ui/textarea'
+import { RadioOptions } from '../selectors/RadioField'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
 import type { ConfirmDialogInput, ConfirmDialogOption } from '../../types/actions'
@@ -107,7 +108,7 @@ const calendarDate = (iso: string) => {
  *
  * @description
  * The dialog behind `confirmDialog` on row and menu actions, public for any
- * other button. Optional `inputs` (text, textarea, select, date) are validated
+ * other button. Optional `inputs` (text, textarea, select, radio, date) are validated
  * (`required`, `minLength`/`maxLength`, `min`/`max`, `validate`) and handed to
  * `onConfirm`; `disableUntilValid` keeps the confirm off until they pass; `body` adds free
  * content. Two pending modes: by default the dialog awaits `onConfirm`
@@ -317,7 +318,7 @@ export function ConfirmActionDialog({
               }
               return (
                 <div key={input.name} className='grid gap-1.5'>
-                  <Label htmlFor={id}>
+                  <Label id={`${id}-label`} htmlFor={input.type === 'radio' ? undefined : id}>
                     {text(input.label)}
                     {input.required && (
                       <span aria-hidden='true' className='text-destructive'>
@@ -353,6 +354,21 @@ export function ConfirmActionDialog({
                         ))}
                       </SelectContent>
                     </Select>
+                  ) : input.type === 'radio' ? (
+                    <RadioOptions
+                      id={id}
+                      options={(input.options ?? []).map(asOption).map(option => ({
+                        value: option.value,
+                        label: text(option.label) ?? '',
+                      }))}
+                      value={values[input.name] ?? ''}
+                      onValueChange={v => setValue(input.name, v)}
+                      disabled={pending}
+                      aria-labelledby={`${id}-label`}
+                      aria-required={input.required}
+                      aria-invalid={common['aria-invalid']}
+                      aria-describedby={describedBy}
+                    />
                   ) : input.type === 'date' ? (
                     <Input
                       {...common}

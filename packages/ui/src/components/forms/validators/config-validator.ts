@@ -64,7 +64,7 @@ export function validateFormField(field: FormField): ValidationResult {
   }
 
   // 3. Validate type-specific required props
-  if (field.type === 'relationship' || field.type === 'multiselect') {
+  if (field.type === 'relationship' || field.type === 'multiselect' || field.type === 'radio') {
     if (!field.loadField) {
       errors.push(
         `Field '${field.name}' with type '${field.type}' requires 'loadField' function`

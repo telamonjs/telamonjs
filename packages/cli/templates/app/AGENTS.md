@@ -325,7 +325,7 @@ ship silently broken:
 | ------------------ | -------------------------------------------------- |
 | `title` on a field  | `label`                                            |
 | `helperText`        | `description`                                      |
-| `options` on `relationship`/`multiselect` | `loadField: async () => IOption[]` — `options` does not exist |
+| `options` on `relationship`/`multiselect`/`radio` | `loadField: async () => IOption[]` — `options` does not exist |
 | array return from `queryFn` | `PaginatedResponse<T>` (`page`, `totalPages`, `total`); an endpoint that answers a plain array: `queryFn: arrayQueryFn(fetchAll)` |
 | `as any` / `asQueryFn` on `queryFn` (client typed `sortBy?: string`) | `queryFn: api.list` — it receives `ListQueryParams`, `sortBy` is a string |
 | raw entity from mutations | `{ success: boolean, data? }` |
@@ -361,7 +361,7 @@ The source of truth is the `FieldType` union in
 | Number    | `number`, `float`, `currency`                                                    |
 | Boolean   | `boolean`, `checkbox`                                                            |
 | Date/Time | `date`, `datetime`, `masked-date`, `masked-datetime`, `time`, `daterange`, `month`, `week` |
-| Select    | `relationship`, `multiselect` (both use `loadField`, never `options`)            |
+| Select    | `relationship`, `multiselect`, `radio` (all use `loadField`, never `options`)    |
 | File      | `image`, `file`, `fileupload`                                                    |
 | HTML5     | `url`, `tel`, `color`, `range`, `search`                                         |
 | Advanced  | `richtext`, `wizard`                                                             |

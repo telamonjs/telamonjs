@@ -13,6 +13,7 @@ import {
   MaskedDateRenderer,
   RelationshipRenderer,
   MultiSelectRenderer,
+  RadioRenderer,
   ImageRenderer,
   FileRenderer,
   SVGRenderer,
@@ -52,6 +53,7 @@ export type FieldType =
   | 'svg'
   | 'relationship'
   | 'multiselect'
+  | 'radio'
   | 'image'
   | 'file'
   | 'component'
@@ -93,6 +95,7 @@ export const fieldRegistry: Record<FieldType, FieldRenderer> = {
   'masked-datetime': MaskedDateTimeRenderer,
   relationship: RelationshipRenderer,
   multiselect: MultiSelectRenderer,
+  radio: RadioRenderer,
   image: ImageRenderer,
   file: FileRenderer,
   svg: SVGRenderer,

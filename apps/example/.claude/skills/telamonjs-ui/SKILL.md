@@ -46,7 +46,8 @@ older project; ask, or see section 9.
 
 `AGENTS.md` ("Exact-name traps", "What does NOT exist") has the detail. Check your diff against these:
 
-- No `'select'` field type: `'relationship'`. Its options (and `multiselect`'s) come from `loadField`.
+- No `'select'` field type: `'relationship'`. Its options (and those of `multiselect` and `radio`) come from `loadField`.
+  `'radio'` is for two to five short options that should all be in sight.
 - Field props are `label` and `description`; full width is `span`, not `className: 'w-full'` (CSS Grid).
 - `config.tsx` starts with `'use client'`.
 - `queryFn` resolves `PaginatedResponse<T>`; `mutationFn` resolves `{ success, data? }`.

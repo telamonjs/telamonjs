@@ -77,7 +77,7 @@ export const config: CrudConfig<Product, ProductFormData> = {
 ```
 
 Field types are `'text'`, `'email'`, `'relationship'` (options come from an
-async `loadField`), `'multiselect'`, `'richtext'` and 31 more; there is no
+async `loadField`), `'multiselect'`, `'radio'`, `'richtext'` and more; there is no
 `'select'` type. Forms are CSS Grid: widen a field with `span`, not a class.
 
 ## What's inside
@@ -88,7 +88,7 @@ async `loadField`), `'multiselect'`, `'richtext'` and 31 more; there is no
 | Dialogs | `CreateDialog`, `EditDialog`, `ViewDialog`, `ViewPortalDialog` (launcher grid, inline per-section editing), `DialogFrame`, `SplitDialogFrame`, `ConfirmActionDialog` (validated inputs incl. dates, free `body`, dialog- or caller-controlled `pending`) |
 | Forms | `AdminForm`, `CreateForm`, `EditForm`, `Stepper`, `FileUpload`, `useUnsavedChangesGuard` |
 | Auth | `SignInForm` (credentials over next-auth, same-origin `?callbackUrl` only, optional `secondFactor` code step), `ForgotPasswordForm`, `ResetPasswordForm` (new password twice, token errors) |
-| Field system | 36 field types; `registerFieldRenderer` adds your own |
+| Field system | Field types from text to rich text and uploads; `registerFieldRenderer` adds your own |
 | Shell | `AdminShell` (sidebar, breadcrumb, header, Cmd+K palette fed from your menu), `ShellPage`, `AdminTabs`, `ImpersonationBanner` |
 | Data | `DataTable`, `VirtualDataTable`, `InfiniteList`, rows that open in place (`expand`, `SubRow`), bulk actions, Excel/CSV/PDF export, `QueryErrorState` (error + pending "Try again" for your own `useQuery`) |
 | Admin | `PermissionMatrix` (roles × permissions grid), `AuditChangesViewer` (field diff, before/after or payload, secrets masked) |

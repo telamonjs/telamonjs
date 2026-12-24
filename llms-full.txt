@@ -12726,7 +12726,7 @@ import { Button, ConfirmActionDialog } from '@telamonjs/ui'
 - **Failure**: when it rejects, the dialog stays open and shows the error's `message` (or a
   localized fallback). Resolve `false` instead to stay open without a message — for an error
   you already reported, such as in a toast.
-- **Inputs**: `text`, `textarea`, `select` and `date` (the native date input, value
+- **Inputs**: `text`, `textarea`, `select`, `radio` and `date` (the native date input, value
   `YYYY-MM-DD`). A `required` input left empty (or blank), a trimmed value outside
   `minLength`/`maxLength`, a `date` outside `min`/`max` and an input whose `validate` returns a
   message block the confirm and are marked invalid. Values reach `onConfirm` keyed by `name`;
@@ -12812,7 +12812,7 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `minLength` / `maxLength` | `text`, `textarea` | length of the trimmed value; live count while it fails. `minLength` checks an optional field only once it is filled |
 | `min` / `max` | `date` | `YYYY-MM-DD`, set on the native input (the picker greys out other days) and validated |
 | `validate(value, values)` | all | your rule: return the message, or `undefined` |
-| `options` | `select` | strings, or `{ value, label }` when the value is a code (the label is `I18nText`) |
+| `options` | `select`, `radio` | strings, or `{ value, label }` when the value is a code (the label is `I18nText`) |
 | `placeholder` | all | the `select` prompt, or the native placeholder |
 | `description` | all | help text under the field, announced with it |
 | `rows` | `textarea` | visible rows |
@@ -14361,6 +14361,7 @@ The `type` of each field picks its renderer:
 
 - `'relationship'` - Select dropdown (use this, not 'select')
 - `'multiselect'` - Multiple select
+- `'radio'` - One of a few options, all in sight
 
 ### Files
 
@@ -28606,11 +28607,11 @@ src/app/admin/vendas/_components/VendaDetail.tsx
 
 # Field Types
 
-> All 36 field types registered in the telamonjs-ui field system
+> The field types registered in the telamonjs-ui field system
 
 Source: apps/docs/content/docs/reference/field-types.mdx
 
-Reference for all **36 field types** registered in the telamonjs-ui field system (list them with `getAvailableFieldTypes()`). Use these in `FormSection.fields[].type`.
+Reference for the field types registered in the telamonjs-ui field system (list them with `getAvailableFieldTypes()`). Use these in `FormSection.fields[].type`.
 
 <Callout type='error' title="'select' does NOT exist">
   There is no `'select'` field type. **Always use `'relationship'`** for
@@ -28641,6 +28642,22 @@ that option so the field still shows its label. Pair it with `dependsOn` to relo
 another field changes. A `multiselect` passes the list of saved values as the second argument,
 although the type says `string`.
 
+A `'radio'` takes the same `loadField`, called once (and again when the `dependsOn` field changes), and shows
+every option: use it for two to five short choices, and `'relationship'` for the rest. The form keeps the
+option's `value` as it is, so a number stays a number.
+
+```typescript
+{
+  name: 'priority',
+  label: 'Priority',
+  type: 'radio',
+  loadField: async () => [
+    { value: 'LOW', label: 'Low' },
+    { value: 'HIGH', label: 'High' },
+  ],
+}
+```
+
 ---
 
 ## Quick Reference
@@ -28660,6 +28677,7 @@ although the type says `string`.
 | `'masked-datetime'` | Masked date/time | `mask` |
 | **`'relationship'`** | **Dropdown / select** | `loadField`, `dependsOn` |
 | `'multiselect'` | Multiple select | `loadField`, `dependsOn` |
+| `'radio'` | One of a few options, all in sight | `loadField`, `dependsOn` |
 | `'image'` | Image upload | `uploadFn`, `path` |
 | `'file'` | File upload | `uploadFn`, `path`, `resolveUrl` |
 | `'masked'` | Masked input (CPF, phone) | `mask`, `maskType` — see [Masks](#masks) |
@@ -28744,7 +28762,7 @@ While it is not focused, the field shows the thousands separator of the locale: 
 | Number | `number`, `float`, `currency` |
 | Boolean | `boolean`, `checkbox` |
 | Date/Time | `date`, `datetime`, `masked-date`, `masked-datetime`, `time`, `daterange`, `month`, `week` |
-| Select | `relationship`, `multiselect` |
+| Select | `relationship`, `multiselect`, `radio` |
 | File | `image`, `file`, `fileupload` |
 | HTML5 | `url`, `tel`, `color`, `range`, `search` |
 | Advanced | `richtext`, `wizard` |
@@ -28827,6 +28845,7 @@ no `'select'`. See [Forms & fields](/docs/patterns/form-pattern) and
 ```
 What does the field hold?
 ├─ One value from a list (dropdown) → 'relationship', options from loadField
+├─ One of two to five short options, all in sight → 'radio', options from loadField
 ├─ Several values from a list → 'multiselect', options from loadField
 ├─ A list of child records edited inline → 'crud'
 ├─ Money → 'currency'
