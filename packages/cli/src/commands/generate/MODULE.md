@@ -500,7 +500,10 @@ written to every locale like labels (`<name>.sections.<first field>.label` and
 one section: a field missing from all of them, listed twice or hidden from the
 form is refused when the definition loads, so a new field never lands in a
 section nobody chose. `tabs` sets `useTabs` on both dialogs and needs two or
-more sections; without it the dialogs use tabs only past 20 fields. A
+more sections; without it the dialogs use tabs only past 20 fields. `column: 1`
+on the sections of the left and then `column: 2` on those of the right puts them
+side by side in a wide dialog (one column on a phone); it is refused with
+`tabs: true`. A
 `readOnly` module has no form.
 
 A field's `placeholder` (`zip: { type: 'text', label: 'CEP', placeholder: '00000-000' }`)

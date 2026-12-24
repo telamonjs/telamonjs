@@ -280,7 +280,9 @@ export default defineModule({
 - **`form: { sections, tabs }`**: group the form's fields under titled sections (`label`, optional
   `description` and a Lucide `icon`), each listing its fields in display order. Every form field goes in
   exactly one section; a field missing from all of them is refused, so a new field means choosing its
-  section. `tabs: true` (two or more sections) shows a tab per section. Without `sections`: one "Details"
+  section. `tabs: true` (two or more sections) shows a tab per section. `column: 1` on the
+  sections of the left, then `column: 2` on those of the right: a long form in two columns instead of tabs
+  (one on a phone). Without `sections`: one "Details"
   section. Not with `readOnly`.
 - **`placeholder`** on a field: source-language text showing the expected format (`'00000-000'`), copied
   to every locale like labels. Not on a `boolean`.

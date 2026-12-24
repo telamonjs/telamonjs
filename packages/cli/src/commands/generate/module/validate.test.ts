@@ -607,6 +607,7 @@ describe('validateModule', () => {
       it('accepts titled sections that place every form field once, and tabs', () => {
         expect(issuesOf(form({ sections: sections() }))).toEqual([])
         expect(issuesOf(form({ sections: sections(), tabs: true }))).toEqual([])
+        expect(issuesOf(form({ sections: sections().map((s, i) => ({ ...s, column: i + 1 })) }))).toEqual([])
         // a field hidden from the form is in no section
         expect(
           issuesOf(d => {
@@ -646,6 +647,8 @@ describe('validateModule', () => {
         expectIssue(form({ sections: [{ label: 'x', icon: '', fields: formFields }] }), 'form.sections[0].icon', /non-empty string/)
         expectIssue(form({ sections: [{ label: 'x', fields: [] }] }), 'form.sections[0].fields', /non-empty array/)
         expectIssue(form({ sections: [{ label: 'x', title: 'y', fields: formFields }] }), 'form.sections[0]', /unknown key "title"/)
+        expectIssue(form({ sections: [{ label: 'x', column: 3, fields: formFields }] }), 'form.sections[0].column', /must be 1 .* or 2/)
+        expectIssue(form({ sections: sections().map(s => ({ ...s, column: 1 })), tabs: true }), 'form.tabs', /column/)
         expectIssue(form({ sections: sections(), tabs: 'yes' }), 'form.tabs', /boolean/)
         expectIssue(form({ tabs: true }), 'form.tabs', /two or more form\.sections/)
       })

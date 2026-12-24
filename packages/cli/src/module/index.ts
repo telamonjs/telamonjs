@@ -343,6 +343,11 @@ export interface ModuleFormSection<K extends string = string> {
   description?: string
   /** A Lucide icon name, e.g. `'MapPin'`, next to the label (the heading, or the tab). */
   icon?: string
+  /**
+   * Side by side in a wide dialog: 1 at the left, 2 at the right (list the left ones first), one
+   * column on a phone. A section without it takes the full width. Not with `tabs`.
+   */
+  column?: 1 | 2
   /** The section's fields, in the order the form shows them. */
   fields: K[]
 }

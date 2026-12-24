@@ -6607,7 +6607,8 @@ the arrow goes away and the view dialog opens from the "..." menu.
 
 **The form.** The create and edit dialogs show one "Details" section by default. `form.sections`
 groups the fields under titled headings with a Lucide icon, each listing its fields in the order
-the form shows them; `tabs: true` turns the sections into tabs. Every form field goes in exactly one
+the form shows them; `tabs: true` turns the sections into tabs, and `column: 1` / `column: 2`
+puts neighbour sections [side by side](/docs/patterns/dialogs#sections-side-by-side-column). Every form field goes in exactly one
 section: a field missing from all of them is refused when the definition loads, so a new field
 never lands in a section nobody chose. A field's `placeholder` shows the expected format in its
 input. Titles, descriptions and placeholders are source-language text, written to every locale like

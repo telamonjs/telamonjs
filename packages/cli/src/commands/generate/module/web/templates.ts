@@ -369,6 +369,8 @@ function formField(mod: NormalizedModule, f: NormalizedField, first: boolean): s
   return `      {\n${lines.map(l => `        ${l},`).join('\n')}\n      },`
 }
 
+const GRID = `grid: '2'`
+
 /**
  * The form sections: `form.sections` (title, description and icon from the
  * definition, fields in the order listed), else one "Details" section with
@@ -381,14 +383,15 @@ function formSections(mod: NormalizedModule, formFields: NormalizedField[]): str
         const head = [`label: msg(${q(`${key}.label`)})`]
         if (s.description) head.push(`description: msg(${q(`${key}.description`)})`)
         if (s.icon) head.push(`icon: ${q(s.icon)}`)
+        // without a grid the fields follow the width of the column
+        head.push(s.column ? `column: ${s.column}` : GRID)
         return { head, fields: s.fields.map(name => field(mod, name)) }
       })
-    : [{ head: [`label: msg('telamonjs.common.details')`], fields: formFields }]
+    : [{ head: [`label: msg('telamonjs.common.details')`, GRID], fields: formFields }]
   return groups
     .map(
       (g, i) => `  {
 ${g.head.map(l => `    ${l},`).join('\n')}
-    grid: '2',
     fields: [
 ${g.fields.map((f, j) => formField(mod, f, i === 0 && j === 0)).join('\n')}
     ],

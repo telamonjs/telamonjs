@@ -399,8 +399,11 @@ function validateForm(
   for (const key of Object.keys(form)) if (key !== 'sections' && key !== 'tabs') add('form', `unknown key "${key}" (expected one of: sections, tabs)`)
   if (form.tabs !== undefined && typeof form.tabs !== 'boolean') add('form.tabs', 'must be a boolean')
   else if (form.tabs !== undefined && !(Array.isArray(form.sections) && form.sections.length > 1)) add('form.tabs', 'needs two or more form.sections (a tab per section)')
+  if (form.tabs === true && Array.isArray(form.sections) && form.sections.some(s => isObj(s) && s.column !== undefined)) {
+    add('form.tabs', 'a tab shows one section: drop tabs, or the column of the sections')
+  }
   if (form.sections === undefined) return
-  if (!Array.isArray(form.sections) || form.sections.length === 0) return add('form.sections', 'must list at least one section { label, description?, icon?, fields }')
+  if (!Array.isArray(form.sections) || form.sections.length === 0) return add('form.sections', 'must list at least one section { label, description?, icon?, column?, fields }')
   const hiddenFromForm = (name: string) => {
     const hidden = fields[name].hidden
     return Array.isArray(hidden) && hidden.includes('form')
@@ -408,10 +411,11 @@ function validateForm(
   const placed = new Map<string, number>()
   form.sections.forEach((section: unknown, i) => {
     const at = `form.sections[${i}]`
-    if (!isObj(section)) return add(at, 'must be { label, description?, icon?, fields }')
-    for (const key of Object.keys(section)) if (!['label', 'description', 'icon', 'fields'].includes(key)) add(at, `unknown key "${key}" (expected one of: label, description, icon, fields)`)
+    if (!isObj(section)) return add(at, 'must be { label, description?, icon?, column?, fields }')
+    for (const key of Object.keys(section)) if (!['label', 'description', 'icon', 'column', 'fields'].includes(key)) add(at, `unknown key "${key}" (expected one of: label, description, icon, column, fields)`)
     if (!isText(section.label)) add(`${at}.label`, 'must be a non-empty string')
     for (const key of ['description', 'icon']) if (section[key] !== undefined && !isText(section[key])) add(`${at}.${key}`, 'must be a non-empty string')
+    if (section.column !== undefined && section.column !== 1 && section.column !== 2) add(`${at}.column`, 'must be 1 (left) or 2 (right)')
     if (!Array.isArray(section.fields) || section.fields.length === 0) return add(`${at}.fields`, 'must be a non-empty array of field names')
     fieldList(`${at}.fields`, section.fields, name => {
       if (name === position) return `"${name}" is out of the form (list.reorder.field: the server writes the position)`

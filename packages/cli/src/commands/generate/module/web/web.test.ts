@@ -229,6 +229,21 @@ describe('planWeb — single-file messages and menu', () => {
     expect(plots).not.toMatch(/useTabs|\.sections\./)
   })
 
+  it('form.sections[].column: on the section, whose fields then follow the width of the column (no grid)', async () => {
+    const other = copyFixture()
+    const file = join(other, 'telamonjs/modules/orders.ts')
+    const columns = [1, 2]
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf-8').replace(/tabs: true,?/, '').replace(/icon: '(Hash|Wallet)',/g, m => `${m} column: ${columns.shift()},`)
+    )
+    ;(await plan(other)).apply()
+    const config = readFileSync(join(other, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
+    expect(config).toMatch(/icon: 'Hash',\s+column: 1,\s+fields: \[/)
+    expect(config).toMatch(/icon: 'Wallet',\s+column: 2,\s+fields: \[/)
+    typeCheckWeb(join(other, 'apps/web'))
+  }, 120_000)
+
   it('placeholder: source-language text in every locale, set on the form field', () => {
     const config = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
     expect(config).toContain("placeholder: msg('orders.placeholders.reference'),")
