@@ -56,6 +56,24 @@ describe('TabToolbar.FilterSelect', () => {
     await userEvent.click(screen.getByTestId('toolbar-filter-select-trigger'))
     expect(screen.getByTestId('filter-select-option-online')).toHaveTextContent('1.015')
   })
+
+  it.each([
+    ['one option', [{ value: 'open', label: 'Open' }]],
+    ['no option', []],
+  ])('a neutral option with an empty label reads "Todos" (%s)', async (_, rest) => {
+    render(
+      <TabToolbar.FilterSelect
+        label='Status'
+        value='all'
+        onChange={vi.fn()}
+        options={[{ value: 'all', label: '' }, ...rest]}
+      />
+    )
+    const trigger = screen.getByTestId('toolbar-filter-select-trigger')
+    expect(trigger).toHaveTextContent('Status:Todos')
+    await userEvent.click(trigger)
+    expect(screen.getByTestId('filter-select-option-all')).toHaveTextContent('Todos')
+  })
 })
 
 describe('TabToolbar.FilterButtons', () => {

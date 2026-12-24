@@ -844,9 +844,10 @@ function TabToolbarFilterSelect({
   const selectableOptions = options.slice(1)
 
   const selectedOption = selectableOptions.find(opt => opt.value === value)
-  const displayLabel = text(
-    selectedOption?.label ?? allOption?.label ?? label ?? t('list.all')
-  )
+  // `||`: status buttons may leave the neutral option's label empty (it is not
+  // drawn there), and it has to read as something once they collapse into this
+  const allLabel = text(allOption?.label) || t('list.all')
+  const displayLabel = selectedOption ? text(selectedOption.label) : allLabel
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -914,7 +915,7 @@ function TabToolbarFilterSelect({
                 />
               )}
               {!opt.dot && <span className='w-2' />}
-              <span className='flex-1 text-left'>{text(opt.label)}</span>
+              <span className='flex-1 text-left'>{isAllOption ? allLabel : text(opt.label)}</span>
               {opt.count !== undefined && (
                 <span className='text-[10px] font-semibold text-muted-foreground tabular-nums'>
                   {format.number(opt.count)}
