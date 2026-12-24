@@ -1,7 +1,6 @@
 'use client'
 
 import { hasDirtyField } from './dirty-fields'
-import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'react'
 import { useIsMobile } from '../../hooks/use-mobile'
@@ -12,7 +11,6 @@ import {
   FieldValues,
   FormProvider,
   useForm,
-  type Resolver,
 } from 'react-hook-form'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 import {
@@ -29,7 +27,7 @@ import { ValidationErrors } from './ValidationErrors'
 import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
-import { civilDefaults, dateLimitViolations } from '../../field-system/date-limits'
+import { civilDefaults } from '../../field-system/date-limits'
 import { resolveFormSections, resolveFormFieldsList } from './i18n-fields'
 
 // Import and re-export extracted types
@@ -61,9 +59,9 @@ import { hasCrudFields } from './admin-form/helpers'
 import { renderFieldGroup } from './admin-form/field-group'
 import type { AdminFormRenderContext } from './admin-form/field-renderer'
 import { ConditionalField } from './admin-form/conditional-field'
+import { formResolver } from './admin-form/form-resolver'
 import {
   collectHiddenFieldNames,
-  ignoreHiddenErrors,
   omitHiddenFields,
 } from './admin-form/visibility'
 
@@ -297,65 +295,12 @@ export function AdminForm<T extends Record<string, unknown>>({
     return defaults
   }, [allFormFields])
 
-  // React Hook Form with optional Zod validation
-  // Note: zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
-  // zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
-  const resolver: Resolver<FieldValues> | undefined = validation
-    ? ignoreHiddenErrors(
-        zodResolver(
-          validation as typeof validation & { _def: { typeName: string } }
-        ) as Resolver<FieldValues>,
-        { fields, sections }
-      )
-    : undefined
-
-  // `minDate`/`maxDate` of date fields are validated here too (typed values),
-  // with or without a schema — the calendar alone only disables days
-  const dateLimitFields = useMemo(
-    () =>
-      (sections
-        ? sections.flatMap(s =>
-            (s.fields as (FormField | FormField[])[]).flat()
-          )
-        : fields || []
-      ).filter(f => f.minDate || f.maxDate),
-    [sections, fields]
-  )
-  const resolverWithLimits: Resolver<FieldValues> | undefined =
-    dateLimitFields.length === 0
-      ? resolver
-      : async (values, context, options) => {
-          const result = resolver
-            ? await resolver(values, context, options)
-            : { values, errors: {} }
-          const hidden = collectHiddenFieldNames(
-            { fields, sections },
-            values as Record<string, unknown>
-          )
-          const errors: Record<string, unknown> = { ...result.errors }
-          const violations = dateLimitViolations(
-            dateLimitFields,
-            values as Record<string, unknown>
-          )
-          let added = false
-          for (const [name, v] of Object.entries(violations)) {
-            if (hidden.has(name) || errors[name]) continue
-            errors[name] = {
-              type: 'dateLimit',
-              message:
-                v.kind === 'max'
-                  ? t('validation.tooBigDate', { max: v.limit })
-                  : t('validation.tooSmallDate', { min: v.limit }),
-            }
-            added = true
-          }
-          return added ? { values: {}, errors: errors as never } : result
-        }
+  const resolver = formResolver(validation, { fields, sections }, t)
 
   const form = useForm<FieldValues>({
     // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
     defaultValues: civilDefaults(allFormFields, { ...booleanDefaults, ...(data || {}) }),
-    ...(resolverWithLimits && { resolver: resolverWithLimits }),
+    ...(resolver && { resolver }),
   })
 
   // onDirtyChange: notify the caller whenever the user has actually changed a

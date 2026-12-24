@@ -1,16 +1,13 @@
 'use client'
 
 import { useState, useTransition, useEffect } from 'react'
-import { zodResolver } from '@hookform/resolvers/zod'
 import {
   useForm,
   FormProvider,
   type DefaultValues,
   type FieldValues,
-  type Resolver,
   type UseFormReturn,
 } from 'react-hook-form'
-import type { z } from 'zod'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
 import { cn } from '../../utils'
@@ -24,9 +21,9 @@ import {
   type AdminFormRendererProps,
 } from './AdminFormRenderer'
 import { ConditionalField } from './admin-form/conditional-field'
+import { formResolver } from './admin-form/form-resolver'
 import {
   collectHiddenFieldNames,
-  ignoreHiddenErrors,
   omitHiddenFields,
 } from './admin-form/visibility'
 import type { FormField, FormSection } from '../../types/forms/admin-form'
@@ -172,19 +169,13 @@ export function WizardForm<T extends Record<string, unknown>>({
   const isReviewStep = showReview && currentStep === steps.length
 
   // Form for current step
-  // `WizardStep.validation` is a zod schema typed `unknown`; zodResolver v5
-  // also expects `_def.typeName`, which every concrete zod 3 schema carries
-  // at runtime (same narrowing as AdminForm).
   const form = useForm<FieldValues>({
     defaultValues: draft as DefaultValues<FieldValues>,
-    resolver: currentStepConfig?.validation
-      ? ignoreHiddenErrors(
-          zodResolver(
-            currentStepConfig.validation as z.ZodType & { _def: { typeName: string } }
-          ) as Resolver<FieldValues>,
-          { sections: allSections }
-        )
-      : undefined,
+    resolver: formResolver(
+      currentStepConfig?.validation,
+      { sections: currentStepConfig?.sections },
+      t
+    ),
   })
 
   // The steps on screen, by their index in `steps`. Every change of a value

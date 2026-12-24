@@ -369,6 +369,23 @@ describe('WizardForm', () => {
       expect(await heading('Who')).toBeInTheDocument()
     })
 
+    it('a field hidden in this step does not block it when another step shows the same name', async () => {
+      const code = { name: 'code', label: 'Code', type: 'text' as const }
+      renderWizard({
+        steps: [
+          {
+            id: 'a',
+            title: 'A',
+            sections: [{ label: 'A', fields: [{ ...code, visibleWhen: () => false }] }],
+            validation: z.object({ code: z.string() }),
+          },
+          { id: 'b', title: 'B', sections: [{ label: 'B', fields: [code] }] },
+        ],
+      })
+      await next()
+      expect(await heading('B')).toBeInTheDocument()
+    })
+
     it('starts on the first step that shows something', () => {
       renderWizard({ steps: steps.slice(1), initialData: { kind: 'person' } })
       expect(screen.getByRole('heading', { name: 'City', level: 2 })).toBeInTheDocument()
@@ -390,6 +407,26 @@ describe('WizardForm', () => {
       expect(screen.queryByText('Tax ID')).not.toBeInTheDocument()
       expect(screen.queryByText('Acme')).not.toBeInTheDocument()
       await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ kind: 'person', city: 'Natal' }))
+    })
+  })
+
+  describe('date limits', () => {
+    const due = { name: 'due', label: 'Due', type: 'date' as const, minDate: 'today' as const }
+    const step = (fields: WizardStep['sections'][0]['fields']): WizardStep[] => [
+      { id: 'a', title: 'A', sections: [{ label: 'A', fields }] },
+    ]
+
+    it('a day outside minDate/maxDate blocks Next, as in AdminForm', async () => {
+      renderWizard({ steps: step([due]), initialData: { due: '2020-01-10T12:00:00.000Z' } })
+      await user.click(screen.getByTestId('wizard-next-button'))
+      expect(await screen.findByText(/A data deve ser a partir de/)).toBeInTheDocument()
+      expect(screen.queryByTestId('wizard-submit-button')).not.toBeInTheDocument()
+    })
+
+    it('not while the field is hidden', async () => {
+      renderWizard({ steps: step([{ ...due, visibleWhen: () => false }]), initialData: { due: '2020-01-10T12:00:00.000Z' } })
+      await user.click(screen.getByTestId('wizard-next-button'))
+      expect(await screen.findByTestId('wizard-submit-button')).toBeInTheDocument()
     })
   })
 
