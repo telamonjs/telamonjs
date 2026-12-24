@@ -42,6 +42,11 @@ describe('AdminHeader on mobile', () => {
     expect(container.firstElementChild).toHaveClass('px-3', 'py-2')
   })
 
+  it('compact: the badges wrap under the title, there is no room for one line', () => {
+    render(<AdminHeader title='Order 12' density='compact' badges={<span>In review</span>} />)
+    expect(screen.getByText('In review').parentElement).toHaveClass('flex-wrap')
+  })
+
   it('desktop is unchanged', () => {
     mockIsMobile = false
     const { container } = render(header())

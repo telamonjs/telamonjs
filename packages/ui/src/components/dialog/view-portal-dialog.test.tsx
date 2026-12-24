@@ -623,10 +623,10 @@ describe('ViewPortalDialog footerActions', () => {
     await waitFor(() => expect(footer()).not.toBeNull())
   })
 
-  it('phone: every button has the same width', async () => {
+  it('phone: equal buttons that wrap to another line instead of spilling their labels', async () => {
     mockIsMobile = true
     show({ footerActions: [{ id: 'a', label: 'A' }, { id: 'b', label: 'A longer one' }] })
     await screen.findByRole('button', { name: /^A longer one/ })
-    expect(footer()).toHaveClass('grid', 'auto-cols-fr', 'grid-flow-col')
+    expect(footer()).toHaveClass('flex-wrap', 'max-md:[&>*]:flex-1')
   })
 })

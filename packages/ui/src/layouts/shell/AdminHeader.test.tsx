@@ -63,6 +63,15 @@ describe('AdminHeader', () => {
       expect(screen.getByRole('heading', { level: 1 }).parentElement).toContainElement(screen.getByText('All orders'))
     })
 
+    it("density 'compact' never breaks or shrinks a badge: the texts beside it truncate", () => {
+      render(<AdminHeader title='Orders' description='All orders' density='compact' badges={<span>In review</span>} />)
+      const slot = screen.getByText('In review').parentElement!
+      expect(slot).toHaveClass('shrink-0', 'whitespace-nowrap')
+      expect(slot.parentElement).toHaveClass('flex-nowrap')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveClass('min-w-0', 'truncate')
+      expect(screen.getByText('All orders')).toHaveClass('truncate')
+    })
+
     it("className='border-b-0' drops the bottom border", () => {
       const { container } = render(<AdminHeader title='Orders' density='compact' className='border-b-0' />)
       expect(container.firstElementChild!.className).not.toMatch(/(^| )border-b( |$)/)

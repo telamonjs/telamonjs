@@ -172,6 +172,8 @@ export function AdminHeader({
   const showFullscreen = allowFullscreen && !!onToggle && !isMobile
 
   const dense = density === 'compact'
+  // one line, where the texts truncate and the badges never shrink; a phone has no room for it and wraps
+  const oneLine = dense && !isMobile
   const heading = (
     <h1
       data-fit-title=''
@@ -215,7 +217,7 @@ export function AdminHeader({
               {text(eyebrow)}
             </div>
           )}
-          <div data-fit-line='' className={cn('flex items-center gap-x-2 gap-y-1', dense ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
+          <div data-fit-line='' className={cn('flex items-center gap-x-2 gap-y-1', oneLine ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
             {titleAddon != null && titleAddon !== false ? (
               // the addon stays on the title's line: the title truncates first
               <div className='flex min-w-0 max-w-full items-center gap-1.5'>
@@ -225,7 +227,11 @@ export function AdminHeader({
             ) : (
               heading
             )}
-            {badges}
+            {oneLine && badges ? (
+              <div className='flex shrink-0 items-center gap-2 whitespace-nowrap'>{badges}</div>
+            ) : (
+              badges
+            )}
             {dense && descriptionNode}
           </div>
           {!dense && descriptionNode}
