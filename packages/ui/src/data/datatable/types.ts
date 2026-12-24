@@ -125,6 +125,12 @@ export interface DataTableProps<TData, TValue> {
   /** Icon for empty state: a Lucide icon name. Default: a list icon (a grid icon in the cards view) */
   emptyIcon?: string
 
+  /**
+   * A button under the empty-state texts, in the table and in the cards. Replaces the table's
+   * own "Add item" button; `null` shows none.
+   */
+  emptyAction?: React.ReactNode
+
   // Callbacks
   /** Callback when "Add" button is clicked. Defaults to `router.push('${pathname}/adicionar')` */
   onAdd?: () => void

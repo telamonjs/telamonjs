@@ -318,7 +318,10 @@ list: {
 ```
 
 With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
-`activeFilters`), the list says "No results found" instead. A filter the list opens on (its
+`activeFilters`), the list says "No results found" instead, naming the search term, with a "Clear search
+and filters" button. It empties the search, puts the toolbar filters back on their `defaultValue` and
+calls your `onClearFilters` (without one, it removes the chips). A `urlFilters` param with no toolbar
+filter came with the link and stays. A filter the list opens on (its
 `defaultValue`) is not a search, nor is its explicit "all" (`noDefaultValue`): the empty texts above
 still show. `useUrlFilters` marks those chips; in chips you build yourself, set `isDefault: true` or
 `isAll: true`.

@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
 import { useDataTableStore } from '../stores/datatable-store'
 import { useUrlSync } from '../hooks/useUrlSync'
+import type { ListPageProps } from './list-page/types'
 import type { CrudConfig } from '../types/crud'
 
 vi.mock('../utils/logger', () => {
@@ -74,7 +75,10 @@ function OtherWriter() {
   return null
 }
 
-function renderList(list: Partial<CrudConfig<User>['list']> = {}) {
+function renderList(
+  list: Partial<CrudConfig<User>['list']> = {},
+  props: Partial<ListPageProps<User>> = {}
+) {
   const queryFn = vi
     .fn()
     .mockResolvedValue({ data: [], total: 0, page: 1, totalPages: 0 })
@@ -100,6 +104,7 @@ function renderList(list: Partial<CrudConfig<User>['list']> = {}) {
         config={config}
         urlSync
         urlFilters={{ status: 'string' }}
+        {...props}
       />
     </QueryClientProvider>
   )
@@ -346,5 +351,45 @@ describe('ListPage urlSync - URL changes after mount', () => {
     act(() => setUrl('/admin/users?sortBy=name&sortOrder=desc&search=bia&page=7'))
     expect(table().page).toBe(1)
     expect(mockReplace.mock.calls.length).toBe(writes)
+  })
+
+  it('"Clear search and filters" clears the URL with them, but not a filter only the link carries', async () => {
+    currentSearchParams = new URLSearchParams('search=zz&status=inactive&sortBy=name&sortOrder=asc&city=natal')
+    const status = {
+      key: 'status',
+      label: 'Status',
+      defaultValue: 'active',
+      options: [
+        { value: 'all', label: 'All' },
+        { value: 'active', label: 'Active' },
+        { value: 'inactive', label: 'Inactive' },
+      ],
+    }
+    const { queryFn } = renderList(
+      { infiniteScroll: true, toolbar: { filters: [status] } },
+      {
+        urlFilters: { status: 'string', customerId: 'string' },
+        // the panel's own URL write, in the same click
+        onClearFilters: () => other.writer!.setParams({ city: null }, { replace: true }),
+      }
+    )
+    act(() => setUrl(`/admin/users?${currentSearchParams}&customerId=7`))
+    fireEvent.click(await screen.findByTestId('list-clear-query'))
+
+    await waitFor(() =>
+      expect(queryFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filters: { status: 'active', customerId: '7' } })
+      )
+    )
+    await waitFor(() =>
+      expect(Object.fromEntries(currentSearchParams)).toEqual({
+        status: 'active',
+        sortBy: 'name',
+        sortOrder: 'asc',
+        customerId: '7',
+      })
+    )
+    // only the link's filter is left, which this list has no control for: nothing to clear
+    await waitFor(() => expect(screen.queryByTestId('list-clear-query')).not.toBeInTheDocument())
   })
 })

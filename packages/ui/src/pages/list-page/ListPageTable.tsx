@@ -13,6 +13,7 @@ import type { DataTableExportMenuProps, DataTableReorder } from '../../data/data
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { actionGranted } from '../../components/data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import { Button } from '../../ui/button'
 import { resolveColumns } from './resolve-columns'
 import type { ActiveFilterChip, ListPageProps } from './types'
 import type { I18nText } from '../../i18n/msg'
@@ -55,6 +56,10 @@ interface ListPageTableProps<TData> {
   onAdd: () => void
   /** Search or filters active → "no results" copy instead of "start by adding". */
   hasActiveQuery?: boolean
+  /** The search applied, named in the "no results" title. */
+  search?: string
+  /** "Clear search and filters" of the "no results" state; undefined when there is nothing to clear. */
+  onClearQuery?: () => void
   /** The filters the list query applies (keyed by filter key), for `list.reorder`. */
   activeFilters?: Record<string, unknown>
   /** The Filters panel's chips (ListPage `activeFilters`), for `list.reorder`. */
@@ -100,6 +105,8 @@ export function ListPageTable<TData>({
   exportMenu,
   onAdd,
   hasActiveQuery = false,
+  search = '',
+  onClearQuery,
   activeFilters = {},
   panelFilters = [],
 }: ListPageTableProps<TData>) {
@@ -107,12 +114,27 @@ export function ListPageTable<TData>({
   // A search/filter with no match is not an empty list: don't say "start by adding".
   const text = useText()
   // Custom empty texts only apply without an active search/filter.
-  const emptyTitle = hasActiveQuery ? t('list.noResults') : (text(list.emptyTitle) ?? t('list.empty'))
+  const query = search.trim()
+  const emptyTitle = hasActiveQuery
+    ? query
+      ? t('list.noResultsFor', { query })
+      : t('list.noResults')
+    : (text(list.emptyTitle) ?? t('list.empty'))
   // Only invite adding when the "New" button exists (same `hasCreateDialog` decision)
   const emptyDescription = hasActiveQuery
     ? t('list.noResultsDescription')
     : (text(hasCreateDialog ? list.emptyDescription : (list.emptyDescriptionReadOnly ?? list.emptyDescription)) ??
       t(hasCreateDialog ? 'list.emptyDescriptionNewItem' : 'list.emptyDescriptionNoCreate'))
+  // `null`: no button; `undefined` keeps the DataTable's own "Add item"
+  const emptyAction = hasActiveQuery
+    ? onClearQuery
+      ? (
+          <Button variant='outline' size='sm' onClick={onClearQuery} data-testid='list-clear-query'>
+            {t('list.clearSearchAndFilters')}
+          </Button>
+        )
+      : null
+    : undefined
   const retry = () => void onRefresh()
   // `meta.exportOnly` columns feed only the export (ListPageToolbar)
   const columns = useMemo(
@@ -226,6 +248,7 @@ export function ListPageTable<TData>({
     emptyTitle,
     emptyDescription,
     emptyIcon: list.emptyIcon,
+    emptyAction,
     enableSearch: true,
     enableFilters: true,
     filterOptions,
@@ -283,6 +306,7 @@ export function ListPageTable<TData>({
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
         emptyIcon={list.emptyIcon}
+        emptyAction={emptyAction}
         counterLabel={list.toolbar?.counterLabel}
         footerContent={footerContent}
         error={infiniteQuery.error}

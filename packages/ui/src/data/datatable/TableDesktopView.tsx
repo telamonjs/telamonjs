@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import {
   type Column,
   ColumnDef,
@@ -66,6 +66,8 @@ export interface TableDesktopViewProps<TData, TValue> {
   emptyDescription: string
   /** Empty-state icon (a Lucide icon name); default a list icon. */
   emptyIcon?: string
+  /** Replaces the "Add item" button; `null` shows none. */
+  emptyAction?: ReactNode
   /** Semantic level of the empty-state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
   enableAdd: boolean
@@ -96,6 +98,7 @@ export function TableDesktopView<TData, TValue>({
   emptyTitle,
   emptyDescription,
   emptyIcon,
+  emptyAction,
   headingLevel = 2,
   enableAdd,
   readOnly,
@@ -263,13 +266,14 @@ export function TableDesktopView<TData, TValue>({
                     ) : (
                       <List className='h-8 w-8 text-muted-foreground/50' />
                     )}
-                    <Heading className='mt-2 text-sm font-semibold'>
+                    <Heading className='mt-2 text-sm font-semibold [overflow-wrap:anywhere]'>
                       {emptyTitle}
                     </Heading>
                     <p className='mt-1 text-sm text-muted-foreground'>
                       {emptyDescription}
                     </p>
-                    {enableAdd && !readOnly && (
+                    {emptyAction && <div className='mt-4'>{emptyAction}</div>}
+                    {emptyAction === undefined && enableAdd && !readOnly && (
                       <Button
                         variant='outline'
                         size='sm'

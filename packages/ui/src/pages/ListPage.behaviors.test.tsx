@@ -925,7 +925,7 @@ describe('ListPage behaviors (characterization)', () => {
       await userEvent.type(screen.getByPlaceholderText(/buscar/i), 'zzz')
       await waitFor(() => {
         expect(latest(infiniteListSpy).emptyTitle).toBe(
-          'Nenhum resultado encontrado'
+          'Nenhum resultado para “zzz”'
         )
         expect(latest(infiniteListSpy).emptyDescription).toBe(
           'Tente ajustar a busca ou os filtros.'

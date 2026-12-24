@@ -156,11 +156,21 @@ export function useListPageToolbar<TData>({
     [list.toolbar?.filters]
   )
 
+  /** The search emptied (one still being typed included), every filter back to its default */
+  const clearToolbar = useCallback(() => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current)
+    setLocalSearch('')
+    setStoreGlobalFilter('')
+    resetToolbarFilters((list.toolbar?.filters ?? []).map(f => f.key), {})
+    setStorePage(1)
+  }, [setStoreGlobalFilter, setStorePage, resetToolbarFilters, list.toolbar?.filters])
+
   return {
     toolbarFilters,
     localSearch,
     handleToolbarSearch,
     handleToolbarFilterChange,
     resetToolbarFilters,
+    clearToolbar,
   }
 }

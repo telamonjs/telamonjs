@@ -80,6 +80,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     emptyTitle: { description: 'Empty state title (localized default)', type: 'string', default: "t('list.empty')" },
     emptyDescription: { description: 'Empty state description (localized default)', type: 'string', default: "t('list.emptyDescription')" },
     emptyIcon: { description: "Empty state icon, a Lucide icon name (ListPage: `list.emptyIcon`, e.g. the module's menu icon)", type: 'string', default: 'a list icon (a grid icon in the cards view)' },
+    emptyAction: { description: 'A button under the empty state texts, in the table and in the cards. Replaces the table\'s own "Add item"; `null` shows none', type: 'ReactNode' },
     className: { description: 'Additional classes on the container', type: 'string' },
   }}
 />

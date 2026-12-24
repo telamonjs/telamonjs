@@ -23,6 +23,7 @@ export interface TableCardsViewProps<TData, TValue> {
   emptyDescription: string
   /** Empty-state icon (a Lucide icon name); default a grid icon. */
   emptyIcon?: string
+  emptyAction?: React.ReactNode
   /** Semantic level of the empty-state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
   onRefresh?: () => void
@@ -53,6 +54,7 @@ export function TableCardsView<TData, TValue>({
   emptyTitle,
   emptyDescription,
   emptyIcon,
+  emptyAction,
   headingLevel = 2,
   onRefresh,
   cardComponent: CustomCard,
@@ -85,10 +87,11 @@ export function TableCardsView<TData, TValue>({
             ) : (
               <Grid3X3 className='h-8 w-8 text-muted-foreground/50' />
             )}
-            <Heading className='mt-2 text-sm font-semibold'>{emptyTitle}</Heading>
+            <Heading className='mt-2 text-sm font-semibold [overflow-wrap:anywhere]'>{emptyTitle}</Heading>
             <p className='text-xs text-muted-foreground mt-1'>
               {emptyDescription}
             </p>
+            {emptyAction && <div className='mt-4'>{emptyAction}</div>}
           </div>
         ) : (
           table.getRowModel().rows.map(row => {

@@ -7,6 +7,7 @@ import {
   useCallback,
   useState,
   type ComponentType,
+  type ReactNode,
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -109,6 +110,8 @@ export interface InfiniteListProps<TData> {
   emptyDescription?: string
   /** Empty-state icon: a Lucide icon name. Default: a generic list icon. */
   emptyIcon?: string
+  /** A button under the empty-state texts (create the first one, clear the search). */
+  emptyAction?: ReactNode
   /**
    * Plural of the domain for the footer ("100 of 129 {label}"); same shape as
    * `list.toolbar.counterLabel`. A MessageRef whose message uses `{count}` receives the total and
@@ -118,7 +121,7 @@ export interface InfiniteListProps<TData> {
   /** Semantic level of the empty/error state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
   /** Extra content in the status bar, after the counter (e.g. totals of the filtered list) */
-  footerContent?: import('react').ReactNode
+  footerContent?: ReactNode
   /**
    * Query error. Renders an error state with "Try again" instead of the empty
    * state (a failed request is not an empty list).
@@ -174,6 +177,7 @@ export function InfiniteList<TData>({
   emptyTitle: emptyTitleProp,
   emptyDescription: emptyDescriptionProp,
   emptyIcon,
+  emptyAction,
   counterLabel,
   headingLevel = 2,
   footerContent,
@@ -451,8 +455,9 @@ export function InfiniteList<TData>({
         ) : (
           <List className='h-8 w-8 text-muted-foreground/50' />
         )}
-        <Heading className='mt-2 text-sm font-semibold'>{emptyTitle}</Heading>
+        <Heading className='mt-2 text-sm font-semibold [overflow-wrap:anywhere]'>{emptyTitle}</Heading>
         <p className='mt-1 text-sm text-muted-foreground'>{emptyDescription}</p>
+        {emptyAction && <div className='mt-4'>{emptyAction}</div>}
       </div>
     )
   }

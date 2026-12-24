@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { telamonjsMessages } from '../i18n/messages'
+import { useDataTableStore } from '../stores/datatable-store'
 import { ListPage } from './ListPage'
 import type { ListPageProps } from './list-page/types'
 import type { CrudConfig } from '../types/crud'
@@ -153,5 +154,100 @@ describe('ListPage empty state with a filter of the Filters panel (activeFilters
     })
     expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
     expect(screen.queryByText('No results found')).not.toBeInTheDocument()
+  })
+})
+
+describe('ListPage with no results for the search and filters', () => {
+  // `defaultValue` is the slice the list opens on: clearing goes back to it, not to "all"
+  const toolbar = {
+    filters: [
+      {
+        key: 'status',
+        label: 'Status',
+        allValue: 'all',
+        defaultValue: 'PENDING',
+        options: [
+          { value: 'all', label: 'All' },
+          { value: 'PENDING', label: 'Pending' },
+          { value: 'DONE', label: 'Done' },
+        ],
+      },
+    ],
+  }
+  const chip = { key: 'customer', label: 'Customer: Acme', onRemove: vi.fn() }
+  const clearButton = () => screen.queryByRole('button', { name: 'Clear search and filters' })
+
+  function setup(overrides: ListOverrides, props: Partial<ListPageProps<User>> = {}) {
+    useDataTableStore.setState({ tables: {} })
+    const queryFn = vi.fn(async () => ({ data: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }))
+    const config = makeConfig(true, overrides)
+    renderConfig({ ...config, query: { queryKey: ['users-no-results'], queryFn } }, props)
+    return { queryFn }
+  }
+  const search = (text: string) =>
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: text } })
+
+  it('infinite list: names the term, and clearing empties the search and restores the filter defaults', async () => {
+    const onClearFilters = vi.fn()
+    const { queryFn } = setup({ toolbar }, { filtersPanel: <p>panel</p>, activeFilters: [chip], onClearFilters })
+    search('zz top')
+    fireEvent.click(screen.getByTestId('filter-button-DONE'))
+    expect(await screen.findByRole('heading', { name: 'No results for “zz top”' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(queryFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'zz top', filters: { status: 'DONE' } })
+      )
+    )
+
+    fireEvent.click(clearButton()!)
+    await waitFor(() =>
+      expect(queryFn).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { status: 'PENDING' } }))
+    )
+    expect(useDataTableStore.getState().tables['/admin/users'].globalFilter).toBe('')
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('')
+    // the panel belongs to the app: its own clear, once, and no chip removed behind it
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+    expect(chip.onRemove).not.toHaveBeenCalled()
+  })
+
+  it.each(['table', 'cards'] as const)('paginated DataTable (%s): the same message and button', async view => {
+    setup({ infiniteScroll: false })
+    act(() => useDataTableStore.getState().setCurrentViewMode('/admin/users', view))
+    search('zz')
+    expect(await screen.findByRole('heading', { name: 'No results for “zz”' })).toBeInTheDocument()
+
+    fireEvent.click(clearButton()!)
+    expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
+    expect(clearButton()).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('')
+  })
+
+  it('paginated DataTable: the column filters are cleared too', async () => {
+    setup({ infiniteScroll: false })
+    act(() => useDataTableStore.getState().setColumnFilter('/admin/users', 'name', 'zz'))
+    await screen.findByText('No results found')
+    fireEvent.click(clearButton()!)
+    expect(await screen.findByText('Nothing pending')).toBeInTheDocument()
+  })
+
+  it('panel chips without onClearFilters are removed one by one, except the ones that filter nothing', async () => {
+    const all = { ...chip, key: 'region', isAll: true, onRemove: vi.fn() }
+    const active = { ...chip, onRemove: vi.fn() }
+    setup({}, { filtersPanel: <p>panel</p>, activeFilters: [active, all] })
+    await screen.findByText('No results found')
+    fireEvent.click(clearButton()!)
+    expect(active.onRemove).toHaveBeenCalledTimes(1)
+    expect(all.onRemove).not.toHaveBeenCalled()
+  })
+
+  it('a search typed right before clearing does not come back', async () => {
+    setup({})
+    search('zz')
+    await screen.findByText('No results for “zz”')
+    search('zz to')
+    fireEvent.click(clearButton()!)
+    await new Promise(resolve => setTimeout(resolve, 350)) // past the search debounce
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('')
+    expect(screen.getByText('Nothing pending')).toBeInTheDocument()
   })
 })

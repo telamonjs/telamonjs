@@ -145,8 +145,11 @@ export function ListPage<TData>({
   const tableId = providedTableId || module.route
 
   // Get actions from Zustand store
-  const { setGlobalFilter: setStoreGlobalFilter, setPage: setStorePage } =
-    useDataTableActions(tableId)
+  const {
+    setGlobalFilter: setStoreGlobalFilter,
+    setPage: setStorePage,
+    clearColumnFilters,
+  } = useDataTableActions(tableId)
 
   const urlSeed = useUrlSync()
   const { setParams } = urlSeed
@@ -246,6 +249,7 @@ export function ListPage<TData>({
     handleToolbarSearch,
     handleToolbarFilterChange,
     resetToolbarFilters,
+    clearToolbar,
   } = useListPageToolbar({
     list,
     search,
@@ -482,6 +486,25 @@ export function ListPage<TData>({
       ? `flex flex-1 flex-col h-full min-h-0 ${className || ''}`
       : `container mx-auto space-y-6 p-4 lg:p-6 ${className || ''}`
 
+  // What the user set and can clear here: a filter on its default is how the
+  // list opens, not a filter: the panel's chips (`isDefault`), then the toolbar's
+  // (`defaultValue`). A `urlFilters` param without a control of its own is the link's.
+  const panelChips = (activeFilters ?? []).filter(chip => !chip.isDefault && !chip.isAll)
+  const canClearQuery =
+    Boolean(search) ||
+    panelChips.length > 0 ||
+    Object.entries(allFilters).some(
+      ([k, v]) =>
+        v !== customFilters[k] &&
+        v !== list.toolbar?.filters?.find(f => f.key === k)?.defaultValue
+    )
+  const clearQuery = () => {
+    clearToolbar()
+    clearColumnFilters()
+    if (onClearFilters) onClearFilters()
+    else panelChips.forEach(chip => chip.onRemove())
+  }
+
   const Notice = list.notice
 
   // Extract content to enable ErrorBoundary wrapping
@@ -553,15 +576,9 @@ export function ListPage<TData>({
             onRefresh={handleRefresh}
             exportMenu={exportMenu}
             onAdd={handleAdd}
-            hasActiveQuery={
-              Boolean(search) ||
-              // a filter on its default is how the list opens, not a filter:
-              // the panel's chips (`isDefault`), then the toolbar's (`defaultValue`)
-              Boolean(activeFilters?.some(chip => !chip.isDefault && !chip.isAll)) ||
-              Object.entries(allFilters).some(
-                ([k, v]) => list.toolbar?.filters?.find(f => f.key === k)?.defaultValue !== v
-              )
-            }
+            hasActiveQuery={canClearQuery || Object.keys(customFilters).length > 0}
+            search={search}
+            onClearQuery={canClearQuery ? clearQuery : undefined}
             activeFilters={allFilters}
             panelFilters={activeFilters}
           />
