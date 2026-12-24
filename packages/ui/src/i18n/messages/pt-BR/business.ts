@@ -3,6 +3,14 @@ export const business = {
     prevMonth: 'Mês anterior',
     nextMonth: 'Próximo mês',
     more: '+{count, number} mais',
+    movable: 'evento móvel',
+    dragInstructions:
+      'Para mover, pressione espaço, escolha o dia com as setas e pressione espaço de novo para soltar, ou escape para cancelar.',
+    dragStart: 'Movendo {item}.',
+    dragOver: '{item} em {date}.',
+    dragOverNone: '{item} fora dos dias.',
+    dragEnd: '{item} foi para {date}.',
+    dragCancel: 'Movimento de {item} cancelado.',
   },
   kanban: {
     priorityLow: 'Baixa',

@@ -6,6 +6,14 @@ export const business = {
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
     more: '+{count, number} more',
+    movable: 'movable event',
+    dragInstructions:
+      'To move it, press space, choose the day with the arrow keys and press space again to drop, or escape to cancel.',
+    dragStart: 'Moving {item}.',
+    dragOver: '{item} on {date}.',
+    dragOverNone: '{item} is over no day.',
+    dragEnd: '{item} moved to {date}.',
+    dragCancel: 'Moving {item} was cancelled.',
   },
   kanban: {
     priorityLow: 'Low',
