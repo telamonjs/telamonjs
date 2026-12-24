@@ -469,15 +469,6 @@ export function specFile(
     expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(404)
   })`
 
-  // an insert-only module has no DELETE route: its rows are removed through Prisma after the suite
-  const viaPrisma = involved.filter((m) => m.insertOnly || m.readOnly)
-  const removeViaPrisma = viaPrisma.length
-    ? `  /** Insert-only and read-only modules have no DELETE route: their rows are removed through Prisma. */
-  const insertOnly: Record<string, (id: string) => Promise<unknown>> = {
-${viaPrisma.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } }),\n`).join('')}  }
-
-`
-    : ''
   // a read-only module has no POST: its rows are written through Prisma (dates and date-times as `Date`s)
   const seedable = involved.filter((m) => m.readOnly)
   const seedEntry = (m: NormalizedModule) => {
@@ -496,11 +487,6 @@ ${seedable.map(seedEntry).join('')}  }
 
 `
     : ''
-  const httpDelete = "await api.request('DELETE', `/${module}/${id}`, { token: tokens.writer })"
-  const remove = viaPrisma.length
-    ? `{\n      if (module in insertOnly) await insertOnly[module](id).catch(() => undefined)\n      else ${httpDelete}\n    }`
-    : httpDelete
-
   // a read-only module's seeded body may carry server columns, which the API never answers
   const serverColumns = mod.server.fields.map((f) => q(f.name))
   const shown = serverColumns.length ? `Object.fromEntries(Object.entries(body).filter(([k]) => ![${serverColumns.join(', ')}].includes(k)))` : 'body'
@@ -554,10 +540,26 @@ ${seed}  beforeAll(async () => {
     tokens.nobody = await api.token([])
   })
 
-${removeViaPrisma}  afterAll(async () => {
+  /** Deletes a row through Prisma: no rule of its service, nor a module without DELETE, keeps it. */
+  const removers: Record<string, (id: string) => Promise<unknown>> = {
+${involved.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } }),\n`).join('')}  }
+
+  afterAll(async () => {
     if (!api) return
-    for (const { module, id } of created.reverse()) ${remove}
-    await api.close()
+    const left: string[] = []
+    try {
+      for (const { module, id } of created.reverse()) {
+        try {
+          await removers[module](id)
+        } catch (error) {
+          // the reason is the last line of a Prisma message
+          left.push(\`\${module} \${id}: \${String(error).trim().split('\\n').pop()}\`)
+        }
+      }
+    } finally {
+      await api.close()
+    }
+    if (left.length) throw new Error(\`rows of this suite are still in the database:\\n\${left.join('\\n')}\`)
   })
 ${setup ? `\n${setup}` : ''}
   it(${q(ro ? 'lists and reads a seeded row; create, update and delete are refused (read-only)' : mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : 'creates, reads, updates and deletes a row')}, async () => {

@@ -509,8 +509,7 @@ With `insertOnly: true` in a definition, the controller has no `@Patch` nor
 `@Delete` route (PATCH and DELETE answer 404), the service base no `update`,
 `remove`, `beforeUpdate` nor `beforeDelete`, the REST client no `update` nor
 `delete`, and the list no edit or delete action. The spec's CRUD case becomes
-`creates and reads a row; update and delete are refused (insert-only)`, and the
-module's rows are removed through Prisma after the suite.
+`creates and reads a row; update and delete are refused (insert-only)`.
 
 `spec: { body, change }` gives the spec values a business rule needs: `body`
 (an object expression, `b` is the generated body) is merged over the generated

@@ -267,6 +267,15 @@ port and signs tokens for throwaway users; `describeIntegration` skips unless
 `TEST_INTEGRATION=1`, so `pnpm test` stays unit-only). Against a migrated test
 database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 
+After the suite, every row it created is deleted through `api.prisma`, newest first, so a
+service that refuses DELETE keeps nothing. A row the database refuses to delete (one
+your code created points at it) does not stop the others: the suite fails at the end
+with the module, the id and the constraint. For such a module, change how its rows go in
+`spec.setup`: `removers['invoices'] = async (id) => { ... }`. With a client extended for
+soft deletion, the rows are only marked and stay in the table; one that hides rows (a
+tenant filter) deletes nothing and reports nothing. Return the client without the
+extension as `prisma` in `int-harness.ts` to really delete them.
+
 The bodies use random values (dates, decimals and coordinates vary per call, so
 a unique holds for siblings). When a business rule needs specific values, give
 them in the definition:
@@ -280,7 +289,7 @@ spec: { body: '{ weekday: 3, endsOn: b.startsOn }', change: '{ notes: `n-${uniq(
 are in scope; `change` where `api`, `body` (the created body), `row` (the created
 row) and `uniq()` are; both inside an async function (`await` works). An
 `insertOnly` module's CRUD case asserts that PATCH and DELETE answer 404 and the
-row survives; its rows are removed through Prisma after the suite. A `readOnly`
+row survives. A `readOnly`
 module's spec seeds its rows through Prisma (the same bodies, dates as `Date`s;
 the module has no POST), tests list and read, and asserts that POST, PATCH and
 DELETE answer 404; it has no validation, unique or update cases. A column only

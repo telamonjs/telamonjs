@@ -643,8 +643,10 @@ export interface NormalizedModule {
  * `prisma`), `MODULE` (the module name, also its route), `PERMISSIONS`
  * (`read`, `write`, `all`), `tokens` (`writer`, `reader`, `nobody`, reassignable
  * in a `beforeAll`), `bodies` (a valid create body per module, replaceable),
- * `create(module, body, token?)` (POST, 201 expected, deleted after the suite)
- * and `parent(module)` (creates a row, returns its id).
+ * `create(module, body, token?)` (POST, 201 expected, deleted after the suite),
+ * `parent(module)` (creates a row, returns its id) and `removers` (how a row of
+ * each module is deleted after the suite; add an entry to create rows of a module
+ * the spec does not know, or replace one that must stay).
  */
 export const MODULE_SLOTS = [
   'service.imports',

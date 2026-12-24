@@ -7,6 +7,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { generateModule } from '../command.js'
 import { makeMonorepo } from '../__fixtures__/monorepo/make.js'
@@ -160,7 +161,7 @@ describe('generate module — insertOnly', () => {
     expect(config).toMatch(/urlParam: 'view'[\s\S]*urlParam: 'create'/)
   })
 
-  it('the spec asserts PATCH and DELETE are refused and the row survives; cleanup goes through Prisma', async () => {
+  it('the spec asserts PATCH and DELETE are refused and the row survives; no DELETE case', async () => {
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
     const visits = spec('community-visits')
     expect(visits).toContain("it('creates and reads a row; update and delete are refused (insert-only)'")
@@ -169,12 +170,89 @@ describe('generate module — insertOnly', () => {
     expect(visits).toMatch(/const after = await api\.request\('GET', `\/\$\{MODULE\}\/\$\{row\.id\}`, \{ token: tokens\.reader \}\)\n {4}expect\(after\.status\)\.toBe\(200\)\n {4}expect\(after\.body\)\.toMatchObject\(body\)/)
     expect(visits).not.toContain("'update: communityId set to null'")
     expect(visits).not.toMatch(/tokens\.reader[^\n]*\n[^\n]*'PATCH'/)
-    // the rows of insert-only modules are removed through Prisma after the suite
-    expect(visits).toContain("    'community-visits': (id) => api.prisma.communityVisit.deleteMany({ where: { id } }),\n")
-    expect(visits).toContain("    'territories': (id) => api.prisma.territory.deleteMany({ where: { id } }),\n")
     // an insert-only parent cannot be deleted at all: no "refuses to delete" case
     expect(spec('territories')).not.toContain('refuses to delete')
     expect(spec('communities')).toContain("it('refuses to delete a row that has community-visits (400)'")
+  })
+})
+
+describe('generate module — the spec removes what it created', () => {
+  type Hook = () => unknown
+  /**
+   * Runs a generated spec for real against a fake API whose DELETE route
+   * always refuses (409), and returns what its cleanup did. `remove` runs
+   * before each delete in the database: throw to keep the row.
+   */
+  async function run(name: string, remove?: (delegate: string, id: string) => void) {
+    const source = spec(name)
+    const removed: string[] = []
+    const posted: string[] = []
+    let closed = 0
+    const delegate = (model: string) => ({
+      findFirst: async () => ({ id: 'user-1' }),
+      deleteMany: async ({ where }: { where: { id: string } }) => {
+        remove?.(model, where.id)
+        removed.push(where.id)
+        return { count: 1 }
+      },
+    })
+    const api = {
+      prisma: new Proxy({}, { get: (_, model: string) => delegate(model) }),
+      token: async () => 'token',
+      request: async (method: string, path: string, { body = {} }: { body?: object } = {}) => {
+        // an unknown parent (400) and a caller without the write code (403) create nothing
+        const refused = !Object.keys(body).length || JSON.stringify(body).includes('00000000-0000')
+        if (method !== 'POST' || refused) return { status: 409, body: {} }
+        const id = `${path.slice(1)}-${posted.length + 1}`
+        posted.push(id)
+        return { status: 201, body: { ...body, id } }
+      },
+      close: async () => void closed++,
+    }
+    const hooks = { before: [] as Hook[], after: [] as Hook[], tests: [] as Hook[] }
+    const top = (_: string, body: Hook) => body()
+    const test = Object.assign((_: string, body: Hook) => hooks.tests.push(body), { each: () => () => undefined, todo: () => undefined })
+    const modules: Record<string, unknown> = { '../../../../test/int-harness': { describeIntegration: top, startApi: async () => api } }
+    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    new Function('require', 'exports', 'describe', 'it', 'beforeAll', 'afterAll', 'expect', js)(
+      // a domain file: only its enum lists are read
+      (id: string) => modules[id] ?? new Proxy({}, { get: () => ['settlement', 'quilombo'] }),
+      {},
+      top,
+      test,
+      (hook: Hook) => hooks.before.push(hook),
+      (hook: Hook) => hooks.after.push(hook),
+      expect
+    )
+    for (const hook of hooks.before) await hook()
+    // most assertions fail against the fake API: only the rows they create matter here
+    for (const body of hooks.tests) await Promise.resolve(body()).catch(() => undefined)
+    let error: Error | undefined
+    for (const hook of hooks.after) await Promise.resolve(hook()).catch((e: Error) => (error = e))
+    return { posted, removed, closed, error }
+  }
+
+  it.each([['a module with DELETE', ''], ['an insert-only module', '  insertOnly: true,']])('%s: every row, newest first, whatever the service refuses', async (_, keys) => {
+    define('community-visits', keys)
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const { posted, removed, closed, error } = await run('community-visits')
+    expect(posted.length).toBeGreaterThan(3)
+    expect(removed).toEqual([...posted].reverse())
+    expect(error).toBeUndefined()
+    expect(closed).toBe(1)
+  })
+
+  it('a row that stays does not stop the others, and fails the suite with its module, id and reason', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const { posted, removed, closed, error } = await run('community-visits', (model, id) => {
+      if (model === 'territory' && id === 'territories-1')
+        throw new Error('\nInvalid `deleteMany()` invocation:\n\n\nForeign key constraint violated on the constraint: `badges_territoryId_fkey`')
+    })
+    expect(removed).toEqual([...posted].reverse().filter(id => id !== 'territories-1'))
+    expect(error?.message).toContain('still in the database')
+    expect(error?.message).toContain('territories territories-1: Foreign key constraint violated on the constraint: `badges_territoryId_fkey`')
+    expect(error?.message).not.toContain('invocation')
+    expect(closed).toBe(1)
   })
 })
 

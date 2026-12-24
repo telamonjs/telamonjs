@@ -532,6 +532,13 @@ unit-only. Against a migrated test database:
 TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec
 ```
 
+After the suite, every row it created is deleted through Prisma, newest first, whatever the service
+says about DELETE. A row the database keeps (one your code created points at it) fails the suite with
+its module, id and constraint; tell the spec how to delete it in the `spec.setup` slot
+(`removers['projects'] = async (id) => { ... }`). If the app's Prisma client is extended for soft
+deletion, the rows are only marked: return the client without the extension as `prisma` in
+`int-harness.ts` to really delete them.
+
 ```ts title="apps/api/src/modules/projects/projects.spec.ts"
 import { describeIntegration, startApi, type Api } from '../../../test/int-harness'
 

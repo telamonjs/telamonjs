@@ -299,6 +299,12 @@ export default defineModule({
 - **Random spec values break business rules.** The generated spec builds bodies with random dates,
   numbers and the first enum value. If the owned service refuses them (end before start, a status that
   needs a field), give the values with `spec.body` / `spec.change`; do not weaken the rule.
+- **"rows of this suite are still in the database"**: the generated spec deletes what it created through
+  Prisma and names the rows a foreign key kept. The usual cause is a row your service writes on its own (a
+  history, a movement) with `onDelete: Restrict`. Delete it first in a preset's `spec.setup`
+  (`removers['invoices'] = async (id) => { ... }`); do not weaken the constraint. A Prisma client extended
+  for soft deletion or tenancy only marks or skips the rows, without an error: return the plain client as
+  `prisma` in `apps/api/test/int-harness.ts`.
 - **A `unique` on the parent ref alone** (one child per parent) conflicts with the generated case
   "lists only the rows of one <parent>", which creates a second row under the same parent and gets 409.
   Take the spec over with `own: ['<name>.int.spec.ts']` and keep that case adapted.
