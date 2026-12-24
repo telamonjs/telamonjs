@@ -11,7 +11,7 @@ import {
 import { StatsRow, StatsStrip } from './StatsGrid'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { MOBILE_DIALOG_TITLE } from './mobile-fullscreen'
-import { HEADER_ACTIONS, HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
+import { HEADER_ACTIONS, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
 
@@ -74,6 +74,12 @@ export function DialogHeaderContent<T>({
   const actions = resolveActions(config.actions, { mode, title, item, helpKey: config.helpKey })
   const hasStats = Boolean(config.stats && item)
   const isMobile = useIsMobile()
+  const badges = headerBadges(item, config.badges, text)
+  const badgesLine = badges.length > 0 && (
+    <div data-slot='dialog-header-badges' className='mt-1 flex flex-wrap items-center gap-1.5'>
+      {badges}
+    </div>
+  )
   const heading =
     title || (mode === 'create' ? t('common.create') : t('common.loading'))
 
@@ -105,6 +111,7 @@ export function DialogHeaderContent<T>({
             {subtitle && (
               <div className='truncate text-xs text-muted-foreground'>{subtitle}</div>
             )}
+            {badgesLine}
           </div>
           {actions != null && actions !== false && (
             // on the close button's line, not centered on a two-line subtitle
@@ -152,6 +159,7 @@ export function DialogHeaderContent<T>({
                 {subtitle}
               </div>
             )}
+            {badgesLine}
           </div>
         </div>
 

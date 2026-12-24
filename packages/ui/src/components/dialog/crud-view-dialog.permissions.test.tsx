@@ -59,3 +59,19 @@ describe('CrudViewDialog - portal section saving follows permissions.edit', () =
     expect(saveProp()).toBe(onSaveSection)
   })
 })
+
+describe('CrudViewDialog - portal footerActions', () => {
+  it("are checked with the config's own checker, like the row actions", async () => {
+    portalSpy.mockClear()
+    const footerActions = [
+      { id: 'approve', label: 'Approve', permission: 'rows.approve' },
+      { id: 'ship', label: 'Ship', permission: 'rows.ship' },
+    ]
+    renderPortal({
+      dialogs: { view: { title: 'Record', portal: { sections: () => [], footerActions } } },
+      permissions: { can: p => p === 'rows.ship' },
+    })
+    await waitFor(() => expect(portalSpy).toHaveBeenCalled())
+    expect(portalSpy.mock.calls.at(-1)?.[0].footerActions).toEqual([{ id: 'ship', label: 'Ship', permission: undefined }])
+  })
+})

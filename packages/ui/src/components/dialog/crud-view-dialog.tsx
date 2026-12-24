@@ -10,7 +10,7 @@ import type {
 } from './view-dialog'
 import type { ViewPortalDialog as ViewPortalDialogType } from './view-portal-dialog'
 import { resolveDialogTitle } from './resolve-dialog-title'
-import { crudGranted } from '../data/action-access'
+import { actionGranted, crudChecker, crudGranted } from '../data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 
 const logger = withComponent('CrudViewDialog')
@@ -38,7 +38,7 @@ export interface CrudViewDialogProps<TData> {
   id: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Footer actions of the classic ViewDialog (the portal variant has no footer) */
+  /** Footer actions of the classic ViewDialog (the portal variant takes `portal.footerActions`) */
   footer?: Pick<
     ViewDialogProps<DialogData<TData>>,
     | 'onEdit'
@@ -120,6 +120,16 @@ export function CrudViewDialog<TData>({
               ? view.portal.onSaveSection
               : undefined
           }
+          footerActions={view.portal.footerActions
+            ?.filter(action =>
+              actionGranted(
+                action.permission,
+                (config.actionsConfig || undefined)?.userPermissions,
+                crudChecker(config, providerCan)
+              )
+            )
+            // checked here, with the config's own checker
+            .map(action => ({ ...action, permission: undefined }))}
         />
       ) : (
         <ViewDialog<DialogData<TData>>

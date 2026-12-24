@@ -240,18 +240,23 @@ function RowConfirmDialog<TData>({
 
 /**
  * ActionButton - Renders a single action button with all its features
+ *
+ * @internal
  */
-function ActionButton<TData>({
+export function ActionButton<TData>({
   action,
   row,
   actionId,
   rowLabelKey,
+  className = 'hover:text-lg',
   onActionComplete,
 }: {
   action: ActionConfig<TData>
   row: TData & { id: string | number | BigInt }
   actionId: string
   rowLabelKey?: string
+  /** Classes of the button. Default: the row's, where the icon grows on hover */
+  className?: string
   onActionComplete?: (
     actionId: string,
     row: TData,
@@ -386,7 +391,7 @@ function ActionButton<TData>({
       onClick={handleClick}
       disabled={!isEnabled || isActionLoading}
       loading={isActionLoading}
-      className='hover:text-lg'
+      className={className}
     >
       {buttonContent}
     </Button>

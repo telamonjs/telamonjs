@@ -54,6 +54,24 @@ function getNestedValue(obj: unknown, path: string): unknown {
     )
 }
 
+function badgeLabel<T>(item: T, { field, labels, getLabel }: HeaderBadgeConfig<T>, text: Text): string {
+  const fieldKey = String(getNestedValue(item, field))
+  return (getLabel ? text(getLabel(item)) : text(labels?.[fieldKey]) || fieldKey) ?? ''
+}
+
+/** `config.badges`: the ones with something to show, three at most (`[]` without any) */
+export function headerBadges<T>(item: T | null, badges: HeaderBadgeConfig<T>[] | undefined, text: Text): ReactNode[] {
+  if (!item || !badges) return []
+  return badges
+    .filter(badge =>
+      badge.getLabel || badge.labels?.[String(getNestedValue(item, badge.field))]
+        ? badgeLabel(item, badge, text) !== ''
+        : (getNestedValue(item, badge.field) ?? '') !== ''
+    )
+    .slice(0, 3)
+    .map((badge, i) => <HeaderBadge key={i} item={item} badge={badge} text={text} />)
+}
+
 /**
  * The header badge of a record: a toned `StatusBadge` (the list's status
  * column) when `tones`/`getTone` is set, else a `Badge` of its variant.
@@ -69,19 +87,19 @@ export function HeaderBadge<T>({
   text: Text
   className?: string
 }) {
-  const { field, variants, tones, getTone, labels, getVariant, getLabel } = badge
+  const { field, variants, tones, getTone, getVariant } = badge
   const fieldKey = String(getNestedValue(item, field))
-  const label = getLabel ? text(getLabel(item)) : text(labels?.[fieldKey]) || fieldKey
+  const label = badgeLabel(item, badge, text)
 
   // Toned: the StatusBadge of a list's status column, neutral without a tone
   if (tones || getTone) {
     const tone = getTone ? getTone(item) : (tones?.[fieldKey] ?? 'neutral')
-    return <StatusBadge tone={tone} label={label} className={className} />
+    return <StatusBadge tone={tone} label={label} className={cn(className, badge.className)} />
   }
 
   const variant = getVariant ? getVariant(item) : variants?.[fieldKey] || 'secondary'
   return (
-    <Badge variant={variant} className={className}>
+    <Badge variant={variant} className={cn(className, badge.className)}>
       {label}
     </Badge>
   )

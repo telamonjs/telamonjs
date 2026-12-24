@@ -74,7 +74,7 @@ import type { FormSection } from './forms/admin-form'
 import type { DialogHeaderConfig } from './dialog-header'
 import type { DialogSize, DialogHeight } from '../utils/spacing'
 import type { FormActionResult } from '../components/forms/AdminForm'
-import type { ViewPortalSection } from '../components/dialog/view-portal-dialog'
+import type { PortalFooterAction, ViewPortalSection } from '../components/dialog/view-portal-dialog'
 import type { I18nText } from '../i18n/msg'
 
 /**
@@ -754,6 +754,11 @@ export interface DialogConfig<T> {
       section: ViewPortalSection,
       ctx: { id: string; item: T }
     ) => Promise<FormActionResult>
+    /**
+     * The record's main actions, in a fixed footer: row actions (`visible`, `permission`,
+     * `confirmDialog`…) — see `ViewPortalDialogProps.footerActions`.
+     */
+    footerActions?: PortalFooterAction<T>[]
   }
 }
 

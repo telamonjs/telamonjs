@@ -134,6 +134,12 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   deleteLabel?: string | ((item: T) => string)
   /** Delete button icon (default: Trash2) */
   deleteIcon?: React.ComponentType<{ className?: string }> | LucideIcon
+  /**
+   * Footer instead of the Close/Edit/Delete one, once the record is loaded (`null`: none).
+   * `refresh` reads the record again. Used by `ViewPortalDialog` (`footerActions`).
+   * @internal
+   */
+  renderFooter?: (item: T, refresh: () => void) => React.ReactNode
 }
 
 /**
@@ -207,6 +213,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   deleteConfirmation,
   deleteLabel,
   deleteIcon: DeleteIcon = Trash2,
+  renderFooter: customFooter,
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
   // Same rule as CrudDialogShell: full screen on a phone unless forced
@@ -310,6 +317,8 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
   // Render footer with actions
   const renderFooter = () => {
+    if (customFooter)
+      return data && !isLoading && !error ? customFooter(data, refetchSilent) : null
     // Only render if at least one action is provided
     if (!showDelete && !showEdit) {
       return null

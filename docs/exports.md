@@ -591,6 +591,7 @@ Types:
 - `PopoverSelectorMultiProps` (type)
 - `PopoverSelectorProps` (type)
 - `PopoverSelectorSingleProps` (type)
+- `PortalFooterAction` (type)
 - `PortalItem` (type)
 - `PortalSectionEdit` (type)
 - `PresignedUpload` (type)

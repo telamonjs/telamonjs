@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { z } from 'zod'
 import { Pencil } from 'lucide-react'
 
@@ -18,6 +18,10 @@ import {
 } from '../../hooks/useUnsavedChangesGuard'
 import { useRecordRefresh } from '../../contexts/RecordRefreshContext'
 import { Button } from '../../ui/button'
+import { ActionButton } from '../data/DataTableActions'
+import { actionGranted, actionVisible } from '../data/action-access'
+import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import type { CustomAction } from '../../types/actions'
 import { resolvedHeaderActions, useHeaderActionsResolver, type HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 /** Config that turns a `ViewPortalSection` editable inline. */
@@ -48,6 +52,7 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
     | 'deleteConfirmation'
     | 'deleteLabel'
     | 'deleteIcon'
+    | 'renderFooter'
   > {
   /** Derives the portal sections from the fetched record. */
   sections: (data: T) => ViewPortalSection[]
@@ -65,7 +70,17 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
   validation?: z.ZodType
   /** Persists one section's edited values. Called with ONLY that section's field names. */
   onSaveSection?: SaveSectionFn<T>
+  /**
+   * The main actions of the record, in a fixed footer at the right: the actions of a row
+   * (`visible`, `enabled`, `permission`, `confirmDialog`…). The record is read again after one
+   * succeeds. No footer without an action to show, nor while a section is being edited.
+   * Secondary and destructive ones belong in the header (`headerConfig.actions`).
+   */
+  footerActions?: PortalFooterAction<T>[]
 }
+
+/** An action of the footer of a `ViewPortalDialog`: a row action, without `position`. */
+export type PortalFooterAction<T> = Omit<CustomAction<T>, 'position'>
 
 function flattenFields(fields: FormField[] | FormField[][]): FormField[] {
   return Array.isArray(fields[0])
@@ -193,6 +208,8 @@ interface PortalBodyProps<T extends Record<string, unknown>> {
   monolithicValidation?: z.ZodType
   onSaveSection?: SaveSectionFn<T>
   guard: UseUnsavedChangesGuardReturn
+  editingSection: string | null
+  setEditingSection: (section: string | null) => void
 }
 
 function PortalBody<T extends Record<string, unknown>>({
@@ -205,10 +222,13 @@ function PortalBody<T extends Record<string, unknown>>({
   monolithicValidation,
   onSaveSection,
   guard,
+  editingSection,
+  setEditingSection,
 }: PortalBodyProps<T>) {
   const [active, setActive] = useState<string | null>(defaultSection ?? null)
-  const [editingSection, setEditingSection] = useState<string | null>(null)
   const refreshRecord = useRecordRefresh()
+  // The state lives in the dialog, for its footer: closing or another record ends the edit
+  useEffect(() => () => setEditingSection(null), [setEditingSection])
 
   // Every section/grid switch is routed through the guard: it's a no-op
   // when clean, and confirms discard when the active edit form is dirty.
@@ -219,7 +239,7 @@ function PortalBody<T extends Record<string, unknown>>({
         setActive(next)
       })
     },
-    [guard]
+    [guard, setEditingSection]
   )
 
   const tabs: PortalItem[] = sections.map(section => ({
@@ -305,11 +325,14 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   columns,
   validation,
   onSaveSection,
+  footerActions,
   onOpenChange,
   actions,
   ...viewDialogProps
 }: ViewPortalDialogProps<T>) {
   const guard = useUnsavedChangesGuard()
+  const [editingSection, setEditingSection] = useState<string | null>(null)
+  const can = usePermissionChecker()
   const resolveActions = useHeaderActionsResolver()
   const { title, helpKey, headerConfig } = viewDialogProps
   // Own `actions`, else the DialogDefaultsProvider default asked as 'portal'
@@ -351,6 +374,33 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
     [guard, onOpenChange]
   )
 
+  const renderFooter = (item: T, refresh: () => void) => {
+    const shown = (footerActions ?? []).filter(
+      action =>
+        actionGranted(action.permission, undefined, undefined, can) && actionVisible(action, item)
+    )
+    if (editingSection || shown.length === 0) return null
+    return (
+      <div
+        data-slot='portal-footer'
+        // Phone: one row of equal buttons (a disabled one with a tooltip sits in a span)
+        className='grid shrink-0 auto-cols-fr grid-flow-col gap-2 border-t bg-muted/50 px-4 py-3 max-md:[&_button]:h-10 max-md:[&_button]:w-full md:flex md:justify-end md:px-6'
+      >
+        {shown.map(action => (
+          // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- ActionButton names its own Button (see DataTableActions)
+          <ActionButton
+            key={action.id}
+            action={{ variant: 'default', size: 'default', ...action }}
+            row={item as T & { id: string }}
+            actionId={action.id}
+            className=''
+            onActionComplete={refresh}
+          />
+        ))}
+      </div>
+    )
+  }
+
   return (
     <>
       <ViewDialog<T>
@@ -362,6 +412,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
         }
         actions={portalActions(actions)}
         onOpenChange={handleOpenChange}
+        renderFooter={renderFooter}
         renderContent={data => (
           <PortalBody<T>
             data={data}
@@ -373,6 +424,8 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
             monolithicValidation={validation}
             onSaveSection={onSaveSection}
             guard={guard}
+            editingSection={editingSection}
+            setEditingSection={setEditingSection}
           />
         )}
       />

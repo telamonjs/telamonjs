@@ -25,6 +25,7 @@ export type { CrudViewDialogProps } from '../components/dialog/crud-view-dialog'
 export type { CrudEditDialogProps } from '../components/dialog/crud-edit-dialog'
 export type {
   ViewPortalDialogProps,
+  PortalFooterAction,
   ViewPortalSection,
   PortalSectionEdit,
 } from '../components/dialog/view-portal-dialog'

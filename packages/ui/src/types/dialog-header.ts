@@ -111,6 +111,8 @@ export interface HeaderBadgeConfig<T = any> {
   getVariant?: (item: T) => BadgeVariant
   /** Optional: Custom function to determine badge label (a `msg()` is resolved) */
   getLabel?: (item: T) => I18nText
+  /** Extra classes of this badge */
+  className?: string
 }
 
 /**
@@ -156,6 +158,11 @@ export interface DialogHeaderConfig<T = any> {
   gradient?: string | ((item: T) => string | null | undefined)
   /** Badge configuration */
   badge?: HeaderBadgeConfig<T>
+  /**
+   * Up to three more badges, in a line of their own under the subtitle (after `badge` in a
+   * `DetailHeader`). One without a value or a label for the record is left out.
+   */
+  badges?: HeaderBadgeConfig<T>[]
   /** Stats grid configuration */
   stats?: HeaderStatsConfig<T>
   /**

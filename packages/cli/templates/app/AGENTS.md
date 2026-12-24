@@ -310,7 +310,7 @@ dialogs: {
 `portal` and `renderContent` are mutually exclusive — if both are set,
 `portal` wins and a dev warning is logged.
 
-**`onEdit`/`onDelete`/`deleteConfirmation` do not exist on the portal** — the portal has no footer. Editing is inline per-section (via
+**`onEdit`/`onDelete`/`deleteConfirmation` do not exist on the portal** — its only footer is `portal.footerActions` (row actions: the record's main ones, by `visible` and `permission`). Editing is inline per-section (via
 `edit` + `onSaveSection`); deleting lives in the list's row actions.
 
 ---

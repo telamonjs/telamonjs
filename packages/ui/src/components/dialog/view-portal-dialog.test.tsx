@@ -13,11 +13,17 @@ import type { AxeMatchers } from 'vitest-axe/matchers'
 import '../../test/ui-mocks'
 import { ViewPortalDialog } from './view-portal-dialog'
 import type { ViewPortalSection } from './view-portal-dialog'
+import { PermissionsProvider } from '../../providers/PermissionsProvider'
 
 expect.extend(axeMatchers as unknown as Parameters<typeof expect.extend>[0])
 declare module 'vitest' {
   interface Assertion extends AxeMatchers {}
 }
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/x',
+}))
 
 let mockIsMobile = false
 vi.mock('../../hooks/use-mobile', () => ({
@@ -554,5 +560,73 @@ describe('ViewPortalDialog', () => {
         })
       ).toHaveNoViolations()
     })
+  })
+})
+
+describe('ViewPortalDialog footerActions', () => {
+  const fetchAction = vi.fn()
+  const approve = vi.fn(async () => undefined)
+  const show = (props: Partial<Parameters<typeof ViewPortalDialog<Entity>>[0]> = {}, can?: (p: string) => boolean) => {
+    const dialog = (
+      <ViewPortalDialog<Entity>
+        id='1'
+        open
+        onOpenChange={vi.fn()}
+        fetchAction={fetchAction}
+        title='Order'
+        sections={buildSections()}
+        defaultSection='dados'
+        onSaveSection={vi.fn()}
+        footerActions={[
+          { id: 'approve', label: 'Approve', permission: 'orders:approve', visible: r => r.email !== '', handler: approve },
+        ]}
+        {...props}
+      />
+    )
+    return render(can ? <PermissionsProvider can={can}>{dialog}</PermissionsProvider> : dialog)
+  }
+  const footer = () => document.querySelector('[data-slot=portal-footer]')
+
+  beforeEach(() => {
+    mockIsMobile = false
+    approve.mockClear()
+    fetchAction.mockReset().mockResolvedValue(entity)
+  })
+
+  it('shows them, runs one with the record and reads the record again', async () => {
+    show()
+    const button = await screen.findByRole('button', { name: /^Approve/ })
+    fetchAction.mockResolvedValue({ ...entity, email: '' })
+    await userEvent.click(button)
+    expect(approve).toHaveBeenCalledWith(entity)
+    // `visible` now refuses it: no action, no footer
+    await waitFor(() => expect(footer()).toBeNull())
+  })
+
+  it('has no footer without a granted or visible action', async () => {
+    const { unmount } = show({}, () => false)
+    await screen.findByTestId('view-dados')
+    expect(footer()).toBeNull()
+    unmount()
+    show({ footerActions: [{ id: 'x', label: 'X', visible: false }] })
+    await screen.findByTestId('view-dados')
+    expect(footer()).toBeNull()
+  })
+
+  it('leaves while a section is being edited, with the subtitle still there', async () => {
+    show({ headerConfig: { icon: 'User', iconColor: 'blue', title: r => r.nome, subtitle: 'ORD-1' } })
+    await userEvent.click(await screen.findByTestId('content-portal-edit-dados'))
+    expect(await screen.findByTestId('field-nome')).toBeInTheDocument()
+    expect(footer()).toBeNull()
+    expect(screen.getByText('ORD-1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }))
+    await waitFor(() => expect(footer()).not.toBeNull())
+  })
+
+  it('phone: every button has the same width', async () => {
+    mockIsMobile = true
+    show({ footerActions: [{ id: 'a', label: 'A' }, { id: 'b', label: 'A longer one' }] })
+    await screen.findByRole('button', { name: /^A longer one/ })
+    expect(footer()).toHaveClass('grid', 'auto-cols-fr', 'grid-flow-col')
   })
 })

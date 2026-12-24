@@ -3,14 +3,14 @@
 import type { ReactNode } from 'react'
 import { AdminHeader } from '../../layouts/shell/AdminHeader'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
-import { HeaderBadge, resolveString, resolveSubtitle } from './header-parts'
+import { HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { StatBadges } from './StatsGrid'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 
 export interface DetailHeaderProps<T> {
   /**
    * A dialog header config, usually the view dialog's `headerConfig`: `icon`,
-   * `title`, `subtitle`, `badge` (the status, in its tone), `stats` (inline
+   * `title`, `subtitle`, `badge` (the status, in its tone), `badges`, `stats` (inline
    * badges) and `actions`. `iconColor`, `gradient` and `stats.columns` belong
    * to the dialog and are not used here.
    */
@@ -56,9 +56,10 @@ export function DetailHeader<T>({ config, item, actions, maximizable = true, tit
       description={resolveSubtitle(item, config.subtitle, text)}
       icon={config.icon}
       badges={
-        item && (config.badge || config.stats) ? (
+        item && (config.badge || config.badges || config.stats) ? (
           <>
             {config.badge && <HeaderBadge item={item} badge={config.badge} text={text} />}
+            {headerBadges(item, config.badges, text)}
             {config.stats && <StatBadges item={item} stats={config.stats} />}
           </>
         ) : null

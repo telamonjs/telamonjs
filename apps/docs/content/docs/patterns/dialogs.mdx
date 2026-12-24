@@ -200,6 +200,8 @@ headerConfig: {
     labels: { true: 'Active', false: 'Inactive' },
     // or tones: { true: 'success', false: 'neutral' }: a StatusBadge in the list's status colors
   },
+  // up to three more, in a line under the subtitle; one with no value is left out
+  badges: [{ field: 'segment' }, { field: 'region', className: 'font-mono' }],
   stats: {
     columns: 3,
     items: [
@@ -579,7 +581,12 @@ dialogs: {
 - Per-section validation is derived from `form.validation` — do not repeat it.
 - `portal` and `renderContent` are mutually exclusive; with both, `portal` wins and a dev
   warning is logged.
-- The portal has **no footer**: editing is per section, deleting lives in the row actions.
+- The portal has no Close/Edit/Delete footer: editing is per section, deleting lives in the row actions.
+  The record's main actions go in `footerActions`, a fixed footer at the right. They are row actions
+  (`id`, `label`, `visible: row => …`, `permission`, `confirmDialog`, `handler`), checked with the
+  config's own checker, and the record is read again after one succeeds. There is no footer without an
+  action to show, nor while a section is being edited. Keep secondary and destructive actions in the
+  header's menu (`headerConfig.actions`).
 - With `config.permissions.edit` set, only users granted it get the section pencils
   (`onSaveSection` is dropped otherwise) — in `ListPage` and in `CrudViewDialog`.
 - Leaving a dirty section (switching, back to the grid, closing) asks to discard first.

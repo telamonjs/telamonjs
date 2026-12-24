@@ -5,6 +5,8 @@ import type { DialogHeaderConfig } from '../../types/dialog-header'
 
 // The real Badge: the global mock drops className, which carries the tone
 vi.unmock('../../ui/badge')
+const mobile = vi.hoisted(() => ({ value: false }))
+vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => mobile.value }))
 
 interface Order {
   ref: string
@@ -38,5 +40,31 @@ describe('DialogHeaderContent badge tones', () => {
   it('variants keep working as before', () => {
     view({ ...base, badge: { field: 'status', variants: { void: 'destructive' } } }, 'void')
     expect(screen.getByText('void')).toHaveClass('bg-destructive')
+  })
+})
+
+describe('DialogHeaderContent badges', () => {
+  const badges: DialogHeaderConfig<Order>['badges'] = [
+    { field: 'ref', className: 'font-mono' },
+    { field: 'status', tones: { paid: 'success' } },
+    { field: 'missing' },
+    { field: 'ref', getLabel: () => 'Third' },
+    { field: 'ref', getLabel: () => 'Fourth' },
+  ]
+
+  it.each([false, true])('a line under the subtitle, the empty ones left out, three at most (phone: %s)', phone => {
+    mobile.value = phone
+    view({ ...base, subtitle: 'Sub', badges }, 'paid')
+    const line = document.querySelector('[data-slot=dialog-header-badges]')!
+    expect(screen.getByText('Sub').nextElementSibling).toBe(line)
+    expect([...line.children].map(badge => badge.textContent)).toEqual(['A-1', 'paid', 'Third'])
+    expect(line.children[0]).toHaveClass('font-mono')
+    expect(line.children[1]).toHaveClass('bg-green-100')
+    mobile.value = false
+  })
+
+  it('no line without a badge to show', () => {
+    view({ ...base, badges: [{ field: 'missing' }] }, 'paid')
+    expect(document.querySelector('[data-slot=dialog-header-badges]')).toBeNull()
   })
 })
