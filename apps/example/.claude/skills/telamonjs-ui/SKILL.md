@@ -186,7 +186,7 @@ scrolls by itself, so no scroll wrapper per panel. Cards instead of table rows a
 `list.mobile: 'cards'`, with `meta.mobile: 'title' | 'subtitle' | 'detail' | 'badge' | false` on the columns
 (`'badge'`, ui >= 1.51: the status cell in the card's top row; or `cardComponent`); a list that keeps its table
 takes `actionsConfig.display.mode: 'auto'`. Several `'subtitle'` columns share one line, the empty ones left
-out. `display.maxInlineMobile: 1` keeps the first action a button on the phone, outside the "⋯" menu. Recent: check `mobile` in the installed `.d.ts` first.
+out. `display.maxInlineMobile: 1` keeps the first action other than view a button on the phone, outside the "⋯" menu. Recent: check `mobile` in the installed `.d.ts` first.
 Since ui 1.51 the rest is automatic below 768px, nothing to configure: two-row list toolbar (filters other
 than the status buttons go to a Filters sheet, so `toolbarPrepend` selectors land there), one-line
 `AdminHeader`, full-screen create/edit/view dialogs (no Cancel/Close buttons, the header X closes). Do not

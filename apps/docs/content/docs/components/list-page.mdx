@@ -466,7 +466,8 @@ action into the "..." menu below 768px and keeps them inline on larger screens.
 
 To keep the main action in sight, on the cards and with `mode: 'auto'`, set `display.maxInlineMobile: 1`:
 the first action of the row stays a button and the others go to the menu. The first is a custom action
-with `position: 'before'`, else view, edit, delete. It can be set for the whole app in
+with `position: 'before'`, else edit, delete. View goes to the menu whenever there are other actions, since a
+tap on the row already opens the record. It can be set for the whole app in
 [`ListDefaultsProvider`](#row-and-header-actions).
 
 ---

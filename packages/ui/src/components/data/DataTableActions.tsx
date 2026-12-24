@@ -35,7 +35,7 @@ import {
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
 import { getEntityLabel } from './entity-label'
-import { mobileDisplay } from './mobile-display'
+import { mobileDisplay, type RowActionsDisplay } from './mobile-display'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
@@ -627,10 +627,12 @@ export function DataTableActions<TData>({
   // Determine display mode: 'auto' is the menu on mobile, inline elsewhere
   const isMobile = useIsMobile()
   const ownDisplay = useActionsDisplay(config.display)
-  const display = ownDisplay?.mode === 'auto' && isMobile ? mobileDisplay(ownDisplay) : ownDisplay
+  const display: RowActionsDisplay | undefined = ownDisplay?.mode === 'auto' && isMobile ? mobileDisplay(ownDisplay) : ownDisplay
   const displayMode = display?.mode === 'dropdown' ? 'dropdown' : 'inline'
   const maxInline = display?.maxInline || 999
   const spacing = display?.spacing || 'normal'
+  const viewInMenu =
+    !!display?.viewInMenu && filteredInlineActions.length + filteredDropdownActions.length > 1
 
   // Calculate which actions to show inline vs dropdown
   const { inlineActions, overflowActions } = useMemo(() => {
@@ -642,14 +644,16 @@ export function DataTableActions<TData>({
     }
 
     // Inline mode with max limit
-    const inline = filteredInlineActions.slice(0, maxInline)
+    const inline = filteredInlineActions
+      .filter(action => !(viewInMenu && action.id === 'view'))
+      .slice(0, maxInline)
     const overflow = [
-      ...filteredInlineActions.slice(maxInline),
+      ...filteredInlineActions.filter(action => !inline.includes(action)),
       ...filteredDropdownActions,
     ]
 
     return { inlineActions: inline, overflowActions: overflow }
-  }, [displayMode, maxInline, filteredInlineActions, filteredDropdownActions])
+  }, [displayMode, maxInline, viewInMenu, filteredInlineActions, filteredDropdownActions])
 
   // The menu's separator: between the inline actions that did not fit and its own
   const menuOwnStart = overflowActions.length - filteredDropdownActions.length

@@ -70,7 +70,8 @@ describe('InfiniteListCard', () => {
     const parts = [...line.children]
     expect(parts.map(part => part.matches(':empty'))).toEqual([false, true, false])
     // the separator is drawn by CSS, before a filled part that has another before it
-    expect(line.className).toContain("[&>:not(:empty)~:not(:empty)]:before:content-['_·_']")
+    expect(line).toHaveClass('[&>:not(:empty)~:not(:empty)]:before:inline-block')
+    expect(parts[2]).toHaveClass('before:hidden')
     expect(parts.filter(part => part.matches(':not(:empty) ~ :not(:empty)'))).toEqual([parts[2]])
   })
 
@@ -88,26 +89,38 @@ describe('InfiniteListCard', () => {
       expect(screen.queryByTestId('row-action-view-1')).not.toBeInTheDocument()
     })
 
-    it('keeps the first ones on the card, the others in the menu', () => {
+    it('keeps the first ones on the card, the others in the menu, with view among them', () => {
       show({ actionsConfig: { ...actionsConfig, display: { mode: 'auto', maxInline: 3, maxInlineMobile: 1 } } })
+      expect(screen.getByTestId('row-action-edit-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-view-1')).not.toBeInTheDocument()
+      expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
+    })
+
+    it('view stays a button when it is the only action', () => {
+      show({ actionsConfig: { standard: { view: true }, display: { maxInlineMobile: 1 } } })
+      expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+    })
+
+    it("a table row that is not in mode 'auto' keeps its order", () => {
+      show({ mobileCards: false, actionsConfig: { ...actionsConfig, display: { mode: 'inline', maxInline: 1, maxInlineMobile: 1 } } })
       expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()
       expect(screen.queryByTestId('row-action-edit-1')).not.toBeInTheDocument()
-      expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
     })
 
     it("also in a table row on a phone, with mode 'auto'", () => {
       show({ mobileCards: false, actionsConfig: { ...actionsConfig, display: { mode: 'auto', maxInlineMobile: 1 } } })
       expect(screen.getByRole('table')).toBeInTheDocument()
-      expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()
-      expect(screen.queryByTestId('row-action-edit-1')).not.toBeInTheDocument()
+      expect(screen.getByTestId('row-action-edit-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-view-1')).not.toBeInTheDocument()
     })
 
     it('comes from the provider too', () => {
       show({ actionsConfig }, list => (
         <ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInlineMobile: 1 }}>{list}</ListDefaultsProvider>
       ))
-      expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()
-      expect(screen.queryByTestId('row-action-edit-1')).not.toBeInTheDocument()
+      expect(screen.getByTestId('row-action-edit-1')).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-view-1')).not.toBeInTheDocument()
     })
   })
 

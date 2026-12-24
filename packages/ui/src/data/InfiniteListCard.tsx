@@ -122,11 +122,15 @@ export function InfiniteListCard<TData>({
               className={cn(
                 'truncate text-xs leading-4 text-muted-foreground',
                 // CSS decides what is empty: only the rendered cell knows
-                "[&>:not(:empty)~:not(:empty)]:before:content-['_·_']"
+                '[&>:not(:empty)~:not(:empty)]:before:inline-block'
               )}
             >
               {subtitles.map(cell => (
-                <div key={cell.id} className='inline'>
+                <div
+                  key={cell.id}
+                  // The dot. ASCII only: dist escapes a "·", and Tailwind would not find the class
+                  className="inline before:mx-1.5 before:hidden before:h-0.5 before:w-0.5 before:rounded-full before:bg-current before:align-middle before:content-['']"
+                >
                   {renderCell(cell)}
                 </div>
               ))}
