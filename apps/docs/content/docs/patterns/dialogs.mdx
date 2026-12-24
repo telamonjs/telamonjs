@@ -70,9 +70,8 @@ list refreshes through `invalidates` (no `router.refresh()`). The dialogs are lo
 first open, so a list that never opens one never pays for the form code.
 
 <Callout type='warn' title='Not dialog options'>
-  `sections`, `validation` and `submitText` are **not** keys of `dialogs.*` — the form
-  always comes from `form`, and the submit labels come from the library's i18n
-  messages. To show a different set of fields per dialog, use `editOnly` on sections
+  `sections` and `validation` are **not** keys of `dialogs.*` — the form always comes
+  from `form`. To show a different set of fields per dialog, use `editOnly` on sections
   (below) or `lockedFields`.
 </Callout>
 
@@ -89,6 +88,7 @@ first open, so a list that never opens one never pays for the form code.
 | `dialogClassName` | all | Extra classes, merged **over** the `size` preset |
 | `urlParam` | all | Deep link query param — see [Deep links](#deep-links) |
 | `useTabs` | create, edit | Force tabs on or off (default: automatic) |
+| `submitText` | create, edit | Label of the submit button (`I18nText`). Default: localized "Create" / "Save" |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
 | `renderContent` | view | The dialog body |

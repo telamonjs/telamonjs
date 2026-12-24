@@ -256,6 +256,7 @@ export function ListPageDialogs<TData>({
           validation={form?.validation}
           title={resolveDialogTitle(dialogs.create.title, text)}
           description={text(dialogs.create.description)}
+          submitText={text(dialogs.create.submitText)}
           renderHeader={
             // CreateDialog headers render without item data
             dialogs.create.renderHeader as (() => ReactNode) | undefined

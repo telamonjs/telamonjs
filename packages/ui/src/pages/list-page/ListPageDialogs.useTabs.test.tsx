@@ -78,3 +78,10 @@ describe('ListPageDialogs → useTabs', () => {
     expect(seen.edit?.useTabs).toBeUndefined()
   })
 })
+
+describe('ListPageDialogs → submitText', () => {
+  it.each(['create', 'edit'] as const)('dialogs.%s.submitText labels the submit button', async mode => {
+    await renderDialogs({ [mode]: { title: 'Order', submitText: 'Send order' } }, { sections: [] }, mode)
+    expect(seen[mode]?.submitText).toBe('Send order')
+  })
+})

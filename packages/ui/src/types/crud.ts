@@ -658,6 +658,8 @@ export interface DialogConfig<T> {
   helpKey?: string
   /** Custom render function for dialog content */
   renderContent?: (item: T) => React.ReactNode
+  /** Label of the submit button, create and edit only. Default: localized "Create" / "Save" */
+  submitText?: I18nText
   /** Use tabs for sections (default: true for edit and create dialogs) */
   useTabs?: boolean
   /**
