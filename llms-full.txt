@@ -21791,6 +21791,8 @@ export function Help() {
   calls it once and the buttons give way to "Thanks for the feedback" for that article for the
   rest of the session. At the right, "Updated on" the `checkedAt` day (date-only, no time-zone
   shift). Without both, no footer.
+- **Your own line**: `footer` (any `ReactNode`, e.g. a link to your support or the version of the app)
+  stays at the bottom in both tabs, under the cards and under an article, below the footer above.
 - **Dialog help**: an article with `parent` (`{ title, href }`) is a part of a larger guide, as a
   dialog's help is part of its screen's: a "Part of the guide" banner shows under the header and
   the eyebrow reads "Dialog · `parent.title`" (unless `eyebrow` is set).
@@ -22021,6 +22023,7 @@ ignoring case and accents, and an empty state.
     extraTab: { description: 'A second tab after "On this screen"; with search, a click on it focuses its first input', type: '{ label: I18nText; content: ReactNode; search?: boolean }' },
     searchable: { description: 'A search box filtering the "On this screen" cards by title, and the header Search button (without a search extraTab)', type: 'boolean', default: 'false' },
     onFeedback: { description: '"Was this helpful?" in the footer; called once per article and session', type: '(articleId: string, helpful: boolean) => void | Promise<void>' },
+    footer: { description: 'A fixed line at the bottom, in both tabs, below "Was this helpful?"', type: 'ReactNode' },
     onRead: { description: 'Shows "Mark as read" on each article without readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     onUnread: { description: 'Shows "Mark as unread" on each article with readAt and receives its id', type: '(articleId: string) => void | Promise<void>' },
     title: { description: 'Drawer title', type: 'I18nText', default: '"Help"' },

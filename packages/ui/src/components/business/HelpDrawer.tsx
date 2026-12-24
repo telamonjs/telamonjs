@@ -107,6 +107,8 @@ export interface HelpDrawerProps {
    * the buttons give way to a thank-you line.
    */
   onFeedback?: (articleId: string, helpful: boolean) => void | Promise<void>
+  /** A fixed line at the bottom, in both tabs, below "Was this helpful?" (a link to the support, the version). */
+  footer?: ReactNode
   /** Drawer title. Default: "Help". */
   title?: I18nText
   /** Drawer width from `sm` up: `'md'` 448 px (default), `'lg'` 576 px, `'xl'` 672 px. Always full width on phones. */
@@ -349,6 +351,7 @@ function DrawerView({
   onRead,
   onUnread,
   onFeedback,
+  footer,
   linkTo,
   isCurrent,
 }: {
@@ -359,6 +362,7 @@ function DrawerView({
   onRead?: (id: string) => void
   onUnread?: (id: string) => void
   onFeedback?: HelpDrawerProps['onFeedback']
+  footer?: ReactNode
   linkTo?: (id: string) => string
   isCurrent: (link: HTMLAnchorElement) => boolean
 }) {
@@ -629,6 +633,15 @@ function DrawerView({
           {updated && <span className='text-xs text-muted-foreground'>{t('business.help.updatedOn', { date: updated })}</span>}
         </footer>
       )}
+      {footer && (
+        <div
+          data-slot='help-app-footer'
+          className='shrink-0 border-t border-border bg-background px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)]'
+          onClick={onLink}
+        >
+          {footer}
+        </div>
+      )}
     </Tabs>
   )
 }
@@ -648,6 +661,7 @@ export function HelpDrawer({
   onRead,
   onUnread,
   onFeedback,
+  footer,
   title,
   size = 'md',
 }: HelpDrawerProps) {
@@ -729,6 +743,7 @@ export function HelpDrawer({
             onRead={reloading(onRead)}
             onUnread={reloading(onUnread)}
             onFeedback={onFeedback}
+            footer={footer}
             linkTo={linkTo}
             isCurrent={link =>
               link.origin === window.location.origin && new URLSearchParams(link.search).get(param) === key

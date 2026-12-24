@@ -628,3 +628,38 @@ describe('HelpDrawer', () => {
     })
   })
 })
+
+describe('HelpDrawer footer', () => {
+  const footer = <a href='/support'>Open a ticket</a>
+  const line = () => screen.getByRole('link', { name: 'Open a ticket' }).closest('[data-slot="help-app-footer"]')
+
+  it('stays under the cards and under an article, below "Was this helpful?", outside what scrolls', () => {
+    renderDrawer('help=orders', { footer, onFeedback: vi.fn() })
+    expect(line()).toHaveClass('shrink-0', 'pb-[calc(env(safe-area-inset-bottom)+0.625rem)]')
+    openCard('Create an order')
+    const feedback = screen.getByText('Was this helpful?').closest('footer')
+    expect(feedback?.nextElementSibling).toBe(line())
+    expect(document.querySelector('[data-slot="help-body"]')).not.toContainElement(line() as HTMLElement)
+  })
+
+  it('shows in the second tab and while the articles load', async () => {
+    renderDrawer('help=orders', {
+      footer,
+      getArticles: () => new Promise(() => undefined),
+      extraTab: { label: 'Contact', content: <p>Write to us</p> },
+    })
+    expect(screen.getByTestId('help-loading')).toBeInTheDocument()
+    expect(line()).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Contact' }))
+    expect(screen.getByText('Write to us')).toBeInTheDocument()
+    expect(line()).toBeInTheDocument()
+  })
+
+  it('without it there is no line, and with it no accessibility violations', async () => {
+    const { unmount } = renderDrawer('help=orders')
+    expect(document.querySelector('[data-slot="help-app-footer"]')).not.toBeInTheDocument()
+    unmount()
+    renderDrawer('help=orders', { footer })
+    expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations()
+  })
+})
