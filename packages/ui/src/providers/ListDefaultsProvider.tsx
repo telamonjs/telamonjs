@@ -65,8 +65,19 @@ export function ListDefaultsProvider({ actionsDisplay, toolbar, children }: List
 // eslint-disable-next-line react-refresh/only-export-components -- provider + its reader hook, tied together on purpose (same as DialogDefaultsProvider)
 export function useActionsDisplay(own: ActionsDisplayConfig | undefined): ActionsDisplayConfig | undefined {
   const { actionsDisplay: fallback } = useContext(ListDefaultsContext)
-  return fallback ? { ...fallback, ...own } : own
+  return fallback ? underDefaults(fallback, own) : own
 }
+
+/**
+ * `defaults` with what `own` sets on top, field by field; an `undefined` field sets nothing.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useActionsDisplay
+export const underDefaults = <T extends object>(defaults: T, own: T | undefined): T => ({
+  ...defaults,
+  ...Object.fromEntries(Object.entries(own ?? {}).filter(([, value]) => value !== undefined)),
+})
 
 /**
  * The app's toolbar defaults, for `ListPage` to put under the list's own `toolbar`.

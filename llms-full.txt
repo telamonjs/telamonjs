@@ -3334,7 +3334,7 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `onClearFilters` | `ListPage` prop | "Clear filters" next to the chips |
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
-| `toolbar.addPosition: 'end'` | `list.toolbar` | On desktop the create button comes last, after refresh and the "⋯" menu |
+| `toolbar.addPosition` | `list.toolbar` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 
 The row never scrolls sideways nor squeezes its controls: on a desktop width where it does not
 fit (a side panel open, a narrow window, a tablet), it collapses in stages, each one only while the
@@ -10744,7 +10744,7 @@ The same provider takes `toolbar`, how every `ListPage` toolbar looks:
 | Option | Effect |
 | --- | --- |
 | `actionsMenu` | Export and Refresh in one "⋯" menu |
-| `addPosition: 'end'` | On desktop, the create button comes last, after refresh and the "⋯" menu |
+| `addPosition` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 | `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
 | `collapse` | `false` lets a row that does not fit scroll instead of collapsing |
 

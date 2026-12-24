@@ -248,10 +248,10 @@ export interface ToolbarConfig {
    */
   showAdd?: boolean
   /**
-   * `'end'`: on desktop the create button is the last control of the row, after refresh and
-   * the "⋯" menu. Default: before them. On phones it is always the last one.
+   * Where the create button sits on desktop: `'start'` (default) before refresh and the "⋯"
+   * menu, `'end'` after them, as the last control of the row. On phones it is always the last one.
    */
-  addPosition?: 'end'
+  addPosition?: 'start' | 'end'
   /**
    * Export + Refresh in one "⋯" menu instead of two buttons (less crowded
    * toolbar). A row that does not fit does this on its own (see `collapse`).

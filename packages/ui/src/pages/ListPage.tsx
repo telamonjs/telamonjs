@@ -14,6 +14,7 @@ import { withComponent } from '../utils/logger'
 import { ErrorBoundary } from '../components/utilities/ErrorBoundary'
 import type { FormSection } from '../components/forms/AdminForm'
 import { useCrudMutations } from '../hooks/useCrudMutations'
+import type { ToolbarConfig } from '../types/crud'
 import { ColumnFilterConfig } from '../types/filters'
 import type { ListPageProps, ListQueryState } from './list-page/types'
 import { useUrlSync } from '../hooks/useUrlSync'
@@ -33,7 +34,7 @@ import { ListPageDialogs } from './list-page/ListPageDialogs'
 import { useListPageExport } from './list-page/useListPageExport'
 import { applyCrudPermissions } from './list-page/apply-crud-permissions'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
-import { useToolbarDefaults } from '../providers/ListDefaultsProvider'
+import { underDefaults, useToolbarDefaults } from '../providers/ListDefaultsProvider'
 import { toSortParam } from '../data/datatable/sort-field'
 import { toListQueryParams } from '../types/pagination'
 import {
@@ -142,7 +143,7 @@ export function ListPage<TData>({
   const list = useMemo(
     () =>
       toolbarDefaults
-        ? { ...ownList, toolbar: { ...toolbarDefaults, ...ownList.toolbar } }
+        ? { ...ownList, toolbar: underDefaults<ToolbarConfig>(toolbarDefaults, ownList.toolbar) }
         : ownList,
     [ownList, toolbarDefaults]
   )

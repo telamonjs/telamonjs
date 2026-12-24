@@ -74,6 +74,14 @@ describe('ListDefaultsProvider toolbar', () => {
     expect(comesAfter(add(), screen.getByRole('button', { name: 'Refresh' }))).toBe(true)
   })
 
+  it("addPosition 'start' brings one list back; an undefined field keeps the app's default", async () => {
+    await renderList({ addPosition: 'start', showCounter: undefined }, list => (
+      <ListDefaultsProvider toolbar={{ addPosition: 'end', showCounter: false }}>{list}</ListDefaultsProvider>
+    ))
+    expect(comesAfter(screen.getByRole('button', { name: 'Refresh' }), add())).toBe(true)
+    expect(screen.queryByText('1 result')).not.toBeInTheDocument()
+  })
+
   it('a nested provider for the row actions keeps the outer toolbar', async () => {
     await renderList(undefined, list => (
       <ListDefaultsProvider toolbar={{ actionsMenu: true }}>
