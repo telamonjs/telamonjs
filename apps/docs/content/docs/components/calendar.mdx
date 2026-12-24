@@ -81,8 +81,8 @@ The ones you will use most:
 ```typescript
 interface CalendarWithEventsProps {
   events: CalendarEvent[] // Events to display (required)
-  onDateClick?: (date: Date) => void // A day cell was clicked
-  onEventClick?: (event: CalendarEvent) => void // An event chip was clicked
+  onDateClick?: (date: Date) => void // A day was clicked, anywhere in its cell
+  onEventClick?: (event: CalendarEvent) => void // An event was clicked
   defaultDate?: Date // Month shown first (default: today)
   onMonthChange?: (month: Date) => void // User navigated; gets the 1st day of the new month
   className?: string // Additional classes
@@ -92,14 +92,18 @@ interface CalendarEvent {
   id: string
   title: string
   date: Date // Day the event is shown on
-  color?: string // CSS color for the chip (default: primary)
+  color?: string // Named color or any CSS color (default: primary)
   allDay?: boolean
   description?: string
 }
 ```
 
 `CalendarWithEvents` shows one month at a time with Today / previous / next month buttons,
-up to two event chips per day and a "+N more" line for the rest. There is no week or day view.
+up to two events per day and a "+N more" button that opens the whole day in a popover.
+
+`color` takes `blue`, `green`, `gray`, `orange`, `red`, `yellow` or `purple`, or any other CSS color
+(`#3b82f6`, `teal`, `hsl(var(--chart-1))`): the event shows as a light tint of it, with readable text
+in the light and the dark theme.
 
 ---
 
@@ -364,9 +368,10 @@ export default function BookingCalendar({ bookings }: { bookings: Booking[] }) {
 - `PageUp/PageDown` - Previous/next month
 - `Home/End` - First/last day of the week
 
-`CalendarWithEvents` navigation buttons are labeled ("Previous month" / "Next month", localized),
-but day cells and event chips are clickable `div`s without keyboard focus — offer another way
-(a list or a form) to reach the same actions from the keyboard.
+In `CalendarWithEvents` each day is a group named by its full date, and today carries
+`aria-current="date"`. With `onEventClick` every event is a button named by its title, and with
+`onDateClick` the number of the day is a button named by the full date. Without the handlers nothing
+looks clickable or takes the focus.
 
 ---
 
