@@ -312,6 +312,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   Edit and delete appear in the view's footer when the row allows them; do not add your own buttons.
   `dialogs.create.submitActions` adds submit buttons ("Publish" with `values`, "Save and open" with `onSuccess`,
   "Save and new" with `keepOpen`): no second form and no `renderHeader` button for it.
+  A link to a filled form is `?create=1&type=visit` with `dialogs.create.urlDefaults: ['type']`: name only fields the
+  person will look at, never an amount, an owner or a permission.
   `dialogs.view.navigation: true` adds previous/next (Alt+Up / Alt+Down) for people who check record after record.
   When the record has its own richer dialog, `list.onRowClick: (row, { setParams }) => setParams({ order: row.id })`
   replaces the view (one click, not view + "Open"); that handler owns its URL param.

@@ -799,6 +799,15 @@ export interface CreateDialogConfig<T, TResult = T> extends DialogConfig<T> {
    * (`onSuccess`), "Save and new" (`keepOpen`). Enter submits with the main one.
    */
   submitActions?: DialogSubmitAction<T, TResult>[]
+  /**
+   * The fields a link may fill, by name: `?create=1&type=visit` with `['type']` (needs
+   * `urlParam`). Only these: a link must not preset what the person does not notice, so leave
+   * out amounts, owners and permissions. The value is converted by the type of the field and
+   * wins over `defaultValues`; an invalid one, or an option that does not exist, is ignored.
+   * They leave the address with `create` when the dialog closes, so do not reuse the name of a
+   * filter of the list.
+   */
+  urlDefaults?: string[]
 }
 
 /**

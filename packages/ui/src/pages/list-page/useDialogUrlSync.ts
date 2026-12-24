@@ -12,6 +12,8 @@ export interface DialogUrlParams {
   view?: string
   edit?: string
   create?: string
+  /** Params next to `create` that fill its form (`dialogs.create.urlDefaults`) */
+  createDefaults?: string[]
 }
 
 /** Sentinel written for the id-less create dialog (`?create=1`). */
@@ -51,7 +53,11 @@ function deriveStateFromUrl(
     if (id) return { type: 'view', id }
   }
   if (params.create && getParam(params.create)) {
-    return { type: 'create', id: null }
+    const found = (params.createDefaults ?? []).flatMap(name => {
+      const value = getParam(name)
+      return value === null ? [] : [[name, value]]
+    })
+    return { type: 'create', id: null, ...(found.length && { fromUrl: Object.fromEntries(found) }) }
   }
   return { type: null, id: null }
 }
@@ -115,6 +121,10 @@ export function useDialogUrlSync({
   // deep-link param opens its dialog on mount.
   const prevFromUrl = useRef<DialogState | undefined>(undefined)
 
+  // The params that came with a `create` link, until they leave the address with it. Not those of
+  // a dialog the button opened: a param of that name is then someone else's (a filter).
+  const linked = useRef<string[]>([])
+
   // The deferred close write must use the CURRENT params (a sibling `?tab`/`?page`
   // may have changed during the delay), not the snapshot of the closing render.
   const setParamsRef = useRef(setParams)
@@ -127,6 +137,8 @@ export function useDialogUrlSync({
 
     if (dialogStateEquals(desiredFromUrl, state)) {
       prevFromUrl.current = desiredFromUrl
+      if (state.type === 'create' && state.fromUrl) linked.current = Object.keys(state.fromUrl)
+      else if (state.type !== 'create') linked.current = []
       return undefined
     }
 
@@ -186,6 +198,7 @@ export function useDialogUrlSync({
         updates[params.create] =
           state.type === 'create' ? CREATE_SENTINEL : undefined
       }
+      if (state.type !== 'create') for (const name of linked.current) updates[name] = undefined
       // `push` when opening/switching to a URL-representable dialog so it gets a
       // history entry → the browser Back button closes it. `replace` when closing
       // (state.type === null) or switching to a dialog the URL can't represent
@@ -224,7 +237,7 @@ export function useDialogUrlSync({
   const dropCreate = () => {
     const url = new URL(window.location.href)
     if (!params.create || !url.searchParams.has(params.create)) return
-    url.searchParams.delete(params.create)
+    for (const name of [params.create, ...linked.current]) url.searchParams.delete(name)
     window.history.replaceState(null, '', url)
   }
   return { dropCreate }

@@ -15,7 +15,8 @@ export type DialogState =
   /** `replace`: reached from another record of the same dialog, so no history entry */
   | { type: 'view'; id: string; replace?: boolean }
   | { type: 'edit'; id: string }
-  | { type: 'create'; id: null }
+  /** `fromUrl`: the `urlDefaults` params of the link that opened it, as written there */
+  | { type: 'create'; id: null; fromUrl?: Record<string, string> }
 
 export const CLOSED_DIALOG: DialogState = { type: null, id: null }
 

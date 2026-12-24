@@ -79,6 +79,7 @@ export function useListPageDialogs<TData>({
             view: dialogs?.view?.urlParam,
             edit: dialogs?.edit?.urlParam,
             create: dialogs?.create?.urlParam,
+            createDefaults: dialogs?.create?.urlDefaults,
           }
         : {},
     [
@@ -86,6 +87,7 @@ export function useListPageDialogs<TData>({
       dialogs?.view?.urlParam,
       dialogs?.edit?.urlParam,
       dialogs?.create?.urlParam,
+      dialogs?.create?.urlDefaults,
     ]
   )
   const { dropCreate } = useDialogUrlSync({ params: urlParams, state: dialogState, dispatch, rootRef })
@@ -120,6 +122,7 @@ export function useListPageDialogs<TData>({
     [rowById, selectedViewEntityId]
   )
   const createDialogOpen = dialogState.type === 'create'
+  const createFromUrl = dialogState.type === 'create' ? dialogState.fromUrl : undefined
 
   // onOpenChange adapters: Radix only ever calls these with `false` (closing);
   // the `true` branch is defensive (reopen the dialog for the current id).
@@ -303,6 +306,7 @@ export function useListPageDialogs<TData>({
     selectedViewEntityId,
     // Create dialog
     createDialogOpen,
+    createFromUrl,
     setCreateDialogOpen,
     dropCreate,
     // Openers (consumed by useListPageActions)

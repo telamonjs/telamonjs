@@ -3740,6 +3740,7 @@ first open, so a list that never opens one never pays for the form code.
 | `submitText` | create, edit | Label of the submit button (`I18nText`). Default: localized "Create" / "Save" |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
 | `submitActions` | create | More submit buttons ("Publish", "Save and new") — see [More submit buttons](#more-submit-buttons-submitactions) |
+| `urlDefaults` | create | The fields a link may fill — see [A link that fills the form](#a-link-that-fills-the-form-urldefaults) |
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
 | `renderContent` | view | The dialog body |
 | `portal` | view | Grid launcher + rail instead of `renderContent` — see [Portal view](#portal-view-6-sections) |
@@ -3824,6 +3825,26 @@ Closing a create or edit dialog with a dirty form — Cancel, ESC, click outside
   with X/ESC replaces the entry instead.
 - Other params (`?tab`, `?page`, `?sort`, filters) are preserved.
 - If several are present, `edit` wins over `view`, which wins over `create`.
+
+#### A link that fills the form (`urlDefaults`)
+
+`/admin/tasks?create=1&type=visit&client=7` opens "New task" with the type and the client chosen:
+
+```tsx
+create: { title: 'New task', urlParam: 'create', urlDefaults: ['type', 'client'] }
+```
+
+- **Only the fields you name.** Anyone can write a link, and the person who opens it reads the fields
+  they came to fill, not all of them. Leave out what would hurt if nobody noticed it: an amount, an
+  owner, a permission, a flag that sends an e-mail.
+- The param has the name of the field, and the value is converted by its type: `number`, `float`,
+  `currency`, `range`, `boolean` (`true`/`1`, `false`/`0`), `date` (`YYYY-MM-DD`), `datetime` (ISO),
+  `time` (`HH:mm`), text, and `relationship`/`radio` (the option has to be in what `loadField`
+  resolves). An invalid value is ignored, and so are the other types, `hidden` and `password`, and a
+  name that is not a field of the create form.
+- The values win over `defaultValues`.
+- They leave the address together with `create` when the dialog closes, so the next "New" starts
+  clean. Do not name a param the list uses for a filter: closing the dialog would clear it.
 
 ---
 

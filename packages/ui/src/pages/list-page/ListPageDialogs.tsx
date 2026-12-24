@@ -15,6 +15,7 @@ import {
   actionGranted,
   actionVisible,
 } from '../../components/data/action-access'
+import { useUrlDefaults } from './url-defaults'
 import { resolveDialogTitle } from '../../components/dialog/resolve-dialog-title'
 import { withComponent } from '../../utils/logger'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
@@ -88,6 +89,8 @@ interface ListPageDialogsProps<TData> {
   handleViewDialogDelete: () => Promise<void>
   // CreateDialog
   createDialogOpen: boolean
+  /** `dialogs.create.urlDefaults` of the link that opened it */
+  createFromUrl?: Record<string, string>
   setCreateDialogOpen: (open: boolean) => void
   /** Before the `onSuccess` of a submit action, which may navigate */
   dropCreateFromUrl?: () => void
@@ -127,6 +130,7 @@ export function ListPageDialogs<TData>({
   handleViewDialogEdit,
   handleViewDialogDelete,
   createDialogOpen,
+  createFromUrl,
   setCreateDialogOpen,
   dropCreateFromUrl,
   createSubmitValues,
@@ -137,6 +141,7 @@ export function ListPageDialogs<TData>({
   const editMounted = useEverOpened(editDialogOpen)
   const viewMounted = useEverOpened(viewDialogOpen)
   const createMounted = useEverOpened(createDialogOpen)
+  const createDefaults = useUrlDefaults(createFromUrl, formSections, dialogs?.create?.defaultValues)
   /**
    * Shape the integrated dialogs operate on. The dialog components require
    * `Record<string, unknown>` data, while TData is unconstrained — the
@@ -272,7 +277,7 @@ export function ListPageDialogs<TData>({
       {/* CreateDialog (integrated modal for create action) */}
       {dialogs?.create && mutations && createMounted && (
         <CreateDialog<DialogData>
-          open={createDialogOpen}
+          open={createDialogOpen && createDefaults.ready}
           onOpenChange={setCreateDialogOpen}
           onSubmitValues={createSubmitValues}
           sections={formSections}
@@ -291,7 +296,7 @@ export function ListPageDialogs<TData>({
           dialogClassName={dialogs.create.dialogClassName}
           dialogHeight={dialogs.create.dialogHeight}
           useTabs={dialogs.create.useTabs ?? form?.useTabs}
-          defaultValues={dialogs.create.defaultValues}
+          defaultValues={createDefaults.values}
           onFieldChange={form?.onFieldChange}
           onSuccess={() => {
             // The dialog closes without waiting: the refresh runs in the background and
