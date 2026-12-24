@@ -121,17 +121,25 @@ export function RailShell({
   const active = useMemo(() => ({ areaId: routeAreaId, href: activeHref }), [routeAreaId, activeHref])
 
   // What the user picked (area in the panel, Work/Configure) and the open
-  // layers last until the route changes; adjusted during render, not in an effect.
+  // layers last until the place in the menu changes; adjusted during render, not in an effect.
   const [picked, setPicked] = useState<{ areaId?: string; config?: boolean }>({})
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const routeKey = `${pathname}?${search}|${navigation.activeAreaId ?? ''}`
-  const [prevRouteKey, setPrevRouteKey] = useState(routeKey)
-  if (routeKey !== prevRouteKey) {
-    setPrevRouteKey(routeKey)
-    setPicked({})
-    setOverlayOpen(false)
-    setDrawerOpen(false)
+  // A query that is no other menu item (a list's sort) is not another place, nor are
+  // areas that arrive later: there the place changes without the route.
+  const route = `${pathname}?${search}|${navigation.activeHref ?? ''}|${navigation.activeAreaId ?? ''}`
+  const place = activeHref === undefined && routeAreaId === undefined ? null : `${activeHref}|${routeAreaId}`
+  const [prev, setPrev] = useState({ pathname, route, place })
+  if (route !== prev.route || place !== prev.place) {
+    setPrev({ pathname, route, place })
+    if (
+      pathname !== prev.pathname ||
+      (route !== prev.route && prev.place !== null && place !== prev.place)
+    ) {
+      setPicked({})
+      setOverlayOpen(false)
+      setDrawerOpen(false)
+    }
   }
 
   const shownArea = areas.find(a => a.id === (picked.areaId ?? routeAreaId)) ?? areas[0]

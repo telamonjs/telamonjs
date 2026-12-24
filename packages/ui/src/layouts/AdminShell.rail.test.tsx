@@ -119,7 +119,9 @@ function renderRail(overrides: Partial<AdminShellProps> = {}, nav: Partial<Admin
     ...overrides,
   }
   const view = render(<AdminShell {...props} />, { wrapper: withAppMessages({}) })
-  return { ...view, rerenderRail: () => view.rerender(<AdminShell {...props} />) }
+  const rerenderRail = (next: Partial<AdminNavigation> = {}) =>
+    view.rerender(<AdminShell {...props} navigation={{ ...navigation, ...nav, ...next }} />)
+  return { ...view, rerenderRail }
 }
 
 const rail = () => screen.getByRole('navigation', { name: 'Areas' })
@@ -131,6 +133,7 @@ const nextTick = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 describe('AdminShell rail layout', () => {
   beforeEach(() => {
     mockPathname = '/admin/sales/orders'
+    mockSearch = ''
     localStorage.clear()
   })
 
@@ -517,6 +520,90 @@ describe('AdminShell rail layout', () => {
       mockPathname = '/admin/sales/quotes'
       rerenderRail()
       expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
+    })
+
+    describe('a change of the query alone', () => {
+      const hub: NavigationArea = {
+        id: 'hub',
+        title: 'Hub',
+        icon: 'Home',
+        items: [
+          { id: 'a', type: 'single', title: 'Section A', href: '/admin/hub?tab=a' },
+          { id: 'b', type: 'single', title: 'Section B', href: '/admin/hub?tab=b' },
+        ],
+      }
+
+      it('that is no other menu item (a list keeping its sort in the URL) leaves the picked area', async () => {
+        const user = userEvent.setup()
+        const { rerenderRail } = renderRail()
+        await user.click(railButton(/^Inventory/))
+        mockSearch = 'sortBy=createdAt'
+        rerenderRail()
+        expect(screen.getByRole('heading', { name: 'Inventory' })).toBeInTheDocument()
+      })
+
+      it('leaves the overlay open', async () => {
+        const user = userEvent.setup()
+        const { rerenderRail } = renderRail()
+        fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+        await user.click(railButton(/^Inventory/))
+        mockSearch = 'sortBy=createdAt'
+        rerenderRail()
+        expect(screen.getByRole('dialog', { name: 'Inventory' })).toBeInTheDocument()
+      })
+
+      it('leaves the drawer open', async () => {
+        const user = userEvent.setup()
+        const { rerenderRail } = renderRail()
+        await user.click(screen.getByRole('button', { name: 'Open menu' }))
+        mockSearch = 'sortBy=createdAt'
+        rerenderRail()
+        expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument()
+      })
+
+      it('from one menu item to another is a navigation', async () => {
+        const user = userEvent.setup()
+        mockPathname = '/admin/hub'
+        mockSearch = 'tab=a'
+        const { rerenderRail } = renderRail({}, { areas: [sales, hub] })
+        await user.click(railButton(/^Sales/))
+        mockSearch = 'tab=b'
+        rerenderRail()
+        expect(screen.getByRole('heading', { name: 'Hub' })).toBeInTheDocument()
+      })
+
+      it('is a navigation too when the app says it with activeHref, even a render later', async () => {
+        const user = userEvent.setup()
+        mockPathname = '/admin/hub'
+        const { rerenderRail } = renderRail({}, { areas: [sales, hub], activeHref: '/admin/hub?tab=a' })
+        await user.click(railButton(/^Sales/))
+        mockSearch = 'section=b'
+        rerenderRail()
+        rerenderRail({ activeHref: '/admin/hub?tab=b' })
+        expect(screen.getByRole('heading', { name: 'Hub' })).toBeInTheDocument()
+      })
+    })
+
+    it('areas that arrive or change after the first render keep what the user picked', async () => {
+      const user = userEvent.setup()
+      const { rerenderRail } = renderRail({}, { areas: [inventory, audit] })
+      await user.click(railButton(/^Audit/))
+      // the area of the route arrives: the active item goes from none to one
+      rerenderRail({ areas: [sales, inventory, audit] })
+      expect(screen.getByRole('heading', { name: 'Audit' })).toBeInTheDocument()
+      // and a query change after that is still no navigation
+      mockSearch = 'sortBy=createdAt'
+      rerenderRail({ areas: [sales, inventory, audit] })
+      expect(screen.getByRole('heading', { name: 'Audit' })).toBeInTheDocument()
+    })
+
+    it('an activeHref the app only knows later keeps what the user picked', async () => {
+      const user = userEvent.setup()
+      mockPathname = '/admin/elsewhere'
+      const { rerenderRail } = renderRail()
+      await user.click(railButton(/^Audit/))
+      rerenderRail({ activeHref: '/admin/inventory/transfers' })
+      expect(screen.getByRole('heading', { name: 'Audit' })).toBeInTheDocument()
     })
 
     it('the collapsed state persists in localStorage and survives a remount', () => {
