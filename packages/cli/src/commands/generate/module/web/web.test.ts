@@ -466,8 +466,18 @@ describe('planWeb — single-file messages and menu', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/plots/[id]/page.tsx'), 'utf-8')
     expect(page).toMatch(/<AdminTabs\s/)
     expect(page).not.toContain('AdminPortal')
-    expect(page).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
-    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),?\s*\}\)/)
+    expect(page).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*permission,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
+    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: sorted\.map\(\(t\) => t\.id\),?\s*\}\)/)
+  })
+
+  // AdminTabs/AdminPortal hide a denied tab and replace a ?tab= that names it (ui: tab-permission-url.test.tsx);
+  // a page that filters first hides the denied ones from them, and the address keeps the old tab
+  it.each(['plots', 'communities', 'territories'])('%s: the hub hands every tab and its permission to the ui, and filters none', name => {
+    const page = readFileSync(join(root, `apps/web/src/app/admin/${name}/[id]/page.tsx`), 'utf-8')
+    expect(page).not.toContain('.filter(')
+    expect(page).not.toContain('t.permission')
+    // sorted into a copy: tabs.ts exports the list
+    expect(page).toContain('const sorted = [')
   })
 
   it("detail.layout 'rail': the sections on a rail with icons (AdminPortal), the one-line header above it", () => {
@@ -476,11 +486,11 @@ describe('planWeb — single-file messages and menu', () => {
     expect(page.indexOf('<DetailHeader')).toBeLessThan(page.indexOf('<AdminPortal'))
     const portal = page.slice(page.indexOf('<AdminPortal'), page.indexOf('/>', page.indexOf('mobileFill')))
     // detail.defaultTab: no ?tab opens the data section, the "All sections" launcher is ?tab=all (null); a list scrolls inside its panel on mobile
-    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: visible\.map\(\(t\) => t\.id\),\s*allowNone: true,\s*defaultTab: 'data',?\s*\}\)/)
+    expect(page).toMatch(/useTabUrlSync\(\{\s*tabs: sorted\.map\(\(t\) => t\.id\),\s*allowNone: true,\s*defaultTab: 'data',?\s*\}\)/)
     expect(portal).toContain('keepAlive={false}')
     expect(portal).toContain('mobileFill')
     // the tab components pad themselves (DataTab) or are lists: full-bleed panels
-    expect(portal).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*color,\s*padded: false,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
+    expect(portal).toMatch(/\(\{\s*value,\s*label,\s*icon,\s*color,\s*permission,\s*padded: false,\s*content: <Tab id=\{id\} \/>,?\s*\}\)/)
   })
 
   it('the view header\'s "Open record" carries the arrow of the row action', () => {

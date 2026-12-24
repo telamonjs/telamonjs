@@ -113,6 +113,10 @@ The `notes` stub has none until you add one (`DetailTab` also takes `color`, the
 icon's color on the rail). A `tabs.ts` created before icons receives its new
 lines without an `icon`, so it keeps type-checking.
 
+A tab whose `permission` the user lacks is hidden by `AdminTabs` (or `AdminPortal`)
+through the app's `PermissionsProvider`, and a `?tab=` link that names it is replaced
+by the tab shown.
+
 With `detail: { tabs, layout: 'rail' }`, `[id]/page.tsx` renders the same tabs
 as a vertical rail with icons under the same one-line header, opening on the
 "All sections" launcher (with `defaultTab: 'data'` it opens on that section
@@ -122,17 +126,18 @@ sub-resource's):
 
 ```tsx
   const { activeTab, setTab } = useTabUrlSync({
-    tabs: visible.map((t) => t.id),
+    tabs: sorted.map((t) => t.id),
     allowNone: true,
   })
   ...
       <AdminPortal
-        tabs={visible.map(
-          ({ id: value, label, icon, color, component: Tab }) => ({
+        tabs={sorted.map(
+          ({ id: value, label, icon, color, permission, component: Tab }) => ({
             value,
             label,
             icon,
             color,
+            permission,
             padded: false,
             content: <Tab id={id} />,
           })

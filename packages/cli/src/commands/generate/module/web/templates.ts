@@ -1478,10 +1478,8 @@ export function renderDetailPage(mod: NormalizedModule): string {
 ${reactImport}import { useParams } from 'next/navigation'
 import { ${query} } from '@tanstack/react-query'
 import { ${ui} } from '@telamonjs/ui'
-${editable ? "import { useTelamonjsT } from '@telamonjs/ui/i18n'\n" : ''}import { useSession } from '@/hooks/use-session'
-import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
-${editable ? "import { getIcon } from '@/lib/icons'\n" : ''}import { can } from '@/lib/permissions'
-import { ${config}, header, openRecord } from '../config'
+${editable ? "import { useTelamonjsT } from '@telamonjs/ui/i18n'\n" : ''}${editable ? "import { useSession } from '@/hooks/use-session'\n" : ''}import { ${apiVar(mod)} } from '@/lib/api/${clientFile(apiVar(mod))}'
+${editable ? "import { getIcon } from '@/lib/icons'\nimport { can } from '@/lib/permissions'\n" : ''}import { ${config}, header, openRecord } from '../config'
 import { tabs } from './tabs'
 ${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
 // The detail hub of a ${mod.name} record: a one-line header from its view dialog's (name, second line,
@@ -1489,14 +1487,12 @@ ${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
 // It reads the list's final config (config.custom.tsx included): the view dialog's header and fetch${editable ? ', the edit dialog' : ''}.
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useSession()
-  const { data } = useQuery(${detailQuery(mod)})
+${editable ? '  const { user } = useSession()\n' : ''}  const { data } = useQuery(${detailQuery(mod)})
   const viewHeader = ${config}.dialogs?.view?.headerConfig ?? header
 ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor color' : ''} in its DetailTab: read as optional
-  const visible = (tabs as Array<(typeof tabs)[number] & { icon?: string${rail ? "; color?: PortalItem['color']" : ''} }>)
-    .filter((t) => !t.permission || can(user, t.permission))
-    .sort((a, b) => a.order - b.order)
-  const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id)${rail ? ', allowNone: true' : ''}${rail && mod.detail?.defaultTab ? `, defaultTab: ${q(mod.detail.defaultTab)}` : ''} })
+  const sorted = [...(tabs as Array<(typeof tabs)[number] & { icon?: string${rail ? "; color?: PortalItem['color']" : ''} }>)].sort((a, b) => a.order - b.order)
+  // every tab, with its permission: ${rail ? 'AdminPortal' : 'AdminTabs'} hides the denied ones and corrects a ?tab= that names one
+  const { activeTab, setTab } = useTabUrlSync({ tabs: sorted.map((t) => t.id)${rail ? ', allowNone: true' : ''}${rail && mod.detail?.defaultTab ? `, defaultTab: ${q(mod.detail.defaultTab)}` : ''} })
 
   return (
     <ShellPage>
@@ -1513,13 +1509,13 @@ ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor co
 ${rail ? `      {/* no ?tab: ${mod.detail?.defaultTab ? `the ${mod.detail.defaultTab} section, the "All sections" launcher at ?tab=all` : 'the "All sections" launcher'}. A section mounts only while open, a list scrolls
           inside it on mobile; full-bleed panels: the tab components pad themselves or are lists */}
       <AdminPortal
-        tabs={visible.map(({ id: value, label, icon, color, component: Tab }) => ({ value, label, icon, color, padded: false, content: <Tab id={id} /> }))}
+        tabs={sorted.map(({ id: value, label, icon, color, permission, component: Tab }) => ({ value, label, icon, color, permission, padded: false, content: <Tab id={id} /> }))}
         value={activeTab}
         onValueChange={setTab}
         keepAlive={false}
         mobileFill
       />` : `      <AdminTabs
-        tabs={visible.map(({ id: value, label, icon, component: Tab }) => ({ value, label, icon, content: <Tab id={id} /> }))}
+        tabs={sorted.map(({ id: value, label, icon, permission, component: Tab }) => ({ value, label, icon, permission, content: <Tab id={id} /> }))}
         value={activeTab}
         onValueChange={setTab}
       />`}${editDialog}

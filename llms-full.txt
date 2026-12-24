@@ -10407,16 +10407,17 @@ like this:
 ```tsx
 import { AdminPortal, DetailHeader, ShellPage, useTabUrlSync } from '@telamonjs/ui'
 
-const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), allowNone: true })
+const { activeTab, setTab } = useTabUrlSync({ tabs: tabs.map((t) => t.id), allowNone: true })
 
 <ShellPage>
   <DetailHeader item={data ?? null} config={header} maximizable />
   <AdminPortal
-    tabs={visible.map(({ id: value, label, icon, color, component: Tab }) => ({
+    tabs={tabs.map(({ id: value, label, icon, color, permission, component: Tab }) => ({
       value,
       label,
       icon,
       color,
+      permission,
       padded: false,
       content: <Tab id={id} />,
     }))}
