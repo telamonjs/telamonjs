@@ -195,6 +195,20 @@ describe('createApp — generated app structure', () => {
   })
 })
 
+// @telamonjs/ui brings its own Radix with caret ranges: an exact version here splits
+// from it at the next Radix release, and two copies do not share the stack of open layers
+// (a confirm opened over a dialog loses the focus).
+describe('templates — no Radix of their own', () => {
+  const templates = join(dirname(fileURLToPath(import.meta.url)), '../../templates')
+
+  it.each(['app', 'monorepo/apps/web-overlay'])('%s declares no @radix-ui package', dir => {
+    const pkg = JSON.parse(readFileSync(join(templates, dir, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>
+    const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+    expect(names).toContain('@telamonjs/ui')
+    expect(names.filter(name => name.startsWith('@radix-ui/'))).toEqual([])
+  })
+})
+
 describe('createApp — MySQL on a custom port', () => {
   it('ships no PostgreSQL migrations and maps the custom host port to the image port', async () => {
     const workDir = mkdtempSync(join(tmpdir(), 'telamonjs-create-mysql-'))

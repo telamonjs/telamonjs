@@ -27,7 +27,7 @@ const unionBody = read('packages/ui/src/field-system/field-registry.ts').match(/
 if (!unionBody) throw new Error('check-facts: FieldType union not found in field-registry.ts')
 const FIELD_TYPE_COUNT = new Set(unionBody.match(/'[^']+'/g)).size
 
-const PNPM_BUILTINS = new Set(['add', 'install', 'i', 'remove', 'rm', 'update', 'up', 'exec', 'dlx', 'create', 'init', 'why', 'list', 'ls', 'link', 'unlink', 'store', 'publish', 'pack', 'outdated', 'audit', 'prune', 'rebuild', 'setup', 'env', 'config', 'import', 'patch', 'approve-builds', 'licenses', 'deploy', 'fetch', 'recursive', 'version'])
+const PNPM_BUILTINS = new Set(['add', 'dedupe', 'install', 'i', 'remove', 'rm', 'update', 'up', 'exec', 'dlx', 'create', 'init', 'why', 'list', 'ls', 'link', 'unlink', 'store', 'publish', 'pack', 'outdated', 'audit', 'prune', 'rebuild', 'setup', 'env', 'config', 'import', 'patch', 'approve-builds', 'licenses', 'deploy', 'fetch', 'recursive', 'version'])
 // Bins `pnpm <bin>` runs as a fallback when no script has that name.
 const PNPM_BINS = new Set(['prisma', 'next', 'tsc', 'vitest', 'eslint', 'prettier', 'changeset', 'telamonjs', 'create-telamonjs-app', 'tsx', 'nest', 'storybook', 'fumadocs-mdx'])
 const ROOT_SCRIPTS = scriptsOf('package.json')
