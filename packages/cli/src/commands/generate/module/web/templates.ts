@@ -377,7 +377,7 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
     case 'boolean':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) => <Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />,\n  },`
     case 'date':
-      return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => formatDay(${v}) },`
+      return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => <DayCell value={${v}} /> },`
     case 'decimal':
       return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`, "''")},\n  },`
     default:
@@ -446,15 +446,12 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
     case 'boolean':
       return `msg(${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no')`
     case 'money':
-      // ponytail: a stat value is not a component (no useFormat): the field's currency, else plain units
-      return guard(
-        `(${v} / 100).toLocaleString(undefined, ${f.currency ? `{ style: 'currency', currency: ${q(f.currency)} }` : '{ minimumFractionDigits: 2, maximumFractionDigits: 2 }'})`
-      )
+      // a stat value is not a component (no useFormat): fmtText, resolved where it is drawn
+      return guard(`fmtText.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`)
     case 'decimal':
       return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
     case 'date':
-      // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself, as the list cell
-      return guard(`${v}.slice(0, 10).split('-').reverse().join('/')`)
+      return guard(`fmtText.civilDate(${v})`)
     default:
       return v
   }
@@ -570,10 +567,11 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
     ? `import { ${uiValues.join(', ')}, ${uiTypes.map(t => `type ${t}`).join(', ')} } from '@telamonjs/ui'`
     : `import type { ${uiTypes.join(', ')} } from '@telamonjs/ui'`
   const empty = mod.list.empty
-  const formatDay = columns.some(f => f.type === 'date')
+  const dayCell = columns.some(f => f.type === 'date')
   const dateTimeCell = columns.some(f => f.type === 'datetime')
   const moneyCell = columns.some(f => f.type === 'money')
-  const usesFormat = dateTimeCell || moneyCell || record.usesFormat
+  const usesFormat = dayCell || dateTimeCell || moneyCell || record.usesFormat
+  const usesFmtText = field(mod, mod.display).type === 'date' || mod.view.stats.some(name => ['date', 'money'].includes(field(mod, name).type))
   const edits = formFields.flatMap(f => {
     const value = editValue(f)
     return value ? [`${f.column}: ${value}`] : []
@@ -641,7 +639,7 @@ ${[...openLoaders].map(([name, { loader }]) => `export const ${name} = savedAsLi
 
 ${mod.detail ? "import Link from 'next/link'\n" : ''}${ro ? '' : "import { z } from 'zod'\n"}${uiImport}
 import { DetailCard } from '@telamonjs/ui/detail'
-import { msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''}${textLabels ? ', type I18nText' : ''} } from '@telamonjs/ui/i18n'
+import { ${usesFmtText ? 'fmtText, ' : ''}msg${usesMsgComponent ? ', Msg' : ''}${usesFormat ? ', useFormat' : ''}${textLabels ? ', type I18nText' : ''} } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { ${api}, type ${Entity} } from '@/lib/api/${clientFile(api)}'
 ${enumImport(mod, formFields, sharedPackage)}${[...parentImports, ...openImports].map(i => `${i}\n`).join('')}${slot(preset, 'config.imports', mod)}import { customize } from './config.custom'
@@ -657,10 +655,12 @@ ${zod.map(({ f, pre, schema }) => `  ${f.column}: z.preprocess(${pre}, ${schema}
 
 export type ${formDataType(mod)} = z.infer<typeof validationSchema>
 `}${optionLoaders.length ? `\n${optionLoaders.join('\n\n')}\n` : ''}${
-    formatDay
+    dayCell
       ? `
-// 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
-const formatDay = (value: string | null) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '')
+/** A calendar day in the app's language, the same day in every time zone. */
+function DayCell({ value }: { value: string | null }) {
+  return <>{useFormat().civilDate(value)}</>
+}
 `
       : ''
   }${
@@ -1410,7 +1410,7 @@ ${entries.map(e => `  ${e}`).join('\n')}
 }
 
 /**
- * The text that names a row `v`: its display field (an enum's label), or the parent's
+ * The text that names a row `v`: its display field (an enum's label, a day in the app's language), or the parent's
  * display for a ref display. `empty`: the expression for a row without an optional one.
  */
 function displayValue(mod: NormalizedModule, v: string, empty?: string): string {
@@ -1424,6 +1424,7 @@ function displayValue(mod: NormalizedModule, v: string, empty?: string): string 
     const label = `msg(\`${mod.name}.options.${display.name}.\${${value}}\`)`
     return display.optional ? `${value} === null ? ${empty ?? "''"} : ${label}` : label
   }
+  if (display.type === 'date') return display.optional && empty ? `${value} === null ? ${empty} : fmtText.civilDate(${value})` : `fmtText.civilDate(${value})`
   if (!display.optional) return `String(${value})`
   return empty ? `${value} === null ? ${empty} : String(${value})` : `String(${value} ?? '')`
 }
@@ -1548,8 +1549,8 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
     case 'boolean':
       return `<Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />`
     case 'date':
-      // 'YYYY-MM-DD' → DD/MM/YYYY from the string itself: a Date would shift the day west of UTC
-      return guard(`${v}.slice(0, 10).split('-').reverse().join('/')`)
+      // a calendar day: no time zone applied, so it never shifts
+      return guard(`format.civilDate(${v})`)
     case 'decimal':
       return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
     default:
@@ -1568,8 +1569,8 @@ function recordFields(mod: NormalizedModule, indent: string) {
   const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')) && !inHeader.has(f.name))
   return {
     usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean' || (f.type === 'ref' && !!f.ref.displayOptions)),
-    // instants and money in the app's locale, time zone and currency
-    usesFormat: shown.some(f => f.type === 'datetime' || f.type === 'money'),
+    // days, instants and money in the app's locale, time zone and currency
+    usesFormat: shown.some(f => f.type === 'date' || f.type === 'datetime' || f.type === 'money'),
     fields: shown.map(f => `${indent}{ name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`),
   }
 }

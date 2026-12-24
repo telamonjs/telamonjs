@@ -4,8 +4,9 @@
  * the real @telamonjs/ui, `telamonjs lint` on it, and idempotency.
  */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import { z } from 'zod'
@@ -1150,6 +1151,103 @@ describe('planWeb — an enum display shows its label, never the code', () => {
   it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
     typeCheckWeb(join(root, 'apps/web'))
     expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
+describe('planWeb — dates and money follow the app language', () => {
+  let root: string
+  const file = (rel: string) => readFileSync(join(root, 'apps/web/src/app/admin/bills', rel), 'utf-8')
+
+  beforeAll(async () => {
+    root = copyFixture()
+    writeFileSync(
+      join(root, 'telamonjs/modules/bills.ts'),
+      `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'bills',
+  model: 'Bill',
+  label: { one: 'Bill', other: 'Bills' },
+  display: 'issuedOn',
+  fields: {
+    issuedOn: { type: 'date', label: 'Issued on' },
+    dueOn: { type: 'date', label: 'Due on' },
+    paidOn: { type: 'date', label: 'Paid on', optional: true },
+    postedOn: { type: 'date', label: 'Posted on', optional: true },
+    total: { type: 'money', label: 'Total' },
+    fee: { type: 'money', label: 'Fee', currency: 'USD', optional: true },
+  },
+  view: { stats: ['dueOn', 'paidOn', 'total', 'fee'] },
+  detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] },
+})
+`
+    )
+    ;(await plan(root)).apply()
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+
+  // The generated files themselves, rendered with the ui's real formatters. The day
+  // is midnight UTC: west of Greenwich, a shifted one would read as the 7th.
+  it.each([
+    ['pt-BR', 'America/Los_Angeles', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00'],
+    ['pt-BR', 'Asia/Tokyo', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00'],
+    ['en', 'America/Los_Angeles', '03/08/2026', 'R$1,234.50', '$5.00'],
+    ['es', 'America/Los_Angeles', '08/03/2026', '1234,50 BRL', '5,00 US$'],
+  ])('%s in %s: the column, the header and the body of the view, the data tab', async (locale, timeZone, day, total, fee) => {
+    // the instances the ui itself resolves: one React, one next-intl
+    const fromUi = createRequire(join(cliRoot, 'node_modules/@telamonjs/ui/package.json'))
+    const React = fromUi('react')
+    const i18n = await import('@telamonjs/ui/i18n')
+    const { NextIntlClientProvider } = await import(pathToFileURL(fromUi.resolve('next-intl')).href)
+    const bill = { id: 'b1', issuedOn: '2026-03-08', dueOn: '2026-03-08', paidOn: null, postedOn: '2026-03-08T00:00:00.000Z', total: 123450, fee: 500 }
+
+    const run = (rel: string, modules: Record<string, unknown>) => {
+      const js = ts.transpileModule(file(rel), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
+      const exports: Record<string, unknown> = {}
+      const known: Record<string, unknown> = { react: React, 'react/jsx-runtime': fromUi('react/jsx-runtime'), zod: { z }, '@telamonjs/ui/i18n': i18n, ...modules }
+      new Function('require', 'exports', js)((id: string) => known[id] ?? {}, exports)
+      return exports
+    }
+    // stands for the card: its values, one per line
+    const DetailCard = ({ fields }: { fields: Array<{ name: string; value: unknown }> }) =>
+      React.createElement('dl', null, ...fields.map(f => React.createElement('dd', { key: f.name }, `${f.name}=`, f.value)))
+    const Text = ({ value }: { value: unknown }) => i18n.useText()(value as string)
+    const html = (node: unknown) =>
+      (fromUi('react-dom/server').renderToStaticMarkup(
+        React.createElement(
+          NextIntlClientProvider,
+          { locale, timeZone, messages: i18n.telamonjsMessages[locale as 'en'] },
+          React.createElement(i18n.TelamonjsI18nProvider, { currency: 'BRL' }, node)
+        )
+      ) as string).replace(/\u00a0/g, ' ')
+
+    type Bill = typeof bill
+    const config = run('config.tsx', { '@telamonjs/ui/detail': { DetailCard }, '@/lib/icons': { getIcon: () => () => null }, '@/lib/api/bills-client': { billsApi: {} }, './config.custom': { customize: (c: unknown) => c } }) as {
+      columns: Array<{ accessorKey: string; cell: (ctx: { row: { original: Bill } }) => unknown }>
+      header: { title: (item: Bill) => unknown; stats: { items: Array<{ value: (item: Bill) => unknown }> } }
+      billsConfig: { dialogs: { view: { renderContent: (item: Bill) => unknown } } }
+    }
+    const cell = (key: string) => html(config.columns.find(c => c.accessorKey === key)?.cell({ row: { original: bill } }))
+    expect([cell('dueOn'), cell('paidOn'), cell('postedOn')]).toEqual([day, '', day])
+
+    expect(html(React.createElement(Text, { value: config.header.title(bill) }))).toBe(day)
+    const stats = config.header.stats.items.map(s => s.value(bill))
+    expect(stats[1]).toBeNull()
+    expect([0, 2, 3].map(i => html(React.createElement(Text, { value: stats[i] })))).toEqual([day, total, fee])
+
+    const view = config.billsConfig.dialogs.view.renderContent
+    expect(html(view(bill))).toContain(`postedOn=${day}`)
+    const { DataTab } = run('_components/DataTab.tsx', {
+      '@tanstack/react-query': { useQuery: () => ({ data: bill }) },
+      '@telamonjs/ui/detail': { DetailCard },
+      '@/lib/api/bills-client': { billsApi: {} },
+      '../config': config,
+    })
+    expect(html(React.createElement(DataTab, { id: 'b1' }))).toContain(`postedOn=${day}`)
   })
 })
 
