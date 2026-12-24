@@ -15,7 +15,7 @@ describe('handleGetHistory', () => {
     ).rejects.toMatchObject({ status: 404 })
   })
 
-  it('merges completed + failed, tags status per source bucket, sorts desc by timestamp', async () => {
+  it('merges completed + failed, tags status per source bucket, sorts newest first', async () => {
     const completedJob = makeBullJob({ id: 'c1', timestamp: 100 })
     const failedJob = makeBullJob({ id: 'f1', timestamp: 200 })
     const queue = makeQueue({
@@ -31,6 +31,31 @@ describe('handleGetHistory', () => {
       expect.objectContaining({ id: 'f1', status: 'failed' }),
       expect.objectContaining({ id: 'c1', status: 'completed' }),
     ])
+  })
+})
+
+describe('history order', () => {
+  // Created first, finished last: a delayed or retried job
+  const delayed = makeBullJob({ id: 'delayed', timestamp: 100, finishedOn: 900 })
+  const quick = makeBullJob({ id: 'quick', timestamp: 500, finishedOn: 510 })
+  const unfinished = makeBullJob({ id: 'no-finish', timestamp: 700 })
+  const queues = () =>
+    makeQueueSource({
+      q1: makeQueue({
+        getJobs: vi
+          .fn()
+          .mockImplementation((types: string[]) => (types[0] === 'completed' ? [quick, unfinished] : [delayed])),
+      }),
+    })
+
+  it('handleGetHistory puts the run that ended last first, and falls back to the creation time', async () => {
+    const { jobs } = await handleGetHistory(makeDeps({ queues: queues() }), { queueName: 'q1' })
+    expect(jobs.map(j => j.id)).toEqual(['delayed', 'no-finish', 'quick'])
+  })
+
+  it('handleGetHistoryAll orders the same way, so a page cut keeps the newest runs', async () => {
+    const { jobs } = await handleGetHistoryAll(makeDeps({ queues: queues() }), { limit: 2 })
+    expect(jobs.map(j => j.id)).toEqual(['delayed', 'no-finish'])
   })
 })
 

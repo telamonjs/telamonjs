@@ -20,6 +20,12 @@ import {
 
 const HISTORY_STATES = ['completed', 'failed'] as const
 
+/**
+ * When the run ended, newest first. BullMQ scores both sets by `finishedOn` and slices them
+ * newest first, so the merge of each state's newest N holds the newest N of the history.
+ */
+const byEndDesc = (a: JobInfo, b: JobInfo) => (b.finishedOn ?? b.timestamp ?? 0) - (a.finishedOn ?? a.timestamp ?? 0)
+
 /** `GET /v1/queue/history?queueName=...&limit=...` — one queue's completed+failed jobs. */
 export async function handleGetHistory(
   deps: QueueHttpDeps,
@@ -38,9 +44,7 @@ export async function handleGetHistory(
     fetchJobsByState(deps, queue, queueName, 'failed', 0, limit - 1),
   ])
 
-  const jobs = [...completed, ...failed]
-    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-    .slice(0, limit)
+  const jobs = [...completed, ...failed].sort(byEndDesc).slice(0, limit)
 
   return { jobs }
 }
@@ -131,7 +135,7 @@ export async function handleGetHistoryAll(
     })
   }
 
-  allJobs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+  allJobs.sort(byEndDesc)
 
   const hasFilters = hasSearch || hasDateFilter
   const stats: HistoryStats = hasFilters
