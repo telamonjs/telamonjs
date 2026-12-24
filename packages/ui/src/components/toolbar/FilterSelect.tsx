@@ -290,7 +290,7 @@ export function TabToolbarFilterSelect({
           </p>
         )}
         {error && !loading && (
-          <div role='alert' className='flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-destructive'>
+          <div role='alert' className='flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-red-600 dark:text-red-400'>
             {t('business.selector.loadError')}
             {onRetry && (
               <Button

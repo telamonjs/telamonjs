@@ -22,7 +22,7 @@ export function ToolbarFilterSelect(props: ToolbarFilterSelectProps) {
   if (filter.loadOptions) return <LoadedFilterSelect {...props} loadOptions={filter.loadOptions} />
   return (
     <TabToolbar.FilterSelect
-      options={filter.options ?? []}
+      options={filter.options}
       value={value}
       onChange={onChange}
       helpTarget={filter.helpTarget}
@@ -43,7 +43,7 @@ function LoadedFilterSelect({
 }: ToolbarFilterSelectProps & Required<Pick<ToolbarFilterConfig, 'loadOptions'>>) {
   const t = useTelamonjsT()
   const [opened, setOpened] = useState(false)
-  const fixed = filter.options?.length
+  const fixed = filter.options.length
     ? filter.options
     : [{ value: filter.allValue ?? '', label: t('list.all') }]
   const query = useQuery({

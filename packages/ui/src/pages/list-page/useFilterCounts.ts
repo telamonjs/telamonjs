@@ -42,11 +42,11 @@ export function useFilterCounts(
     return filters.map(filter => {
       const counts = data[counted.indexOf(filter)]
       if (!counts) return filter
-      const allValue = filter.allValue ?? filter.options?.[0]?.value
+      const allValue = filter.allValue ?? filter.options[0]?.value
       const sum = Object.values(counts).reduce((total, n) => total + n, 0)
       return {
         ...filter,
-        options: filter.options?.map(o => ({
+        options: filter.options.map(o => ({
           ...o,
           // the "no filter" option: its own key when `counts` gives one (statuses that overlap), else the sum
           count: o.count ?? (o.value === allValue ? (counts[o.value] ?? sum) : (counts[o.value] ?? 0)),

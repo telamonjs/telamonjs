@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { msg, type I18nText } from '../i18n/msg'
-import type { ToolbarFilterConfig, ToolbarFilterOption } from '../types/crud'
+import type { ToolbarFilterConfig } from '../types/crud'
 import type { HeaderBadgeConfig, StatusTone } from '../types/dialog-header'
 import { StatusBadge } from '../components/base/StatusBadge'
 import { STATUS_TONE_DOT } from './color-presets'
@@ -28,7 +28,7 @@ export interface DefineStatusOptions<V extends string = string> {
 /** One status, three places: the toolbar buttons, the column cell and the dialog header badge. */
 export interface StatusDefinition<V extends string = string> {
   /** Toolbar filter: one button per value with its tone's dot, "All" last */
-  filter: ToolbarFilterConfig & { options: ToolbarFilterOption[] }
+  filter: ToolbarFilterConfig
   /** Column `cell`: the row's value as a `StatusBadge` of its tone */
   cell: (ctx: { row: { original: unknown } }) => ReactNode
   /** `headerConfig.badge`: the record's value in the same tone */

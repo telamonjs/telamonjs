@@ -36,7 +36,7 @@ function renderList(filter: Partial<ToolbarFilterConfig>) {
       title: 'Orders',
       description: '',
       columns: [{ accessorKey: 'code', header: 'Code' }],
-      toolbar: { filters: [{ key: 'client', label: 'Client', displayMode: 'select', ...filter }] },
+      toolbar: { filters: [{ key: 'client', label: 'Client', displayMode: 'select', options: [], ...filter }] },
     },
     query: { queryKey: ['orders-load-options'], queryFn, staleTime: 0 },
     mutations: {},
@@ -79,7 +79,7 @@ describe('ListPage - toolbar filter with loadOptions', () => {
       expect(loadOptions).toHaveBeenCalledTimes(1)
     })
 
-    it('has a neutral option of its own without `options`', async () => {
+    it('has a neutral option of its own with `options: []`', async () => {
       const user = userEvent.setup()
       renderList({ loadOptions: async () => CLIENTS })
       expect(trigger()).toHaveTextContent('Client:Todos')

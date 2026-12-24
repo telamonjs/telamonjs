@@ -490,14 +490,14 @@ A filter by client or by unit takes `loadOptions` instead of a hook in the page.
   label: 'Client',
   displayMode: 'select',
   loadOptions: () => clientsApi.options(), // resolves [{ value: '7', label: 'Acme' }, ...]
-  options: [{ value: 'all', label: 'All clients' }], // optional: the fixed ones, shown first
+  options: [{ value: 'all', label: 'All clients' }], // the fixed ones, shown first
 }
 ```
 
 - The options load when the select first opens and stay cached for five minutes under the list's
   `queryKey`, so invalidating the list also refreshes them. Loading and errors (with a retry) show
   inside the menu.
-- Without `options` the "no filter" choice reads "All".
+- With `options: []` the "no filter" choice reads "All".
 - A value that came from the URL loads them at once. Until its label arrives the button shows the
   "no filter" wording, never the raw id; the rows are already filtered.
 - Past 10 options the menu has a search field. It searches what was loaded: it is not a server

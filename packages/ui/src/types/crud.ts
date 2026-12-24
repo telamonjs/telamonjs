@@ -182,10 +182,10 @@ export interface ToolbarFilterConfig {
   /** Label for accessibility */
   label: I18nText
   /**
-   * Filter options. With `loadOptions` it is optional and holds the fixed ones, shown
-   * before the loaded ones: the "no filter" choice first (default: "All").
+   * Filter options, the "no filter" choice first. With `loadOptions`, the fixed ones, shown
+   * before the loaded ones; `[]` for none (the "no filter" choice is then "All").
    */
-  options?: ToolbarFilterOption[]
+  options: ToolbarFilterOption[]
   /**
    * Options that come from the server (clients, units), after the fixed `options`.
    * `displayMode: 'select'` only. Loaded through React Query when the select first opens,

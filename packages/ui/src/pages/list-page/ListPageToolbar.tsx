@@ -198,11 +198,11 @@ export function ListPageToolbar<TData>({
   )
   // Options marked `more` live in the Filters panel; the active one is a chip
   const moreFilters = (list.toolbar?.filters ?? [])
-    .map(f => ({ f, more: (f.options ?? []).filter(o => o.more) }))
+    .map(f => ({ f, more: f.options.filter(o => o.more) }))
     .filter(x => x.more.length > 0)
   // "No filter" choice: `allValue` when declared, else the first option
   const resetOf = (f: ToolbarFilterConfig) =>
-    f.allValue ?? f.options?.[0]?.value ?? ''
+    f.allValue ?? f.options[0]?.value ?? ''
   const valueOf = (f: ToolbarFilterConfig) =>
     toolbarFilters[f.key] || f.defaultValue || resetOf(f)
   const moreChips: ActiveFilterChip[] = moreFilters.flatMap(({ f, more }) => {
@@ -438,7 +438,7 @@ export function ListPageToolbar<TData>({
                 // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid internally (TabToolbar.tsx)
                 <TabToolbar.FilterButtons
                   key={filter.key}
-                  options={(filter.options ?? [])
+                  options={filter.options
                     .filter(o => !o.more)
                     .map(o => ({ ...o, label: text(o.label) ?? '' }))}
                   value={valueOf(filter)}
@@ -583,7 +583,7 @@ export function ListPageToolbar<TData>({
                   ) : (
                     // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid internally (TabToolbar.tsx)
                     <TabToolbar.FilterButtons
-                      options={(filter.options ?? [])
+                      options={filter.options
                         .filter(o => !o.more)
                         .map(o => ({ ...o, label: text(o.label) ?? '' }))}
                       value={valueOf(filter)}

@@ -209,13 +209,16 @@ interface StatCardProps<T> {
 function StatCardInline<T>({ item, stat, text }: StatCardProps<T>) {
   const colors = getColorClasses(stat.color)
   const value = resolveValue(item, stat.value, text)
+  // Only a long text gives way when the row (on a line of its own by then) is still too narrow
+  const long = typeof value === 'string' && value.length > 16
 
   return (
     <StatLink
       item={item}
       stat={stat}
       className={cn(
-        'relative shrink-0 bg-card rounded-lg border-l-[3px] overflow-hidden',
+        long ? 'min-w-44' : 'shrink-0',
+        'relative bg-card rounded-lg border-l-[3px] overflow-hidden',
         'shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.06)]',
         colors.accentBorder
       )}
@@ -234,7 +237,11 @@ function StatCardInline<T>({ item, stat, text }: StatCardProps<T>) {
 
         <div className='min-w-0'>
           <StatLabel stat={stat} text={text} className='text-[10px] text-muted-foreground' />
-          <p className='text-lg font-bold leading-none text-foreground'>
+          <p
+            // the padding keeps the descenders that `truncate` would clip
+            className={cn('text-lg font-bold leading-none text-foreground', long && 'truncate pb-1 -mb-1')}
+            title={long ? value : undefined}
+          >
             {value}
           </p>
         </div>

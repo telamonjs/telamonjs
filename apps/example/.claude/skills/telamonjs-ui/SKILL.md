@@ -100,7 +100,7 @@ the "All" button and the URL state); see the `telamonjs-module` skill. Older ui 
 `showAll`: check the installed `.d.ts`, and there put the count in the label with an ICU message.
 
 **Options from the server** (client, unit): `displayMode: 'select'` and `loadOptions: () => clientsApi.options()`
-on the filter, with the "all" choice in `options`. No `useQuery` in the page: the list loads and caches them,
+on the filter, with the "all" choice in `options` (`[]`: a plain "All"). No `useQuery` in the page: the list loads and caches them,
 and has the search field. Not for a table with thousands of rows, it is not a server search.
 
 **Filter state lives in the URL, never in a `useState`.** A reload, Back or a shared link must reopen the
