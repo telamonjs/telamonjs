@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.32.0
+
+### Minor Changes
+
+- f633582: `generate module`: `form.sections[].column: 1 | 2` puts sections of the form side by side in a wide dialog (needs the `column` of form sections in `@telamonjs/ui`). Its fields follow the width of the column, so these sections come without `grid`. Refused together with `form.tabs: true`. Nothing changes in modules that do not use it.
+
+### Patch Changes
+
+- 54da546: The create dialog can have more submit buttons: `dialogs.create.submitActions: [{ label, values, onSuccess, permission, keepOpen }]`, before the main one. `values` go over the form's before validation ("Publish"), `onSuccess` gets the created record ("Save and open"), `keepOpen` starts a new form with the default values ("Save and new"). One submit at a time, the spinner is on the pressed button, and Enter still uses the main one. `CreateDialog` takes `submitActions` too. New types: `DialogSubmitAction`, `CreateDialogConfig` (the type of `dialogs.create`).
+- 2989ae4: A link opens the create dialog already filled: `dialogs.create.urlDefaults: ['type', 'client']` lets `?create=1&type=visit&client=7` fill those fields, and only those. The values are converted by the type of each field (an invalid one, or an option that does not exist, is ignored), win over `defaultValues`, and leave the address with `create` when the dialog closes. Without `urlDefaults` the address fills nothing.
+- f2d86bd: A toolbar filter with `displayMode: 'select'` can load its options: `loadOptions: () => Promise<ToolbarFilterOption[]>`, for a filter by client or by unit without a hook in the page. They load when the select first opens, are cached, and show loading and error (with a retry) inside the menu. A value that came from the URL stays applied and reads as the "no filter" wording until its label arrives. More than 10 options get a search field over the loaded ones.
+
+  `options` holds the fixed options that come first; `options: []` gives a plain "All". `TabToolbar.FilterSelect` takes `searchable`, `loading`, `error`, `onRetry` and `onOpenChange` for options you load yourself.
+
+- c927fe3: Form sections side by side: `column: 1 | 2` on a section of `form.sections` puts them in two columns when the dialog or the page is wide enough (its own width, not the screen's), and in one column otherwise. The order on screen, of Tab and on a phone is always the one defined. A section without `column` keeps the full width where it is, and when `visibleWhen` empties a column the other takes the whole width. A form with columns does not switch to tabs by itself past 20 fields; with `useTabs: true` the columns are ignored, with a warning in development.
+- ffd7859: A list shows its rows under headings: `list.groupBy: { key, label }` in a `CrudConfig`, `groupBy` in `InfiniteList`. A heading comes whenever `key` changes from one row to the next (by week, by client); `label` gets the key and the loaded rows of the group and answers a text, a `msg()` or a node. It works with infinite scroll, selection, `expand`, the fixed actions column and the mobile cards.
+
+  The order comes from the server: the list neither sorts nor gathers the rows. The paginated table and a list with `reorder` ignore it, with a warning in development. New type: `RowGroupConfig`.
+
+- e503b82: New apps no longer declare `@radix-ui/*` packages. No file of the template imports them, and `@telamonjs/ui` brings its own with open ranges: the exact versions left two copies of Radix as soon as a newer one was published, and a confirmation opened over another dialog lost the focus (typed text did not stick, the confirm button stayed disabled).
+
+  An existing app does the same by hand, instead of raising the versions as the notes of 1.30.0 said: remove the `@radix-ui/*` packages it does not import from its `package.json`, then `pnpm install` and `pnpm dedupe`. `pnpm why @radix-ui/react-dismissable-layer -r` must show one version. Read the lockfile diff afterwards: in a monorepo where one app pins an older version of a package, `dedupe` can lower it in the others.
+
+- 7521951: The view dialog walks the list: `dialogs.view.navigation: true` adds previous and next buttons beside the close button (and Alt+Up / Alt+Down), also in the portal view and on a phone. An infinite list loads its next page at the last loaded row, the URL follows with `replace` (Back leaves the dialog), and the portal keeps the open section and asks before leaving unsaved changes. Off by default. Standalone, `ViewDialog`, `ViewPortalDialog` and `CrudViewDialog` take `navigation={{ onPrevious, onNext, loading }}` (new type `ViewDialogNavigation`).
+
+  `useDialogData` has a `keepPrevious` option and returns `dataId`, and drops the answer of an id that is no longer the one asked for (it could replace the current record). `useUnsavedChangesGuard` gives the focus back to where it was when its question closes.
+
 ## 1.31.0
 
 ### Minor Changes

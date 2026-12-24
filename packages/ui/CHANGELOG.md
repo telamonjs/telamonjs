@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.77.0
+
+### Minor Changes
+
+- 54da546: The create dialog can have more submit buttons: `dialogs.create.submitActions: [{ label, values, onSuccess, permission, keepOpen }]`, before the main one. `values` go over the form's before validation ("Publish"), `onSuccess` gets the created record ("Save and open"), `keepOpen` starts a new form with the default values ("Save and new"). One submit at a time, the spinner is on the pressed button, and Enter still uses the main one. `CreateDialog` takes `submitActions` too. New types: `DialogSubmitAction`, `CreateDialogConfig` (the type of `dialogs.create`).
+- 2989ae4: A link opens the create dialog already filled: `dialogs.create.urlDefaults: ['type', 'client']` lets `?create=1&type=visit&client=7` fill those fields, and only those. The values are converted by the type of each field (an invalid one, or an option that does not exist, is ignored), win over `defaultValues`, and leave the address with `create` when the dialog closes. Without `urlDefaults` the address fills nothing.
+- f2d86bd: A toolbar filter with `displayMode: 'select'` can load its options: `loadOptions: () => Promise<ToolbarFilterOption[]>`, for a filter by client or by unit without a hook in the page. They load when the select first opens, are cached, and show loading and error (with a retry) inside the menu. A value that came from the URL stays applied and reads as the "no filter" wording until its label arrives. More than 10 options get a search field over the loaded ones.
+
+  `options` holds the fixed options that come first; `options: []` gives a plain "All". `TabToolbar.FilterSelect` takes `searchable`, `loading`, `error`, `onRetry` and `onOpenChange` for options you load yourself.
+
+- 648e6f2: The select filter of the toolbar (`displayMode: 'select'`, `TabToolbar.FilterSelect`, and the dropdown the status buttons become when the row does not fit) is a real list: a `listbox` with `option`s, driven with the arrows, Home, End, Enter, Escape and by typing the first letters. It opens with the focus on the selected option and gives it back to the button. The button's accessible name says the filter and its value ("Status: Open"). It still opens on hover, and no longer takes the focus from a field someone is typing in. On touch, the menus that open on hover no longer close by themselves shortly after a tap inside them.
+
+  **E2E tests that look for these options by role have to change**: they were `button`s with `aria-pressed`, now they are `option`s with `aria-selected`: `getByRole('option', { name: 'Open' })`. The test ids `filter-select-option-<value>` are the same.
+
+  Each button of a `ListPage` filter has a test id of its own, `filter-select-trigger-<key>`. The shared `toolbar-filter-select-trigger` still finds it, by text or to click; there it is now the element right inside the button, so check attributes (`aria-expanded`) and classes on the new one.
+
+- c927fe3: Form sections side by side: `column: 1 | 2` on a section of `form.sections` puts them in two columns when the dialog or the page is wide enough (its own width, not the screen's), and in one column otherwise. The order on screen, of Tab and on a phone is always the one defined. A section without `column` keeps the full width where it is, and when `visibleWhen` empties a column the other takes the whole width. A form with columns does not switch to tabs by itself past 20 fields; with `useTabs: true` the columns are ignored, with a warning in development.
+- ffd7859: A list shows its rows under headings: `list.groupBy: { key, label }` in a `CrudConfig`, `groupBy` in `InfiniteList`. A heading comes whenever `key` changes from one row to the next (by week, by client); `label` gets the key and the loaded rows of the group and answers a text, a `msg()` or a node. It works with infinite scroll, selection, `expand`, the fixed actions column and the mobile cards.
+
+  The order comes from the server: the list neither sorts nor gathers the rows. The paginated table and a list with `reorder` ignore it, with a warning in development. New type: `RowGroupConfig`.
+
+- f86c13e: The queues panel of the jobs dashboard always shows how many queues need attention: the filter is now called "Attention" and its buttons fit a panel of about 440 px, and where they still collapse into a dropdown (a narrower panel, a phone) the dropdown says "3 need attention". For your own toolbars, `TabToolbar.FilterButtons` has `collapsedNote`, a short text that stays on that dropdown.
+
+  The job details open in a real dialog (role, name, focus trap, focus back to the button that opened it), and the group headers of the queues table say whether they are open (`aria-expanded`).
+
+  The job counters above the timeline follow the width of their panel: they no longer overlap or cut their labels beside a sidebar.
+
+- 7521951: The view dialog walks the list: `dialogs.view.navigation: true` adds previous and next buttons beside the close button (and Alt+Up / Alt+Down), also in the portal view and on a phone. An infinite list loads its next page at the last loaded row, the URL follows with `replace` (Back leaves the dialog), and the portal keeps the open section and asks before leaving unsaved changes. Off by default. Standalone, `ViewDialog`, `ViewPortalDialog` and `CrudViewDialog` take `navigation={{ onPrevious, onNext, loading }}` (new type `ViewDialogNavigation`).
+
+  `useDialogData` has a `keepPrevious` option and returns `dataId`, and drops the answer of an id that is no longer the one asked for (it could replace the current record). `useUnsavedChangesGuard` gives the focus back to where it was when its question closes.
+
+### Patch Changes
+
+- dbcdde1: The header of a view dialog no longer crushes the title when it has several `stats`: when they do not fit beside the title, the badge and the subtitle, they go to a line of their own below (it follows the width of the dialog, not of the screen). The badge stays beside a long title instead of falling to the next line. Headers that fit look the same. There, a long text value ends in an ellipsis with the full text in its `title`, instead of being cut at the edge.
+- 0a584c2: The dialog that runs a job by hand names the queue in Portuguese and Spanish too.
+- affe426: Cmd/Ctrl+K opens the search of `AdminShell` with Caps Lock on too. With Shift it is left to the browser.
+
 ## 1.76.0
 
 ### Minor Changes

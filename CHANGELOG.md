@@ -1,5 +1,15 @@
 # Changelog
 
+## ui 1.77.0, cli 1.32.0, queue 1.11.1 (2026-12-24)
+
+**Read before updating.** The options of a toolbar's select filter are now `option`s in a `listbox`, no longer `button`s: E2E tests that look for them by role have to change. The queue filter "Needs attention" is now called "Attention". Remove the `@radix-ui/*` packages your app declares but does not import, then `pnpm dedupe`, and read the lockfile diff: in a monorepo where one app pins an older version of a package, `dedupe` can lower it in the others.
+
+- `@telamonjs/ui` lists: a select filter loads its options (`loadOptions`), has a search field past 10 options and works with the keyboard; rows under headings (`list.groupBy`); previous and next in the view dialog (`dialogs.view.navigation`, Alt+Up and Alt+Down).
+- `@telamonjs/ui` create dialog: more submit buttons (`submitActions`: "Publish", "Save and open", "Save and new"), fields filled by a link (`urlDefaults`), and form sections side by side (`column`).
+- `@telamonjs/ui` fixes: the stats of a dialog header no longer crush the title; Cmd/Ctrl+K works with Caps Lock on; the jobs dashboard always shows how many queues need attention, its counters no longer overlap and the job details open in a real dialog.
+- `@telamonjs/queue` `failureStreak.atLeast` is true only when retention may really have dropped a failure ("3 failures in a row", not "3 or more").
+- `@telamonjs/cli` `generate module`: `form.sections[].column` (needs ui >= 1.77.0). New apps no longer declare Radix packages.
+
 ## cli 1.31.0, auth 1.13.0 (2026-12-24)
 
 - `@telamonjs/auth` `currentUser()`, `optionalCurrentUser()` and `runAsUser()` in `/nest`: a service reads who made the request, once `RequestUserInterceptor` is registered as `APP_INTERCEPTOR` (one line in an existing app). It throws without a user or a context.
