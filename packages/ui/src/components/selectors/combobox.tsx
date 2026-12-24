@@ -155,7 +155,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             }
             disabled={disabled}
             className={cn(
-              'w-full justify-between truncate bg-card drop-shadow-md',
+              'w-full justify-between bg-card drop-shadow-md',
               className
             )}
             onPointerDown={() => {
@@ -185,7 +185,9 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             {loading ? (
               <LoaderIcon className='animate-spin h-4 w-4' />
             ) : (
-              selectedOption?.label || resolvedPlaceholder
+              <span className='min-w-0 flex-1 truncate text-left'>
+                {selectedOption?.label || resolvedPlaceholder}
+              </span>
             )}
             <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
           </Button>
