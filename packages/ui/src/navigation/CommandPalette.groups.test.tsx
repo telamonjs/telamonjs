@@ -82,6 +82,16 @@ describe('CommandPalette groups', () => {
   })
 })
 
+describe('CommandPalette options', () => {
+  it('take the mouse, in full color: cmdk marks every option with data-disabled, "false" too', () => {
+    render(<CommandPalette items={items} open />)
+    for (const option of screen.getAllByRole('option')) {
+      expect(option).toHaveAttribute('data-disabled', 'false')
+      expect(option.className).not.toContain('data-[disabled]:')
+    }
+  })
+})
+
 describe('CommandPalette badge', () => {
   it('shows the badge in its tone, and it is part of the name', () => {
     render(
