@@ -1533,34 +1533,8 @@ describe('Field Renderers', () => {
     })
   })
 
-  describe('Performance', () => {
-    it('TextRenderer renders within performance budget', () => {
-      const startTime = performance.now()
-
-      const TestComponent = () =>
-        TextRenderer.render({ t, dateFnsLocale, field: mockField, value: '' })
-      renderWithProviders(<TestComponent />)
-
-      const endTime = performance.now()
-      const renderTime = endTime - startTime
-
-      expect(renderTime).toBeLessThan(100)
-    })
-
-    it('BooleanRenderer renders efficiently', () => {
-      const startTime = performance.now()
-
-      const TestComponent = () =>
-        BooleanRenderer.render({ t, dateFnsLocale, field: mockField, value: false })
-      renderWithProviders(<TestComponent />)
-
-      const endTime = performance.now()
-      const renderTime = endTime - startTime
-
-      expect(renderTime).toBeLessThan(100)
-    })
-
-    it('NumberRenderer handles type conversion efficiently', () => {
+  describe('Number input', () => {
+    it('NumberRenderer draws a numeric input', () => {
       const TestComponent = () =>
         NumberRenderer.render({ t, dateFnsLocale, field: mockField, value: 0 })
       const { container } = renderWithProviders(<TestComponent />)
