@@ -225,8 +225,8 @@ export interface ActionsDisplayConfig {
   /**
    * How many actions stay visible on a phone, the first ones of the row, where the rest goes to
    * the "⋯" menu: `mode: 'auto'` below 768px, and the cards of `list.mobile: 'cards'` in any
-   * mode. The view action goes to the menu when there are others: a tap on the row opens the
-   * record. Default: none.
+   * mode. View and delete go to the menu when there are others: a tap on the row opens the
+   * record, and delete is too easy to hit. Default: none.
    */
   maxInlineMobile?: number
   /** Alignment of actions */

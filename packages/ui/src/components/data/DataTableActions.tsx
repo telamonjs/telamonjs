@@ -633,8 +633,8 @@ export function DataTableActions<TData>({
   const displayMode = display?.mode === 'dropdown' ? 'dropdown' : 'inline'
   const maxInline = display?.maxInline || 999
   const spacing = display?.spacing || 'normal'
-  const viewInMenu =
-    !!display?.viewInMenu && filteredInlineActions.length + filteredDropdownActions.length > 1
+  const mainInline =
+    !!display?.mainInline && filteredInlineActions.length + filteredDropdownActions.length > 1
 
   // Calculate which actions to show inline vs dropdown
   const { inlineActions, overflowActions } = useMemo(() => {
@@ -647,7 +647,7 @@ export function DataTableActions<TData>({
 
     // Inline mode with max limit
     const inline = filteredInlineActions
-      .filter(action => !(viewInMenu && action.id === 'view'))
+      .filter(action => !(mainInline && ['view', 'delete'].includes(action.id)))
       .slice(0, maxInline)
     const overflow = [
       ...filteredInlineActions.filter(action => !inline.includes(action)),
@@ -655,7 +655,7 @@ export function DataTableActions<TData>({
     ]
 
     return { inlineActions: inline, overflowActions: overflow }
-  }, [displayMode, maxInline, viewInMenu, filteredInlineActions, filteredDropdownActions])
+  }, [displayMode, maxInline, mainInline, filteredInlineActions, filteredDropdownActions])
 
   // The menu's separator: between the inline actions that did not fit and its own
   const menuOwnStart = overflowActions.length - filteredDropdownActions.length

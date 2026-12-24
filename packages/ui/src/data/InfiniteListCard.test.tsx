@@ -96,10 +96,17 @@ describe('InfiniteListCard', () => {
       expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
     })
 
-    it('view stays a button when it is the only action', () => {
-      show({ actionsConfig: { standard: { view: true }, display: { maxInlineMobile: 1 } } })
-      expect(screen.getByTestId('row-action-view-1')).toBeInTheDocument()
+    it.each(['view', 'delete'])('%s stays a button when it is the only action', id => {
+      show({ actionsConfig: { standard: { [id]: true }, display: { maxInlineMobile: 1 } } })
+      expect(screen.getByTestId(`row-action-${id}-1`)).toBeInTheDocument()
       expect(screen.queryByTestId('row-action-menu')).not.toBeInTheDocument()
+    })
+
+    it('with only view and delete, only the menu shows', () => {
+      show({ actionsConfig: { standard: { view: true, delete: true }, display: { maxInlineMobile: 1 } } })
+      expect(screen.getByTestId('row-action-menu')).toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-view-1')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('row-action-delete-1')).not.toBeInTheDocument()
     })
 
     it("a table row that is not in mode 'auto' keeps its order", () => {
