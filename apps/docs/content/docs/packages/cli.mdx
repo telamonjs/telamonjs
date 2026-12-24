@@ -56,6 +56,7 @@ New apps ship RBAC from the database, built on
 | --- | --- |
 | `Role`, `Permission`, `RolePermission`, `UserRole` tables (the package's Prisma fragment); `User` has `roles`, `active`, `accessChangedAt`, `sessionsRevokedAt` | `prisma/schema.prisma` |
 | The permission catalog (`users.read/write`, `roles.read/write`) and `loadAccess()` | `src/rbac.ts` |
+| `hashPassword()` and `verifyPassword()`, used by the seed, the sign-in and the users module; the minimum length the server and the forms read | `src/password.ts`, `src/lib/password-policy.ts` |
 | Catalog sync with `diffPermissionCatalog`, a built-in `admin` role holding every permission, the admin user with that role | `prisma/seed.ts` (idempotent: rerun it after adding a permission) |
 | Roles and permission codes materialized into the JWT at sign-in; on every renewal `sessionState` signs out a deactivated or revoked user and recomputes the claims of a stale token | `src/auth.ts` |
 | `requirePermission('users.write')` in every Route Handler | `src/lib/auth.ts`, `src/app/api/**` |
@@ -388,7 +389,7 @@ messages and an admin page.
 | --- | --- | --- | --- |
 | `audit` | `AuditLog`: user, impersonator, action, entity type and id, `changes` and `metadata` (JSON, secrets redacted), IP, user agent, method, path, status, date; indexed by entity, user and date; optional tenant and subject columns | `audit.read`, `audit.export` | `/admin/auditoria`: read-only list (when, who, action, entity, record), action filter, URL filters, audited CSV export, view dialog with `AuditChangesViewer` |
 | `parameters` | `Parameter`: unique `key`, text `value` read through `type` (`STRING`, `NUMBER`, `BOOLEAN`, `JSON`), `description`, `group`, `public` | `parameters.read`, `parameters.write` | `/admin/parametros`: CRUD in dialogs, the value input follows the type |
-| `invitations` | `Invitation`: `email`, `name`, `roleIds`, `tokenHash` (sha256 of the link's token, unique), `status` (`PENDING`, `ACCEPTED`, `REVOKED`; a pending one past `expiresAt` reads as `EXPIRED`), `expiresAt`, `acceptedAt`, `resendCount`, `invitedById`, `userId` | `invitations.read`, `invitations.write` | `/admin/convites`: list (email, roles, status, expiry, inviter), invite dialog with a roles multiselect, resend and revoke row actions; plus the public `/convite/<token>` accept page |
+| `invitations` | `Invitation`: `email`, `name`, `roleIds`, `tokenHash` (sha256 of the link's token, unique), `pendingEmail` (the email while the invitation is open, unique), `status` (`PENDING`, `ACCEPTED`, `REVOKED`; a pending one past `expiresAt` reads as `EXPIRED`), `expiresAt`, `acceptedAt`, `resendCount`, `invitedById`, `userId` | `invitations.read`, `invitations.write` | `/admin/convites`: list (email, roles, status, expiry, inviter), invite dialog with a roles multiselect, resend and revoke row actions; plus the public `/convite/<token>` accept page |
 
 What each module writes besides the shared edits below:
 
@@ -396,25 +397,14 @@ What each module writes besides the shared edits below:
 | --- | --- | --- |
 | `audit` | `src/lib/audit.ts` (`audit()`, built on `computeDiff` and `redactPayload`), `GET /api/audit` and `/api/audit/[id]`; the users and roles Route Handlers call `audit()` after each create, update, (de)activation, deletion, grant and revoke. The IP is the `X-Forwarded-For` entry your reverse proxy added: `TRUSTED_PROXY_HOPS` from the right (default `1`; `0` when Next is reached directly, which records no IP) | `apps/api/src/modules/audit` (`GET /v1/audit`, `GET /v1/audit/:id`), and `createAuditInterceptor` registered as `APP_INTERCEPTOR`, so every successful, authenticated mutation is recorded |
 | `parameters` | `src/lib/parameters.ts` (`getParameter(key, fallback)`), Route Handlers under `/api/parameters` | `apps/api/src/modules/parameters` (`ParametersService.get(key, fallback)`, exported by its module), wired into `AppModule` |
-| `invitations` | `src/lib/invitations.ts`, `src/lib/mail.ts` (the mail port: `sendMail({ to, subject, html, text })`), Route Handlers under `/api/invitations` | `apps/api/src/modules/invitations` wired into `AppModule`, and `apps/api/src/modules/mail` (the mail port: the `MAIL_SENDER` token, a `MailSender` interface and `ConsoleMailSender`) |
+| `invitations` | `src/lib/invitations.ts`, `src/lib/invitation-email.ts`, `src/lib/mail.ts` (the mail port: `sendMail({ to, subject, html, text }, { tx })`), Route Handlers under `/api/invitations` | `apps/api/src/modules/invitations` wired into `AppModule`, and `apps/api/src/modules/mail` (the mail port: the `MAIL_SENDER` token, a `MailSender` interface and `ConsoleMailSender`) |
 
 The audit list takes the filters `entityType`, `entityId`, `userId`, `action`,
 `from` and `to` (ISO dates), plus `search`, and the subject columns. `GET /parameters/public?keys=a,b`
 needs no session and answers `{ key: value }` for the requested parameters marked
 `public`, typed; private and unknown keys are absent.
 
-Invitations: `GET /invitations`, `POST /invitations`, `POST /invitations/:id/resend`
-(a new link, the previous one stops working, a new 7-day expiry) and
-`PUT /invitations/:id/revoke` check the permissions; `GET /invitations/by-token/:token`
-and `POST /invitations/accept` need no session. The link carries a random 32-byte
-token (`generateApiKey` from `@telamonjs/auth`) and the row keeps only its sha256
-(`hashApiKey`). Inviting an email that already has a user or a pending invitation is
-a 409; inviting with a role beyond your own access (the `canGrant` ceiling above) is a 403. Accepting creates the user (active, with the invited roles that still exist)
-and marks the invitation accepted in one transaction; an unknown, used, revoked or
-expired token gets the same 410. The accept page then signs in with the new
-credentials. Mail goes through the port above, which only logs to the console:
-replace it with your provider. The link is `NEXTAUTH_URL/convite/<token>`, never
-the request's host, and the run notes it in `.env.example`.
+Invitations have [a section of their own](#invitations-the-rules-and-when-to-write-your-own).
 
 Shared edits, all idempotent:
 
@@ -442,6 +432,58 @@ pnpm install
 pnpm db:migrate --name add-audit
 pnpm db:seed                       # syncs the catalog; the admin role gets the new permissions
 ```
+
+### Invitations: the rules, and when to write your own
+
+An admin invites an email with roles; the invitee opens the link, picks a name and a
+password, and becomes a user. The code is the app's after the run: a starting point to
+edit, not a package to configure.
+
+| Route (`/api` or `/v1`) | Who | What |
+| --- | --- | --- |
+| `GET /invitations`, `POST /invitations` | `invitations.read`, `invitations.write` | List; invite and send the email |
+| `POST /invitations/:id/resend` | `invitations.write` | A new link and a new 7-day expiry |
+| `PUT /invitations/:id/revoke` | `invitations.write` | The link stops working, the row stays |
+| `GET /invitations/by-token/:token` | no session | What the accept page shows; the email and name only while the invitation is pending |
+| `POST /invitations/accept` | no session | Creates the user, active and with the invited roles that still exist |
+
+The rules it follows:
+
+- **Only the hash of the token is stored.** The link carries a random 32-byte token
+  (`generateApiKey` from `@telamonjs/auth`), the row its sha256 (`hashApiKey`). The link is
+  `NEXTAUTH_URL/convite/<token>`, never the request's host.
+- **7 days, single use.** `INVITATION_TTL_DAYS`, counted from the creation or the last resend.
+  An unknown, used, revoked or expired token gets the same 410.
+- **The ceiling of who invites.** Roles that grant more than the inviter holds are a 403 (the
+  `canGrant` ceiling above), checked again for whoever resends.
+- **One open invitation per email**, kept by a unique in the database (`pendingEmail`). A second
+  one is a 409, as is an email that already has a user. An expired invitation does not block a new one.
+- **At most 5 resends** (`MAX_RESENDS`), then a 409: revoke it and invite again.
+- **No email, no change.** The email goes out inside the transaction that stores the token. When it
+  fails the answer is a 502: a new invitation is not stored, and a resend leaves the previous link working.
+- **Races answer 409.** Two accepts of one link, or an accept while the same email is created in
+  Users, create one user.
+
+What you will want to edit:
+
+- **The mail provider.** The port only logs until you replace it: `sendMail(message, { tx })` in
+  `src/lib/mail.ts`, or a `MailSender` behind `MAIL_SENDER` in `apps/api/src/modules/mail`. `tx` is the
+  open transaction: an app that queues its email writes the message through it, so both are saved together.
+- **The text of the email**: `convites.email` in the messages, in the app's `defaultLocale`; the layout is
+  in `src/lib/invitation-email.ts` (`invitation.email.ts` beside the service in the monorepo).
+- **The password**: the algorithm in `src/password.ts`, the minimum length in
+  `src/lib/password-policy.ts` (`packages/shared/src/password.ts` and `src/domain/password-policy.ts` in
+  the monorepo). The whole app reads them, not only the invitations.
+
+Write your own when the account model is another one. Keep the rules above, and take the token
+functions and `canGrant` with you; adapting this code costs more than it saves when:
+
+- there are **tenants with scoped roles**: the invitation is to a tenant, one email may hold one per
+  tenant, and the ceiling depends on the scope;
+- **an account that exists joins a second tenant**: accepting is a confirmation by a signed-in user, not a
+  new user with a password;
+- there is **more than one kind of account** (staff and customers, say), each with its own table, sign-in or
+  fields to fill in.
 
 ### Audit: tenants, explicit records, export, append-only
 

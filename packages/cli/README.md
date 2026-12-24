@@ -631,7 +631,8 @@ either layout (single app or monorepo):
   a typed getter, an unauthenticated `GET /parameters/public?keys=a,b` for the
   parameters marked public, and a `/admin/parametros` page.
 - **`invitations`**: an `Invitation` Prisma model (only the token's sha256 is
-  stored; links expire after 7 days), `invitations.read`/`invitations.write`, a
+  stored; links expire after 7 days and work once; one open invitation per email,
+  at most 5 resends), `invitations.read`/`invitations.write`, a
   `/admin/convites` page to invite an email with roles, resend (new link) and
   revoke, and a public `/convite/<token>` page where the invitee picks a name
   and password: the user is created with the invited roles and signed in.
@@ -639,7 +640,12 @@ either layout (single app or monorepo):
   `POST /invitations/accept`. Mail goes through a port you implement:
   `sendMail()` in `src/lib/mail.ts` (single app) or the `MAIL_SENDER` provider
   of `apps/api/src/modules/mail` (monorepo); both only log to the console
-  until you plug in a provider. The accept link is built from `NEXTAUTH_URL`.
+  until you plug in a provider. When the email fails nothing is stored, and a
+  resend leaves the previous link working. The accept link is built from
+  `NEXTAUTH_URL`; the email's text is `convites.email` in the messages, in the
+  app's default locale. The rules it follows, and when to write your own instead
+  (tenants with scoped roles, more than one kind of account), are in the
+  [docs](https://telamonjs.com/docs/packages/cli#invitations-the-rules-and-when-to-write-your-own).
 
 Each run appends a marked block to `schema.prisma` (or writes its own file in a
 multi-file schema folder), adds the codes to the catalog in `rbac.ts`, a menu
