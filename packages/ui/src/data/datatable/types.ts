@@ -116,6 +116,9 @@ export interface DataTableProps<TData, TValue> {
   /** Error message to display */
   error?: string
 
+  /** Title above the error message. Default: localized "Failed to load data" */
+  errorTitle?: string
+
   /** Title for empty state. Default: 'Nenhum item encontrado' */
   emptyTitle?: string
 

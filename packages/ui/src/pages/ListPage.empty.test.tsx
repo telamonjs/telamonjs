@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { ListPage } from './ListPage'
 import type { ListPageProps } from './list-page/types'
 import type { CrudConfig } from '../types/crud'
 
+vi.unmock('../ui/dialog')
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/admin/users',
@@ -249,5 +250,73 @@ describe('ListPage with no results for the search and filters', () => {
     await new Promise(resolve => setTimeout(resolve, 350)) // past the search debounce
     expect(screen.getByPlaceholderText('Search...')).toHaveValue('')
     expect(screen.getByText('Nothing pending')).toBeInTheDocument()
+  })
+})
+
+describe('ListPage create button inside the empty state', () => {
+  type Overrides = Partial<CrudConfig<User, { name: string }>>
+  function setup(infiniteScroll: boolean, list: ListOverrides = {}, overrides: Overrides = {}, embedded = false) {
+    useDataTableStore.setState({ tables: {} })
+    renderConfig(
+      {
+        ...makeConfig(infiniteScroll, list),
+        dialogs: { create: { title: 'New approval' } },
+        ...overrides,
+      } as CrudConfig<User, { name: string }>,
+      { embedded },
+    )
+  }
+  const emptyBox = async () => (await screen.findByText('Nothing pending')).parentElement as HTMLElement
+
+  it.each([
+    ['infinite', true, false, 'New'],
+    ['paginated, embedded', false, true, 'New'],
+    ['paginated', false, false, 'Add'],
+  ])('%s: the same text as the toolbar button (%s)', async (_, infiniteScroll, embedded, label) => {
+    setup(infiniteScroll, {}, {}, embedded)
+    expect(within(await emptyBox()).getByRole('button', { name: label })).toBeInTheDocument()
+  })
+
+  it.each([true, false])('list.createLabel names it, and it opens the create dialog (infinite: %s)', async infinite => {
+    setup(infinite, { createLabel: 'Request approval' })
+    fireEvent.click(within(await emptyBox()).getByRole('button', { name: 'Request approval' }))
+    // the dialog's chunk loads on the click
+    expect(await screen.findByRole('dialog', {}, { timeout: 10_000 })).toBeInTheDocument()
+  }, 15_000)
+
+  it.each([
+    ['no create dialog', { dialogs: undefined }, {}],
+    ['permissions.create denied', { permissions: { can: () => false, create: 'approvals.create' } }, {}],
+    ['toolbar.showAdd false (the page has its own button)', {}, { toolbar: { showAdd: false } }],
+  ] as [string, Overrides, ListOverrides][])('none with %s', async (_, overrides, list) => {
+    for (const infinite of [true, false]) {
+      setup(infinite, list, overrides)
+      expect(within(await emptyBox()).queryByRole('button')).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+})
+
+describe('ListPage error state title (list.errorTitle)', () => {
+  const failing = (infiniteScroll: boolean, list: ListOverrides) => ({
+    ...makeConfig(infiniteScroll, list),
+    query: {
+      queryKey: ['users-error', String(infiniteScroll)],
+      queryFn: async () => {
+        throw new Error('Timeout')
+      },
+    },
+  })
+
+  it.each([true, false])('replaces the fixed title (infinite: %s)', async infinite => {
+    renderConfig(failing(infinite, { errorTitle: 'Could not load the approvals' }))
+    expect(await screen.findByText('Could not load the approvals')).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load data')).not.toBeInTheDocument()
+    expect(screen.getByText('Timeout')).toBeInTheDocument()
+  })
+
+  it('without it, the default title stays', async () => {
+    renderConfig(failing(true, {}))
+    expect(await screen.findByText('Failed to load data')).toBeInTheDocument()
   })
 })

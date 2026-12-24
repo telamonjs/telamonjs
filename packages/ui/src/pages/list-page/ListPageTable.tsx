@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, type ComponentType, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
 import { DataTable } from '../../data/DataTable'
 import { InfiniteList } from '../../data/InfiniteList'
 import { useExpandUnlessReorder } from '../../data/row-expand'
@@ -14,6 +15,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { actionGranted } from '../../components/data/action-access'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { Button } from '../../ui/button'
+import { prefetchCreateDialog } from './prefetch-create-dialog'
 import { resolveColumns } from './resolve-columns'
 import type { ActiveFilterChip, ListPageProps } from './types'
 import type { I18nText } from '../../i18n/msg'
@@ -125,16 +127,32 @@ export function ListPageTable<TData>({
     ? t('list.noResultsDescription')
     : (text(hasCreateDialog ? list.emptyDescription : (list.emptyDescriptionReadOnly ?? list.emptyDescription)) ??
       t(hasCreateDialog ? 'list.emptyDescriptionNewItem' : 'list.emptyDescriptionNoCreate'))
-  // `null`: no button; `undefined` keeps the DataTable's own "Add item"
-  const emptyAction = hasActiveQuery
-    ? onClearQuery
-      ? (
-          <Button variant='outline' size='sm' onClick={onClearQuery} data-testid='list-clear-query'>
-            {t('list.clearSearchAndFilters')}
-          </Button>
-        )
-      : null
-    : undefined
+  const createLabel = text(list.createLabel)
+  // `null`, not `undefined`: that would keep the DataTable's own "Add item"
+  let emptyAction: ReactNode = null
+  if (hasActiveQuery) {
+    emptyAction = onClearQuery && (
+      <Button variant='outline' size='sm' onClick={onClearQuery} data-testid='list-clear-query'>
+        {t('list.clearSearchAndFilters')}
+      </Button>
+    )
+  } else if (hasCreateDialog && list.toolbar?.showAdd !== false) {
+    // The toolbar's create button again: the paginated table's own toolbar says "Add"
+    const ownToolbar = isInfiniteScroll || embedded || list.reorder
+    emptyAction = (
+      <Button
+        variant='outline'
+        size='sm'
+        onClick={onAdd}
+        onMouseEnter={prefetchCreateDialog}
+        onFocus={prefetchCreateDialog}
+        data-testid='table-empty-add-item'
+      >
+        <Plus className='mr-2 h-4 w-4' />
+        {createLabel ?? (ownToolbar ? t('common.create') : t('list.add'))}
+      </Button>
+    )
+  }
   const retry = () => void onRefresh()
   // `meta.exportOnly` columns feed only the export (ListPageToolbar)
   const columns = useMemo(
@@ -248,14 +266,15 @@ export function ListPageTable<TData>({
     emptyTitle,
     emptyDescription,
     emptyIcon: list.emptyIcon,
-    emptyAction,
+    emptyAction: emptyAction ?? null,
+    errorTitle: text(list.errorTitle),
     enableSearch: true,
     enableFilters: true,
     filterOptions,
     enableExport: Boolean(exportMenu),
     exportMenuProps: exportMenu,
     enableAdd: hasCreateDialog,
-    addLabel: text(list.createLabel),
+    addLabel: createLabel,
     enableRefresh: true,
     enableColumnVisibility: true,
     enableSelection: enableBulkActions,
@@ -307,6 +326,7 @@ export function ListPageTable<TData>({
         emptyDescription={emptyDescription}
         emptyIcon={list.emptyIcon}
         emptyAction={emptyAction}
+        errorTitle={text(list.errorTitle)}
         counterLabel={list.toolbar?.counterLabel}
         footerContent={footerContent}
         error={infiniteQuery.error}

@@ -267,7 +267,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   exists; `list.createLabel: msg('orders.new')` names it. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
   (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
-  generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`.
+  generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`. The create button and "Clear search and filters"
+  are already there; `list.errorTitle` names what failed to load.
 - **Something to say about the whole list** (overdue invoices, a pending import): `list.notice`, a component
   that returns `<ListNotice tone='warning' icon='AlertTriangle' action={...}>` or `null`. It sits between the
   toolbar and the rows; do not put a banner in ListPage's `header` for that.

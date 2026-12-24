@@ -302,7 +302,7 @@ draws its title and toolbar with the table, so there the notice sits above them.
 
 ---
 
-## Empty state
+## Empty, no results and error states
 
 An empty list shows `list.emptyTitle` and `list.emptyDescription`. The description invites
 adding only when the "New" button shows; set `emptyDescriptionReadOnly` for the users who can't
@@ -317,6 +317,10 @@ list: {
 },
 ```
 
+The create button shows under those texts too, with the toolbar button's text (`list.createLabel`) and
+permission: none without `dialogs.create`, with `permissions.create` denied, or with
+`list.toolbar.showAdd: false`.
+
 With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
 `activeFilters`), the list says "No results found" instead, naming the search term, with a "Clear search
 and filters" button. It empties the search, puts the toolbar filters back on their `defaultValue` and
@@ -325,6 +329,9 @@ filter came with the link and stays. A filter the list opens on (its
 `defaultValue`) is not a search, nor is its explicit "all" (`noDefaultValue`): the empty texts above
 still show. `useUrlFilters` marks those chips; in chips you build yourself, set `isDefault: true` or
 `isAll: true`.
+
+When the list could not load, it shows the error's message with "Try again" under a title you can
+replace with `list.errorTitle` (`errorTitle: msg('approvals.loadError')`).
 
 ---
 

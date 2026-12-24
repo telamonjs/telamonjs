@@ -127,6 +127,8 @@ export interface InfiniteListProps<TData> {
    * state (a failed request is not an empty list).
    */
   error?: string
+  /** Title of the error state. Default: localized "Failed to load data". */
+  errorTitle?: string
   /** "Try again" handler for the error state. */
   onRetry?: () => void
   className?: string
@@ -182,6 +184,7 @@ export function InfiniteList<TData>({
   headingLevel = 2,
   footerContent,
   error,
+  errorTitle,
   onRetry,
   className,
   estimatedRowHeight = 36,
@@ -423,7 +426,7 @@ export function InfiniteList<TData>({
       >
         <AlertCircle className='h-8 w-8 text-destructive/70' />
         <Heading className='mt-2 text-sm font-semibold'>
-          {t('dialog.loadDataError')}
+          {errorTitle ?? t('dialog.loadDataError')}
         </Heading>
         <p className='mt-1 text-sm text-muted-foreground'>{error}</p>
         {onRetry && (

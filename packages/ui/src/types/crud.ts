@@ -322,6 +322,11 @@ export interface ListConfig<T> {
    */
   emptyIcon?: string
   /**
+   * Title of the error state, when the list could not load (the error's own message goes under
+   * it, with "Try again"). Default: localized "Failed to load data".
+   */
+  errorTitle?: I18nText
+  /**
    * What to say about the whole list (an alert, a total, a pending import), full width between
    * the toolbar and the rows; it does not scroll with them. A component, so it can use hooks;
    * `null` takes no space. Declare it at module level. `ListNotice` draws the strip. In the

@@ -248,6 +248,7 @@ export function DataTable<TData, TValue>({
   readOnly = false,
   loading = false,
   error,
+  errorTitle,
   emptyTitle: emptyTitleProp,
   emptyDescription: emptyDescriptionProp,
   emptyIcon,
@@ -601,7 +602,7 @@ export function DataTable<TData, TValue>({
           <div className='flex h-32 items-center justify-center'>
             <div className='text-center'>
               <p className='text-sm text-destructive'>
-                {t('dialog.loadDataError')}
+                {errorTitle ?? t('dialog.loadDataError')}
               </p>
               <p className='text-xs text-muted-foreground'>{error}</p>
               {onRefresh && (

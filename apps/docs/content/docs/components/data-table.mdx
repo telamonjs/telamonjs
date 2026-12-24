@@ -77,6 +77,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
     error: { description: 'Error message to display', type: 'string' },
+    errorTitle: { description: 'Title above the error message (localized default)', type: 'string' },
     emptyTitle: { description: 'Empty state title (localized default)', type: 'string', default: "t('list.empty')" },
     emptyDescription: { description: 'Empty state description (localized default)', type: 'string', default: "t('list.emptyDescription')" },
     emptyIcon: { description: "Empty state icon, a Lucide icon name (ListPage: `list.emptyIcon`, e.g. the module's menu icon)", type: 'string', default: 'a list icon (a grid icon in the cards view)' },
