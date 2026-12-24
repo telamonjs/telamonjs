@@ -189,7 +189,7 @@ export async function createMonorepoApp(
   }
   logger.step('cp .env.example .env  # fill NEXTAUTH_SECRET (openssl rand -base64 32)')
   logger.step('docker compose up -d  # postgres + redis')
-  logger.step('pnpm db:push')
+  logger.step('pnpm db:migrate --name init')
   logger.step('pnpm db:seed')
   logger.newLine()
 

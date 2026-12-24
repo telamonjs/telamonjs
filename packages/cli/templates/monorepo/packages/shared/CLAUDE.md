@@ -48,6 +48,7 @@ client bundle that imports the barrel by accident.
 
 ```bash
 pnpm --filter {{scope}}/shared build         # tsc -> dist
-pnpm --filter {{scope}}/shared prisma:push   # or db:push from the root
+pnpm db:migrate --name add-orders            # from the root: client + versioned migration, commit it (db:push: throwaway prototypes only)
+pnpm --filter {{scope}}/shared prisma:migrate:deploy   # applies the committed migrations (CI, production)
 pnpm --filter {{scope}}/shared prisma:seed   # admin@example.com / 12345 on an empty database
 ```

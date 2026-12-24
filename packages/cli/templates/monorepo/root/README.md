@@ -20,12 +20,16 @@ nested `CLAUDE.md` files) describe what belongs where.
 pnpm install
 cp .env.example .env  # fill NEXTAUTH_SECRET (openssl rand -base64 32)
 docker compose up -d  # postgres + redis
-pnpm db:push
+pnpm db:migrate --name init  # creates the tables, as a versioned migration
 pnpm db:seed          # permission catalog + admin role; on an empty database, admin@example.com / 12345
 pnpm dev              # apps/web   — http://localhost:{{appPort}}
 pnpm dev:api          # apps/api   — http://localhost:{{apiPort}}/v1
 pnpm worker           # apps/jobs
 ```
+
+Every later schema change is a migration too: `pnpm db:migrate --name add-orders`, committed with the
+code; production applies them with `prisma migrate deploy` (`pnpm --filter {{scope}}/shared prisma:migrate:deploy`).
+`pnpm db:push` is for a throwaway prototype only: it records no migration, and the next `db:migrate` asks to reset the database.
 
 ## Commands
 

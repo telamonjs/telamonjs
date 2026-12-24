@@ -74,7 +74,8 @@ pnpm test             # shared + api (jobs has no tests of its own yet)
 pnpm lint:telamonjs   # CrudConfig/dialogs conventions, apps/web only
 pnpm telamonjs generate module       # (re)generate modules from telamonjs/modules/*.ts; --check in CI
 pnpm telamonjs add admin audit       # admin kit: audit log via a global interceptor + AuditService.record (--tenant, --subjects; also: parameters, invitations — mail via apps/api/src/modules/mail)
-pnpm db:push          # prisma db push (packages/shared)
+pnpm db:migrate --name add-orders    # versioned migration of a schema change (packages/shared/prisma/migrations): commit it
+pnpm db:push          # throwaway prototypes only: no migration, the next db:migrate asks to reset the database
 pnpm db:seed          # permission catalog + admin role; on an empty database, admin@example.com / 12345
 pnpm telamonjs:link   # every @telamonjs/* dependency from ../telamonjs (hooks unlink around commits)
 pnpm telamonjs:unlink # back to the committed ranges

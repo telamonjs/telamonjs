@@ -335,7 +335,7 @@ function nextSteps(
         `Append ${audit.immutable} to the end of ${join(dirname(audit.immutable), 'migrations', `<timestamp>_${spec.migration}`, 'migration.sql')} (the append-only trigger; db:push cannot apply it)`,
         'pnpm db:migrate',
       ]
-    : [`pnpm db:migrate --name ${spec.migration}${monorepo ? '   # or pnpm db:push' : ''}`]
+    : [`pnpm db:migrate --name ${spec.migration}`]
   const steps = [
     'pnpm install',
     ...migrate,

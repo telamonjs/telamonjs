@@ -132,12 +132,17 @@ cd my-admin
 corepack enable pnpm        # once per machine
 cp .env.example .env        # fill NEXTAUTH_SECRET (openssl rand -base64 32)
 docker compose up -d        # postgres + redis
-pnpm db:push
+pnpm db:migrate --name init # creates the tables, as a versioned migration
 pnpm db:seed
 pnpm dev                    # apps/web
 pnpm dev:api                # apps/api
 pnpm worker                 # apps/jobs
 ```
+
+The first `db:migrate` applies the migration the PostgreSQL template ships (on MySQL it creates one).
+Commit `packages/shared/prisma/migrations`: `prisma migrate deploy` applies it in production.
+`pnpm db:push` is for throwaway prototypes only: it records no migration, and the next `db:migrate`
+asks to reset the database.
 
 ---
 
@@ -434,7 +439,7 @@ The command never touches the database. Afterwards:
 
 ```bash
 pnpm install
-pnpm db:migrate --name add-audit   # monorepo: or pnpm db:push
+pnpm db:migrate --name add-audit
 pnpm db:seed                       # syncs the catalog; the admin role gets the new permissions
 ```
 

@@ -117,7 +117,7 @@ For each module the run writes:
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` and the owned `config.custom.tsx`, `page.tsx`, the menu entry, the messages of every locale |
 | Detail | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, Edit for writers; the tabs, or a rail with `detail.layout: 'rail'`), the owned `[id]/tabs.ts`, `_components/DataTab.tsx`, an owned stub per other tab |
 
-Then migrate and seed as usual (`pnpm db:push`, `pnpm db:seed` so the admin role gets the new
+Then migrate and seed as usual (`pnpm db:migrate --name add-projects`, `pnpm db:seed` so the admin role gets the new
 codes). The project list opens at `/admin/projects`, create and edit open in dialogs, and each row
 has an "Open record" arrow to `/admin/projects/<id>` with the Details, Tasks and Notes tabs. The
 hub's header is the view dialog's header drawn as one compact line
@@ -474,14 +474,14 @@ const tenant = definePreset({
   expect(row.tenantId).toBeTruthy()
 })`,
   },
-  afterGenerate: ({ run }) => run('pnpm db:push'),
+  afterGenerate: ({ run }) => run('pnpm db:generate'),
 })
 
 export default defineConfig({ i18n: { source: 'en' }, presets: [tenant] })
 ```
 
 Every model now gets `tenantId`, every create stores it, every query and parent lookup is confined
-to it, every unique holds per tenant, every module's spec checks it, and the schema is pushed after
+to it, every unique holds per tenant, every module's spec checks it, and the Prisma client is refreshed after
 each run that changed files (never with `--check` or `--dry-run`). With a relation to a hand-written
 `Tenant` model in `model.fields` instead, `model.inverse: () => [{ model: 'Tenant' }]` inserts its
 other side into that model. A

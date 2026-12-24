@@ -54,11 +54,12 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
    `packages/shared`). Commit the migration folder with the module. Not `pnpm db:push`: it leaves no
    migration, so CI, the test database and production never get the change. A new required column on a
    table that has rows needs a `default` (or `optional: true`), or the migration fails.
-   **First migration of an app bootstrapped with `db:push`** (the scaffold's quick start): tables that
+   **First migration of an app bootstrapped with `db:push`** (the scaffold's quick start until `db:migrate --name init` replaced it): tables that
    exist in the database but in no migration make `migrate dev` report drift and offer a reset, which wipes
    the data. Check with `prisma migrate status` first; if it drifts, write a baseline migration for the
-   existing tables (`prisma migrate diff --from-migrations ... --to-schema-datamodel ... --script`), mark it
-   applied with `prisma migrate resolve --applied <name>`, and only then create the new migration.
+   existing tables (`prisma migrate diff --from-migrations ... --to-schema ... --script`, which needs
+   `datasource.shadowDatabaseUrl` in `prisma.config.ts`), mark it and the scaffold's own `..._init` applied
+   with `prisma migrate resolve --applied <name>`, and only then create the new migration.
 4. **Seed the permissions**: `pnpm db:seed` syncs the new `<name>.read` / `<name>.write` codes and grants
    them to `admin`.
 5. **Check**: `pnpm telamonjs generate module --check` exits 0 (1 = stale output or a hand-edited generated

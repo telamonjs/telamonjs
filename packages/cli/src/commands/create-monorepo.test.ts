@@ -194,6 +194,30 @@ describe('createMonorepoApp', () => {
       expect(logs).toContain('API: http://localhost:4100/v1')
     })
 
+    it('starts with a versioned migration: db:push leaves none, and the first `migrate dev` after it wants a reset', async () => {
+      await scaffold()
+
+      expect(logs).toMatch(/pnpm db:migrate --name init/)
+      expect(logs).not.toContain('db:push')
+
+      const readme = read('README.md')
+      const quickStart = readme.slice(readme.indexOf('## Getting started'), readme.indexOf('## Commands'))
+      expect(quickStart).toMatch(/pnpm db:migrate --name init .*\n(?:.*\n)*?pnpm db:seed/)
+      expect(quickStart).not.toContain('pnpm db:push\n')
+      for (const guide of ['README.md', 'AGENTS.md', 'packages/shared/CLAUDE.md']) {
+        const text = read(guide)
+        expect(text, guide).toContain('db:migrate')
+        for (const line of text.split('\n').filter(l => /db:push|prisma:push/.test(l))) expect(line, guide).toMatch(/throwaway/)
+      }
+    })
+
+    it('db:migrate refreshes the Prisma client first: Prisma 7 `migrate dev` does not, and --name must reach it', async () => {
+      await scaffold()
+
+      const shared = JSON.parse(read('packages/shared/package.json'))
+      expect(shared.scripts['prisma:migrate']).toBe('prisma generate && prisma migrate dev')
+    })
+
     it('propagates an install failure', async () => {
       execa.mockRejectedValue(new Error('pnpm: network unreachable'))
 
