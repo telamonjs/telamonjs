@@ -38,6 +38,8 @@ export interface CrudViewDialogProps<TData> {
   id: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Previous/next buttons — see `ViewDialogProps.navigation` (a `ListPage` fills it) */
+  navigation?: ViewDialogProps<DialogData<TData>>['navigation']
   /** Footer actions of the classic ViewDialog (the portal variant takes `portal.footerActions`) */
   footer?: Pick<
     ViewDialogProps<DialogData<TData>>,
@@ -66,6 +68,7 @@ export function CrudViewDialog<TData>({
   id,
   open,
   onOpenChange,
+  navigation,
   footer,
 }: CrudViewDialogProps<TData>) {
   const text = useText()
@@ -103,6 +106,7 @@ export function CrudViewDialog<TData>({
     dialogClassName: view.dialogClassName,
     dialogHeight: view.dialogHeight,
     size: view.size || 'full',
+    navigation,
   } as const
 
   return (

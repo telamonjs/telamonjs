@@ -31,6 +31,7 @@ import { logger } from '../../utils/logger'
 import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { CrudDialogShell } from './CrudDialogShell'
+import type { ViewDialogNavigation } from './DialogNavigation'
 import { useIsMobile } from '../../hooks/use-mobile'
 import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
@@ -135,6 +136,19 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   /** Delete button icon (default: Trash2) */
   deleteIcon?: React.ComponentType<{ className?: string }> | LucideIcon
   /**
+   * Previous/next buttons beside the close button (Alt+Up / Alt+Down), for a dialog opened from
+   * a list: change `id` in the callbacks. The record on screen stays until the next one loads.
+   * Omit it for a record without neighbours. A `ListPage` fills it with `dialogs.view.navigation`.
+   * A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right for them.
+   */
+  navigation?: ViewDialogNavigation
+  /**
+   * Instead of `renderContent`: stays mounted when `navigation` goes to another record.
+   * `id` is the one of the record on screen. Used by `ViewPortalDialog`.
+   * @internal
+   */
+  renderBody?: (item: T, id: string) => React.ReactNode
+  /**
    * Footer instead of the Close/Edit/Delete one, once the record is loaded (`null`: none).
    * `refresh` reads the record again. Used by `ViewPortalDialog` (`footerActions`).
    * @internal
@@ -213,6 +227,8 @@ export function ViewDialog<T extends Record<string, unknown>>({
   deleteConfirmation,
   deleteLabel,
   deleteIcon: DeleteIcon = Trash2,
+  navigation,
+  renderBody,
   renderFooter: customFooter,
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
@@ -231,16 +247,20 @@ export function ViewDialog<T extends Record<string, unknown>>({
           actions === undefined || headerConfig.actions !== undefined
             ? headerConfig
             : { ...headerConfig, actions },
-          'view'
+          'view',
+          Boolean(navigation)
         )
       : undefined)
 
   // Use the extracted hook for data fetching
-  const { data, isLoading, error, refetch, refetchSilent } = useDialogData(
+  const { data, dataId, isLoading, error, refetch, refetchSilent } = useDialogData(
     id,
     fetchAction,
-    open
+    open,
+    { keepPrevious: Boolean(navigation) }
   )
+  // The previous record is on screen while the next one loads (`navigation`)
+  const busy = isLoading && data !== null
 
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [confirmDialogOpen, setConfirmDialogOpen] = React.useState(false)
@@ -296,7 +316,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
   // Render content (shared between Dialog and Sheet)
   const content = () => {
-    if (isLoading) {
+    if (isLoading && !data) {
       return <DialogLoadingState />
     }
 
@@ -310,7 +330,12 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
     return (
       <RecordRefreshProvider refresh={refetchSilent}>
-        {renderContent(data)}
+        {renderBody ? (
+          renderBody(data, dataId ?? id)
+        ) : (
+          // Another record is another content: no state left from the previous one
+          <React.Fragment key={dataId}>{renderContent(data)}</React.Fragment>
+        )}
       </RecordRefreshProvider>
     )
   }
@@ -318,7 +343,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   // Render footer with actions
   const renderFooter = () => {
     if (customFooter)
-      return data && !isLoading && !error ? customFooter(data, refetchSilent) : null
+      return data && !error ? customFooter(data, refetchSilent) : null
     // Only render if at least one action is provided
     if (!showDelete && !showEdit) {
       return null
@@ -436,7 +461,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
   // Desktop shows a clean centered status card while loading / on error
   const desktopStatus =
-    isLoading || error || !data
+    error || !data
       ? { sizeClass, isLoading, error, onRetry: refetch }
       : undefined
 
@@ -471,6 +496,8 @@ export function ViewDialog<T extends Record<string, unknown>>({
       )}
       dialogHeaderClassName='px-6 pt-6'
       desktopStatus={desktopStatus}
+      navigation={navigation}
+      busy={busy}
       footer={renderFooter()}
     >
       {content()}

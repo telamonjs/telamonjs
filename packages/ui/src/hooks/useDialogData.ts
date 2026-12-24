@@ -10,6 +10,8 @@ import { useTelamonjsT } from '../i18n/use-t'
 export interface UseDialogDataReturn<T> {
   /** The fetched data, or null if not loaded */
   data: T | null
+  /** The id `data` was fetched for (with `keepPrevious`, the previous one while loading) */
+  dataId: string | null
   /** Whether data is currently being fetched */
   isLoading: boolean
   /** Error message if fetch failed, or null */
@@ -37,6 +39,11 @@ export interface UseDialogDataOptions {
    * @default 200
    */
   resetDelay?: number
+  /**
+   * Keep the current `data` while another id loads (default: `data` is null meanwhile)
+   * @default false
+   */
+  keepPrevious?: boolean
   /**
    * Callback when data is successfully fetched
    */
@@ -86,10 +93,13 @@ export function useDialogData<T>(
   open: boolean,
   options: UseDialogDataOptions = {}
 ): UseDialogDataReturn<T> {
-  const { resetDelay = 200, onSuccess, onError } = options
+  const { resetDelay = 200, keepPrevious = false, onSuccess, onError } = options
   const t = useTelamonjsT()
 
   const [data, setData] = useState<T | null>(null)
+  const [dataId, setDataId] = useState<string | null>(null)
+  // The last id asked for: a slower answer for the one before it is dropped
+  const latestId = useRef<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -115,12 +125,16 @@ export function useDialogData<T>(
   const runFetch = useCallback(
     async (fetchId: string, opts?: { silent?: boolean }) => {
       const silent = opts?.silent === true
+      if (!silent) latestId.current = fetchId
 
       try {
         const result = await fetchAction(fetchId)
+        if (latestId.current !== fetchId) return
         setData(result)
+        setDataId(fetchId)
         onSuccessRef.current?.()
       } catch (err) {
+        if (latestId.current !== fetchId) return
         // 404: the backend's message is raw (often English, "X with id 9 not
         // found") — show the translated text. Any client error exposing
         // `status`/`statusCode` (fetch wrappers, axios-like) qualifies.
@@ -136,10 +150,13 @@ export function useDialogData<T>(
         })
         // silent: log only. Replacing the content with an error would unmount an
         // open form because of a refresh the user never even asked for.
-        if (!silent) setError(errorMessage)
+        if (!silent) {
+          setError(errorMessage)
+          setData(null)
+        }
         onErrorRef.current?.(err instanceof Error ? err : new Error(errorMessage))
       } finally {
-        if (!silent) setIsLoading(false)
+        if (!silent && latestId.current === fetchId) setIsLoading(false)
       }
     },
     [fetchAction, t]
@@ -154,7 +171,7 @@ export function useDialogData<T>(
     setLastFetchKey(fetchKey)
     if (fetchKey) {
       setIsLoading(true)
-      setData(null)
+      if (!keepPrevious || !lastFetchKey) setData(null)
       setError(null)
     }
   }
@@ -206,6 +223,7 @@ export function useDialogData<T>(
 
   return {
     data,
+    dataId,
     isLoading,
     error,
     refetch,

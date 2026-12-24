@@ -678,6 +678,14 @@ export interface DialogConfig<T> {
    * `headerConfig.helpKey`.
    */
   helpKey?: string
+  /**
+   * View only: previous/next buttons beside the close button (and Alt+Up / Alt+Down) that walk
+   * the rows of the list without closing the dialog. An infinite list loads its next page at the
+   * last loaded row; a paginated one stops at its page. With `urlParam` the URL follows and Back
+   * leaves the dialog. No buttons for a record outside the loaded rows (opened by a link).
+   * @default false
+   */
+  navigation?: boolean
   /** Custom render function for dialog content */
   renderContent?: (item: T) => React.ReactNode
   /** Label of the submit button, create and edit only. Default: localized "Create" / "Save" */

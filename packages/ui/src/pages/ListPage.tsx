@@ -27,6 +27,7 @@ import { useListPageToolbar, toolbarQueryFilters } from './list-page/useListPage
 import { useFilterCounts } from './list-page/useFilterCounts'
 import { useListPageData } from './list-page/useListPageData'
 import { useListPageDialogs } from './list-page/useListPageDialogs'
+import { useViewNavigation } from './list-page/useViewNavigation'
 import { useListPageActions } from './list-page/useListPageActions'
 import { ListPageToolbar } from './list-page/ListPageToolbar'
 import { ListPageTable } from './list-page/ListPageTable'
@@ -425,6 +426,7 @@ export function ListPage<TData>({
     setCreateDialogOpen,
     openEditForRow,
     openViewForRow,
+    viewAnother,
     handleAdd,
     handleRowClick,
     handleViewDialogEdit,
@@ -446,6 +448,20 @@ export function ListPage<TData>({
     handleRefresh,
     rootRef,
     dialogUrlSync,
+  })
+
+  const viewNavigation = useViewNavigation({
+    enabled: Boolean(dialogs?.view?.navigation),
+    id: selectedViewEntityId,
+    rows: isInfiniteScroll ? infiniteQuery.data : data,
+    nextPage: isInfiniteScroll
+      ? {
+          has: infiniteQuery.hasNextPage,
+          isFetching: infiniteQuery.isFetchingNextPage,
+          fetch: infiniteQuery.fetchNextPage,
+        }
+      : undefined,
+    onShow: viewAnother,
   })
 
   // Final actions column config (dialog handler overrides + onAfterAction)
@@ -622,6 +638,7 @@ export function ListPage<TData>({
         viewDialogOpen={viewDialogOpen}
         setViewDialogOpen={setViewDialogOpen}
         selectedViewEntityId={selectedViewEntityId}
+        viewNavigation={viewNavigation}
         handleViewDialogEdit={handleViewDialogEdit}
         handleViewDialogDelete={handleViewDialogDelete}
         createDialogOpen={createDialogOpen}

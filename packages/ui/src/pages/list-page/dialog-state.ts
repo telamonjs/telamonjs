@@ -12,7 +12,8 @@
 /** Closed, or exactly one of view/edit (entity-bound) / create (id-less). */
 export type DialogState =
   | { type: null; id: null }
-  | { type: 'view'; id: string }
+  /** `replace`: reached from another record of the same dialog, so no history entry */
+  | { type: 'view'; id: string; replace?: boolean }
   | { type: 'edit'; id: string }
   | { type: 'create'; id: null }
 
@@ -20,6 +21,8 @@ export const CLOSED_DIALOG: DialogState = { type: null, id: null }
 
 export type DialogAction =
   | { kind: 'open'; type: 'view' | 'edit'; id: string }
+  /** The open view dialog shows another record */
+  | { kind: 'viewAnother'; id: string }
   | { kind: 'openCreate' }
   /** View → Edit handoff: keep the id, switch the type. No-op if not in view. */
   | { kind: 'viewToEdit' }
@@ -34,6 +37,8 @@ export function dialogReducer(
   switch (action.kind) {
     case 'open':
       return { type: action.type, id: action.id }
+    case 'viewAnother':
+      return state.type === 'view' ? { type: 'view', id: action.id, replace: true } : state
     case 'openCreate':
       return { type: 'create', id: null }
     case 'viewToEdit':

@@ -14,5 +14,7 @@ export const dialog = {
   deleting: 'Deleting...',
   loadDataError: 'Failed to load data',
   notFound: 'Record not found',
+  previousRecord: 'Previous record',
+  nextRecord: 'Next record',
   defaultTitle: 'Dialog',
 } satisfies MessagesShape<typeof base>

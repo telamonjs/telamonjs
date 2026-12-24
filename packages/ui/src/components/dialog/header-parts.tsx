@@ -113,6 +113,9 @@ export function HeaderBadge<T>({
  */
 export const HEADER_ACTIONS = 'flex h-4 flex-shrink-0 items-center gap-1 self-start'
 
+/** On a phone, beside the previous/next buttons there is no room for the title: a line of their own. */
+export const HEADER_ACTIONS_BELOW = 'mt-2 flex flex-wrap items-center gap-1'
+
 /** Header under the dialog's own `p-6`, header with `py-4`, and full-screen sheet with `pt-4 pr-12`. */
 const ACTIONS_OFFSET = { dialog: '-mt-2 mr-4', bar: 'mr-4', sheet: 'mt-1' } as const
 
@@ -123,9 +126,18 @@ const ACTIONS_OFFSET = { dialog: '-mt-2 mr-4', bar: 'mr-4', sheet: 'mt-1' } as c
 export function withHeaderActions(
   titleNode: ReactNode,
   actions: ReactNode,
-  header: keyof typeof ACTIONS_OFFSET = 'dialog'
+  header: keyof typeof ACTIONS_OFFSET | 'below' = 'dialog'
 ) {
   if (actions == null || actions === false) return titleNode
+  if (header === 'below')
+    return (
+      <>
+        {titleNode}
+        <div data-slot='dialog-header-actions' className={HEADER_ACTIONS_BELOW}>
+          {actions}
+        </div>
+      </>
+    )
   return (
     <div className='flex items-start justify-between gap-4'>
       {titleNode}

@@ -163,6 +163,9 @@ export function useListPageDialogs<TData>({
     dispatch({ kind: 'open', type: 'view', id })
   }, [])
 
+  // The view dialog's previous/next buttons
+  const viewAnother = useCallback((id: string) => dispatch({ kind: 'viewAnother', id }), [])
+
   const handleAdd = () => {
     // If createDialog is configured, open modal
     if (dialogs?.create) {
@@ -304,6 +307,7 @@ export function useListPageDialogs<TData>({
     // Openers (consumed by useListPageActions)
     openEditForRow,
     openViewForRow,
+    viewAnother,
     // Handlers
     handleAdd,
     handleRowClick,

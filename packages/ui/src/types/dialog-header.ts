@@ -193,6 +193,11 @@ export interface DialogHeaderProps<T = any> {
   config: DialogHeaderConfig<T>
   /** Mode: 'view', 'edit', or 'create' */
   mode: 'view' | 'edit' | 'create'
+  /**
+   * On a phone, the actions go on a line of their own (a view dialog with `navigation`)
+   * @internal
+   */
+  actionsBelow?: boolean
 }
 
 /**

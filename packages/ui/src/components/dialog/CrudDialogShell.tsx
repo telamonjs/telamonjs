@@ -28,6 +28,7 @@ import {
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
+import { DialogNavigation, type ViewDialogNavigation } from './DialogNavigation'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
   useHeaderActionsResolver,
@@ -116,10 +117,29 @@ export interface CrudDialogShellProps {
    */
   desktopStatus?: CrudDialogDesktopStatus
 
+  /** Previous/next buttons beside the close button (ViewDialog) */
+  navigation?: ViewDialogNavigation
+  /** The record on screen is the previous one and another is loading: body and footer are inert */
+  busy?: boolean
+
   /** Optional footer, rendered after the body in both modes (ViewDialog) */
   footer?: React.ReactNode
   /** Dialog body content */
   children: React.ReactNode
+}
+
+/**
+ * Alt+Up / Alt+Down click the buttons. Not Alt+Left/Right: that is Back/Forward in the browser.
+ * Left alone in a field (a select opens with it) and in anything the dialog's content portals out.
+ */
+function handleNavigationKey(e: React.KeyboardEvent<HTMLElement>) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+  const target = e.target as HTMLElement
+  if (!e.currentTarget.contains(target)) return
+  if (target.closest('input, textarea, select, [contenteditable=true], [role=combobox]')) return
+  e.preventDefault()
+  e.currentTarget.querySelector<HTMLElement>(`[data-nav=${e.key.slice(5)}]`)?.click()
 }
 
 /**
@@ -156,6 +176,8 @@ export function CrudDialogShell({
   dialogHeaderClassName,
   wrapDesktopCustomHeader = false,
   desktopStatus,
+  navigation,
+  busy = false,
   footer,
   children,
 }: CrudDialogShellProps) {
@@ -172,8 +194,25 @@ export function CrudDialogShell({
     withHeaderActions(
       titleNode,
       resolveActions(actions, { mode: actionsMode, title, item: actionsItem, helpKey }),
-      isMobile ? 'sheet' : 'dialog'
+      isMobile ? (navigation ? 'below' : 'sheet') : 'dialog'
     )
+
+  // Keyed: the same buttons whatever the header and the status card do around them, so the
+  // focus stays. `--dialog-nav` is the room a header leaves for them.
+  const navButtons = navigation && (
+    <DialogNavigation
+      key='navigation'
+      navigation={navigation}
+      title={busy || (desktopStatus && !isMobile) || !actionsItem ? '' : title}
+      mobile={isMobile}
+    />
+  )
+  const onKeyDown = navigation ? handleNavigationKey : undefined
+  // An attribute, not the prop: React 18 does not know `inert`
+  const inertWhileBusy = (el: HTMLElement | null) => {
+    el?.toggleAttribute('inert', busy)
+  }
+  const bodyClass = navigation && cn('[--dialog-nav:0px]', busy && 'opacity-60 transition-opacity delay-200')
 
   // Mobile: the whole screen (Sheet keeps Radix focus trap, Esc and aria).
   // Header and footer never scroll; only the body does.
@@ -182,7 +221,8 @@ export function CrudDialogShell({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side='bottom'
-          className={cn(MOBILE_FULLSCREEN_SHEET, sheetContentClassName)}
+          className={cn(MOBILE_FULLSCREEN_SHEET, navigation && '[--dialog-nav:5.5rem]', sheetContentClassName)}
+          onKeyDown={onKeyDown}
         >
           <MobileDialogContext.Provider value>
             <div data-slot='mobile-dialog-header' className={MOBILE_DIALOG_HEADER}>
@@ -198,7 +238,11 @@ export function CrudDialogShell({
                 </>
               ) : (
                 // pr-12 clears the close button
-                <SheetHeader className={cn('px-4 pt-4 pb-3 pr-12 text-left', sheetHeaderClassName)}>
+                <SheetHeader className={cn(
+                    'px-4 pt-4 pb-3 pr-12 text-left',
+                    navigation && 'pr-[calc(3rem+var(--dialog-nav))]',
+                    sheetHeaderClassName
+                  )}>
                   {withActions(
                     <SheetTitle className={cn(MOBILE_DIALOG_TITLE, sheetTitleClassName)}>{title}</SheetTitle>
                   )}
@@ -209,16 +253,18 @@ export function CrudDialogShell({
               )}
             </div>
             <div
+              ref={inertWhileBusy}
               data-slot='mobile-dialog-body'
-              className={cn(MOBILE_DIALOG_BODY, !footer && SAFE_AREA_BOTTOM, sheetBodyClassName)}
+              className={cn(MOBILE_DIALOG_BODY, !footer && SAFE_AREA_BOTTOM, sheetBodyClassName, bodyClass)}
             >
               {children}
             </div>
             {footer && (
-              <div data-slot='mobile-dialog-footer' className={cn('shrink-0', SAFE_AREA_BOTTOM)}>
+              <div ref={inertWhileBusy} data-slot='mobile-dialog-footer' className={cn('shrink-0', SAFE_AREA_BOTTOM)}>
                 {footer}
               </div>
             )}
+            {navButtons}
           </MobileDialogContext.Provider>
         </SheetContent>
       </Sheet>
@@ -236,6 +282,7 @@ export function CrudDialogShell({
             'flex flex-col items-center justify-center',
             desktopStatus.sizeClass
           )}
+          onKeyDown={onKeyDown}
         >
           <DialogTitle className='sr-only'>{title}</DialogTitle>
           {desktopStatus.isLoading && <DialogLoadingState />}
@@ -247,6 +294,7 @@ export function CrudDialogShell({
               />
             </div>
           )}
+          {navButtons}
         </DialogContent>
       </Dialog>
     )
@@ -255,7 +303,10 @@ export function CrudDialogShell({
   // Desktop: Use Dialog (centered modal)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={dialogContentClassName}>
+      <DialogContent
+        className={cn(dialogContentClassName, navigation && '[--dialog-nav:4.5rem]')}
+        onKeyDown={onKeyDown}
+      >
         {hasCustomHeader ? (
           <>
             <DialogTitle className='sr-only'>{title}</DialogTitle>
@@ -271,7 +322,9 @@ export function CrudDialogShell({
             )}
           </>
         ) : (
-          <DialogHeader className={dialogHeaderClassName}>
+          <DialogHeader
+            className={cn(dialogHeaderClassName, navigation && 'pr-[calc(1.5rem+var(--dialog-nav))]')}
+          >
             {withActions(<DialogTitle>{title}</DialogTitle>)}
             {description && (
               <DialogDescription className='text-sm text-muted-foreground'>
@@ -280,8 +333,17 @@ export function CrudDialogShell({
             )}
           </DialogHeader>
         )}
-        <div className={dialogBodyClassName}>{children}</div>
-        {footer}
+        <div ref={inertWhileBusy} className={cn(dialogBodyClassName, bodyClass)}>
+          {children}
+        </div>
+        {navigation && footer ? (
+          <div ref={inertWhileBusy} className='contents'>
+            {footer}
+          </div>
+        ) : (
+          footer
+        )}
+        {navButtons}
       </DialogContent>
     </Dialog>
   )

@@ -15,5 +15,7 @@ export const dialog = {
   deleting: 'Excluindo...',
   loadDataError: 'Erro ao carregar dados',
   notFound: 'Registro não encontrado',
+  previousRecord: 'Registro anterior',
+  nextRecord: 'Próximo registro',
   defaultTitle: 'Diálogo',
 } as const

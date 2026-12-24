@@ -14,5 +14,7 @@ export const dialog = {
   deleting: 'Eliminando...',
   loadDataError: 'Error al cargar los datos',
   notFound: 'Registro no encontrado',
+  previousRecord: 'Registro anterior',
+  nextRecord: 'Registro siguiente',
   defaultTitle: 'Diálogo',
 } satisfies MessagesShape<typeof base>

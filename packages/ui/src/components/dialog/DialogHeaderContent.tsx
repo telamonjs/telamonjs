@@ -11,7 +11,7 @@ import {
 import { StatsRow, StatsStrip } from './StatsGrid'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { MOBILE_DIALOG_TITLE } from './mobile-fullscreen'
-import { HEADER_ACTIONS, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
+import { HEADER_ACTIONS, HEADER_ACTIONS_BELOW, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
 
@@ -53,6 +53,7 @@ export function DialogHeaderContent<T>({
   item,
   config,
   mode,
+  actionsBelow = false,
 }: DialogHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
@@ -83,6 +84,8 @@ export function DialogHeaderContent<T>({
   const heading =
     title || (mode === 'create' ? t('common.create') : t('common.loading'))
 
+  const hasActions = actions != null && actions !== false
+
   // Phone: identity first (never pushed out by the stats), then a compact strip
   if (isMobile) {
     return (
@@ -94,8 +97,8 @@ export function DialogHeaderContent<T>({
           config.className
         )}
       >
-        {/* pr-10 clears the dialog's close button */}
-        <div className='flex items-center gap-3 pr-10'>
+        {/* clears the dialog's close button and, with `navigation`, the two beside it */}
+        <div className='flex items-center gap-3 pr-[calc(2.5rem+var(--dialog-nav,0px))]'>
           <div className={cn('rounded-full p-2 flex-shrink-0', iconColors.bg)}>
             {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
           </div>
@@ -113,13 +116,18 @@ export function DialogHeaderContent<T>({
             )}
             {badgesLine}
           </div>
-          {actions != null && actions !== false && (
+          {hasActions && !actionsBelow && (
             // on the close button's line, not centered on a two-line subtitle
             <div data-slot='dialog-header-actions' className={cn(HEADER_ACTIONS, '-mr-2 mt-2')}>
               {actions}
             </div>
           )}
         </div>
+        {hasActions && actionsBelow && (
+          <div data-slot='dialog-header-actions' className={HEADER_ACTIONS_BELOW}>
+            {actions}
+          </div>
+        )}
         {config.stats && item && <StatsStrip item={item} stats={config.stats} />}
       </div>
     )
@@ -136,7 +144,7 @@ export function DialogHeaderContent<T>({
       )}
     >
       {/* Header row: left side (icon, title, badge) + right side (stats) */}
-      <div className='flex items-start justify-between gap-4'>
+      <div className='flex items-start justify-between gap-4 pr-[var(--dialog-nav,0px)]'>
         {/* Left: Icon + Title + Subtitle + Badge */}
         <div className='flex items-start gap-3 flex-1 min-w-0'>
           <div
@@ -163,7 +171,7 @@ export function DialogHeaderContent<T>({
           </div>
         </div>
 
-        {actions != null && actions !== false && (
+        {hasActions && (
           // mr-4 clears the dialog's close button, unless StatsRow (which has it) follows
           <div
             data-slot='dialog-header-actions'
@@ -187,10 +195,11 @@ export function DialogHeaderContent<T>({
 // eslint-disable-next-line react-refresh/only-export-components -- factory helper tied to DialogHeaderContent, colocated by design
 export function createHeaderRenderer<T extends Record<string, unknown>>(
   config: DialogHeaderConfig<T>,
-  mode: 'view' | 'edit' | 'create'
+  mode: 'view' | 'edit' | 'create',
+  actionsBelow?: boolean
 ): (item: T) => React.ReactNode {
   return (item: T) => (
-    <DialogHeaderContent item={item} config={config} mode={mode} />
+    <DialogHeaderContent item={item} config={config} mode={mode} actionsBelow={actionsBelow} />
   )
 }
 

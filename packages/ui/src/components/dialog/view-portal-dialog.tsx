@@ -53,6 +53,7 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
     | 'deleteLabel'
     | 'deleteIcon'
     | 'renderFooter'
+    | 'renderBody'
   > {
   /** Derives the portal sections from the fetched record. */
   sections: (data: T) => ViewPortalSection[]
@@ -249,6 +250,7 @@ function PortalBody<T extends Record<string, unknown>>({
     padded: editingSection === section.value ? false : section.padded,
     content: (
       <PortalSectionPanel<T>
+        key={recordId}
         section={section}
         data={data}
         recordId={recordId}
@@ -328,6 +330,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   footerActions,
   onOpenChange,
   actions,
+  navigation,
   ...viewDialogProps
 }: ViewPortalDialogProps<T>) {
   const guard = useUnsavedChangesGuard()
@@ -374,6 +377,16 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
     [guard, onOpenChange]
   )
 
+  // The body stays mounted from one record to the next (it keeps the open section):
+  // the edit ends here
+  const leave = (go: (() => void) | undefined) =>
+    go &&
+    (() =>
+      guard.guard(() => {
+        setEditingSection(null)
+        go()
+      }))
+
   const renderFooter = (item: T, refresh: () => void) => {
     const shown = (footerActions ?? []).filter(
       action =>
@@ -414,11 +427,19 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
         actions={portalActions(actions)}
         onOpenChange={handleOpenChange}
         renderFooter={renderFooter}
-        renderContent={data => (
+        navigation={
+          navigation && {
+            ...navigation,
+            onPrevious: leave(navigation.onPrevious),
+            onNext: leave(navigation.onNext),
+          }
+        }
+        renderContent={() => null}
+        renderBody={(data, recordId) => (
           <PortalBody<T>
             data={data}
             sections={sections(data)}
-            recordId={String(safeViewDialogProps.id ?? data.id ?? '')}
+            recordId={recordId}
             defaultSection={defaultSection}
             variant={variant}
             columns={columns}

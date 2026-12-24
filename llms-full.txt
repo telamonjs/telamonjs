@@ -3742,6 +3742,7 @@ first open, so a list that never opens one never pays for the form code.
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
 | `renderContent` | view | The dialog body |
 | `portal` | view | Grid launcher + rail instead of `renderContent` — see [Portal view](#portal-view-6-sections) |
+| `navigation` | view | Previous/next buttons — see [Previous and next](#previous-and-next) |
 
 ---
 
@@ -3981,7 +3982,8 @@ renderHeader: customer => (
 ),
 ```
 
-`title` stays required as the fallback.
+`title` stays required as the fallback. With `navigation`, leave the room of the two buttons free at the
+right: `paddingRight: 'var(--dialog-nav, 0px)'`.
 
 ### Gradient convention
 
@@ -4116,6 +4118,22 @@ Errors: Zod errors from `form.validation` render per field before submit; a reje
   `visible`/`enabled` for the record — evaluated against the list row, or against the fetched
   record when the dialog opens from a deep link to a row outside the loaded page. A user who
   cannot edit or delete a row from the table does not get the button in the footer either.
+
+### Previous and next
+
+`dialogs.view.navigation: true` puts two buttons beside the close button (and Alt+Up / Alt+Down,
+outside a field) that walk the rows of the list without closing the dialog, `portal` included:
+
+- An infinite list loads its next page at the last loaded row and goes on; a paginated list stops at
+  the edges of its page.
+- With `urlParam` the URL follows the record without new history entries: Back leaves the dialog.
+- The portal keeps the open section when the next record has it, and asks before leaving a section
+  with unsaved changes.
+- A record that is not among the loaded rows (opened by a link) has no buttons.
+
+Outside a `ListPage`, pass `navigation={{ onPrevious, onNext, loading }}` to `ViewDialog`,
+`ViewPortalDialog` or `CrudViewDialog` and change `id` in the callbacks; omit a callback where there
+is no neighbour.
 
 ### Tabbed detail content
 

@@ -703,6 +703,7 @@ Types:
 - `UseUrlFiltersResult` (type)
 - `UseUrlStateOptions` (type)
 - `User` (type)
+- `ViewDialogNavigation` (type)
 - `ViewDialogProps` (type)
 - `ViewPortalDialogProps` (type)
 - `ViewPortalSection` (type)

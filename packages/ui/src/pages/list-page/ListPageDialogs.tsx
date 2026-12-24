@@ -20,6 +20,7 @@ import { withComponent } from '../../utils/logger'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
+import type { ViewDialogNavigation } from '../../components/dialog/DialogNavigation'
 import type {
   FormSection,
   FormActionResult,
@@ -80,6 +81,8 @@ interface ListPageDialogsProps<TData> {
   selectedViewEntityId: string | null
   /** List row behind the view dialog (undefined on a deep link outside the loaded page) */
   selectedViewRow?: TData
+  /** Previous/next of the view dialog (`dialogs.view.navigation`) */
+  viewNavigation?: ViewDialogNavigation
   handleViewDialogEdit: () => void
   handleViewDialogDelete: () => Promise<void>
   // CreateDialog
@@ -117,6 +120,7 @@ export function ListPageDialogs<TData>({
   setViewDialogOpen,
   selectedViewEntityId,
   selectedViewRow,
+  viewNavigation,
   handleViewDialogEdit,
   handleViewDialogDelete,
   createDialogOpen,
@@ -236,6 +240,7 @@ export function ListPageDialogs<TData>({
           id={selectedViewEntityId}
           open={viewDialogOpen}
           onOpenChange={setViewDialogOpen}
+          navigation={viewNavigation}
           footer={{
             onEdit: footerEdit.offered ? handleViewDialogEdit : undefined,
             canEdit: footerEdit.can,

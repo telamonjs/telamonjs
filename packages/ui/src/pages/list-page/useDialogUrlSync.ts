@@ -190,12 +190,14 @@ export function useDialogUrlSync({
       // history entry → the browser Back button closes it. `replace` when closing
       // (state.type === null) or switching to a dialog the URL can't represent
       // (no urlParam) — that write only cleans up the old param, so it shouldn't
-      // add a history entry. This branch only runs on user-driven *updates* (row
+      // add a history entry — or walking the rows (`viewAnother`): Back leaves the
+      // dialog instead of retracing them. This branch only runs on user-driven *updates* (row
       // click, handoff, close), never on mount, so StrictMode's mount-only double-
       // invoke can't double-push.
       const willHaveParam = state.type !== null && Boolean(params[state.type])
       if (state.type !== null) {
-        setParams(updates, { replace: !willHaveParam })
+        const another = state.type === 'view' && state.replace
+        setParams(updates, { replace: another || !willHaveParam })
         return undefined
       }
       // Closing: clear the param only after the exit animation. If the state

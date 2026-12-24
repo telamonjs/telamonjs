@@ -9,10 +9,13 @@
 export function skipHeaderActionsFocus(event: Event) {
   const content = event.currentTarget
   if (event.defaultPrevented || !(content instanceof HTMLElement)) return
-  const actions = content.querySelector('[data-slot="dialog-header-actions"]')
-  if (!actions) return
+  const skipped = [
+    content.querySelector('[data-slot="dialog-header-actions"]'),
+    content.querySelector('[data-slot="dialog-navigation"]'),
+  ]
+  if (!skipped.some(Boolean)) return
   for (const el of content.querySelectorAll<HTMLElement>('*')) {
-    if (el.tabIndex < 0 || el.tagName === 'A' || actions.contains(el)) continue
+    if (el.tabIndex < 0 || el.tagName === 'A' || skipped.some(s => s?.contains(el))) continue
     el.focus({ preventScroll: true })
     // a disabled or hidden element does not take it: try the next
     if (document.activeElement !== el) continue
