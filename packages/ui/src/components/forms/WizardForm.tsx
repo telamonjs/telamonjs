@@ -315,7 +315,14 @@ export function WizardForm<T extends Record<string, unknown>>({
   ]
 
   return (
-    <div className='w-full space-y-8'>
+    <div
+      className='w-full space-y-8'
+      // The wizard is a field of a form: Enter in one of its inputs would submit that form
+      onKeyDown={e => {
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type !== 'file')
+          e.preventDefault()
+      }}
+    >
       {/* Stepper */}
       <div className='bg-card p-6 rounded-lg shadow-sm border border-border'>
         <Stepper
@@ -361,7 +368,7 @@ export function WizardForm<T extends Record<string, unknown>>({
                 control/setValue via AdminFormRenderer. FormProvider is kept
                 only because file/image field types read useFormContext(). */}
             <FormProvider {...form}>
-              <form className='space-y-6'>
+              <div className='space-y-6'>
                 {currentStepConfig.sections.map((section: FormSection, idx) => {
                   const element = (
                     <div key={idx} className='space-y-4'>
@@ -395,7 +402,7 @@ export function WizardForm<T extends Record<string, unknown>>({
                     element
                   )
                 })}
-              </form>
+              </div>
             </FormProvider>
           </div>
         )}
