@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.2
+
+### Patch Changes
+
+- c3fb692: The app skill covers the calendar: moving events, dropping items from outside and the week view.
+
 ## 1.32.1
 
 ### Patch Changes

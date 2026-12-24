@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.79.0
+
+### Minor Changes
+
+- 48394fa: `CalendarWithEvents`: works by keyboard, shows every event of a day, and takes any color.
+
+  - With `onEventClick` an event is a button named by its title, and with `onDateClick` the number of the day is a button named by the full date. Without the handlers nothing looks clickable any more. Today carries `aria-current="date"`.
+  - "+N more" is a button that opens every event of the day, with the same `onEventClick`.
+  - `color` takes `blue`, `green`, `gray`, `orange`, `red`, `yellow` and `purple`, or any other CSS color, with readable text in the light and the dark theme. A color that is not a 6-digit hex used to lose its background.
+  - Without `onEventClick`, a click on an event now counts as a click on its day.
+
+- e8ffb2a: `CalendarWithEvents`: `onEventDrop(event, date)` lets the user move an event to another day by mouse, touch (a long press, so the page still scrolls) or keyboard (Space, the arrows, Space). `date` is the new day with the event's own time of day. Return a promise and the event shows on the new day meanwhile, and goes back if the promise rejects. `draggable: false` on an event keeps it still. Without `onEventDrop` nothing changes.
+- bcab521: `CalendarWithEvents`: drop something from outside on a day. Put the calendar and a list beside it inside `CalendarDragProvider`, wrap each entry of the list in `CalendarDragItem` (`id`, `label`, `disabled`), and `onItemDrop(itemId, date)` receives the day at local midnight. It works by mouse, touch and keyboard, and the buttons inside an item stay clickable. All from `@telamonjs/ui/business`.
+- a84c90f: `CalendarWithEvents` has a week view: `view`, `defaultView` and `onViewChange`, with a Month / Week switch in `views={['month', 'week']}`. The week shows every event of each day in the order of the hours, with the time of those that have one, and becomes a list of days in a narrow container. `onRangeChange({ from, to, view })` tells which days are on screen when the user navigates or changes the view. The month stays the default, and now fits a phone: in a narrow container the days have less padding and no count.
+- 32cb8a6: Command palette: a search now selects the best match, whatever its type. With "new order" typed, the action "New order" comes before a screen that only matches loosely, so Enter opens it. Until now every screen came before the first action. On a tie the screens stay first.
+
+### Patch Changes
+
+- 70f9ef6: Dialogs with a function `title`: when the record fails to load, the dialog is named "Failed to load" instead of staying as "Loading...". The create dialog calls the function with the default values of the form (`{}` without them) where it showed "New" for any function; if the function throws, "New" is still the title. A `headerConfig` whose `title` is a function, shared with the view, shows the title of the create dialog there.
+- 56f9596: After a row is deleted from its own dialog, or with its own button, the focus goes to the list instead of the top of the page. The table of a paginated `ListPage` is now a named region ("Records list"), as the other lists already were.
+
+  A row action is disabled only while its handler returns a promise that is pending. Before, "View" and "Edit" were disabled for a moment when they opened their dialog, and the first time the focus did not come back to them.
+
+- b3bb12e: The main button of a form is named by what is written on it: "Create", or the `submitText` of the form, where a screen reader always heard "Save form" and voice control did not find it. The same for a Cancel button with a `cancelLabel` of its own. "Save" and "Cancel" keep the names "Save form" and "Cancel form". A test that finds the button of a create form by the old name must use the text on the button.
+- 39912d7: Jobs dashboard: the jobs list, the failures by cause, the manual run and the job settings are real dialogs, in the same frame as the job details. They have a name and a description for screen readers, hold the focus, and give it back when they close. On a phone, the failures by cause no longer show their text one letter per line.
+- 8089b26: `ListPage`: `router.push` inside `mutations.create`, `update` or `delete` `onSuccess` is no longer lost when the dialog has a `urlParam` and the new screen takes more than 300 ms to arrive. The dialog leaves the address before your `onSuccess` runs, instead of after, where it cancelled your navigation.
+
 ## 1.78.0
 
 ### Minor Changes

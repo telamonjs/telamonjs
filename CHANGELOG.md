@@ -1,5 +1,16 @@
 # Changelog
 
+## ui 1.79.0, cli 1.32.2 (2026-12-24)
+
+**Read before updating.** The main button of a form is named by the text on it: a test that finds the button of a create form as "Save form" ("Salvar formulário", "Guardar formulario") has to look for "Create", or for your `submitText`. In a `CalendarWithEvents`, an event with `onEventClick`, the number of a day with `onDateClick` and "+N more" are now buttons.
+
+- `@telamonjs/ui` `CalendarWithEvents`: works by keyboard, "+N more" opens the whole day, and `color` takes a name or any CSS color; events move to another day (`onEventDrop`), items from outside drop on a day (`onItemDrop`, `CalendarDragProvider`, `CalendarDragItem`), by mouse, touch and keyboard; a week view (`views`, `view`, `onRangeChange`).
+- `@telamonjs/ui` `ListPage`: a `router.push` in `mutations.*.onSuccess` is no longer lost when the dialog has a `urlParam`; the focus stays in the list after a row is deleted, and goes back to "View" and "Edit" when their dialog closes.
+- `@telamonjs/ui` dialogs with a function `title`: a failed load has a name, and the create dialog calls it with the default values.
+- `@telamonjs/ui` command palette: a search selects the best match of any type, so an action with the exact name comes before a screen that matches loosely.
+- `@telamonjs/ui` jobs dashboard: its four hand-made modals are real dialogs.
+- `@telamonjs/cli` the app skill covers the calendar.
+
 ## ui 1.78.0, cli 1.32.1 (2026-12-24)
 
 **Read before updating.** In the rail layout the command palette has a group per area and its items show only their own title ("Orders" under "Sales", no longer "Sales > Orders" under "Navigation"): E2E tests that look for the old text have to change. Every palette now opens near the top of the screen and has a line with its keys.
