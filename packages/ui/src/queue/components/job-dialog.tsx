@@ -26,10 +26,10 @@ export function JobDialog({
   return (
     <DialogPrimitive.Root open onOpenChange={open => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className='fixed inset-0 bg-black/50 z-[60] animate-in fade-in duration-200' />
+        <DialogPrimitive.Overlay className='fixed inset-0 bg-black/50 z-50 animate-in fade-in duration-200' />
         <DialogPrimitive.Content
           className={cn(
-            'fixed inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-2xl md:max-h-[85vh] bg-background rounded-xl shadow-2xl z-[60] flex flex-col animate-in zoom-in-95 duration-200',
+            'fixed inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-2xl md:max-h-[85vh] bg-background rounded-xl shadow-2xl z-50 flex flex-col animate-in zoom-in-95 duration-200',
             className
           )}
           onEscapeKeyDown={onEscapeKeyDown}
