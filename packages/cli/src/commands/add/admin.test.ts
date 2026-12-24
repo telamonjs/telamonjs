@@ -482,13 +482,20 @@ describe('addAdmin', () => {
       expect(result.nextSteps.at(-1)).toContain('ConsoleMailSender')
     })
 
-    it('audit: an AppModule that already imports APP_INTERCEPTOR keeps a single import of it', () => {
+    it.each([
+      ['already imports APP_INTERCEPTOR (the template) keeps a single import of it', (text: string) => text],
+      [
+        'has no interceptor yet (an older app) gets the import',
+        (text: string) => text.replace(', APP_INTERCEPTOR }', ' }').replace(/.*currentUser\(\).*\n.*RequestUserInterceptor \},\n/, ''),
+      ],
+    ])('audit: an AppModule that %s', (_, before) => {
       const file = join(mono, 'apps/api/src/app.module.ts')
-      writeFileSync(file, read(mono, 'apps/api/src/app.module.ts').replace(/import \{([^}]*)\} from '@nestjs\/core'/, "import {$1, APP_INTERCEPTOR } from '@nestjs/core'"))
+      writeFileSync(file, before(read(mono, 'apps/api/src/app.module.ts')))
       addAdmin('audit', { cwd: mono })
       const appModule = read(mono, 'apps/api/src/app.module.ts')
       expect(appModule.match(/import \{[^}]*\} from '@nestjs\/core'/)?.[0].match(/APP_INTERCEPTOR/g)).toHaveLength(1)
-      expect(appModule).toContain('{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor },')
+      // last, so what it writes runs inside the context RequestUserInterceptor opened
+      expect(appModule).toMatch(/useClass: AuditInterceptor \},\n {2}\],/)
     })
 
     it('is idempotent', () => {

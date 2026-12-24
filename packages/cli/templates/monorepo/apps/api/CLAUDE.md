@@ -31,6 +31,11 @@ modules/<name>/
   (string clauses are OR, an inner array is AND). The codes are the catalog in
   `packages/shared/src/rbac.ts`; no role bypasses the check (the seeded
   `admin` role simply holds every permission).
+- `RequestUserInterceptor`: global (`APP_INTERCEPTOR`), after the guards. Any
+  service reads who made the request with `currentUser()` from
+  `@telamonjs/auth/nest`; a route that also answers without a session uses
+  `optionalCurrentUser()`; a job, script or test wraps the call in
+  `runAsUser(user, fn)`. Guards run before it: they read `request.user`.
 
 ## RBAC
 

@@ -142,8 +142,8 @@ file edited by hand stops the next run before anything is written, and the messa
 to edit instead. Each layer has an owned seam, created once and never rewritten:
 
 **Business rules: the service subclass.** `<name>.service.ts` extends the generated base. Override
-its hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `scope`, `findParent`) or
-any public method. `scope()` returns conditions added to the `where` of every query (list, read,
+its hooks (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `scope`, `listWhere`,
+`findParent`) or any public method. `scope()` returns conditions added to the `where` of every query (list, read,
 update, delete); `findParent(field, id)` looks up a ref's parent, so a list filter answers 404 and a
 create or update 400 for a parent the caller cannot see:
 
@@ -163,6 +163,41 @@ export class ProjectsService extends ProjectsServiceBase {
   }
 }
 ```
+
+#### Rules that depend on who asks
+
+The hooks do not receive the request. `currentUser()` of `@telamonjs/auth/nest` answers who made it,
+in any of them:
+
+```ts title="apps/api/src/modules/invoices/invoices.service.ts"
+import { Injectable } from '@nestjs/common'
+import type { Prisma } from '@prisma/client'
+import { currentUser } from '@telamonjs/auth/nest'
+import { InvoicesServiceBase, type InvoiceRow } from './generated/invoices.service.base'
+
+@Injectable()
+export class InvoicesService extends InvoicesServiceBase {
+  /** A seller lists their own invoices; a manager, every one. */
+  protected async listWhere(): Promise<Prisma.InvoiceWhereInput> {
+    const { id, permissions } = currentUser()
+    return permissions.includes('invoices.manage') ? {} : { sellerId: id }
+  }
+
+  /** Only managers see the margin. */
+  protected toOutput(row: InvoiceRow) {
+    const output = super.toOutput(row)
+    return currentUser().permissions.includes('invoices.manage') ? output : { ...output, margin: null }
+  }
+}
+```
+
+`listWhere` narrows the list and its counts only: `GET /invoices/:id` still answers any row. To
+confine reading, updating and deleting too, return the condition from `scope()` instead.
+
+It needs `RequestUserInterceptor` in `AppModule` (new apps have it; an older one
+[registers it once](/docs/packages/auth#who-made-the-request-inside-a-service)), and throws without
+it. A job or a script that calls the service wraps the call in `runAsUser(user, fn)`. Never cache
+such a list across people: put the user in the cache key, or do not cache it.
 
 **Screens: `config.custom.tsx`.** The generated `config.tsx` exports `customize(baseConfig)`;
 `customize` lives in the owned `config.custom.tsx` and gets the full `CrudConfig`:

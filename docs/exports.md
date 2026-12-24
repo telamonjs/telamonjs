@@ -1178,8 +1178,12 @@ Runtime:
 - `IS_PUBLIC_KEY`
 - `JwtAuthGuardBase`
 - `Public`
+- `RequestUserInterceptor`
 - `createApiKeyGuard`
 - `createJwtAuthGuard`
+- `currentUser`
+- `optionalCurrentUser`
+- `runAsUser`
 - `sseOnlyQueryToken`
 - `staticApiKey`
 

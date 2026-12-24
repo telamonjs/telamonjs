@@ -24,6 +24,7 @@ pnpm add @telamonjs/auth @auth/core
 | `@auth/core` | `>=0.34.0 <1` |
 | `@nestjs/common` (optional) | `^10.0.0 \|\| ^11.0.0` |
 | `@nestjs/core` (optional) | `^10.0.0 \|\| ^11.0.0` |
+| `rxjs` (optional) | `^7.1.0` |
 <!-- /generated:peers -->
 
 The Nest peers are only needed for `@telamonjs/auth/nest`. Set `AUTH_SECRET`
@@ -142,6 +143,40 @@ createJwtAuthGuard({
   },
 })
 ```
+
+### Who made the request, inside a service
+
+Register `RequestUserInterceptor` once and any service reads `request.user`
+with `currentUser()`, without a parameter in every signature:
+
+```ts
+import { RequestUserInterceptor } from '@telamonjs/auth/nest'
+
+providers: [
+  { provide: APP_GUARD, useClass: JwtAuthGuard },
+  // before the other interceptors, so they can call it too
+  { provide: APP_INTERCEPTOR, useClass: RequestUserInterceptor },
+]
+```
+
+```ts
+import { currentUser, optionalCurrentUser, runAsUser } from '@telamonjs/auth/nest'
+
+currentUser().id                    // throws when the request has no user
+currentUser<AppUser>().tenantId     // your guard's own user type
+optionalCurrentUser()               // null on a @Public() route or with an API key
+await runAsUser(owner, () => this.invoices.list({})) // a job, a script, a test
+```
+
+All of them but `runAsUser` throw when there is no context (the interceptor is
+not registered, or the code runs outside a request): an `undefined` user in a
+`where` would list everything. Guards run before interceptors, so a guard reads
+`request.user`. Only HTTP requests get a context. The interceptor needs `rxjs`,
+which every Nest app has.
+
+An answer that depends on `currentUser()` must not be cached across people
+(`CacheInterceptor`, a CDN, a shared key in Redis): put the user in the cache
+key, or do not cache it.
 
 ## Impersonation
 

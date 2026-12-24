@@ -10,5 +10,5 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
-  external: ['@auth/core', '@nestjs/common', '@nestjs/core']
+  external: ['@auth/core', '@nestjs/common', '@nestjs/core', 'rxjs']
 })

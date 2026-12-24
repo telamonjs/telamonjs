@@ -22,4 +22,10 @@ export {
   AllowServiceToken,
   ALLOW_SERVICE_TOKEN_KEY,
 } from './allow-service-token.decorator'
+export {
+  RequestUserInterceptor,
+  currentUser,
+  optionalCurrentUser,
+  runAsUser,
+} from './request-user'
 export type { AuthUser, MfJwtPayload, JwtPayload, RoleInfo } from '../types'

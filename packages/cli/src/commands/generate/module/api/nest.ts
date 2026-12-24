@@ -704,6 +704,7 @@ ${mod.insertOnly ? '' : `
    * \`scope()\` and the filters. A query parameter the definition cannot declare
    * arrives here (the query is not whitelisted): type it in the subclass as
    * \`${n.query} & { overdue?: string }\`.
+   * Who asks: \`currentUser()\` of \`@telamonjs/auth/nest\`.
    */
   protected async listWhere(_query: ${n.query}): Promise<Prisma.${M}WhereInput> {
     return {}
@@ -714,7 +715,7 @@ ${mod.insertOnly ? '' : `
     return {${scope ? `\n${scope}    ` : ''}}
   }
 
-  /** Hook: what the API answers for a row. */
+  /** Hook: what the API answers for a row. Who asks: \`currentUser()\` of \`@telamonjs/auth/nest\`. */
   protected toOutput(row: ${M}Row) {
     return {
       ...row,

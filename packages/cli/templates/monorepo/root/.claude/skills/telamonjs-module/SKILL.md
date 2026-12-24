@@ -82,12 +82,38 @@ name the owned file to change instead. A hand edit makes the next run refuse to 
 | --- | --- |
 | A field, column, filter, unique, tab, menu entry | the definition, then regenerate |
 | A business rule (computed value, allowed transition, side effect) | owned `apps/api/src/modules/<name>/<name>.service.ts`: override `beforeCreate`, `beforeUpdate`, `beforeDelete`, `toOutput`, `scope`, `listWhere`, `findParent` (the base class is in `generated/`; read its hooks there) |
+| A rule that depends on who asks (only managers see a column, each seller lists their own rows) | the same owned service, with `currentUser()` inside `listWhere`, `scope` or `toOutput` (example below) |
 | A filter that is not a field (expiring, answered in the last N days) | `list.extraFilters` in the definition for the control, `listWhere(query)` in the owned service for the rule |
 | A column, action, dialog header or view body change | owned `apps/web/src/app/admin/<name>/config.custom.tsx`: `customize(baseConfig)` returns the `CrudConfig` changed |
 | A detail tab's content | the owned `_components/<Id>Tab.tsx` stub; `[id]/tabs.ts` is owned too |
 | Tests of the rules | owned `<name>.spec.ts`; the generated `generated/<name>.int.spec.ts` holds the HTTP contract |
 | A screen that outgrows the seams | `own: ['page.tsx']` in the definition: created once, never rewritten, ignored by `--check`. Also takes over `'<name>.int.spec.ts'` or any other generated file name |
 | A convention for every module (tenancy, audit columns, an extra validator) | a preset (below), never the same code repeated in each module |
+
+**Who asks.** The hooks do not receive the request, and need no interceptor or context of your own:
+
+```ts
+import { currentUser } from '@telamonjs/auth/nest'
+
+// apps/api/src/modules/invoices/invoices.service.ts, inside the class
+protected async listWhere(): Promise<Prisma.InvoiceWhereInput> {
+  const { id, permissions } = currentUser()
+  return permissions.includes('invoices.manage') ? {} : { sellerId: id }
+}
+
+protected toOutput(row: InvoiceRow) {
+  const output = super.toOutput(row)
+  return currentUser().permissions.includes('invoices.manage') ? output : { ...output, margin: null }
+}
+```
+
+`listWhere` narrows only the list and its counts; `scope()` with the same condition also confines read,
+update and delete. `currentUser()` throws without `RequestUserInterceptor` (in `AppModule` of a new app;
+in an older one add `{ provide: APP_INTERCEPTOR, useClass: RequestUserInterceptor }` before the other
+interceptors) and on a route without a session (`optionalCurrentUser()` answers `null` there). A job, script
+or test calls the service inside `runAsUser(user, fn)`. Never cache such an answer across people. The
+generated spec creates rows with one user and lists them with another, so a rule by owner fails its list
+cases: take the spec over with `own` and give both tokens what the rule asks.
 
 An owned file no longer follows the generator: an owned `page.tsx` does not get the list header or the
 `list.status` buttons of a later CLI. Own the smallest file that solves the problem, and diff it against

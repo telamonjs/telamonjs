@@ -211,6 +211,10 @@ are created when missing and never touched again. The seams:
   answers 404, a create or update 400), or any public method. A unique
   violation answers its 409 message with or without a driver adapter
   (`@prisma/adapter-pg`).
+- **A rule that depends on who asks** ("only managers see this column", "each
+  seller lists their own"): call `currentUser()` of `@telamonjs/auth/nest` inside
+  `listWhere`, `scope` or `toOutput`. New apps register its
+  `RequestUserInterceptor`; an older one adds it to `AppModule` once.
 - **A query parameter of your own**: the list query is not whitelisted, so
   `GET /tasks?overdue=1` reaches `listWhere(query)`. Override it with the
   parameter typed (`query: TasksListQuery & { overdue?: string }`) and return
