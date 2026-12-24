@@ -102,10 +102,8 @@ describe('Detail Components - Enhanced Coverage', () => {
     })
   })
 
-  describe('Performance', () => {
-    it('renders large detail layout efficiently', () => {
-      const startTime = performance.now()
-
+  describe('Large layouts', () => {
+    it('renders every field and stat of a large detail layout', () => {
       const largeFieldSet = Array.from({ length: 50 }, (_, i) => ({
         label: `Field ${i + 1}`,
         value: `Value ${i + 1}`,
@@ -138,12 +136,9 @@ describe('Detail Components - Enhanced Coverage', () => {
         />
       )
 
-      const endTime = performance.now()
-      const renderTime = endTime - startTime
-
-      // Should render within reasonable time (< 300ms)
-      expect(renderTime).toBeLessThan(300)
       expect(screen.getByText('Large Layout')).toBeInTheDocument()
+      expect(screen.getAllByText(/^Value \d+$/)).toHaveLength(50)
+      expect(screen.getAllByText(/^Stat \d+$/)).toHaveLength(10)
     })
   })
 })

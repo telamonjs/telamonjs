@@ -29,7 +29,7 @@ describe.skipIf(!redisAvailable)('DeadLetterQueue', () => {
     maxRetriesPerRequest: null,
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     dlq = new DeadLetterQueue(redisConfig, 'test', new NoOpLogger())
     // Unique per test run: a fixed 'test-queue' name collides with
     // Queue.test.ts's own fixed 'test-queue' BullQueue when the two files
@@ -37,6 +37,9 @@ describe.skipIf(!redisAvailable)('DeadLetterQueue', () => {
     testQueue = new BullQueue(`test-queue-dlq-${Date.now()}-${Math.random()}`, {
       connection: redisConfig,
     })
+    // Most tests never use it: closed in the middle of its handshake, ioredis
+    // still writes to the socket (an uncaught "write EPIPE" after the test).
+    await testQueue.waitUntilReady()
   })
 
   afterEach(async () => {
