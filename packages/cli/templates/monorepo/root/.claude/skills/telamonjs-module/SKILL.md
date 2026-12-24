@@ -5,7 +5,7 @@ description: >-
   `pnpm telamonjs generate module` and the definitions in telamonjs/modules/*.ts, right the first time: the
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
-  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.extraFilters, list.status buttons with counts, list.reorder by dragging, list.empty,
+  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.extraFilters, list.status buttons with counts, list.reorder by dragging, list.empty, list.footer,
   description, detail tabs, menu, color and view stats of the dialogs, form sections and placeholders, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
@@ -208,6 +208,9 @@ export default defineModule({
   the app. Not with `readOnly`/`insertOnly`, an optional field or a `unique` holding it.
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
+- **`list.footer`**: a fixed note in the list's status bar, after the row count (`'Amounts include taxes'`).
+  Messages get `<name>.footer`. Not with `list.reorder`. For a total of the filter, pass `footerContent`
+  in an owned page instead (`own: ['page.tsx']`).
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
 - **`label.new`**: the create dialog's title and the create button's text (`'New invoice'`), written out
   because its form (gender, word order) varies by language; without it the title is `label.one` and the

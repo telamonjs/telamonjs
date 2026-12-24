@@ -241,7 +241,7 @@ regenerate without names, or name the parent too.
 ### Messages
 
 The module's namespace (`title`, `one`, `new`, `description`, `counter`, `fields`, `descriptions`,
-`placeholders`, `sections` (keyed by each section's first field), `options`, `statusGroups`, `empty`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
+`placeholders`, `sections` (keyed by each section's first field), `options`, `statusGroups`, `empty`, `footer`, `tabs`, `tab`, or `tabFor.<field>` with several parents) is written to every locale in `apps/web/messages`, in
 either layout: `messages/<locale>.json`, or one file per namespace
 (`messages/<locale>/<name>.json`) when `messages/pt-BR/` is a directory. The
 source locale follows the definition: a changed label is rewritten in place.
@@ -475,6 +475,10 @@ config, so a sub-resource tab keeps it. A `readOnly` module has no button.
 An empty list shows the module's icon (`list.empty.icon`, else the menu icon or
 the parent's) and, with `list.empty`, the module's own title and description
 (`<name>.empty.*` messages); without it, the library's texts.
+
+`list.footer: 'Amounts include taxes'` is a fixed note in the list's status bar,
+after the row count (message `<name>.footer`), on the page and in a parent's tab. Not
+with `list.reorder`, whose list has no status bar.
 
 ### The dialogs
 

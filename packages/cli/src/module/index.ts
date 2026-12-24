@@ -287,6 +287,11 @@ export interface ModuleList<K extends string = string> {
    */
   empty?: { title: string; description?: string; icon?: string }
   /**
+   * A fixed note in the list's status bar, after the row count (source-language
+   * text, like the labels), on the list page and in a parent's tab. Not with `reorder`.
+   */
+  footer?: string
+  /**
    * Rows ordered by dragging them in the list (needs `@telamonjs/ui` >= 1.60.0).
    * `field`: a required `int`, the position the server writes (0..n-1, a new row
    * goes last); out of the form and the DTOs, still on the wire, a column only
@@ -572,6 +577,8 @@ export interface NormalizedModule {
     empty: { title?: string; description?: string; icon: string }
     /** `list.reorder` with its columns; its `field` is normalized hidden from the list and the form. */
     reorder?: { field: string; column: string; within?: { field: string; column: string } }
+    /** `list.footer`: the note of the status bar. */
+    footer?: string
     /** Set when a row links to the detail page. */
     rowHref?: true
   }

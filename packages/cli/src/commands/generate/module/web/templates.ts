@@ -122,6 +122,7 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...(mod.list.empty.title
       ? { empty: { title: mod.list.empty.title, ...(mod.list.empty.description ? { description: mod.list.empty.description } : {}) } }
       : {}),
+    ...(mod.list.footer ? { footer: mod.list.footer } : {}),
     ...(mod.detail ? { tabs: Object.fromEntries(mod.detail.tabs.map(t => [t.id, t.label])) } : {}),
     ...tabMessages(mod),
   }
@@ -131,6 +132,9 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     counter: `{count, plural, =0 {# ${other}} one {# ${one}} other {# ${other}}}`,
   }
 }
+
+/** `list.footer`: the fixed note of the list's status bar, on the page and in a parent's tab. */
+const footerProp = (mod: NormalizedModule) => `footerContent={<Msg k="${mod.name}.footer" />}`
 
 /** `tab` of a sub-resource, or `tabFor.<field>` per parent with a tab when it has several. */
 function tabMessages(mod: NormalizedModule): Record<string, unknown> {
@@ -1213,6 +1217,7 @@ ${toolbarFilters}
   const listProps = [
     ...(urlKeys.length ? ['urlSync urlFilters={URL_FILTERS}'] : []),
     `header={${headerJsx}}`,
+    ...(mod.list.footer ? [footerProp(mod)] : []),
     ...(hasPanel ? ['filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={onClearFilters}'] : []),
   ]
   const needsMemo = status || selects.length > 0 || hasPanel
@@ -1226,7 +1231,7 @@ ${toolbarFilters}
     ...(hasPanel ? ['useUrlFilters', 'type UrlFilterDef'] : []),
     ...(canCreate || withinParam ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
-  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within || createLabel ? ['useText'] : [])]
+  const i18nNames = [...(status ? ['type I18nText'] : []), ...(mod.list.footer ? ['Msg'] : []), 'msg', ...(within || createLabel ? ['useText'] : [])]
   const configNames = [config, ...parentRefs.map(optionsVar), ...filters.filter(isOpen).map(filterLoader), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),
@@ -1630,7 +1635,7 @@ export function renderChildTab(mod: NormalizedModule, fieldName?: string): strin
 
 import { useMemo } from 'react'
 import { ListPage } from '@telamonjs/ui'
-import { ${view.factory} } from '../config'
+${mod.list.footer ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { ${view.factory} } from '../config'
 
 /**
  * The ${mod.name} of one ${parent.name}, in a tab of its detail page
@@ -1643,7 +1648,7 @@ import { ${view.factory} } from '../config'
  */
 export function ${view.component}({ id }: { id: string }) {
   const config = useMemo(() => ${view.factory}(id), [id])
-  return <ListPage config={config} embedded dialogUrlSync={false} />
+  return <ListPage config={config} embedded dialogUrlSync={false}${mod.list.footer ? ` ${footerProp(mod)}` : ''} />
 }
 `
 }

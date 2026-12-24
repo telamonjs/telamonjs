@@ -396,6 +396,10 @@ own text (`<name>.empty.*` messages, source language like labels) and icon.
 Without it the library's texts stay, with the module's icon (`menu.icon`, else
 the parent's).
 
+`list.footer: 'Amounts include taxes'` is a fixed note in the status bar: the message
+`<name>.footer`, passed as `footerContent` to the `ListPage` of the page and of a
+parent's tab. Refused with `list.reorder`, whose list has no status bar.
+
 `list.reorder: { field, within? }` orders the rows by dragging them (needs
 `@telamonjs/ui` >= 1.61.0 in the app). `field`, a required `int`, is the position
 the server writes (0..n-1): out of the form and the DTOs, on the wire, a column

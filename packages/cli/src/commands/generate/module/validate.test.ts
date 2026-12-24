@@ -568,6 +568,13 @@ describe('validateModule', () => {
       expectIssue(empty({ title: 'x', color: 'red' }), 'list.empty', /unknown key "color"/)
     })
 
+    it('list.footer: a text, and not with list.reorder (a paginated table has no status bar)', () => {
+      const footer = (value: unknown) => (d: Record<string, any>) => Object.assign(d.list, { footer: value })
+      expect(issuesOf(footer('Amounts include taxes'))).toEqual([])
+      expectIssue(footer(' '), 'list.footer', /non-empty string/)
+      expectIssue(d => Object.assign(d.list, { footer: 'x', reorder: { field: 'position' } }), 'list.footer', /list\.reorder/)
+    })
+
     it('description is a non-empty string', () => {
       expect(issuesOf(d => Object.assign(d, { description: 'Rows of the day' }))).toEqual([])
       expectIssue(d => Object.assign(d, { description: ' ' }), 'description', /non-empty string/)

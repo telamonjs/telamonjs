@@ -976,6 +976,35 @@ export default defineModule({
   })
 })
 
+describe('planWeb — list.footer', () => {
+  let root: string
+  const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8')
+
+  beforeAll(async () => {
+    root = copyFixture()
+    // a page of its own and the tab of a parent
+    const def = join(root, 'telamonjs/modules/access-entries.ts')
+    const source = readFileSync(def, 'utf-8')
+    writeFileSync(def, source.replace('\n  list: {', "\n  list: {\n    footer: 'Entradas das {últimas} 24h',"))
+    ;(await plan(root)).apply()
+  })
+
+  it('a fixed note in the status bar, on the list page and in the tab of the parent', () => {
+    const messages = JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))
+    expect(messages['access-entries'].footer).toBe("Entradas das '{'últimas'}' 24h")
+    const tab = read('access-entries/_components/AccessEntriesTab.tsx')
+    for (const source of [read('access-entries/page.tsx'), tab]) {
+      expect(source).toContain('footerContent={<Msg k="access-entries.footer" />}')
+    }
+    expect(read('communities/page.tsx')).not.toContain('footerContent')
+    expect(messages.communities).not.toHaveProperty('footer')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit)', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+  })
+})
+
 describe('planWeb — an open enum', () => {
   let root: string
   const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8').replace(/\s+/g, ' ')
