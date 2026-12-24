@@ -18,7 +18,7 @@ export const auth = {
   secondFactorInvalid: 'Código inválido. Tente novamente.',
   secondFactorIncomplete: 'Digite os {count} dígitos do código.',
   secondFactorSubmit: 'Verificar',
-  secondFactorBack: 'Voltar',
+  secondFactorBack: 'Usar outra conta',
   recoveryCodeLabel: 'Código de recuperação',
   recoveryCodeDescription: 'Digite um dos códigos de recuperação que você guardou.',
   useRecoveryCode: 'Usar um código de recuperação',

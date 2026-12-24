@@ -51,7 +51,10 @@ export type SignInFormResult = { error?: string | null; code?: string | null } |
 export interface SignInFormSecondFactor {
   /** Error code (a `CredentialsSignin` subclass's `code`) meaning "ask for the code". */
   code: string
-  /** Error code meaning "wrong code": shows the localized error and keeps the code step. */
+  /**
+   * Error code meaning "wrong code": shows `errorMessage` and stays on the code step, as
+   * does `code` again. Any other error goes back to the password with its message.
+   */
   invalidCode?: string
   /** Key the code is sent under, next to the identifier and password. Default: `'code'`. */
   fieldName?: string
@@ -60,12 +63,21 @@ export interface SignInFormSecondFactor {
    * the last one. Only for a code of digits. Default: one text field, sent by the button.
    */
   codeLength?: number
-  /** Offers "use a recovery code", sent under `fieldName` (default `'recoveryCode'`). */
-  recovery?: boolean | { fieldName?: string }
+  /**
+   * Offers "use a recovery code", sent under `fieldName` (default `'recoveryCode'`).
+   * `errorMessage` is for a wrong one (default: `errorMessages[invalidCode]`, else localized).
+   */
+  recovery?: boolean | { fieldName?: string; errorMessage?: I18nText }
+  /** Heading of the step. Default: none. */
+  title?: I18nText
   /** Label of the code input. Default: localized "Verification code". */
   label?: I18nText
   /** Helper text under the code input. Default: localized "Enter the code from your authenticator app." */
   description?: I18nText
+  /** A wrong code. Default: `errorMessages[invalidCode]`, else localized "Invalid code. Please try again." */
+  errorMessage?: I18nText
+  /** What to do without the device, at the end of the step; a node can carry a link. Default: none. */
+  lostAccess?: I18nText | ReactNode
 }
 
 type Credentials = { identifier: string; password: string }
@@ -100,7 +112,8 @@ export interface SignInFormProps {
   /**
    * Handles a second factor asked by `authorize()`: when sign-in fails with
    * `secondFactor.code`, the form keeps the identifier and password, asks for
-   * a one-time code and signs in again with it under `fieldName`.
+   * a one-time code and signs in again with it under `fieldName`. A refused code
+   * is never sent twice.
    */
   secondFactor?: SignInFormSecondFactor
   /**
@@ -171,17 +184,20 @@ export function SignInForm({
   const [error, setError] = useState<ReactNode>(null)
   const [errorCode, setErrorCode] = useState<string | undefined>()
   const [attempted, setAttempted] = useState(false)
-  const shownError = attempted ? error : isMessageRef(initialError) ? text(initialError) : initialError
+  const node = (value: I18nText | ReactNode) => (isMessageRef(value) ? text(value) : value)
+  const shownError = attempted ? error : node(initialError)
   const [showPassword, setShowPassword] = useState(false)
   // The second-factor step: the credentials it signs in with again, and which code it asks for.
   const [step, setStep] = useState<{ values: Credentials; recovery: boolean } | null>(null)
   const [factorCode, setFactorCode] = useState('')
   const [factorError, setFactorError] = useState<string>()
   const factorRef = useRef<HTMLInputElement>(null)
-  // Focus the code input on entering the step, switching code kind and after a failed attempt.
-  useEffect(() => {
-    if (step && !pending) factorRef.current?.focus()
-  }, [step, pending])
+  // One request at a time: `pending` only stops a second submit after the next render.
+  const busy = useRef(false)
+  // Codes the server refused: each one counts towards a lockout, so none is sent again.
+  const refused = useRef(new Set<string>())
+  // The field to focus when the code step gives way to the first one.
+  const returnTo = useRef<keyof Credentials | null>(null)
 
   const schema = useMemo(() => {
     const required = t('validation.required')
@@ -196,19 +212,29 @@ export function SignInForm({
   const {
     register,
     handleSubmit,
+    getValues,
+    setFocus,
+    setValue,
     formState: { errors },
   } = useForm<Credentials>({
     resolver: zodResolver(schema),
     defaultValues: { identifier: '', password: '' },
   })
 
+  // Focus the code input on entering the step, switching code kind and after a failed attempt.
+  useEffect(() => {
+    if (pending) return
+    if (step) factorRef.current?.focus()
+    else if (returnTo.current) {
+      setFocus(returnTo.current, { shouldSelect: true })
+      returnTo.current = null
+    }
+  }, [step, pending, setFocus])
+
   const errorText = (res: { error?: string | null; code?: string | null }) => {
     const custom = (res.code && errorMessages?.[res.code]) || (res.error && errorMessages?.[res.error])
     if (isValidElement(custom)) return custom
     if (custom) return text(custom as I18nText) ?? ''
-    // On the code step, the server asking for the code again also means it rejected this one.
-    if (secondFactor && res.code && (res.code === secondFactor.invalidCode || (step && res.code === secondFactor.code)))
-      return t('auth.secondFactorInvalid')
     return res.error === 'CredentialsSignin' ? t('auth.invalidCredentials') : t('auth.signInError')
   }
 
@@ -216,7 +242,26 @@ export function SignInForm({
   const recoveryField =
     (typeof secondFactor?.recovery === 'object' && secondFactor.recovery.fieldName) || 'recoveryCode'
 
+  const refusedKey = (values: Credentials, factor: Record<string, string>) =>
+    JSON.stringify([values.identifier, factor])
+
+  /** A wrong code: empties the field and says so, on the code step. */
+  const refuse = (code: string | undefined, recovery: boolean) => {
+    const options = recovery ? secondFactor?.recovery : secondFactor
+    const own = typeof options === 'object' ? options.errorMessage : undefined
+    const mapped = code ? errorMessages?.[code] : undefined
+    setFactorCode('')
+    setErrorCode(code)
+    setError(text(own) ?? (mapped ? node(mapped) : t('auth.secondFactorInvalid')))
+  }
+
   const attempt = async (values: Credentials, factor?: Record<string, string>) => {
+    if (busy.current) return
+    busy.current = true
+    const release = () => {
+      busy.current = false
+      setPending(false)
+    }
     setPending(true)
     setError(null)
     const url =
@@ -235,14 +280,26 @@ export function SignInForm({
           })
       if (res?.error && !step && secondFactor && res.code === secondFactor.code) {
         setStep({ values, recovery: false })
-        setPending(false)
+        release()
+        return
+      }
+      // The server asking for the code again also means it refused this one.
+      if (res?.error && step && factor && res.code && (res.code === secondFactor?.invalidCode || res.code === secondFactor?.code)) {
+        refused.current.add(refusedKey(values, factor))
+        refuse(res.code, step.recovery)
+        release()
         return
       }
       if (res?.error) {
-        if (step) setFactorCode('')
+        if (step) {
+          // Not about the code (locked, expired...): only a new sign-in can answer it.
+          returnTo.current = 'password'
+          setStep(null)
+          setFactorCode('')
+        }
         setErrorCode(res.code ?? res.error ?? undefined)
         setError(errorText(res))
-        setPending(false)
+        release()
         return
       }
       // Stays pending: the page is about to change.
@@ -252,18 +309,18 @@ export function SignInForm({
         router.refresh()
       }
     } catch {
+      // No answer: the code was not refused, so it stays and may be sent again.
       setErrorCode(undefined)
       setError(t('auth.signInError'))
-      setPending(false)
+      release()
     }
   }
 
-  const submit = handleSubmit((raw) =>
+  const submit = (raw: Credentials) =>
     attempt({
       identifier: normalizeIdentifier ? normalizeIdentifier(raw.identifier) : raw.identifier,
       password: raw.password,
     })
-  )
 
   const codeLength = step?.recovery ? undefined : secondFactor?.codeLength
 
@@ -277,7 +334,13 @@ export function SignInForm({
       return
     }
     setFactorError(undefined)
-    return attempt(current.values, { [current.recovery ? recoveryField : codeField]: value })
+    const factor = { [current.recovery ? recoveryField : codeField]: value }
+    if (refused.current.has(refusedKey(current.values, factor))) {
+      refuse(secondFactor?.invalidCode ?? secondFactor?.code, current.recovery)
+      factorRef.current?.focus()
+      return
+    }
+    return attempt(current.values, factor)
   }
 
   const changeStep = (next: typeof step) => {
@@ -285,6 +348,13 @@ export function SignInForm({
     setFactorCode('')
     setFactorError(undefined)
     setError(null)
+  }
+
+  const switchAccount = () => {
+    // Whoever signs in next must not find this account's password in the field.
+    setValue('password', '')
+    returnTo.current = 'identifier'
+    changeStep(null)
   }
 
   const identifierId = `${id}-identifier`
@@ -303,7 +373,7 @@ export function SignInForm({
     <form
       onSubmit={e => {
         setAttempted(true) // clears initialError even when validation stops the attempt
-        if (!step) return submit(e)
+        if (!step) return handleSubmit(submit)(e)
         e.preventDefault()
         return submitFactor(step)
       }}
@@ -323,6 +393,9 @@ export function SignInForm({
       {step ? (
         // The identifier and password stay in `step.values`; only the code is asked for.
         <div className='space-y-2'>
+          {secondFactor?.title && <h2 className='text-lg font-semibold leading-tight'>{text(secondFactor.title)}</h2>}
+          {/* As typed: nothing here comes from the server */}
+          <p className='break-words pb-2 text-sm text-muted-foreground'>{getValues('identifier').trim()}</p>
           <Label htmlFor={factorId}>
             {step.recovery
               ? t('auth.recoveryCodeLabel')
@@ -447,7 +520,7 @@ export function SignInForm({
             variant='link'
             className='h-auto p-0 text-muted-foreground'
             disabled={pending}
-            onClick={() => changeStep(null)}
+            onClick={switchAccount}
             data-testid='second-factor-back'
           >
             {t('auth.secondFactorBack')}
@@ -465,6 +538,9 @@ export function SignInForm({
             </Button>
           )}
         </div>
+      )}
+      {step && secondFactor?.lostAccess && (
+        <div className='text-sm text-muted-foreground'>{node(secondFactor.lostAccess)}</div>
       )}
     </form>
   )

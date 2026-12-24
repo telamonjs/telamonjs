@@ -2,7 +2,7 @@
  * SignInForm against the REAL Button/Input/Label primitives; next-auth's
  * signIn and the Next router are the only mocks.
  */
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -360,7 +360,7 @@ describe('SignInForm', () => {
         expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument()
         expect(screen.queryByRole('link', { name: 'Esqueceu a senha?' })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Verificar' })).toHaveAttribute('type', 'submit')
-        expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Usar outra conta' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Usar um código de recuperação' })).not.toBeInTheDocument()
         // entering the step is not an error
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -406,14 +406,24 @@ describe('SignInForm', () => {
         expect(signIn).not.toHaveBeenCalled()
       })
 
-      it('"back" returns to the first step with the identifier and password kept', async () => {
+      it('"use another account" returns to the first step, on the identifier, without the password', async () => {
         render(<SignInForm secondFactor={mfa} />)
         const user = await toCodeStep()
-        await user.click(screen.getByRole('button', { name: 'Voltar' }))
+        await user.click(screen.getByRole('button', { name: 'Usar outra conta' }))
         expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
-        expect(screen.getByLabelText('Senha')).toHaveValue('secret')
+        expect(screen.getByLabelText('Senha')).toHaveValue('')
         expect(screen.queryByLabelText('Código de verificação')).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByLabelText('E-mail')).toHaveFocus())
+      })
+
+      it('shows the account as it was typed, never something from the server', async () => {
+        render(<SignInForm secondFactor={mfa} identifierType='text' normalizeIdentifier={(v) => v.replace(/\D/g, '')} />)
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await fillAndSubmit(' 123.456 ')
+        await screen.findByLabelText('Código de verificação')
+        expect(screen.getByText('123.456')).toBeInTheDocument()
+        expect(signIn.mock.calls[0][1]).toMatchObject({ email: '123456' })
       })
 
       it('recovery: switches to a text input sent under "recoveryCode", and back', async () => {
@@ -510,16 +520,127 @@ describe('SignInForm', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido')
       })
 
-      it('another error on the code step keeps the step; "back" clears the alert', async () => {
+      it('a network failure keeps the step and the code, which may be sent again; leaving clears the alert', async () => {
         render(<SignInForm secondFactor={mfa} />)
         const user = await toCodeStep()
-        signIn.mockRejectedValueOnce(new Error('network'))
+        signIn.mockRejectedValueOnce(new Error('network')).mockRejectedValueOnce(new Error('network'))
         await user.type(screen.getByLabelText('Código de verificação'), '123456')
         await user.click(screen.getByRole('button', { name: 'Verificar' }))
         expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar')
-        expect(screen.getByLabelText('Código de verificação')).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: 'Voltar' }))
+        expect(screen.getByLabelText('Código de verificação')).toHaveValue('123456')
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+        await waitFor(() => expect(signIn).toHaveBeenCalledTimes(3))
+        expect(signIn.mock.calls[2][1]).toMatchObject({ code: '123456' })
+        await screen.findByRole('alert')
+        await user.click(screen.getByRole('button', { name: 'Usar outra conta' }))
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+    })
+
+    describe('Answers of the code step', () => {
+      const send = async (user: ReturnType<typeof userEvent.setup>, code: string, label = 'Código de verificação') => {
+        const input = screen.getByLabelText(label)
+        await user.clear(input)
+        await user.type(input, code)
+        await user.click(screen.getByRole('button', { name: 'Verificar' }))
+      }
+
+      it.each([
+        ['locked', { locked: 'Too many attempts.' }, 'Too many attempts.'],
+        ['expired', undefined, 'Credenciais inválidas'],
+      ])('any other answer (%s) goes back to the password, with its message', async (code, errorMessages, message) => {
+        render(<SignInForm secondFactor={mfa} errorMessages={errorMessages} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail(code))
+        await send(user, '123456')
+        expect(await screen.findByRole('alert')).toHaveTextContent(message)
+        expect(screen.queryByLabelText('Código de verificação')).not.toBeInTheDocument()
+        expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
+        await waitFor(() => expect(screen.getByLabelText('Senha')).toHaveFocus())
+        // signing in again starts a clean code step
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await user.click(screen.getByRole('button', { name: 'Entrar' }))
+        expect(await screen.findByLabelText('Código de verificação')).toHaveValue('')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+
+      it('never sends a refused code again, even after signing in again', async () => {
+        render(<SignInForm secondFactor={mfa} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await send(user, '000000')
+        await screen.findByRole('alert')
+        await send(user, '000 000')
+        expect(screen.getByRole('alert')).toHaveTextContent('Código inválido')
+        expect(screen.getByLabelText('Código de verificação')).toHaveValue('')
+        expect(signIn).toHaveBeenCalledTimes(2)
+
+        await user.click(screen.getByRole('button', { name: 'Usar outra conta' }))
+        await user.type(screen.getByLabelText('Senha'), 'secret')
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await user.click(screen.getByRole('button', { name: 'Entrar' }))
+        await screen.findByLabelText('Código de verificação')
+        await send(user, '000000')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido')
+        expect(signIn).toHaveBeenCalledTimes(3)
+
+        await send(user, '123456')
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn).toHaveBeenCalledTimes(4)
+      })
+
+      it('one request at a time, on both steps', async () => {
+        const { container } = render(<SignInForm secondFactor={mfa} />)
+        const form = container.querySelector('form')!
+        const user = userEvent.setup()
+        await user.type(screen.getByLabelText('E-mail'), 'ana@example.com')
+        await user.type(screen.getByLabelText('Senha'), 'secret')
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        fireEvent.submit(form)
+        fireEvent.submit(form)
+        await user.type(await screen.findByLabelText('Código de verificação'), '123456')
+        expect(signIn).toHaveBeenCalledTimes(1)
+        act(() => {
+          form.requestSubmit()
+          form.requestSubmit()
+        })
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(signIn).toHaveBeenCalledTimes(2)
+      })
+
+      it('texts: title, wrong code, wrong recovery code and "lost access?"', async () => {
+        const { container } = render(
+          <SignInForm
+            errorMessages={{ mfa_invalid: 'Both kinds.', CredentialsSignin: 'Wrong email or password.' }}
+            secondFactor={{
+              ...mfa,
+              title: 'Two-step verification',
+              errorMessage: 'Wrong code.',
+              recovery: { errorMessage: msg('telamonjs.auth.recoveryCodeLabel') },
+              lostAccess: <a href='/help'>Lost access?</a>,
+            }}
+          />
+        )
+        expect(screen.queryByRole('link', { name: 'Lost access?' })).not.toBeInTheDocument()
+        const user = await toCodeStep()
+        expect(screen.getByRole('heading', { name: 'Two-step verification' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Lost access?' })).toHaveAttribute('href', '/help')
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await send(user, '000000')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Wrong code.')
+        await user.click(screen.getByRole('button', { name: 'Usar um código de recuperação' }))
+        signIn.mockResolvedValueOnce(fail('mfa_required'))
+        await send(user, 'abcd', 'Código de recuperação')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código de recuperação')
+        expect(await axe(container)).toHaveNoViolations()
+      })
+
+      it('a wrong code never reads as a wrong password', async () => {
+        render(<SignInForm secondFactor={mfa} errorMessages={{ CredentialsSignin: 'Wrong email or password.' }} />)
+        const user = await toCodeStep()
+        signIn.mockResolvedValueOnce(fail('mfa_invalid'))
+        await send(user, '000000')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido')
       })
     })
 
