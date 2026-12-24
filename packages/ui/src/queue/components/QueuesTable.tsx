@@ -35,6 +35,8 @@ import JobDetailModal from './JobDetailModal'
 import { QueueRunDetails } from './QueueRunDetails'
 import { OPEN_ROW_CLASS } from '../../data/row-expand'
 import { useEscapeToClose } from '../hooks/use-escape-to-close'
+import { healthLook } from '../lib/health-look'
+import { TabToolbar } from '../../components/toolbar/TabToolbar'
 import { useQueueLabels } from './labels-context'
 import { ModuleIcon, type QueueModuleIcon } from './module-icon'
 import { useQueueApi } from '../api/provider'
@@ -53,7 +55,7 @@ interface QueueJobsFilter {
 interface QueuesTableProps {
   queues: QueueStats[]
   /**
-   * Per-queue health (`useQueueHealth`). When present: status dots/badges,
+   * Per-queue health (`useQueueHealth`). When present: the filters by situation, status dots/badges,
    * "Last success" and "1h" columns, failures in the last hour, next-run
    * tooltip, and retry hidden for `manualRetry: false`. Absent (older
    * adapters, or while loading) → the plain counts table.
@@ -107,6 +109,16 @@ const statusMeta: Record<
     rank: 1
   },
   ok: { labelKey: 'statusOk', dot: 'bg-green-500', badge: '', rank: 0 }
+}
+
+type QueueFilter = 'all' | 'attention' | 'ok' | 'paused'
+
+/** The filter of each look. A queue without health has no look: it only counts in "all". */
+const filterOf: Record<QueueHealthStatus, QueueFilter> = {
+  late: 'attention',
+  failing: 'attention',
+  ok: 'ok',
+  paused: 'paused'
 }
 
 /** "4s ago" / "in 12s" — second granularity: crons may run every 5s. */
@@ -202,6 +214,9 @@ export default React.memo(function QueuesTable({
   const [jobsFilter, setJobsFilter] = useState<QueueJobsFilter | null>(null)
   const [confirmAction, setConfirmAction] = useState<PendingAction | null>(null)
   const [failuresQueue, setFailuresQueue] = useState<string | null>(null)
+  const [chosenFilter, setChosenFilter] = useState<QueueFilter>('all')
+  // The groups closed under a filter; `expandedModules` waits, untouched, for "all"
+  const [closedModules, setClosedModules] = useState<Set<string>>(new Set())
   const [openQueues, setOpenQueues] = useState<Set<string>>(new Set())
   const [viewedRun, setViewedRun] = useState<JobInfo | null>(null)
   const closeRun = () => setViewedRun(null)
@@ -222,20 +237,33 @@ export default React.memo(function QueuesTable({
     return orderModules(Object.keys(grouped)).map(m => [m, grouped[m]] as const)
   }, [queues, orderModules])
 
-  const toggleQueue = (name: string) => {
-    const next = new Set(openQueues)
-    if (!next.delete(name)) next.add(name)
-    setOpenQueues(next)
+  const lookOf = (queue: QueueStats) => healthLook(queue, health?.get(queue.name))
+  const matches = (queue: QueueStats, filter: QueueFilter) => {
+    const look = lookOf(queue)
+    return filter === 'all' || (!!look && filterOf[look] === filter)
+  }
+  // The buttons leave with the health, and so does what they filter
+  const filter = health ? chosenFilter : 'all'
+  const shownGroups = groupedQueues
+    .map(([module, moduleQueues]) => [module, moduleQueues.filter(q => matches(q, filter))] as const)
+    .filter(([, moduleQueues]) => moduleQueues.length > 0)
+  const countOf = (value: QueueFilter) => (queues || []).filter(q => matches(q, value)).length
+
+  const chooseFilter = (value: string) => {
+    setChosenFilter(value as QueueFilter)
+    setClosedModules(new Set())
   }
 
+  const toggled = (set: Set<string>, value: string) => {
+    const next = new Set(set)
+    if (!next.delete(value)) next.add(value)
+    return next
+  }
+  const toggleQueue = (name: string) => setOpenQueues(toggled(openQueues, name))
+
   const toggleModule = (module: string) => {
-    const newExpanded = new Set(expandedModules)
-    if (newExpanded.has(module)) {
-      newExpanded.delete(module)
-    } else {
-      newExpanded.add(module)
-    }
-    setExpandedModules(newExpanded)
+    if (filter === 'all') setExpandedModules(toggled(expandedModules, module))
+    else setClosedModules(toggled(closedModules, module))
   }
 
   const handleAction = async (action: QueueAction, count = 0) => {
@@ -276,7 +304,7 @@ export default React.memo(function QueuesTable({
       dispatchable: moduleQueues.filter((q) => q.dispatchable).length,
       // Worst status of the module — visible with the accordion closed
       worst: moduleQueues
-        .map((q) => health?.get(q.name)?.status ?? 'ok')
+        .map((q) => lookOf(q) ?? 'ok')
         .reduce<QueueHealthStatus>(
           (w, st) => (statusMeta[st].rank > statusMeta[w].rank ? st : w),
           'ok'
@@ -287,8 +315,32 @@ export default React.memo(function QueuesTable({
   return (
     <>
       <div className={cn('divide-y', className)}>
-        {groupedQueues.map(([module, moduleQueues]) => {
-          const isExpanded = expandedModules.has(module)
+        {health && (
+          <TabToolbar collapse="auto">
+            {/* eslint-disable-next-line telamonjs-accessibility/button-accessibility -- FilterButtons renders its own per-option data-testid */}
+            <TabToolbar.FilterButtons
+              options={[
+                { value: 'all', label: t('queue.queuesTable.filter.all'), count: countOf('all') },
+                { value: 'attention', label: t('queue.queuesTable.filter.attention'), count: countOf('attention'), dot: 'bg-orange-500' },
+                { value: 'ok', label: t('queue.queuesTable.filter.ok'), count: countOf('ok'), dot: 'bg-green-500' },
+                { value: 'paused', label: t('queue.queuesTable.filter.paused'), count: countOf('paused'), dot: 'bg-yellow-500' }
+              ]}
+              value={filter}
+              onChange={chooseFilter}
+              allValue="all"
+              showAll
+              label={t('dashboard.statusLabel')}
+              className="col-span-2 justify-self-start"
+            />
+          </TabToolbar>
+        )}
+        {filter !== 'all' && shownGroups.length === 0 && (
+          <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {t('queue.queuesTable.filter.none')}
+          </p>
+        )}
+        {shownGroups.map(([module, moduleQueues]) => {
+          const isExpanded = filter === 'all' ? expandedModules.has(module) : !closedModules.has(module)
           const stats = getModuleStats(moduleQueues)
           const moduleIcon = icons[module] || '📦'
           const label = moduleLabel(module)
@@ -425,7 +477,8 @@ export default React.memo(function QueuesTable({
                     <tbody className="divide-y divide-border/40">
                       {moduleQueues.map((queue) => {
                         const h = health?.get(queue.name)
-                        const meta = statusMeta[h?.status ?? 'ok']
+                        const look = lookOf(queue)
+                        const meta = statusMeta[look ?? 'ok']
                         // Nothing to show for a queue that never ran
                         const canOpen = Boolean(
                           queue.completed || queue.failed || h?.lastCompletedAt || h?.lastFailedAt
@@ -496,7 +549,7 @@ export default React.memo(function QueuesTable({
                                     {t('queue.queuesTable.paused')}
                                   </span>
                                 )}
-                                {(h?.status === 'late' || h?.status === 'failing') && (
+                                {(look === 'late' || look === 'failing') && (
                                   <span
                                     data-testid={`queue-health-badge-${queue.name}`}
                                     className={cn('shrink-0 whitespace-nowrap px-1 py-0.5 rounded text-[10px]', meta.badge)}
@@ -513,7 +566,7 @@ export default React.memo(function QueuesTable({
                               <td
                                 className={cn(
                                   'px-2 py-1.5 text-xs truncate',
-                                  h?.status === 'late'
+                                  look === 'late'
                                     ? 'text-red-600 dark:text-red-400 font-medium'
                                     : 'text-muted-foreground'
                                 )}

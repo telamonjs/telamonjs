@@ -447,6 +447,13 @@ export const queue = {
     viewFailureGroups: 'View failures of {name} grouped by cause',
     ago: '{value} ago',
     in: 'in {value}',
+    filter: {
+      all: 'All',
+      attention: 'Needs attention',
+      ok: 'Up to date',
+      paused: 'Paused',
+      none: 'No queue in this filter.',
+    },
     openRow: {
       failureStreak:
         '{count, plural, one {# failure} other {# failures in a row}}, since {since}',

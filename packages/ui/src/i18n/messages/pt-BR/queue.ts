@@ -448,6 +448,13 @@ export const queue = {
     viewFailureGroups: 'Ver falhas de {name} agrupadas por causa',
     ago: 'há {value}',
     in: 'em {value}',
+    filter: {
+      all: 'Todas',
+      attention: 'Precisam de atenção',
+      ok: 'Em dia',
+      paused: 'Pausadas',
+      none: 'Nenhuma fila neste filtro.',
+    },
     openRow: {
       failureStreak:
         '{count, plural, one {# falha} other {# falhas seguidas}}, desde {since}',
