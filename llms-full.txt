@@ -3793,7 +3793,7 @@ dialog on a phone.
 ### Tabs and the form footer
 
 With more than one section, create/edit switch to tabs automatically when the form has
-**more than 20 fields**; shorter forms render as one page (`useTabs` overrides this). A
+**more than 20 fields** and no [columns](#sections-side-by-side-column); shorter forms render as one page (`useTabs` overrides this). A
 one-page form in a wide dialog (`xl`/`full`) gives sections without an explicit `grid` 3
 columns instead of 2.
 
@@ -3809,6 +3809,34 @@ The tabbed form generates its own footer:
 - **Previous / Next** move between sections and disable at the ends.
 - **Progress dots**: one per section, the active one wider; clickable.
 - On mobile only the action buttons remain — the tabs themselves are clickable.
+
+### Sections side by side (`column`)
+
+A long form in a wide dialog can use two columns instead of tabs:
+
+```tsx title="form-sections.tsx"
+[
+  { label: 'Summary', fields: [...] },              // full width
+  { label: 'Customer', column: 1, fields: [...] },  // left
+  { label: 'Billing', column: 1, fields: [...] },   // left, below Customer
+  { label: 'Delivery', column: 2, fields: [...] },  // right
+  { label: 'Closing', fields: [...] },              // full width again
+]
+```
+
+- **One rule for mixed definitions**: a `column: 1` run and the `column: 2` run right after it are a
+  pair. Anything else starts below: a section without `column`, or a `column: 1` after a `column: 2`
+  (another pair). So the order of the definition is the order of Tab, of a screen reader and of the
+  single column on a phone.
+- The width that counts is the one of the form (two columns from 704px), not of the screen: `lg` and
+  `xl` dialogs have it, `md` does not. `size: 'auto'` counts the fields of both columns.
+- Inside a column, a section without `grid` has two fields per row when the column is wide enough for
+  them, else one; a `span` of 2 or more takes the row.
+- When `visibleWhen` empties one column, the other takes the whole width.
+- Tabs win: `column` is ignored with `useTabs: true` (a warning says so in development). A form with
+  columns never switches to tabs by itself.
+- It works wherever `AdminForm` renders the sections on one page: the create and edit dialogs,
+  `CreatePage`, and `EditPage` with `useTabs={false}`.
 
 ### Unsaved changes
 

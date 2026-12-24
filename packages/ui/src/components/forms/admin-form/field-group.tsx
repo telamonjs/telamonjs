@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '../../../utils'
-import { colSpanClass, gridColsClass } from '../grid-classes'
+import { COLUMN_FIELDS, colSpanClass, gridColsClass } from '../grid-classes'
 import { Label } from '../../../ui/label'
 import { TEST_IDS } from '../../../utils/test-ids'
 import type { ResolvedFormField, ResolvedFormSection } from '../i18n-fields'
@@ -226,7 +226,11 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
   }
 
   const gridValue = section?.grid || ctx.grid || '2'
-  const gridCols = gridColsClass(gridValue)
+  // Beside another section the width of the column decides, unless the section says otherwise
+  const byColumn = Boolean(section?.column && !section.grid)
+  const gridCols = byColumn ? COLUMN_FIELDS : gridColsClass(gridValue)
+  const spanOf = (span: string | number) =>
+    byColumn ? (String(span) === '1' ? '' : 'col-span-full') : colSpanClass(span)
 
   return (
     <div
@@ -237,9 +241,9 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
       {fields.map(field => {
         const hasError = !!getFieldError(field.name)
         const spanClass = field.span
-          ? colSpanClass(field.span)
+          ? spanOf(field.span)
           : field.type === 'space' || field.type === 'crud'
-            ? colSpanClass(gridValue)
+            ? spanOf(gridValue)
             : ''
 
         return gate(

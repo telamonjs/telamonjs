@@ -156,10 +156,14 @@ export const AUTO_TABS_MAX_FIELDS = 20
  */
 export function resolveUseTabs(
   useTabs: boolean | undefined,
-  sections: { fields: unknown[] | unknown[][] }[]
+  sections: { fields: unknown[] | unknown[][]; column?: 1 | 2 }[]
 ): boolean {
   if (sections.length <= 1) return false
-  return useTabs ?? countSectionFields(sections) > AUTO_TABS_MAX_FIELDS
+  // `column` lays the sections out on one page
+  return (
+    useTabs ??
+    (!sections.some(s => s.column) && countSectionFields(sections) > AUTO_TABS_MAX_FIELDS)
+  )
 }
 
 /**
@@ -167,12 +171,12 @@ export function resolveUseTabs(
  * `grid` get 3 columns instead of 2 — 2 columns in ~1150px left half-empty
  * rows and a scroll for a form that fits
  */
-export function withWideFormGrid<S extends { grid?: string }>(
+export function withWideFormGrid<S extends { grid?: string; column?: 1 | 2 }>(
   sections: readonly S[],
   { useTabs, size }: { useTabs: boolean; size: Exclude<DialogSize, 'auto'> }
 ): S[] {
   if (useTabs || (size !== 'xl' && size !== 'full')) return sections as S[]
-  return sections.map(s => (s.grid ? s : { ...s, grid: '3' }))
+  return sections.map(s => (s.grid || s.column ? s : { ...s, grid: '3' }))
 }
 
 /**

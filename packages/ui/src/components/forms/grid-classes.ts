@@ -44,6 +44,13 @@ export function gridColsClass(cols: string | number): string {
   return GRID_COLS[String(cols)] ?? `grid-cols-${cols}`
 }
 
+/**
+ * The fields of a section beside another one (`FormSection.column`) without a `grid`: two per
+ * row when the column has the width for it, whatever the screen. Tailwind 3 has no container
+ * variants of its own.
+ */
+export const COLUMN_FIELDS = 'grid-cols-1 [@container_(min-width:30rem)]:grid-cols-2'
+
 /** Responsive column span for a field's `span` (`'1'`–`'12'` or `'full'`). */
 export function colSpanClass(span: string | number): string {
   return COL_SPAN[String(span)] ?? `col-span-${span}`

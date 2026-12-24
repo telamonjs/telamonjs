@@ -297,6 +297,13 @@ export interface FormSection {
   /** Only show section in edit mode (when id is present) */
   editOnly?: boolean
   /**
+   * Side by side in a wide dialog or page: the sections of column 1 at the left, those of
+   * column 2 at the right. Define them in that order, one after the other: a section without
+   * `column`, or a `column: 1` after a `column: 2`, starts below. One column where there is no
+   * room (the order defined). Ignored with `useTabs`.
+   */
+  column?: 1 | 2
+  /**
    * Icon shown with the label (the heading, or the tab): a Lucide icon name
    * such as `'MapPin'`, resolved like the dialog header icons, or an element
    */

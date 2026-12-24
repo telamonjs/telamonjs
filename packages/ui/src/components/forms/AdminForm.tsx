@@ -31,7 +31,7 @@ import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { civilDefaults } from '../../field-system/date-limits'
-import { resolveFormSections, resolveFormFieldsList } from './i18n-fields'
+import { resolveFormSections, resolveFormFieldsList, type ResolvedFormSection } from './i18n-fields'
 
 // Import and re-export extracted types
 import type {
@@ -70,6 +70,30 @@ import {
   omitHiddenFields,
   withValues,
 } from './admin-form/visibility'
+
+interface SectionAt {
+  section: ResolvedFormSection
+  idx: number
+}
+
+/**
+ * Sections in the order defined, in blocks: `left` and `right` side by side, or `left` alone at
+ * full width. A pair is a run of `column: 1` and the `column: 2` right after it.
+ */
+function sectionBlocks(sections: ResolvedFormSection[]): { left: SectionAt[]; right: SectionAt[] }[] {
+  const blocks: { left: SectionAt[]; right: SectionAt[] }[] = []
+  sections.forEach((section, idx) => {
+    const last = blocks.at(-1)
+    const pair = last?.left.at(-1)?.section.column === 1 ? last : undefined
+    if (section.column === 2 && pair) pair.right.push({ section, idx })
+    else if (section.column === 1 && pair && !pair.right.length) pair.left.push({ section, idx })
+    else blocks.push({ left: [{ section, idx }], right: [] })
+  })
+  // Without a pair there is no column: the section is like any other
+  return blocks.map(b =>
+    b.right.length ? b : { ...b, left: b.left.map(at => ({ ...at, section: { ...at.section, column: undefined } })) }
+  )
+}
 
 // ============================================================================
 // ADMIN FORM COMPONENT
@@ -379,6 +403,12 @@ export function AdminForm<T extends Record<string, unknown>>({
       }
     }
   }, [sections])
+
+  const ignoredColumns = Boolean(useTabs && sections && sections.length > 1 && sections.some(s => s.column))
+  useEffect(() => {
+    if (!ignoredColumns || process.env.NODE_ENV === 'production') return
+    console.warn('[telamonjs] `column` of a form section is ignored with `useTabs`: a tab shows one section.')
+  }, [ignoredColumns])
 
   // Reset form when form is re-created (mount or Fast Refresh), or when a
   // still-pristine form's `data` arrives asynchronously after mount (e.g. an
@@ -829,7 +859,7 @@ export function AdminForm<T extends Record<string, unknown>>({
                 {renderFieldGroup(
                   renderCtx,
                   currentSection.fields,
-                  currentSection
+                  { ...currentSection, column: undefined }
                 )}
               </MobileDialogContext.Provider>
             </div>
@@ -941,6 +971,57 @@ export function AdminForm<T extends Record<string, unknown>>({
     )
   }
 
+  const renderSection = ({ section, idx }: SectionAt) => {
+    // A single section shows no heading: the dialog or page
+    // title already names the form
+    const headingId =
+      sections && sections.length > 1 && section.label
+        ? `${sectionHeadingId}-section-${idx}`
+        : undefined
+    const sectionElement = (
+      <section
+        key={idx}
+        aria-labelledby={headingId}
+        className='space-y-3'
+      >
+        {headingId && (
+          <h3
+            id={headingId}
+            className='flex items-center gap-2 text-sm font-semibold text-foreground'
+          >
+            {section.icon && (
+              <span
+                aria-hidden='true'
+                className='text-muted-foreground'
+              >
+                {renderIcon(section.icon, 'h-4 w-4')}
+              </span>
+            )}
+            {section.label}
+          </h3>
+        )}
+        {section.description && (
+          <p className='mb-2 text-sm text-muted-foreground'>
+            {section.description}
+          </p>
+        )}
+        {renderFieldGroup(renderCtx, section.fields, section)}
+      </section>
+    )
+    return section.visibleWhen ? (
+      <ConditionalField
+        key={idx}
+        form={form}
+        visibleWhen={section.visibleWhen}
+      >
+        {() => sectionElement}
+      </ConditionalField>
+    ) : (
+      sectionElement
+    )
+  }
+  const blocks = sectionBlocks(renderSections ?? [])
+
   // Default layout (no renderSections or no useTabs)
   // When flush=true, use flex layout with sticky footer
   return (
@@ -969,58 +1050,24 @@ export function AdminForm<T extends Record<string, unknown>>({
               <MobileDialogContext.Provider value={false}>
               {renderFields && renderFieldGroup(renderCtx, renderFields)}
 
-              {renderSections && renderSections.length > 0 && (
-                <>
-                  {renderSections.map((section, idx) => {
-                    // A single section shows no heading: the dialog or page
-                    // title already names the form
-                    const headingId =
-                      renderSections.length > 1 && section.label
-                        ? `${sectionHeadingId}-section-${idx}`
-                        : undefined
-                    const sectionElement = (
-                      <section
-                        key={idx}
-                        aria-labelledby={headingId}
-                        className='space-y-3'
-                      >
-                        {headingId && (
-                          <h3
-                            id={headingId}
-                            className='flex items-center gap-2 text-sm font-semibold text-foreground'
-                          >
-                            {section.icon && (
-                              <span
-                                aria-hidden='true'
-                                className='text-muted-foreground'
-                              >
-                                {renderIcon(section.icon, 'h-4 w-4')}
-                              </span>
-                            )}
-                            {section.label}
-                          </h3>
-                        )}
-                        {section.description && (
-                          <p className='mb-2 text-sm text-muted-foreground'>
-                            {section.description}
-                          </p>
-                        )}
-                        {renderFieldGroup(renderCtx, section.fields, section)}
-                      </section>
-                    )
-                    return section.visibleWhen ? (
-                      <ConditionalField
-                        key={idx}
-                        form={form}
-                        visibleWhen={section.visibleWhen}
-                      >
-                        {() => sectionElement}
-                      </ConditionalField>
-                    ) : (
-                      sectionElement
-                    )
-                  })}
-                </>
+              {blocks.map((block, i) =>
+                block.right.length ? (
+                  // Each column is a container too: its fields follow its own width
+                  <div key={i} className='[container-type:inline-size] [&:not(:has(section))]:hidden'>
+                    <div
+                      data-slot='form-columns'
+                      className='grid gap-x-8 gap-y-6 [@container_(min-width:44rem)]:auto-cols-fr [@container_(min-width:44rem)]:grid-flow-col'
+                    >
+                      {[block.left, block.right].map((column, c) => (
+                        <div key={c} className='space-y-6 [container-type:inline-size] empty:hidden'>
+                          {column.map(renderSection)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  block.left.map(renderSection)
+                )
               )}
 
               </MobileDialogContext.Provider>
