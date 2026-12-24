@@ -3,7 +3,6 @@
 import { useRef, type ReactNode } from 'react'
 import {
   type Column,
-  ColumnDef,
   type Row,
   SortingState,
   Table as TanStackTable,
@@ -28,6 +27,7 @@ import { getDensityStyles } from './density'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from '../row-click'
 import { RowLinkAnchor } from '../row-link-anchor'
 import { useRowNavigate } from '../use-row-navigate'
+import { columnWidth } from '../column-width'
 import { ViewMode } from './types'
 import {
   isPinnedActions,
@@ -45,10 +45,8 @@ import {
 import { OpenRow } from '../row-expand-parts'
 import { useTelamonjsT } from '../../i18n/use-t'
 
-export interface TableDesktopViewProps<TData, TValue> {
+export interface TableDesktopViewProps<TData> {
   table: TanStackTable<TData>
-  /** Original (user-provided) column definitions, used by SkeletonTable. */
-  columns: ColumnDef<TData, TValue>[]
   sorting: SortingState
   loading: boolean
   manualPagination: boolean
@@ -82,9 +80,8 @@ export interface TableDesktopViewProps<TData, TValue> {
  *
  * @internal Extracted from DataTable.tsx (desktop table render)
  */
-export function TableDesktopView<TData, TValue>({
+export function TableDesktopView<TData>({
   table,
-  columns,
   sorting,
   loading,
   manualPagination,
@@ -103,7 +100,7 @@ export function TableDesktopView<TData, TValue>({
   enableAdd,
   readOnly,
   handleAdd,
-}: TableDesktopViewProps<TData, TValue>) {
+}: TableDesktopViewProps<TData>) {
   const t = useTelamonjsT()
   const navigate = useRowNavigate()
   const Heading = `h${headingLevel}` as const
@@ -142,7 +139,7 @@ export function TableDesktopView<TData, TValue>({
         {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
       >
         {row.getVisibleCells().map((cell, index) => (
-          <TableCell key={cell.id} className={cellClass(cell.column)}>
+          <TableCell key={cell.id} className={cellClass(cell.column)} style={columnWidth(cell.column.columnDef)}>
             {index === 0 && href && (
               <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
             )}
@@ -186,6 +183,7 @@ export function TableDesktopView<TData, TValue>({
                         cn(PINNED_CELL_CLASS, 'before:bg-card after:bg-muted/50'),
                       expandCellClass(header.column)
                     )}
+                    style={columnWidth(header.column.columnDef)}
                     onClick={header.column.getToggleSortingHandler()}
                   >
                     <div className='flex items-center space-x-2'>
@@ -225,10 +223,8 @@ export function TableDesktopView<TData, TValue>({
         </TableHeader>
         {loading ? (
           <SkeletonTable
-            // Widening TValue -> unknown is safe (SkeletonTable only counts columns);
-            // the explicit cast avoids a check-order-dependent TS variance failure
-            // on the ColumnDef union (TS2322 that appears/disappears with unrelated files).
-            columns={columns as ColumnDef<TData, unknown>[]}
+            // the columns of the header above, so that each bar sits under its own
+            columns={table.getVisibleLeafColumns().map(column => column.columnDef)}
             rows={
               manualPagination
                 ? storePageSize

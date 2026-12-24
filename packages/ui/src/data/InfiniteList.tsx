@@ -55,6 +55,7 @@ import {
 } from './row-expand'
 import { OpenRow, RowExpandProvider } from './row-expand-parts'
 import { useRowNavigate } from './use-row-navigate'
+import { columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useTranslations } from 'next-intl'
@@ -305,6 +306,7 @@ export function InfiniteList<TData>({
   const table = useReactTable({
     data,
     columns: finalColumns,
+    defaultColumn: unsizedColumn,
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row: TData) =>
       (row as Record<string, unknown>).id?.toString() ?? '',
@@ -520,7 +522,7 @@ export function InfiniteList<TData>({
         {...(href && rowLinkProps(href, navigate, label ?? t('common.openRecord')))}
       >
         {row.getVisibleCells().map((cell, index) => (
-          <TableCell key={cell.id} className={cellClass(cell.column)}>
+          <TableCell key={cell.id} className={cellClass(cell.column)} style={columnWidth(cell.column.columnDef)}>
             {index === 0 && href && (
               <RowLinkAnchor href={href} label={label ?? t('common.openRecord')} />
             )}
@@ -607,6 +609,7 @@ export function InfiniteList<TData>({
                         isPinnedActions(header.column) && PINNED_CELL_CLASS,
                         expandCellClass(header.column)
                       )}
+                      style={columnWidth(header.column.columnDef)}
                       onClick={
                         tableId
                           ? header.column.getToggleSortingHandler()

@@ -719,6 +719,24 @@ menu even without `enableExport`; throw from it to show the export error toast. 
 success (or a queued job) is up to you. Both options apply to the paginated list
 (`infiniteScroll: false`) as well.
 
+### Column widths
+
+By default each column is as wide as its content, and a table wider than the screen scrolls sideways.
+Two options change that, in infinite and paginated lists alike:
+
+```tsx
+columns: [
+  { accessorKey: 'subject', header: 'Subject', meta: { grow: true } }, // the width the others leave
+  { accessorKey: 'number', header: 'Number', size: 110 },              // always 110 px
+  { accessorKey: 'status', header: 'Status', cell: statusCell },       // its content, as before
+]
+```
+
+- `size` fixes the width in px, padding included.
+- `meta.grow` is for one column per list, the long text. It never gets narrower than 128 px, or than its `size`.
+- Both cut a longer text with an ellipsis. A `cell` that renders blocks (two lines, an avatar and a name)
+  cuts its own text: `<div className='truncate'>`.
+
 ### Columns only in the export
 
 `meta.exportOnly` keeps a column out of the table and in the CSV/Excel/PDF export, so a table that

@@ -437,9 +437,12 @@ export default function UsersTable({ users }: { users: User[] }) {
   cell: ({ row }) => <Custom />,   // Custom cell renderer
   enableSorting: true,             // Allow sorting
   enableHiding: true,              // Allow hiding column
-  size: 200,                       // Column width in px
+  size: 200,                       // Fixed width in px (default: the content decides)
+  meta: { grow: true },            // Or: takes the width the other columns leave
 }
 ```
+
+See [Column widths](/docs/patterns/listpage-pattern#column-widths).
 
 **Advanced features:**
 

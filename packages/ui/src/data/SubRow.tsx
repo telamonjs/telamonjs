@@ -5,6 +5,7 @@ import { TableCell } from '../ui/table'
 import { cn } from '../utils'
 import { useTelamonjsT } from '../i18n/use-t'
 import { getColumnLabel } from './column-label'
+import { columnWidth } from './column-width'
 import { SubRowContext } from './row-expand'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from './row-click'
 import { RowLinkAnchor } from './row-link-anchor'
@@ -98,7 +99,7 @@ export function SubRow({ label, onClick, href, cells, children }: SubRowProps) {
     <tr className={cn('bg-primary/5 transition-colors', clickable, clickable && 'hover:bg-primary/10')} {...props}>
       {cells ? (
         columns.map((column, index) => (
-          <TableCell key={column.id} className={cn(cellClass(column), column === first && 'pl-8')}>
+          <TableCell key={column.id} className={cn(cellClass(column), column === first && 'pl-8')} style={columnWidth(column.columnDef)}>
             {index === 0 && anchor}
             {cells[column.id]}
           </TableCell>

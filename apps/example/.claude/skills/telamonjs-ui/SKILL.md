@@ -176,6 +176,10 @@ line across. `mode: 'single'` keeps one row open. The arrow is named by the view
 row's `name`/`title`; rows with neither need `expand.rowLabel: (o) => o.number`. Recent: check `expand` in the installed `.d.ts` first.
 Working example: `src/app/admin/papeis/`; guide: https://telamonjs.com/docs/components/expandable-rows.
 
+**Column widths**: a long text pushes the table sideways. Give that one column `meta: { grow: true }` (it takes
+the width left and ends in an ellipsis), and `size: 110` (px) to a column that must not move. Never set widths
+with a class inside `cell`. A `cell` of blocks needs its own `truncate`.
+
 **On phones** (below 768px): inside `AdminPortal`/`ContentPortal` pass `mobileFill`; the open section
 scrolls by itself, so no scroll wrapper per panel. Cards instead of table rows are opt-in:
 `list.mobile: 'cards'`, with `meta.mobile: 'title' | 'subtitle' | 'detail' | 'badge' | false` on the columns

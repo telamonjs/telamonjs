@@ -92,6 +92,8 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
  */
 export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
   header?: I18nText | ((ctx: HeaderContext<T, unknown>) => ReactNode)
+  /** Fixed width in px, padding included; a longer text is cut with an ellipsis. Default: the content decides. */
+  size?: number
   /**
    * `meta.label`: plain-text name of the column where a header FUNCTION cannot be
    * rendered — CSV/Excel/PDF export, column selector, filters panel, mobile card. Without it
@@ -121,6 +123,12 @@ export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
      * two are details; no badge.
      */
     mobile?: 'title' | 'subtitle' | 'detail' | 'badge' | false
+    /**
+     * The column that takes the width the others leave, for a long text: it is cut with an
+     * ellipsis instead of pushing the table sideways. Use it in one column per list. `size`
+     * is then its minimum (default 128 px).
+     */
+    grow?: boolean
   }
 }
 

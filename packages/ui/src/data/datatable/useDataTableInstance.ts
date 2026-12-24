@@ -16,6 +16,7 @@ import {
   Updater,
   Table,
 } from '@tanstack/react-table'
+import { unsizedColumn } from '../column-width'
 import { SortField } from '../../types/pagination'
 import {
   useTableColumnFilters,
@@ -213,6 +214,7 @@ export function useDataTableInstance<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    defaultColumn: unsizedColumn,
     state: {
       sorting,
       columnFilters,

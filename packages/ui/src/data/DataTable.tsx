@@ -626,7 +626,6 @@ export function DataTable<TData, TValue>({
             {currentViewMode === 'table' ? (
               <TableDesktopView
                 table={table}
-                columns={columns}
                 sorting={sorting}
                 loading={loading}
                 manualPagination={manualPagination}
