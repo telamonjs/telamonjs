@@ -202,9 +202,9 @@ function byHeading(options: Option[]): OptionGroup[] {
 }
 
 /**
- * The options that match `query`, best first, in their groups. A group moves up
- * by its best option only among those of the same type: "Actions" stays after the
- * screens, while an area with the exact title goes ahead of one with a loose match.
+ * The options that match `query`, best first, in their groups. The group with the
+ * best option comes first, whatever its type: Enter opens the closest title. On a
+ * tie the types keep their order, so a screen goes ahead of an action.
  */
 function matching(options: Option[], query: string) {
   const types = [...new Set(options.map(o => o.item.type))]
@@ -217,10 +217,11 @@ function matching(options: Option[], query: string) {
     ])
   )
   const score = (o: Option) => scores.get(o) ?? 0
-  const matches = options.filter(o => score(o) > 0).sort((a, b) => score(b) - score(a))
+  const typeOrder = (o: Option) => types.indexOf(o.item.type)
   return byHeading(
-    // stable, so the options keep their score order inside each type
-    matches.sort((a, b) => types.indexOf(a.item.type) - types.indexOf(b.item.type))
+    options
+      .filter(o => score(o) > 0)
+      .sort((a, b) => score(b) - score(a) || typeOrder(a) - typeOrder(b))
   )
 }
 

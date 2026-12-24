@@ -63,20 +63,39 @@ describe('CommandPalette groups', () => {
     expect(shown().map(g => g[0])).toEqual(['Sales', 'Ações', 'Stock'])
   })
 
-  it('the headings of the types keep their order in a search', async () => {
+  it('in a search the group of the best option comes first, whatever its type', async () => {
     render(
       <CommandPalette
         items={[
           { id: 'a', label: 'Old rates delivered', type: 'navigation' },
           { id: 'c', label: 'Orders archive', type: 'navigation' },
-          { id: 'b', label: 'Orders', type: 'action' },
+          { id: 'b', label: 'Order', type: 'action' },
         ]}
         open
       />
     )
-    await type('orde')
+    await type('order')
     expect(shown()).toEqual([
+      ['Ações', 'Order'],
       ['Navegação', 'Orders archive', 'Old rates delivered'],
+    ])
+    expect(selected()).toBe('Order')
+  })
+
+  it('on a tie the screens stay before the actions', async () => {
+    render(
+      <CommandPalette
+        items={[
+          { id: 'a', label: 'Stock', type: 'navigation' },
+          { id: 'b', label: 'Orders', type: 'navigation' },
+          { id: 'c', label: 'Orders', type: 'action' },
+        ]}
+        open
+      />
+    )
+    await type('orders')
+    expect(shown()).toEqual([
+      ['Navegação', 'Orders'],
       ['Ações', 'Orders'],
     ])
   })

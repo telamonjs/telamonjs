@@ -9431,9 +9431,9 @@ adding extra matchable terms per item:
 }
 ```
 
-Groups keep the order in which they first appear in `items`. While searching, the best match comes
-first inside each group, and among the groups of one `type` (areas given with `group`) the one with
-the best match goes first. The name of its
+Groups keep the order in which they first appear in `items`. While searching, the group with the
+best match goes first, whatever its `type`, and the best match comes first inside each group: Enter
+opens the closest title. On a tie the screens stay before the actions. The name of its
 `group` finds an item too; its `id` does not, and two items may share a title.
 
 Inside [AdminShell](/docs/components/admin-shell) the navigation items come from `menuConfig`:
