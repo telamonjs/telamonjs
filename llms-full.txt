@@ -6131,7 +6131,7 @@ import { defineModule } from '@telamonjs/cli/module'
 export default defineModule({
   name: 'projects',
   model: 'Project',
-  label: { one: 'Project', other: 'Projects', new: 'New project' }, // new: the create dialog's title
+  label: { one: 'Project', other: 'Projects', new: 'New project' }, // new: the create dialog's title and the create button
   display: 'name',
   fields: {
     name: { type: 'text', label: 'Name', maxLength: 120 },
@@ -6304,8 +6304,9 @@ reload or a pasted link keeps the list state. The API gets `GET /<name>/<field>-
 a group id in `?<field>=`. `tones` becomes one tone map in `config.tsx` (`statusTones`; a value
 takes its group's tone, an untoned one is neutral) that colors the buttons' dots, the status column
 (a `StatusBadge`) and the dialog header badge alike. The list header shows the title, the
-definition's `description`, the icon and the "New" button, the same `TabToolbar.AddButton` as the
-library's own lists. The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
+definition's `description`, the icon and the create button, the same `TabToolbar.AddButton` as the
+library's own lists, with the text of `label.new` (`list.createLabel` of the ListPage: update `@telamonjs/ui` before
+regenerating an older app) or "New". The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
 names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
 

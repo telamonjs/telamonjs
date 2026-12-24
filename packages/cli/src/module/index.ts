@@ -374,8 +374,9 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   model: string
   /**
    * The singular and plural labels (source language). `new` is the title of the
-   * create dialog, e.g. `'New order'` (gender varies by language, so it is
-   * written out); default: `one`. `counter` is the noun after the row count, as
+   * create dialog and the text of the create button, e.g. `'New order'` (gender
+   * varies by language, so it is written out; needs `@telamonjs/ui` >= 1.75.0);
+   * default: `one` and the library's "New". `counter` is the noun after the row count, as
    * written, for a title that is not the plural of the rows ("Catalog": `{ one:
    * 'item', other: 'items' }`); default: `one`/`other`, lowercase first letter.
    */
@@ -383,7 +384,7 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
   /**
    * Text under the title in the header of the list page (source language, like
    * labels). The header also carries the title, the menu icon and, with create
-   * permission, the "New" button. Default: no description.
+   * permission, the create button (`label.new`). Default: no description.
    */
   description?: string
   /**

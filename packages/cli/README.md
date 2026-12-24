@@ -168,7 +168,7 @@ validator); a definition uses the kind's name as `type`.
 
 | Key | Meaning |
 | --- | --- |
-| `label` | `{ one, other, new?, counter? }` in the source locale: the singular and plural (title, counter, dialogs). `new` is the create dialog's title (`'New task'`), written out because its form varies by language; default `one`. `counter: { one, other }` is the noun of the row counter when the title is not a plural (`'Catalog'`: `'item'`, `'items'`) |
+| `label` | `{ one, other, new?, counter? }` in the source locale: the singular and plural (title, counter, dialogs). `new` is the create dialog's title and the text of the create button (`'New task'`), written out because its form varies by language (needs `@telamonjs/ui` >= 1.75.0); default `one`, and the library's "New" on the button. `counter: { one, other }` is the noun of the row counter when the title is not a plural (`'Catalog'`: `'item'`, `'items'`) |
 | `display` | the field that names a row (dialog title, detail header, the selects of a ref to this module); default the first text field. An `enum` shows the label of its value, in the refs to this module too (needs `@telamonjs/ui` >= 1.74.0). A required `ref` names the row with its parent's display (a join module) |
 | `server` | `{ fields: [{ name, type, attributes? }] }`: Prisma columns only the server writes (a hash, a counter). In the model; omitted (`omit`) from every query of the service base, so absent from the API output; never in the DTOs, the form or the domain type. The owned service sets them in `beforeCreate` / `beforeUpdate` |
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
@@ -466,8 +466,9 @@ includes it. The spec checks a new order, the 400s and that a new row lands last
 The generated list page has a header with the title, the definition's
 `description`, the menu icon and, for a writable module, a "New" button (shown
 with the create permission) that opens the create dialog. It is
-`TabToolbar.AddButton`, the button of the library's own lists (a plus icon and
-"New"); the toolbar's own New button is turned off on that page, not in the
+`TabToolbar.AddButton`, the button of the library's own lists: a plus icon and
+`label.new` (`list.createLabel` in `config.tsx`, which `config.custom.tsx` can
+change), else "New". The toolbar's own button is turned off on that page, not in the
 config, so a sub-resource tab keeps it. A `readOnly` module has no button.
 
 An empty list shows the module's icon (`list.empty.icon`, else the menu icon or

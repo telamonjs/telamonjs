@@ -180,7 +180,7 @@ describe('planWeb — single-file messages and menu', () => {
   it('the header create button is the one of the built-in lists: TabToolbar.AddButton (Plus icon, "New")', () => {
     for (const name of ['orders', 'plots']) {
       const page = readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8')
-      expect(page, name).toContain("<TabToolbar.AddButton onClick={() => setParams({ create: '1' })} />")
+      expect(page, name).toMatch(/<TabToolbar\.AddButton\s[^>]*onClick=\{\(\) => setParams\(\{ create: '1' \}\)\}/)
       expect(page, name).not.toContain('telamonjs.common.add')
       expect(page, name).not.toMatch(/\bButton\b,|<Button/)
     }
@@ -500,6 +500,16 @@ describe('planWeb — single-file messages and menu', () => {
     expect(plots).toMatch(/create: \{\s+urlParam: 'create',\s+title: msg\('plots\.one'\),/)
     const orders = readFileSync(join(root, 'apps/web/src/app/admin/orders/config.tsx'), 'utf-8')
     expect(orders).toMatch(/create: \{\s+urlParam: 'create',\s+title: msg\('orders\.new'\),/)
+  })
+
+  it('label.new names the create button, in the page header and in the list itself (a tab); without it, the default text', () => {
+    const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8')
+    expect(read('orders/config.tsx')).toContain("createLabel: msg('orders.new'),")
+    // from the final config, so config.custom.tsx changes both
+    expect(read('orders/page.tsx')).toContain('label={text(ordersConfig.list.createLabel)}')
+    expect(read('plots/config.tsx')).not.toContain('createLabel')
+    expect(read('plots/page.tsx')).toMatch(/<TabToolbar\.AddButton\s+onClick/)
+    expect(read('plots/page.tsx')).not.toContain('useText')
   })
 
   it('matches the golden files', () => {

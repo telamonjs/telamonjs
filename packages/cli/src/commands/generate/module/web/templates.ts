@@ -723,7 +723,7 @@ const baseConfig: CrudConfig<${Entity}${ro ? '' : `, ${formDataType(mod)}`}> = {
     // The empty state: the module's icon${empty.title ? ' and texts (list.empty)' : ", the library's texts"}${
       empty.title ? `\n    emptyTitle: msg(${q(`${mod.name}.empty.title`)}),` : ''
     }${empty.description ? `\n    emptyDescription: msg(${q(`${mod.name}.empty.description`)}),` : ''}
-    emptyIcon: ${q(empty.icon)},
+    emptyIcon: ${q(empty.icon)},${mod.label.new && !ro ? `\n    // The create button, here and in the page header (label.new)\n    createLabel: msg(${q(`${mod.name}.new`)}),` : ''}
     columns,${
       // a reorderable list: the server's default order is the position, and a sort here would be a
       // column sort, which turns dragging off (ListPage itself makes it the paginated table)
@@ -1074,17 +1074,19 @@ ${panelDefs.join('\n')}
     ...(mod.description ? [`description={msg(${q(`${mod.name}.description`)})}`] : []),
     ...(mod.menu.icon ? [`icon=${q(mod.menu.icon)}`] : []),
   ]
+  // the header's button takes the text of the list's own (label.new), as config.custom.tsx leaves it
+  const createLabel = canCreate && mod.label.new ? `label={text(${config}.list.createLabel)} ` : ''
   const header = canCreate
     ? `
 /** Title, description and the primary action: "New" opens the list's create dialog (\`?create=1\`). */
 function ListHeader() {
   const { user } = useSession()
-  const { setParams } = useUrlSync()
+  const { setParams } = useUrlSync()${createLabel ? '\n  const text = useText()' : ''}
   return (
     <AdminHeader
 ${headerProps.map(p => `      ${p}`).join('\n')}
       actions={
-        can(user, ${q(mod.permissions.write)}) ? <TabToolbar.AddButton onClick={() => setParams({ create: '1' })} /> : undefined
+        can(user, ${q(mod.permissions.write)}) ? <TabToolbar.AddButton ${createLabel}onClick={() => setParams({ create: '1' })} /> : undefined
       }
     />
   )
@@ -1221,7 +1223,7 @@ ${toolbarFilters}
     ...(hasPanel ? ['useUrlFilters', 'type UrlFilterDef'] : []),
     ...(canCreate || withinParam ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
-  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within ? ['useText'] : [])]
+  const i18nNames = [...(status ? ['type I18nText'] : []), 'msg', ...(within || createLabel ? ['useText'] : [])]
   const configNames = [config, ...parentRefs.map(optionsVar), ...filters.filter(isOpen).map(filterLoader), ...(dots ? ['statusTones'] : [])]
   const appImports = [
     ...(canCreate ? ["import { useSession } from '@/hooks/use-session'"] : []),

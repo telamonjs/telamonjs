@@ -209,8 +209,9 @@ export default defineModule({
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
-- **`label.new`**: the create dialog's title (`'New invoice'`), written out because its form (gender,
-  word order) varies by language; without it the title is `label.one`. Messages get `<name>.new`.
+- **`label.new`**: the create dialog's title and the create button's text (`'New invoice'`), written out
+  because its form (gender, word order) varies by language; without it the title is `label.one` and the
+  button reads "New". Messages get `<name>.new`. Needs `@telamonjs/ui` >= 1.75.0 in the app.
 - **`label.counter: { one, other }`**: the noun after the row count when the title is not the plural of the
   rows (`'Catalog'` would read "3 catalog"; with `{ one: 'item', other: 'items' }`, "3 items").
 - **`counter`** (generated): `{count, plural, =0 {# invoices} one {# invoice} other {# invoices}}`. Keep

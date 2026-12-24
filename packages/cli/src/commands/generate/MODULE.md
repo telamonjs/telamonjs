@@ -160,8 +160,9 @@ keys as copies for `i18n-untranslated` to flag):
 
 The `=0` branch repeats the plural form: some locales (pt-BR) read 0 as `one`.
 `label: { one, other, new? }` adds `"new": "New project"` when the definition sets
-`new`, the create dialog's title (its form varies by language, so it is written
-out); without it the create title is `one`. `label.counter: { one, other }` replaces
+`new`, the create dialog's title and the create button's text (its form varies by
+language, so it is written out); without it the create title is `one` and the button
+reads "New". `label.counter: { one, other }` replaces
 the noun in `counter`, as written, for a title that is not the plural of the rows
 (`Catalog`: `3 items`).
 
@@ -358,8 +359,10 @@ page keeps every filter in the URL (`urlSync`). The API adds
 value takes its group's) becomes `statusTones` in `config.tsx`, the module's one
 tone map: the buttons' dots, the status column (a `StatusBadge`) and the dialog
 header badge all read it, an untoned value is neutral. The list page header
-carries the title, the definition's `description`, the menu icon and the "New"
-button (`TabToolbar.AddButton`, as the library's own lists).
+carries the title, the definition's `description`, the menu icon and the create
+button (`TabToolbar.AddButton`, as the library's own lists), with the text of
+`list.createLabel`: `msg('<name>.new')` when the definition has `label.new` (needs
+`@telamonjs/ui` >= 1.75.0), else the library's "New".
 
 The field may also be a `boolean` (an `active` flag) of `list.filters`, the only
 place a boolean filter is accepted: `labels: { true, false }` names its two
