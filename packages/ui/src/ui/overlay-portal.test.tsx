@@ -4,7 +4,7 @@
  * header) ancestor of the trigger cannot cut it off or cover it.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from './alert-dialog'
@@ -105,7 +105,8 @@ describe('a tooltip inside a dialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     fireEvent.pointerDown(document.body)
     fireEvent.click(document.body)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    // Radix handles a scripted (untrusted) click in a microtask; a real one is synchronous
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 
   it('opens above an alert dialog (z-[100]); Esc closes the tooltip, then the dialog', async () => {
