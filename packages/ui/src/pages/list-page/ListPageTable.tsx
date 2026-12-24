@@ -23,7 +23,7 @@ import type { I18nText } from '../../i18n/msg'
 interface ListPageTableProps<TData> {
   list: ListConfig<TData>
   /** Status bar extra (infinite scroll) — ListPage `footerContent` */
-  footerContent?: ReactNode
+  footerContent?: ListPageProps<TData>['footerContent']
   data: TData[]
   total: number
   loading: boolean

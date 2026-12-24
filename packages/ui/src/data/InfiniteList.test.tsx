@@ -26,7 +26,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ColumnDef } from '@tanstack/react-table'
-import { InfiniteList } from './InfiniteList'
+import { InfiniteList, type InfiniteListProps } from './InfiniteList'
 import type { BulkAction } from './BulkActionsToolbar'
 
 vi.mock('sonner', () => ({
@@ -114,7 +114,7 @@ interface RenderProps {
   tableId?: string
   enableSelection?: boolean
   bulkActions?: BulkAction<Item>[]
-  footerContent?: React.ReactNode
+  footerContent?: InfiniteListProps<Item>['footerContent']
 }
 
 function renderInfiniteList(props: RenderProps = {}) {
@@ -262,6 +262,25 @@ describe('InfiniteList', () => {
         footerContent: <span>R$ 10,00 em aberto</span>,
       })
       expect(screen.getByText('R$ 10,00 em aberto')).toBeInTheDocument()
+    })
+
+    it('footerContent as a function follows the selected rows', async () => {
+      const user = userEvent.setup()
+      renderInfiniteList({
+        enableSelection: true,
+        footerContent: ({ selectedRows }) => <span>Selected: {selectedRows.map(r => r.name).join(', ') || 'none'}</span>,
+      })
+      expect(screen.getByText('Selected: none')).toBeInTheDocument()
+      await user.click(screen.getAllByLabelText('Selecionar linha')[1])
+      await user.click(screen.getAllByLabelText('Selecionar linha')[2])
+      expect(screen.getByText('Selected: Bob, Carol')).toBeInTheDocument()
+    })
+
+    it('a long footerContent wraps on its side; the loaded state keeps its own', async () => {
+      renderInfiniteList({ footerContent: 'Open 10.00 '.repeat(20) })
+      const left = screen.getByText('3 de 3 itens').parentElement!
+      expect(left).toHaveClass('min-w-0', 'flex-wrap')
+      expect(screen.getByText('Todos os itens carregados')).toHaveClass('shrink-0')
     })
 
     it('shows singular "item" when total is 1', () => {

@@ -113,8 +113,11 @@ export interface ListPageProps<TData> {
   /** "Clear filters" next to the chips: resets the `filtersPanel` filters */
   onClearFilters?: () => void
 
-  /** Extra content in the list status bar, after "N of M" (infinite scroll), e.g. totals of the filter */
-  footerContent?: ReactNode
+  /**
+   * Extra content in the list status bar, after "N of M" (infinite scroll), e.g. totals of the
+   * filter. A function gets the selected rows (`enableBulkActions`): the sum of the selection.
+   */
+  footerContent?: ReactNode | ((state: { selectedRows: TData[] }) => ReactNode)
 
   /**
    * Content above the toolbar, inside the list's root (bars, alerts, status

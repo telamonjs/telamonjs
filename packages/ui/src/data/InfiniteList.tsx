@@ -120,8 +120,11 @@ export interface InfiniteListProps<TData> {
   counterLabel?: I18nText | ((count: number) => string)
   /** Semantic level of the empty/error state title (default 2). Visual size is unchanged. */
   headingLevel?: HeadingLevel
-  /** Extra content in the status bar, after the counter (e.g. totals of the filtered list) */
-  footerContent?: ReactNode
+  /**
+   * Extra content in the status bar, after the counter (e.g. totals of the filtered list). A
+   * function gets the selected rows (`enableSelection`), e.g. for the sum of the selection.
+   */
+  footerContent?: ReactNode | ((state: { selectedRows: TData[] }) => ReactNode)
   /**
    * Query error. Renders an error state with "Try again" instead of the empty
    * state (a failed request is not an empty list).
@@ -686,10 +689,12 @@ export function InfiniteList<TData>({
       </div>
 
       {/* Status bar */}
-      <div className='flex-shrink-0 flex items-center justify-between px-3 py-1 border-t bg-muted/30 text-xs text-muted-foreground'>
-        <span className='flex items-center gap-2'>
+      <div className='flex-shrink-0 flex items-center justify-between gap-3 px-3 py-1 border-t bg-muted/30 text-xs text-muted-foreground'>
+        <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]'>
           <span>{footerCounter}</span>
-          {footerContent}
+          {typeof footerContent === 'function'
+            ? footerContent({ selectedRows: selectedRows.map(row => row.original) })
+            : footerContent}
           {selectedCount > 0 && (
             <span
               className='font-medium text-foreground'
@@ -703,13 +708,13 @@ export function InfiniteList<TData>({
           )}
         </span>
         {isFetchingNextPage && (
-          <span className='flex items-center gap-1'>
+          <span className='flex shrink-0 items-center gap-1'>
             <Loader2 className='h-3 w-3 animate-spin' />
             {t('common.loading')}
           </span>
         )}
         {!hasNextPage && data.length > 0 && !isFetchingNextPage && (
-          <span>{t('pagination.allLoaded')}</span>
+          <span className='shrink-0'>{t('pagination.allLoaded')}</span>
         )}
       </div>
     </div>

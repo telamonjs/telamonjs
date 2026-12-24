@@ -123,7 +123,7 @@ interface ListPageProps<TData> {
   filtersPanel?: ReactNode
   activeFilters?: Array<{ key: string; label: string; onRemove: () => void; apiKey?: string; isDefault?: boolean; isAll?: boolean }>
   onClearFilters?: () => void
-  footerContent?: ReactNode
+  footerContent?: ReactNode | ((state: { selectedRows: TData[] }) => ReactNode)
   embedded?: boolean
   dialogUrlSync?: boolean // default true
 }

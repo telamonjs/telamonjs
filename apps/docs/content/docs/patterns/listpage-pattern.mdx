@@ -613,9 +613,23 @@ false` turns it off (the row scrolls sideways, as before). Controls of your own 
 [`TabToolbar.Secondary`](/docs/components/tab-toolbar#when-the-row-does-not-fit).
 
 `footerContent` adds content to the list status bar, after "N of M" (infinite scroll), such as the
-totals of the current filter.
+totals of the current filter. As a function it gets the selected rows (with `enableBulkActions`):
+
+```tsx
+<ListPage
+  config={config}
+  enableBulkActions
+  bulkActions={bulkActions}
+  footerContent={({ selectedRows }) =>
+    selectedRows.length > 0 && <span>Selected: {fmt.currency(sumOf(selectedRows))}</span>
+  }
+/>
+```
 
 ### Content above the list
+
+Something about the rows (an alert, a pending import) goes between the toolbar and the list, in
+[`list.notice`](/docs/components/list-page#a-notice-above-the-rows).
 
 A bar, alert or status panel that sits above an embedded list (a tab, a panel) goes in `header`,
 not next to the `ListPage`:

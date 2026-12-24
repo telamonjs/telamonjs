@@ -153,9 +153,10 @@ same list. Two mechanisms, and they must not share a param:
 
    In a real app the labels are `msg()` keys, like every other text slot.
 
-**Content above the list** (an alert, a totals bar, a status panel) goes in the `header` prop, not in a
-sibling element: a sibling breaks the list's height and pushes the footer off screen. Totals of the current
-filter can also go in `footerContent`.
+**Content above the list** (a totals bar, a status panel) goes in the `header` prop, not in a
+sibling element: a sibling breaks the list's height and pushes the footer off screen. An alert about the
+rows goes in `list.notice` (section 7). Totals of the current filter can also go in `footerContent`; as a
+function, `({ selectedRows }) => ...`, it can sum the selection.
 
 **Rows that open in place** (`list.expand`; `expand` in `InfiniteList` and `DataTable`): an arrow opens the
 row, the row click keeps opening the view. Use it for short content that helps decide or fix something
