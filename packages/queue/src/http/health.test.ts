@@ -119,6 +119,7 @@ describe('handleGetHealth', () => {
       'bull:q1:completed',
       'bull:q1:failed',
       expect.any(Number),
+      'bull:q1:',
     ])
   })
 })
@@ -163,10 +164,27 @@ describe.skipIf(!(await isRedisAvailable()))('failureStreak (real Redis)', () =>
     })
   })
 
-  it('is "at least" when no retained failure is older than the last success', async () => {
+  it('is "at least" when no retained failure is older than the last success and the retention is unknown', async () => {
     await finish('completed', 1000)
     await finish('failed', 2000, 3000)
     expect((await health()).failureStreak).toEqual({ count: 2, since: 2000, atLeast: true })
+  })
+
+  it.each([
+    ['a limit not reached', 3, false],
+    ['a limit reached', 2, true],
+    ['every failure kept', false, false],
+    ['a count not reached', { count: 3 }, false],
+    ['an age the last success is past', { age: 60 }, true],
+    ['no limit on the job', undefined, true],
+  ])('with no older failure retained, %s decides "at least"', async (_, removeOnFail, atLeast) => {
+    const client = (await queue.client) as unknown as {
+      hset(key: string, field: string, value: string): Promise<unknown>
+    }
+    await finish('completed', 1000)
+    await finish('failed', 2000, 3000)
+    await client.hset(queue.toKey('failed-3000-1'), 'opts', JSON.stringify({ removeOnFail }))
+    expect((await health()).failureStreak).toEqual({ count: 2, since: 2000, atLeast })
   })
 
   it('is null when the latest outcome is a success', async () => {
@@ -213,10 +231,10 @@ describe.skipIf(!(await isRedisAvailable()))('failureStreak (real Redis)', () =>
       await good
       await new Promise(r => setTimeout(r, 5))
       const attempts = ended(3)
-      await queue.add('bad', {}, { attempts: 3 })
+      await queue.add('bad', {}, { attempts: 3, removeOnFail: 5 })
       await attempts
       const { failureStreak, lastFailedAt } = await health()
-      expect(failureStreak).toEqual({ count: 1, since: lastFailedAt, atLeast: true })
+      expect(failureStreak).toEqual({ count: 1, since: lastFailedAt, atLeast: false })
     } finally {
       await worker.close()
     }

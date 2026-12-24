@@ -1,4 +1,4 @@
-import type { Queue as BullQueue } from 'bullmq'
+import type { Queue as BullQueue, KeepJobs } from 'bullmq'
 import { contractDisplayName, getAllQueueNames, getQueueOrThrow } from './helpers.js'
 import type {
   FailureGroup,
@@ -19,7 +19,8 @@ const FAILURE_GROUP_JOB_IDS = 200
 /**
  * Last finish time + finishes since `ARGV[1]` for the completed and failed
  * sets, then the failures after the last completed one (how many, when the
- * first ended) and how many failures are retained, in one round-trip. Both
+ * first ended), how many failures are retained and the options of the newest one,
+ * in one round-trip. Both
  * sets are scored by `finishedOn`, so this is exact within the queue's
  * retention (`removeOnComplete`/`removeOnFail`).
  */
@@ -37,20 +38,38 @@ if out[1] ~= '0' then
   out[5] = redis.call('ZCOUNT', KEYS[2], after, '+inf')
   out[6] = first[2] or '0'
   out[7] = redis.call('ZCARD', KEYS[2])
+  local newest = redis.call('ZREVRANGE', KEYS[2], 0, 0)[1]
+  out[8] = newest and redis.call('HGET', ARGV[2] .. newest, 'opts') or ''
 end
 return out`
 const clientsWithFinishCmd = new WeakSet<object>()
 
-async function finishStats(queue: BullQueue, since: number) {
+/**
+ * Whether retention may have dropped a failure of the current streak, when no older one is
+ * left to prove otherwise. Unknown retention counts as "may have".
+ *
+ * ponytail: reads the newest failed job's own `removeOnFail`; failures removed by hand, or
+ * under an older and lower limit, are not told.
+ */
+function mayHaveDropped(jobOpts: string, retained: number, lastCompletedAt: number, now: number): boolean {
+  const { removeOnFail: keep } = JSON.parse(jobOpts || '{}') as { removeOnFail?: boolean | number | KeepJobs }
+  if (keep === undefined || typeof keep === 'boolean') return keep !== false
+  const { count, age }: { count?: number; age?: number } = typeof keep === 'number' ? { count: keep } : keep
+  const full = count !== undefined && count >= 0 && retained >= count
+  return full || (age !== undefined && lastCompletedAt < now - age * 1000)
+}
+
+async function finishStats(queue: BullQueue, since: number, now: number) {
   const client = await queue.client
   if (!clientsWithFinishCmd.has(client)) {
     client.defineCommand(FINISH_STATS_CMD, { numberOfKeys: 2, lua: FINISH_STATS_LUA })
     clientsWithFinishCmd.add(client)
   }
-  const [lastCompleted, completed, lastFailed, failed, streak = 0, streakSince, retained] = (await client.runCommand(FINISH_STATS_CMD, [
+  const [lastCompleted, completed, lastFailed, failed, streak = 0, streakSince, retained, newestOpts = ''] = (await client.runCommand(FINISH_STATS_CMD, [
     queue.toKey('completed'),
     queue.toKey('failed'),
     since,
+    queue.toKey(''),
   ])) as Array<string | number>
   return {
     lastCompletedAt: Number(lastCompleted) || null,
@@ -60,7 +79,13 @@ async function finishStats(queue: BullQueue, since: number) {
     // No `streak`: no completed job is retained, so there is nothing to count from
     failureStreak:
       Number(streak) > 0
-        ? { count: Number(streak), since: Number(streakSince), atLeast: Number(streak) === Number(retained) }
+        ? {
+            count: Number(streak),
+            since: Number(streakSince),
+            atLeast:
+              Number(streak) === Number(retained) &&
+              mayHaveDropped(String(newestOpts), Number(retained), Number(lastCompleted), now),
+          }
         : null,
   }
 }
@@ -88,7 +113,7 @@ async function queueHealth(deps: QueueHttpDeps, name: string, now: number): Prom
     queue.getJobSchedulers(0, -1),
     queue.getWaitingCount(),
     queue.getActiveCount(),
-    finishStats(queue, now - WINDOW_MS),
+    finishStats(queue, now - WINDOW_MS, now),
   ])
   const nexts = schedulers.map(s => s.next).filter((n): n is number => typeof n === 'number')
   const scheduler = schedulers[0]

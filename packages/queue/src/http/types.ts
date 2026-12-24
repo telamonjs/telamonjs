@@ -327,8 +327,9 @@ export interface QueueHealthEntry {
   /**
    * Failures in a row up to now, however old: the failed jobs that ended after the last
    * completed one. A job counts once, when it fails for good, not once per attempt.
-   * `since` is when the first of them ended (ms epoch); `atLeast` is true when every failure
-   * still retained is in the streak, so older ones may have been removed (`removeOnFail`).
+   * `since` is when the first of them ended (ms epoch); `atLeast` is true when older ones may
+   * have been removed: every failure still retained is in the streak, and the job's
+   * `removeOnFail` limit was reached or is not known.
    *
    * `null` when the latest outcome is not a failure, and also when no completed job is retained
    * (`removeOnComplete: true`, or a queue that never succeeded): a streak cannot be told then.
