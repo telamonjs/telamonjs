@@ -15,7 +15,7 @@ import { addMenuItem } from '../generate/utils/menu-updater.js'
 import { insertBeforeArrayClose } from '../_shared/insert.js'
 import { detectLayout as resolveLayout, missingTemplateParts, schemaFolder, schemaSources, type Layout } from '../_shared/layout.js'
 import { Plan, readIfExists } from '../_shared/plan.js'
-import { LOCALES, mergeLocaleMessages } from '../generate/messages-writer.js'
+import { LOCALES, isPerNamespace, mergeLocaleMessages } from '../generate/messages-writer.js'
 
 const TEMPLATES = fileURLToPath(new URL('../../../templates', import.meta.url))
 
@@ -188,9 +188,15 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
   // Monorepo files import the shared package by name (`{{scope}}/shared/rbac`).
   const shared = JSON.parse(readIfExists(join(root, 'packages/shared/package.json')) ?? '{}') as { name?: string }
   const scope = (shared.name ?? '').replace(/\/shared$/, '')
+  // The invitation email imports its messages: from the namespace's own file when the app has one per namespace
+  const messageImports = (text: string) =>
+    name === 'invitations' && isPerNamespace(join(layout.web, 'messages'))
+      ? text.replace(/(\/messages\/[\w-]+)\.json'/g, "$1/convites.json'").replace(/\.convites\.email/g, '.email')
+      : text
   const copy = (from: string, to: string) => {
     for (const file of walk(from)) {
-      plan.create(join(to, relative(from, file)), render(readFileSync(file, 'utf-8').replace(/\{\{scope\}\}/g, scope)))
+      const text = messageImports(readFileSync(file, 'utf-8')).replace(/\{\{scope\}\}/g, scope)
+      plan.create(join(to, relative(from, file)), render(text))
     }
   }
   copy(join(templates, 'web'), layout.web)

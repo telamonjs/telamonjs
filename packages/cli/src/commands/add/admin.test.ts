@@ -71,6 +71,19 @@ describe('addAdmin', () => {
 
   const read = (root: string, rel: string) => readFileSync(join(root, rel), 'utf-8')
 
+  /** One file per namespace instead of one per locale. */
+  const splitMessages = (web: string) => {
+    for (const locale of ['pt-BR', 'en', 'es']) {
+      const file = join(web, 'messages', `${locale}.json`)
+      const data = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
+      mkdirSync(join(web, 'messages', locale))
+      for (const [ns, block] of Object.entries(data)) {
+        writeFileSync(join(web, 'messages', locale, `${ns}.json`), `${JSON.stringify(block, null, 2)}\n`)
+      }
+      rmSync(file)
+    }
+  }
+
   describe('single app', () => {
     it('audit: model, catalog, menu, messages, dependency, module files and audited routes', () => {
       const result = addAdmin('audit', { cwd: app })
@@ -274,15 +287,7 @@ describe('addAdmin', () => {
     })
 
     it('per-namespace messages (messages/<locale>/<ns>.json): merges into existing namespaces, new ones get a file', () => {
-      for (const locale of ['pt-BR', 'en', 'es']) {
-        const file = join(app, 'messages', `${locale}.json`)
-        const data = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
-        mkdirSync(join(app, 'messages', locale))
-        for (const [ns, block] of Object.entries(data)) {
-          writeFileSync(join(app, 'messages', locale, `${ns}.json`), `${JSON.stringify(block, null, 2)}\n`)
-        }
-        rmSync(file)
-      }
+      splitMessages(app)
 
       addAdmin('audit', { cwd: app })
 
@@ -336,6 +341,20 @@ describe('addAdmin', () => {
       expect(result.created).toEqual(expect.arrayContaining(['src/password.ts', 'src/lib/password-policy.ts']))
       expect(result.warnings).toEqual([expect.stringContaining('src/password.ts is new in this app')])
       expect(addAdmin('invitations', { cwd: app })).toMatchObject({ created: [], modified: [], warnings: [] })
+    })
+
+    it('invitations: the email reads its messages from the files of the app, one per locale or one per namespace', () => {
+      splitMessages(app)
+      addAdmin('invitations', { cwd: app })
+      const split = read(app, 'src/lib/invitation-email.ts')
+      expect(split).toContain("import ptBR from '../../messages/pt-BR/convites.json'")
+      expect(split).toContain("{ 'pt-BR': ptBR.email, en: en.email, es: es.email }[defaultLocale]")
+      expect(JSON.parse(read(app, 'messages/pt-BR/convites.json')).email.subject).toBe('Convite para {app}')
+
+      addAdmin('invitations', { cwd: mono })
+      const api = 'apps/api/src/modules/invitations'
+      const [, path] = /import ptBR from '([^']+)'/.exec(read(mono, `${api}/invitation.email.ts`)) ?? []
+      expect(JSON.parse(read(mono, join(api, path))).convites.email.subject).toBe('Convite para {app}')
     })
 
     it('keeps a module file the app already changed', () => {

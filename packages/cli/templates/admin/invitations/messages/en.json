@@ -75,6 +75,15 @@
       "expired": "This invitation link has expired. Ask whoever invited you to resend it.",
       "accepted": "This invitation was already used. Sign in with your email and password.",
       "signIn": "Go to sign in"
+    },
+    "email": {
+      "subject": "You're invited to {app}",
+      "greeting": "Hello {name},",
+      "greetingNoName": "Hello,",
+      "intro": "You have been invited to {app}.",
+      "action": "Create your account and choose your password",
+      "expires": "The link expires on {date}.",
+      "ignore": "If you weren't expecting this invitation, ignore this email."
     }
   }
 }

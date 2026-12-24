@@ -1,5 +1,7 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, GoneException, Logger } from '@nestjs/common'
 import { hashApiKey } from '@telamonjs/auth'
+import { defaultLocale, timeZone } from '../../../../web/src/i18n/config'
+import { invitationEmail } from './invitation.email'
 import { InvitationsService, MAX_RESENDS, invitationStatus } from './invitations.service'
 import type { MailSender } from '../mail/mail.module'
 import type { PrismaService } from '../../common/prisma/prisma.service'
@@ -93,6 +95,17 @@ describe('InvitationsService', () => {
     expect(invitationStatus({ status: 'PENDING', expiresAt: new Date(Date.now() - 1) })).toBe('EXPIRED')
     expect(invitationStatus({ status: 'PENDING', expiresAt: new Date(Date.now() + DAY) })).toBe('PENDING')
     expect(invitationStatus({ status: 'REVOKED', expiresAt: new Date(Date.now() - 1) })).toBe('REVOKED')
+  })
+
+  it('invitationEmail() speaks the default locale of the web app: every placeholder filled, the name escaped', () => {
+    const expiresAt = new Date('2026-01-02T12:00:00Z')
+    const { subject, text, html } = invitationEmail({ name: '<b>Ana</b>', expiresAt }, 't')
+    const date = new Intl.DateTimeFormat(defaultLocale, { dateStyle: 'long', timeZone }).format(expiresAt)
+    expect(text).toContain(date)
+    expect(html).toContain(date)
+    expect(text).toContain('<b>Ana</b>')
+    expect(html).not.toContain('<b>')
+    expect(subject + text + html).not.toMatch(/\{\w+\}/)
   })
 
   it('create() stores only the token hash and mails the link carrying the token', async () => {

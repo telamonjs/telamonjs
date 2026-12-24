@@ -19,6 +19,7 @@ import { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
 import { MAIL_SENDER, type MailSender } from '../mail/mail.module'
 import { AcceptInvitationDto, CreateInvitationDto } from './dto/invitation.dto'
+import { invitationEmail } from './invitation.email'
 
 /** How long a link stays valid, from its creation or its last resend. */
 export const INVITATION_TTL_DAYS = 7
@@ -48,34 +49,6 @@ export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'
 export function invitationStatus(row: Pick<Invitation, 'status' | 'expiresAt'>): InvitationStatus {
   if (row.status === 'PENDING' && row.expiresAt.getTime() <= Date.now()) return 'EXPIRED'
   return row.status as InvitationStatus
-}
-
-/**
- * The public URL of the app: the accept link must not come from a request's
- * Host header. NEXTAUTH_URL is the web app's public URL (root .env).
- */
-function appUrl(): string {
-  const url = process.env.NEXTAUTH_URL
-  if (!url) throw new Error('Set NEXTAUTH_URL: invitation links are built from it')
-  return url.replace(/\/+$/, '')
-}
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-
-/**
- * The invitation email. Edit the copy here (language, branding); the link is
- * the only part the flow depends on.
- */
-export function invitationEmail(invitation: Pick<Invitation, 'name' | 'expiresAt'>, token: string) {
-  const link = `${appUrl()}/convite/${encodeURIComponent(token)}`
-  const appName = process.env.NEXT_PUBLIC_APP_NAME || 'the app'
-  const greeting = invitation.name ? `Hello ${invitation.name},` : 'Hello,'
-  const expires = invitation.expiresAt.toISOString().slice(0, 10)
-  return {
-    subject: `You're invited to ${appName}`,
-    text: `${greeting}\n\nYou have been invited to ${appName}. Choose your password here:\n${link}\n\nThe link expires on ${expires}. If you weren't expecting it, ignore this email.`,
-    html: `<p>${escapeHtml(greeting)}</p><p>You have been invited to ${escapeHtml(appName)}.</p><p><a href="${escapeHtml(link)}">Choose your password</a></p><p>The link expires on ${expires}. If you weren't expecting it, ignore this email.</p>`,
-  }
 }
 
 interface ListQuery {

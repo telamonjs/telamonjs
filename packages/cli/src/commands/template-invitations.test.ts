@@ -93,6 +93,8 @@ vi.mock('@/rbac', async () => await import('../../templates/app/src/rbac'))
 vi.mock('@/password', async () => await import('../../templates/app/src/password'))
 vi.mock('@/lib/password-policy', async () => await import('../../templates/app/src/lib/password-policy'))
 vi.mock('@/lib/invitations', async () => await import('../../templates/admin/invitations/app/src/lib/invitations'))
+vi.mock('@/lib/invitation-email', async () => await import('../../templates/admin/invitations/app/src/lib/invitation-email'))
+vi.mock('@/i18n/config', () => ({ defaultLocale: 'pt-BR', timeZone: 'America/Sao_Paulo' }))
 vi.mock('bcryptjs', () => ({ default: { hash: async (plain: string) => `hash:${plain}` } }))
 vi.mock('@telamonjs/data', () => ({}))
 vi.mock('@telamonjs/auth', async () => await import('../../../auth/src/index'))
@@ -137,6 +139,17 @@ describe('invitations of the single app', () => {
     const res = await invite()
     expect(res.status).toBe(502)
     expect(db.invitations).toEqual([])
+  })
+
+  it("the email speaks the app's default locale, the date included", async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_NAME', 'Acme')
+    await invitations.POST(post({ email: 'new@example.com', name: '<Ana>' }))
+    const { subject, text, html } = sendMail.mock.calls[0][0]
+    expect(subject).toBe('Convite para Acme')
+    expect(text).toContain('Olá, <Ana>!')
+    expect(html).not.toContain('<Ana>')
+    expect(text).toMatch(/O link vale até \d{1,2} de \p{L}+ de \d{4}\./u)
+    expect(subject + text + html).not.toMatch(/\{\w+\}/)
   })
 
   it('a resend whose email fails: 502, and the previous link still works', async () => {

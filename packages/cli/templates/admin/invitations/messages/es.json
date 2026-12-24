@@ -75,6 +75,15 @@
       "expired": "Este enlace de invitación venció. Pide a quien te invitó que lo reenvíe.",
       "accepted": "Esta invitación ya se usó. Inicia sesión con tu correo y contraseña.",
       "signIn": "Ir a iniciar sesión"
+    },
+    "email": {
+      "subject": "Invitación a {app}",
+      "greeting": "Hola, {name}:",
+      "greetingNoName": "Hola:",
+      "intro": "Te invitaron a usar {app}.",
+      "action": "Crea tu cuenta y elige tu contraseña",
+      "expires": "El enlace vence el {date}.",
+      "ignore": "Si no esperabas esta invitación, ignora este correo."
     }
   }
 }

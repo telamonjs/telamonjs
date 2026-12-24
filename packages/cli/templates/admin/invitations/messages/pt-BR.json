@@ -75,6 +75,15 @@
       "expired": "Este link de convite expirou. Peça a quem convidou você para reenviá-lo.",
       "accepted": "Este convite já foi usado. Entre com seu e-mail e senha.",
       "signIn": "Ir para o login"
+    },
+    "email": {
+      "subject": "Convite para {app}",
+      "greeting": "Olá, {name}!",
+      "greetingNoName": "Olá!",
+      "intro": "Você foi convidado para acessar {app}.",
+      "action": "Crie sua conta e escolha sua senha",
+      "expires": "O link vale até {date}.",
+      "ignore": "Se você não esperava este convite, ignore este e-mail."
     }
   }
 }
