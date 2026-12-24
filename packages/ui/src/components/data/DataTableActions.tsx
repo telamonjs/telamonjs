@@ -224,6 +224,8 @@ function RowConfirmDialog<TData>({
       confirmText={config?.confirmText}
       cancelText={config?.cancelText}
       variant={config?.variant}
+      size={config?.size}
+      grid={config?.grid}
       inputs={inputs}
       disableUntilValid={config?.disableUntilValid}
       onConfirm={async values => {

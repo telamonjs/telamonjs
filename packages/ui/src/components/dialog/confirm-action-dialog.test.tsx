@@ -82,6 +82,78 @@ describe('ConfirmActionDialog', () => {
       expect(onConfirm).toHaveBeenCalledWith({ kind: 'b' })
     })
 
+    it('only the middle scrolls: the title, the error and the buttons stay in sight', async () => {
+      const { user } = setup({
+        title: 'Reject',
+        body: <p>Before</p>,
+        inputs: [{ name: 'reason', label: 'Reason', type: 'text' }],
+        bodyAfterInputs: <p>After</p>,
+        footerNote: 'Cannot be undone',
+        onConfirm: () => Promise.reject(new Error('offline')),
+      })
+      const dialog = screen.getByRole('alertdialog')
+      expect(dialog).toHaveClass('flex', 'flex-col', 'max-h-[90dvh]')
+      const scroll = dialog.querySelector('.overflow-y-auto')!
+      const middle = ['Before', 'Reason', 'After'].map(content => screen.getByText(content))
+      middle.forEach(content => expect(scroll).toContainElement(content))
+      expect(middle[1].compareDocumentPosition(middle[2])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      await user.click(screen.getByTestId('modal-confirm'))
+      for (const fixed of [
+        screen.getByRole('heading', { name: 'Reject' }),
+        await screen.findByTestId('confirm-action-error'),
+        screen.getByText('Cannot be undone'),
+        screen.getByTestId('modal-confirm'),
+      ])
+        expect(scroll).not.toContainElement(fixed)
+    })
+
+    it('has no scrolling box without content', () => {
+      setup()
+      expect(screen.getByRole('alertdialog').querySelector('.overflow-y-auto')).toBeNull()
+    })
+
+    it('a refused confirm goes to the first failing input, which may be out of sight', async () => {
+      const { user } = setup({
+        inputs: [
+          { name: 'a', label: 'First', type: 'text' },
+          { name: 'b', label: 'Second', type: 'text', required: true },
+        ],
+      })
+      await user.click(screen.getByTestId('modal-confirm'))
+      expect(screen.getByLabelText(/^Second/)).toHaveFocus()
+    })
+
+    it('size, grid and span lay it out; by default the width and the single column are kept', () => {
+      const inputs: Props['inputs'] = [
+        { name: 'from', label: 'From', type: 'date' },
+        { name: 'to', label: 'To', type: 'date' },
+        { name: 'reason', label: 'Reason', type: 'textarea', span: '2' },
+      ]
+      const { unmount } = setup({ inputs })
+      expect(screen.getByRole('alertdialog')).toHaveClass('max-w-lg')
+      unmount()
+      setup({ inputs, size: 'md', grid: '2' })
+      expect(screen.getByRole('alertdialog')).toHaveClass('max-w-2xl')
+      expect(screen.getByRole('alertdialog')).not.toHaveClass('max-w-lg')
+      const cell = screen.getByLabelText('Reason').parentElement!
+      expect(cell).toHaveClass('sm:col-span-2')
+      expect(cell.parentElement).toHaveClass('sm:grid-cols-2')
+    })
+
+    it('a password input hides what is typed and hands it over', async () => {
+      const onConfirm = vi.fn()
+      const { user } = setup({
+        onConfirm,
+        inputs: [{ name: 'password', label: 'Password', type: 'password', required: true, autoComplete: 'current-password' }],
+      })
+      const field = screen.getByLabelText(/^Password/)
+      expect(field).toHaveAttribute('type', 'password')
+      expect(field).toHaveAttribute('autocomplete', 'current-password')
+      await user.type(field, 's3cret')
+      await user.click(screen.getByTestId('modal-confirm'))
+      expect(onConfirm).toHaveBeenCalledWith({ password: 's3cret' })
+    })
+
     it("opens a select input's list above the dialog, not behind it", async () => {
       const { user } = setup({
         inputs: [{ name: 'kind', label: 'Kind', type: 'select', options: ['A', 'B'] }],

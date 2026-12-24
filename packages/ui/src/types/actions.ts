@@ -7,6 +7,7 @@
  */
 import type { HTMLAttributes } from 'react'
 import type { I18nText } from '../i18n/msg'
+import type { DialogSize } from '../utils/spacing'
 
 /**
  * Button variant types for actions
@@ -41,6 +42,10 @@ export interface ConfirmDialogConfig<TData = any> {
   cancelText?: I18nText
   /** Dialog variant: `'destructive'` paints the confirm button red, `'success'` green */
   variant?: 'default' | 'destructive' | 'success'
+  /** Dialog width, with the names of the other dialogs (`'md'`: 672px). Default: 512px */
+  size?: Exclude<DialogSize, 'auto'>
+  /** Columns of `inputs` (`'2'`); an input takes several with `span`. Default: one */
+  grid?: string
   /**
    * Fields asked before confirming (a reason, a note…). Their values reach the
    * action as the second argument of `handler`/`onClick`: `(row, { inputs })`.
@@ -71,7 +76,9 @@ export interface ConfirmDialogInput {
   name: string
   label: I18nText
   /** `date` is the native date input; its value is `YYYY-MM-DD` (`''` when empty) */
-  type: 'text' | 'textarea' | 'select' | 'radio' | 'date'
+  type: 'text' | 'password' | 'textarea' | 'select' | 'radio' | 'date'
+  /** Columns it takes in the dialog's `grid` (`'2'`, `'full'`) */
+  span?: string
   /** Confirming is blocked while it is empty */
   required?: boolean
   /** Choices of a `select` or `radio`: a string is both value and label */

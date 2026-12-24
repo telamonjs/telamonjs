@@ -194,6 +194,8 @@ describe('DataTableActions overflow menu confirmation', () => {
             handler,
             confirmDialog: {
               disableUntilValid: true,
+              size: 'md',
+              grid: '2',
               inputs: [
                 { name: 'reason', label: 'Reason', type: 'textarea', required: true, minLength: 5 },
               ],
@@ -207,6 +209,7 @@ describe('DataTableActions overflow menu confirmation', () => {
       const confirm = await screen.findByTestId('modal-confirm')
       const field = screen.getByRole('textbox', { name: /Reason/ })
       expect(confirm).toBeDisabled()
+      expect(field.closest('.sm\\:grid-cols-2')).toBeInTheDocument()
       expect(field).toHaveAccessibleDescription('Faltam 5 caracteres')
 
       await user.type(field, 'duplicado')

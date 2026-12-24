@@ -12727,11 +12727,14 @@ import { Button, ConfirmActionDialog } from '@telamonjs/ui'
 - **Failure**: when it rejects, the dialog stays open and shows the error's `message` (or a
   localized fallback). Resolve `false` instead to stay open without a message — for an error
   you already reported, such as in a toast.
-- **Inputs**: `text`, `textarea`, `select`, `radio` and `date` (the native date input, value
+- **Inputs**: `text`, `password`, `textarea`, `select`, `radio` and `date` (the native date input, value
   `YYYY-MM-DD`). A `required` input left empty (or blank), a trimmed value outside
   `minLength`/`maxLength`, a `date` outside `min`/`max` and an input whose `validate` returns a
   message block the confirm and are marked invalid. Values reach `onConfirm` keyed by `name`;
   every opening starts again from `defaultValue`.
+- **Refused confirm**: focus goes to the first failing input.
+- **Height**: the dialog never passes 90% of the screen. The middle (`body`, `inputs`,
+  `bodyAfterInputs`) scrolls; the title, the error and the buttons stay in sight.
 - **Live counts**: a `minLength`/`maxLength` input shows how many characters are missing (or
   over) as the user types, before any attempt, so the reason is visible without clicking.
 - **`disableUntilValid`** keeps the confirm disabled while any input fails. Every failing field
@@ -12774,7 +12777,7 @@ const publish = useMutation({
 
 `title` and `description` take JSX as well as text or `msg()` (the description renders inside
 a `<p>`, so keep it phrasing content). `body` renders anything between the description and the
-buttons. For fields, prefer `inputs` with `validate`: it receives the field value and every
+inputs, `bodyAfterInputs` between the inputs and the buttons. For fields, prefer `inputs` with `validate`: it receives the field value and every
 value, and returns the message to show (text or `msg()`) or `undefined`. Messages appear from
 the first confirm attempt on and update as the user types.
 
@@ -12805,12 +12808,36 @@ during the exit animation.
 For anything `inputs` cannot express, render your own fields in `body` and gate the button with
 `confirmDisabled`.
 
+## Width and columns
+
+`size` takes the names of the other dialogs (`'sm'`, `'md'`, `'lg'`, `'xl'`, `'full'`). `grid` and `span` lay
+the inputs out as in a form section, in one column on a phone. `footerNote` is a short text beside the buttons.
+
+```tsx
+<ConfirmActionDialog
+  title='Close the period?'
+  size='md'
+  grid='2'
+  inputs={[
+    { name: 'from', label: 'From', type: 'date', required: true },
+    { name: 'to', label: 'To', type: 'date', required: true },
+    { name: 'password', label: 'Your password', type: 'password', required: true, span: '2',
+      autoComplete: 'current-password' },
+  ]}
+  footerNote='Orders of the period can no longer be edited.'
+  onConfirm={values => periodsApi.close(values)}
+>
+  <Button>Close period</Button>
+</ConfirmActionDialog>
+```
+
 ## Input options
 
 | Option | Applies to | What it does |
 | --- | --- | --- |
 | `required` | all | blocks while empty or blank |
-| `minLength` / `maxLength` | `text`, `textarea` | length of the trimmed value; live count while it fails. `minLength` checks an optional field only once it is filled |
+| `span` | all | columns it takes in the dialog's `grid` (`'2'`, `'full'`) |
+| `minLength` / `maxLength` | `text`, `password`, `textarea` | length of the trimmed value; live count while it fails. `minLength` checks an optional field only once it is filled |
 | `min` / `max` | `date` | `YYYY-MM-DD`, set on the native input (the picker greys out other days) and validated |
 | `validate(value, values)` | all | your rule: return the message, or `undefined` |
 | `options` | `select`, `radio` | strings, or `{ value, label }` when the value is a code (the label is `I18nText`) |
@@ -12818,7 +12845,7 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `description` | all | help text under the field, announced with it |
 | `rows` | `textarea` | visible rows |
 | `suggestions` | `text` | a native `<datalist>`: suggestions, any value still accepted |
-| `inputMode` / `autoComplete` | `text`, `textarea` | native attributes (`'decimal'`, `'off'`…) |
+| `inputMode` / `autoComplete` | `text`, `password`, `textarea` | native attributes (`'decimal'`, `'off'`, `'current-password'`…) |
 
 ```tsx
 <ConfirmActionDialog
@@ -12844,7 +12871,11 @@ For anything `inputs` cannot express, render your own fields in `body` and gate 
 | `children` | `ReactNode` — the element that opens it | — |
 | `title` | `I18nText \| ReactNode` | localized "Confirm action" |
 | `description` | `I18nText \| ReactNode` | — |
-| `body` | `ReactNode` — between the description and the buttons | — |
+| `body` | `ReactNode` — between the description and the inputs | — |
+| `bodyAfterInputs` | `ReactNode` — between the inputs and the buttons | — |
+| `footerNote` | `I18nText \| ReactNode` — beside the buttons, above them on a phone | — |
+| `size` | `'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | 512px |
+| `grid` | `string` — columns of the inputs (`'2'`) | one |
 | `confirmText` / `cancelText` | `I18nText` | localized "Confirm" / "Cancel" |
 | `pendingText` | `I18nText` — confirm label while pending | `confirmText` |
 | `pending` | `boolean` — caller-controlled pending, no auto-close | dialog-owned |
@@ -12868,7 +12899,7 @@ check, and the trimmed value is what the rule measures.
 ## In row actions
 
 `ActionConfig.confirmDialog` renders this dialog with the same `title`, `description`, button
-texts, `variant`, `inputs` (every input option) and `disableUntilValid`. Its `inputs` reach the
+texts, `variant`, `size`, `grid`, `inputs` (every input option) and `disableUntilValid`. Its `inputs` reach the
 action as a second argument, only when inputs are declared (handlers written for the row alone
 keep working):
 
