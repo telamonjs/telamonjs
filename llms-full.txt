@@ -3334,6 +3334,7 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `onClearFilters` | `ListPage` prop | "Clear filters" next to the chips |
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
+| `toolbar.addPosition: 'end'` | `list.toolbar` | On desktop the create button comes last, after refresh and the "⋯" menu |
 
 The row never scrolls sideways nor squeezes its controls: on a desktop width where it does not
 fit (a side panel open, a narrow window, a tablet), it collapses in stages, each one only while the
@@ -5474,8 +5475,9 @@ See [A control on every page header](/docs/components/admin-header#a-control-on-
 
 ### List defaults (optional)
 
-How row actions show when a list's `actionsConfig.display` leaves it out goes in
-`ListDefaultsProvider`, next to the shell: `<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>`.
+How row actions show when a list's `actionsConfig.display` leaves it out, and how the list toolbar looks
+when `list.toolbar` does, go in `ListDefaultsProvider`, next to the shell:
+`<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }} toolbar={{ actionsMenu: true }}>`.
 See [Row and Header Actions](/docs/components/list-page#row-and-header-actions).
 
 ---
@@ -5489,7 +5491,7 @@ QueryClientProvider (the app's QueryClient)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
                       └── AdminHeaderDefaultsProvider (optional: an addon after every page header's title)
-                           └── ListDefaultsProvider (optional: row actions display in every list)
+                           └── ListDefaultsProvider (optional: row actions display and toolbar look in every list)
                                 └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
                                      └── {children}
 ```
@@ -10718,6 +10720,23 @@ import { ListDefaultsProvider } from '@telamonjs/ui'
   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
 </ListDefaultsProvider>
 ```
+
+The same provider takes `toolbar`, how every `ListPage` toolbar looks:
+
+```tsx
+<ListDefaultsProvider toolbar={{ actionsMenu: true, addPosition: 'end' }}>
+```
+
+| Option | Effect |
+| --- | --- |
+| `actionsMenu` | Export and Refresh in one "⋯" menu |
+| `addPosition: 'end'` | On desktop, the create button comes last, after refresh and the "⋯" menu |
+| `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
+| `collapse` | `false` lets a row that does not fit scroll instead of collapsing |
+
+A list's own `list.toolbar` wins field by field, `false` included; what is about one list (`filters`,
+`helpTargets`) stays there. A nested provider keeps the outer value of the prop it leaves out. The
+toolbar a standalone paginated table draws reads neither.
 
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.

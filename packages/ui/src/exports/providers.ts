@@ -18,7 +18,7 @@ export type {
   AdminHeaderDefaultsProviderProps,
   AdminHeaderTitleAddonContext,
 } from '../providers/AdminHeaderDefaultsProvider'
-// App-wide list defaults (row actions display)
+// App-wide list defaults (row actions display, toolbar look)
 export { ListDefaultsProvider } from '../providers/ListDefaultsProvider'
 export type { ListDefaultsProviderProps } from '../providers/ListDefaultsProvider'
 export {

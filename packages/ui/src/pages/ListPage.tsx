@@ -33,6 +33,7 @@ import { ListPageDialogs } from './list-page/ListPageDialogs'
 import { useListPageExport } from './list-page/useListPageExport'
 import { applyCrudPermissions } from './list-page/apply-crud-permissions'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
+import { useToolbarDefaults } from '../providers/ListDefaultsProvider'
 import { toSortParam } from '../data/datatable/sort-field'
 import { toListQueryParams } from '../types/pagination'
 import {
@@ -123,7 +124,11 @@ export function ListPage<TData>({
   // `config.permissions` and a missing `form` applied once: denied (or
   // formless create/edit) dialogs dropped, row actions carrying the
   // operation's permission, a denied export off (identity when there is neither)
-  const { dialogs, actionsConfig, list } = useMemo(
+  const {
+    dialogs,
+    actionsConfig,
+    list: ownList,
+  } = useMemo(
     () =>
       applyCrudPermissions(
         config,
@@ -131,6 +136,15 @@ export function ListPage<TData>({
         providerCan
       ),
     [config, actionsDisabled, rawActionsConfig, providerCan]
+  )
+  // The app's toolbar defaults under the list's own `toolbar`
+  const toolbarDefaults = useToolbarDefaults()
+  const list = useMemo(
+    () =>
+      toolbarDefaults
+        ? { ...ownList, toolbar: { ...toolbarDefaults, ...ownList.toolbar } }
+        : ownList,
+    [ownList, toolbarDefaults]
   )
 
   // FormConfig accepts `FormSection | FormSection[]`; the integrated dialogs

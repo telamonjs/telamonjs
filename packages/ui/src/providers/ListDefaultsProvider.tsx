@@ -1,7 +1,14 @@
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import type { ActionsDisplayConfig } from '../types/actions'
+import type { ToolbarConfig } from '../types/crud'
+
+/** Only how the toolbar looks: `filters`, `helpTargets` and the like are about one list. */
+type ToolbarDefaults = Pick<
+  ToolbarConfig,
+  'actionsMenu' | 'addPosition' | 'showCounter' | 'showRefresh' | 'collapse'
+>
 
 export interface ListDefaultsProviderProps {
   /**
@@ -11,26 +18,43 @@ export interface ListDefaultsProviderProps {
    * Without it: every action inline.
    */
   actionsDisplay?: ActionsDisplayConfig
+  /**
+   * How a `ListPage` toolbar looks when the list's own `list.toolbar` leaves it out, field
+   * by field (the list's value wins, `false` included). E.g. `{ actionsMenu: true, addPosition: 'end' }`.
+   * The table's own toolbar (`infiniteScroll: false`, standalone) does not read it, as it does not read `list.toolbar`.
+   */
+  toolbar?: ToolbarDefaults
   children: ReactNode
 }
 
-const ListDefaultsContext = createContext<ActionsDisplayConfig | undefined>(undefined)
+const ListDefaultsContext = createContext<Pick<ListDefaultsProviderProps, 'actionsDisplay' | 'toolbar'>>({})
 
 /**
  * App-wide defaults for the library lists (`ListPage`, `DataTable`,
  * `InfiniteList`). Without it nothing changes. Nest another one around a page
- * to change the default there.
+ * to change the default there: a prop it leaves out keeps the outer provider's.
  *
  * @example
  * ```tsx
  * 'use client'
- * <ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }}>
+ * <ListDefaultsProvider
+ *   actionsDisplay={{ mode: 'auto', maxInline: 1 }}
+ *   toolbar={{ actionsMenu: true, addPosition: 'end' }}
+ * >
  *   <AdminShell menuConfig={menuConfig}>{children}</AdminShell>
  * </ListDefaultsProvider>
  * ```
  */
-export function ListDefaultsProvider({ actionsDisplay, children }: ListDefaultsProviderProps) {
-  return <ListDefaultsContext.Provider value={actionsDisplay}>{children}</ListDefaultsContext.Provider>
+export function ListDefaultsProvider({ actionsDisplay, toolbar, children }: ListDefaultsProviderProps) {
+  const outer = useContext(ListDefaultsContext)
+  const value = useMemo(
+    () => ({
+      actionsDisplay: actionsDisplay ?? outer.actionsDisplay,
+      toolbar: toolbar ?? outer.toolbar,
+    }),
+    [actionsDisplay, toolbar, outer]
+  )
+  return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }
 
 /**
@@ -40,6 +64,14 @@ export function ListDefaultsProvider({ actionsDisplay, children }: ListDefaultsP
  */
 // eslint-disable-next-line react-refresh/only-export-components -- provider + its reader hook, tied together on purpose (same as DialogDefaultsProvider)
 export function useActionsDisplay(own: ActionsDisplayConfig | undefined): ActionsDisplayConfig | undefined {
-  const fallback = useContext(ListDefaultsContext)
+  const { actionsDisplay: fallback } = useContext(ListDefaultsContext)
   return fallback ? { ...fallback, ...own } : own
 }
+
+/**
+ * The app's toolbar defaults, for `ListPage` to put under the list's own `toolbar`.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useActionsDisplay
+export const useToolbarDefaults = (): ToolbarDefaults | undefined => useContext(ListDefaultsContext).toolbar

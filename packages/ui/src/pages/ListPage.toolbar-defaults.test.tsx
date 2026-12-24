@@ -1,0 +1,90 @@
+/** `ListDefaultsProvider toolbar`: how every list's toolbar looks, under the list's own config. */
+import type { ReactNode } from 'react'
+import { render, screen } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import { telamonjsMessages } from '../i18n/messages'
+import { ListDefaultsProvider } from '../providers/ListDefaultsProvider'
+import type { CrudConfig, ToolbarConfig } from '../types/crud'
+import { ListPage } from './ListPage'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/admin/orders',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+type Order = { id: string; number: string }
+
+const config = (toolbar?: ToolbarConfig): CrudConfig<Order, Order> => ({
+  module: { name: 'orders', title: 'Orders', description: 'd', route: '/admin/orders' },
+  list: {
+    title: 'Orders',
+    description: 'd',
+    columns: [{ accessorKey: 'number', header: 'Number' }],
+    enableExport: true,
+    toolbar,
+  },
+  form: { sections: [] },
+  dialogs: { create: { title: 'New order' } },
+  query: {
+    queryKey: ['orders-toolbar-defaults'],
+    queryFn: async () => ({ data: [{ id: '1', number: 'A-1' }], total: 1, page: 1, pageSize: 10, totalPages: 1 }),
+  },
+  mutations: {},
+})
+
+async function renderList(toolbar: ToolbarConfig | undefined, wrap: (list: ReactNode) => ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
+        {wrap(<ListPage<Order> config={config(toolbar)} />)}
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  )
+  await screen.findByRole('region', { name: 'Records list' })
+}
+
+const add = () => screen.getByTestId('toolbar-add-button')
+const comesAfter = (a: Element, b: Element) =>
+  Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+describe('ListDefaultsProvider toolbar', () => {
+  it('applies to a list that says nothing, its other toolbar options kept', async () => {
+    await renderList({ showSearch: false }, list => (
+      <ListDefaultsProvider toolbar={{ actionsMenu: true, addPosition: 'end', showCounter: false }}>
+        {list}
+      </ListDefaultsProvider>
+    ))
+    expect(comesAfter(add(), screen.getByTestId('list-actions-menu'))).toBe(true)
+    expect(screen.queryByText('1 result')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Search...')).not.toBeInTheDocument()
+  })
+
+  it("the list's own config wins, field by field, `false` included", async () => {
+    await renderList({ actionsMenu: false, showCounter: true }, list => (
+      <ListDefaultsProvider toolbar={{ actionsMenu: true, showCounter: false, addPosition: 'end' }}>
+        {list}
+      </ListDefaultsProvider>
+    ))
+    expect(screen.queryByTestId('list-actions-menu')).not.toBeInTheDocument()
+    expect(screen.getByText('1 result')).toBeInTheDocument()
+    expect(comesAfter(add(), screen.getByRole('button', { name: 'Refresh' }))).toBe(true)
+  })
+
+  it('a nested provider for the row actions keeps the outer toolbar', async () => {
+    await renderList(undefined, list => (
+      <ListDefaultsProvider toolbar={{ actionsMenu: true }}>
+        <ListDefaultsProvider actionsDisplay={{ mode: 'dropdown' }}>{list}</ListDefaultsProvider>
+      </ListDefaultsProvider>
+    ))
+    expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+  })
+
+  it('without a provider the create button stays before refresh', async () => {
+    await renderList(undefined, list => list)
+    expect(comesAfter(screen.getByRole('button', { name: 'Refresh' }), add())).toBe(true)
+  })
+})

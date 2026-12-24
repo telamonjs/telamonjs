@@ -522,6 +522,17 @@ export function ListPageToolbar<TData>({
     )
   }
 
+  const addAtEnd = list.toolbar?.addPosition === 'end'
+  const addButton = showAddButton && list.toolbar?.showAdd !== false && (
+    // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
+    <TabToolbar.AddButton
+      onClick={onAdd}
+      label={text(list.createLabel)}
+      onPrefetch={prefetchCreateDialog}
+      helpTarget={helpTargets?.add}
+    />
+  )
+
   return (
     <>
       <TabToolbar
@@ -680,15 +691,7 @@ export function ListPageToolbar<TData>({
           {/* A compact AdminHeader's actions (ListPage inside a section) */}
           <ListToolbarSlot />
 
-          {showAddButton && list.toolbar?.showAdd !== false && (
-            // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
-            <TabToolbar.AddButton
-              onClick={onAdd}
-              label={text(list.createLabel)}
-              onPrefetch={prefetchCreateDialog}
-              helpTarget={helpTargets?.add}
-            />
-          )}
+          {!addAtEnd && addButton}
 
           {showRefresh && !desktopMenu && (
             <TabToolbar.Refresh onClick={onRefresh} loading={isFetching} helpTarget={helpTargets?.refresh} />
@@ -741,6 +744,8 @@ export function ListPageToolbar<TData>({
               )}
             </ActionsMenu>
           )}
+
+          {addAtEnd && addButton}
         </div>
       </TabToolbar>
 

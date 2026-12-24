@@ -201,6 +201,23 @@ import { ListDefaultsProvider } from '@telamonjs/ui'
 </ListDefaultsProvider>
 ```
 
+The same provider takes `toolbar`, how every `ListPage` toolbar looks:
+
+```tsx
+<ListDefaultsProvider toolbar={{ actionsMenu: true, addPosition: 'end' }}>
+```
+
+| Option | Effect |
+| --- | --- |
+| `actionsMenu` | Export and Refresh in one "⋯" menu |
+| `addPosition: 'end'` | On desktop, the create button comes last, after refresh and the "⋯" menu |
+| `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
+| `collapse` | `false` lets a row that does not fit scroll instead of collapsing |
+
+A list's own `list.toolbar` wins field by field, `false` included; what is about one list (`filters`,
+`helpTargets`) stays there. A nested provider keeps the outer value of the prop it leaves out. The
+toolbar a standalone paginated table draws reads neither.
+
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.
 
