@@ -102,6 +102,10 @@ describe('createApp — generated app structure', () => {
     // The image's server listens on 3001 (Dockerfile PORT): the host port maps to it
     expect(prodCompose).toContain("- '3001:3001'")
 
+    // Prisma 7's `migrate dev` leaves the client stale; generate goes first, so `--name x` still reaches migrate
+    const { scripts } = JSON.parse(readFileSync(join(projectPath, 'package.json'), 'utf-8'))
+    expect(scripts['db:migrate']).toBe('prisma generate && prisma migrate dev')
+
     // The Docker deps stage runs the root postinstall (`prisma generate`):
     // without the schema already copied, the image does not build.
     const dockerfile = readFileSync(join(projectPath, 'Dockerfile'), 'utf-8')

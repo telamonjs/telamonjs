@@ -188,7 +188,7 @@ function getRecommendedScripts(result: AnalysisResult): Record<string, string> {
 
   if (result.hasPrisma) {
     scripts['postinstall'] = 'prisma generate'
-    scripts['db:migrate'] = 'prisma migrate dev'
+    scripts['db:migrate'] = 'prisma generate && prisma migrate dev'
     scripts['db:seed'] = 'prisma db seed'
     scripts['db:studio'] = 'prisma studio'
     scripts['db:reset'] = 'prisma migrate reset'

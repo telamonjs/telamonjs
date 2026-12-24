@@ -12,7 +12,7 @@
     "lint:telamonjs": "telamonjs lint src/app/admin",
     "type-check": "tsc --noEmit",
     "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate": "prisma generate && prisma migrate dev",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate"

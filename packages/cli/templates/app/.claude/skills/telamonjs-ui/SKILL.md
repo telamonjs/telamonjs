@@ -251,8 +251,8 @@ UTC sees the previous day. `civilDate` formats it with no time zone applied (it 
 `YYYY-MM-DD` string or a midnight-UTC ISO string, and returns `''` for null or invalid values). Keep the
 value as it came from the API; do not `new Date()` it in the client first.
 
-`civilDate` ships in the next ui minor. Check the installed `.d.ts`. If it is not there yet, upgrade
-`@telamonjs/ui`; if you cannot, add one local helper (not one per column) that formats with
+`civilDate` needs `@telamonjs/ui` 1.24.0 or later. If the installed `.d.ts` does not have it, upgrade; if you
+cannot, add one local helper (not one per column) that formats with
 `useFormatter().dateTime(d, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })` from
 `next-intl`, marked `// TODO(telamonjs): civilDate`, and replace it after the upgrade.
 

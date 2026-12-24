@@ -593,7 +593,7 @@ pnpm build            # production build
 pnpm type-check       # TypeScript check
 pnpm lint:telamonjs     # telamonjs lint src/app/admin (conventions above)
 pnpm telamonjs generate crud <module> --model <Model>  # new module in this same pattern, from prisma/schema.prisma (single app; a monorepo uses generate module)
-pnpm db:migrate --name <name> && pnpm prisma generate  # after a schema change (Prisma 7: migrate dev doesn't regenerate the client)
+pnpm db:migrate --name <name>        # after a schema change: refreshes the Prisma client and creates the migration
 pnpm telamonjs add admin audit       # admin kit: audit log (also: parameters, invitations); then db:migrate + db:seed
 pnpm db:seed          # permission catalog + admin role (idempotent); on an empty database, admin@example.com / 12345
 pnpm telamonjs migrate --dry-run     # after upgrading @telamonjs/ui: deprecated root imports -> their subpath (drop --dry-run to write)

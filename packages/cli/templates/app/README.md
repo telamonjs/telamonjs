@@ -232,13 +232,11 @@ The Prisma schema (`prisma/schema.prisma`) includes only the models required for
 ### Adding New Models
 
 1. Edit `prisma/schema.prisma`
-2. Create the migration:
+2. Create the migration (the script refreshes the Prisma client first):
 
 ```bash
-pnpm prisma migrate dev --name add_seu_model
+pnpm db:migrate --name add_seu_model
 ```
-
-3. Regenerate the client: `pnpm prisma generate` (Prisma 7's `migrate dev` no longer does it)
 
 The connection URL is `DATABASE_URL`, read by `prisma.config.ts` for the Prisma
 CLI and by `src/lib/prisma-adapter.ts`, the driver adapter the app connects
