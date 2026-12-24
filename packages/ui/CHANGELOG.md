@@ -1,5 +1,86 @@
 # Changelog
 
+## 1.75.0
+
+### Minor Changes
+
+- 374a332: `label` of a row action also takes a function of the row: `label: row => (row.paid ? 'Reopen' : 'Mark as paid')`. A label without an icon has no left margin.
+
+  The accessible name of a labelled row action changes: "Approve John", no longer "Approve item John", and just "Approve" on a row without a known name. Update the tests of your app that find the button by that name.
+
+- b41730e: - `SemanticCard` takes `action`: a button or link at the right of the title's line, outside the heading.
+  - `StatusBadge` takes `fullLabel`, the whole text behind a short `label`: it is the tooltip and what a screen reader reads instead of the label.
+  - `STATUS_TONE_BADGE` is exported next to `STATUS_TONE_DOT`: the badge classes of each status tone, for an element of your own.
+  - `KanbanBoard` takes `columnWidth`: `'fit'` makes the columns share the board's width, 200px each at least (the board scrolls when they do not fit), and the dragged card follows. Default `'fixed'`, 320px, as before.
+- 8770897: Column widths in lists (`InfiniteList`, `DataTable`, `ListPage`): `size` fixes a column in px, and `meta: { grow: true }` makes one column take the width the others leave, down to 128 px or its `size`. Both cut a longer text with an ellipsis. `size` had no effect before: a column that already sets it now gets that width. The loading rows of `DataTable` also have a cell under every header, the checkbox and actions columns included.
+- 79b166c: `ConfirmActionDialog`:
+
+  - Fixed: with many inputs the buttons left the screen. The dialog is now at most 90% of the screen high and only its middle scrolls; the title, the error and the buttons stay in sight. Any other `AlertDialogContent` taller than that scrolls as a whole.
+  - A refused confirm moves the focus to the first failing input.
+  - New `size` (the names of the other dialogs), `grid` with `span` in each input, `bodyAfterInputs`, `footerNote`, and `type: 'password'` in `inputs`. `size` and `grid` also work in the `confirmDialog` of a row action.
+
+- d8ed5fc: `DetailHeader` takes `density`, passed to `AdminHeader`: `'compact'` is one slim row (about 50 px) with the title, the badges, the stats and the subtitle.
+
+  In a compact page header (`AdminHeader`, `DetailHeader`) the badges keep their size and the title and the description truncate; on a phone the badges wrap under the title.
+
+  Default change in every page header (`AdminHeader`, `DetailHeader`): the `HeaderAction priority='low'` actions also move into the "⋯" menu when the row would wrap the badges under the title, not only when it would squeeze the title. Headers without low-priority actions keep their layout.
+
+- eda895d: `dialogs.create.submitText` and `dialogs.edit.submitText` in a `CrudConfig`: the label of the submit button of that dialog (`I18nText`). Default: the localized "Create" and "Save", as before.
+- 926af04: The arrow of a row that opens in place (`expand`) is named by the record: "Details: Order 42", no longer "Details: Open Order 42". New `expand.rowLabel` sets that name; without it the arrow uses the title of the view dialog (also when the list has its own `onRowClick` or `rowHref`), then the `actionsConfig.rowLabelKey` field, then `name`, `title`, `label` or `description`. The `rowLabel` of `InfiniteList` and `DataTable` names only the row.
+- 649d8b5: `ForgotPasswordForm` takes `defaultEmail`, the email the field starts with, and `submitLabel`, the text of the submit button (it stays while sending, beside the spinner).
+- 04d491e: `AdminHeaderDefaultsProvider` takes `eyebrow`: the line above the title of every page-level `AdminHeader` and `DetailHeader`. A header's own `eyebrow` replaces it, `eyebrow={null}` hides it, and nested headers never repeat it. `DetailHeader` now takes `eyebrow` too.
+- a0fe978: `list.createLabel` sets the text and the accessible name of a `ListPage`'s create button (an `I18nText`), on desktop, on phones and in the paginated table. `DataTable` takes the same as `addLabel`.
+- 8dfcd02: An empty `ListPage` shows the create button under its texts, with the action, the text and the permission of the toolbar's button; `toolbar.showAdd: false` hides both. This is on by default in every list with `dialogs.create`; the paginated table's empty state, which already had an "Add item" button, now follows the same rules. `list.errorTitle` replaces the "Failed to load data" title of the error state (`errorTitle` in `InfiniteList` and `DataTable`).
+- ff501ff: `footerContent` of `ListPage` and `InfiniteList` also takes a function that gets the selected rows, `({ selectedRows }) => ...`, for example to show the sum of the selection. A long content wraps inside the status bar instead of squeezing the text beside it.
+- ac62ab6: A `ListPage` with no results now names the search term ("No results for “acme”") and offers "Clear search and filters", in the infinite list, the cards and the paginated table. It empties the search, returns the toolbar filters to their `defaultValue` and calls `onClearFilters` for the Filters panel. `InfiniteList` and `DataTable` take `emptyAction`, a button under the empty-state texts.
+- 3c48055: `list.notice` in a `CrudConfig`: a component drawn full width between the list's toolbar and its rows, which does not scroll with them and takes no space while it returns `null`. The new `ListNotice` (`tone`, `icon`, `action`, the text as children) draws the strip in the colors of the status tones.
+- fda1383: `ListDefaultsProvider` takes `toolbar`: how the toolbar of every `ListPage` looks (`actionsMenu`, `addPosition`, `showCounter`, `showRefresh`, `collapse`), under each list's own `list.toolbar`, which wins field by field. A nested provider now keeps the outer value of a prop it leaves out. New `toolbar.addPosition`: `'end'` puts the create button after refresh and the "⋯" menu on desktop, `'start'` (the default) keeps it before them. A field of `list.toolbar` or `actionsConfig.display` set to `undefined` keeps the app's default.
+- 1c9b221: Mobile cards of an infinite list (`list.mobile: 'cards'`):
+
+  - Every column with `meta.mobile: 'subtitle'` shows, in one line separated by a dot, the empty ones left out. Before, only the first did: a second `'subtitle'` column that was hidden now appears.
+  - `actionsConfig.display.maxInlineMobile: 1` keeps the first row action visible on the card, and in a table row on a phone with `mode: 'auto'`; the others go to the "⋯" menu, and so do view and delete when there are others: a tap on the row already opens the record, and delete is too easy to hit. On the card, a visible action and the menu sit on a last line of their own, so they take no room from the title. Also in `ListDefaultsProvider`.
+  - The arrow of a row that opens in place has a 44 px touch area on a card, which does not grow.
+
+- bfd014d: - `ViewPortalDialog` and `dialogs.view.portal` take `footerActions`: the record's main actions in a fixed footer, at the right (on a phone, equal widths on one line while the labels fit, else on more lines). They are row actions (`visible`, `enabled`, `permission`, `confirmDialog`, `handler`), and the record is read again after one succeeds. No footer without an action to show, nor while a section is being edited. New type `PortalFooterAction`.
+  - `headerConfig.badges`: up to three more badges in a line under the subtitle, in any dialog header and in `DetailHeader`. Every header badge accepts `className`.
+- 37c8946: `variant='plain'` in `ContentPortal`, `AdminPortal`, `ViewPortalDialog` and `dialogs.view.portal`: only a text rail with its counters. No launcher grid, no "All sections" button, no colored icons. It opens on the first section the user may see, also when `value` names an unknown or a denied one.
+- 236308c: New `'radio'` field type: one of a few options, all in sight. The options come from `loadField`, as in `relationship`, with `dependsOn` too, and the form keeps the option's own value (a number stays a number). It works in every form (`AdminForm`, the dialogs of a `CrudConfig`, the steps of a `wizard` field), and `inputs` of `ConfirmActionDialog` and `confirmDialog` also take `type: 'radio'`, with `options`.
+- bd25596: `ResetPasswordForm` takes `submitLabel`, the text of the submit button (it stays while saving, beside the spinner), and `renderRules({ password, confirm })`, your password rules before the button, updated as the person types. The rules describe the password field for screen readers and replace the "minimum N characters" hint; `minLength` is still validated.
+- 815c037: Default change in the rail layout of `AdminShell`: with `navigation.onSearch` set, Cmd/Ctrl+K runs it, as the search button already did, instead of opening the built-in command palette. An app that listened to the shortcut itself to open its search should drop that listener. Without `onSearch` the palette opens as before.
+
+  The search button names the shortcut of the system: ⌘K on a Mac, Ctrl+K elsewhere. The message `telamonjs.shell.search` now takes `{shortcut}`; an app's own text for it keeps working.
+
+- 31386db: `SignInForm`: `secondFactor.codeLength` (6 for TOTP) shows one box per digit over a single one-time-code input and sends the code by itself on the last digit. A paste ("123 456") fills the boxes; an incomplete code is not sent. The recovery code keeps its text field. Without `codeLength` the step has one field, as before.
+- b89c455: `SignInForm`: `forgotPasswordPosition='label'` puts the "Forgot your password?" link at the right of the password label. Tab still goes from the password to the link, not the other way around. The default, `'below'`, is the current place.
+- 83e0cda: Default change in the second-factor step of `SignInForm`: an error other than `secondFactor.invalidCode` (or `secondFactor.code` again) now goes back to the password, with `errorMessages[code]` or the usual message. Before, the form stayed on the code step. To stay on the step for a code your server throws for a wrong code, name it in `invalidCode`; there is no option to stay for the others.
+
+  Also on that step:
+
+  - It shows the identifier as typed, and "Back" now reads "Use another account" and empties the password. To keep the old text, set the message `telamonjs.auth.secondFactorBack`.
+  - A refused code is never sent again, and only one request runs at a time. A failed request keeps the code, which may be sent again. When `onSuccess` or the navigation throws after the server accepted the sign-in, the code is spent: the field is emptied.
+  - The caret of `InputOTP` blinks: the Tailwind preset now has the `caret-blink` animation (off with reduced motion).
+  - A wrong code no longer shows `errorMessages.CredentialsSignin` ("wrong password"): it shows `errorMessages[invalidCode]` or "Invalid code".
+  - New options: `title`, `errorMessage`, `recovery.errorMessage` and `lostAccess`.
+
+- 295b348: `frame={false}` takes the border, the rounded corners and the card background off a `DataTable`: it goes edge to edge, with only the lines between rows. For one list, `list.frame: false` in the config; for the whole app, `<ListDefaultsProvider frame={false}>`. The default does not change.
+- adca288: `<ListDefaultsProvider uppercaseHeaders={false}>` shows the column headers of every infinite list as they are written, like those of `DataTable`. The default does not change: uppercase.
+- f9c698c: The `wizard` field type honours `visibleWhen` of the fields and sections of its steps, as `AdminForm` does: a hidden field is not rendered, does not block Next, and its value is left out of the review, `onExit`, `onEnter` and `onSubmit`. A step whose sections are all hidden is skipped and leaves the stepper. Before, `visibleWhen` was ignored in a wizard.
+
+  In a wizard and in `AdminForm`, a value is now kept when two fields share its name and only one of them is hidden (two variants of a field); before, it was dropped from the submit.
+
+### Patch Changes
+
+- b80d9f8: `Combobox` (every `relationship` field): a label or placeholder longer than the field ends in an ellipsis. Before, it was cut with no sign of it.
+- c574885: Dependency updates (Radix UI, TipTap, React Aria, Recharts, TanStack Virtual, DOMPurify), and the same versions in the app templates. An app that pins `@radix-ui/*` to exact versions should raise them to the ones in the template (for example `@radix-ui/react-dialog` 1.3.4): two copies of a Radix package do not share the stack of open layers. New monorepo apps start with `class-validator` 0.15.
+- ec3e1aa: A toolbar filter whose neutral option has an empty label reads "All" when its status buttons collapse into a dropdown, instead of a blank trigger and a blank menu item.
+- 216d1e9: `ContentPortal` (also `AdminPortal` and `defaultSection` of `ViewPortalDialog`): a controlled `value` that matches no tab shows the grid instead of an empty section, as `defaultValue` already did. The value is not changed, so the section opens when its tab arrives later.
+- c230248: `AdminShell` rail: a change of the query alone (a list with `urlSync` writing its sort) no longer drops the area picked in the panel nor closes the overlay and the drawer. They reset when the pathname or the active menu item or area changes, so `/hub?tab=a` to `/hub?tab=b` still does when both are in the menu.
+- cca4ce5: The `wizard` field type checks `minDate`/`maxDate` of date fields on Next, as `AdminForm` does on submit: a typed day outside the limits blocks the step with the library's message. Before, only the calendar disabled those days.
+- 4ec2021: The `wizard` field type:
+
+  - With `showReview: false`, "Finish" on the last step calls its `onSubmit`. Before, it crashed and nothing was sent.
+  - It no longer renders a `<form>` inside the form (a hydration error), and Enter in one of its inputs does not submit the form around it.
+
 ## 1.74.1
 
 ### Patch Changes

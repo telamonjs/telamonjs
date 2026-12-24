@@ -1,5 +1,15 @@
 # Changelog
 
+## ui 1.75.0, cli 1.30.0 (2026-12-24)
+
+**Read before updating.** Defaults that change in every app: an empty list also shows the create button; the `size` of a column now takes effect; a labelled row action is named "Approve John" or "Approve", no longer "Approve item"; low-priority header actions leave for the "⋯" menu before the badges wrap; Cmd/Ctrl+K runs `navigation.onSearch`; on the second-factor step an error that is not about the code goes back to the password. Raise exact `@radix-ui/*` pins to the ones in the template.
+
+- `@telamonjs/ui` lists: `list.notice` with `ListNotice`, `list.createLabel`, `list.errorTitle`, "No results for “term”" with a button that clears the search and the filters, column widths (`size`, `meta.grow`), `frame`, `expand.rowLabel`, `label` of an action as a function of the row, `footerContent` with the selected rows, and app-wide defaults in `ListDefaultsProvider` (`toolbar`, `frame`, `uppercaseHeaders`). Cards: several `subtitle` columns and `display.maxInlineMobile`.
+- `@telamonjs/ui` forms: the `radio` field; `ConfirmActionDialog` scrolls its middle and takes `size`, `grid`, `bodyAfterInputs`, `footerNote` and password and radio inputs; `submitText` in the create and edit dialogs; the `wizard` field honours `visibleWhen` and date limits, finishes without the review and no longer nests a form; long `relationship` labels end in an ellipsis.
+- `@telamonjs/ui` records and shell: `variant='plain'` in the portals, `footerActions` and up to three `badges` in `ViewPortalDialog`, `density` and `eyebrow` in `DetailHeader`, an app-wide `eyebrow`, `SemanticCard action`, `StatusBadge fullLabel`, `STATUS_TONE_BADGE`, `KanbanBoard columnWidth='fit'`. The rail keeps the picked area when only the query changes, and a portal whose section does not exist opens on the grid.
+- `@telamonjs/ui` sign-in: one box per digit of the second-factor code (`secondFactor.codeLength`), a refused code is never sent twice, `title`, `errorMessage` and `lostAccess`, `forgotPasswordPosition`; `submitLabel` and `defaultEmail` in `ForgotPasswordForm`; `submitLabel` and `renderRules` in `ResetPasswordForm`.
+- `@telamonjs/cli` `generate module`: `label.new` is also the text of the create button (needs ui >= 1.75.0: update it, then regenerate), `list.status.allLabel` and `list.footer`. The app templates carry the updated dependencies.
+
 ## ui 1.74.1 (2026-12-23)
 
 - `@telamonjs/ui` the "⋯" menu of a list's toolbar stays open on the first mouse click: hover had just opened it, and the click closed it again.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.30.0
+
+### Minor Changes
+
+- 568601f: `generate module`: with `label.new`, the create button of the list reads it ("New order") instead of "New", in the page header and in a parent's tab. `config.tsx` sets `list.createLabel`, which `config.custom.tsx` can change for both. The output changes for every definition that already has `label.new`, and needs `@telamonjs/ui` >= 1.75.0: update it, then regenerate. Definitions without `label.new` generate the same files.
+- 5be2f82: `generate module`: `list.footer: '<text>'` is a fixed note in the list's status bar (message `<name>.footer`), on the list page and in a parent's tab. Not with `list.reorder`, whose list has no status bar.
+- bac2e5d: `generate module`: `list.status.allLabel` is the text of the status button that shows every row (message `<name>.statusGroups.all`). Without it the button keeps the library's "All" and the output does not change.
+
+### Patch Changes
+
+- c574885: Dependency updates (Radix UI, TipTap, React Aria, Recharts, TanStack Virtual, DOMPurify), and the same versions in the app templates. An app that pins `@radix-ui/*` to exact versions should raise them to the ones in the template (for example `@radix-ui/react-dialog` 1.3.4): two copies of a Radix package do not share the stack of open layers. New monorepo apps start with `class-validator` 0.15.
+
 ## 1.29.0
 
 ### Minor Changes
