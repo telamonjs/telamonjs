@@ -341,7 +341,7 @@ export function AdminShell({
   const onSearch = navigation?.onSearch
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
         e.preventDefault()
         if (onSearch) return onSearch()
         setPaletteMounted(true)

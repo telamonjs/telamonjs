@@ -422,6 +422,15 @@ describe('AdminShell rail layout', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('Ctrl+K works with Caps Lock on; Ctrl+Shift+K stays with the browser', () => {
+      const onSearch = vi.fn()
+      renderRail({}, { onSearch })
+      fireEvent.keyDown(document, { key: 'K', ctrlKey: true })
+      expect(onSearch).toHaveBeenCalledOnce()
+      expect(fireEvent.keyDown(document, { key: 'K', ctrlKey: true, shiftKey: true })).toBe(true)
+      expect(onSearch).toHaveBeenCalledOnce()
+    })
+
     it.each([
       ['MacIntel', 'Search (⌘K)'],
       ['Win32', 'Search (Ctrl+K)'],
