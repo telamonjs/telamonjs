@@ -1164,7 +1164,7 @@ describe('planWeb — an enum display shows its label, never the code', () => {
   })
 })
 
-describe('planWeb — dates and money follow the app language', () => {
+describe('planWeb — dates, money and decimals follow the app language', () => {
   let root: string
   const file = (rel: string) => readFileSync(join(root, 'apps/web/src/app/admin/bills', rel), 'utf-8')
 
@@ -1186,8 +1186,10 @@ export default defineModule({
     postedOn: { type: 'date', label: 'Posted on', optional: true },
     total: { type: 'money', label: 'Total' },
     fee: { type: 'money', label: 'Fee', currency: 'USD', optional: true },
+    rate: { type: 'decimal', label: 'Rate', scale: 3 },
+    discount: { type: 'decimal', label: 'Discount', scale: 1, optional: true },
   },
-  view: { stats: ['dueOn', 'paidOn', 'total', 'fee'] },
+  view: { stats: ['dueOn', 'paidOn', 'total', 'rate'] },
   detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] },
 })
 `
@@ -1203,17 +1205,17 @@ export default defineModule({
   // The generated files themselves, rendered with the ui's real formatters. The day
   // is midnight UTC: west of Greenwich, a shifted one would read as the 7th.
   it.each([
-    ['pt-BR', 'America/Los_Angeles', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00'],
-    ['pt-BR', 'Asia/Tokyo', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00'],
-    ['en', 'America/Los_Angeles', '03/08/2026', 'R$1,234.50', '$5.00'],
-    ['es', 'America/Los_Angeles', '08/03/2026', '1234,50 BRL', '5,00 US$'],
-  ])('%s in %s: the column, the header and the body of the view, the data tab', async (locale, timeZone, day, total, fee) => {
+    ['pt-BR', 'America/Los_Angeles', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00', '12.345,600', '7,5'],
+    ['pt-BR', 'Asia/Tokyo', '08/03/2026', 'R$ 1.234,50', 'US$ 5,00', '12.345,600', '7,5'],
+    ['en', 'America/Los_Angeles', '03/08/2026', 'R$1,234.50', '$5.00', '12,345.600', '7.5'],
+    ['es', 'America/Los_Angeles', '08/03/2026', '1234,50 BRL', '5,00 US$', '12.345,600', '7,5'],
+  ])('%s in %s: the column, the header and the body of the view, the data tab', async (locale, timeZone, day, total, fee, rate, discount) => {
     // the instances the ui itself resolves: one React, one next-intl
     const fromUi = createRequire(join(cliRoot, 'node_modules/@telamonjs/ui/package.json'))
     const React = fromUi('react')
     const i18n = await import('@telamonjs/ui/i18n')
     const { NextIntlClientProvider } = await import(pathToFileURL(fromUi.resolve('next-intl')).href)
-    const bill = { id: 'b1', issuedOn: '2026-03-08', dueOn: '2026-03-08', paidOn: null, postedOn: '2026-03-08T00:00:00.000Z', total: 123450, fee: 500 }
+    const bill = { id: 'b1', issuedOn: '2026-03-08', dueOn: '2026-03-08', paidOn: null, postedOn: '2026-03-08T00:00:00.000Z', total: 123450, fee: 500, rate: 12345.6, discount: 7.5 }
 
     const run = (rel: string, modules: Record<string, unknown>) => {
       const js = ts.transpileModule(file(rel), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
@@ -1243,21 +1245,22 @@ export default defineModule({
     }
     const cell = (key: string) => html(config.columns.find(c => c.accessorKey === key)?.cell({ row: { original: bill } }))
     expect([cell('dueOn'), cell('paidOn'), cell('postedOn')]).toEqual([day, '', day])
+    expect([cell('total'), cell('fee'), cell('rate'), cell('discount')]).toEqual([total, fee, rate, discount])
 
     expect(html(React.createElement(Text, { value: config.header.title(bill) }))).toBe(day)
     const stats = config.header.stats.items.map(s => s.value(bill))
     expect(stats[1]).toBeNull()
-    expect([0, 2, 3].map(i => html(React.createElement(Text, { value: stats[i] })))).toEqual([day, total, fee])
+    expect([0, 2, 3].map(i => html(React.createElement(Text, { value: stats[i] })))).toEqual([day, total, rate])
 
     const view = config.billsConfig.dialogs.view.renderContent
-    expect(html(view(bill))).toContain(`postedOn=${day}`)
+    for (const text of [`postedOn=${day}`, `fee=${fee}`, `discount=${discount}`]) expect(html(view(bill))).toContain(text)
     const { DataTab } = run('_components/DataTab.tsx', {
       '@tanstack/react-query': { useQuery: () => ({ data: bill }) },
       '@telamonjs/ui/detail': { DetailCard },
       '@/lib/api/bills-client': { billsApi: {} },
       '../config': config,
     })
-    expect(html(React.createElement(DataTab, { id: 'b1' }))).toContain(`postedOn=${day}`)
+    for (const text of [`postedOn=${day}`, `fee=${fee}`, `discount=${discount}`]) expect(html(React.createElement(DataTab, { id: 'b1' }))).toContain(text)
   })
 })
 

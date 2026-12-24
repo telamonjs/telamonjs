@@ -41,6 +41,24 @@ const refLabel = (ref: RefNormalizedField['ref'], path: string, empty: string, a
   return `${path} ? ${as === 'msg' ? `msg(${k})` : `<Msg k={${k}} />`} : ${empty}`
 }
 
+/** A day, an instant, money or a decimal: its text depends on the app's language. */
+type Formatted = Extract<NormalizedField, { type: 'date' | 'datetime' | 'money' | 'decimal' }>
+const isFormatted = (f: NormalizedField): f is Formatted => ['date', 'datetime', 'money', 'decimal'].includes(f.type)
+/** `v` in the app's language, by `format` (`useFormat()`, in a component) or `fmtText` (a text slot of the config). */
+const formatted = (f: Formatted, v: string, by: 'format' | 'fmtText'): string => {
+  switch (f.type) {
+    case 'date':
+      // a calendar day: no time zone applied, so it never shifts
+      return `${by}.civilDate(${v})`
+    case 'datetime':
+      return `${by}.dateTime(${v})`
+    case 'money':
+      return `${by}.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`
+    case 'decimal':
+      return `${by}.number(${v}, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`
+  }
+}
+
 const fieldMsg = (mod: NormalizedModule, f: NormalizedField) => `msg(${q(`${mod.name}.fields.${f.name}`)})`
 const refs = (fields: NormalizedField[]) => fields.filter((f): f is RefNormalizedField => f.type === 'ref')
 /** One entry per parent client, in first-use order. */
@@ -379,7 +397,7 @@ function column(mod: NormalizedModule, f: NormalizedField): string {
     case 'date':
       return `  { ${header}, accessorKey: ${q(f.column)}, cell: ({ row }) => <DayCell value={${v}} /> },`
     case 'decimal':
-      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`, "''")},\n  },`
+      return `  {\n    ${header},\n    accessorKey: ${q(f.column)},\n    cell: ({ row }) =>\n      ${guard(`<DecimalCell value={${v}} scale={${f.scale}} />`)},\n  },`
     default:
       return `  { ${header}, accessorKey: ${q(f.column)} },`
   }
@@ -445,13 +463,11 @@ function statValue(mod: NormalizedModule, f: NormalizedField): string {
       return guard(`msg(\`${mod.name}.options.${f.name}.\${${v}}\`)`)
     case 'boolean':
       return `msg(${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no')`
-    case 'money':
-      // a stat value is not a component (no useFormat): fmtText, resolved where it is drawn
-      return guard(`fmtText.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`)
-    case 'decimal':
-      return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
     case 'date':
-      return guard(`fmtText.civilDate(${v})`)
+    case 'money':
+    case 'decimal':
+      // a stat value is not a component (no useFormat): fmtText, resolved where it is drawn
+      return guard(formatted(f, v, 'fmtText'))
     default:
       return v
   }
@@ -570,8 +586,9 @@ export function renderConfig(mod: NormalizedModule, sharedPackage: string, prese
   const dayCell = columns.some(f => f.type === 'date')
   const dateTimeCell = columns.some(f => f.type === 'datetime')
   const moneyCell = columns.some(f => f.type === 'money')
-  const usesFormat = dayCell || dateTimeCell || moneyCell || record.usesFormat
-  const usesFmtText = field(mod, mod.display).type === 'date' || mod.view.stats.some(name => ['date', 'money'].includes(field(mod, name).type))
+  const decimalCell = columns.some(f => f.type === 'decimal')
+  const usesFormat = columns.some(isFormatted) || record.usesFormat
+  const usesFmtText = field(mod, mod.display).type === 'date' || mod.view.stats.some(name => isFormatted(field(mod, name)))
   const edits = formFields.flatMap(f => {
     const value = editValue(f)
     return value ? [`${f.column}: ${value}`] : []
@@ -678,6 +695,15 @@ function DateTimeCell({ value }: { value: string }) {
 /** Cents in the field's currency, or the app's (TelamonjsI18nProvider). */
 function MoneyCell({ cents, currency }: { cents: number; currency?: string }) {
   return <>{useFormat().currency(cents / 100, currency)}</>
+}
+`
+      : ''
+  }${
+    decimalCell
+      ? `
+/** A number with \`scale\` decimal places, in the app's locale. */
+function DecimalCell({ value, scale }: { value: number; scale: number }) {
+  return <>{useFormat().number(value, { minimumFractionDigits: scale, maximumFractionDigits: scale })}</>
 }
 `
       : ''
@@ -1536,19 +1562,15 @@ function viewValue(mod: NormalizedModule, f: NormalizedField): string {
       // an empty list is empty: hideEmpty leaves it out
       if (f.multiple) return `${v}.length === 0 ? null : ${listLabels(mod, f, v)}`
       return guard(`<Msg k={\`${mod.name}.options.${f.name}.\${${v}}\`} />`)
+    case 'date':
     case 'datetime':
-      return guard(`format.dateTime(${v})`)
     case 'money':
-      return guard(`format.currency(${v} / 100${f.currency ? `, ${q(f.currency)}` : ''})`)
+    case 'decimal':
+      return guard(formatted(f, v, 'format'))
     case 'json':
       return guard(`JSON.stringify(${v})`)
     case 'boolean':
       return `<Msg k={${v} ? 'telamonjs.common.yes' : 'telamonjs.common.no'} />`
-    case 'date':
-      // a calendar day: no time zone applied, so it never shifts
-      return guard(`format.civilDate(${v})`)
-    case 'decimal':
-      return guard(`${v}.toLocaleString(undefined, { minimumFractionDigits: ${f.scale}, maximumFractionDigits: ${f.scale} })`)
     default:
       return v
   }
@@ -1565,8 +1587,8 @@ function recordFields(mod: NormalizedModule, indent: string) {
   const shown = mod.fields.filter(f => !(f.hidden.includes('list') && f.hidden.includes('form')) && !inHeader.has(f.name))
   return {
     usesMsg: shown.some(f => f.type === 'enum' || f.type === 'boolean' || (f.type === 'ref' && !!f.ref.displayOptions)),
-    // days, instants and money in the app's locale, time zone and currency
-    usesFormat: shown.some(f => f.type === 'date' || f.type === 'datetime' || f.type === 'money'),
+    // in the app's locale, time zone and currency
+    usesFormat: shown.some(isFormatted),
     fields: shown.map(f => `${indent}{ name: ${q(f.name)}, label: ${fieldMsg(mod, f)}, value: ${viewValue(mod, f)} },`),
   }
 }
