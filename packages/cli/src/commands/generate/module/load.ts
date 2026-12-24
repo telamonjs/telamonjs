@@ -239,6 +239,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
                 ...(list.status.default !== undefined ? { default: list.status.default } : {}),
                 more: list.status.more ?? [],
                 tones: list.status.tones ?? {},
+                ...(list.status.allLabel ? { allLabel: list.status.allLabel } : {}),
               },
             }
           : {}),

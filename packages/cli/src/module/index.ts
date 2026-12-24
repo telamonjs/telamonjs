@@ -238,6 +238,8 @@ export interface ModuleListStatus<K extends string = string> {
   more?: string[]
   /** Dot color per value or group id (a group's dot is its own entry). Default: no dot. */
   tones?: Record<string, ModuleStatusTone>
+  /** Text of the button that shows every row, e.g. `'All orders'` (source-language text, like the labels). Default: the library's "All". */
+  allLabel?: string
 }
 
 /**
@@ -564,6 +566,7 @@ export interface NormalizedModule {
       default?: string
       more: string[]
       tones: Record<string, ModuleStatusTone>
+      allLabel?: string
     }
     /** The empty state: `list.empty`'s texts (when set) and its icon, else the module's `icon`. */
     empty: { title?: string; description?: string; icon: string }

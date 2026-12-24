@@ -621,8 +621,9 @@ function validateDateFilters(filters: unknown[], extra: string[], typeOf: (name:
 
 /** `list.status`: one single enum (or a boolean) of `list.filters`, groups over its values, a default, `more` and `tones`. */
 function validateStatus(status: unknown, filters: unknown[], fields: Obj, add: (key: string, message: string) => void): void {
-  if (!isObj(status)) return add('list.status', 'must be { field, groups?, default?, more?, tones?, labels? }')
-  for (const key of Object.keys(status)) if (!['field', 'groups', 'default', 'more', 'tones', 'labels'].includes(key)) add('list.status', `unknown key "${key}"`)
+  if (!isObj(status)) return add('list.status', 'must be { field, groups?, default?, more?, tones?, labels?, allLabel? }')
+  for (const key of Object.keys(status)) if (!['field', 'groups', 'default', 'more', 'tones', 'labels', 'allLabel'].includes(key)) add('list.status', `unknown key "${key}"`)
+  if (status.allLabel !== undefined && !isText(status.allLabel)) add('list.status.allLabel', 'must be a non-empty string')
   const field = isObj(fields[String(status.field)]) ? (fields[String(status.field)] as Obj) : undefined
   const flag = field?.type === 'boolean'
   if (!field || (!flag && (field.type !== 'enum' || field.multiple === true || !isObj(field.values)))) {

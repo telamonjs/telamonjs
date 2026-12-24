@@ -115,7 +115,10 @@ export function messagesBlock(mod: NormalizedModule): Record<string, unknown> {
     ...(Object.keys(sections).length ? { sections } : {}),
     ...(Object.keys(options).length ? { options } : {}),
     ...(extras.length ? { filters: Object.fromEntries(extras.map(f => [f.name, f.label])) } : {}),
-    ...(mod.list.status?.groups.length ? { statusGroups: Object.fromEntries(mod.list.status.groups.map(g => [g.id, g.label])) } : {}),
+    ...(status?.groups.length || status?.allLabel
+      ? // `all` is never a group id (validate.ts)
+        { statusGroups: { ...Object.fromEntries(status.groups.map(g => [g.id, g.label])), ...(status.allLabel ? { all: status.allLabel } : {}) } }
+      : {}),
     ...(mod.list.empty.title
       ? { empty: { title: mod.list.empty.title, ...(mod.list.empty.description ? { description: mod.list.empty.description } : {}) } }
       : {}),
@@ -1121,7 +1124,7 @@ ${headerProps.map(p => `      ${p}`).join('\n')}
           options: [
             ...STATUS_BUTTONS.map(({ values: vs, ...button }) => ({ ...button, count: count(vs) })),
             ...STATUS_MORE.map(({ values: vs, ...button }) => ({ ...button, count: count(vs), more: true })),
-            { value: 'all', label: msg('telamonjs.common.all'), count: total },
+            { value: 'all', label: msg(${q(status.allLabel ? `${mod.name}.statusGroups.all` : 'telamonjs.common.all')}), count: total },
           ],
         },`
     : ''

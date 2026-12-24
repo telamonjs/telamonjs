@@ -312,7 +312,8 @@ active. `tones` (`neutral`, `info`, `success`, `warning`, `danger`; a value
 takes its group's) becomes one tone map in `config.tsx` (`statusTones`), read
 in three places: the buttons' dots, the status column (a `StatusBadge` of the
 value's tone) and the dialog header badge. A value without a tone is neutral in
-the column and the header, and its button has no dot. The other `list.filters` go in the Filters panel (`useUrlFilters`):
+the column and the header, and its button has no dot. `allLabel: 'All orders'`
+replaces the "All" text of the last button (message `<name>.statusGroups.all`). The other `list.filters` go in the Filters panel (`useUrlFilters`):
 each active one is a removable chip. Without `status` each filter stays a toolbar
 select. Either way the page sets `urlSync` and the filters are query parameters,
 so a reload or a pasted link keeps them.

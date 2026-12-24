@@ -181,7 +181,7 @@ export default defineModule({
   `createdAt`: a date range with shortcuts, never a hand-written one; `ref` and `enum` fields,
   and a `boolean` that is `list.status.field`; each becomes a URL parameter and a control).
 - **`list.status`**: a short single enum the user switches between (open / paid / cancelled). Buttons with
-  a row count each, then "All" last; the field must be in `list.filters`. `groups` when several values make
+  a row count each, then "All" last (`allLabel: 'All invoices'` renames that button); the field must be in `list.filters`. `groups` when several values make
   one slice (`{ active: { label: 'In progress', values: ['draft', 'sent'] } }`; the id is neither a value
   nor `all`), `default` for the slice the list opens on (the one that needs action; must be a button, not a
   `more` value), `more` for rare values (moved to the Filters panel), `tones` for the color (`neutral`,

@@ -932,6 +932,50 @@ export default defineModule({
   })
 })
 
+describe('planWeb — list.status.allLabel', () => {
+  let root: string
+  const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')
+  const messages = (name: string) => JSON.parse(readFileSync(join(root, 'apps/web/messages/pt-BR.json'), 'utf-8'))[name]
+  const definition = (name: string, model: string, groups = '') => `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: '${name}',
+  model: '${model}',
+  label: { one: '${model}', other: '${model}s' },
+  fields: {
+    number: { type: 'text', label: 'Number' },
+    status: { type: 'enum', label: 'Status', values: { open: 'Open', paid: 'Paid' } },
+    kind: { type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } },
+  },
+  list: {
+    filters: ['status', 'kind'],
+    status: { field: 'status', allLabel: 'Every invoice'${groups} },
+  },
+})
+`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    writeFileSync(join(root, 'telamonjs/modules/invoices.ts'), definition('invoices', 'Invoice'))
+    writeFileSync(join(root, 'telamonjs/modules/receipts.ts'), definition('receipts', 'Receipt', ", groups: { due: { label: 'Due', values: ['open'] } }"))
+    ;(await plan(root)).apply()
+  })
+
+  it('names the button of every row, with groups or without; the default stays the library text', () => {
+    for (const name of ['invoices', 'receipts']) {
+      expect(page(name)).toContain(`{ value: 'all', label: msg('${name}.statusGroups.all'), count: total`)
+    }
+    expect(messages('invoices').statusGroups).toEqual({ all: 'Every invoice' })
+    expect(messages('receipts').statusGroups).toEqual({ due: 'Due', all: 'Every invoice' })
+    expect(page('orders')).toContain("{ value: 'all', label: msg('telamonjs.common.all'), count: total")
+    expect(messages('orders').statusGroups).toEqual({ 'in-progress': 'Em andamento' })
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit)', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+  })
+})
+
 describe('planWeb — an open enum', () => {
   let root: string
   const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8').replace(/\s+/g, ' ')

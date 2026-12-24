@@ -350,9 +350,10 @@ Prisma, tests list and read, and asserts that POST, PATCH and DELETE answer 404.
 
 ## Status buttons and the list header
 
-`list.status: { field, groups?, default?, more?, tones? }` draws an enum filter
+`list.status: { field, groups?, default?, more?, tones?, allLabel? }` draws an enum filter
 of `list.filters` as buttons with a row count each: the groups, the ungrouped
-values, then "All" last; `more` values go to the Filters panel; the list opens on
+values, then "All" last (`allLabel` replaces its text, as
+`<name>.statusGroups.all`); `more` values go to the Filters panel; the list opens on
 `default`. The other filters go in the Filters panel as removable chips, and the
 page keeps every filter in the URL (`urlSync`). The API adds
 `GET /<name>/<field>-counts` and expands a group id in `?<field>=`. `tones` (a

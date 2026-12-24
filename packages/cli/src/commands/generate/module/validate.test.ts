@@ -439,6 +439,10 @@ describe('validateModule', () => {
       it('accepts groups, a default, more and tones', () => {
         expect(issuesOf(status({ groups: { open: { label: 'Open', values: ['a', 'b'] } }, default: 'open', more: ['c'], tones: { open: 'info', c: 'neutral' } }))).toEqual([])
       })
+      it('allLabel names the button of every row', () => {
+        expect(issuesOf(status({ allLabel: 'Every state' }))).toEqual([])
+        expectIssue(status({ allLabel: ' ' }), 'list.status.allLabel', /non-empty string/)
+      })
       it('refuses a field that is not a single enum of list.filters', () => {
         expectIssue(status({ field: 'name' }), 'list.status.field', /single \(not multiple\) enum/)
         expectIssue((d) => {
