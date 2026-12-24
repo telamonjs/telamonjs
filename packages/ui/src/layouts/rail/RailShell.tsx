@@ -34,6 +34,7 @@ import {
 import { MenuBadge } from '../../navigation/MenuBadge'
 import { displayShortcut, useIsMac } from '../../navigation/shortcut'
 import { ActiveNavigationContext } from './active-navigation'
+import { useReturnFocus } from '../../utils/use-return-focus'
 
 // String names go through getIcon (the app's setIconResolver), like the sidebar
 const iconNode = (icon: string | IconComponent | undefined, className: string): ReactNode =>
@@ -126,6 +127,8 @@ export function RailShell({
   const [picked, setPicked] = useState<{ areaId?: string; config?: boolean }>({})
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const overlayFocus = useReturnFocus()
+  const drawerFocus = useReturnFocus()
   // A query that is no other menu item (a list's sort) is not another place, nor are
   // areas that arrive later: there the place changes without the route.
   const route = `${pathname}?${search}|${navigation.activeHref ?? ''}|${navigation.activeAreaId ?? ''}`
@@ -419,8 +422,10 @@ export function RailShell({
                 // a rail click decides itself (switch area or close)
                 if (railRef.current?.contains(e.target as Node)) e.preventDefault()
               }}
+              onCloseAutoFocus={overlayFocus.onCloseAutoFocus}
               className='absolute inset-y-0 left-16 z-40 flex w-[264px] flex-col border-r border-border bg-background shadow-xl max-lg:hidden'
             >
+              {overlayFocus.openerMarker}
               {panel(
                 <DialogPrimitive.Title className={panelHeadingClass}>
                   {text(shownArea.title)}
@@ -487,8 +492,10 @@ export function RailShell({
           <DialogPrimitive.Overlay className='fixed inset-0 z-50 bg-black/50 lg:hidden' />
           <DialogPrimitive.Content
             aria-describedby={undefined}
+            onCloseAutoFocus={drawerFocus.onCloseAutoFocus}
             className='fixed inset-y-0 left-0 z-50 flex w-[328px] max-w-[90vw] flex-col bg-background shadow-2xl lg:hidden'
           >
+            {drawerFocus.openerMarker}
             <div className='flex h-16 shrink-0 items-center justify-between border-b border-border px-4'>
               <DialogPrimitive.Title className={navigation.logoHref && logoUrl ? 'sr-only' : 'text-sm font-semibold'}>
                 {t('shell.menu')}
