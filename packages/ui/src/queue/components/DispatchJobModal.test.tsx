@@ -277,11 +277,11 @@ describe('DispatchJobModal', () => {
     })
 
     it('closes from the X button, Cancel and the backdrop', async () => {
-      const { user, onClose, container } = setup()
+      const { user, onClose } = setup()
 
       await user.click(screen.getByRole('button', { name: 'Fechar' }))
       await user.click(screen.getByTestId('dispatch-cancel'))
-      await user.click(container.querySelector('.fixed.inset-0') as HTMLElement)
+      await user.click(document.querySelector('.fixed.inset-0') as HTMLElement)
 
       expect(onClose).toHaveBeenCalledTimes(3)
     })
@@ -304,8 +304,8 @@ describe('DispatchJobModal', () => {
 
   describe('Accessibility', () => {
     it('has no axe violations with input fields', async () => {
-      const { container } = setup({ knownSchemaFields: schema })
-      const results = await axe(container, {
+      setup({ knownSchemaFields: schema })
+      const results = await axe(screen.getByRole('dialog'), {
         // jsdom has no layout/colors; region is a page-level landmark rule
         rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
       })
@@ -314,7 +314,7 @@ describe('DispatchJobModal', () => {
 
     it('is a modal dialog named by its title', () => {
       setup()
-      expect(screen.getByRole('dialog', { name: 'Executar Job' })).toHaveAttribute('aria-modal', 'true')
+      expect(screen.getByRole('dialog', { name: 'Executar Job' })).toBeInTheDocument()
     })
 
     it('labels each input with its field name', () => {

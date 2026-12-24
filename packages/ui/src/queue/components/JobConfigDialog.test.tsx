@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 
 // The real Badge: the variant check below reads its classes
 vi.unmock('../../ui/badge')
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import JobConfigDialog from './JobConfigDialog'
 import type { JobConfig } from '../types'
 
@@ -16,10 +17,10 @@ const job = {
 } as unknown as JobConfig
 
 describe('JobConfigDialog (consumer QA 7.3.1)', () => {
-  it('closes with Escape', () => {
+  it('closes with Escape', async () => {
     const onClose = vi.fn()
     render(<JobConfigDialog job={job} onClose={onClose} onUpdate={vi.fn()} />)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    await userEvent.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalled()
   })
 

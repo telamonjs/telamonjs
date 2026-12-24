@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 
 // Open hand-rolled modals, innermost last: ESC closes only the top one
-// (FailureGroupsModal → JobsListModal → detail).
+// (the expanded timeline → the details over it).
 const stack: Array<() => void> = []
 
 /**

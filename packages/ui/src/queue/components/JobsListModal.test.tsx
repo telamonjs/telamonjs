@@ -194,11 +194,11 @@ describe('JobsListModal', () => {
     })
 
     it('shows loading spinner while the query is in flight', () => {
-      const { container } = renderModal(
+      renderModal(
         { status: 'failed', onClose: vi.fn() },
         { getJobsAll: vi.fn(() => new Promise(() => {})) } // never resolves
       )
-      expect(container.querySelector('.animate-spin')).toBeInTheDocument()
+      expect(document.querySelector('.animate-spin')).toBeInTheDocument()
     })
 
     it('shows the empty state when no jobs are returned', async () => {
@@ -229,8 +229,24 @@ describe('JobsListModal', () => {
     it('closes with Escape (consumer QA 7.3.1)', async () => {
       const onClose = vi.fn()
       renderModal({ status: 'failed', onClose })
-      fireEvent.keyDown(window, { key: 'Escape' })
+      await userEvent.keyboard('{Escape}')
       expect(onClose).toHaveBeenCalled()
+    })
+
+    it('Escape closes the open job first, then the modal', async () => {
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      renderModal(
+        { status: 'failed', onClose },
+        { getJobsAll: vi.fn().mockResolvedValue({ jobs: [failedJob1], total: 1 }) }
+      )
+      await user.click(await screen.findByTestId(`job-row-${failedJob1.id}`))
+      expect(screen.getByText('Detalhes do job')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByText('Detalhes do job')).not.toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+      await user.keyboard('{Escape}')
+      expect(onClose).toHaveBeenCalledTimes(1)
     })
 
     it('selects a job by clicking its row and shows the inline DetailPanel', async () => {
@@ -411,8 +427,8 @@ describe('JobsListModal', () => {
     it('closes the modal when the backdrop is clicked', async () => {
       const user = userEvent.setup()
       const onClose = vi.fn()
-      const { container } = renderModal({ status: 'failed', onClose })
-      const backdrop = container.querySelector('.fixed.inset-0')!
+      renderModal({ status: 'failed', onClose })
+      const backdrop = document.querySelector('.fixed.inset-0')!
       await user.click(backdrop)
       expect(onClose).toHaveBeenCalledTimes(1)
     })
@@ -591,7 +607,7 @@ describe('JobsListModal', () => {
 
   describe('Accessibility', () => {
     it('has no axe violations with a job selected (list + inline detail)', async () => {
-      const { container } = renderModal(
+      renderModal(
         { status: 'failed', onClose: vi.fn() },
         { getJobsAll: vi.fn().mockResolvedValue({ jobs: [failedJob1], total: 1 }) }
       )
@@ -600,7 +616,7 @@ describe('JobsListModal', () => {
       await user.click(screen.getByTestId(`job-row-${failedJob1.id}`))
       await screen.findByText('Detalhes do job')
 
-      const results = await axe(container, {
+      const results = await axe(screen.getByRole('dialog'), {
         rules: {
           'color-contrast': { enabled: false },
           region: { enabled: false },

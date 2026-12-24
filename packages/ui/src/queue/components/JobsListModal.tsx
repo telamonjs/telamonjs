@@ -23,7 +23,6 @@ import { X, Loader2, Search, Square, CheckSquare, Trash2, Play, FastForward } fr
 import { cn } from '../../utils/cn'
 import { logger } from '../../utils/logger'
 import { toast } from 'sonner'
-import { useEscapeToClose } from '../hooks/use-escape-to-close'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { useFormatter } from 'next-intl'
 import { useQueueApi } from '../api/provider'
@@ -35,6 +34,7 @@ import type { JobState } from '../types'
 import { getStatusConfig, type JobInfo } from './job-shared'
 import { JobRow } from './jobs-list-modal/job-row'
 import { DetailPanel } from './jobs-list-modal/detail-panel'
+import { JobDialog, JobDialogHeading } from './job-dialog'
 import JobDetailModal from './JobDetailModal'
 
 interface JobsListModalProps {
@@ -91,9 +91,7 @@ export default function JobsListModal({
 
   const bulkAction = useBulkJobAction()
 
-  // ESC: closes the open job detail first, then the modal
   const isMobile = useIsMobile()
-  useEscapeToClose(status !== null, () => (selectedJobId ? setSelectedJobId(null) : onClose()))
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300)
@@ -134,11 +132,12 @@ export default function JobsListModal({
   }, [data])
 
   // Virtual list
-  const listParentRef = useRef<HTMLDivElement>(null)
+  // state, not a ref: the dialog draws the list one render later, and the virtualizer needs another then
+  const [listParent, setListParent] = useState<HTMLDivElement | null>(null)
   // eslint-disable-next-line react-hooks/incompatible-library -- useVirtualizer (TanStack)
   const listVirtualizer = useVirtualizer({
     count: jobs.length,
-    getScrollElement: () => listParentRef.current,
+    getScrollElement: () => listParent,
     estimateSize: () => 52,
     overscan: 10,
   })
@@ -274,28 +273,37 @@ export default function JobsListModal({
 
   return (
     <Fragment>
-      {/* Backdrop */}
-      <div className='fixed inset-0 bg-black/50 z-50 animate-in fade-in duration-200' onClick={onClose} />
-
-      {/* Modal */}
-      <div className='fixed inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-6xl md:max-h-[90vh] bg-background rounded-xl shadow-2xl z-50 flex flex-col animate-in zoom-in-95 duration-200'>
+      <JobDialog
+        onClose={onClose}
+        className='md:max-w-6xl md:max-h-[90vh]'
+        onEscapeKeyDown={e => {
+          // the open job first, then the modal
+          if (!selectedJobId) return
+          e.preventDefault()
+          setSelectedJobId(null)
+        }}
+      >
         {/* Header */}
         <div className='flex flex-col px-6 py-4 border-b gap-4'>
           <div className='flex items-center justify-between'>
             <div className='flex items-center gap-3'>
               <div className={cn('p-2 rounded-lg', config.bgColor, config.color)}>{config.icon}</div>
-              <div>
-                <h2 className='text-lg font-semibold'>
-                  {t('queue.jobsListModal.jobsWithStatus', { status: config.label })}
-                  {queueDisplayName && (
-                    <span className='text-muted-foreground font-normal'> - {queueDisplayName}</span>
-                  )}
-                </h2>
-                <p className='text-sm text-muted-foreground'>
-                  {t('queue.jobsListModal.jobsFoundCount', { count: total })}
-                  {queueName && <span className='font-mono text-xs ml-2'>({queueName})</span>}
-                </p>
-              </div>
+              <JobDialogHeading
+                title={
+                  <>
+                    {t('queue.jobsListModal.jobsWithStatus', { status: config.label })}
+                    {queueDisplayName && (
+                      <span className='text-muted-foreground font-normal'> - {queueDisplayName}</span>
+                    )}
+                  </>
+                }
+                description={
+                  <>
+                    {t('queue.jobsListModal.jobsFoundCount', { count: total })}
+                    {queueName && <span className='font-mono text-xs ml-2'>({queueName})</span>}
+                  </>
+                }
+              />
             </div>
             <button onClick={onClose} aria-label={t('queue.jobsListModal.close')} className='p-2 rounded-lg hover:bg-muted transition-colors'>
               <X className='h-5 w-5' />
@@ -342,7 +350,7 @@ export default function JobsListModal({
         <div className='flex flex-1 min-h-0'>
           {/* Left Panel - List */}
           <div
-            ref={listParentRef}
+            ref={setListParent}
             tabIndex={0}
             role='region'
             aria-label={t('queue.realtime.jobsListRegion')}
@@ -478,7 +486,7 @@ export default function JobsListModal({
             {t('queue.jobsListModal.close')}
           </button>
         </div>
-      </div>
+      </JobDialog>
 
       {/* Mobile fallback: JobDetailModal as a stacked modal */}
       <JobDetailModal

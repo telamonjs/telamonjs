@@ -21,6 +21,8 @@ import { QueueApiProvider } from '../api/provider'
 import type { QueueApiAdapter, QueueConfigApiAdapter } from '../api/types'
 import type { FailureGroupsResponse } from '../types'
 
+// The real one: over a real dialog the mock would not take the mouse
+vi.unmock('../../ui/alert-dialog')
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
@@ -126,7 +128,7 @@ describe('FailureGroupsModal', () => {
       // asks first, with the count and the cause
       expect(adapter.bulkOperation).not.toHaveBeenCalled()
       expect(screen.getByText(/recoloca na fila 2 jobs com a falha "Server has closed the connection"/)).toBeInTheDocument()
-      await user.click(screen.getByTestId('alert-dialog-action'))
+      await user.click(screen.getByTestId('failure-groups-confirm'))
       await waitFor(() =>
         expect(adapter.bulkOperation).toHaveBeenCalledWith({
           queueName: 'gateway_process-data',
@@ -143,7 +145,7 @@ describe('FailureGroupsModal', () => {
       renderModal(adapter)
       await user.click(await screen.findByTitle('Descartar 1 job'))
       expect(adapter.bulkOperation).not.toHaveBeenCalled()
-      await user.click(screen.getByTestId('alert-dialog-action'))
+      await user.click(screen.getByTestId('failure-groups-confirm'))
       await waitFor(() =>
         expect(adapter.bulkOperation).toHaveBeenCalledWith({
           queueName: 'gateway_process-data',
@@ -161,7 +163,7 @@ describe('FailureGroupsModal', () => {
       })
       renderModal(adapter)
       await user.click(await screen.findByTitle('Descartar 1 job'))
-      await user.click(screen.getByTestId('alert-dialog-action'))
+      await user.click(screen.getByTestId('failure-groups-confirm'))
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Falha ao executar a ação'))
     })
 
@@ -184,7 +186,7 @@ describe('FailureGroupsModal', () => {
       const adapter = makeAdapter({ getFailureGroups: vi.fn().mockResolvedValue(response) })
       renderModal(adapter)
       await user.click(await screen.findByTitle('Descartar 1 job'))
-      await user.click(screen.getByTestId('alert-dialog-cancel'))
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }))
       expect(adapter.bulkOperation).not.toHaveBeenCalled()
     })
 

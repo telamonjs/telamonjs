@@ -28,9 +28,9 @@ import {
   AlertDialogTitle,
 } from '../../ui/alert-dialog'
 import { useBulkJobAction } from '../hooks/use-queue-actions'
-import { useEscapeToClose } from '../hooks/use-escape-to-close'
 import { useFailureGroups } from '../hooks/use-queue-health'
 import { useQueueLabels } from './labels-context'
+import { JobDialog, JobDialogHeading } from './job-dialog'
 import JobsListModal from './JobsListModal'
 
 export interface FailureGroupsModalProps {
@@ -50,7 +50,6 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
   const [showJobs, setShowJobs] = useState(false)
   // Bulk retry/discard of a whole group waits for an explicit confirmation
   const [pending, setPending] = useState<{ action: 'retry' | 'remove'; reason: string; jobIds: string[] } | null>(null)
-  useEscapeToClose(!!queueName, onClose)
 
   if (!queueName) return null
 
@@ -76,25 +75,21 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
 
   return (
     <Fragment>
-      <div className='fixed inset-0 bg-black/50 z-50' onClick={onClose} />
-      <div
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='failure-groups-title'
-        className='fixed inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-4xl md:max-h-[85vh] bg-background rounded-xl shadow-2xl z-50 flex flex-col'
-      >
+      <JobDialog onClose={onClose} className='md:max-w-4xl'>
         <div className='flex items-center justify-between px-6 py-4 border-b'>
           <div className='flex items-center gap-3'>
             <div className='p-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'>
               <AlertCircle className='h-5 w-5' />
             </div>
-            <div>
-              <h2 id='failure-groups-title' className='text-lg font-semibold'>
-                {t('queue.failureGroupsModal.title')}
-                <span className='text-muted-foreground font-normal'> - {jobLabel(queueName)}</span>
-              </h2>
-              <p className='text-sm text-muted-foreground'>
-                {data ? (
+            <JobDialogHeading
+              title={
+                <>
+                  {t('queue.failureGroupsModal.title')}
+                  <span className='text-muted-foreground font-normal'> - {jobLabel(queueName)}</span>
+                </>
+              }
+              description={
+                data ? (
                   <>
                     {t('queue.failureGroupsModal.summary', { total: data.total, groups: data.groups.length })}
                     {data.scanned < data.total && (
@@ -105,9 +100,9 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
                   t('queue.failureGroupsModal.loadError')
                 ) : (
                   t('queue.failureGroupsModal.loading')
-                )}
-              </p>
-            </div>
+                )
+              }
+            />
           </div>
           <div className='flex items-center gap-1'>
             <button
@@ -161,11 +156,12 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
             </div>
           )}
           {data?.groups.map((g) => (
-            <div key={g.reason} className='px-6 py-3 flex gap-4 items-start'>
+            <div key={g.reason} className='px-6 py-3 flex flex-wrap gap-x-4 gap-y-1 items-start'>
               <div className='shrink-0 w-14 text-right'>
                 <span className='text-lg font-semibold text-red-600 dark:text-red-400'>{intl.number(g.count)}×</span>
               </div>
-              <div className='flex-1 min-w-0'>
+              {/* on a phone the actions go to the next line */}
+              <div className='flex-1 min-w-[12rem]'>
                 <p className='text-sm font-medium break-words'>{g.reason}</p>
                 <p className='text-xs text-muted-foreground mt-0.5'>
                   {g.count > 1 ? `${fmt(g.firstAt)} → ${fmt(g.lastAt)}` : fmt(g.lastAt)}
@@ -182,7 +178,7 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
                 )}
               </div>
               {!readOnly && (
-              <div className='shrink-0 flex gap-1'>
+              <div className='ml-auto shrink-0 flex gap-1'>
                 {data.manualRetry && (
                   <button
                     onClick={() => setPending({ action: 'retry', reason: g.reason, jobIds: g.jobIds })}
@@ -210,7 +206,7 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
             </div>
           ))}
         </div>
-      </div>
+      </JobDialog>
 
       <AlertDialog open={!!pending} onOpenChange={(open: boolean) => !open && setPending(null)}>
         <AlertDialogContent>
