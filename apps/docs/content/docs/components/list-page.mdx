@@ -218,6 +218,10 @@ A list's own `list.toolbar` wins field by field, `false` included; what is about
 `helpTargets`) stays there. A nested provider keeps the outer value of the prop it leaves out. The
 toolbar a standalone paginated table draws reads neither.
 
+`frame={false}` takes the border, the rounded corners and the card background off every paginated table
+(`DataTable` too), which then goes edge to edge with only the lines between rows. `list.frame`, or the
+`frame` prop of `DataTable`, decides for one list. An infinite list has no frame.
+
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.
 

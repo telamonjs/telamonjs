@@ -34,7 +34,7 @@ import { ListPageDialogs } from './list-page/ListPageDialogs'
 import { useListPageExport } from './list-page/useListPageExport'
 import { applyCrudPermissions } from './list-page/apply-crud-permissions'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
-import { underDefaults, useToolbarDefaults } from '../providers/ListDefaultsProvider'
+import { underDefaults, useListDefaults } from '../providers/ListDefaultsProvider'
 import { toSortParam } from '../data/datatable/sort-field'
 import { toListQueryParams } from '../types/pagination'
 import {
@@ -139,7 +139,7 @@ export function ListPage<TData>({
     [config, actionsDisabled, rawActionsConfig, providerCan]
   )
   // The app's toolbar defaults under the list's own `toolbar`
-  const toolbarDefaults = useToolbarDefaults()
+  const { toolbar: toolbarDefaults } = useListDefaults()
   const list = useMemo(
     () =>
       toolbarDefaults

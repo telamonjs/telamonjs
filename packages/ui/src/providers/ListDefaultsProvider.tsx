@@ -24,10 +24,17 @@ export interface ListDefaultsProviderProps {
    * The table's own toolbar (`infiniteScroll: false`, standalone) does not read it, as it does not read `list.toolbar`.
    */
   toolbar?: ToolbarDefaults
+  /**
+   * `false`: every `DataTable`, the paginated table of a `ListPage` included, without its border,
+   * rounded corners and background, unless it sets its own `frame` (`list.frame`). Default: `true`.
+   */
+  frame?: boolean
   children: ReactNode
 }
 
-const ListDefaultsContext = createContext<Pick<ListDefaultsProviderProps, 'actionsDisplay' | 'toolbar'>>({})
+type ListDefaults = Omit<ListDefaultsProviderProps, 'children'>
+
+const ListDefaultsContext = createContext<ListDefaults>({})
 
 /**
  * App-wide defaults for the library lists (`ListPage`, `DataTable`,
@@ -45,14 +52,11 @@ const ListDefaultsContext = createContext<Pick<ListDefaultsProviderProps, 'actio
  * </ListDefaultsProvider>
  * ```
  */
-export function ListDefaultsProvider({ actionsDisplay, toolbar, children }: ListDefaultsProviderProps) {
+export function ListDefaultsProvider({ actionsDisplay, toolbar, frame, children }: ListDefaultsProviderProps) {
   const outer = useContext(ListDefaultsContext)
   const value = useMemo(
-    () => ({
-      actionsDisplay: actionsDisplay ?? outer.actionsDisplay,
-      toolbar: toolbar ?? outer.toolbar,
-    }),
-    [actionsDisplay, toolbar, outer]
+    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame }),
+    [actionsDisplay, toolbar, frame, outer]
   )
   return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }
@@ -80,9 +84,9 @@ export const underDefaults = <T extends object>(defaults: T, own: T | undefined)
 })
 
 /**
- * The app's toolbar defaults, for `ListPage` to put under the list's own `toolbar`.
+ * The app's defaults, for a list to put under its own config.
  *
  * @internal
  */
 // eslint-disable-next-line react-refresh/only-export-components -- same as useActionsDisplay
-export const useToolbarDefaults = (): ToolbarDefaults | undefined => useContext(ListDefaultsContext).toolbar
+export const useListDefaults = (): ListDefaults => useContext(ListDefaultsContext)

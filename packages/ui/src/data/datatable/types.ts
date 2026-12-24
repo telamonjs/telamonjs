@@ -170,6 +170,12 @@ export interface DataTableProps<TData, TValue> {
   /** Custom className for container div */
   className?: string
 
+  /**
+   * Border, rounded corners and card background around the table. `false`: edge to edge, only the
+   * lines between rows. Default: the app's (`ListDefaultsProvider`), else `true`.
+   */
+  frame?: boolean
+
   // Advanced Features
   /** Enable density toggle (compact/comfortable/spacious). Default: true */
   enableDensity?: boolean

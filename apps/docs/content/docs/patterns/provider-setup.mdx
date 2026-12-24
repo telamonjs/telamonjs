@@ -300,8 +300,8 @@ See [A control on every page header](/docs/components/admin-header#a-control-on-
 
 ### List defaults (optional)
 
-How row actions show when a list's `actionsConfig.display` leaves it out, and how the list toolbar looks
-when `list.toolbar` does, go in `ListDefaultsProvider`, next to the shell:
+How row actions show when a list's `actionsConfig.display` leaves it out, how the list toolbar looks
+when `list.toolbar` does, and how the tables look (`frame`) go in `ListDefaultsProvider`, next to the shell:
 `<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }} toolbar={{ actionsMenu: true }}>`.
 See [Row and Header Actions](/docs/components/list-page#row-and-header-actions).
 
@@ -316,7 +316,7 @@ QueryClientProvider (the app's QueryClient)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
                       └── AdminHeaderDefaultsProvider (optional: an addon after every page header's title)
-                           └── ListDefaultsProvider (optional: row actions display and toolbar look in every list)
+                           └── ListDefaultsProvider (optional: how every list looks)
                                 └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
                                      └── {children}
 ```

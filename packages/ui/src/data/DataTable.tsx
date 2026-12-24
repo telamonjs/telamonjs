@@ -12,6 +12,7 @@ import { TableReorder } from './datatable/reorder-rows'
 import { useExpandUnlessReorder, useRowExpand } from './row-expand'
 import { RowExpandProvider } from './row-expand-parts'
 import { useTableColumnFilters, useTableGlobalFilter, useTableSorting } from '../stores/datatable-store'
+import { useListDefaults } from '../providers/ListDefaultsProvider'
 import { Z_INDEX } from '../constants/z-index'
 import { DataTableProps } from './datatable/types'
 import { useDataTableInstance } from './datatable/useDataTableInstance'
@@ -261,6 +262,7 @@ export function DataTable<TData, TValue>({
   rowHref,
   rowClickNavigation = true,
   className,
+  frame,
   enableDensity = true,
   defaultDensity,
   enableFullscreen = false,
@@ -300,6 +302,8 @@ export function DataTable<TData, TValue>({
   hideTitleSection = false,
   reorder,
 }: DataTableProps<TData, TValue>) {
+  const listDefaults = useListDefaults()
+  const framed = frame ?? listDefaults.frame ?? true
   const router = useRouter()
   const pathname = usePathname()
   const t = useTelamonjsT()
@@ -597,7 +601,7 @@ export function DataTable<TData, TValue>({
       )}
 
       {/* Table */}
-      <div className='rounded-lg border bg-card overflow-hidden'>
+      <div className={framed ? 'rounded-lg border bg-card overflow-hidden' : undefined}>
         {error ? (
           <div className='flex h-32 items-center justify-center'>
             <div className='text-center'>
@@ -626,6 +630,7 @@ export function DataTable<TData, TValue>({
             {currentViewMode === 'table' ? (
               <TableDesktopView
                 table={table}
+                framed={framed}
                 sorting={sorting}
                 loading={loading}
                 manualPagination={manualPagination}

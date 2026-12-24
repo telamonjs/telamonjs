@@ -5508,8 +5508,8 @@ See [A control on every page header](/docs/components/admin-header#a-control-on-
 
 ### List defaults (optional)
 
-How row actions show when a list's `actionsConfig.display` leaves it out, and how the list toolbar looks
-when `list.toolbar` does, go in `ListDefaultsProvider`, next to the shell:
+How row actions show when a list's `actionsConfig.display` leaves it out, how the list toolbar looks
+when `list.toolbar` does, and how the tables look (`frame`) go in `ListDefaultsProvider`, next to the shell:
 `<ListDefaultsProvider actionsDisplay={{ mode: 'auto', maxInline: 1 }} toolbar={{ actionsMenu: true }}>`.
 See [Row and Header Actions](/docs/components/list-page#row-and-header-actions).
 
@@ -5524,7 +5524,7 @@ QueryClientProvider (the app's QueryClient)
             └── PermissionsProvider (optional: the session's `can`)
                  └── DialogDefaultsProvider (optional: header actions in every dialog)
                       └── AdminHeaderDefaultsProvider (optional: an addon after every page header's title)
-                           └── ListDefaultsProvider (optional: row actions display and toolbar look in every list)
+                           └── ListDefaultsProvider (optional: how every list looks)
                                 └── AdminShell (ModernSidebar + CommandPalette + Breadcrumb, 'use client')
                                      └── {children}
 ```
@@ -10771,6 +10771,10 @@ A list's own `list.toolbar` wins field by field, `false` included; what is about
 `helpTargets`) stays there. A nested provider keeps the outer value of the prop it leaves out. The
 toolbar a standalone paginated table draws reads neither.
 
+`frame={false}` takes the border, the rounded corners and the card background off every paginated table
+(`DataTable` too), which then goes edge to edge with only the lines between rows. `list.frame`, or the
+`frame` prop of `DataTable`, decides for one list. An infinite list has no frame.
+
 With `mode: 'auto'` the row keeps one action and the "..." menu holds the rest; on mobile
 everything goes to the menu.
 
@@ -11137,6 +11141,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     emptyIcon: { description: "Empty state icon, a Lucide icon name (ListPage: `list.emptyIcon`, e.g. the module's menu icon)", type: 'string', default: 'a list icon (a grid icon in the cards view)' },
     emptyAction: { description: 'A button under the empty state texts, in the table and in the cards. Replaces the table\'s own "Add item"; `null` shows none', type: 'ReactNode' },
     className: { description: 'Additional classes on the container', type: 'string' },
+    frame: { description: 'Border, rounded corners and card background around the table; `false` leaves only the lines between rows (ListPage: `list.frame`)', type: 'boolean', default: "the app's `ListDefaultsProvider`, else true" },
   }}
 />
 

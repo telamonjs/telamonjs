@@ -461,6 +461,12 @@ export interface ListConfig<T> {
    * does. Default: the table on every screen.
    */
   mobile?: 'cards'
+  /**
+   * The paginated table (`infiniteScroll: false`, `reorder`) inside a border with rounded corners
+   * and the card background; `false` leaves only the lines between rows. An infinite list has no
+   * frame. Default: the app's (`ListDefaultsProvider`), else `true`.
+   */
+  frame?: boolean
 }
 
 /**

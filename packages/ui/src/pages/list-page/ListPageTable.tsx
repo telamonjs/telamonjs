@@ -300,6 +300,7 @@ export function ListPageTable<TData>({
     bulkActions: refreshingBulkActions,
     headerActions,
     className: 'w-full',
+    frame: list.frame,
     cardComponent,
     manualPagination: isServerSidePagination,
     pageCount: isServerSidePagination ? Math.ceil(total / pageSize) : undefined,

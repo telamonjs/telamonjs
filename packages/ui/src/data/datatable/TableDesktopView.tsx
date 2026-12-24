@@ -47,6 +47,8 @@ import { useTelamonjsT } from '../../i18n/use-t'
 
 export interface TableDesktopViewProps<TData> {
   table: TanStackTable<TData>
+  /** Inside DataTable's card; without it, on the page background. */
+  framed: boolean
   sorting: SortingState
   loading: boolean
   manualPagination: boolean
@@ -82,6 +84,7 @@ export interface TableDesktopViewProps<TData> {
  */
 export function TableDesktopView<TData>({
   table,
+  framed,
   sorting,
   loading,
   manualPagination,
@@ -112,7 +115,7 @@ export function TableDesktopView<TData>({
     cn(
       'transition-colors whitespace-nowrap',
       getDensityStyles(viewMode),
-      isPinnedActions(column) && cn(PINNED_CELL_CLASS, 'before:bg-card'),
+      isPinnedActions(column) && cn(PINNED_CELL_CLASS, framed && 'before:bg-card'),
       expandCellClass(column)
     )
 
@@ -152,7 +155,12 @@ export function TableDesktopView<TData>({
 
   const rows = table.getRowModel().rows
   return (
-    <div ref={boxRef} className={cn('overflow-x-auto', PINNED_BOX_CLASS)}>
+    <div ref={boxRef} className={cn(
+        'overflow-x-auto',
+        PINNED_BOX_CLASS,
+        // the surface of the pinned cells, whatever the table sits on
+        !framed && 'data-[pin-actions]:bg-background'
+      )}>
       <Table className='min-w-full'>
         <TableHeader>
           {table.getHeaderGroups().map(headerGroup => (
@@ -180,7 +188,7 @@ export function TableDesktopView<TData>({
                       header.column.getCanSort() && 'cursor-pointer select-none',
                       isPinnedActions(header.column) &&
                         // the header's tint is on the thead, not on its row
-                        cn(PINNED_CELL_CLASS, 'before:bg-card after:bg-muted/50'),
+                        cn(PINNED_CELL_CLASS, framed && 'before:bg-card', 'after:bg-muted/50'),
                       expandCellClass(header.column)
                     )}
                     style={columnWidth(header.column.columnDef)}
