@@ -143,45 +143,44 @@ export function DialogHeaderContent<T>({
         config.className
       )}
     >
-      {/* Header row: left side (icon, title, badge) + right side (stats) */}
-      <div className='flex items-start justify-between gap-4 pr-[var(--dialog-nav,0px)]'>
-        {/* Left: Icon + Title + Subtitle + Badge */}
-        <div className='flex items-start gap-3 flex-1 min-w-0'>
-          <div
-            className={cn('rounded-full p-2.5 flex-shrink-0', iconColors.bg)}
-          >
-            {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
-          </div>
-          <div className='min-w-0'>
-            <div className='flex items-center flex-wrap gap-1'>
-              <h2 className='text-lg font-semibold text-foreground truncate'>
-                {heading}
-              </h2>
-              {config.badge && item && (
-                <HeaderBadge item={item} badge={config.badge} text={text} className='ml-2' />
-              )}
+      {/* One row while everything fits; else the stats go to a line of their own, and the
+          title, the badge and the subtitle keep the first. The right padding clears the
+          dialog's close button and, with `navigation`, the two beside it. */}
+      <div
+        className={cn(
+          'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
+          hasStats ? 'pr-[calc(1.5rem+var(--dialog-nav,0px))]' : 'pr-[calc(1rem+var(--dialog-nav,0px))]'
+        )}
+      >
+        {/* flex-auto: as wide as its content wants, so it is the stats that leave the row */}
+        <div className='flex min-w-0 flex-auto items-start justify-between gap-4'>
+          {/* Left: Icon + Title + Subtitle + Badge */}
+          <div className='flex min-w-0 flex-auto items-start gap-3'>
+            <div className={cn('rounded-full p-2.5 flex-shrink-0', iconColors.bg)}>
+              {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
             </div>
-            {subtitle && (
-              // div, not p: a ReactNode subtitle may hold block elements
-              <div className='text-sm text-muted-foreground truncate mt-0.5'>
-                {subtitle}
+            <div className='min-w-0'>
+              <div className='flex items-center gap-1'>
+                <h2 className='text-lg font-semibold text-foreground truncate'>{heading}</h2>
+                {config.badge && item && (
+                  <HeaderBadge item={item} badge={config.badge} text={text} className='ml-2 shrink-0' />
+                )}
               </div>
-            )}
-            {badgesLine}
+              {subtitle && (
+                // div, not p: a ReactNode subtitle may hold block elements
+                <div className='text-sm text-muted-foreground truncate mt-0.5'>{subtitle}</div>
+              )}
+              {badgesLine}
+            </div>
           </div>
+
+          {hasActions && (
+            <div data-slot='dialog-header-actions' className={HEADER_ACTIONS}>
+              {actions}
+            </div>
+          )}
         </div>
 
-        {hasActions && (
-          // mr-4 clears the dialog's close button, unless StatsRow (which has it) follows
-          <div
-            data-slot='dialog-header-actions'
-            className={cn(HEADER_ACTIONS, !hasStats && 'mr-4')}
-          >
-            {actions}
-          </div>
-        )}
-
-        {/* Right: Stats inline (scrollable, wraps below on small screens) */}
         {config.stats && item && <StatsRow item={item} stats={config.stats} />}
       </div>
     </div>

@@ -293,6 +293,9 @@ button), set `headerActionsMode='append'` on the provider: the dialog's own acti
 then the default. `actions: null` still hides everything, and own actions that render nothing
 for a record leave the default alone.
 
+The title, its badge and the subtitle come first: stats that do not fit beside them in the dialog go to a
+line of their own below.
+
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
   on their own — in a form they would repeat the fields being edited.

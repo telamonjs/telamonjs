@@ -85,7 +85,7 @@ export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
   if (visibleItems.length === 0) return null
 
   return (
-    <div className='flex items-stretch gap-2 overflow-x-auto scrollbar-hide mr-6'>
+    <div className='flex items-stretch gap-2 overflow-x-auto scrollbar-hide'>
       {visibleItems.map((statItem, i) => (
         <StatCardInline key={i} item={item} stat={statItem} text={text} />
       ))}
