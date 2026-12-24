@@ -4,6 +4,7 @@ import { useState, useRef } from 'react'
 import { Trash2, Upload, FileText, Download } from 'lucide-react'
 import { Button } from '../ui/button'
 import { logger } from '../utils/logger'
+import { isOpenableUrl } from '../utils/openable-url'
 import { useTelamonjsT } from '../i18n/use-t'
 
 interface FileFieldProps {
@@ -28,14 +29,8 @@ interface FileFieldProps {
   id?: string
 }
 
-/** Only http(s), blob: and relative URLs are opened: a stored `javascript:` value never runs. */
-function isOpenableUrl(url: string): boolean {
-  try {
-    return ['http:', 'https:', 'blob:'].includes(new URL(url, window.location.href).protocol)
-  } catch {
-    return false
-  }
-}
+/** The download may also be a `blob:` URL. */
+const FILE_PROTOCOLS = ['http:', 'https:', 'blob:']
 
 export const FileField = ({ field, id }: FileFieldProps) => {
   const t = useTelamonjsT()
@@ -147,7 +142,7 @@ export const FileField = ({ field, id }: FileFieldProps) => {
     if (!uploadedUrl) return
     const resolved = field.resolveUrl?.(uploadedUrl) ?? uploadedUrl
     if (typeof resolved === 'string') {
-      if (isOpenableUrl(resolved)) window.open(resolved, '_blank')
+      if (isOpenableUrl(resolved, FILE_PROTOCOLS)) window.open(resolved, '_blank')
       else setError(t('form.downloadFileError'))
       return
     }
@@ -156,7 +151,7 @@ export const FileField = ({ field, id }: FileFieldProps) => {
     const tab = window.open('', '_blank')
     resolved.then(
       url => {
-        if (!isOpenableUrl(url)) {
+        if (!isOpenableUrl(url, FILE_PROTOCOLS)) {
           tab?.close()
           setError(t('form.downloadFileError'))
           return

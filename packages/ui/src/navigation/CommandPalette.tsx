@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Search } from 'lucide-react'
 import { cn } from '../utils'
 import { fold } from '../utils/fold'
+import { isOpenableUrl } from '../utils/openable-url'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
@@ -65,7 +66,8 @@ export interface CommandPaletteItem {
   onSelect?: () => void
 
   /**
-   * Href for navigation items
+   * Href for navigation items. Ctrl/Cmd+Enter, Ctrl/Cmd+click and a middle click
+   * open it in another tab (http(s) and relative ones), without running `onSelect`.
    */
   href?: string
 
@@ -140,6 +142,13 @@ interface Option {
   value: string
   label: string
   heading: string
+}
+
+/** Opens the item's `href` in another tab; `false` when it has none that may be opened. */
+function openInNewTab({ href }: CommandPaletteItem): boolean {
+  if (!href || !isOpenableUrl(href)) return false
+  window.open(href, '_blank', 'noopener')
+  return true
 }
 
 /** Two groups may hold the same id: the repeated ones get a number, so that cmdk selects one option only. */
@@ -329,6 +338,15 @@ export function CommandPalette({
         <Command
           // filtered and ordered here: cmdk would score by `value`, which is the id
           shouldFilter={false}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
+            const value = e.currentTarget
+              .querySelector('[cmdk-item][aria-selected="true"]')
+              ?.getAttribute('data-value')
+            const option = options.find(o => o.value === value)
+            // prevented, cmdk does not select it
+            if (option && openInNewTab(option.item)) e.preventDefault()
+          }}
           className='[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5'
         >
           <div className='flex items-center border-b px-3'>
@@ -357,6 +375,14 @@ export function CommandPalette({
                       key={value}
                       value={value}
                       onSelect={() => handleSelect(item)}
+                      onClickCapture={e => {
+                        if ((e.ctrlKey || e.metaKey) && openInNewTab(item)) e.stopPropagation()
+                      }}
+                      // no autoscroll on a middle click
+                      onMouseDown={e => e.button === 1 && e.preventDefault()}
+                      onAuxClick={e => {
+                        if (e.button === 1 && !openInNewTab(item)) handleSelect(item)
+                      }}
                       className='flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
                     >
                       {Icon && <Icon className='h-4 w-4' />}

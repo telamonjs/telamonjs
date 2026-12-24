@@ -101,7 +101,7 @@ Press `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) to open (enabled by default).
     badgeTone: { description: 'Color of the badge (default: neutral)', type: "'warning' | 'info'" },
     keywords: { description: 'Extra terms for search matching', type: 'string[]' },
     onSelect: { description: 'Action executed when this item is selected', type: '() => void' },
-    href: { description: 'Navigation URL — data only, consumed by your component-level onSelect', type: 'string' },
+    href: { description: 'Navigation URL — consumed by your component-level onSelect; the palette itself uses it to open the item in another tab', type: 'string' },
     disabled: { description: 'Leaves the item out of the palette', type: 'boolean' },
   }}
 />
@@ -279,6 +279,9 @@ each menu item, and each group with its own `href`, carries its `badge`, its `ba
 - `Cmd+K` / `Ctrl+K` - Toggle palette (configurable via `shortcutKey`)
 - `↓` / `↑` - Move selection
 - `Enter` - Execute selected item
+- `Ctrl+Enter` / `Cmd+Enter` - Open the selected item's `href` in another tab; so do Ctrl/Cmd+click and
+  a middle click. The palette stays open and no `onSelect` runs. An item without an `href` (or with one that is not
+  `http(s)` or relative) does what a plain `Enter` does
 - `Esc` - Close palette
 
 ---
