@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0
+
+### Minor Changes
+
+- c6fe270: Each entry of `GET /v1/queue/health` has `failureStreak`: `{ count, since, atLeast }`, the jobs that failed in a row after the last completed one, however long ago (a daily job that failed at night still shows it in the morning). A job counts once, not once per attempt, and `atLeast` says retention may have dropped older failures. It is `null` when the latest outcome is a success, and when no completed job is retained (`removeOnComplete: true`, or a queue that never succeeded). `status` and the Prometheus gauges do not change.
+
+### Patch Changes
+
+- fd91686: `GET /v1/queue/history` and `/history/all` list the runs by when they ended, newest first. They were ordered by when the job was created, so a delayed or retried job showed out of place and could fall off the page.
+
 ## 1.10.0
 
 ### Minor Changes

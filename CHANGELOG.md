@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.76.0, queue 1.11.0 (2026-12-24)
+
+- `@telamonjs/ui` jobs dashboard: a queue opens in place and shows the last error, the last runs, the failures in a row and since when, with "Run now", "View log" and a button of your own (`rowAction`). Filters with counts: "Needs attention", "Up to date", "Paused" and "All". A queue whose latest outcome is a failure reads "Failing" however old it is; before, it read "OK" one hour later. Below `lg` the Real-time tab scrolls as one page.
+- `@telamonjs/queue` `failureStreak` in `GET /v1/queue/health`, which the failures in a row above need; `status` and the Prometheus gauges do not change. The history lists the runs by when they ended, not by when the job was created.
+
 ## ui 1.75.0, cli 1.30.0 (2026-12-24)
 
 **Read before updating.** Defaults that change in every app: an empty list also shows the create button; the `size` of a column now takes effect; a labelled row action is named "Approve John" or "Approve", no longer "Approve item"; low-priority header actions leave for the "⋯" menu before the badges wrap; Cmd/Ctrl+K runs `navigation.onSearch`; on the second-factor step an error that is not about the code goes back to the password. Raise exact `@radix-ui/*` pins to the ones in the template.
