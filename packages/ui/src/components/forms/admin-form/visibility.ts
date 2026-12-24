@@ -1,3 +1,4 @@
+import type { FieldValues, Resolver } from 'react-hook-form'
 import type { FormField, FormSection } from '../../../types/forms/admin-form'
 
 /** Flatten a section's fields (flat array or row-of-arrays) into FormField[]. */
@@ -11,7 +12,8 @@ function flattenSectionFields(fields: FormSection['fields']): FormField[] {
 /**
  * Names of every field currently hidden by a `visibleWhen` predicate — its
  * own, or its section's (a hidden section hides all of its fields). Used to
- * strip hidden fields from validation errors and from submitted values.
+ * strip hidden fields from validation errors and from submitted values. A name
+ * that a visible field also has (two variants of one field) is not hidden.
  */
 export function collectHiddenFieldNames(
   config: {
@@ -21,11 +23,14 @@ export function collectHiddenFieldNames(
   values: Record<string, unknown>
 ): Set<string> {
   const hidden = new Set<string>()
+  const visible = new Set<string>()
 
   const visit = (fields: FormField[], sectionHidden: boolean) => {
     for (const field of fields) {
       if (sectionHidden || (field.visibleWhen && !field.visibleWhen(values))) {
         hidden.add(field.name)
+      } else {
+        visible.add(field.name)
       }
     }
   }
@@ -38,6 +43,7 @@ export function collectHiddenFieldNames(
     )
     visit(flattenSectionFields(section.fields), sectionHidden)
   }
+  for (const name of visible) hidden.delete(name)
 
   return hidden
 }
@@ -95,4 +101,32 @@ export function stripHiddenErrors<E extends Record<string, unknown>>(
   if (hidden.size === 0) return errors
   for (const name of hidden) deleteAtPath(errors, name)
   return errors
+}
+
+/**
+ * `resolver` without the errors of hidden fields: a field or section hidden by `visibleWhen` must
+ * not block the submit even when the consumer's schema requires it.
+ */
+export function ignoreHiddenErrors(
+  resolver: Resolver<FieldValues>,
+  config: Parameters<typeof collectHiddenFieldNames>[0]
+): Resolver<FieldValues> {
+  return async (values, context, options) => {
+    const result = await resolver(values, context, options)
+    const hadErrors = Object.keys(result.errors).length > 0
+    if (!hadErrors) return result // clean success: keep zod's transformed values
+
+    const hidden = collectHiddenFieldNames(config, values)
+    if (hidden.size === 0) return result // real errors, nothing to strip
+
+    // Mutated in place: `result.errors` is a fresh object from this same
+    // resolver call, not RHF's committed state.
+    stripHiddenErrors(result.errors as Record<string, unknown>, hidden)
+
+    // Every error belonged to a hidden field — all clear. zodResolver's error
+    // branch always returns `values: {}`, so hand back the raw submitted values
+    // instead (hidden fields are stripped later, before they reach the consumer).
+    if (Object.keys(result.errors).length === 0) return { values, errors: {} }
+    return result
+  }
 }

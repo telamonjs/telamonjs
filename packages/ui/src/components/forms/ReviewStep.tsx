@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card'
 import { Button } from '../../ui/button'
 import { Edit2 } from 'lucide-react'
-import type { FormSection } from '../../types/forms/admin-form'
+import type { FormField, FormSection } from '../../types/forms/admin-form'
 import type { I18nText } from '../../i18n/msg'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
@@ -96,8 +96,11 @@ export function ReviewStep({ data, steps, onEdit, formatValue }: ReviewStepProps
       </div>
 
       {steps.map((step, stepIndex) => {
+        const isVisible = (item: Pick<FormSection, 'visibleWhen'>) =>
+          !item.visibleWhen || item.visibleWhen(data)
+
         // Get fields from all sections of this step
-        const allFields = step.sections.flatMap(section => {
+        const allFields = step.sections.filter(isVisible).flatMap(section => {
           // Handle both flat and nested field arrays
           if (Array.isArray(section.fields[0])) {
             return (section.fields as unknown[][]).flat()
@@ -111,6 +114,7 @@ export function ReviewStep({ data, steps, onEdit, formatValue }: ReviewStepProps
             field &&
             typeof field === 'object' &&
             'name' in field &&
+            isVisible(field as FormField) &&
             data[field.name as string] !== undefined &&
             data[field.name as string] !== null &&
             data[field.name as string] !== ''

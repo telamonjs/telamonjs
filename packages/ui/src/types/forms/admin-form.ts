@@ -193,7 +193,7 @@ export interface FormField<TValue = unknown> {
    *
    * A hidden field is dropped from both validation errors and the submitted
    * values (JSON or FormData) — the consumer's Zod schema does NOT need to
-   * mark it `.optional()` for this to work.
+   * mark it `.optional()` for this to work. The same in `WizardForm`, across its steps.
    *
    * @example
    * ```tsx
@@ -306,7 +306,8 @@ export interface FormSection {
    * `FormField.visibleWhen` (reactive, hidden fields dropped from
    * validation/submit). Only supported in the default (non-`useTabs`)
    * multi-section layout; tabs are rendered statically, so use per-field
-   * `visibleWhen` inside a tab instead.
+   * `visibleWhen` inside a tab instead. `WizardForm` skips a step whose sections
+   * are all hidden.
    */
   visibleWhen?: (values: Record<string, unknown>) => boolean
 }

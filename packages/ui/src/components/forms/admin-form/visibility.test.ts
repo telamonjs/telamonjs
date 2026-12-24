@@ -49,6 +49,14 @@ describe('collectHiddenFieldNames', () => {
     ).toEqual(new Set(['percentualPPI', 'percentualPCD']))
   })
 
+  it('keeps a name that another, visible field also has', () => {
+    const sections: FormSection[] = [
+      { label: 'Company', visibleWhen: () => false, fields: [{ name: 'address', label: 'Address', type: 'text' }] },
+      { label: 'Person', fields: [{ name: 'address', label: 'Address', type: 'text' }] },
+    ]
+    expect(collectHiddenFieldNames({ sections }, {})).toEqual(new Set())
+  })
+
   it('flattens row-structured section fields ([][]) before evaluating', () => {
     const sections: FormSection[] = [
       {

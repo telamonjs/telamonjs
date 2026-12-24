@@ -8,6 +8,7 @@ import {
   type DefaultValues,
   type FieldValues,
   type Resolver,
+  type UseFormReturn,
 } from 'react-hook-form'
 import type { z } from 'zod'
 import { Button } from '../../ui/button'
@@ -22,6 +23,12 @@ import {
   AdminFormRenderer,
   type AdminFormRendererProps,
 } from './AdminFormRenderer'
+import { ConditionalField } from './admin-form/conditional-field'
+import {
+  collectHiddenFieldNames,
+  ignoreHiddenErrors,
+  omitHiddenFields,
+} from './admin-form/visibility'
 import type { FormField, FormSection } from '../../types/forms/admin-form'
 import { toast } from 'sonner'
 import { logger } from '../../utils/logger'
@@ -54,7 +61,7 @@ function WizardStepFields({
 }: {
   fields: FormField[] | FormField[][]
   grid: string
-  form: ReturnType<typeof useForm>
+  form: UseFormReturn<FieldValues>
 }) {
   const text = useText()
   const flatFields = Array.isArray(fields[0])
@@ -68,7 +75,7 @@ function WizardStepFields({
           | { message?: string }
           | undefined
 
-        return (
+        const element = (
           <div
             key={field.name}
             className={cn('space-y-2', field.span && colSpanClass(field.span))}
@@ -99,10 +106,22 @@ function WizardStepFields({
             )}
           </div>
         )
+        return field.visibleWhen ? (
+          <ConditionalField key={field.name} form={form} visibleWhen={field.visibleWhen}>
+            {() => element}
+          </ConditionalField>
+        ) : (
+          element
+        )
       })}
     </div>
   )
 }
+
+/** Every section hidden by `visibleWhen`: the wizard skips the step. */
+const isStepHidden = (step: WizardStep, values: Record<string, unknown>) =>
+  step.sections.length > 0 &&
+  step.sections.every(section => section.visibleWhen && !section.visibleWhen(values))
 
 export function WizardForm<T extends Record<string, unknown>>({
   steps,
@@ -121,7 +140,6 @@ export function WizardForm<T extends Record<string, unknown>>({
   const t = useTelamonjsT()
   const text = useText()
   const { time: formatTime } = useFormat()
-  const [currentStep, setCurrentStep] = useState(0)
   const [isPending, startTransition] = useTransition()
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
 
@@ -133,6 +151,9 @@ export function WizardForm<T extends Record<string, unknown>>({
     hasDraft: checkHasDraft,
     lastSaved,
   } = useFormDraft<T>(draftKey || 'wizard-form', initialData)
+  const [currentStep, setCurrentStep] = useState(() =>
+    Math.max(0, steps.findIndex(step => !isStepHidden(step, draft)))
+  )
 
   // Show toast if draft exists on mount (once per draftKey; `checkHasDraft`
   // and `t` are intentionally read from the first render of each key).
@@ -146,10 +167,9 @@ export function WizardForm<T extends Record<string, unknown>>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once per draftKey, not on every identity change
   }, [draftKey])
 
+  const allSections = steps.flatMap(step => step.sections)
   const currentStepConfig = steps[currentStep]
   const isReviewStep = showReview && currentStep === steps.length
-  const isLastStep = currentStep === steps.length - 1
-  const isFirstStep = currentStep === 0
 
   // Form for current step
   // `WizardStep.validation` is a zod schema typed `unknown`; zodResolver v5
@@ -158,11 +178,29 @@ export function WizardForm<T extends Record<string, unknown>>({
   const form = useForm<FieldValues>({
     defaultValues: draft as DefaultValues<FieldValues>,
     resolver: currentStepConfig?.validation
-      ? (zodResolver(
-          currentStepConfig.validation as z.ZodType & { _def: { typeName: string } }
-        ) as Resolver<FieldValues>)
+      ? ignoreHiddenErrors(
+          zodResolver(
+            currentStepConfig.validation as z.ZodType & { _def: { typeName: string } }
+          ) as Resolver<FieldValues>,
+          { sections: allSections }
+        )
       : undefined,
   })
+
+  // The steps on screen, by their index in `steps`. Every change of a value
+  // renders the wizard again (`updateDraft` below), so this never goes stale.
+  const formValues = form.getValues()
+  const shownSteps = steps
+    .map((_, index) => index)
+    .filter(index => index === currentStep || !isStepHidden(steps[index], formValues))
+  const isFirstStep = shownSteps[0] === currentStep
+  const isLastStep = shownSteps[shownSteps.length - 1] === currentStep
+
+  /** What leaves the wizard: a field hidden by `visibleWhen` stays out, as in AdminForm */
+  const visibleValues = () => {
+    const values = form.getValues()
+    return omitHiddenFields(values, collectHiddenFieldNames({ sections: allSections }, values))
+  }
 
   // Update draft when form values change
   useEffect(() => {
@@ -198,7 +236,7 @@ export function WizardForm<T extends Record<string, unknown>>({
       }
 
       // Execute onExit if defined — may be sync or async
-      const formData = form.getValues()
+      const formData = visibleValues()
       if (currentStepConfig.onExit) {
         const canProceed = await currentStepConfig.onExit(formData)
         if (canProceed === false) {
@@ -209,8 +247,8 @@ export function WizardForm<T extends Record<string, unknown>>({
       // Mark step as completed
       setCompletedSteps(prev => new Set([...prev, currentStep]))
 
-      // Move to next step
-      const nextStep = currentStep + 1
+      // Move to the next step that shows something (else the review)
+      const nextStep = shownSteps.find(index => index > currentStep) ?? steps.length
       setCurrentStep(nextStep)
 
       // Execute onEnter for next step
@@ -222,11 +260,12 @@ export function WizardForm<T extends Record<string, unknown>>({
   }
 
   const handleBack = () => {
-    if (isFirstStep) return
-    setCurrentStep(currentStep - 1)
+    const previous = shownSteps.filter(index => index < currentStep).pop()
+    if (previous !== undefined) setCurrentStep(previous)
   }
 
-  const handleStepClick = (stepIndex: number) => {
+  const handleStepClick = (position: number) => {
+    const stepIndex = shownSteps[position] ?? steps.length
     // Can navigate to completed steps or current step
     if (completedSteps.has(stepIndex) || stepIndex === currentStep) {
       setCurrentStep(stepIndex)
@@ -236,7 +275,7 @@ export function WizardForm<T extends Record<string, unknown>>({
   const handleSubmit = async () => {
     startTransition(async () => {
       try {
-        const formData = form.getValues() as T
+        const formData = visibleValues() as T
         await onSubmit(formData)
         clearDraft()
         toast.success(t('form.submitSuccess'))
@@ -251,11 +290,11 @@ export function WizardForm<T extends Record<string, unknown>>({
 
   // Generate stepper config
   const stepperConfig: StepConfig[] = [
-    ...steps.map((step, index) => ({
-      id: step.id,
-      title: step.title,
-      description: step.description,
-      icon: step.icon,
+    ...shownSteps.map(index => ({
+      id: steps[index].id,
+      title: steps[index].title,
+      description: steps[index].description,
+      icon: steps[index].icon,
       status: (completedSteps.has(index)
         ? 'completed'
         : index === currentStep
@@ -285,7 +324,7 @@ export function WizardForm<T extends Record<string, unknown>>({
       <div className='bg-card p-6 rounded-lg shadow-sm border border-border'>
         <Stepper
           steps={stepperConfig}
-          currentStep={currentStep}
+          currentStep={isReviewStep ? shownSteps.length : shownSteps.indexOf(currentStep)}
           onStepClick={handleStepClick}
           orientation={orientation}
           allowSkip={false}
@@ -327,30 +366,39 @@ export function WizardForm<T extends Record<string, unknown>>({
                 only because file/image field types read useFormContext(). */}
             <FormProvider {...form}>
               <form className='space-y-6'>
-                {currentStepConfig.sections.map((section: FormSection, idx) => (
-                  <div key={idx} className='space-y-4'>
-                    <div className='flex items-center gap-2'>
-                      {section.icon && (
-                        <span className='text-muted-foreground'>
-                          {section.icon}
-                        </span>
+                {currentStepConfig.sections.map((section: FormSection, idx) => {
+                  const element = (
+                    <div key={idx} className='space-y-4'>
+                      <div className='flex items-center gap-2'>
+                        {section.icon && (
+                          <span className='text-muted-foreground'>
+                            {section.icon}
+                          </span>
+                        )}
+                        <h3 className='text-lg font-semibold text-foreground'>
+                          {text(section.label)}
+                        </h3>
+                      </div>
+                      {section.description && (
+                        <p className='text-sm text-muted-foreground mb-4'>
+                          {text(section.description)}
+                        </p>
                       )}
-                      <h3 className='text-lg font-semibold text-foreground'>
-                        {text(section.label)}
-                      </h3>
+                      <WizardStepFields
+                        fields={section.fields}
+                        grid={section.grid || '2'}
+                        form={form}
+                      />
                     </div>
-                    {section.description && (
-                      <p className='text-sm text-muted-foreground mb-4'>
-                        {text(section.description)}
-                      </p>
-                    )}
-                    <WizardStepFields
-                      fields={section.fields}
-                      grid={section.grid || '2'}
-                      form={form}
-                    />
-                  </div>
-                ))}
+                  )
+                  return section.visibleWhen ? (
+                    <ConditionalField key={idx} form={form} visibleWhen={section.visibleWhen}>
+                      {() => element}
+                    </ConditionalField>
+                  ) : (
+                    element
+                  )
+                })}
               </form>
             </FormProvider>
           </div>

@@ -302,6 +302,97 @@ describe('WizardForm', () => {
     })
   })
 
+  describe('visibleWhen', () => {
+    const isCompany = (values: Record<string, unknown>) => values.kind === 'company'
+    const steps: WizardStep[] = [
+      {
+        id: 'who',
+        title: 'Who',
+        sections: [
+          {
+            label: 'Customer',
+            fields: [
+              { name: 'kind', label: 'Kind', type: 'text' },
+              { name: 'taxId', label: 'Tax ID', type: 'text', visibleWhen: isCompany },
+            ],
+          },
+          { label: 'Contract', visibleWhen: isCompany, fields: [{ name: 'contract', label: 'Contract number', type: 'text' }] },
+        ],
+        validation: z.object({
+          kind: z.string().min(1),
+          taxId: z.string({ message: 'Tax ID is required' }),
+          contract: z.string({ message: 'Contract is required' }),
+        }),
+      },
+      {
+        id: 'partners',
+        title: 'Partners',
+        sections: [{ label: 'Partners', visibleWhen: isCompany, fields: [{ name: 'partner', label: 'Partner', type: 'text' }] }],
+        onEnter: vi.fn(),
+      },
+      { id: 'city', title: 'City', sections: [{ label: 'City', fields: [{ name: 'city', label: 'City', type: 'text' }] }] },
+    ]
+    const next = () => user.click(screen.getByTestId('wizard-next-button'))
+    const heading = (name: string) => screen.findByRole('heading', { name, level: 2 })
+
+    it('a hidden field or section is not rendered, nor validated', async () => {
+      renderWizard({ steps, initialData: { kind: 'person' } })
+      expect(screen.queryByLabelText('Tax ID')).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Contract' })).not.toBeInTheDocument()
+      await next()
+      expect(await heading('City')).toBeInTheDocument()
+    })
+
+    it('shows them as the values change, and then validates them', async () => {
+      renderWizard({ steps })
+      await user.type(screen.getByLabelText('Kind'), 'company')
+      expect(screen.getByLabelText('Tax ID')).toBeInTheDocument()
+      expect(screen.getByLabelText('Contract number')).toBeInTheDocument()
+      await next()
+      expect(await screen.findByText('Tax ID is required')).toBeInTheDocument()
+      expect(await heading('Who')).toBeInTheDocument()
+    })
+
+    it('skips a step with every section hidden, forward, back and in the stepper', async () => {
+      const onStepChange = vi.fn()
+      renderWizard({ steps, onStepChange, initialData: { kind: 'person' } })
+      expect(screen.queryByTestId('stepper-step-partners')).not.toBeInTheDocument()
+      await next()
+      await heading('City')
+      expect(steps[1].onEnter).not.toHaveBeenCalled()
+      expect(onStepChange).toHaveBeenLastCalledWith(2)
+      await user.click(screen.getByTestId('wizard-back-button'))
+      expect(await heading('Who')).toBeInTheDocument()
+      await next()
+      await heading('City')
+      await user.click(screen.getByTestId('stepper-step-who'))
+      expect(await heading('Who')).toBeInTheDocument()
+    })
+
+    it('starts on the first step that shows something', () => {
+      renderWizard({ steps: steps.slice(1), initialData: { kind: 'person' } })
+      expect(screen.getByRole('heading', { name: 'City', level: 2 })).toBeInTheDocument()
+      expect(screen.getByTestId('wizard-back-button')).toBeDisabled()
+    })
+
+    it('a hidden value reaches neither the review, nor onExit, nor onSubmit', async () => {
+      const onExit = vi.fn(() => true)
+      const { onSubmit } = renderWizard({
+        steps: [{ ...steps[0], onExit }, ...steps.slice(1)],
+        initialData: { kind: 'person', taxId: '123', contract: 'C-9', partner: 'Acme' },
+      })
+      await next()
+      expect(onExit).toHaveBeenCalledWith({ kind: 'person' })
+      await heading('City')
+      await user.type(screen.getByLabelText('City'), 'Natal')
+      await next()
+      await user.click(await screen.findByTestId('wizard-submit-button'))
+      expect(screen.queryByText('Tax ID')).not.toBeInTheDocument()
+      expect(screen.queryByText('Acme')).not.toBeInTheDocument()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ kind: 'person', city: 'Natal' }))
+    })
+  })
+
   describe('Edge Cases (draft persistence)', () => {
     it('shows the draft-restored toast once, not on later keystrokes', async () => {
       localStorage.setItem(

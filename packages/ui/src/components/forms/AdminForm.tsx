@@ -63,8 +63,8 @@ import type { AdminFormRenderContext } from './admin-form/field-renderer'
 import { ConditionalField } from './admin-form/conditional-field'
 import {
   collectHiddenFieldNames,
+  ignoreHiddenErrors,
   omitHiddenFields,
-  stripHiddenErrors,
 } from './admin-form/visibility'
 
 // ============================================================================
@@ -300,43 +300,13 @@ export function AdminForm<T extends Record<string, unknown>>({
   // React Hook Form with optional Zod validation
   // Note: zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
   // zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
-  //
-  // A field/section hidden by `visibleWhen` must not block submission even
-  // when the consumer's schema requires it (aplicarCotas=false hides 6
-  // percentage fields the schema still marks required) — the zod resolver
-  // still runs normally, but errors on currently-hidden fields are dropped
-  // from its result before RHF sees them.
-  const zodRes: Resolver<FieldValues> | undefined = validation
-    ? (zodResolver(
-        validation as typeof validation & { _def: { typeName: string } }
-      ) as Resolver<FieldValues>)
-    : undefined
-
-  const resolver: Resolver<FieldValues> | undefined = zodRes
-    ? async (values, context, options) => {
-        const result = await zodRes(values, context, options)
-        const hadErrors = Object.keys(result.errors).length > 0
-        if (!hadErrors) return result // clean success: keep zod's transformed values
-
-        const hidden = collectHiddenFieldNames(
-          { fields, sections },
-          values as Record<string, unknown>
-        )
-        if (hidden.size === 0) return result // real errors, nothing to strip
-
-        // Mutated in place: `result.errors` is a fresh object from this same
-        // zodRes() call, not RHF's committed state.
-        stripHiddenErrors(result.errors as Record<string, unknown>, hidden)
-
-        if (Object.keys(result.errors).length === 0) {
-          // Every error belonged to a hidden field — all clear. zodResolver's
-          // error branch always returns `values: {}`, so hand back the raw
-          // submitted values instead (hidden fields are stripped later, in
-          // handleSubmit, before they reach the consumer).
-          return { values, errors: {} as Record<string, never> }
-        }
-        return result
-      }
+  const resolver: Resolver<FieldValues> | undefined = validation
+    ? ignoreHiddenErrors(
+        zodResolver(
+          validation as typeof validation & { _def: { typeName: string } }
+        ) as Resolver<FieldValues>,
+        { fields, sections }
+      )
     : undefined
 
   // `minDate`/`maxDate` of date fields are validated here too (typed values),
