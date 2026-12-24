@@ -90,6 +90,7 @@ first open, so a list that never opens one never pays for the form code.
 | `useTabs` | create, edit | Force tabs on or off (default: automatic) |
 | `submitText` | create, edit | Label of the submit button (`I18nText`). Default: localized "Create" / "Save" |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
+| `submitActions` | create | More submit buttons ("Publish", "Save and new") — see [More submit buttons](#more-submit-buttons-submitactions) |
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
 | `renderContent` | view | The dialog body |
 | `portal` | view | Grid launcher + rail instead of `renderContent` — see [Portal view](#portal-view-6-sections) |
@@ -370,6 +371,32 @@ right: `paddingRight: 'var(--dialog-nav, 0px)'`.
 - Sections with `editOnly: true` and fields of `type: 'crud'` are left out — nested rows
   need a parent id that does not exist yet.
 - On success the dialog closes first; the list refresh runs in the background.
+
+### More submit buttons (`submitActions`)
+
+```tsx
+create: {
+  title: 'New article',
+  defaultValues: { status: 'draft' },
+  submitActions: [
+    { label: 'Save and new', keepOpen: true },
+    { label: 'Save and open', onSuccess: article => article && router.push(`/admin/articles/${article.id}`) },
+    { label: 'Publish', values: { status: 'published' }, permission: 'articles.publish' },
+  ],
+}
+```
+
+They come before the main button, which Enter keeps using. One submit runs at a time and only the
+pressed button shows the spinner.
+
+- `values` are written over the form's **before** validation, for that submit only: a rule such as
+  "published needs a date" sees them. The zod schema has to know the keys, or it strips them.
+- `onSuccess` runs after the dialog closed, with the `data` your create mutation resolves. It is
+  `undefined` when the mutation resolves none, so check it before you use the id. Not called when the
+  create fails.
+- `keepOpen` refreshes the list and starts a new form: the default values, the focus on the first
+  field, and a message (the mutation's `message`, else "Item created").
+- `permission` hides the button, checked like the actions of the list.
 
 Give each section an `icon` and an optional `description` — they show up in the tabs:
 

@@ -22,6 +22,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
 import type { ViewDialogNavigation } from '../../components/dialog/DialogNavigation'
 import type {
+  DialogSubmitAction,
   FormSection,
   FormActionResult,
 } from '../../components/forms/AdminForm'
@@ -88,6 +89,8 @@ interface ListPageDialogsProps<TData> {
   // CreateDialog
   createDialogOpen: boolean
   setCreateDialogOpen: (open: boolean) => void
+  /** Before the `onSuccess` of a submit action, which may navigate */
+  dropCreateFromUrl?: () => void
   createSubmitValues: (
     values: Record<string, unknown>
   ) => Promise<FormActionResult<TData & Record<string, unknown>>>
@@ -125,6 +128,7 @@ export function ListPageDialogs<TData>({
   handleViewDialogDelete,
   createDialogOpen,
   setCreateDialogOpen,
+  dropCreateFromUrl,
   createSubmitValues,
   handleRefresh,
 }: ListPageDialogsProps<TData>) {
@@ -210,6 +214,20 @@ export function ListPageDialogs<TData>({
   )
   const footerDelete = footerAction(Boolean(standard?.delete), standard?.delete)
 
+  // Checked here, with the checker of the list
+  const submitActions = dialogs?.create?.submitActions
+    ?.filter(a =>
+      actionGranted(a.permission, actionsConfig?.userPermissions, actionsConfig?.can, providerCan)
+    )
+    .map(a => ({
+      ...a,
+      permission: undefined,
+      onSuccess: (record: TData | undefined) => {
+        if (a.onSuccess && !a.keepOpen) dropCreateFromUrl?.()
+        a.onSuccess?.(record)
+      },
+    })) as DialogSubmitAction<DialogData>[] | undefined
+
   return (
     <Suspense fallback={null}>
       {/* Integrated EditDialog */}
@@ -262,6 +280,7 @@ export function ListPageDialogs<TData>({
           title={resolveDialogTitle(dialogs.create.title, text)}
           description={text(dialogs.create.description)}
           submitText={text(dialogs.create.submitText)}
+          submitActions={submitActions}
           renderHeader={
             // CreateDialog headers render without item data
             dialogs.create.renderHeader as (() => ReactNode) | undefined
@@ -275,9 +294,8 @@ export function ListPageDialogs<TData>({
           defaultValues={dialogs.create.defaultValues}
           onFieldChange={form?.onFieldChange}
           onSuccess={() => {
-            // Close first; the refresh runs in the background and its failure is
-            // only logged (the record was already created).
-            setCreateDialogOpen(false)
+            // The dialog closes without waiting: the refresh runs in the background and
+            // its failure is only logged (the record was already created).
             handleRefresh().catch(err =>
               logger.error('[ListPage] refresh after create failed', {
                 error: err instanceof Error ? err : String(err),

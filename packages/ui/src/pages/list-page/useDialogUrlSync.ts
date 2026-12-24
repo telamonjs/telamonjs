@@ -104,7 +104,7 @@ export function useDialogUrlSync({
   state,
   dispatch,
   rootRef,
-}: UseDialogUrlSyncParams): void {
+}: UseDialogUrlSyncParams): { dropCreate: () => void } {
   const { getParam, setParams } = useUrlSync()
 
   const hasAnyParam = Boolean(params.view || params.edit || params.create)
@@ -218,4 +218,14 @@ export function useDialogUrlSync({
     // re-run the effect, so it can't cancel a pending deferred close either.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desiredFromUrl.type, desiredFromUrl.id, state, hasAnyParam])
+
+  // The create dialog is closing and the app is about to navigate (`submitActions`): off the
+  // address now, without a navigation. The deferred write above would cancel theirs in Next.
+  const dropCreate = () => {
+    const url = new URL(window.location.href)
+    if (!params.create || !url.searchParams.has(params.create)) return
+    url.searchParams.delete(params.create)
+    window.history.replaceState(null, '', url)
+  }
+  return { dropCreate }
 }

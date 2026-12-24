@@ -1,7 +1,7 @@
 'use client'
 
 import { AdminForm } from './AdminForm'
-import type { FormField, FormSection, FormActionResult } from './AdminForm'
+import type { AdminFormProps, FormField, FormSection, FormActionResult } from './AdminForm'
 import { z } from 'zod'
 import { useEffect } from 'react'
 import { createFormDebugLogger } from '../../utils/debug/debug-logger'
@@ -19,7 +19,9 @@ export interface CreateFormProps<T = Record<string, unknown>> {
   submitText?: string
   cancelAction?: () => void
   validation?: z.ZodType
-  onSuccess?: (result: FormActionResult<T>) => void | Promise<void>
+  onSuccess?: AdminFormProps<T>['onSuccess']
+  /** @internal CreateDialog's */
+  submitActions?: AdminFormProps<T>['submitActions']
   grid?: string
   useTabs?: boolean
   hideButtons?: boolean
@@ -67,6 +69,7 @@ export function CreateForm<T extends Record<string, unknown>>({
   cancelAction,
   validation,
   onSuccess,
+  submitActions,
   grid,
   useTabs = false, // Default false to simplify creation
   hideButtons,
@@ -204,6 +207,7 @@ export function CreateForm<T extends Record<string, unknown>>({
       cancelAction={cancelAction}
       validation={validation}
       onSuccess={onSuccess}
+      submitActions={submitActions}
       grid={grid}
       useTabs={useTabs}
       hideButtons={hideButtons}

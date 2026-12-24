@@ -229,8 +229,9 @@ describe('Create/Edit/View dialogs (7.10)', () => {
     const form = content.querySelector('form')!
     const formRoot = form.parentElement!
     expect(formRoot.className).toContain('min-h-0')
-    expect(formRoot.parentElement!.className).toMatch(/min-h-0/)
-    expect(formRoot.parentElement!.className).toContain('flex-col')
+    const body = formRoot.parentElement!.closest(':not(.contents)')! // that one has no box
+    expect(body.className).toMatch(/min-h-0/)
+    expect(body.className).toContain('flex-col')
   })
 
   it('EditDialog headerConfig + single section: body is a flex column with min-h-0', async () => {

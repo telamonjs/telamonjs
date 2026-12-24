@@ -424,6 +424,7 @@ export function ListPage<TData>({
     selectedViewEntityId,
     createDialogOpen,
     setCreateDialogOpen,
+    dropCreate,
     openEditForRow,
     openViewForRow,
     viewAnother,
@@ -643,6 +644,7 @@ export function ListPage<TData>({
         handleViewDialogDelete={handleViewDialogDelete}
         createDialogOpen={createDialogOpen}
         setCreateDialogOpen={setCreateDialogOpen}
+        dropCreateFromUrl={dropCreate}
         createSubmitValues={createSubmitValues}
         handleRefresh={handleRefresh}
       />

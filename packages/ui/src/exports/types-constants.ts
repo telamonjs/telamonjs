@@ -35,6 +35,7 @@ export type {
   MutationConfig,
   MutationsConfig,
   DialogConfig,
+  CreateDialogConfig,
   DialogsConfig,
   PagesConfig,
   CrudConfig,

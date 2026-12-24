@@ -1,5 +1,6 @@
 'use client'
 
+import type { SyntheticEvent } from 'react'
 import { hasDirtyField } from './dirty-fields'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'react'
@@ -18,6 +19,8 @@ import {
   validateFormSections,
 } from './validators/config-validator'
 import { toast } from 'sonner'
+import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import { actionGranted } from '../data/action-access'
 import { wasToasted } from '../../utils/toasted-error'
 import { getErrorMessage } from '../../utils/error-message'
 import { Button } from '../../ui/button'
@@ -36,6 +39,7 @@ import type {
   FormSection,
   FormActionResult,
   AdminFormProps,
+  DialogSubmitAction,
 } from '../../types/forms/admin-form'
 
 // Re-export types for backward compatibility
@@ -44,6 +48,7 @@ export type {
   FormSection,
   FormActionResult,
   AdminFormProps,
+  DialogSubmitAction,
   IOption,
   CrudListingFn,
   CrudCreateFn,
@@ -63,6 +68,7 @@ import { formResolver } from './admin-form/form-resolver'
 import {
   collectHiddenFieldNames,
   omitHiddenFields,
+  withValues,
 } from './admin-form/visibility'
 
 // ============================================================================
@@ -233,6 +239,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   activeTab,
   validation,
   onSuccess,
+  submitActions,
   id,
   grid,
   useTabs,
@@ -253,6 +260,14 @@ export function AdminForm<T extends Record<string, unknown>>({
   const debugLogger = createFormDebugLogger('AdminForm')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const can = usePermissionChecker()
+  const extraSubmits = submitActions?.filter(a =>
+    actionGranted(a.permission, undefined, undefined, can)
+  )
+  // The submit under way: `{}` for the main button, `{ action }` for one of `submitActions`
+  const submittingRef = useRef<{ action?: DialogSubmitAction<T> } | null>(null)
+  // The button of the last submit (index in `extraSubmits`), for the spinner
+  const [pressed, setPressed] = useState<number | undefined>()
   const [currentSectionIndex, setCurrentSectionIndex] = useState(
     activeTab ? parseInt(activeTab) : 0
   )
@@ -295,7 +310,11 @@ export function AdminForm<T extends Record<string, unknown>>({
     return defaults
   }, [allFormFields])
 
-  const resolver = formResolver(validation, { fields, sections }, t)
+  const baseResolver = formResolver(validation, { fields, sections }, t)
+  const resolver: typeof baseResolver =
+    baseResolver &&
+    ((values, ...rest) =>
+      baseResolver(withValues(values, submittingRef.current?.action?.values), ...rest))
 
   const form = useForm<FieldValues>({
     // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
@@ -444,8 +463,13 @@ export function AdminForm<T extends Record<string, unknown>>({
   }
 
   // Handle form submission
-  const handleSubmit = async (rawValues: FieldValues) => {
+  const handleSubmit = async (
+    formValues: FieldValues,
+    submitAction: DialogSubmitAction<T> | undefined
+  ) => {
     setError(null)
+    // With a resolver they went through it already, and may have been transformed
+    const rawValues = resolver ? formValues : withValues(formValues, submitAction?.values)
 
     // A field/section hidden by `visibleWhen` never reaches the consumer —
     // its stale value (typed before the field was hidden, or a leftover
@@ -459,6 +483,8 @@ export function AdminForm<T extends Record<string, unknown>>({
       { fields, sections },
       { ...form.getValues(), ...(rawValues as Record<string, unknown>) }
     )
+    // What the pressed button sets is not something the person left behind
+    for (const name of Object.keys(submitAction?.values ?? {})) hiddenFieldNames.delete(name)
     const values = omitHiddenFields(
       rawValues as Record<string, unknown>,
       hiddenFieldNames
@@ -582,7 +608,7 @@ export function AdminForm<T extends Record<string, unknown>>({
 
           // Allow customizing behavior after success
           if (onSuccess) {
-            await onSuccess(result)
+            await (submitAction ? onSuccess(result, submitAction) : onSuccess(result))
           } else if (cancelAction) {
             cancelAction()
           } else {
@@ -616,8 +642,36 @@ export function AdminForm<T extends Record<string, unknown>>({
     }
 
     startTransition(async () => {
-      await handleFormSubmission()
+      try {
+        await handleFormSubmission()
+      } finally {
+        submittingRef.current = null
+      }
     })
+  }
+
+  // One submit at a time, whichever the button. Enter comes with no index: the main one.
+  const submit = async (e: SyntheticEvent, index?: number) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (submittingRef.current) return
+    const action = index === undefined ? undefined : extraSubmits?.[index]
+    submittingRef.current = { action }
+    setPressed(index)
+    const run = form.handleSubmit(
+      values => handleSubmit(values, action),
+      errors => {
+        submittingRef.current = null
+        handleInvalid(errors)
+      }
+    )
+    try {
+      await run(e)
+    } catch (err) {
+      // The validation itself broke (an async rule that asks the server)
+      submittingRef.current = null
+      throw err
+    }
   }
 
   // Render context passed to renderFieldGroup/renderField (pure functions
@@ -645,11 +699,7 @@ export function AdminForm<T extends Record<string, unknown>>({
     return (
       <FormProvider {...form}>
         <form
-          onSubmit={e => {
-            e.preventDefault()
-            e.stopPropagation()
-            form.handleSubmit(handleSubmit, handleInvalid)(e)
-          }}
+          onSubmit={submit}
           className={cn(
             'w-full bg-card flex flex-col',
             !flush && 'rounded-2xl shadow-lg border border-border',
@@ -794,6 +844,8 @@ export function AdminForm<T extends Record<string, unknown>>({
             className={cn(
               'flex-shrink-0 flex items-center border-t px-6 py-4 bg-muted/50',
               isMobile ? 'justify-end' : 'justify-between',
+              // Too many to sit beside the navigation: a line of their own
+              extraSubmits?.length && 'flex-wrap gap-y-3',
               footerClassName
             )}
           >
@@ -879,6 +931,9 @@ export function AdminForm<T extends Record<string, unknown>>({
               submitLabel={text(submitText)}
               onCancel={cancelAction}
               fullWidth={inMobileDialog}
+              extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
+              onExtraSubmit={submit}
+              pressed={pressed}
             />
           </div>
         </form>
@@ -894,11 +949,7 @@ export function AdminForm<T extends Record<string, unknown>>({
     >
       <FormProvider {...form}>
         <form
-          onSubmit={e => {
-            e.preventDefault()
-            e.stopPropagation()
-            form.handleSubmit(handleSubmit, handleInvalid)(e)
-          }}
+          onSubmit={submit}
           className={cn(flush ? 'flex-1 flex flex-col min-h-0' : 'space-y-6')}
           noValidate
         >
@@ -993,6 +1044,9 @@ export function AdminForm<T extends Record<string, unknown>>({
                 submitLabel={text(submitText)}
                 onCancel={cancelAction}
                 fullWidth={inMobileDialog}
+                extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
+                onExtraSubmit={submit}
+                pressed={pressed}
               />
             </div>
           )}

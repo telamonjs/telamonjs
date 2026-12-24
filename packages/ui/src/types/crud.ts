@@ -74,7 +74,7 @@ import type { ExportColumn } from '../components/export/ExportButtons'
 import type { FormSection } from './forms/admin-form'
 import type { DialogHeaderConfig } from './dialog-header'
 import type { DialogSize, DialogHeight } from '../utils/spacing'
-import type { FormActionResult } from '../components/forms/AdminForm'
+import type { DialogSubmitAction, FormActionResult } from '../components/forms/AdminForm'
 import type { PortalFooterAction, ViewPortalSection } from '../components/dialog/view-portal-dialog'
 import type { I18nText } from '../i18n/msg'
 
@@ -792,16 +792,25 @@ export interface DialogConfig<T> {
   }
 }
 
+/** The create dialog: every `DialogConfig` option and its own. */
+export interface CreateDialogConfig<T, TResult = T> extends DialogConfig<T> {
+  /**
+   * More submit buttons, before the main one: "Publish" (`values`), "Save and open"
+   * (`onSuccess`), "Save and new" (`keepOpen`). Enter submits with the main one.
+   */
+  submitActions?: DialogSubmitAction<T, TResult>[]
+}
+
 /**
  * Dialogs configuration (optional - for in-page modals)
  */
-export interface DialogsConfig<T> {
+export interface DialogsConfig<T, TResult = T> {
   /** View dialog configuration */
   view?: DialogConfig<T>
   /** Edit dialog configuration */
   edit?: DialogConfig<T>
   /** Create dialog configuration */
-  create?: DialogConfig<T>
+  create?: CreateDialogConfig<T, TResult>
 }
 
 /**
@@ -930,7 +939,7 @@ export interface CrudConfig<T = any, TFormData = T, TResult = T> {
   actionsConfig?: DataTableActionsConfig<T> | false
 
   /** In-page dialogs configuration (optional) */
-  dialogs?: DialogsConfig<T>
+  dialogs?: DialogsConfig<T, TResult>
 
   /** Dedicated pages configuration (optional) */
   pages?: PagesConfig<T>

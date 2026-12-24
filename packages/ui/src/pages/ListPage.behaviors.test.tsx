@@ -750,7 +750,7 @@ describe('ListPage behaviors (characterization)', () => {
   })
 
   describe('Dialog success flows (refresh)', () => {
-    it('refreshes the list and closes the CreateDialog on success', async () => {
+    it('refreshes the list when the CreateDialog reports success (it closes itself)', async () => {
       const { config, queryFn } = makeConfig({
         dialogs: { create: { title: 'Novo' } },
       })
@@ -771,7 +771,6 @@ describe('ListPage behaviors (characterization)', () => {
       await waitFor(() => {
         expect(queryFn.mock.calls.length).toBeGreaterThan(callsBefore)
       })
-      expect(latest(createDialogSpy).open).toBe(false)
     })
 
     it('refreshes the list when the EditDialog reports success', async () => {

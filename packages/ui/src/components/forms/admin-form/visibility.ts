@@ -1,3 +1,4 @@
+import { set } from 'react-hook-form'
 import type { FormField, FormSection } from '../../../types/forms/admin-form'
 
 /** Flatten a section's fields (flat array or row-of-arrays) into FormField[]. */
@@ -75,6 +76,19 @@ function cloneForOmit(value: unknown): unknown {
     return out
   }
   return value
+}
+
+/** Clone of `values` with each key of `over` (a name or a dotted path) set. */
+export function withValues<T extends Record<string, unknown>>(
+  values: T,
+  over: Record<string, unknown> | undefined
+): T {
+  if (!over) return values
+  const clone = cloneForOmit(values) as Record<string, unknown>
+  for (const [name, value] of Object.entries(over)) {
+    if (!name.split('.').some(p => UNSAFE_PATH_SEGMENTS.has(p))) set(clone, name, value)
+  }
+  return clone as T
 }
 
 /** Clone of `values` with every hidden field's path deleted. */

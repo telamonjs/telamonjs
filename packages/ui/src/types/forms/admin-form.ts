@@ -358,6 +358,31 @@ export interface FormActionResult<TData = unknown> {
 }
 
 /**
+ * An extra submit button of the create dialog (`dialogs.create.submitActions`).
+ *
+ * @category Forms
+ */
+export interface DialogSubmitAction<T = Record<string, unknown>, TResult = T> {
+  label: I18nText
+  /**
+   * Written over the form's values before validation (`{ status: 'published' }`), for this
+   * submit only. A key may be a path (`'address.city'`). The zod schema has to know them.
+   */
+  values?: Partial<T> & Record<string, unknown>
+  /**
+   * After the record was created and the dialog closed: "Save and open" is
+   * `r => router.push(...)`. Gets the `data` of the create mutation, `undefined` when it
+   * resolves none.
+   */
+  // a method on purpose: `{ ...config, mutations }` may change what the create answers
+  onSuccess?(record: TResult | undefined): void
+  /** Hidden without it, checked as the actions of the list are */
+  permission?: string | string[]
+  /** The dialog stays, with the default values again and the focus on the first field */
+  keepOpen?: boolean
+}
+
+/**
  * AdminFormProps - Configuration for AdminForm component
  *
  * @category Forms
@@ -397,7 +422,18 @@ export interface AdminFormProps<T = Record<string, unknown>> {
   validation?: z.ZodType
 
   /** Callback executed after successful Server Action (when result.success === true). Use for redirects or custom logic. */
-  onSuccess?: (result: FormActionResult<T>) => void | Promise<void>
+  onSuccess?: (
+    result: FormActionResult<T>,
+    /** The one of `submitActions` that was pressed */
+    submitAction?: DialogSubmitAction<T>
+  ) => void | Promise<void>
+
+  /**
+   * Submit buttons before the main one. `values` and `permission` are the form's work;
+   * `onSuccess` and `keepOpen` are CreateDialog's, which offers this option to apps.
+   * @internal
+   */
+  submitActions?: DialogSubmitAction<T>[]
 
   /** Entity ID for edit mode. Automatically added to FormData when present. */
   id?: string

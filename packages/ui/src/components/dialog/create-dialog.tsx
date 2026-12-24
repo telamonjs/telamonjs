@@ -1,11 +1,12 @@
 'use client'
 
 import * as React from 'react'
+import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { useTelamonjsT } from '../../i18n/use-t'
 import { CreateForm } from '../forms/CreateForm'
-import type { FormSection, FormActionResult } from '../forms/AdminForm'
+import type { DialogSubmitAction, FormSection, FormActionResult } from '../forms/AdminForm'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
@@ -22,6 +23,10 @@ import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createCreateHeaderRenderer } from './DialogHeaderContent'
 import { formHeaderConfig } from './form-header-config'
 import { CrudDialogShell } from './CrudDialogShell'
+
+const FIRST_FIELD = ['input', 'textarea', 'select', '[role=combobox]', '[role=switch]', '[role=checkbox]', '[role=radio]', '[contenteditable=true]']
+  .map(field => `${field}:not([type=hidden], [tabindex="-1"], :disabled, [readonly])`)
+  .join()
 
 export interface CreateDialogProps<T extends Record<string, unknown>> {
   /** Whether the dialog is open */
@@ -84,6 +89,8 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   onSuccess?: () => void | Promise<void>
   /** Optional custom submit button text (default: "Criar") */
   submitText?: string
+  /** More submit buttons, before the main one (see `dialogs.create.submitActions`) */
+  submitActions?: DialogSubmitAction<T>[]
   /** Extra dialog className, merged over the `size` preset (and applied to the mobile Sheet minus w-/h- utilities) */
   dialogClassName?: string
   /** Dialog height: 'auto' (default, capped at 90vh) or 'full' (`h-[min(800px,85vh)]`, body scrolls). */
@@ -158,6 +165,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   helpKey: helpKeyProp,
   onSuccess,
   submitText,
+  submitActions,
   dialogClassName,
   dialogHeight,
   size = 'auto',
@@ -201,24 +209,41 @@ export function CreateDialog<T extends Record<string, unknown>>({
     ),
   })
 
+  // `keepOpen`: a new form, so that the state inside the fields goes too
+  const [formKey, setFormKey] = React.useState(0)
+  const bodyRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (formKey > 0) bodyRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus()
+  }, [formKey])
+
   // Handle successful form submission
-  const handleSuccess = React.useCallback(async () => {
-    // The record was created: closing must not depend on the caller's
-    // post-success work (e.g. a list refresh that fails).
-    try {
-      await onSuccess?.()
-    } catch (err) {
-      logger.error(
-        '[CreateDialog] onSuccess failed after a successful create',
-        {
-          error: err instanceof Error ? err : String(err),
+  const handleSuccess = React.useCallback(
+    async (result: FormActionResult<T>, submitAction?: DialogSubmitAction<T>) => {
+      // The record was created: closing must not depend on the caller's
+      // post-success work (e.g. a list refresh that fails).
+      try {
+        await onSuccess?.()
+      } catch (err) {
+        logger.error(
+          '[CreateDialog] onSuccess failed after a successful create',
+          {
+            error: err instanceof Error ? err : String(err),
+          }
+        )
+      } finally {
+        guard.reset() // created — nothing left to discard
+        if (submitAction?.keepOpen) {
+          setFormKey(key => key + 1)
+          // The list already showed the message of the mutation, when it has one
+          if (!result.message) toast.success(t('toast.itemCreated'))
+        } else {
+          onOpenChange(false)
         }
-      )
-    } finally {
-      guard.reset() // created — nothing left to discard
-      onOpenChange(false)
-    }
-  }, [onSuccess, onOpenChange, guard])
+      }
+      submitAction?.onSuccess?.(result.data)
+    },
+    [t, onSuccess, onOpenChange, guard]
+  )
 
   // Handle cancel action - close dialog instead of navigating back
   const handleCancel = React.useCallback(() => {
@@ -267,20 +292,24 @@ export function CreateDialog<T extends Record<string, unknown>>({
         )}
         wrapDesktopCustomHeader
       >
-        <CreateForm
-          sections={formSections}
-          action={createAction}
-          onSubmitValues={onSubmitValues}
-          validation={validation}
-          submitText={resolvedSubmitText}
-          onSuccess={handleSuccess}
-          defaultValues={defaultValues as Partial<T>}
-          cancelAction={handleCancel}
-          useTabs={effectiveUseTabs}
-          flush={hasCustomHeader}
-          onFieldChange={onFieldChange}
-          onDirtyChange={guard.setDirty}
-        />
+        <div ref={bodyRef} className='contents'>
+          <CreateForm
+            key={formKey}
+            sections={formSections}
+            action={createAction}
+            onSubmitValues={onSubmitValues}
+            validation={validation}
+            submitText={resolvedSubmitText}
+            submitActions={submitActions}
+            onSuccess={handleSuccess}
+            defaultValues={defaultValues as Partial<T>}
+            cancelAction={handleCancel}
+            useTabs={effectiveUseTabs}
+            flush={hasCustomHeader}
+            onFieldChange={onFieldChange}
+            onDirtyChange={guard.setDirty}
+          />
+        </div>
       </CrudDialogShell>
       {guard.dialog}
     </>
