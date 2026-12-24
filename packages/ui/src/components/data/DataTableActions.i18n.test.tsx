@@ -159,12 +159,15 @@ describe('DataTableActions i18n', () => {
       expect(screen.getByText('Approve')).toHaveClass('ml-1.5')
     })
 
-    it('is the whole accessible name when the row has no known name', () => {
+    it('is followed by the name of the row in the accessible name, once, when there is one', () => {
+      renderEn(approve('Approve'))
+      expect(button()).toHaveAccessibleName('Approve John')
+      cleanup()
+      renderEn(approve(row => `Approve ${row.name}`))
+      expect(button()).toHaveAccessibleName('Approve John')
+      cleanup()
       renderEn(approve('Approve'), { id: 1, name: '' })
       expect(button()).toHaveAccessibleName('Approve')
-      cleanup()
-      renderEn(approve('Approve'))
-      expect(button()).toHaveAccessibleName('Approve item John')
     })
   })
 

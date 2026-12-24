@@ -314,15 +314,16 @@ function ActionButton<TData>({
     const entityId =
       typeof row.id === 'bigint' ? Number(row.id) : (row.id as string | number)
 
-    // Tooltip and standard names are already localized and complete: use them
-    // as-is instead of the "<label> item <entity>" composition, which needs a row name
-    const composed = !!entityLabel && (!!resolvedLabel || accessibleName === actionId)
+    // Tooltip and standard names are already complete; a label gets the row's
+    // name after it, unless its function of the row says it already
+    const named =
+      entityLabel &&
+      (resolvedLabel || accessibleName === actionId) &&
+      !accessibleName.includes(entityLabel)
     return getActionAccessibilityAttrs({
       id: actionId,
-      label: accessibleName,
-      entityName: composed ? 'item' : undefined,
+      label: named ? `${accessibleName} ${entityLabel}` : accessibleName,
       entityId,
-      entityLabel,
       loading: isActionLoading,
     })
   }, [actionId, accessibleName, resolvedLabel, entityLabel, row.id, isActionLoading])
