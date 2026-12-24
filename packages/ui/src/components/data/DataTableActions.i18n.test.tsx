@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Row } from '@tanstack/react-table'
@@ -7,7 +7,7 @@ import { msg } from '../../i18n/msg'
 import { telamonjsMessages } from '../../i18n/messages'
 import { withAppMessages } from '../../test/intl'
 import { TEST_IDS } from '../../utils/test-ids'
-import type { DataTableActionsConfig } from '../../types/actions'
+import type { ActionConfig, DataTableActionsConfig } from '../../types/actions'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -44,8 +44,8 @@ const appMessages = {
   },
 }
 
-const renderEn = (config: DataTableActionsConfig<Item>) =>
-  render(<DataTableActions<Item> row={makeRow({ id: 1, name: 'John' })} config={config} />, {
+const renderEn = (config: DataTableActionsConfig<Item>, item: Item = { id: 1, name: 'John' }) =>
+  render(<DataTableActions<Item> row={makeRow(item)} config={config} />, {
     wrapper: withAppMessages(appMessages),
   })
 
@@ -135,6 +135,37 @@ describe('DataTableActions i18n', () => {
     renderEn({ custom: [{ id: 'fail', label: 'Fail', onClick: () => Promise.reject(new Error('')) }] })
     fireEvent.click(screen.getByTestId(TEST_IDS.ROW_ACTION.custom('fail', 1)))
     await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(telamonjsMessages.en.telamonjs.toast.unknownError))
+  })
+
+  describe('label', () => {
+    const approve = (label: ActionConfig<Item>['label'], more?: Partial<ActionConfig<Item>>) => ({
+      custom: [{ id: 'approve', label, onClick: vi.fn(), ...more }],
+    })
+    const button = () => screen.getByTestId(TEST_IDS.ROW_ACTION.custom('approve', 1))
+
+    it('as a function of the row, may return a msg()', () => {
+      renderEn(approve(row => `Approve ${row.name}`))
+      expect(button()).toHaveTextContent(/^Approve John$/)
+      cleanup()
+      renderEn({ ...approve(() => msg('telamonjs.common.edit')), display: { mode: 'dropdown' } })
+      expect(screen.getByTestId('dropdown-item')).toHaveTextContent(/^Edit$/)
+    })
+
+    it('has a left margin only beside an icon', () => {
+      renderEn(approve('Approve'))
+      expect(screen.getByText('Approve')).not.toHaveClass('ml-1.5')
+      cleanup()
+      renderEn(approve('Approve', { icon: () => <svg /> }))
+      expect(screen.getByText('Approve')).toHaveClass('ml-1.5')
+    })
+
+    it('is the whole accessible name when the row has no known name', () => {
+      renderEn(approve('Approve'), { id: 1, name: '' })
+      expect(button()).toHaveAccessibleName('Approve')
+      cleanup()
+      renderEn(approve('Approve'))
+      expect(button()).toHaveAccessibleName('Approve item John')
+    })
   })
 
   describe('standard action without label or tooltip (#70)', () => {

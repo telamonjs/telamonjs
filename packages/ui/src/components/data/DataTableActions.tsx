@@ -60,6 +60,9 @@ interface DataTableActionsProps<TData> {
   config: DataTableActionsConfig<TData>
 }
 
+const actionLabel = <TData,>({ label }: ActionConfig<TData>, row: TData) =>
+  typeof label === 'function' ? label(row) : label
+
 /**
  * Localized name of a standard action (view/edit/delete) that has no label or
  * tooltip: "Delete" alone, or "Delete <row name>" when the row has one.
@@ -261,7 +264,7 @@ function ActionButton<TData>({
   // Desestruturado para as deps dos memos: chamar action.visible(row) faria a
   // regra exhaustive-deps exigir o objeto `action` inteiro (this-binding)
   const { visible, enabled, loading, tooltip, badge } = action
-  const resolvedLabel = text(action.label)
+  const resolvedLabel = text(actionLabel(action, row))
 
   // Check if action is visible
   const isVisible = useMemo(() => actionVisible({ visible }, row), [visible, row])
@@ -311,8 +314,8 @@ function ActionButton<TData>({
       typeof row.id === 'bigint' ? Number(row.id) : (row.id as string | number)
 
     // Tooltip and standard names are already localized and complete: use them
-    // as-is instead of the "<label> item <entity>" composition
-    const composed = !!resolvedLabel || accessibleName === actionId
+    // as-is instead of the "<label> item <entity>" composition, which needs a row name
+    const composed = !!entityLabel && (!!resolvedLabel || accessibleName === actionId)
     return getActionAccessibilityAttrs({
       id: actionId,
       label: accessibleName,
@@ -355,7 +358,7 @@ function ActionButton<TData>({
   const buttonContent = (
     <>
       {action.icon && !isActionLoading && <action.icon />}
-      {resolvedLabel && <span className='ml-1.5'>{resolvedLabel}</span>}
+      {resolvedLabel && <span className={action.icon && 'ml-1.5'}>{resolvedLabel}</span>}
       {badgeContent && (
         <Badge
           variant={action.badgeVariant || 'secondary'}
@@ -710,7 +713,7 @@ export function DataTableActions<TData>({
                       ? text(tooltip.content)
                       : ''
               const label =
-                text(actionConfig.label) || tooltipText || standardActionName(t, id) || id
+                text(actionLabel(actionConfig, row.original)) || tooltipText || standardActionName(t, id) || id
               // Convert BigInt to number/string for test ID
               const entityId =
                 typeof row.original.id === 'bigint'

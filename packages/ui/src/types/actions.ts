@@ -149,8 +149,8 @@ export interface ActionConfig<TData = any> {
   // Visual appearance
   /** Icon component to display */
   icon?: React.ComponentType
-  /** Action label */
-  label?: I18nText
+  /** Action label: the button's text, or a function of the row */
+  label?: I18nText | ((row: TData) => I18nText)
   /** Button variant */
   variant?: ButtonVariant
   /** Button size */

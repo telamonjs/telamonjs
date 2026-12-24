@@ -3034,7 +3034,8 @@ actionsConfig: {
 ```
 
 `actionsConfig.custom` adds actions beyond CRUD. Nothing is built in there: give each one an `id`,
-an `icon` and a `label` or `tooltip` (its accessible name). After a custom `handler` succeeds, the list
+an `icon` and a `label` or `tooltip` (its accessible name). `label` may depend on the row:
+`label: row => (row.paid ? 'Reopen' : 'Mark as paid')`. After a custom `handler` succeeds, the list
 refetches by itself; resolve `{ success: false }` to skip that. Set `actionsConfig: false` to
 hide the actions column.
 
