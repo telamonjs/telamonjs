@@ -191,6 +191,7 @@ Runtime:
 - `LineChart` — deprecated here, import from `@telamonjs/ui/charts`
 - `LineChartLazy` — deprecated here, import from `@telamonjs/ui/charts`
 - `ListDefaultsProvider`
+- `ListNotice`
 - `ListPage`
 - `LoadingSkeleton`
 - `LocaleSwitcher` — deprecated here, import from `@telamonjs/ui/i18n`
@@ -560,6 +561,7 @@ Types:
 - `LineChartProps` (type) — deprecated here, import from `@telamonjs/ui/charts`
 - `ListConfig` (type)
 - `ListDefaultsProviderProps` (type)
+- `ListNoticeProps` (type)
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
 - `ListReorderConfig` (type)

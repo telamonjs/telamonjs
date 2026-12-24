@@ -268,6 +268,9 @@ A list is not done with a plain title on a white dialog. Every module gets:
   (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
   generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`.
+- **Something to say about the whole list** (overdue invoices, a pending import): `list.notice`, a component
+  that returns `<ListNotice tone='warning' icon='AlertTriangle' action={...}>` or `null`. It sits between the
+  toolbar and the rows; do not put a banner in ListPage's `header` for that.
 - **One `headerConfig` for view, edit and create**: the module's icon (a registry string) and color, the
   record's name as title, a second field as subtitle, the status as a badge in the same tone as the
   list's column and buttons (`badge.tones`, section 4's map), and stat cards in the view. The edit form drops the stats by itself;

@@ -482,6 +482,8 @@ export function ListPage<TData>({
       ? `flex flex-1 flex-col h-full min-h-0 ${className || ''}`
       : `container mx-auto space-y-6 p-4 lg:p-6 ${className || ''}`
 
+  const Notice = list.notice
+
   // Extract content to enable ErrorBoundary wrapping
   const content = (
     <>
@@ -521,6 +523,9 @@ export function ListPage<TData>({
               exportMenu={exportMenu}
             />
           )}
+
+          {/* No wrapper: a notice that returns null takes no space */}
+          {Notice && <Notice />}
 
           <ListPageTable<TData>
             list={list}

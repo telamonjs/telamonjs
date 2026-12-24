@@ -9,6 +9,8 @@ export type {
 } from '../data/DataTable'
 export { InfiniteList } from '../data/InfiniteList'
 export type { InfiniteListProps } from '../data/InfiniteList'
+export { ListNotice } from '../data/ListNotice'
+export type { ListNoticeProps } from '../data/ListNotice'
 export { SubRow } from '../data/SubRow'
 export type { SubRowProps } from '../data/SubRow'
 export type { RowExpandConfig } from '../data/row-expand'

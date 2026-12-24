@@ -180,6 +180,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "LineChart",
   "LineChartLazy",
   "ListDefaultsProvider",
+  "ListNotice",
   "ListPage",
   "LoadingSkeleton",
   "LocaleSwitcher",

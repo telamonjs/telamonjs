@@ -65,7 +65,7 @@ import type {
   UseMutationOptions,
   QueryKey,
 } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { ActionConfig, DataTableActionsConfig } from './actions'
 import type { ListQueryParams, PaginatedResponse, SortField } from './pagination'
 import type { ExportFormat } from '../data/ExportMenu'
@@ -319,6 +319,13 @@ export interface ListConfig<T> {
    * Default: a generic list icon.
    */
   emptyIcon?: string
+  /**
+   * What to say about the whole list (an alert, a total, a pending import), full width between
+   * the toolbar and the rows; it does not scroll with them. A component, so it can use hooks;
+   * `null` takes no space. Declare it at module level. `ListNotice` draws the strip. In the
+   * paginated list, whose table brings its own toolbar, it is above the title and the toolbar.
+   */
+  notice?: ComponentType
   /**
    * What a row click does, instead of opening `dialogs.view` (e.g. an app's own
    * dialog behind its own URL param: `(row, { setParams }) => setParams({ order: row.id })`).

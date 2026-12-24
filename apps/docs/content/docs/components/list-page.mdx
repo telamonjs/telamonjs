@@ -264,6 +264,41 @@ dialog, sub-rows aligned to the columns and the open rows in the URL are in
 
 ---
 
+## A notice above the rows
+
+`list.notice` is a component drawn full width between the toolbar and the rows, for something that is
+about the whole list. It does not scroll with them. It can use hooks, and while it returns `null` it takes
+no space. `ListNotice` draws the strip:
+
+```tsx title="OverdueNotice.tsx"
+'use client'
+import { ListNotice } from '@telamonjs/ui'
+
+export function OverdueNotice() {
+  const { data } = useQuery({ queryKey: ['invoices', 'overdue'], queryFn: invoicesApi.overdueCount })
+  if (!data?.count) return null
+  return (
+    <ListNotice tone='warning' icon='AlertTriangle' action={<Link href='/admin/invoices?status=overdue'>Review</Link>}>
+      {data.count} invoices are overdue
+    </ListNotice>
+  )
+}
+```
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  notice: OverdueNotice, // declared at module level, not inline
+},
+```
+
+`tone` takes the status tones (`neutral`, `info` by default, `success`, `warning`, `danger`), with the
+colors of `StatusBadge`; `danger` is announced as an alert, the others politely. On a phone the `action`
+goes under a text that does not fit beside it. A standalone paginated list (`infiniteScroll: false`)
+draws its title and toolbar with the table, so there the notice sits above them.
+
+---
+
 ## Empty state
 
 An empty list shows `list.emptyTitle` and `list.emptyDescription`. The description invites
