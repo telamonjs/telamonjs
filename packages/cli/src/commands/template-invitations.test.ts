@@ -80,7 +80,7 @@ const state = vi.hoisted(() => {
       }
     },
   }
-  return { db, prisma, sendMail: vi.fn<(message: { to: string; subject: string; text: string; html: string }) => Promise<void>>() }
+  return { db, prisma, sendMail: vi.fn<(message: { to: string; subject: string; text: string; html: string }, options?: { tx?: unknown }) => Promise<void>>() }
 })
 
 const operator = { id: 'u-op', roles: [{ code: 'operator' }], permissions: ['users.read', 'invitations.write'] }
@@ -157,6 +157,12 @@ describe('invitations of the single app', () => {
     expect((await resend()).status).toBe(200)
     expect((await accept(old)).status).toBe(410)
     expect((await accept(mailedToken())).status).toBe(201)
+  })
+
+  it('the mail port gets the transaction that stores the token, for an app that queues its email', async () => {
+    await invite()
+    await resend()
+    expect(sendMail.mock.calls.map(([, options]) => options)).toEqual([{ tx: prisma }, { tx: prisma }])
   })
 
   it('a resend checks the ceiling of who resends: 403, nothing sent', async () => {

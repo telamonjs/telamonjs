@@ -192,6 +192,13 @@ describe('InvitationsService', () => {
     expect(mail.send).not.toHaveBeenCalled()
   })
 
+  it('create() and resend() hand the sender the transaction that stores the token', async () => {
+    const { client, mail, service } = setup()
+    await service.create({ email: 'new@example.com' }, inviter)
+    await service.resend('i1', inviter)
+    expect(mail.send.mock.calls.map(([, options]) => options)).toEqual([{ tx: client }, { tx: client }])
+  })
+
   it('byToken() reveals the email only while the invitation is pending', async () => {
     const { client, service } = setup()
     expect(await service.byToken('t')).toMatchObject({ status: 'PENDING', email: 'new@example.com' })

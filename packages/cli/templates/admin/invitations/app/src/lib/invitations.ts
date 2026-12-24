@@ -108,9 +108,13 @@ export function invitationEmail(invitation: Pick<Invitation, 'name' | 'expiresAt
 }
 
 /** Call it inside the transaction that stores the token: when no email goes out, nothing is stored. */
-export async function sendInvitation(invitation: Pick<Invitation, 'email' | 'name' | 'expiresAt'>, token: string) {
+export async function sendInvitation(
+  invitation: Pick<Invitation, 'email' | 'name' | 'expiresAt'>,
+  token: string,
+  tx: Prisma.TransactionClient
+) {
   try {
-    await sendMail({ to: invitation.email, ...invitationEmail(invitation, token) })
+    await sendMail({ to: invitation.email, ...invitationEmail(invitation, token) }, { tx })
   } catch (error) {
     console.error('[invitations] sending failed', error)
     throw new InvitationError(502, 'Could not send the invitation email')

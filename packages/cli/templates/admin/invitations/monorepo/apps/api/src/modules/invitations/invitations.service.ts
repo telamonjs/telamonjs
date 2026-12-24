@@ -111,9 +111,9 @@ export class InvitationsService {
   }
 
   /** Called inside the transaction that stores the token: when no email goes out, nothing is stored. */
-  private async send(invitation: Invitation, token: string) {
+  private async send(invitation: Invitation, token: string, tx: Prisma.TransactionClient) {
     try {
-      await this.mail.send({ to: invitation.email, ...invitationEmail(invitation, token) })
+      await this.mail.send({ to: invitation.email, ...invitationEmail(invitation, token) }, { tx })
     } catch (error) {
       this.logger.error('Sending the invitation failed', error instanceof Error ? error.stack : error)
       throw new BadGatewayException('Could not send the invitation email')
@@ -208,7 +208,7 @@ export class InvitationsService {
           },
         })
         .catch(conflictOn('P2002', ALREADY_PENDING))
-      await this.send(created, token)
+      await this.send(created, token, tx)
       return created
     }, MAIL_TRANSACTION)
     const [serialized] = await this.serialize([invitation])
@@ -244,7 +244,7 @@ export class InvitationsService {
         })
         .catch(conflictOn('P2002', ALREADY_PENDING))
         .catch(conflictOn('P2025', CHANGED))
-      await this.send(updated, token)
+      await this.send(updated, token, tx)
       return updated
     }, MAIL_TRANSACTION)
     const [serialized] = await this.serialize([invitation])

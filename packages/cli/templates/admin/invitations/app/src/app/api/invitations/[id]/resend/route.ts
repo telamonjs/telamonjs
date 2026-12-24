@@ -47,7 +47,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
         })
         .catch(conflictOn('P2002', ALREADY_PENDING))
         .catch(conflictOn('P2025', CHANGED))
-      await sendInvitation(updated, token)
+      await sendInvitation(updated, token, tx)
       return updated
     }, MAIL_TRANSACTION)
     const [serialized] = await serializeInvitations([invitation])

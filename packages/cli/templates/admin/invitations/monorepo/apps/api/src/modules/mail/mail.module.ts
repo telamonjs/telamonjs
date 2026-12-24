@@ -1,4 +1,5 @@
 import { Injectable, Logger, Module } from '@nestjs/common'
+import type { Prisma } from '@prisma/client'
 
 /**
  * The API's mail port. Services inject it with
@@ -19,7 +20,13 @@ export interface MailMessage {
 }
 
 export interface MailSender {
-  send(message: MailMessage): Promise<void>
+  /**
+   * Rejects when the message was not taken: the caller then stores nothing.
+   * `tx` is the caller's open transaction: a sender that queues (an outbox
+   * table) writes through it, so the message is saved together with the rows it
+   * is about. One that talks to a mail server ignores it.
+   */
+  send(message: MailMessage, options?: { tx?: Prisma.TransactionClient }): Promise<void>
 }
 
 @Injectable()

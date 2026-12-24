@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
           data: { email, pendingEmail: email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },
         })
         .catch(conflictOn('P2002', ALREADY_PENDING))
-      await sendInvitation(created, token)
+      await sendInvitation(created, token, tx)
       return created
     }, MAIL_TRANSACTION)
     const [serialized] = await serializeInvitations([invitation])
