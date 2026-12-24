@@ -1,5 +1,15 @@
 # Changelog
 
+## ui 1.78.0, cli 1.32.1 (2026-12-24)
+
+**Read before updating.** In the rail layout the command palette has a group per area and its items show only their own title ("Orders" under "Sales", no longer "Sales > Orders" under "Navigation"): E2E tests that look for the old text have to change. Every palette now opens near the top of the screen and has a line with its keys.
+
+- `@telamonjs/ui` command palette: results from the server (`search`, in `AdminShell` through `commandPalette`), pinned items (`pinned`), the badge of the menu item, a second text (`description`), and Ctrl/Cmd+Enter, Ctrl/Cmd+click or a middle click to open in another tab.
+- `@telamonjs/ui` command palette fixes: its items answer to the mouse and are drawn in full color; the shortcut of a `CommandPalette` of your own works with Caps Lock on.
+- `@telamonjs/ui` closing a dialog, sheet, confirmation or rail menu that was opened without a trigger returns the focus to where it was.
+- `@telamonjs/ui` `HelpDrawer` takes a `footer`.
+- `@telamonjs/cli` the app skill explains when to use the search of the palette and when your own.
+
 ## ui 1.77.0, cli 1.32.0, queue 1.11.1 (2026-12-24)
 
 **Read before updating.** The options of a toolbar's select filter are now `option`s in a `listbox`, no longer `button`s: E2E tests that look for them by role have to change. The queue filter "Needs attention" is now called "Attention". Remove the `@radix-ui/*` packages your app declares but does not import, then `pnpm dedupe`, and read the lockfile diff: in a monorepo where one app pins an older version of a package, `dedupe` can lower it in the others.

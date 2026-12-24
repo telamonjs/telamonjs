@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.78.0
+
+### Minor Changes
+
+- 8b0e58f: `HelpDrawer` takes a `footer`: a fixed line of your own at the bottom of the drawer (a link to the support, the version), in both tabs, under the cards and under an article, below "Was this helpful?".
+- d3106ec: The command palette groups screens by area. In the rail layout of `AdminShell` each area is now a group with its own heading and the items show only their own title (before: everything under "Navigation", as `Area > Item`); typing the name of an area or of a menu group still finds its items. In your own `CommandPalette`, `group` on an item sets the heading. Two items with the same title no longer light up together, and clearing the search brings back the original order. The sidebar layout keeps its labels.
+- 56715ec: The command palette shows the `badge` of a menu item, in its `badgeTone`, as the rail panel does (both layouts of `AdminShell`). Screen readers hear it with the title ("Orders 12"). In your own `CommandPalette`, use `badge` and `badgeTone` on the item.
+- be63eb6: The command palette has a line under the list with its keys: arrows choose, Enter opens, Ctrl/⌘+Enter opens in another tab, Esc closes. It is hidden on phones and from screen readers, and shows in the shell's palette and in your own `CommandPalette`.
+- e3dd6e8: Open a command palette item in another tab: Ctrl/Cmd+Enter, Ctrl/Cmd+click or a middle click opens its `href` (screens of the menu included) and leaves the palette open. Only `http(s)` and relative addresses open. An item without `href` runs as with Enter. Before, these keys navigated in the same tab.
+- 11dc9f0: Pinned items in the command palette: `pinned` (ids or hrefs, in the order you want) puts them in a first group, "Pinned", while nothing is typed, and does not repeat them below. In the shell, `commandPalette={{ pinned }}` on `AdminShell`. Items that do not exist or that the user may not see are skipped. The app stores each user's choice; there is no pin button.
+- 3b092b1: The command palette can search records on the server. `search: { load, minLength? }` on `CommandPalette`, or `commandPalette={{ search }}` on `AdminShell`: `load(query, signal)` returns items that show before the screens, in their groups and in the order received, while the screens stay filtered as before. The request waits 250 ms after the last key, the previous one is aborted, and a late answer is never shown; a line under the list says when it is searching or could not search, with the screens still usable. With `navigation.onSearch` the app's own search still replaces the palette.
+
+  `description` on an item is a second, muted text. The palette now opens near the top of the screen instead of the center, so it stays in place when the number of items changes. A palette without `search` still needs no `QueryClientProvider`.
+
+### Patch Changes
+
+- 16cd0c9: Closing a dialog, sheet or confirmation that was opened without a trigger (a row click, a link, state) returns the focus to the element that had it, instead of leaving it on the page. When that element went away with its own menu or dialog, the focus goes to the button of the menu, or to what opened the first dialog. A dialog with a `DialogTrigger` still returns to it, and an `onCloseAutoFocus` that calls `preventDefault()` still decides.
+
+  The rail layout of `AdminShell` does the same: closing the menu on a phone returns to its button, and closing the panel opened over the page returns to the button of its area.
+
+  `CommandPalette` opens with Caps Lock on, and its shortcut no longer answers to Shift (as in `AdminShell`).
+
+- 0091dee: The items of the command palette work with the mouse again and are drawn in full color: a click did nothing and every item looked disabled. The group headings are now small, as in the library's other command lists.
+
 ## 1.77.0
 
 ### Minor Changes
