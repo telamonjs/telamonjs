@@ -144,11 +144,7 @@ describe('EditForm', () => {
         />
       )
 
-      // Submit button keeps a fixed aria-label ('Salvar formulário');
-      // the custom submit text is rendered as the button content
-      expect(
-        screen.getByRole('button', { name: /salvar formulário/i })
-      ).toHaveTextContent('Update User')
+      expect(screen.getByRole('button', { name: 'Update User' })).toHaveAttribute('type', 'submit')
     })
   })
 

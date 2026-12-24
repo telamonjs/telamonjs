@@ -51,11 +51,7 @@ describe('CreateForm', () => {
         />
       )
 
-      // Submit button keeps a fixed aria-label ('Salvar formulário');
-      // the submit text is rendered as the button content
-      expect(
-        screen.getByRole('button', { name: /salvar formulário/i })
-      ).toHaveTextContent('Criar')
+      expect(screen.getByRole('button', { name: 'Criar' })).toHaveAttribute('type', 'submit')
     })
 
     it('renders with custom submit text', () => {
@@ -68,7 +64,7 @@ describe('CreateForm', () => {
       )
 
       expect(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /cadastrar novo/i })
       ).toHaveTextContent('Cadastrar Novo')
     })
 
@@ -284,7 +280,7 @@ describe('CreateForm', () => {
       )
 
       const submitButton = screen.getByRole('button', {
-        name: /salvar formulário/i,
+        name: /criar/i,
       })
       await user.click(submitButton)
 
@@ -307,7 +303,7 @@ describe('CreateForm', () => {
       )
 
       const submitButton = screen.getByRole('button', {
-        name: /salvar formulário/i,
+        name: /criar/i,
       })
       await user.click(submitButton)
 
@@ -343,17 +339,13 @@ describe('CreateForm', () => {
     it('handles empty fields array', () => {
       renderWithProviders(<CreateForm fields={[]} action={mockAction} />)
 
-      expect(
-        screen.getByRole('button', { name: /salvar formulário/i })
-      ).toHaveTextContent('Criar')
+      expect(screen.getByRole('button', { name: 'Criar' })).toHaveAttribute('type', 'submit')
     })
 
     it('handles empty sections array', () => {
       renderWithProviders(<CreateForm sections={[]} action={mockAction} />)
 
-      expect(
-        screen.getByRole('button', { name: /salvar formulário/i })
-      ).toHaveTextContent('Criar')
+      expect(screen.getByRole('button', { name: 'Criar' })).toHaveAttribute('type', 'submit')
     })
 
     it('handles all fields being editOnly (filters all)', () => {

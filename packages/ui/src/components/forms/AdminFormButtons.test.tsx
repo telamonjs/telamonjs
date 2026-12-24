@@ -224,6 +224,15 @@ describe('AdminFormButtons', () => {
       expect(submitButton).toHaveAttribute('aria-label', 'Salvar formulário')
     })
 
+    it('a label of its own is the name: what a voice user reads is what the button answers to', () => {
+      const { rerender } = render(<AdminFormButtons isPending={false} submitLabel='Criar' cancelLabel='Voltar' />)
+      expect(screen.getByRole('button', { name: 'Criar' })).toHaveAttribute('type', 'submit')
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument()
+      rerender(<AdminFormButtons isPending={false} submitLabel='Salvar' cancelLabel='Cancelar' />)
+      expect(screen.getByRole('button', { name: 'Salvar formulário' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancelar formulário' })).toBeInTheDocument()
+    })
+
     it('has proper ARIA labels on submit button when pending', () => {
       render(<AdminFormButtons isPending={true} />)
 

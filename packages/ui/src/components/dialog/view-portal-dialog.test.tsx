@@ -268,7 +268,7 @@ describe('ViewPortalDialog', () => {
       await user.type(input, 'Alice Updated')
 
       await user.click(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /salvar seção/i })
       )
 
       await waitFor(() => {
@@ -297,7 +297,7 @@ describe('ViewPortalDialog', () => {
       await user.click(await screen.findByTestId('content-portal-edit-dados'))
       await user.type(await screen.findByTestId('field-nome'), 'x')
       await user.click(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /salvar seção/i })
       )
 
       expect(await screen.findByTestId('view-dados')).toBeInTheDocument()
@@ -337,7 +337,7 @@ describe('ViewPortalDialog', () => {
       await user.click(await screen.findByTestId('content-portal-edit-dados'))
       await user.type(await screen.findByTestId('field-nome'), 'x')
       await user.click(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /salvar seção/i })
       )
 
       await screen.findByTestId('view-dados')
@@ -458,7 +458,7 @@ describe('ViewPortalDialog', () => {
       await user.click(await screen.findByTestId('content-portal-edit-dados'))
       await user.type(await screen.findByTestId('field-nome'), 'x')
       await user.click(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /salvar seção/i })
       )
 
       await waitFor(() => expect(onSaveSection).toHaveBeenCalled())
@@ -497,7 +497,7 @@ describe('ViewPortalDialog', () => {
       await user.click(await screen.findByTestId('content-portal-edit-dados'))
       await user.type(await screen.findByTestId('field-nome'), 'x')
       await user.click(
-        screen.getByRole('button', { name: /salvar formulário/i })
+        screen.getByRole('button', { name: /salvar seção/i })
       )
 
       await waitFor(() => expect(onSaveSection).toHaveBeenCalled())

@@ -238,7 +238,7 @@ describe('CreateDialog (characterization)', () => {
       />
     )
 
-    await user.click(screen.getByRole('button', { name: /salvar formulário/i }))
+    await user.click(screen.getByRole('button', { name: /criar/i }))
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalled()
@@ -258,7 +258,7 @@ describe('CreateDialog (characterization)', () => {
         onSuccess={onSuccess}
       />
     )
-    await user.click(screen.getByRole('button', { name: /salvar formulário/i }))
+    await user.click(screen.getByRole('button', { name: /criar/i }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 

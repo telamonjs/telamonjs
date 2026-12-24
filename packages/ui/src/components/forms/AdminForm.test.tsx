@@ -56,12 +56,7 @@ describe('AdminForm', () => {
         />
       )
 
-      // Submit button keeps a fixed aria-label ('Salvar formulário');
-      // the custom submit text is rendered as the button content
-      const submitButton = screen.getByRole('button', {
-        name: /salvar formulário/i,
-      })
-      expect(submitButton).toHaveTextContent('Create User')
+      expect(screen.getByRole('button', { name: 'Create User' })).toHaveAttribute('type', 'submit')
     })
 
     it('renders cancel button when cancelAction is provided', () => {
