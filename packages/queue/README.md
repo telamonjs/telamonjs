@@ -289,6 +289,18 @@ a read route: `guards`, `readPermission` and the `controller`/`read` decorators
 apply. It is off by default so it can't shadow a route the app already serves
 at that path.
 
+**Health.** `GET /queue/health` (`handleGetHealth`) answers "is it running?" for each queue:
+the last success and the last failure, the next scheduled run, what completed and failed in the
+last hour, and a `status`, the first that applies of `paused`, `late` (a scheduled run is more
+than a minute overdue), `failing` (something failed in the last hour, and the latest outcome is a
+failure) and `ok`. `renderHealthMetrics` turns the answer into Prometheus gauges.
+
+`status` forgets a failure after one hour. `failureStreak` does not: `{ count, since, atLeast }`
+are the jobs that failed after the last completed one, when the first of them ended, and whether
+`removeOnFail` may have dropped older ones. A job counts once, not once per attempt. It is
+`null` when the latest outcome is a success, and when no completed job is retained
+(`removeOnComplete: true`, or a queue that never succeeded).
+
 **Messages.** The routes answer in English. `messages` replaces them by key, a
 string or a function of the key's params (to translate them, say); a key you
 leave out keeps its default. It is also a field of the `./http` deps

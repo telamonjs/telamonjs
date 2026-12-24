@@ -29701,6 +29701,46 @@ export default function JobsPage() {
 | `syncTabWithUrl` | `boolean`                  | `false` (reads/writes `?tab=` param)|
 | `onTabChange`    | `(tab: string) => void`    | —                                   |
 | `apiUrl`         | `string`                   | `process.env.NEXT_PUBLIC_API_URL`   |
+| `readOnly`       | `boolean`                  | `false` (hides every action that changes a queue or a job) |
+| `rowAction`      | `(queueName: string) => ReactNode` | — (your own button or link in the open row of a queue) |
+
+### The queues table
+
+The Real-time tab lists the queues in groups, one per module. Above them, buttons filter by
+situation, each with its count:
+
+- **Needs attention**: late (a scheduled run is overdue) or failing (the latest run failed,
+  however long ago).
+- **Up to date**: the rest.
+- **Paused**: paused queues, failing or not.
+- **All**: every queue, and the only filter that counts a queue the health endpoint did not
+  answer for.
+
+With a filter on, the groups that match show open. "All" brings back the groups you had open.
+
+The arrow before the name opens a queue in place (a queue that never ran has none). It shows:
+
+- how many jobs failed in a row and since when; "or more" means that `removeOnFail` may already
+  have dropped older failures;
+- the last error, with its time, and whether a later run completed;
+- the last 12 runs still in Redis, oldest first. Each one opens its details;
+- "Run now", for a `dispatchable` queue when the dashboard is not `readOnly`, and "View log",
+  the details of the newest run.
+
+`rowAction` adds your own button or link after these, also with `readOnly`: return `null` for a
+queue, or a user, that should not see it.
+
+```tsx
+<QueueTabbedDashboard
+  rowAction={name => <Link href={`/admin/jobs/${name}`}>Change history</Link>}
+/>
+```
+
+The filters, the status dots and the failures in a row come from `GET /v1/queue/health`, the
+optional `getHealth` of the adapter. A server whose `@telamonjs/queue` does not send
+`failureStreak` yet shows everything but the failures in a row. A queue that keeps no completed
+job (`removeOnComplete: true`), or never succeeded, has no count either: there is no success to
+count from.
 
 ### Module and job labels
 
@@ -29754,7 +29794,7 @@ export function JobsDashboard() {
 ```
 
 <Callout type='warn' title='Functions do not cross the server boundary'>
-  `jobLabel` and icon components are functions, so a Server Component cannot pass them to
+  `jobLabel`, `rowAction` and icon components are functions, so a Server Component cannot pass them to
   `QueueTabbedDashboard`. Set them in a Client Component, as above.
 </Callout>
 
@@ -30010,6 +30050,7 @@ The tabs, modals, tables and data hooks inside the dashboard are internal. Besid
 import { QueueDashboard, JobDetailPage } from '@telamonjs/ui/queue'
 
 // Single-page (non-tabbed) dashboard: stats cards + per-queue table with actions
+// (it takes `rowAction` too; it does not read the health endpoint: no filters, no failures in a row)
 <QueueDashboard pollInterval={10000} showHeader settingsHref='/admin/jobs/config' />
 
 // Configuration + change history of one job (fetched through the adapter)
