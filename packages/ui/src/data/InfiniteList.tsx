@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '../ui/table'
 import type { DataTableActionsConfig } from '../types/actions'
+import { mobileDisplay } from '../components/data/mobile-display'
 import { useSpecialColumns } from './datatable/useSpecialColumns'
 import { BulkActionsToolbar, type BulkAction } from './BulkActionsToolbar'
 import {
@@ -58,7 +59,7 @@ import { useRowNavigate } from './use-row-navigate'
 import { columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
 import { useIsMobile } from '../hooks/use-mobile'
-import { useListDefaults } from '../providers/ListDefaultsProvider'
+import { useActionsDisplay, useListDefaults } from '../providers/ListDefaultsProvider'
 import { useTranslations } from 'next-intl'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import { isMessageRef, msg } from '../i18n/msg'
@@ -250,16 +251,17 @@ export function InfiniteList<TData>({
 
   const isMobile = useIsMobile()
   const cardMode = mobileCards && isMobile
-  // A card has room for one control: every row action goes to the "..." menu
+  // A card has little room: the row actions go to the "..." menu, but for `maxInlineMobile` of them
+  const maxInlineMobile = useActionsDisplay(actionsConfig?.display)?.maxInlineMobile
   const rowActionsConfig = useMemo(
     () =>
       cardMode && actionsConfig
         ? {
             ...actionsConfig,
-            display: { ...actionsConfig.display, mode: 'dropdown' as const },
+            display: mobileDisplay({ ...actionsConfig.display, maxInlineMobile }),
           }
         : actionsConfig,
-    [cardMode, actionsConfig]
+    [cardMode, actionsConfig, maxInlineMobile]
   )
 
   // Auto-inject selection (first) + actions (last) columns — shared with DataTable

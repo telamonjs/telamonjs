@@ -35,6 +35,7 @@ import {
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
 import { getEntityLabel } from './entity-label'
+import { mobileDisplay } from './mobile-display'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
@@ -624,10 +625,9 @@ export function DataTableActions<TData>({
 
   // Determine display mode: 'auto' is the menu on mobile, inline elsewhere
   const isMobile = useIsMobile()
-  const display = useActionsDisplay(config.display)
-  const requestedMode = display?.mode || 'inline'
-  const displayMode =
-    requestedMode === 'auto' ? (isMobile ? 'dropdown' : 'inline') : requestedMode
+  const ownDisplay = useActionsDisplay(config.display)
+  const display = ownDisplay?.mode === 'auto' && isMobile ? mobileDisplay(ownDisplay) : ownDisplay
+  const displayMode = display?.mode === 'dropdown' ? 'dropdown' : 'inline'
   const maxInline = display?.maxInline || 999
   const spacing = display?.spacing || 'normal'
 

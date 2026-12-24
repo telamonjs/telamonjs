@@ -104,7 +104,7 @@ export function TableCardsView<TData, TValue>({
                   <div className='flex items-start gap-2'>
                     <div className='min-w-0 flex-1'>{card}</div>
                     <div className='pt-3'>
-                      <RowExpandArrow row={row} />
+                      <RowExpandArrow row={row} inCard />
                     </div>
                   </div>
                   <OpenCardContent row={row} className='mt-1 rounded-r-md' />
@@ -122,7 +122,7 @@ export function TableCardsView<TData, TValue>({
                 label={rowLabel?.(row.original)}
                 isSelected={row.getIsSelected()}
                 actions={cardActions}
-                expandArrow={expandable && <RowExpandArrow row={row} />}
+                expandArrow={expandable && <RowExpandArrow row={row} inCard />}
                 openContent={expandable && <OpenCardContent row={row} className='rounded-b-lg' />}
               />
             )

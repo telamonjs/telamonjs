@@ -5,7 +5,7 @@ import { flexRender, type Cell, type Row } from '@tanstack/react-table'
 import { Card } from '../ui/card'
 import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
-import { OpenCardContent } from './row-expand-parts'
+import { OpenCardContent, RowExpandArrow } from './row-expand-parts'
 import { CardLine } from './SubRow'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
@@ -21,6 +21,7 @@ const SPECIAL = new Set(['select', 'expand', 'actions'])
  * Where each cell goes in the default card. `meta.mobile` wins; a column
  * without it fills the free places: the title when no column claims it, and
  * the two details after it when no column claims `'detail'`. At most 3 details.
+ * Every `'subtitle'` column goes in the one line under the title.
  * `'badge'` (one column) sits in the top row, before the "..." menu.
  */
 function cardSlots<TData>(cells: Cell<TData, unknown>[]) {
@@ -29,13 +30,13 @@ function cardSlots<TData>(cells: Cell<TData, unknown>[]) {
   )
   const free = data.filter(c => roleOf(c) === undefined)
   const title = data.find(c => roleOf(c) === 'title') ?? free[0]
-  const subtitle = data.find(c => roleOf(c) === 'subtitle')
+  const subtitles = data.filter(c => roleOf(c) === 'subtitle')
   const badge = data.find(c => roleOf(c) === 'badge')
   const claimed = data.filter(c => roleOf(c) === 'detail')
   const details = (
     claimed.length > 0 ? claimed : free.filter(c => c !== title).slice(0, 2)
   ).slice(0, 3)
-  return { title, subtitle, badge, details }
+  return { title, subtitles, badge, details }
 }
 
 const renderCell = <TData,>(cell: Cell<TData, unknown>): ReactNode =>
@@ -76,7 +77,7 @@ export function InfiniteListCard<TData>({
         <div className='min-w-0 flex-1'>
           <CustomCard data={row.original} onClick={onRowClick} />
         </div>
-        {expand && <div className='pt-3'>{renderCell(expand)}</div>}
+        {expand && <div className='pt-3'><RowExpandArrow row={row} inCard /></div>}
         {actions && <div className='pt-2'>{renderCell(actions)}</div>}
       </div>
     )
@@ -89,7 +90,7 @@ export function InfiniteListCard<TData>({
     )
   }
 
-  const { title, subtitle, badge, details } = cardSlots(cells)
+  const { title, subtitles, badge, details } = cardSlots(cells)
   // Compact: ~4 cards on a 390x844 screen
   return (
     <Card
@@ -115,12 +116,20 @@ export function InfiniteListCard<TData>({
               {renderCell(title)}
             </div>
           )}
-          {subtitle && (
+          {subtitles.length > 0 && (
             <div
               data-testid='infinite-list-card-subtitle'
-              className='truncate text-xs leading-4 text-muted-foreground'
+              className={cn(
+                'truncate text-xs leading-4 text-muted-foreground',
+                // CSS decides what is empty: only the rendered cell knows
+                "[&>:not(:empty)~:not(:empty)]:before:content-['_·_']"
+              )}
             >
-              {renderCell(subtitle)}
+              {subtitles.map(cell => (
+                <div key={cell.id} className='inline'>
+                  {renderCell(cell)}
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -132,7 +141,7 @@ export function InfiniteListCard<TData>({
             {renderCell(badge)}
           </div>
         )}
-        {expand && <div className='shrink-0 pt-0.5'>{renderCell(expand)}</div>}
+        {expand && <div className='shrink-0 pt-0.5'><RowExpandArrow row={row} inCard /></div>}
         {actions && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
       </div>
       {details.length > 0 && (

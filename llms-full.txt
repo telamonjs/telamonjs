@@ -11006,7 +11006,8 @@ list: {
 },
 ```
 
-`'title'` is the bold first line, `'subtitle'` the small line under it, `'detail'` a compact
+`'title'` is the bold first line, `'subtitle'` the small line under it (several columns share the line,
+separated by a dot, and an empty one is left out), `'detail'` a compact
 row with the muted label at the left and the value at the right (up to three), `'badge'` a short
 status (a `StatusBadge` cell) in the card's top row, before the "..." menu, and `false` leaves the
 column out. Cells render with the column's own `cell`. Without any `meta.mobile`, the first column
@@ -11015,6 +11016,11 @@ on a phone screen.
 
 If the list keeps its table on phones, `actionsConfig.display.mode: 'auto'` moves every row
 action into the "..." menu below 768px and keeps them inline on larger screens.
+
+To keep the main action in sight, on the cards and with `mode: 'auto'`, set `display.maxInlineMobile: 1`:
+the first action of the row stays a button and the others go to the menu. The first is a custom action
+with `position: 'before'`, else view, edit, delete. It can be set for the whole app in
+[`ListDefaultsProvider`](#row-and-header-actions).
 
 ---
 

@@ -14,8 +14,15 @@ export function RowExpandProvider<T>({ value, children }: { value: RowExpandStat
   )
 }
 
+/**
+ * The touch area of an arrow on a card below md, 44x44 around the same 32 px button. It grows up,
+ * down and to the left: the "..." menu is at its right. Not in a table row, which is lower than that.
+ */
+const CARD_TOUCH_CLASS =
+  "relative max-md:after:absolute max-md:after:-inset-y-1.5 max-md:after:-left-3 max-md:after:right-0 max-md:after:content-['']"
+
 /** The arrow of a row; nothing on a row that cannot open. @internal */
-export function RowExpandArrow<T>({ row }: { row: Row<T> }) {
+export function RowExpandArrow<T>({ row, inCard = false }: { row: Row<T>; inCard?: boolean }) {
   const t = useTelamonjsT()
   const expand = useRowExpandState<T>()
   if (!expand?.canExpand(row)) return null
@@ -29,7 +36,10 @@ export function RowExpandArrow<T>({ row }: { row: Row<T> }) {
       aria-label={label ? t('list.rowDetailsOf', { label }) : t('list.rowDetails')}
       onClick={() => expand.toggle(row)}
       // negative margins: the hit area does not make the row taller
-      className='-m-1 block rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:text-primary max-md:-m-2 max-md:p-2'
+      className={cn(
+        '-m-1 block rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:text-primary max-md:-m-2 max-md:p-2',
+        inCard && CARD_TOUCH_CLASS
+      )}
     >
       <ChevronDown
         aria-hidden='true'

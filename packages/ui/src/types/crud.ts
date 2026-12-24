@@ -116,7 +116,8 @@ export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
     exportWidth?: number
     /**
      * Place of the column in the mobile card of an infinite list (`list.mobile: 'cards'`):
-     * `'title'` (bold first line), `'subtitle'` (small line under it), `'detail'` (a
+     * `'title'` (bold first line), `'subtitle'` (small line under it; several columns share it,
+     * separated by a dot, the empty ones left out), `'detail'` (a
      * "label  value" row, up to 3), `'badge'` (a short status — e.g. a `StatusBadge` — in
      * the card's top row, before the "..." menu) or `false` (left out). The cell renders
      * with the column's own `cell`. Without it, the first column is the title and the next

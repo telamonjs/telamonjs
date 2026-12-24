@@ -215,6 +215,12 @@ export interface ActionsDisplayConfig {
   mode?: 'inline' | 'dropdown' | 'auto'
   /** Maximum number of inline actions before grouping */
   maxInline?: number
+  /**
+   * How many actions stay visible on a phone, the first ones of the row, where the rest goes to
+   * the "⋯" menu: `mode: 'auto'` below 768px, and the cards of `list.mobile: 'cards'` in any
+   * mode. Default: none.
+   */
+  maxInlineMobile?: number
   /** Alignment of actions */
   alignment?: 'left' | 'center' | 'right'
   /** Spacing between actions */
