@@ -232,6 +232,7 @@ export function ListPageTable<TData>({
     enableExport: Boolean(exportMenu),
     exportMenuProps: exportMenu,
     enableAdd: hasCreateDialog,
+    addLabel: text(list.createLabel),
     enableRefresh: true,
     enableColumnVisibility: true,
     enableSelection: enableBulkActions,

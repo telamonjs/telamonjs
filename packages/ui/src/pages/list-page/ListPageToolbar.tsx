@@ -500,6 +500,7 @@ export function ListPageToolbar<TData>({
               // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
               <TabToolbar.AddButton
                 onClick={onAdd}
+                label={text(list.createLabel)}
                 onPrefetch={prefetchCreateDialog}
                 className='h-10 shrink-0'
                 helpTarget={helpTargets?.add}
@@ -683,6 +684,7 @@ export function ListPageToolbar<TData>({
             // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
             <TabToolbar.AddButton
               onClick={onAdd}
+              label={text(list.createLabel)}
               onPrefetch={prefetchCreateDialog}
               helpTarget={helpTargets?.add}
             />

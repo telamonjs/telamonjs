@@ -10704,6 +10704,9 @@ export const config: CrudConfig<User, UserFormData> = {
 />
 ```
 
+The create button shows when `dialogs.create` is set and allowed. Its text is `list.createLabel`
+(`createLabel: msg('orders.new')`), "New" by default.
+
 By default every row action is a button on the row. `actionsConfig.display` changes that per
 list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
 app, wrap the shell in `ListDefaultsProvider`; a config's own `display` still wins, field by field:
@@ -11047,6 +11050,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     enableSearch: { description: 'Enable global search', type: 'boolean', default: 'true' },
     enableExport: { description: 'Enable export (Excel/CSV/PDF) button', type: 'boolean', default: 'true' },
     exportMenuProps: { description: 'Extra props for the built-in export menu: `loadAll` + `allCount` (export every server page instead of the table rows), `onServerExport` (app-side export), `formats`, `filename`', type: 'DataTableExportMenuProps<TData>' },
+    addLabel: { description: 'Text and accessible name of the "Add" button (localized default)', type: 'string' },
     enablePagination: { description: 'Enable pagination controls', type: 'boolean', default: 'true' },
     pageSize: { description: 'Initial page size', type: 'number', default: '10' },
     manualPagination: { description: 'Enable server-side pagination (manual control)', type: 'boolean', default: 'false' },

@@ -89,6 +89,9 @@ export interface DataTableProps<TData, TValue> {
   /** Enable "Add" button. Default: true */
   enableAdd?: boolean
 
+  /** Text and accessible name of the "Add" button. Default: localized "Add" */
+  addLabel?: string
+
   /** Enable "Refresh" button. Default: true */
   enableRefresh?: boolean
 

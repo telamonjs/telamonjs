@@ -186,6 +186,9 @@ export const config: CrudConfig<User, UserFormData> = {
 />
 ```
 
+The create button shows when `dialogs.create` is set and allowed. Its text is `list.createLabel`
+(`createLabel: msg('orders.new')`), "New" by default.
+
 By default every row action is a button on the row. `actionsConfig.display` changes that per
 list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
 app, wrap the shell in `ListDefaultsProvider`; a config's own `display` still wins, field by field:

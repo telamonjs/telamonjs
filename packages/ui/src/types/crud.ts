@@ -295,6 +295,8 @@ export interface ListConfig<T> {
   description: I18nText
   /** Search input placeholder */
   searchPlaceholder?: I18nText
+  /** Text (and accessible name) of the create button, e.g. `msg('orders.new')`. Default: localized "New" ("Add" in the paginated table's own toolbar). */
+  createLabel?: I18nText
   /**
    * Empty-state title for a list with no rows. Applies only when no search/filter is active
    * (an active search keeps the localized "no results" text). Works for DataTable and InfiniteList.

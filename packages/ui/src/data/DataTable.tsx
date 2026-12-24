@@ -239,6 +239,7 @@ export function DataTable<TData, TValue>({
   exportMenuProps,
   enableSavedViews = false,
   enableAdd = true,
+  addLabel,
   enableRefresh = true,
   enableColumnVisibility = true,
   enableSelection = false,
@@ -567,6 +568,7 @@ export function DataTable<TData, TValue>({
               onRefresh={onRefresh}
               loading={loading}
               enableAdd={enableAdd}
+              addLabel={addLabel}
               readOnly={readOnly}
               handleAdd={handleAdd}
               enableMobileCards={enableMobileCards}

@@ -96,6 +96,7 @@ export interface TableToolbarProps<TData, TValue> {
   onRefresh?: () => void
   loading: boolean
   enableAdd: boolean
+  addLabel?: string
   readOnly: boolean
   handleAdd: () => void
   // Actions menu (density / view mode)
@@ -156,6 +157,7 @@ export function TableToolbar<TData, TValue>({
   onRefresh,
   loading,
   enableAdd,
+  addLabel,
   readOnly,
   handleAdd,
   enableMobileCards,
@@ -495,12 +497,12 @@ export function TableToolbar<TData, TValue>({
             size='sm'
             className='h-8 w-8 sm:w-auto sm:px-3'
             onClick={handleAdd}
-            title={t('list.add')}
+            title={addLabel ?? t('list.add')}
             data-testid='toolbar-add'
-            aria-label='Add new item'
+            aria-label={addLabel ?? 'Add new item'}
           >
             <Plus className='h-4 w-4' />
-            <span className='hidden sm:inline ml-1.5'>{t('list.add')}</span>
+            <span className='hidden sm:inline ml-1.5'>{addLabel ?? t('list.add')}</span>
           </Button>
         )}
 

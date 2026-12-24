@@ -264,7 +264,7 @@ value as it came from the API; do not `new Date()` it in the client first.
 A list is not done with a plain title on a white dialog. Every module gets:
 
 - **The create button of the library's lists**: `ListPage`'s toolbar renders it when `dialogs.create`
-  exists. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
+  exists; `list.createLabel: msg('orders.new')` names it. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
   (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
   generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`.
