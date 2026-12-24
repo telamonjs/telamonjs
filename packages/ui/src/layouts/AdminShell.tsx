@@ -185,6 +185,9 @@ export interface AdminShellProps {
  * Children get "<Group> > <Item>" labels; a group with its own `href` is an
  * item too. Each item carries the menu item's `shortcut` (display text, shown
  * as written) and searches its title, `description` and id.
+ *
+ * With an `area` (rail layout) the area is the item's group and the label is the
+ * item's own title; the menu group is still searched.
  */
 function flattenMenuToCommandItems(
   items: MenuItem[],
@@ -196,9 +199,14 @@ function flattenMenuToCommandItems(
   // this stays a plain, non-hook, recursable helper — same convention as
   // `generateBreadcrumbFromMenu`'s `t`/`text` params in navigation/Breadcrumb.tsx.
   text: ReturnType<typeof useText>,
+  area?: string,
   parentTitle?: string
 ): CommandPaletteItem[] {
   const result: CommandPaletteItem[] = []
+  const place = (title: string, parent?: string) => {
+    const path = parent ? `${parent} > ${title}` : title
+    return area ? { label: title, group: area, path } : { label: path, path: title }
+  }
 
   for (const item of items) {
     // disabled entries are not navigable — keep them out of the palette
@@ -208,14 +216,15 @@ function flattenMenuToCommandItems(
       const single = item as SingleMenuItem
       const title = text(single.title) ?? ''
       const description = text(single.description) ?? ''
+      const { path, ...labels } = place(title, parentTitle)
       result.push({
         id: single.id,
-        label: parentTitle ? `${parentTitle} > ${title}` : title,
+        ...labels,
         type: 'navigation',
         icon: resolveIcon(single.icon),
         href: single.href,
         shortcut: single.shortcut,
-        keywords: [title, description, single.id].filter(Boolean),
+        keywords: [path, description, single.id].filter(Boolean),
         onSelect: () => router.push(single.href),
       })
     } else if (item.type === 'group') {
@@ -227,6 +236,7 @@ function flattenMenuToCommandItems(
         result.push({
           id: group.id,
           label: title,
+          group: area,
           type: 'navigation',
           icon: resolveIcon(group.icon),
           href: group.href,
@@ -242,6 +252,7 @@ function flattenMenuToCommandItems(
           resolveIcon,
           router,
           text,
+          area,
           title
         )
       )

@@ -28,6 +28,12 @@ export interface CommandPaletteItem {
   type: 'navigation' | 'action' | 'search' | 'recent'
 
   /**
+   * Heading of the item's group, instead of the one of its `type`. Groups keep
+   * the order in which they first appear.
+   */
+  group?: I18nText
+
+  /**
    * Icon component
    */
   icon?: IconComponent
@@ -110,6 +116,57 @@ const accentInsensitiveFilter = (
   keywords?: string[]
 ) => defaultFilter(fold(value), fold(search), keywords?.map(fold))
 
+/** An item ready to draw: its texts resolved, and a cmdk `value` no other option has. */
+interface Option {
+  item: CommandPaletteItem
+  value: string
+  label: string
+  heading: string
+}
+
+/** Two groups may hold the same id: the repeated ones get a number, so that cmdk selects one option only. */
+function uniqueValues(items: CommandPaletteItem[]): string[] {
+  const seen = new Map<string, number>()
+  return items.map(({ id }) => {
+    const times = seen.get(id) ?? 0
+    seen.set(id, times + 1)
+    return times ? `${id}#${times}` : id
+  })
+}
+
+function byHeading(options: Option[]): [heading: string, options: Option[]][] {
+  const groups = new Map<string, Option[]>()
+  for (const option of options) {
+    const group = groups.get(option.heading)
+    if (group) group.push(option)
+    else groups.set(option.heading, [option])
+  }
+  return [...groups]
+}
+
+/**
+ * The options that match `query`, best first, in their groups. A group moves up
+ * by its best option only among those of the same type: "Actions" stays after the
+ * screens, while an area with the exact title goes ahead of one with a loose match.
+ */
+function matching(options: Option[], query: string) {
+  const types = [...new Set(options.map(o => o.item.type))]
+  const rate = (name: string, o: Option) => accentInsensitiveFilter(name, query, o.item.keywords)
+  // the name of its group finds an item too, alone or before the title ("sales orders")
+  const scores = new Map(
+    options.map(o => [
+      o,
+      Math.max(rate(o.label, o), o.item.group ? rate(`${o.heading} ${o.label}`, o) : 0),
+    ])
+  )
+  const score = (o: Option) => scores.get(o) ?? 0
+  const matches = options.filter(o => score(o) > 0).sort((a, b) => score(b) - score(a))
+  return byHeading(
+    // stable, so the options keep their score order inside each type
+    matches.sort((a, b) => types.indexOf(a.item.type) - types.indexOf(b.item.type))
+  )
+}
+
 /**
  * CommandPalette - Cmd+K command palette
  *
@@ -156,7 +213,7 @@ export function CommandPalette({
   const isMac = useIsMac()
   const effectivePlaceholder = text(placeholder) ?? t('shell.searchPlaceholder')
   const [internalOpen, setInternalOpen] = useState(false)
-  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   const isControlled = controlledOpen !== undefined
@@ -166,7 +223,7 @@ export function CommandPalette({
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open) setSearch('')
+    if (open) setQuery('')
   }
 
   const setOpen = useCallback(
@@ -212,26 +269,23 @@ export function CommandPalette({
     [onSelect, setOpen]
   )
 
-  // Group items by type — disabled items are not offered at all
-  const groupedItems = items
-    .filter(item => !item.disabled)
-    .reduce(
-      (acc, item) => {
-        if (!acc[item.type]) {
-          acc[item.type] = []
-        }
-        acc[item.type].push(item)
-        return acc
-      },
-      {} as Record<string, CommandPaletteItem[]>
-    )
-
   const groupLabels: Record<string, string> = {
     navigation: t('navigation.navigationGroupLabel'),
     action: t('common.actions'),
     search: t('navigation.searchGroupLabel'),
     recent: t('shell.recent'),
   }
+
+  // disabled items are not offered at all
+  const offered = items.filter(item => !item.disabled)
+  const values = uniqueValues(offered)
+  const options = offered.map((item, i): Option => ({
+    item,
+    value: values[i]!,
+    label: text(item.label) ?? '',
+    heading: text(item.group) ?? groupLabels[item.type] ?? item.type,
+  }))
+  const groups = query.trim() ? matching(options, query.trim()) : byHeading(options)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -246,15 +300,16 @@ export function CommandPalette({
           {t('navigation.commandPaletteTitle')}
         </DialogTitle>
         <Command
-          filter={accentInsensitiveFilter}
+          // filtered and ordered here: cmdk would score by `value`, which is the id
+          shouldFilter={false}
           className='[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5'
         >
           <div className='flex items-center border-b px-3'>
             <Search className='mr-2 h-4 w-4 shrink-0 opacity-50' />
             <Command.Input
               ref={inputRef}
-              value={search}
-              onValueChange={setSearch}
+              value={query}
+              onValueChange={setQuery}
               className='flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none ring-0 focus:ring-0 focus:outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50'
               placeholder={effectivePlaceholder}
             />
@@ -265,17 +320,15 @@ export function CommandPalette({
               {t('shell.noResults')}
             </Command.Empty>
 
-            {Object.entries(groupedItems).map(([type, groupItems]) => (
-              <Command.Group key={type} heading={groupLabels[type] || type}>
-                {groupItems.map(item => {
+            {groups.map(([heading, groupOptions]) => (
+              <Command.Group key={heading} heading={heading}>
+                {groupOptions.map(({ item, value, label }) => {
                   const Icon = item.icon
-                  const label = text(item.label) ?? ''
 
                   return (
                     <Command.Item
-                      key={item.id}
-                      value={label}
-                      keywords={item.keywords}
+                      key={value}
+                      value={value}
                       onSelect={() => handleSelect(item)}
                       className='flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
                     >

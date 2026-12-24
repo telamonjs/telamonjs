@@ -9232,6 +9232,7 @@ Press `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) to open (enabled by default).
       type: "'navigation' | 'action' | 'search' | 'recent'",
       required: true,
     },
+    group: { description: "Heading of the item's group instead of its type's, e.g. an area of the app", type: 'I18nText' },
     icon: { description: 'Icon component reference (e.g. lucide icon)', type: 'IconComponent' },
     shortcut: { description: 'Keyboard shortcut display text (e.g. "⌘N") — display only, not registered', type: 'string' },
     keywords: { description: 'Extra terms for search matching', type: 'string[]' },
@@ -9364,6 +9365,10 @@ adding extra matchable terms per item:
   // Also matches: "people", "accounts", "customers"
 }
 ```
+
+Groups keep the order in which they first appear in `items`. While searching, the best match comes
+first inside each group, and among the groups of one `type` (areas given with `group`) the one with
+the best match goes first. The `id` is not searched; two items may share a title.
 
 Inside [AdminShell](/docs/components/admin-shell) the navigation items come from `menuConfig`:
 each menu item, and each group with its own `href`, carries its `shortcut` (display text, shown

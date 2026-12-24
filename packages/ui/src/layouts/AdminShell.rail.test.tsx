@@ -328,8 +328,19 @@ describe('AdminShell rail layout', () => {
       const user = userEvent.setup()
       renderRail()
       await user.click(screen.getByRole('button', { name: /Search/ }))
-      expect(await screen.findByText('Sales > Orders')).toBeInTheDocument()
-      expect(screen.getByText('Inventory > Stock')).toBeInTheDocument()
+      const list = await screen.findByRole('listbox')
+      // a group per area, each screen with its own title only
+      const names = (heading: string) =>
+        within(within(list).getByRole('group', { name: heading })).getAllByRole('option').map(o => o.textContent)
+      expect(names('Sales')).toEqual(['Orders', 'Quotes', 'By region', 'Refunds', 'Price lists'])
+      expect(names('Inventory')).toEqual(['Stock', 'Transfers'])
+
+      const input = screen.getByRole('combobox')
+      await user.type(input, 'inventory')
+      expect(within(list).getAllByRole('option').map(o => o.textContent)).toEqual(['Stock', 'Transfers'])
+      await user.clear(input)
+      await user.type(input, 'reports by')
+      expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('By region')
     })
 
     it('Ctrl+B collapses and expands the panel', () => {

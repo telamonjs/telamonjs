@@ -209,7 +209,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 - **Permissions**: `can` (or the `PermissionsProvider`) filters each area's `permission` and its
   items; an area left without items disappears.
 
-In this mode the command palette lists the areas' items (`Sales > Orders`) plus `commandActions`.
+In this mode the command palette shows one group per area, each item with its own title, plus
+`commandActions`. The name of an area or of a menu group still finds its items.
 `menuConfig`, the breadcrumb, `session`, the user menu and `sidebarFooter` are not rendered: put
 the user menu in `headerActions`.
 
