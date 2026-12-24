@@ -10,9 +10,13 @@ import { generateApiKey, hashApiKey } from '@telamonjs/auth'
 import type { Invitation } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
+import { canGrant } from '@/rbac'
 
 /** How long a link stays valid, from its creation or its last resend. */
 export const INVITATION_TTL_DAYS = 7
+
+/** Resends of one invitation; after them, revoke it and invite again. */
+export const MAX_RESENDS = 5
 
 /** The email goes out inside the transaction: Prisma's default 5 s is short for a mail server. */
 export const MAIL_TRANSACTION = { timeout: 30_000 }
@@ -39,6 +43,16 @@ export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'
 export function invitationStatus(row: Pick<Invitation, 'status' | 'expiresAt'>): InvitationStatus {
   if (row.status === 'PENDING' && row.expiresAt.getTime() <= Date.now()) return 'EXPIRED'
   return row.status as InvitationStatus
+}
+
+/** Who invites, or resends, never confers more than they hold (the admin role included). */
+export async function assertCanInvite(user: Parameters<typeof canGrant>[1], email: string, roleIds: string[]) {
+  if (!(await canGrant(prisma, user, { roleIds }))) {
+    throw new InvitationError(403, 'You can only invite with roles whose permissions you hold')
+  }
+  if (await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })) {
+    throw new InvitationError(409, 'A user with this email already exists')
+  }
 }
 
 /** A fresh token, its hash (what the row stores) and the expiry it carries. */

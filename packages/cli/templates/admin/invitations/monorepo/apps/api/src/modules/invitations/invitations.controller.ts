@@ -50,8 +50,8 @@ export class InvitationsController {
   @Permissions('invitations.write')
   @Post(':id/resend')
   @HttpCode(200)
-  resend(@Param('id') id: string) {
-    return this.invitationsService.resend(id)
+  resend(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.invitationsService.resend(id, user)
   }
 
   @Permissions('invitations.write')

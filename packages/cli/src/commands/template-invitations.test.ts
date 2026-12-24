@@ -77,9 +77,10 @@ const state = vi.hoisted(() => {
 })
 
 const operator = { id: 'u-op', roles: [{ code: 'operator' }], permissions: ['users.read', 'invitations.write'] }
+let actor = operator
 
 vi.mock('@/lib/prisma', () => ({ prisma: state.prisma }))
-vi.mock('@/lib/auth', () => ({ requirePermission: async () => operator }))
+vi.mock('@/lib/auth', () => ({ requirePermission: async () => actor }))
 vi.mock('@/lib/mail', () => ({ sendMail: state.sendMail }))
 vi.mock('@/rbac', async () => await import('../../templates/app/src/rbac'))
 vi.mock('@/lib/invitations', async () => await import('../../templates/admin/invitations/app/src/lib/invitations'))
@@ -100,6 +101,7 @@ const accept = (token: string) => acceptRoute.POST(post({ token, name: 'New', pa
 const mailedToken = () => /\/convite\/([\w-]+)/.exec(sendMail.mock.calls.at(-1)?.[0].text ?? '')?.[1] ?? ''
 
 beforeEach(() => {
+  actor = operator
   Object.assign(db, { invitations: [], users: [] })
   sendMail.mockReset().mockResolvedValue(undefined)
   prisma.role.findMany.mockReset().mockResolvedValue([{ id: 'r-viewer', name: 'Viewer', code: 'viewer', permissions: [{ permission: { code: 'users.read' } }] }])
@@ -113,6 +115,12 @@ afterEach(() => {
 })
 
 describe('invitations of the single app', () => {
+  it('the admin role, invited by someone who only holds invitations.write: 403, no invitation is stored', async () => {
+    prisma.role.findMany.mockResolvedValueOnce([{ id: 'r-admin', code: 'admin', permissions: [] }])
+    expect((await invite('new@example.com', ['r-admin'])).status).toBe(403)
+    expect(db.invitations).toEqual([])
+  })
+
   it('an email that cannot be sent: 502 and no invitation is stored', async () => {
     sendMail.mockRejectedValueOnce(new Error('smtp down'))
     const res = await invite()
@@ -138,5 +146,26 @@ describe('invitations of the single app', () => {
     expect((await resend()).status).toBe(200)
     expect((await accept(old)).status).toBe(410)
     expect((await accept(mailedToken())).status).toBe(201)
+  })
+
+  it('a resend checks the ceiling of who resends: 403, nothing sent', async () => {
+    await invite()
+    actor = { ...operator, permissions: ['invitations.write'] }
+    expect((await resend()).status).toBe(403)
+    expect(sendMail).toHaveBeenCalledTimes(1)
+  })
+
+  it('a resend to an email that became a user: 409, nothing sent', async () => {
+    await invite()
+    db.users.push({ id: 'u1', email: 'New@example.com' })
+    expect((await resend()).status).toBe(409)
+    expect(sendMail).toHaveBeenCalledTimes(1)
+  })
+
+  it('at most 5 resends, then 409', async () => {
+    await invite()
+    for (let n = 0; n < 5; n++) expect((await resend()).status).toBe(200)
+    expect((await resend()).status).toBe(409)
+    expect(sendMail).toHaveBeenCalledTimes(6)
   })
 })

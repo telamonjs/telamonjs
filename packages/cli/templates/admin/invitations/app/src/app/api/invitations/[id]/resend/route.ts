@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
-import { MAIL_TRANSACTION, invitationStatus, newToken, refused, sendInvitation, serializeInvitations } from '@/lib/invitations'
+import {
+  MAIL_TRANSACTION,
+  MAX_RESENDS,
+  assertCanInvite,
+  invitationStatus,
+  newToken,
+  refused,
+  sendInvitation,
+  serializeInvitations,
+} from '@/lib/invitations'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -17,8 +26,14 @@ export async function POST(_request: NextRequest, { params }: Params) {
     return NextResponse.json({ message: 'Only pending or expired invitations can be resent' }, { status: 409 })
   }
 
-  const { token, tokenHash, expiresAt } = await newToken()
+  if (found.resendCount >= MAX_RESENDS) {
+    return NextResponse.json({ message: `Already resent ${MAX_RESENDS} times: revoke it and invite again` }, { status: 409 })
+  }
+
   try {
+    // Checked again: a role may have gained permissions, and the email an account
+    await assertCanInvite(currentUser, found.email, found.roleIds)
+    const { token, tokenHash, expiresAt } = await newToken()
     const invitation = await prisma.$transaction(async (tx) => {
       const updated = await tx.invitation.update({
         where: { id: found.id },

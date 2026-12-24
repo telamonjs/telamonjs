@@ -3,8 +3,15 @@ import { z } from 'zod'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
-import { canGrant } from '@/rbac'
-import { MAIL_TRANSACTION, newToken, refused, sendInvitation, serializeInvitations } from '@/lib/invitations'
+import {
+  InvitationError,
+  MAIL_TRANSACTION,
+  assertCanInvite,
+  newToken,
+  refused,
+  sendInvitation,
+  serializeInvitations,
+} from '@/lib/invitations'
 
 const createSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -65,26 +72,13 @@ export async function POST(request: NextRequest) {
   if ((await prisma.role.count({ where: { id: { in: roleIds } } })) !== roleIds.length) {
     return NextResponse.json({ message: 'Unknown role' }, { status: 400 })
   }
-  // An invitation never confers more than the inviter holds (the admin role included)
-  if (!(await canGrant(prisma, currentUser, { roleIds }))) {
-    return NextResponse.json({ message: 'You can only invite with roles whose permissions you hold' }, { status: 403 })
-  }
-  if (await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })) {
-    return NextResponse.json({ message: 'A user with this email already exists' }, { status: 409 })
-  }
-  if (
-    await prisma.invitation.findFirst({
-      where: { email, status: 'PENDING', expiresAt: { gt: new Date() } },
-    })
-  ) {
-    return NextResponse.json(
-      { message: 'This email already has a pending invitation: resend it instead' },
-      { status: 409 }
-    )
-  }
-
-  const { token, tokenHash, expiresAt } = await newToken()
   try {
+    await assertCanInvite(currentUser, email, roleIds)
+    if (await prisma.invitation.findFirst({ where: { email, status: 'PENDING', expiresAt: { gt: new Date() } } })) {
+      throw new InvitationError(409, 'This email already has a pending invitation: resend it instead')
+    }
+
+    const { token, tokenHash, expiresAt } = await newToken()
     const invitation = await prisma.$transaction(async (tx) => {
       const created = await tx.invitation.create({
         data: { email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },

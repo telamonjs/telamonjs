@@ -1,6 +1,6 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, GoneException, Logger } from '@nestjs/common'
 import { hashApiKey } from '@telamonjs/auth'
-import { InvitationsService, invitationStatus } from './invitations.service'
+import { InvitationsService, MAX_RESENDS, invitationStatus } from './invitations.service'
 import type { MailSender } from '../mail/mail.module'
 import type { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
@@ -142,14 +142,14 @@ describe('InvitationsService', () => {
 
   it('resend() rotates the token and bumps resendCount; an accepted one is refused', async () => {
     const { client, service } = setup()
-    await service.resend('i1')
+    await service.resend('i1', inviter)
     const { data } = client.invitation.update.mock.calls[0][0]
     expect(data.tokenHash).not.toBe('hash')
     expect(data.resendCount).toEqual({ increment: 1 })
 
     const accepted = setup()
     accepted.client.invitation.findUnique.mockResolvedValue(row({ status: 'ACCEPTED' }))
-    await expect(accepted.service.resend('i1')).rejects.toThrow(ConflictException)
+    await expect(accepted.service.resend('i1', inviter)).rejects.toThrow(ConflictException)
   })
 
   it('resend() keeps the previous link when the email cannot be sent', async () => {
@@ -157,8 +157,26 @@ describe('InvitationsService', () => {
     mail.send.mockRejectedValue(new Error('smtp down'))
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
 
-    await expect(service.resend('i1')).rejects.toThrow(BadGatewayException)
+    await expect(service.resend('i1', inviter)).rejects.toThrow(BadGatewayException)
     expect(db.invitation).toMatchObject({ tokenHash: 'hash', resendCount: 0 })
+  })
+
+  it('resend() checks the rules again for who resends: the ceiling, the email, the limit of resends', async () => {
+    const beyond = setup()
+    await expect(beyond.service.resend('i1', { ...inviter, permissions: ['invitations.write'] } as AuthUser)).rejects.toThrow(ForbiddenException)
+
+    const joined = setup()
+    joined.client.user.findFirst.mockResolvedValue({ id: 'u9' })
+    await expect(joined.service.resend('i1', inviter)).rejects.toThrow(ConflictException)
+
+    const worn = setup()
+    worn.db.invitation = row({ resendCount: MAX_RESENDS })
+    await expect(worn.service.resend('i1', inviter)).rejects.toThrow(ConflictException)
+
+    for (const { client, mail } of [beyond, joined, worn]) {
+      expect(client.invitation.update).not.toHaveBeenCalled()
+      expect(mail.send).not.toHaveBeenCalled()
+    }
   })
 
   it('byToken() reveals the email only while the invitation is pending', async () => {

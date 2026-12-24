@@ -1,9 +1,10 @@
 /**
  * Access rules of the generated single app, run against the template files
  * themselves: the users/roles Route Handlers and the session callback
- * (templates/app), the invitations and audit modules of the admin kit
- * (templates/admin). Prisma, the session and the packages the CLI doesn't
- * install are faked; `src/rbac.ts` is the template's own.
+ * (templates/app), the audit module of the admin kit (templates/admin; the
+ * invitations are in template-invitations.test.ts). Prisma, the session and
+ * the packages the CLI doesn't install are faked; `src/rbac.ts` is the
+ * template's own.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
@@ -32,7 +33,6 @@ const state = vi.hoisted(() => {
     rolePermission: { upsert: vi.fn(), deleteMany: vi.fn() },
     userRole: { findMany: vi.fn() },
     user: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-    invitation: { findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() },
     auditLog: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
   }
@@ -61,8 +61,6 @@ const state = vi.hoisted(() => {
     prisma.user.create.mockImplementation(({ data }) => Promise.resolve({ id: 'u-new', ...data, roles: [] }))
     prisma.user.update.mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, ...data, roles: [] }))
     prisma.user.updateMany.mockResolvedValue({ count: 1 })
-    prisma.invitation.findFirst.mockResolvedValue(null)
-    prisma.invitation.create.mockImplementation(({ data }) => Promise.resolve({ id: 'i1', ...data }))
     prisma.auditLog.create.mockResolvedValue({})
     prisma.auditLog.findFirst.mockResolvedValue(null)
     prisma.auditLog.findMany.mockResolvedValue([])
@@ -88,12 +86,6 @@ vi.mock('@telamonjs/data', async () => ({
 }))
 vi.mock('@/lib/audit-tenant', () => ({ auditTenantId: tenant }))
 vi.mock('@/lib/audit', async () => await import('../../templates/admin/audit/app/src/lib/audit'))
-vi.mock('@/lib/invitations', () => ({
-  newToken: vi.fn(async () => ({ token: 't', tokenHash: 'h', expiresAt: new Date() })),
-  sendInvitation: vi.fn(async () => undefined),
-  serializeInvitations: vi.fn(async (rows: unknown[]) => rows),
-  MAIL_TRANSACTION: {},
-}))
 
 // src/auth.ts: NextAuth captures the config, so the jwt callback runs as is
 vi.mock('next-auth', () => ({
@@ -114,7 +106,6 @@ const usuarios = await import('../../templates/app/src/app/api/usuarios/route')
 const usuario = await import('../../templates/app/src/app/api/usuarios/[id]/route')
 const role = await import('../../templates/app/src/app/api/roles/[id]/route')
 const rolePermission = await import('../../templates/app/src/app/api/roles/[id]/permissions/[permissionId]/route')
-const invitations = await import('../../templates/admin/invitations/app/src/app/api/invitations/route')
 const { audit, recordAudit } = await import('../../templates/admin/audit/app/src/lib/audit')
 const auditExport = await import('../../templates/admin/audit/app/src/app/api/audit/export/route')
 const auth = await import('@/lib/auth')
@@ -209,19 +200,6 @@ describe('POST/DELETE /api/roles/[id]/permissions/[permissionId]', () => {
     expect((await rolePermission.POST(json('POST'), params({ id: 'r-editor', permissionId: 'p-users-read' }))).status).toBe(204)
     state.actor = { ...operator, permissions: ['roles.write'] }
     expect((await rolePermission.DELETE(json('DELETE'), params({ id: 'r-editor', permissionId: 'p-users-write' }))).status).toBe(204)
-  })
-})
-
-describe('POST /api/invitations (admin kit)', () => {
-  it('403 for an invitations.write holder inviting with the admin role; no invitation is stored', async () => {
-    const res = await invitations.POST(json('POST', { email: 'new@app.test', roleIds: ['r-admin'] }))
-    expect(res.status).toBe(403)
-    expect(prisma.invitation.create).not.toHaveBeenCalled()
-  })
-
-  it('invites with a role inside the ceiling', async () => {
-    const res = await invitations.POST(json('POST', { email: 'new@app.test', roleIds: ['r-viewer'] }))
-    expect(res.status).toBe(201)
   })
 })
 

@@ -22,6 +22,9 @@ import { AcceptInvitationDto, CreateInvitationDto } from './dto/invitation.dto'
 /** How long a link stays valid, from its creation or its last resend. */
 export const INVITATION_TTL_DAYS = 7
 
+/** Resends of one invitation; after them, revoke it and invite again. */
+export const MAX_RESENDS = 5
+
 /** The email goes out inside the transaction: Prisma's default 5 s is short for a mail server. */
 const MAIL_TRANSACTION = { timeout: 30_000 }
 
@@ -156,19 +159,24 @@ export class InvitationsService {
     return createPaginatedResponse(await this.serialize(rows), total, page, pageSize)
   }
 
+  /** Who invites, or resends, never confers more than they hold (the admin role included). */
+  private async assertCanInvite(user: AuthUser, email: string, roleIds: string[]) {
+    const client = this.prisma.client
+    if (!(await canGrant(client, user, { roleIds }))) {
+      throw new ForbiddenException('You can only invite with roles whose permissions you hold')
+    }
+    if (await client.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })) {
+      throw new ConflictException('A user with this email already exists')
+    }
+  }
+
   async create(dto: CreateInvitationDto, inviter: AuthUser) {
     const client = this.prisma.client
     const roleIds = [...new Set(dto.roleIds ?? [])]
     if ((await client.role.count({ where: { id: { in: roleIds } } })) !== roleIds.length) {
       throw new BadRequestException('Unknown role')
     }
-    // An invitation never confers more than the inviter holds (the admin role included)
-    if (!(await canGrant(client, inviter, { roleIds }))) {
-      throw new ForbiddenException('You can only invite with roles whose permissions you hold')
-    }
-    if (await client.user.findFirst({ where: { email: { equals: dto.email, mode: 'insensitive' } } })) {
-      throw new ConflictException('A user with this email already exists')
-    }
+    await this.assertCanInvite(inviter, dto.email, roleIds)
     if (await client.invitation.findFirst({ where: { email: dto.email, status: 'PENDING', expiresAt: { gt: new Date() } } })) {
       throw new ConflictException('This email already has a pending invitation: resend it instead')
     }
@@ -196,8 +204,13 @@ export class InvitationsService {
   }
 
   /** A new link and a new expiry. The old link stops working only once the new one is sent. */
-  async resend(id: string) {
+  async resend(id: string, user: AuthUser) {
     const found = await this.findResendable(id, 'resent')
+    if (found.resendCount >= MAX_RESENDS) {
+      throw new ConflictException(`Already resent ${MAX_RESENDS} times: revoke it and invite again`)
+    }
+    // Checked again: a role may have gained permissions, and the email an account
+    await this.assertCanInvite(user, found.email, found.roleIds)
     const { token, tokenHash, expiresAt } = await this.newToken()
     const invitation = await this.prisma.client.$transaction(async (tx) => {
       const updated = await tx.invitation.update({
