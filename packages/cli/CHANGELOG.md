@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.31.0
+
+### Minor Changes
+
+- a8686b0: Dates and decimals in the screens `generate module` writes follow the app's language: the list column, the view dialog and its header, and the detail page. Dates were always dd/mm/yyyy, so an app in English showed March 8 as 08/03/2026; decimals followed the browser instead of the app. In pt-BR nothing changes (decimals: in a pt-BR browser), and the day never shifts with the time zone.
+
+  Two values of the dialog header change too, to match what the list column shows: a money stat now has the app's locale and currency (it used the browser's locale, and no currency symbol unless the field had one), and a record named by a date shows that date formatted, not `2026-03-08`.
+
+  Regenerate the modules to get it. The generated files need `@telamonjs/ui` 1.64.0 or later in the app.
+
+- 6dbdc51: A record named by a date, a date-time, money or a decimal (`display` of a module definition) reads in the app's language wherever another module shows it as a parent: the list column, the dialog header and its stats, the view, the detail page and the options of the selects and filters. They showed the raw value: `Sat Mar 07 2026 16:00:00 GMT-0800` for March 8 (a day off west of Greenwich), cents for money. The titles of the module itself follow for a date-time, money and a decimal, as they already did for a date.
+
+  A parent the app wrote by hand (`model`, `client` and `display` on the ref) stays as it is: the generator does not know the type of its field. Presets can read the format in `ref.displayFormat`.
+
+  Regenerate the modules to get it. An app that types the label of an options loader as `string` gets `I18nText` there: resolve it with `useText()`.
+
+- 7503ef0: A service can now ask who made the request. Register `RequestUserInterceptor` (from `@telamonjs/auth/nest`) as `APP_INTERCEPTOR`, before the other interceptors, and call:
+
+  - `currentUser<TUser = AuthUser>()`: the `request.user` your guard set. It throws when the request has no user, or when there is no context (the interceptor is not registered, or the code runs outside a request): an `undefined` user in a `where` would list everything.
+  - `optionalCurrentUser()`: the same, but `null` on a `@Public()` route or with an API key.
+  - `runAsUser(user, fn)`: opens the context for a job, a script or a test.
+
+  So a generated module can say "only managers see this column" in `toOutput`, or "each seller lists their own" in `listWhere` or `scope`, whose signatures did not change. New monorepo apps come with the interceptor registered; an existing app adds one line to `AppModule`. Do not cache such an answer across people.
+
+  `rxjs`, which every Nest app has, is now an optional peer dependency of `@telamonjs/auth`: the `/nest` entry point imports it.
+
+- e33e003: The integration spec of `generate module` leaves no rows behind. It deletes every row it created through Prisma, newest first; it used the DELETE route before and ignored the answer, so a service that refuses DELETE (a 409 of a business rule) or a foreign key left rows, and their parents, in the test database without a word.
+
+  A row that cannot be deleted no longer stops the others, and the suite now fails at the end with its module, id and reason. That can turn a green suite red: rows your own code creates and that point at the spec's rows are named there. Say how to delete them in the `spec.setup` slot, where `removers` is now in scope: `removers['invoices'] = async (id) => { ... }`.
+
+  If the app's Prisma client is extended for soft deletion, the rows are marked, not deleted: return the plain client as `prisma` in `apps/api/test/int-harness.ts` to really delete them.
+
+  Regenerate the modules (`pnpm telamonjs generate module`) to get it.
+
+### Patch Changes
+
+- b102166: A new monorepo app starts with a versioned migration: the quick start (the final message of `create --monorepo`, the README, the guides) says `db:migrate --name init` instead of `db:push`. After `db:push` no migration was recorded, and the first `db:migrate` of a module reported drift and offered to reset the database. `db:push` stays for throwaway prototypes.
+
+  `db:migrate`, in the monorepo and in the single app, now runs `prisma generate` first: Prisma 7's `migrate dev` no longer refreshes the client, so a new module failed `type-check` until `db:generate`.
+
+  An existing app does not change. To get the second part, set `"prisma:migrate": "prisma generate && prisma migrate dev"` in `packages/shared/package.json` (a single app: `db:migrate`, in its `package.json`). An app that started with `db:push` needs a baseline first: see "First migration" in the `telamonjs-module` skill.
+
+- 92b8a74: A link to a tab the person may not see (`/admin/orders/1?tab=payments`) no longer keeps that name in the address of a generated detail page: the page shows the first tab they may see (the launcher with `detail.layout: 'rail'`) and the address follows it, without a history entry. While the session loads the link stays as it came.
+
+  The page now hands each tab's `permission` to `AdminTabs` / `AdminPortal` instead of filtering the tabs itself, so the check is the app's `PermissionsProvider` (every generated app mounts it in `LayoutProviders`). An app that removed the provider would show every tab: put it back before regenerating.
+
+  Regenerate the modules to get it. It needs `@telamonjs/ui` 1.74.0 or later in the app.
+
 ## 1.30.0
 
 ### Minor Changes

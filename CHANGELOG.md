@@ -1,5 +1,11 @@
 # Changelog
 
+## cli 1.31.0, auth 1.13.0 (2026-12-24)
+
+- `@telamonjs/auth` `currentUser()`, `optionalCurrentUser()` and `runAsUser()` in `/nest`: a service reads who made the request, once `RequestUserInterceptor` is registered as `APP_INTERCEPTOR` (one line in an existing app). It throws without a user or a context.
+- `@telamonjs/cli` `generate module`, after you regenerate: dates, decimals and money follow the app's language, also in the name of a parent; a denied tab leaves the address of the detail page; the integration spec deletes every row it created and names the ones it could not. The generated screens need `@telamonjs/ui` 1.74.0 or later.
+- `@telamonjs/cli` new apps start with a versioned migration, and `db:migrate` refreshes the Prisma client first.
+
 ## ui 1.76.0, queue 1.11.0 (2026-12-24)
 
 - `@telamonjs/ui` jobs dashboard: a queue opens in place and shows the last error, the last runs, the failures in a row and since when, with "Run now", "View log" and a button of your own (`rowAction`). Filters with counts: "Needs attention", "Up to date", "Paused" and "All". A queue whose latest outcome is a failure reads "Failing" however old it is; before, it read "OK" one hour later. Below `lg` the Real-time tab scrolls as one page.
