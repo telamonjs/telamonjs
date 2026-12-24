@@ -9,11 +9,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common'
-import bcrypt from 'bcryptjs'
 import type { Invitation, Prisma } from '@prisma/client'
 import { generateApiKey, hashApiKey } from '@telamonjs/auth'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
 import { isPrismaKnownRequestError } from '@telamonjs/data/nest'
+import { hashPassword } from '{{scope}}/shared/password'
 import { canGrant } from '{{scope}}/shared/rbac'
 import { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
@@ -285,10 +285,10 @@ export class InvitationsService {
     const accountExists = 'An account with this email already exists: sign in instead'
     const gone = () => new GoneException('This invitation is invalid or has expired')
 
-    // Cheap check first: no bcrypt work for a token that can't be used
+    // Cheap check first: no hashing for a token that can't be used
     const pending = await client.invitation.findUnique({ where: { tokenHash }, select: { status: true, expiresAt: true } })
     if (!pending || invitationStatus(pending) !== 'PENDING') throw gone()
-    const password = await bcrypt.hash(dto.password, 10)
+    const password = await hashPassword(dto.password)
 
     return client.$transaction(async (tx) => {
       const invitation = await tx.invitation.findUnique({ where: { tokenHash } })

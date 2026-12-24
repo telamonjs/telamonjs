@@ -5,6 +5,7 @@
   "exports": {
     "./prisma": "./dist/lib/prisma.js",
     "./rbac": "./dist/rbac.js",
+    "./password": "./dist/password.js",
     "./domain/*": "./dist/domain/*.js"
   },
   "scripts": {

@@ -7,7 +7,7 @@ import { sessionState } from '@telamonjs/auth'
 import { createAuthCallbacks } from '@telamonjs/auth/next'
 import { prisma } from '@/lib/prisma'
 import { loadAccess } from '@/rbac'
-import bcrypt from 'bcryptjs'
+import { verifyPassword } from '@/password'
 
 // Canonical claim-copy of @telamonjs/auth: id/role/roles/permissions into the
 // token and back into session.user, plus `authTime`/`accessAt` stamped at
@@ -61,12 +61,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null
         }
 
-        const isPasswordValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        )
-
-        if (!isPasswordValid) {
+        if (!(await verifyPassword(credentials.password as string, user.password))) {
           return null
         }
 

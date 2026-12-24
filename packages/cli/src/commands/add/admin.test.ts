@@ -330,6 +330,14 @@ describe('addAdmin', () => {
       expect(patched).toContain("code: 'invitations.write'")
     })
 
+    it('invitations: an app generated before src/password.ts gets it, and is told what still hashes on its own', () => {
+      for (const file of ['src/password.ts', 'src/lib/password-policy.ts']) rmSync(join(app, file))
+      const result = addAdmin('invitations', { cwd: app })
+      expect(result.created).toEqual(expect.arrayContaining(['src/password.ts', 'src/lib/password-policy.ts']))
+      expect(result.warnings).toEqual([expect.stringContaining('src/password.ts is new in this app')])
+      expect(addAdmin('invitations', { cwd: app })).toMatchObject({ created: [], modified: [], warnings: [] })
+    })
+
     it('keeps a module file the app already changed', () => {
       addAdmin('audit', { cwd: app })
       writeFileSync(join(app, 'src/lib/audit.ts'), '// mine\n')
@@ -480,6 +488,21 @@ describe('addAdmin', () => {
       expect(service).not.toContain('{{scope}}')
       expect(count(read(mono, 'packages/shared/src/rbac.ts'), 'export async function canGrant')).toBe(1)
       expect(result.nextSteps.at(-1)).toContain('ConsoleMailSender')
+    })
+
+    it('invitations: a monorepo generated before the shared password files gets them and their exports', () => {
+      const files = ['packages/shared/src/password.ts', 'packages/shared/src/domain/password-policy.ts', 'apps/web/src/lib/password-policy.ts']
+      for (const file of files) rmSync(join(mono, file))
+      const pkg = read(mono, 'packages/shared/package.json')
+      writeFileSync(join(mono, 'packages/shared/package.json'), pkg.replace(/ {4}"\.\/(password|domain\/\*)": .*\n/g, '').replace('rbac.js",', 'rbac.js"'))
+      expect(JSON.parse(read(mono, 'packages/shared/package.json')).exports).toEqual({ './prisma': './dist/lib/prisma.js', './rbac': './dist/rbac.js' })
+
+      const result = addAdmin('invitations', { cwd: mono })
+
+      expect(result.created).toEqual(expect.arrayContaining(files))
+      expect(read(mono, files[2])).toContain("from '@shop-mono/shared/domain/password-policy'")
+      expect(JSON.parse(read(mono, 'packages/shared/package.json'))).toEqual(JSON.parse(pkg))
+      expect(result.warnings).toEqual([expect.stringContaining('packages/shared/src/password.ts is new in this app')])
     })
 
     it.each([

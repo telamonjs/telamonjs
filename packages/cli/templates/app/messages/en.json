@@ -44,7 +44,7 @@
       "email": "Email",
       "emailPlaceholder": "user@example.com",
       "password": "Password",
-      "passwordPlaceholder": "At least 5 characters",
+      "passwordPlaceholder": "At least {min} characters",
       "passwordDescription": "Leave blank to keep the current password (edit only)",
       "roles": "Roles",
       "rolesDescription": "The user gets every permission of every role",

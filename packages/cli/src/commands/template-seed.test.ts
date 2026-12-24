@@ -6,6 +6,7 @@
  * already manages.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 
 interface User {
   id: string
@@ -179,5 +180,13 @@ describe('template prisma/seed.ts', () => {
     expect(exit).toHaveBeenCalledWith(1)
     // the catalog is synced before the bootstrap step fails
     expect(state.db.permissions.length).toBeGreaterThan(0)
+  })
+
+  it('the Docker image holds every file of src/ the seed imports', () => {
+    const template = (file: string) => readFileSync(new URL(`../../templates/app/${file}`, import.meta.url), 'utf-8')
+    const imported = [...template('prisma/seed.ts').matchAll(/from '\.\.\/(src\/[^']+)'/g)].map(([, file]) => `/app/${file}.ts`)
+    expect(imported).toContain('/app/src/rbac.ts')
+    const runner = template('Dockerfile').split('AS runner')[1]
+    expect(imported.filter((file) => !runner.includes(file))).toEqual([])
   })
 })

@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { hashApiKey } from '@telamonjs/auth'
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-policy'
 import { prisma } from '@/lib/prisma'
+import { hashPassword } from '@/password'
 import { InvitationError, conflictOn, invitationStatus, refused } from '@/lib/invitations'
 
 const acceptSchema = z.object({
   token: z.string().min(1),
   name: z.string().trim().min(1),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
 })
 
 /**
@@ -29,10 +30,10 @@ export async function POST(request: NextRequest) {
   const accountExists = 'An account with this email already exists: sign in instead'
   const gone = () => new InvitationError(410, 'This invitation is invalid or has expired')
 
-  // Cheap check first: no bcrypt work for a token that can't be used
+  // Cheap check first: no hashing for a token that can't be used
   const pending = await prisma.invitation.findUnique({ where: { tokenHash }, select: { status: true, expiresAt: true } })
   if (!pending || invitationStatus(pending) !== 'PENDING') return refused(gone())
-  const passwordHash = await bcrypt.hash(password, 10)
+  const passwordHash = await hashPassword(password)
 
   try {
     const user = await prisma.$transaction(async (tx) => {

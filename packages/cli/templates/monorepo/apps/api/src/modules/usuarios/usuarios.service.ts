@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
-import bcrypt from 'bcryptjs'
 import type { Prisma } from '@prisma/client'
+import { hashPassword } from '{{scope}}/shared/password'
 import { canGrant } from '{{scope}}/shared/rbac'
 import { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
@@ -82,7 +82,7 @@ export class UsuariosService {
     const usuario = await client.user.create({
       data: {
         ...data,
-        password: await bcrypt.hash(password, 10),
+        password: await hashPassword(password),
         roles: { create: roleIds.map((roleId) => ({ roleId })) },
       },
       include,
@@ -116,7 +116,7 @@ export class UsuariosService {
       data: {
         ...rest,
         // New password: every open session ends, like a deactivation
-        ...(password ? { password: await bcrypt.hash(password, 10), sessionsRevokedAt: now } : {}),
+        ...(password ? { password: await hashPassword(password), sessionsRevokedAt: now } : {}),
         // New roles: the user's token goes stale and is refreshed on the next request
         ...(roleIds
           ? { roles: { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) }, accessChangedAt: now }

@@ -44,7 +44,7 @@
       "email": "Correo",
       "emailPlaceholder": "usuario@ejemplo.com",
       "password": "Contraseña",
-      "passwordPlaceholder": "Mínimo 5 caracteres",
+      "passwordPlaceholder": "Mínimo {min} caracteres",
       "passwordDescription": "Déjelo en blanco para mantener la contraseña actual (solo edición)",
       "roles": "Roles",
       "rolesDescription": "El usuario recibe todos los permisos de todos los roles",

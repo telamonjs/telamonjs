@@ -1,4 +1,5 @@
 import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator'
+import { MIN_PASSWORD_LENGTH } from '{{scope}}/shared/domain/password-policy'
 
 export class CreateUsuarioDto {
   @IsString()
@@ -8,7 +9,7 @@ export class CreateUsuarioDto {
   email!: string
 
   @IsString()
-  @MinLength(5, { message: 'Password must be at least 5 characters' })
+  @MinLength(MIN_PASSWORD_LENGTH, { message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
   password!: string
 
   /** Role ids — the user holds the union of their permissions */

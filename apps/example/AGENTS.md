@@ -632,6 +632,8 @@ sign-in, so every check is a lookup in `session.user.permissions` — no query.
 | Tables `Role`, `Permission`, `RolePermission`, `UserRole` (the `@telamonjs/permissions` fragment); `User.active`, `accessChangedAt`, `sessionsRevokedAt` | `prisma/schema.prisma` |
 | The Prisma client (Prisma 7: connects through a driver adapter; the CLI reads `prisma.config.ts`) | `src/lib/prisma.ts`, `src/lib/prisma-adapter.ts` |
 | The permission catalog (`PERMISSIONS`), `loadAccess()`, `markRoleHoldersStale()`, `canGrant()` (the privilege ceiling) | `src/rbac.ts` |
+| `hashPassword()`, `verifyPassword()`: the one place that knows the algorithm (seed, sign-in, users, invitations) | `src/password.ts` |
+| `MIN_PASSWORD_LENGTH`, read by the server and the forms | `src/lib/password-policy.ts` |
 | Syncs the catalog (`diffPermissionCatalog`), the built-in `admin` role (every permission, `system: true`) and, on an empty database, the first admin user | `prisma/seed.ts` |
 | The client-safe checker (`can`, `canAny`; no bypass role) | `src/lib/permissions.ts` |
 | `requirePermission(...codes)` for Route Handlers (401/403 response, else the user) | `src/lib/auth.ts` |

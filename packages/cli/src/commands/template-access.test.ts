@@ -79,6 +79,8 @@ vi.mock('@/lib/prisma', () => ({ prisma: state.prisma }))
 vi.mock('@/lib/auth', () => ({ requirePermission: vi.fn(async () => state.actor) }))
 vi.mock('@/rbac', async () => await import('../../templates/app/src/rbac'))
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(async () => 'hashed') } }))
+vi.mock('@/password', async () => await import('../../templates/app/src/password'))
+vi.mock('@/lib/password-policy', async () => await import('../../templates/app/src/lib/password-policy'))
 vi.mock('@telamonjs/data', async () => ({
   computeDiff: (_before: object, changes: object) => changes,
   redactPayload: (payload: object) => payload,
@@ -155,13 +157,13 @@ describe('privilege ceiling — canGrant (src/rbac.ts)', () => {
 
 describe('POST /api/usuarios', () => {
   it('403 for a users.write holder assigning the admin role; no user is created', async () => {
-    const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: '12345', roleIds: ['r-admin'] }))
+    const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: 'long-enough', roleIds: ['r-admin'] }))
     expect(res.status).toBe(403)
     expect(prisma.user.create).not.toHaveBeenCalled()
   })
 
   it('creates the user with a role inside the ceiling', async () => {
-    const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: '12345', roleIds: ['r-viewer'] }))
+    const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: 'long-enough', roleIds: ['r-viewer'] }))
     expect(res.status).toBe(201)
   })
 })

@@ -7,6 +7,7 @@ import { signIn } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
 import { Button, Input, Label } from '@telamonjs/ui'
 import { invitationsApi, type InvitationPreview } from '@/lib/api/invitations-client'
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-policy'
 
 type View = { kind: 'loading' } | { kind: 'closed'; reason: 'invalid' | 'expired' | 'accepted' } | { kind: 'open'; email: string }
 
@@ -46,7 +47,7 @@ export default function AcceptInvitationPage() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (view.kind !== 'open') return
-    if (password.length < 8) return setError(t('passwordTooShort'))
+    if (password.length < MIN_PASSWORD_LENGTH) return setError(t('passwordTooShort', { min: MIN_PASSWORD_LENGTH }))
     if (password !== confirm) return setError(t('passwordMismatch'))
     setPending(true)
     setError(null)
@@ -104,14 +105,14 @@ export default function AcceptInvitationPage() {
                 type='password'
                 autoComplete='new-password'
                 required
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
                 aria-describedby='invite-password-hint'
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={pending}
               />
               <p id='invite-password-hint' className='text-xs text-muted-foreground'>
-                {t('passwordHint')}
+                {t('passwordHint', { min: MIN_PASSWORD_LENGTH })}
               </p>
             </div>
             <div className='space-y-2'>

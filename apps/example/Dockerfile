@@ -53,9 +53,10 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-# The seed (docker-entrypoint.sh) reads the permission catalog from src/rbac.ts
-# and connects through the app's client (src/lib/prisma*.ts)
-COPY --from=builder /app/src/rbac.ts ./src/rbac.ts
+# The seed (docker-entrypoint.sh) reads the permission catalog from src/rbac.ts,
+# hashes the first admin's password with src/password.ts and connects through
+# the app's client (src/lib/prisma*.ts)
+COPY --from=builder /app/src/rbac.ts /app/src/password.ts ./src/
 COPY --from=builder /app/src/lib/prisma.ts /app/src/lib/prisma-adapter.ts ./src/lib/
 COPY --from=builder /app/package.json ./package.json
 

@@ -244,6 +244,8 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
     plan.write(layout.rbac, `${withCatalog.trimEnd()}\n\n${block}`)
   }
 
+  if (name === 'invitations') addPasswordFiles(plan, layout, scope)
+
   // 4. Menu entry, in the Administration group
   const menu = plan.read(layout.menu) ?? ''
   try {
@@ -355,6 +357,38 @@ function nextSteps(
     )
   }
   return steps
+}
+
+/**
+ * Invitations hash with `src/password.ts` and read the minimum length from
+ * `password-policy.ts`: an app generated before they existed gets the
+ * template's copies (and, in the monorepo, the exports of packages/shared).
+ */
+function addPasswordFiles(plan: Plan, layout: Layout, scope: string): void {
+  const monorepo = layout.kind === 'monorepo'
+  const files = monorepo
+    ? {
+        'packages/shared/src/password.ts': 'app/src/password.ts',
+        'packages/shared/src/domain/password-policy.ts': 'app/src/lib/password-policy.ts',
+        'apps/web/src/lib/password-policy.ts': 'monorepo/apps/web-overlay/src/lib/password-policy.ts',
+      }
+    : { 'src/password.ts': 'app/src/password.ts', 'src/lib/password-policy.ts': 'app/src/lib/password-policy.ts' }
+  const missing = Object.entries(files).filter(([path]) => !existsSync(join(plan.root, path)))
+  for (const [path, template] of missing) {
+    plan.create(join(plan.root, path), readFileSync(join(TEMPLATES, template), 'utf-8').replace(/\{\{scope\}\}/g, scope))
+  }
+  const [password] = Object.keys(files)
+  if (missing.some(([path]) => path === password)) {
+    plan.warnings.push(
+      `${password} is new in this app: use its hashPassword() and verifyPassword() in the users module, the sign-in and the seed too, or a change there reaches only the invitations`
+    )
+  }
+  if (!monorepo) return
+  const path = join(plan.root, 'packages/shared/package.json')
+  const pkg = JSON.parse(plan.read(path) ?? '{}') as { exports?: Record<string, string> }
+  const needed = { './password': './dist/password.js', './domain/*': './dist/domain/*.js' }
+  if (Object.keys(needed).every((key) => pkg.exports?.[key])) return
+  plan.write(path, `${JSON.stringify({ ...pkg, exports: { ...needed, ...pkg.exports } }, null, 2)}\n`)
 }
 
 /** Monorepo: the module joins AppModule's imports (audit also registers its interceptor). */

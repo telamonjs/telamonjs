@@ -2,8 +2,8 @@
 // variables come from the environment and this is a no-op)
 import 'dotenv/config'
 import { diffPermissionCatalog } from '@telamonjs/permissions'
-import bcrypt from 'bcryptjs'
 import { prisma } from '../src/lib/prisma'
+import { hashPassword } from '../src/password'
 import { ADMIN_ROLE_CODE, PERMISSIONS, markRoleHoldersStale } from '../src/rbac'
 
 // Idempotent: run it again after adding a permission to src/rbac.ts.
@@ -60,7 +60,7 @@ async function main() {
       data: {
         email: 'admin@example.com',
         name: 'Administrator',
-        password: await bcrypt.hash(password, 10),
+        password: await hashPassword(password),
         active: true,
         emailVerified: new Date(),
         roles: { create: { roleId: admin.id } },

@@ -12,6 +12,7 @@ import { msg, Msg } from '@telamonjs/ui/i18n'
 import { getIcon } from '@/lib/icons'
 import { usuariosApi, type Usuario } from '@/lib/api/usuarios-client'
 import { rolesApi } from '@/lib/api/roles-client'
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-policy'
 import { formatDate } from '@/lib/utils'
 import UsuarioDetail from './_components/UsuarioDetail'
 
@@ -23,7 +24,7 @@ export const validationSchema = z.object({
   email: z.string().email(),
   // Required on create, optional on edit (blank keeps the current password) --
   // enforced server-side in the API route, not here.
-  password: z.string().min(5).optional().or(z.literal('')),
+  password: z.string().min(MIN_PASSWORD_LENGTH).optional().or(z.literal('')),
   // Multi-role: the user holds the union of the roles' permissions
   roleIds: z.array(z.string()).default([]),
   // AdminForm's FormData submit path serializes booleans as the literal
@@ -137,7 +138,7 @@ export const formSections: FormSection[] = [
         name: 'password',
         label: msg('usuarios.fields.password'),
         type: 'password',
-        placeholder: msg('usuarios.fields.passwordPlaceholder'),
+        placeholder: msg('usuarios.fields.passwordPlaceholder', { min: MIN_PASSWORD_LENGTH }),
         description: msg('usuarios.fields.passwordDescription'),
       },
       {

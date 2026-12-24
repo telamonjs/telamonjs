@@ -36,7 +36,7 @@ export interface MonorepoCreateOptions {
 }
 
 // Paths removed from the copied apps/web tree (single-package template) —
-// they move to packages/shared (prisma, src/rbac.ts — moved below) or
+// they move to packages/shared (prisma, src/rbac.ts, src/password.ts — moved below) or
 // apps/api (the usuarios/roles route handlers), or are simply redundant with
 // the root's own file.
 const WEB_PATHS_TO_REMOVE = [
@@ -136,10 +136,17 @@ export async function createMonorepoApp(
     await fs.copy(path.join(appTemplate, rel), path.join(sharedPath, rel))
   }
   await applyDatabaseProvider(sharedPath, provider)
-  // The RBAC catalog + loadAccess serve apps/web (sign-in), apps/api (guard)
-  // and the seed: `{{scope}}/shared/rbac`. Same relative path for the seed
-  // (`../src/rbac`) in both layouts.
-  await fs.move(path.join(webPath, 'src/rbac.ts'), path.join(sharedPath, 'src/rbac.ts'))
+  // The RBAC catalog + loadAccess and the password hash serve apps/web
+  // (sign-in), apps/api and the seed: `{{scope}}/shared/rbac`, `/password`. Same
+  // relative path for the seed (`../src/rbac`) in both layouts.
+  for (const rel of ['src/rbac.ts', 'src/password.ts']) {
+    await fs.move(path.join(webPath, rel), path.join(sharedPath, rel))
+  }
+  // Read by the API's DTOs and by the web forms (the overlay re-exports it there)
+  await fs.copy(
+    path.join(appTemplate, 'src/lib/password-policy.ts'),
+    path.join(sharedPath, 'src/domain/password-policy.ts')
+  )
 
   // apps/api and apps/jobs — no equivalent in the single-package template.
   await fs.copy(path.join(monorepoTemplate, 'apps/api'), path.join(projectPath, 'apps/api'))

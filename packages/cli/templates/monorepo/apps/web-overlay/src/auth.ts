@@ -5,7 +5,7 @@ import { sessionState } from '@telamonjs/auth'
 import { createAuthCallbacks } from '@telamonjs/auth/next'
 import { prisma } from '{{scope}}/shared/prisma'
 import { loadAccess } from '{{scope}}/shared/rbac'
-import bcrypt from 'bcryptjs'
+import { verifyPassword } from '{{scope}}/shared/password'
 
 // Canonical claim-copy of @telamonjs/auth: the same token contract that
 // apps/api's JwtAuthGuard decodes, plus `authTime`/`accessAt` stamped at
@@ -59,12 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null
         }
 
-        const isPasswordValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        )
-
-        if (!isPasswordValid) {
+        if (!(await verifyPassword(credentials.password as string, user.password))) {
           return null
         }
 

@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer'
 import { IsArray, IsEmail, IsOptional, IsString, MinLength } from 'class-validator'
+import { MIN_PASSWORD_LENGTH } from '{{scope}}/shared/domain/password-policy'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
@@ -31,6 +32,6 @@ export class AcceptInvitationDto {
   name!: string
 
   @IsString()
-  @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @MinLength(MIN_PASSWORD_LENGTH, { message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
   password!: string
 }

@@ -9,6 +9,7 @@ in `package.json` — never via a relative `../../packages/shared/src` import.
 ```
 ./prisma  → dist/lib/prisma.js
 ./rbac    → dist/rbac.js        # PERMISSIONS catalog, loadAccess, markRoleHoldersStale, canGrant
+./password → dist/password.js   # hashPassword, verifyPassword: the one place that knows the algorithm
 ./domain/* → dist/domain/*.js   # one client-safe file per generated module
 ```
 
@@ -17,7 +18,8 @@ module's enum value lists, its wire type and its limits, with **no imports**,
 so client components in `apps/web` can import it
 (`import { COMMUNITY_KIND } from '{{scope}}/shared/domain/communities'`)
 without pulling Prisma into the browser bundle. `src/domain.test.ts` fails
-when a file there imports anything.
+when a file there imports anything. `src/domain/password-policy.ts` is the
+template's: `MIN_PASSWORD_LENGTH`, read by the API's DTOs and the web forms.
 
 `src/rbac.ts` is the RBAC source of the whole repo: the permission catalog
 (the seed syncs the `Permission` table with it), `loadAccess()` (roles +

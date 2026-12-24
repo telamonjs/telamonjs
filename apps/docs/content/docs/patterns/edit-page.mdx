@@ -312,7 +312,7 @@ Empty inputs arrive as `''` in `FormData`. Either normalize with a
 empty case, as the password field does:
 
 ```ts
-password: z.string().min(5).optional().or(z.literal(''))
+password: z.string().min(MIN_PASSWORD_LENGTH).optional().or(z.literal(''))
 ```
 
 ### Toast doesn't appear after submit

@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-policy'
+import { hashPassword } from '@/password'
 import { canGrant } from '@/rbac'
 
 const createSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
-  password: z.string().min(5, 'Password must be at least 5 characters'),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
   roleIds: z.array(z.string()).default([]),
   active: z.boolean().default(true),
 })
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
   const usuario = await prisma.user.create({
     data: {
       ...data,
-      password: await bcrypt.hash(password, 10),
+      password: await hashPassword(password),
       roles: { create: roleIds.map((roleId) => ({ roleId })) },
     },
     include,
