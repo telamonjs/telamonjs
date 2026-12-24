@@ -280,7 +280,7 @@ function FilePreview({
 
       {/* File Info */}
       <div className='flex-1 min-w-0'>
-        <p className='text-sm font-medium truncate'>{displayName}</p>
+        <p className='text-sm font-medium truncate' title={displayName}>{displayName}</p>
         <p className='text-xs text-muted-foreground'>{displaySize}</p>
 
         {/* Status for existing file */}
@@ -676,8 +676,8 @@ export function FileUpload({
         </div>
       )}
 
-      {/* Horizontal Layout: Drop Zone (50%) + Preview (50%) */}
-      <div className='grid grid-cols-2 gap-4'>
+      {/* Drop zone and files side by side, or one above the other where each would get less than 14rem */}
+      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4'>
         {/* Left Column: Drop Zone */}
         <div
           onDrop={handleDrop}
@@ -749,7 +749,7 @@ export function FileUpload({
               />
             ))
           ) : (
-            <div className='flex items-center justify-center h-full min-h-[180px] rounded-lg border-2 border-dashed bg-muted/20'>
+            <div className='flex items-center justify-center h-full rounded-lg border-2 border-dashed bg-muted/20 p-6'>
               <p className='text-sm text-muted-foreground'>
                 {t('form.noFileSelected')}
               </p>

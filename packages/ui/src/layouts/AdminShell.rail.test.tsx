@@ -179,6 +179,12 @@ describe('AdminShell rail layout', () => {
       expect(logo.className).not.toMatch(/max-w-\[min\(200px/)
     })
 
+    it('gives up its width on a small screen, but only after the actions went to the menu', () => {
+      renderRail()
+      const cell = screen.getByRole('button', { name: 'Open menu' }).parentElement!
+      expect(cell).toHaveClass('shrink-0', 'max-lg:[header:has([data-collapsed])_&]:shrink')
+    })
+
     it('without logoHref the logo is only an image', () => {
       renderRail()
       expect(screen.getByRole('img', { name: 'Acme' }).closest('a')).toBeNull()
