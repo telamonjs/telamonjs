@@ -9235,6 +9235,8 @@ Press `Cmd+K` (Mac) or `Ctrl+K` (Windows/Linux) to open (enabled by default).
     group: { description: "Heading of the item's group instead of its type's, e.g. an area of the app", type: 'I18nText' },
     icon: { description: 'Icon component reference (e.g. lucide icon)', type: 'IconComponent' },
     shortcut: { description: 'Keyboard shortcut display text (e.g. "⌘N") — display only, not registered', type: 'string' },
+    badge: { description: 'Short text at the end of the row, e.g. a count; part of the accessible name', type: 'string' },
+    badgeTone: { description: 'Color of the badge (default: neutral)', type: "'warning' | 'info'" },
     keywords: { description: 'Extra terms for search matching', type: 'string[]' },
     onSelect: { description: 'Action executed when this item is selected', type: '() => void' },
     href: { description: 'Navigation URL — data only, consumed by your component-level onSelect', type: 'string' },
@@ -9371,8 +9373,8 @@ first inside each group, and among the groups of one `type` (areas given with `g
 the best match goes first. The `id` is not searched; two items may share a title.
 
 Inside [AdminShell](/docs/components/admin-shell) the navigation items come from `menuConfig`:
-each menu item, and each group with its own `href`, carries its `shortcut` (display text, shown
-as written) and is searchable by its title, `description` and id.
+each menu item, and each group with its own `href`, carries its `badge`, its `badgeTone` and its
+`shortcut` (display text, shown as written) and is searchable by its title, `description` and id.
 
 ---
 

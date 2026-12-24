@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { STATUS_TONE_BADGE } from '../utils/color-presets'
 import { CommandPalette, type CommandPaletteItem } from './CommandPalette'
 
 vi.unmock('../ui/dialog')
@@ -78,5 +79,25 @@ describe('CommandPalette groups', () => {
       ['Navegação', 'Orders archive', 'Old rates delivered'],
       ['Ações', 'Orders'],
     ])
+  })
+})
+
+describe('CommandPalette badge', () => {
+  it('shows the badge in its tone, and it is part of the name', () => {
+    render(
+      <CommandPalette
+        items={[
+          { id: 'a', label: 'Orders', type: 'navigation', badge: '12', badgeTone: 'warning' },
+          { id: 'b', label: 'Quotes', type: 'navigation', badge: 'new' },
+          { id: 'c', label: 'Refunds', type: 'navigation' },
+        ]}
+        open
+      />
+    )
+    expect(within(screen.getByRole('option', { name: 'Orders 12' })).getByText('12')).toHaveClass(
+      ...STATUS_TONE_BADGE.warning.split(' ')
+    )
+    expect(within(screen.getByRole('option', { name: 'Quotes new' })).getByText('new')).toHaveAttribute('data-tone', 'neutral')
+    expect(screen.getByRole('option', { name: 'Refunds' })).toBeInTheDocument()
   })
 })

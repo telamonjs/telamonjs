@@ -22,7 +22,7 @@ export interface BaseMenuItem {
   isBeta?: boolean
   isFavorite?: boolean
   badge?: string
-  /** Color of `badge` in the `AdminShell` rail layout's panel; the default sidebar ignores it */
+  /** Color of `badge` in the `AdminShell` rail layout's panel and in the command palette; the default sidebar ignores it */
   badgeTone?: 'warning' | 'info'
   /**
    * Makes `badge` its own link beside the item's (e.g. the list already filtered), in the

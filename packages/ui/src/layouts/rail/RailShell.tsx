@@ -31,6 +31,7 @@ import {
   type AdminNavigation,
   type NavigationArea,
 } from './areas'
+import { MenuBadge } from '../../navigation/MenuBadge'
 import { displayShortcut, useIsMac } from '../../navigation/shortcut'
 import { ActiveNavigationContext } from './active-navigation'
 
@@ -777,17 +778,7 @@ function PanelLink({
   onNavigate: () => void
 }) {
   const text = useText()
-  const badge = item.badge && (
-    <span
-      data-tone={item.badgeTone ?? 'neutral'}
-      className={cn(
-        'ml-auto shrink-0 rounded-full border px-1.5 text-xs font-medium leading-5',
-        STATUS_TONE_BADGE[item.badgeTone ?? 'neutral']
-      )}
-    >
-      {item.badge}
-    </span>
-  )
+  const badge = item.badge && <MenuBadge badge={item.badge} badgeTone={item.badgeTone} />
   const badgeHref = item.isDisabled || !badge ? undefined : item.badgeHref
   const body = (
     <>

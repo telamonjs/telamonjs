@@ -224,6 +224,8 @@ function flattenMenuToCommandItems(
         icon: resolveIcon(single.icon),
         href: single.href,
         shortcut: single.shortcut,
+        badge: single.badge,
+        badgeTone: single.badgeTone,
         keywords: [path, description, single.id].filter(Boolean),
         onSelect: () => router.push(single.href),
       })
@@ -241,6 +243,8 @@ function flattenMenuToCommandItems(
           icon: resolveIcon(group.icon),
           href: group.href,
           shortcut: group.shortcut,
+          badge: group.badge,
+          badgeTone: group.badgeTone,
           keywords: [title, description, group.id].filter(Boolean),
           onSelect: () => router.push(group.href!),
         })

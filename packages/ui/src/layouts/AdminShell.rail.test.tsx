@@ -332,7 +332,7 @@ describe('AdminShell rail layout', () => {
       // a group per area, each screen with its own title only
       const names = (heading: string) =>
         within(within(list).getByRole('group', { name: heading })).getAllByRole('option').map(o => o.textContent)
-      expect(names('Sales')).toEqual(['Orders', 'Quotes', 'By region', 'Refunds', 'Price lists'])
+      expect(names('Sales')).toEqual(['Orders 5', 'Quotes 2', 'By region', 'Refunds', 'Price lists'])
       expect(names('Inventory')).toEqual(['Stock', 'Transfers'])
 
       const input = screen.getByRole('combobox')

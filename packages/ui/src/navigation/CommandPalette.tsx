@@ -9,6 +9,7 @@ import { fold } from '../utils/fold'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
+import { MenuBadge } from './MenuBadge'
 import { displayShortcut, useIsMac } from './shortcut'
 
 export interface CommandPaletteItem {
@@ -42,6 +43,16 @@ export interface CommandPaletteItem {
    * Keyboard shortcut display
    */
   shortcut?: string
+
+  /**
+   * Short text at the end of the row, e.g. a count. In `AdminShell`, the menu item's `badge`
+   */
+  badge?: string
+
+  /**
+   * Color of `badge` (default: neutral)
+   */
+  badgeTone?: 'warning' | 'info'
 
   /**
    * Search keywords (for fuzzy search)
@@ -334,6 +345,8 @@ export function CommandPalette({
                     >
                       {Icon && <Icon className='h-4 w-4' />}
                       <span className='flex-1'>{label}</span>
+                      {/* the space keeps title and badge apart in the option's name */}
+                      {item.badge && <> <MenuBadge badge={item.badge} badgeTone={item.badgeTone} /></>}
                       {item.shortcut && (
                         <kbd className='pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100'>
                           {displayShortcut(item.shortcut, isMac)}
