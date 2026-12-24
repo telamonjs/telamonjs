@@ -4,7 +4,7 @@ import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/da
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
 import { canGrant } from '@/rbac'
-import { newToken, sendInvitation, serializeInvitations } from '@/lib/invitations'
+import { MAIL_TRANSACTION, newToken, refused, sendInvitation, serializeInvitations } from '@/lib/invitations'
 
 const createSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -84,18 +84,17 @@ export async function POST(request: NextRequest) {
   }
 
   const { token, tokenHash, expiresAt } = await newToken()
-  const invitation = await prisma.invitation.create({
-    data: { email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },
-  })
   try {
-    await sendInvitation(invitation, token)
+    const invitation = await prisma.$transaction(async (tx) => {
+      const created = await tx.invitation.create({
+        data: { email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },
+      })
+      await sendInvitation(created, token)
+      return created
+    }, MAIL_TRANSACTION)
+    const [serialized] = await serializeInvitations([invitation])
+    return NextResponse.json(serialized, { status: 201 })
   } catch (error) {
-    // No email went out: drop the row, or it would block a new invitation (409)
-    await prisma.invitation.delete({ where: { id: invitation.id } })
-    console.error('[invitations] sending failed', error)
-    return NextResponse.json({ message: 'Could not send the invitation email' }, { status: 502 })
+    return refused(error)
   }
-
-  const [serialized] = await serializeInvitations([invitation])
-  return NextResponse.json(serialized, { status: 201 })
 }

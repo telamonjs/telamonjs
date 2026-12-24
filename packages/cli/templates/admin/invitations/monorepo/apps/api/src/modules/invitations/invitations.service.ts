@@ -22,6 +22,9 @@ import { AcceptInvitationDto, CreateInvitationDto } from './dto/invitation.dto'
 /** How long a link stays valid, from its creation or its last resend. */
 export const INVITATION_TTL_DAYS = 7
 
+/** The email goes out inside the transaction: Prisma's default 5 s is short for a mail server. */
+const MAIL_TRANSACTION = { timeout: 30_000 }
+
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'
 
 /** The stored status, with a PENDING row past its expiry read as EXPIRED. */
@@ -90,8 +93,14 @@ export class InvitationsService {
     }
   }
 
-  private send(invitation: Invitation, token: string) {
-    return this.mail.send({ to: invitation.email, ...invitationEmail(invitation, token) })
+  /** Called inside the transaction that stores the token: when no email goes out, nothing is stored. */
+  private async send(invitation: Invitation, token: string) {
+    try {
+      await this.mail.send({ to: invitation.email, ...invitationEmail(invitation, token) })
+    } catch (error) {
+      this.logger.error('Sending the invitation failed', error instanceof Error ? error.stack : error)
+      throw new BadGatewayException('Could not send the invitation email')
+    }
   }
 
   /** API rows: no token hash; role names and the inviter resolved (two queries). */
@@ -165,17 +174,13 @@ export class InvitationsService {
     }
 
     const { token, tokenHash, expiresAt } = await this.newToken()
-    const invitation = await client.invitation.create({
-      data: { email: dto.email, name: dto.name || null, roleIds, tokenHash, expiresAt, invitedById: inviter.id },
-    })
-    try {
-      await this.send(invitation, token)
-    } catch (error) {
-      // No email went out: drop the row, or it would block a new invitation (409)
-      await client.invitation.delete({ where: { id: invitation.id } })
-      this.logger.error('Sending the invitation failed', error instanceof Error ? error.stack : error)
-      throw new BadGatewayException('Could not send the invitation email')
-    }
+    const invitation = await client.$transaction(async (tx) => {
+      const created = await tx.invitation.create({
+        data: { email: dto.email, name: dto.name || null, roleIds, tokenHash, expiresAt, invitedById: inviter.id },
+      })
+      await this.send(created, token)
+      return created
+    }, MAIL_TRANSACTION)
     const [serialized] = await this.serialize([invitation])
     return serialized
   }
@@ -190,15 +195,18 @@ export class InvitationsService {
     return found
   }
 
-  /** A new link (the old one stops working) and a new expiry. */
+  /** A new link and a new expiry. The old link stops working only once the new one is sent. */
   async resend(id: string) {
     const found = await this.findResendable(id, 'resent')
     const { token, tokenHash, expiresAt } = await this.newToken()
-    const invitation = await this.prisma.client.invitation.update({
-      where: { id: found.id },
-      data: { tokenHash, expiresAt, resendCount: { increment: 1 } },
-    })
-    await this.send(invitation, token)
+    const invitation = await this.prisma.client.$transaction(async (tx) => {
+      const updated = await tx.invitation.update({
+        where: { id: found.id },
+        data: { tokenHash, expiresAt, resendCount: { increment: 1 } },
+      })
+      await this.send(updated, token)
+      return updated
+    }, MAIL_TRANSACTION)
     const [serialized] = await this.serialize([invitation])
     return serialized
   }

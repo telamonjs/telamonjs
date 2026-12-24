@@ -5,6 +5,7 @@
  * The token is a random 32-byte key (`generateApiKey`); only its sha256
  * (`hashApiKey`) is stored, so a database leak hands out no usable link.
  */
+import { NextResponse } from 'next/server'
 import { generateApiKey, hashApiKey } from '@telamonjs/auth'
 import type { Invitation } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -12,6 +13,25 @@ import { sendMail } from '@/lib/mail'
 
 /** How long a link stays valid, from its creation or its last resend. */
 export const INVITATION_TTL_DAYS = 7
+
+/** The email goes out inside the transaction: Prisma's default 5 s is short for a mail server. */
+export const MAIL_TRANSACTION = { timeout: 30_000 }
+
+/** A refusal thrown inside a transaction, which rolls back; `refused()` turns it into the response. */
+export class InvitationError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+/** The response of an InvitationError; any other error goes on. */
+export function refused(error: unknown): NextResponse {
+  if (error instanceof InvitationError) return NextResponse.json({ message: error.message }, { status: error.status })
+  throw error
+}
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'
 
@@ -60,8 +80,14 @@ export function invitationEmail(invitation: Pick<Invitation, 'name' | 'expiresAt
   }
 }
 
-export function sendInvitation(invitation: Pick<Invitation, 'email' | 'name' | 'expiresAt'>, token: string) {
-  return sendMail({ to: invitation.email, ...invitationEmail(invitation, token) })
+/** Call it inside the transaction that stores the token: when no email goes out, nothing is stored. */
+export async function sendInvitation(invitation: Pick<Invitation, 'email' | 'name' | 'expiresAt'>, token: string) {
+  try {
+    await sendMail({ to: invitation.email, ...invitationEmail(invitation, token) })
+  } catch (error) {
+    console.error('[invitations] sending failed', error)
+    throw new InvitationError(502, 'Could not send the invitation email')
+  }
 }
 
 /** API rows: no token hash; role names and the inviter resolved (two queries). */

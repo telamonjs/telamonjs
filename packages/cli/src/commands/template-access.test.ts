@@ -92,6 +92,7 @@ vi.mock('@/lib/invitations', () => ({
   newToken: vi.fn(async () => ({ token: 't', tokenHash: 'h', expiresAt: new Date() })),
   sendInvitation: vi.fn(async () => undefined),
   serializeInvitations: vi.fn(async (rows: unknown[]) => rows),
+  MAIL_TRANSACTION: {},
 }))
 
 // src/auth.ts: NextAuth captures the config, so the jwt callback runs as is

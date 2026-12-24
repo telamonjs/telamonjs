@@ -33,6 +33,8 @@ const row = (over: Record<string, unknown> = {}) => ({
 })
 
 function setup() {
+  // The stored invitation. Like the database, a transaction that throws leaves it as it was
+  const db = { invitation: row() }
   const client = {
     role: {
       // every requested role exists
@@ -58,18 +60,25 @@ function setup() {
     },
     invitation: {
       findFirst: jest.fn().mockResolvedValue(null),
-      findUnique: jest.fn().mockResolvedValue(row()),
+      findUnique: jest.fn().mockImplementation(() => Promise.resolve(db.invitation)),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve(row(data))),
-      update: jest.fn().mockImplementation(({ data }) => Promise.resolve(row({ tokenHash: data.tokenHash }))),
+      update: jest.fn().mockImplementation(({ data }) => Promise.resolve((db.invitation = { ...db.invitation, ...data }))),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      delete: jest.fn(),
     },
     $transaction: jest.fn(),
   }
-  client.$transaction.mockImplementation((fn: (tx: typeof client) => unknown) => fn(client))
+  client.$transaction.mockImplementation(async (fn: (tx: typeof client) => unknown) => {
+    const before = db.invitation
+    try {
+      return await fn(client)
+    } catch (error) {
+      db.invitation = before
+      throw error
+    }
+  })
   const mail = { send: jest.fn().mockResolvedValue(undefined) }
   const service = new InvitationsService({ client } as unknown as PrismaService, mail as MailSender)
-  return { client, mail, service }
+  return { client, db, mail, service }
 }
 
 beforeAll(() => {
@@ -121,13 +130,14 @@ describe('InvitationsService', () => {
     expect(client.invitation.create).not.toHaveBeenCalled()
   })
 
-  it('create() drops the row when the email cannot be sent', async () => {
+  it('create() stores nothing when the email cannot be sent', async () => {
     const { client, mail, service } = setup()
     mail.send.mockRejectedValue(new Error('smtp down'))
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
 
     await expect(service.create({ email: 'new@example.com' }, inviter)).rejects.toThrow(BadGatewayException)
-    expect(client.invitation.delete).toHaveBeenCalledWith({ where: { id: 'i1' } })
+    // sent inside the transaction, which rolls the row back
+    await expect(client.$transaction.mock.results[0].value).rejects.toThrow(BadGatewayException)
   })
 
   it('resend() rotates the token and bumps resendCount; an accepted one is refused', async () => {
@@ -140,6 +150,15 @@ describe('InvitationsService', () => {
     const accepted = setup()
     accepted.client.invitation.findUnique.mockResolvedValue(row({ status: 'ACCEPTED' }))
     await expect(accepted.service.resend('i1')).rejects.toThrow(ConflictException)
+  })
+
+  it('resend() keeps the previous link when the email cannot be sent', async () => {
+    const { db, mail, service } = setup()
+    mail.send.mockRejectedValue(new Error('smtp down'))
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+
+    await expect(service.resend('i1')).rejects.toThrow(BadGatewayException)
+    expect(db.invitation).toMatchObject({ tokenHash: 'hash', resendCount: 0 })
   })
 
   it('byToken() reveals the email only while the invitation is pending', async () => {
