@@ -461,9 +461,10 @@ export function ListPage<TData>({
     rowOpensView: !rowClick && !list.rowHref && Boolean(dialogs?.view),
   })
 
-  // The row's accessible name: "Open <view title>", when the view title is per item
+  // The view title, when it is per item: names the row ("Open <title>") that opens the view,
+  // and the arrow of `list.expand`
   const viewTitle =
-    !rowClick && dialogs?.view
+    dialogs?.view
       ? typeof dialogs.view.headerConfig?.title === 'function'
         ? dialogs.view.headerConfig.title
         : typeof dialogs.view.title === 'function'
@@ -586,7 +587,8 @@ export function ListPage<TData>({
             infiniteQuery={infiniteQuery}
             hasCreateDialog={!!dialogs?.create}
             onRowClick={rowClick ?? (dialogs?.view ? handleRowClick : undefined)}
-            rowTitle={viewTitle}
+            rowTitle={rowClick ? undefined : viewTitle}
+            viewTitle={viewTitle}
             actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
             exportMenu={exportMenu}

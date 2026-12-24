@@ -172,7 +172,8 @@ expand: { layout: 'rows', render: (o) => <OrderLots orderId={o.id} /> },
 ```
 
 `SubRow` cells go by column id (`customer.name` is `customer_name`), and `<SubRow>Loading…</SubRow>` is one
-line across. `mode: 'single'` keeps one row open. Recent: check `expand` in the installed `.d.ts` first.
+line across. `mode: 'single'` keeps one row open. The arrow is named by the view title (a function) or the
+row's `name`/`title`; rows with neither need `expand.rowLabel: (o) => o.number`. Recent: check `expand` in the installed `.d.ts` first.
 Working example: `src/app/admin/papeis/`; guide: https://telamonjs.com/docs/components/expandable-rows.
 
 **On phones** (below 768px): inside `AdminPortal`/`ContentPortal` pass `mobileFill`; the open section

@@ -20,7 +20,7 @@ export function RowExpandArrow<T>({ row }: { row: Row<T> }) {
   const expand = useRowExpandState<T>()
   if (!expand?.canExpand(row)) return null
   const open = expand.isOpen(row)
-  const label = expand.rowLabel?.(row.original)
+  const label = expand.rowLabel(row.original)
   return (
     <button
       type='button'

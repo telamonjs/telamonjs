@@ -51,6 +51,8 @@ interface ListPageTableProps<TData> {
   onRowClick: ((row: TData) => void) | undefined
   /** Per-row title of what the row click opens; names the row "Open <title>" */
   rowTitle?: (row: TData) => I18nText
+  /** Per-row title of the view dialog, whatever the row click does; names the arrow of `list.expand` */
+  viewTitle?: (row: TData) => I18nText
   actionsConfig: DataTableActionsConfig<TData> | undefined
   onRefresh: () => Promise<void>
   /** Export menu props (`useListPageExport`); undefined = no export */
@@ -102,6 +104,7 @@ export function ListPageTable<TData>({
   hasCreateDialog,
   onRowClick,
   rowTitle,
+  viewTitle,
   actionsConfig,
   onRefresh,
   exportMenu,
@@ -234,14 +237,17 @@ export function ListPageTable<TData>({
       : undefined
 
   // ponytail: try/catch because the title fn is written for the fetched item; a list row may lack its fields
+  const titleOf = (title: (row: TData) => I18nText, row: TData) => {
+    try {
+      return text(title(row))
+    } catch {
+      return undefined
+    }
+  }
   const rowLabel = rowTitle
     ? (row: TData) => {
-        try {
-          const title = text(rowTitle(row))
-          return title ? t('list.openRow', { title }) : undefined
-        } catch {
-          return undefined
-        }
+        const title = titleOf(rowTitle, row)
+        return title ? t('list.openRow', { title }) : undefined
       }
     : undefined
 
@@ -251,7 +257,13 @@ export function ListPageTable<TData>({
     [columns, listReorder]
   )
 
-  const expand = useExpandUnlessReorder(list.expand, listReorder !== undefined)
+  const listExpand = useExpandUnlessReorder(list.expand, listReorder !== undefined)
+  const expand = listExpand && viewTitle
+    ? {
+        ...listExpand,
+        rowLabel: (row: TData) => text(listExpand.rowLabel?.(row)) || titleOf(viewTitle, row),
+      }
+    : listExpand
 
   // DataTable props shared by the embedded and standalone renders
   const sharedTableProps = {

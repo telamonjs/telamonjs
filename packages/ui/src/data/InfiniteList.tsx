@@ -318,7 +318,7 @@ export function InfiniteList<TData>({
   })
 
   const { rows } = table.getRowModel()
-  const rowExpand = useRowExpand(expand, rowLabel)
+  const rowExpand = useRowExpand(expand, actionsConfig?.rowLabelKey)
   // Only ids present in the loaded data count (stale ids are ignored)
   const selectedRows = table.getSelectedRowModel().rows
   const selectedCount = selectedRows.length

@@ -70,6 +70,7 @@ interface Setup {
   rowLabel?: (row: Item) => string | undefined
   selection?: boolean
   actions?: boolean
+  rowLabelKey?: keyof Item
   cardComponent?: (p: { data: Item; onClick?: (data: Item) => void }) => React.ReactNode
   columns?: ColumnDef<Item>[]
 }
@@ -90,7 +91,7 @@ const elements: Record<string, (p: Setup) => () => React.ReactElement> = {
         rowHref={p.rowHref}
         rowLabel={p.rowLabel}
         enableSelection={p.selection}
-        actionsConfig={p.actions ? actionsConfig : undefined}
+        actionsConfig={p.actions ? { ...actionsConfig, rowLabelKey: p.rowLabelKey } : undefined}
         expand={p.expand}
         mobileCards
         cardComponent={p.cardComponent}
@@ -112,7 +113,7 @@ const elements: Record<string, (p: Setup) => () => React.ReactElement> = {
         enableExport={false}
         enableRowSelection={p.selection}
         enableSelection={p.selection}
-        actionsConfig={p.actions ? actionsConfig : undefined}
+        actionsConfig={p.actions ? { ...actionsConfig, rowLabelKey: p.rowLabelKey } : undefined}
         expand={p.expand}
         cardComponent={p.cardComponent}
         hideToolbar
@@ -344,13 +345,27 @@ describe.each(Object.keys(elements))('expand: %s', name => {
   describe('Accessibility', () => {
     it('names the arrow by the row and points at what it opened', async () => {
       setup({ rowLabel: row => `Open ${row.name}`, onRowClick: vi.fn(), expand: content })
-      const arrow = screen.getByRole('button', { name: 'Details: Open Gauze' })
+      const arrow = screen.getByRole('button', { name: 'Details: Gauze' })
       expect(arrow).toHaveAttribute('aria-expanded', 'false')
       expect(arrow).not.toHaveAttribute('aria-controls')
       await userEvent.click(arrow)
       expect(arrow).toHaveAttribute('aria-expanded', 'true')
       const target = document.getElementById(arrow.getAttribute('aria-controls')!)
       expect(target).toHaveTextContent('Details of Gauze')
+    })
+
+    it('names the arrow by expand.rowLabel, else the rowLabelKey field, else the name of the row', () => {
+      setup({
+        data: [items[0], items[1], { ...items[2], name: '', place: '' }],
+        rowLabelKey: 'place',
+        actions: true,
+        expand: { ...content, rowLabel: row => (row.id === '1' ? `Item ${row.name}` : '') },
+      })
+      expect(arrows().map(arrow => arrow.getAttribute('aria-label'))).toEqual([
+        'Details: Item Gauze',
+        'Details: Main',
+        'Details',
+      ])
     })
 
     it('points at an element with layout rows too', () => {

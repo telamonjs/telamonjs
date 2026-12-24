@@ -11,6 +11,9 @@ import {
 } from 'react'
 import type { Column, Row } from '@tanstack/react-table'
 import { ExpandHeader } from './datatable/actions-header'
+import { getEntityLabel } from '../components/data/entity-label'
+import { useText } from '../i18n/use-t'
+import type { I18nText } from '../i18n/msg'
 
 /**
  * Rows that open in place: the `expand` prop of `InfiniteList` and `DataTable`,
@@ -36,6 +39,12 @@ export interface RowExpandConfig<T> {
   expandedIds?: string[]
   /** Called with the ids of the open rows after each click on an arrow. */
   onExpandedChange?: (ids: string[]) => void
+  /**
+   * What the arrow's accessible name says after "Details:". Default: the title of the view dialog
+   * (in a `ListPage`, when it is a function of the row), else the row's name: the
+   * `actionsConfig.rowLabelKey` field, or the first of `name`, `title`, `label`, `description`.
+   */
+  rowLabel?: (row: T) => I18nText | undefined
 }
 
 /** Background of an open row, over the striping and the hover. @internal */
@@ -48,16 +57,17 @@ export interface RowExpandState<T> {
   canExpand: (row: Row<T>) => boolean
   isOpen: (row: Row<T>) => boolean
   toggle: (row: Row<T>) => void
-  rowLabel?: (row: T) => string | undefined
+  rowLabel: (row: T) => string | undefined
   /** The id of the element an open row shows, for `aria-controls`. */
   contentId: (row: Row<T>) => string
 }
 
-/** The open rows of a list; `undefined` when it has no `expand`. @internal */
+/** The open rows of a list; `undefined` when it has no `expand`. `rowLabelKey`: of `actionsConfig`. @internal */
 export function useRowExpand<T>(
   config: RowExpandConfig<T> | undefined,
-  rowLabel?: (row: T) => string | undefined
+  rowLabelKey?: string
 ): RowExpandState<T> | undefined {
+  const text = useText()
   const baseId = useId()
   const [ownIds, setOwnIds] = useState<string[]>([])
   if (!config) return undefined
@@ -75,7 +85,7 @@ export function useRowExpand<T>(
       setOwnIds(next)
       onExpandedChange?.(next)
     },
-    rowLabel,
+    rowLabel: row => text(config.rowLabel?.(row)) || getEntityLabel(row, rowLabelKey),
     // an IDREF has no spaces; a row id may
     contentId: row => `${baseId}${encodeURIComponent(row.id)}`,
   }

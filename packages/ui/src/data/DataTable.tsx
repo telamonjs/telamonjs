@@ -316,7 +316,7 @@ export function DataTable<TData, TValue>({
       (enableExpandableRows && expandableRowContent ? { render: expandableRowContent } : undefined),
     Boolean(reorder)
   )
-  const rowExpand = useRowExpand(expand, rowLabel)
+  const rowExpand = useRowExpand(expand, actionsConfig?.rowLabelKey)
 
   // Reorder: the rows in the order the user just made, saved optimistically
   const text = useText()

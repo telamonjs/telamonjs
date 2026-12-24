@@ -11843,9 +11843,10 @@ are lines of label and value, named by the column header (or `meta.label`).
 ## Accessibility
 
 - The arrow is a button with `aria-expanded`, and `aria-controls` points at the content while it is open.
-- It is named "Details", in the user's language, plus the row's label when there is one: `rowLabel`, or
-  what `ListPage` builds from the title of `dialogs.view`. Give rows a label, so that a screen reader
-  does not list many equal buttons.
+- It is named "Details: Order 42", in the user's language. The name of the row comes from the first of
+  these that answers: `expand.rowLabel`; in a `ListPage`, the title of `dialogs.view` when it is a function;
+  the `actionsConfig.rowLabelKey` field; `name`, `title`, `label` or `description`. With none of them every
+  arrow is just "Details": give `rowLabel`, so that a screen reader does not list many equal buttons.
 - Clicks and keys inside the open content never reach the row.
 - A `SubRow` with `onClick` or `href` takes the focus and answers to Enter (and Space, with `onClick`). Pass
   `label` to name it.
@@ -11864,6 +11865,7 @@ are lines of label and value, named by the column header (or `meta.label`).
     mode: { description: 'How many rows can be open', type: "'multiple' | 'single'", default: "'multiple'" },
     expandedIds: { description: 'The ids of the open rows, when you keep them', type: 'string[]' },
     onExpandedChange: { description: 'Called with the ids of the open rows after each click on an arrow', type: '(ids: string[]) => void' },
+    rowLabel: { description: 'The name of the row in the arrow\'s accessible name, after "Details:"', type: '(row: T) => I18nText | undefined', default: 'the view title, else the name of the row' },
   }}
 />
 

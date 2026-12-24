@@ -34,6 +34,7 @@ import {
   TooltipConfig,
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
+import { getEntityLabel } from './entity-label'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { useActionsDisplay } from '../../providers/ListDefaultsProvider'
 import { getIconFromName } from '../../utils/icon'
@@ -57,19 +58,6 @@ interface DataTableActionsProps<TData> {
     }
   }
   config: DataTableActionsConfig<TData>
-}
-
-/**
- * Name of the row for accessible names: `rowLabelKey` when set and filled,
- * else the common label fields (name, title, label, description).
- */
-function getEntityLabel<TData>(row: TData, rowLabelKey?: string): string | undefined {
-  const record = row as Record<string, unknown>
-  const own = rowLabelKey ? record[rowLabelKey] : undefined
-  if (own !== undefined && own !== null && own !== '') return String(own)
-  return (record.name || record.title || record.label || record.description) as
-    | string
-    | undefined
 }
 
 /**
