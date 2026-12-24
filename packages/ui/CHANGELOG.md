@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.79.1
+
+### Patch Changes
+
+- 68f9189: `FileUpload` puts the files under the drop zone where the two do not fit side by side (a phone, or a narrow column of a form), and the whole name of a file shows on hover when it is cut.
+- 3ade0a3: The top bar of the rail layout fits a narrow screen. Below 1024 px the logo gives up width once the secondary actions went to the "⋯" menu, instead of pushing the last actions out of the screen, and the search button keeps its full size.
+
 ## 1.79.0
 
 ### Minor Changes

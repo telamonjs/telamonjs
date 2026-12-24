@@ -1,5 +1,14 @@
 # Changelog
 
+## ui 1.79.1, cli 1.33.0 (2026-12-24)
+
+**Read before updating.** Nothing changes in an app until you run a command of the cli. In a new app the users module asks for at least 8 characters in a password (it was 5), and a new `Invitation` model has one more column, `pendingEmail`. `telamonjs add admin invitations` never rewrites a file that exists: an app that already has the module copies what it wants by hand, and the resend is worth it (see below).
+
+- `@telamonjs/cli` `add admin invitations`: a resend whose email fails keeps the previous link working and answers 502; it checks the roles and the email again and stops after 5 (`MAX_RESENDS`); simultaneous requests answer 409 instead of a 500 or a duplicate, with one open invitation per email; the email is written in the app's language (`convites.email` in the messages); the mail port receives the open transaction (`{ tx }`), for an app that queues its email.
+- `@telamonjs/cli` new apps: `hashPassword()` and `verifyPassword()` in `src/password.ts` and `MIN_PASSWORD_LENGTH` in `src/lib/password-policy.ts`, used by the seed, the sign-in, the users and the invitations.
+- `@telamonjs/ui` rail layout: the top bar fits a narrow screen.
+- `@telamonjs/ui` `FileUpload`: the files go under the drop zone where the two do not fit side by side, and a cut file name shows on hover.
+
 ## ui 1.79.0, cli 1.32.2 (2026-12-24)
 
 **Read before updating.** The main button of a form is named by the text on it: a test that finds the button of a create form as "Save form" ("Salvar formulário", "Guardar formulario") has to look for "Create", or for your `submitText`. In a `CalendarWithEvents`, an event with `onEventClick`, the number of a day with `onDateClick` and "+N more" are now buttons.

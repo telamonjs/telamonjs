@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.33.0
+
+### Minor Changes
+
+- 9341685: Generated apps have one place for passwords: `hashPassword()` and `verifyPassword()` in `src/password.ts` (`@<name>/shared/password` in the monorepo), used by the seed, the sign-in, the users module and the invitations, and `MIN_PASSWORD_LENGTH` in `src/lib/password-policy.ts`, read by the server and by the forms. An app changes the algorithm or the minimum in one line. Hashes already stored keep working.
+
+  In a new app the users module now asks for at least 8 characters, as the invitations already did (it was 5). `telamonjs add admin invitations` adds the files to an app generated before them, with a warning that the rest of that app still hashes on its own.
+
+- 0743cf3: `telamonjs add admin invitations`: the invitation email is written in the app's default locale, date included, instead of fixed English. Its text is `convites.email` in the messages (pt-BR, en and es) and its layout is one small file: `src/lib/invitation-email.ts`, or `modules/invitations/invitation.email.ts` in the monorepo's API, which compiles the web app's locale and messages in. An app that dropped a locale gets only the ones it has.
+- 5008c64: `telamonjs add admin invitations`: the mail port gets the open transaction, `send(message, { tx })` of `MailSender` in the monorepo and `sendMail(message, { tx })` in the single app. An app that queues its email (an outbox table) writes the message through `tx`, so the invitation and its email are saved together. The console sender, and one that talks to a mail server, ignore it.
+- 7aefc69: `telamonjs add admin invitations`: simultaneous requests answer 409 instead of a 500 or a duplicate. The `Invitation` model gains `pendingEmail`, a nullable unique that holds the email while the invitation is open, so the database allows one open invitation per email (an expired one gives its place to the next). Two accepts of one link, or an accept while the same email is created in Users, get the 409 "An account with this email already exists"; a resend or a revocation never overwrites an invitation accepted, revoked or resent meanwhile.
+
+  An app that already has the module and wants this copies the column, its migration and the changed files by hand: the command never rewrites a file that exists.
+
+- d042b1d: `telamonjs add admin invitations`: a resend checks the rules of the creation again, for whoever resends. Roles that grant more than they hold are a 403, an email that became a user in the meantime is a 409, and an invitation is resent at most 5 times (`MAX_RESENDS`, beside `INVITATION_TTL_DAYS`): after that, revoke it and invite again.
+
+### Patch Changes
+
+- 987283d: The docs of the generated invitations say which rules they follow, what to edit first (mail provider, text of the email, password) and when to write your own instead.
+- 910bb93: `telamonjs add admin invitations`: a resend whose email fails keeps the previous link working and answers 502 with the same message as the creation (it used to replace the token first, so the old link died, the new one reached nobody and the caller got a 500). Both now send the email inside the transaction that stores the token.
+
 ## 1.32.2
 
 ### Patch Changes
