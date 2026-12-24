@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, it, expect, vi } from 'vitest'
+import { Queue as BullQueue, Worker as BullWorker } from 'bullmq'
 import {
   deriveHealthStatus,
   handleGetFailureGroups,
@@ -9,6 +10,7 @@ import {
 import { handleRetryJob, handleBulkOperation } from './jobs.js'
 import { handlePerformAction } from './actions.js'
 import { makeBullJob, makeContracts, makeDeps, makeQueue, makeQueueSource } from './test-support.js'
+import { isRedisAvailable, TEST_REDIS } from '../test/redis-availability.js'
 
 const NOW = 1_800_000_000_000
 const base = { paused: false, nextRunAt: null, lastCompletedAt: null, lastFailedAt: null, failedLastHour: 0 }
@@ -121,6 +123,106 @@ describe('handleGetHealth', () => {
   })
 })
 
+// The streak is computed inside Redis, so it is tested there. Scores are BullMQ's `finishedOn`.
+describe.skipIf(!(await isRedisAvailable()))('failureStreak (real Redis)', () => {
+  const connection = { ...TEST_REDIS, maxRetriesPerRequest: null }
+  let queue: BullQueue
+
+  beforeAll(async () => {
+    queue = new BullQueue(`health-streak-${process.pid}-${Date.now()}`, { connection })
+    await queue.waitUntilReady()
+  })
+  beforeEach(() => queue.obliterate({ force: true }))
+  afterAll(async () => {
+    await queue.obliterate({ force: true })
+    await queue.close()
+  })
+
+  const health = async () => {
+    const { queues } = await handleGetHealth(makeDeps({ queues: makeQueueSource({ [queue.name]: queue }) }))
+    return queues[0]
+  }
+  /** Marks runs as finished at the given times, with the ids BullMQ would give them. */
+  const finish = async (state: 'completed' | 'failed', ...times: number[]) => {
+    const client = (await queue.client) as unknown as {
+      zadd(key: string, score: number, member: string): Promise<unknown>
+    }
+    for (const [i, at] of times.entries()) await client.zadd(queue.toKey(state), at, `${state}-${at}-${i}`)
+  }
+
+  it('counts the failures after the last success, since the first of them, however old', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const at = Date.now() - 2 * day
+    await finish('failed', at - 5000, at + 1000, at + 2000, at + 3000)
+    await finish('completed', at - 9000, at)
+    expect(await health()).toMatchObject({
+      failureStreak: { count: 3, since: at + 1000, atLeast: false },
+      // the last hour alone still decides the status
+      status: 'ok',
+      failedLastHour: 0,
+    })
+  })
+
+  it('is "at least" when no retained failure is older than the last success', async () => {
+    await finish('completed', 1000)
+    await finish('failed', 2000, 3000)
+    expect((await health()).failureStreak).toEqual({ count: 2, since: 2000, atLeast: true })
+  })
+
+  it('is null when the latest outcome is a success', async () => {
+    await finish('failed', 1000, 2000)
+    await finish('completed', 3000)
+    expect((await health()).failureStreak).toBeNull()
+  })
+
+  it('is null when no completed job is retained, and on a queue that never ran', async () => {
+    expect((await health()).failureStreak).toBeNull()
+    await finish('failed', 1000, 2000)
+    expect((await health()).failureStreak).toBeNull()
+  })
+
+  it('counts two failures of the same millisecond, and does not count one tied with the last success', async () => {
+    await finish('completed', 1000)
+    await finish('failed', 1000, 2000, 2000)
+    expect((await health()).failureStreak).toEqual({ count: 2, since: 2000, atLeast: false })
+
+    await finish('completed', 2000)
+    expect((await health()).failureStreak).toBeNull()
+  })
+
+  it('counts a job once, not once per attempt', async () => {
+    const worker = new BullWorker(
+      queue.name,
+      async job => {
+        if (job.name === 'bad') throw new Error('boom')
+      },
+      { connection }
+    )
+    const ended = (n: number) =>
+      new Promise<void>(resolve => {
+        let left = n
+        const done = () => {
+          if (--left === 0) resolve()
+        }
+        worker.on('completed', done)
+        worker.on('failed', done)
+      })
+    try {
+      const good = ended(1)
+      await queue.add('good', {})
+      await good
+      await new Promise(r => setTimeout(r, 5))
+      const attempts = ended(3)
+      await queue.add('bad', {}, { attempts: 3 })
+      await attempts
+      const { failureStreak, lastFailedAt } = await health()
+      expect(failureStreak).toEqual({ count: 1, since: lastFailedAt, atLeast: true })
+    } finally {
+      await worker.close()
+    }
+  })
+})
+
 describe('renderHealthMetrics', () => {
   it('renders prometheus gauges per queue, skipping null values', () => {
     const text = renderHealthMetrics({
@@ -129,7 +231,7 @@ describe('renderHealthMetrics', () => {
         {
           name: 'q1', displayName: 'Q1', module: 'm', dispatchable: false, manualRetry: true, paused: false,
           schedule: null, nextRunAt: null, lastCompletedAt: null, lastFailedAt: null,
-          completedLastHour: 7, failedLastHour: 0, waiting: 0, active: 1, status: 'late',
+          completedLastHour: 7, failedLastHour: 0, failureStreak: null, waiting: 0, active: 1, status: 'late',
         },
       ],
     })

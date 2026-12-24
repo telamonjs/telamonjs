@@ -18,8 +18,10 @@ const FAILURE_GROUP_JOB_IDS = 200
 
 /**
  * Last finish time + finishes since `ARGV[1]` for the completed and failed
- * sets, in one round-trip. Both sets are scored by `finishedOn`, so this is
- * exact within the queue's retention (`removeOnComplete`/`removeOnFail`).
+ * sets, then the failures after the last completed one (how many, when the
+ * first ended) and how many failures are retained, in one round-trip. Both
+ * sets are scored by `finishedOn`, so this is exact within the queue's
+ * retention (`removeOnComplete`/`removeOnFail`).
  */
 const FINISH_STATS_CMD = 'telamonjsFinishStats'
 const FINISH_STATS_LUA = `
@@ -28,6 +30,13 @@ for i = 1, 2 do
   local last = redis.call('ZREVRANGE', KEYS[i], 0, 0, 'WITHSCORES')
   out[#out + 1] = last[2] or '0'
   out[#out + 1] = redis.call('ZCOUNT', KEYS[i], ARGV[1], '+inf')
+end
+if out[1] ~= '0' then
+  local after = '(' .. out[1]
+  local first = redis.call('ZRANGEBYSCORE', KEYS[2], after, '+inf', 'WITHSCORES', 'LIMIT', 0, 1)
+  out[5] = redis.call('ZCOUNT', KEYS[2], after, '+inf')
+  out[6] = first[2] or '0'
+  out[7] = redis.call('ZCARD', KEYS[2])
 end
 return out`
 const clientsWithFinishCmd = new WeakSet<object>()
@@ -38,7 +47,7 @@ async function finishStats(queue: BullQueue, since: number) {
     client.defineCommand(FINISH_STATS_CMD, { numberOfKeys: 2, lua: FINISH_STATS_LUA })
     clientsWithFinishCmd.add(client)
   }
-  const [lastCompleted, completed, lastFailed, failed] = (await client.runCommand(FINISH_STATS_CMD, [
+  const [lastCompleted, completed, lastFailed, failed, streak = 0, streakSince, retained] = (await client.runCommand(FINISH_STATS_CMD, [
     queue.toKey('completed'),
     queue.toKey('failed'),
     since,
@@ -48,6 +57,11 @@ async function finishStats(queue: BullQueue, since: number) {
     completedLastHour: Number(completed),
     lastFailedAt: Number(lastFailed) || null,
     failedLastHour: Number(failed),
+    // No `streak`: no completed job is retained, so there is nothing to count from
+    failureStreak:
+      Number(streak) > 0
+        ? { count: Number(streak), since: Number(streakSince), atLeast: Number(streak) === Number(retained) }
+        : null,
   }
 }
 
