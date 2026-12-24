@@ -33,6 +33,8 @@ import { LIB_QUERY_META } from '../utils/query-meta'
 interface UseCrudMutationsParams<T, TFormData, TResult> {
   /** CrudConfig with mutations (any `TResult`, like ListPage) */
   config: CrudConfig<T, TFormData, TResult>
+  /** @internal ListPage's: called before a custom `onSuccess` of an operation that succeeded */
+  beforeOnSuccess?: { current: () => Promise<void> | void }
 }
 
 interface UseCrudMutationsReturn<TFormData> {
@@ -81,6 +83,7 @@ interface UseCrudMutationsReturn<TFormData> {
  */
 export function useCrudMutations<T, TFormData = T, TResult = T>({
   config,
+  beforeOnSuccess,
 }: UseCrudMutationsParams<T, TFormData, TResult>): UseCrudMutationsReturn<TFormData> {
   const t = useTelamonjsT()
   const queryClient = useQueryClient()
@@ -152,6 +155,7 @@ export function useCrudMutations<T, TFormData = T, TResult = T>({
         : undefined
 
       // Call custom onSuccess
+      if (result?.success && mutations.create?.onSuccess) await beforeOnSuccess?.current()
       mutations.create?.onSuccess?.(result, variables)
 
       // Show success toast
@@ -189,6 +193,7 @@ export function useCrudMutations<T, TFormData = T, TResult = T>({
         : undefined
 
       // Call custom onSuccess
+      if (result?.success && mutations.update?.onSuccess) await beforeOnSuccess?.current()
       mutations.update?.onSuccess?.(result, variables)
 
       // Show success toast
@@ -226,6 +231,7 @@ export function useCrudMutations<T, TFormData = T, TResult = T>({
         : undefined
 
       // Call custom onSuccess
+      if (result?.success && mutations.delete?.onSuccess) await beforeOnSuccess?.current()
       mutations.delete?.onSuccess?.(result, variables)
 
       // Show success toast

@@ -242,6 +242,7 @@ dialogs: {
 | Page load, client navigation, browser Back/Forward | The dialog opens or closes to match the URL |
 | The user opens a dialog | `router.push`, so the browser's Back button closes it |
 | The user closes it (X, Esc) | `router.replace`, with no extra history entry |
+| A create, edit or delete succeeds and `mutations.*` has an `onSuccess` | The param leaves the URL just before your `onSuccess` runs, so it can call `router.push` |
 
 - Other params (`?tab`, `?page`, `?sort`, filters) are kept, so `/admin/registry?tab=assets&view=42`
   works.

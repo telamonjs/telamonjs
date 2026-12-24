@@ -227,8 +227,10 @@ export function ListPage<TData>({
   const pageSize = useTablePageSize(tableId)
 
   // Get mutations (for delete actions, etc.)
+  const dropFromUrlRef = useRef<() => Promise<void> | void>(() => {})
   const { createMutation, updateMutation, deleteMutation } = useCrudMutations({
     config,
+    beforeOnSuccess: dropFromUrlRef,
   })
 
   // Keys of the declarative toolbar filters: when they are also listed in
@@ -425,7 +427,7 @@ export function ListPage<TData>({
     createDialogOpen,
     createFromUrl,
     setCreateDialogOpen,
-    dropCreate,
+    dropFromUrl,
     openEditForRow,
     openViewForRow,
     viewAnother,
@@ -450,6 +452,10 @@ export function ListPage<TData>({
     handleRefresh,
     rootRef,
     dialogUrlSync,
+  })
+
+  useEffect(() => {
+    dropFromUrlRef.current = dropFromUrl
   })
 
   const viewNavigation = useViewNavigation({
@@ -646,7 +652,7 @@ export function ListPage<TData>({
         createDialogOpen={createDialogOpen}
         createFromUrl={createFromUrl}
         setCreateDialogOpen={setCreateDialogOpen}
-        dropCreateFromUrl={dropCreate}
+        dropFromUrl={dropFromUrl}
         createSubmitValues={createSubmitValues}
         handleRefresh={handleRefresh}
       />

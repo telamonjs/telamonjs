@@ -110,7 +110,7 @@ export function useDialogUrlSync({
   state,
   dispatch,
   rootRef,
-}: UseDialogUrlSyncParams): { dropCreate: () => void } {
+}: UseDialogUrlSyncParams): { dropFromUrl: () => Promise<void> } {
   const { getParam, setParams } = useUrlSync()
 
   const hasAnyParam = Boolean(params.view || params.edit || params.create)
@@ -125,6 +125,9 @@ export function useDialogUrlSync({
   // a dialog the button opened: a param of that name is then someone else's (a filter).
   const linked = useRef<string[]>([])
 
+  // `dropFromUrl` took the open dialog off the address: that is not a request to close it
+  const dropped = useRef(false)
+
   // The deferred close write must use the CURRENT params (a sibling `?tab`/`?page`
   // may have changed during the delay), not the snapshot of the closing render.
   const setParamsRef = useRef(setParams)
@@ -137,6 +140,7 @@ export function useDialogUrlSync({
 
     if (dialogStateEquals(desiredFromUrl, state)) {
       prevFromUrl.current = desiredFromUrl
+      dropped.current = false
       if (state.type === 'create' && state.fromUrl) linked.current = Object.keys(state.fromUrl)
       else if (state.type !== 'create') linked.current = []
       return undefined
@@ -174,7 +178,8 @@ export function useDialogUrlSync({
       // has a urlParam: flipping the state to `edit` runs the state→URL branch
       // which strips `?view`, and that strip must NOT then be read back as "close
       // the edit". Keep the dialog open; just consume the URL change.
-      if (!isOpening && state.type !== null && !params[state.type]) {
+      // The same for a dialog that `dropFromUrl` took off the address.
+      if (!isOpening && state.type !== null && (!params[state.type] || dropped.current)) {
         prevFromUrl.current = desiredFromUrl
         return undefined
       }
@@ -232,13 +237,18 @@ export function useDialogUrlSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desiredFromUrl.type, desiredFromUrl.id, state, hasAnyParam])
 
-  // The create dialog is closing and the app is about to navigate (`submitActions`): off the
-  // address now, without a navigation. The deferred write above would cancel theirs in Next.
-  const dropCreate = () => {
+  // The dialog is done and the app may navigate now (`mutations.*.onSuccess`, `submitActions`): off
+  // the address first, without a navigation. The deferred write above would cancel theirs in Next,
+  // whose address changes only when the new screen arrives. Wait for it: Next takes a moment to
+  // follow, and a `push` and a `refresh` before that leave its router stuck.
+  const dropFromUrl = async () => {
     const url = new URL(window.location.href)
-    if (!params.create || !url.searchParams.has(params.create)) return
-    for (const name of [params.create, ...linked.current]) url.searchParams.delete(name)
+    const present = [params.view, params.edit, params.create].filter(name => name && url.searchParams.has(name))
+    if (!present.length) return
+    dropped.current = true
+    for (const name of [...present, ...linked.current]) url.searchParams.delete(name!)
     window.history.replaceState(null, '', url)
+    await new Promise(resolve => setTimeout(resolve))
   }
-  return { dropCreate }
+  return { dropFromUrl }
 }

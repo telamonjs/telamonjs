@@ -93,7 +93,7 @@ interface ListPageDialogsProps<TData> {
   createFromUrl?: Record<string, string>
   setCreateDialogOpen: (open: boolean) => void
   /** Before the `onSuccess` of a submit action, which may navigate */
-  dropCreateFromUrl?: () => void
+  dropFromUrl?: () => Promise<void>
   createSubmitValues: (
     values: Record<string, unknown>
   ) => Promise<FormActionResult<TData & Record<string, unknown>>>
@@ -132,7 +132,7 @@ export function ListPageDialogs<TData>({
   createDialogOpen,
   createFromUrl,
   setCreateDialogOpen,
-  dropCreateFromUrl,
+  dropFromUrl,
   createSubmitValues,
   handleRefresh,
 }: ListPageDialogsProps<TData>) {
@@ -227,8 +227,8 @@ export function ListPageDialogs<TData>({
     .map(a => ({
       ...a,
       permission: undefined,
-      onSuccess: (record: TData | undefined) => {
-        if (a.onSuccess && !a.keepOpen) dropCreateFromUrl?.()
+      onSuccess: async (record: TData | undefined) => {
+        if (a.onSuccess && !a.keepOpen) await dropFromUrl?.()
         a.onSuccess?.(record)
       },
     })) as DialogSubmitAction<DialogData>[] | undefined

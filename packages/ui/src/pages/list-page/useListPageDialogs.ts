@@ -90,7 +90,7 @@ export function useListPageDialogs<TData>({
       dialogs?.create?.urlDefaults,
     ]
   )
-  const { dropCreate } = useDialogUrlSync({ params: urlParams, state: dialogState, dispatch, rootRef })
+  const { dropFromUrl } = useDialogUrlSync({ params: urlParams, state: dialogState, dispatch, rootRef })
 
   // Derived legacy state (the consumers still read these by name)
   const viewDialogOpen = dialogState.type === 'view'
@@ -308,7 +308,7 @@ export function useListPageDialogs<TData>({
     createDialogOpen,
     createFromUrl,
     setCreateDialogOpen,
-    dropCreate,
+    dropFromUrl,
     // Openers (consumed by useListPageActions)
     openEditForRow,
     openViewForRow,
