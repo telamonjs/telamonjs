@@ -200,8 +200,8 @@ export function SignInForm({
   const factorRef = useRef<HTMLInputElement>(null)
   // One request at a time: `pending` only stops a second submit after the next render.
   const busy = useRef(false)
-  // Codes the server refused: each one counts towards a lockout, so none is sent again.
-  const refused = useRef(new Set<string>())
+  // Codes the server refused or already took: another send counts towards a lockout, so there is none.
+  const spent = useRef(new Set<string>())
   // The field to focus when the code step gives way to the first one.
   const returnTo = useRef<keyof Credentials | null>(null)
 
@@ -248,7 +248,7 @@ export function SignInForm({
   const recoveryField =
     (typeof secondFactor?.recovery === 'object' && secondFactor.recovery.fieldName) || 'recoveryCode'
 
-  const refusedKey = (values: Credentials, factor: Record<string, string>) =>
+  const spentKey = (values: Credentials, factor: Record<string, string>) =>
     JSON.stringify([values.identifier, factor])
 
   /** A wrong code: empties the field and says so, on the code step. */
@@ -270,6 +270,7 @@ export function SignInForm({
     }
     setPending(true)
     setError(null)
+    let accepted = false
     const url =
       sameOriginPath(new URLSearchParams(window.location.search).get('callbackUrl')) ??
       sameOriginPath(callbackUrl) ??
@@ -291,7 +292,7 @@ export function SignInForm({
       }
       // The server asking for the code again also means it refused this one.
       if (res?.error && step && factor && res.code && (res.code === secondFactor?.invalidCode || res.code === secondFactor?.code)) {
-        refused.current.add(refusedKey(values, factor))
+        spent.current.add(spentKey(values, factor))
         refuse(res.code, step.recovery)
         release()
         return
@@ -308,6 +309,7 @@ export function SignInForm({
         release()
         return
       }
+      accepted = true
       // Stays pending: the page is about to change.
       if (onSuccess) await onSuccess(url)
       else {
@@ -315,7 +317,12 @@ export function SignInForm({
         router.refresh()
       }
     } catch {
-      // No answer: the code was not refused, so it stays and may be sent again.
+      // No answer: the code was not refused, so it stays and may be sent again. A throw of
+      // onSuccess or of the navigation comes after the server took it.
+      if (accepted && factor) {
+        spent.current.add(spentKey(values, factor))
+        setFactorCode('')
+      }
       setErrorCode(undefined)
       setError(t('auth.signInError'))
       release()
@@ -341,7 +348,7 @@ export function SignInForm({
     }
     setFactorError(undefined)
     const factor = { [current.recovery ? recoveryField : codeField]: value }
-    if (refused.current.has(refusedKey(current.values, factor))) {
+    if (spent.current.has(spentKey(current.values, factor))) {
       refuse(secondFactor?.invalidCode ?? secondFactor?.code, current.recovery)
       factorRef.current?.focus()
       return

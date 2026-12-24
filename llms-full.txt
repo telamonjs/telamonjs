@@ -14164,8 +14164,9 @@ async authorize(credentials) {
   towards a lockout for nothing.
 - Any other error (locked, expired...) goes back to the password with `errorMessages[code]`, or the
   usual message. So set `invalidCode` when `authorize()` throws its own code for a wrong one.
-- When the request itself fails, the step and the code stay, and the person may send it again. Only
-  one request runs at a time.
+- When the request itself fails, the step and the code stay, and the person may send it again. When
+  `onSuccess` throws, the server already took the code: the field is emptied. Only one request runs
+  at a time.
 - `recovery: true` adds a "Use a recovery code" link that switches to a text input sent under
   `'recoveryCode'` instead of the code (`recovery: { fieldName }` renames the key), and a link
   back to the authenticator code. It has no boxes and is only sent by the button.

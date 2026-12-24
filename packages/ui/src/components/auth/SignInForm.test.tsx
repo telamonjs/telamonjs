@@ -619,6 +619,25 @@ describe('SignInForm', () => {
         expect(signIn).toHaveBeenCalledTimes(4)
       })
 
+      it.each([
+        ['onSuccess', { onSuccess: () => Promise.reject(new Error('session')) }],
+        ['the navigation', {}],
+      ])('a throw of %s after the server accepted empties the code: it is spent, and never sent again', async (what, props) => {
+        if (what === 'the navigation') {
+          push.mockImplementationOnce(() => {
+            throw new Error('router')
+          })
+        }
+        render(<SignInForm secondFactor={mfa} {...props} />)
+        const user = await toCodeStep()
+        await send(user, '123456')
+        expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar')
+        expect(screen.getByLabelText('Código de verificação')).toHaveValue('')
+        await send(user, '123456')
+        expect(screen.getByRole('alert')).toHaveTextContent('Código inválido')
+        expect(signIn).toHaveBeenCalledTimes(2)
+      })
+
       it('one request at a time, on both steps', async () => {
         const { container } = render(<SignInForm secondFactor={mfa} />)
         const form = container.querySelector('form')!
