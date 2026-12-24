@@ -185,8 +185,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   click, navigation or a click on a link in the panel (`panelTop` links included).
 - **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
   with the compact logo while collapsed), up to 44px tall and as wide as the block allows (set
-  `--shell-logo-height` on a parent, e.g. `[--shell-logo-height:52px]`, to change it), a search button that opens the command palette (or runs `onSearch`, the app's own search; Cmd/Ctrl+K
-  still opens the palette), and
+  `--shell-logo-height` on a parent, e.g. `[--shell-logo-height:52px]`, to change it), a search button that opens the command palette, as Cmd/Ctrl+K does (with
+  `onSearch`, the app's own search, both run it instead), and
   `headerActions`. `logoHref` makes the logo a link to the app's start page, here and in the
   mobile drawer (`logoLabel` names it; default: `systemName` and "Home"). There is no breadcrumb: the page title stays in the content. Below `sm`
   (640px) the search is an icon button with the same action.

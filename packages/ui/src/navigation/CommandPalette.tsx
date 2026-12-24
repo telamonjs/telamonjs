@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Command, defaultFilter } from 'cmdk'
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import { Search } from 'lucide-react'
@@ -9,13 +9,7 @@ import { fold } from '../utils/fold'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
-
-// Shortcuts are written once as `Ctrl+…`; a Mac shows them with ⌘. The server snapshot is
-// "not a Mac", so the first client render matches the HTML before switching.
-const noSubscribe = () => () => undefined
-const isMacPlatform = () => /Mac|iPhone|iPad/.test(navigator.platform)
-const useIsMac = () => useSyncExternalStore(noSubscribe, isMacPlatform, () => false)
-const displayShortcut = (shortcut: string, isMac: boolean) => (isMac ? shortcut.replace(/Ctrl\+/g, '⌘') : shortcut)
+import { displayShortcut, useIsMac } from './shortcut'
 
 export interface CommandPaletteItem {
   /**

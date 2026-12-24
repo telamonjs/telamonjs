@@ -4,7 +4,7 @@ import type { shell as base } from '../pt-BR/shell'
 export const shell = {
   home: 'Menú Principal',
   systemName: 'Sistema',
-  search: 'Buscar (⌘K)',
+  search: 'Buscar ({shortcut})',
   searchPlaceholder: 'Escriba un comando o busque...',
   noResults: 'No se encontraron resultados.',
   recent: 'Recientes',

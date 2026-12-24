@@ -34,7 +34,7 @@ export interface AdminNavigation {
   activeAreaId?: string
   /** The active item's href, when the URL alone does not say it (e.g. a page with no `?tab` yet); also picks its area */
   activeHref?: string
-  /** The top bar's search button runs this instead of opening the command palette (Cmd/Ctrl+K still opens it) */
+  /** The app's own search: the top bar's search button and Cmd/Ctrl+K run it instead of opening the command palette */
   onSearch?: () => void
   /**
    * Desktop (`lg` and up) arrangement. `'bar'` (default): the top bar runs the

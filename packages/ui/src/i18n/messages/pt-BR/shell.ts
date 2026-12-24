@@ -1,7 +1,7 @@
 export const shell = {
   home: 'Menu Principal',
   systemName: 'Sistema',
-  search: 'Buscar (⌘K)',
+  search: 'Buscar ({shortcut})',
   searchPlaceholder: 'Digite um comando ou busque...',
   noResults: 'Nenhum resultado encontrado.',
   recent: 'Recentes',

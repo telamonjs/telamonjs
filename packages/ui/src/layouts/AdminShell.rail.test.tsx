@@ -410,6 +410,25 @@ describe('AdminShell rail layout', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it.each(['ctrlKey', 'metaKey'] as const)('%s+K runs navigation.onSearch too, not the palette', async modifier => {
+      const onSearch = vi.fn()
+      renderRail({}, { onSearch })
+      expect(fireEvent.keyDown(document, { key: 'k', [modifier]: true })).toBe(false) // the browser's own is prevented
+      expect(onSearch).toHaveBeenCalledOnce()
+      await nextTick()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['MacIntel', 'Search (⌘K)'],
+      ['Win32', 'Search (Ctrl+K)'],
+    ])('on %s the search button says "%s"', (platform, name) => {
+      const spy = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+      renderRail()
+      expect(screen.getByRole('button', { name })).toHaveAttribute('title', name)
+      spy.mockRestore()
+    })
+
     it('the overlay closes on navigation', async () => {
       const user = userEvent.setup()
       const { rerenderRail } = renderRail()

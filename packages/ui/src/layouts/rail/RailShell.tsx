@@ -31,6 +31,7 @@ import {
   type AdminNavigation,
   type NavigationArea,
 } from './areas'
+import { displayShortcut, useIsMac } from '../../navigation/shortcut'
 import { ActiveNavigationContext } from './active-navigation'
 
 // String names go through getIcon (the app's setIconResolver), like the sidebar
@@ -100,6 +101,7 @@ export function RailShell({
   onSearch,
 }: RailShellProps) {
   const t = useTelamonjsT()
+  const searchLabel = t('shell.search', { shortcut: displayShortcut('Ctrl+K', useIsMac()) })
   const text = useText()
   const pathname = usePathname()
   const search = useSearchParams()?.toString() ?? ''
@@ -287,13 +289,13 @@ export function RailShell({
           <Button
             variant='outline'
             data-testid='rail-search'
-            aria-label={t('shell.search')}
-            title={t('shell.search')}
+            aria-label={searchLabel}
+            title={searchLabel}
             className='h-9 w-9 shrink-0 justify-center gap-2 px-0 font-normal text-muted-foreground sm:w-full sm:max-w-md sm:shrink sm:justify-start sm:px-3'
             onClick={navigation.onSearch ?? onSearch}
           >
             <Search className='h-4 w-4 shrink-0' />
-            <span className='hidden truncate sm:inline'>{t('shell.search')}</span>
+            <span className='hidden truncate sm:inline'>{searchLabel}</span>
           </Button>
         </div>
 

@@ -338,17 +338,19 @@ export function AdminShell({
   // and stays mounted afterwards so its exit animation and state are preserved.
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteMounted, setPaletteMounted] = useState(false)
+  const onSearch = navigation?.onSearch
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
+        if (onSearch) return onSearch()
         setPaletteMounted(true)
         setPaletteOpen(prev => !prev)
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [onSearch])
 
   // What the user may navigate to; the breadcrumb keeps the full menu
   const providerCan = usePermissionChecker()
