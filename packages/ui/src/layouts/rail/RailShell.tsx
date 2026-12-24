@@ -252,6 +252,8 @@ export function RailShell({
         <div
           className={cn(
             'flex h-full min-w-0 shrink-0 items-center gap-2 pl-2 pr-4 lg:justify-center lg:px-4',
+            // Shrinking sooner would hide the overflow that sends the actions to the "⋯" menu
+            'max-lg:[header:has([data-collapsed])_&]:shrink',
             collapsed ? 'lg:w-16' : columns ? 'lg:w-[264px]' : 'lg:w-[328px]',
             columns && 'lg:border-b lg:border-r lg:border-border'
           )}
@@ -290,10 +292,10 @@ export function RailShell({
           )}
         </div>
 
-        {/* Search: an icon button below `sm`, a bar that shrinks down to 9rem from `sm` */}
+        {/* Search: an icon button below `sm` (36px and its padding), a bar that shrinks down to 9rem from `sm` */}
         <div
           className={cn(
-            'flex min-w-9 flex-1 justify-end px-2 sm:min-w-36 sm:justify-center lg:px-4',
+            'flex min-w-[3.25rem] flex-1 justify-end px-2 sm:min-w-36 sm:justify-center lg:px-4',
             columns && cellLine,
             columns && 'lg:items-center'
           )}
