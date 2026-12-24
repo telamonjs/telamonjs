@@ -76,6 +76,12 @@ export interface ContentPortalProps {
   onValueChange?: (value: string | null) => void
   className?: string
   /**
+   * `'launcher'` (default): a grid of cards, then the rail with colored icons and
+   * "All sections". `'plain'`: only the rail, in text with its counters. It opens on
+   * the first section, also for a `value` that names none or one the user may not see.
+   */
+  variant?: 'launcher' | 'plain'
+  /**
    * Max grid columns at wide breakpoints (stage-1 launcher). One of
    * 3/4/5/6 — default 4 (pre-`columns` behavior). Mobile/sm collapse is
    * unaffected; unsupported values fall back to the default.
@@ -126,10 +132,12 @@ function renderPortalIcon(icon: PortalItem['icon'], className: string) {
 function PortalNavItem({
   item,
   isActive,
+  plain,
   onSelect,
 }: {
   item: PortalItem
   isActive: boolean
+  plain: boolean
   onSelect: () => void
 }) {
   const text = useText()
@@ -159,20 +167,23 @@ function PortalNavItem({
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'flex shrink-0 md:w-full items-center gap-3 rounded-xl px-2.5 py-1 text-left transition-all',
+        plain && 'py-2',
         isActive
-          ? cn('bg-card shadow-md ring-2', styles.ring)
+          ? cn('bg-card', plain ? 'shadow-sm ring-1 ring-border' : cn('shadow-md ring-2', styles.ring))
           : 'text-muted-foreground hover:bg-card/80 hover:text-foreground'
       )}
     >
-      <span
-        className={cn(
-          'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
-          'bg-gradient-to-br text-white shadow',
-          styles.iconGradient
-        )}
-      >
-        {renderPortalIcon(item.icon, 'h-3.5 w-3.5')}
-      </span>
+      {!plain && (
+        <span
+          className={cn(
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+            'bg-gradient-to-br text-white shadow',
+            styles.iconGradient
+          )}
+        >
+          {renderPortalIcon(item.icon, 'h-3.5 w-3.5')}
+        </span>
+      )}
       <span className='flex-1 min-w-0 truncate text-sm font-medium'>
         {text(item.label)}
       </span>
@@ -249,6 +260,7 @@ export function ContentPortal({
   value,
   onValueChange,
   className,
+  variant = 'launcher',
   columns,
   keepAlive = true,
   mobileFill = false,
@@ -264,7 +276,12 @@ export function ContentPortal({
     return allTabs.some(t => t.value === defaultValue) ? defaultValue : null
   })
   const requested = isControlled ? value : internalActive
-  const active = isDenied(requested) ? null : requested
+  const plain = variant === 'plain'
+  const active = plain
+    ? ((tabs.find(tab => tab.value === requested) ?? tabs[0])?.value ?? null)
+    : isDenied(requested)
+      ? null
+      : requested
   useReplaceDeniedTab(isDenied(value), active, onValueChange)
 
   const setActive = (next: string | null) => {
@@ -293,6 +310,7 @@ export function ContentPortal({
 
   // ---- Stage 1: grid launcher --------------------------------------------
   if (active === null) {
+    if (plain) return null // no section to show
     if (isFlat) {
       return (
         <div className={cn(GRID_STAGE_CLASS, rootFill, className)}>
@@ -355,16 +373,18 @@ export function ContentPortal({
         aria-label={t('shell.sections')}
         className='flex shrink-0 gap-1 overflow-x-auto bg-muted/40 p-1 md:w-52 md:flex-col md:overflow-y-auto md:border-r md:border-border md:py-4'
       >
-        <button
-          type='button'
-          onClick={() => setActive(null)}
-          data-testid='content-portal-item-all'
-          className='flex shrink-0 items-center gap-2 rounded-xl px-2.5 py-1 text-sm font-medium text-muted-foreground transition-all hover:bg-card/80 hover:text-foreground'
-        >
-          <LayoutGrid className='h-4 w-4 shrink-0' />
-          <span className='md:hidden'>{t('shell.menu')}</span>
-          <span className='hidden md:inline'>{t('shell.allSections')}</span>
-        </button>
+        {!plain && (
+          <button
+            type='button'
+            onClick={() => setActive(null)}
+            data-testid='content-portal-item-all'
+            className='flex shrink-0 items-center gap-2 rounded-xl px-2.5 py-1 text-sm font-medium text-muted-foreground transition-all hover:bg-card/80 hover:text-foreground'
+          >
+            <LayoutGrid className='h-4 w-4 shrink-0' />
+            <span className='md:hidden'>{t('shell.menu')}</span>
+            <span className='hidden md:inline'>{t('shell.allSections')}</span>
+          </button>
+        )}
 
         {groups.map((block, i) => (
           <Fragment key={block.group ?? `_ungrouped_${i}`}>
@@ -384,6 +404,7 @@ export function ContentPortal({
                 key={item.value}
                 item={item}
                 isActive={active === item.value}
+                plain={plain}
                 onSelect={() => setActive(item.value)}
               />
             ))}

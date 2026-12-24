@@ -124,6 +124,9 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), al
 </ShellPage>
 ```
 
+- `variant='plain'`: only the rail, in text with its counters: no launcher, no "All sections", no colored
+  icons. It opens on the first section, also for a `value` that names none or one the user may not see (so
+  no `allowNone`). For sections the user goes through often, where the cards are one click too many.
 - `allowNone: true`: no (or an unknown) `?tab` resolves to `null`, the launcher, instead of the first tab.
   Add `defaultTab: 'data'` to open on that section instead: the launcher is then `?tab=all`
   (`detail.defaultTab` in the definition).

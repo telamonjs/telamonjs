@@ -112,6 +112,7 @@ export function CrudViewDialog<TData>({
           {...common}
           sections={view.portal.sections}
           defaultSection={view.portal.defaultSection}
+          variant={view.portal.variant}
           columns={view.portal.columns}
           validation={form?.validation}
           onSaveSection={

@@ -13,6 +13,7 @@ import { AdminPortal } from './shell/AdminPortal'
 import type { PortalItem } from './content-portal'
 import { msg } from '../i18n/msg'
 import { withAppMessages } from '../test/intl'
+import { PermissionsProvider } from '../providers/PermissionsProvider'
 
 expect.extend(axeMatchers as unknown as Parameters<typeof expect.extend>[0])
 declare module 'vitest' {
@@ -686,5 +687,47 @@ describe('ContentPortal', () => {
       await user.click(screen.getByTestId('content-portal-item-all'))
       expect(onValueChange).toHaveBeenCalledWith(null)
     })
+  })
+})
+
+describe("ContentPortal variant='plain'", () => {
+  const tabs = [
+    makeItem({ badge: 3, permission: 'people:read' }),
+    makeItem({ value: 'contact', label: 'Contact', icon: 'Mail', group: 'More', content: <div>Contact content</div> }),
+  ]
+
+  it('opens on the first section: no grid, no "All sections", no icon square; the counter stays', () => {
+    render(<ContentPortal tabs={tabs} variant='plain' />)
+    expect(screen.getByText('Conteúdo de Dados')).toBeInTheDocument()
+    expect(screen.queryByTestId('content-portal-item-all')).not.toBeInTheDocument()
+    const item = screen.getByTestId('content-portal-item-dados')
+    expect(item).toHaveAttribute('aria-current', 'page')
+    expect(item).toHaveTextContent('Dados3')
+    expect(item.querySelector('svg, [class*=gradient]')).toBeNull()
+    expect(screen.getByText('More')).toBeInTheDocument()
+  })
+
+  it.each([['an unknown value', 'nope'], ['null', null]])('%s shows the first section', (_name, value) => {
+    render(<ContentPortal tabs={tabs} variant='plain' value={value} />)
+    expect(screen.getByText('Conteúdo de Dados')).toBeInTheDocument()
+  })
+
+  it('a denied value shows the first section the user may see', () => {
+    render(
+      <PermissionsProvider can={() => false}>
+        <ContentPortal tabs={tabs} variant='plain' value='dados' />
+      </PermissionsProvider>
+    )
+    expect(screen.getByText('Contact content')).toBeInTheDocument()
+    expect(screen.queryByText('Conteúdo de Dados')).not.toBeInTheDocument()
+  })
+
+  it('navigates, and has no axe violations', async () => {
+    const onValueChange = vi.fn()
+    const { container } = render(<AdminPortal tabs={tabs} variant='plain' onValueChange={onValueChange} />)
+    await userEvent.click(screen.getByTestId('content-portal-item-contact'))
+    expect(screen.getByText('Contact content')).toBeVisible()
+    expect(onValueChange).toHaveBeenCalledWith('contact')
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

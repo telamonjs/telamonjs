@@ -347,7 +347,7 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   with an optional `permission`. Every tab and every menu entry carries an icon (a Lucide name: `icon` on
   each `tabs.ts` line and menu item); a detail page with many sections can use the rail instead of tabs
   (`detail.layout: 'rail'`, or by hand `AdminPortal` with `useTabUrlSync({ tabs, allowNone: true })`,
-  `keepAlive={false}`, `mobileFill`, `padded: false` for lists). A list inside a tab is `<ListPage config={x} embedded />`; inside another
+  `keepAlive={false}`, `mobileFill`, `padded: false` for lists; `variant='plain'` is a text rail with no launcher, and then no `allowNone`). A list inside a tab is `<ListPage config={x} embedded />`; inside another
   list's dialog, also pass `dialogUrlSync={false}`.
 - **Permissions**: the app already mounts `PermissionsProvider` with the session's `can`
   (`src/lib/permissions.ts`, wired in `src/components/providers/LayoutProviders.tsx`). Gate with data, not

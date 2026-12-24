@@ -8,7 +8,7 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { ViewDialog } from './view-dialog'
 import type { ViewDialogProps } from './view-dialog'
 import { ContentPortal } from '../../layouts/content-portal'
-import type { PortalItem } from '../../layouts/content-portal'
+import type { ContentPortalProps, PortalItem } from '../../layouts/content-portal'
 import { EditForm } from '../forms/EditForm'
 import type { FormField, FormActionResult } from '../forms/AdminForm'
 import { pickSectionValidation } from '../../utils/form-validation'
@@ -53,6 +53,8 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
   sections: (data: T) => ViewPortalSection[]
   /** Section opened by default (skips the grid launcher). */
   defaultSection?: string
+  /** `'plain'`: only a text rail, open on the first section. See `ContentPortalProps.variant`. */
+  variant?: ContentPortalProps['variant']
   /** Max grid columns at wide breakpoints — see `ContentPortalProps.columns`. */
   columns?: number
   /**
@@ -186,6 +188,7 @@ interface PortalBodyProps<T extends Record<string, unknown>> {
   sections: ViewPortalSection[]
   recordId: string
   defaultSection?: string
+  variant?: ContentPortalProps['variant']
   columns?: number
   monolithicValidation?: z.ZodType
   onSaveSection?: SaveSectionFn<T>
@@ -197,6 +200,7 @@ function PortalBody<T extends Record<string, unknown>>({
   sections,
   recordId,
   defaultSection,
+  variant,
   columns,
   monolithicValidation,
   onSaveSection,
@@ -254,6 +258,7 @@ function PortalBody<T extends Record<string, unknown>>({
       tabs={tabs}
       value={active}
       onValueChange={handleActiveChange}
+      variant={variant}
       columns={columns}
       fill
       // No root padding: the rail's breathing room comes from the nav's p-1 +
@@ -296,6 +301,7 @@ function PortalBody<T extends Record<string, unknown>>({
 export function ViewPortalDialog<T extends Record<string, unknown>>({
   sections,
   defaultSection,
+  variant,
   columns,
   validation,
   onSaveSection,
@@ -362,6 +368,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
             sections={sections(data)}
             recordId={String(safeViewDialogProps.id ?? data.id ?? '')}
             defaultSection={defaultSection}
+            variant={variant}
             columns={columns}
             monolithicValidation={validation}
             onSaveSection={onSaveSection}

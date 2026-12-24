@@ -741,6 +741,8 @@ export interface DialogConfig<T> {
     sections: (data: T) => ViewPortalSection[]
     /** Section opened by default (skips the grid launcher). */
     defaultSection?: string
+    /** `'plain'`: only a text rail, open on the first section — see `ContentPortalProps.variant`. */
+    variant?: 'launcher' | 'plain'
     /** Max grid columns at wide breakpoints — see `ContentPortalProps.columns`. */
     columns?: 3 | 4 | 5 | 6
     /**

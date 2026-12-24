@@ -4208,7 +4208,8 @@ dialogs: {
   `DialogDefaultsProvider` default renders with `mode: 'portal'`.
 - Sections also accept `description` (shown on the grid card), `group` and `padded`
   (default `true`; pass `false` for lists and full-bleed content). `defaultSection` skips the
-  grid; `columns` caps the grid columns.
+  grid; `columns` caps the grid columns; `variant: 'plain'` replaces the grid and the colored icons
+  with a text rail, open on the first section.
 
 <Callout type='warn' title='Record shape vs form shape'>
   A section's form is filled from the view record. A `relationship` field expects the
@@ -10365,6 +10366,9 @@ const { activeTab, setTab } = useTabUrlSync({ tabs: visible.map((t) => t.id), al
 </ShellPage>
 ```
 
+- `variant='plain'`: only the rail, in text with its counters: no launcher, no "All sections", no colored
+  icons. It opens on the first section, also for a `value` that names none or one the user may not see (so
+  no `allowNone`). For sections the user goes through often, where the cards are one click too many.
 - `allowNone: true`: no (or an unknown) `?tab` resolves to `null`, the launcher, instead of the first tab.
   Add `defaultTab: 'data'` to open on that section instead: the launcher is then `?tab=all`
   (`detail.defaultTab` in the definition).
