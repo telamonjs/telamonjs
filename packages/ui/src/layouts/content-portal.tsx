@@ -71,7 +71,7 @@ export interface ContentPortalProps {
   tabs: PortalItem[]
   /** Initial section value (uncontrolled). Omit to start on the grid. */
   defaultValue?: string
-  /** Controlled active section. `null` renders the grid stage. */
+  /** Controlled active section. `null`, or a value that matches no tab, renders the grid stage. */
   value?: string | null
   onValueChange?: (value: string | null) => void
   className?: string
@@ -277,11 +277,8 @@ export function ContentPortal({
   })
   const requested = isControlled ? value : internalActive
   const plain = variant === 'plain'
-  const active = plain
-    ? ((tabs.find(tab => tab.value === requested) ?? tabs[0])?.value ?? null)
-    : isDenied(requested)
-      ? null
-      : requested
+  // One that is denied or names no tab (a stale URL, a tab still loading): the grid, or the first section
+  const active = (tabs.find(tab => tab.value === requested) ?? (plain ? tabs[0] : undefined))?.value ?? null
   useReplaceDeniedTab(isDenied(value), active, onValueChange)
 
   const setActive = (next: string | null) => {

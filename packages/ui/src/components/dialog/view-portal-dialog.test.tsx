@@ -108,6 +108,12 @@ describe('ViewPortalDialog', () => {
   })
 
   describe('Rendering', () => {
+    it('a defaultSection that matches no section opens on the grid', async () => {
+      render(<ViewPortalDialog<Entity> {...baseProps} sections={buildSections(false)} defaultSection='gone' />)
+      expect(await screen.findByTestId('content-portal-item-contato')).toBeInTheDocument()
+      expect(screen.queryByTestId('content-portal-item-all')).not.toBeInTheDocument()
+    })
+
     it('opens directly on the given defaultSection and shows the read view (no pencil without edit config)', async () => {
       const onSaveSection = vi.fn()
       render(

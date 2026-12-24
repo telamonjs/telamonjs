@@ -449,6 +449,22 @@ describe('ContentPortal', () => {
       })
     })
 
+    it.each([
+      ['ContentPortal', ContentPortal],
+      ['AdminPortal', AdminPortal],
+    ])('%s: a controlled value that matches no tab shows the grid, and its section once the tab arrives', (_name, Portal) => {
+      const onValueChange = vi.fn()
+      const { rerender } = render(<Portal tabs={[makeItem()]} value='contact' onValueChange={onValueChange} />)
+      expect(screen.getByTestId('content-portal-item-dados')).toBeInTheDocument()
+      expect(screen.queryByTestId('content-portal-item-all')).not.toBeInTheDocument()
+
+      const contact = makeItem({ value: 'contact', label: 'Contact', content: <div>Contact content</div> })
+      rerender(<Portal tabs={[makeItem(), contact]} value='contact' onValueChange={onValueChange} />)
+      expect(screen.getByText('Contact content')).toBeInTheDocument()
+      // the owner keeps its value: nothing was written back
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
     it('falls back to the grid when defaultValue does not match any tab', () => {
       const tabs = [makeItem()]
       render(<ContentPortal tabs={tabs} defaultValue='nao-existe' />)
