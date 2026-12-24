@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
 import {
+  ALREADY_PENDING,
+  CHANGED,
   MAIL_TRANSACTION,
   MAX_RESENDS,
   assertCanInvite,
+  conflictOn,
   invitationStatus,
   newToken,
   refused,
+  releaseExpired,
   sendInvitation,
   serializeInvitations,
 } from '@/lib/invitations'
@@ -25,7 +29,6 @@ export async function POST(_request: NextRequest, { params }: Params) {
   if (status !== 'PENDING' && status !== 'EXPIRED') {
     return NextResponse.json({ message: 'Only pending or expired invitations can be resent' }, { status: 409 })
   }
-
   if (found.resendCount >= MAX_RESENDS) {
     return NextResponse.json({ message: `Already resent ${MAX_RESENDS} times: revoke it and invite again` }, { status: 409 })
   }
@@ -35,10 +38,15 @@ export async function POST(_request: NextRequest, { params }: Params) {
     await assertCanInvite(currentUser, found.email, found.roleIds)
     const { token, tokenHash, expiresAt } = await newToken()
     const invitation = await prisma.$transaction(async (tx) => {
-      const updated = await tx.invitation.update({
-        where: { id: found.id },
-        data: { tokenHash, expiresAt, resendCount: { increment: 1 } },
-      })
+      await releaseExpired(tx, found.email)
+      const updated = await tx.invitation
+        .update({
+          // Only the row as it was read: not one accepted, revoked or resent meanwhile
+          where: { id: found.id, status: 'PENDING', resendCount: found.resendCount },
+          data: { tokenHash, expiresAt, pendingEmail: found.email, resendCount: { increment: 1 } },
+        })
+        .catch(conflictOn('P2002', ALREADY_PENDING))
+        .catch(conflictOn('P2025', CHANGED))
       await sendInvitation(updated, token)
       return updated
     }, MAIL_TRANSACTION)

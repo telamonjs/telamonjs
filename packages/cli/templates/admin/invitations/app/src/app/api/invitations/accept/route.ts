@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { hashApiKey } from '@telamonjs/auth'
 import { prisma } from '@/lib/prisma'
-import { InvitationError, invitationStatus, refused } from '@/lib/invitations'
+import { InvitationError, conflictOn, invitationStatus, refused } from '@/lib/invitations'
 
 const acceptSchema = z.object({
   token: z.string().min(1),
@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
   }
   const { token, name, password } = parsed.data
   const tokenHash = await hashApiKey(token)
+  const accountExists = 'An account with this email already exists: sign in instead'
   const gone = () => new InvitationError(410, 'This invitation is invalid or has expired')
 
   // Cheap check first: no bcrypt work for a token that can't be used
@@ -38,26 +39,29 @@ export async function POST(request: NextRequest) {
       const invitation = await tx.invitation.findUnique({ where: { tokenHash } })
       if (!invitation || invitationStatus(invitation) !== 'PENDING') throw gone()
       if (await tx.user.findFirst({ where: { email: { equals: invitation.email, mode: 'insensitive' } } })) {
-        throw new InvitationError(409, 'An account with this email already exists: sign in instead')
+        throw new InvitationError(409, accountExists)
       }
       // Roles deleted since the invitation are skipped
       const roles = await tx.role.findMany({ where: { id: { in: invitation.roleIds } }, select: { id: true } })
-      const created = await tx.user.create({
-        data: {
-          name,
-          email: invitation.email,
-          password: passwordHash,
-          active: true,
-          // The link reached this inbox
-          emailVerified: new Date(),
-          roles: { create: roles.map(({ id }) => ({ roleId: id })) },
-        },
-        select: { id: true, email: true },
-      })
+      const created = await tx.user
+        .create({
+          data: {
+            name,
+            email: invitation.email,
+            password: passwordHash,
+            active: true,
+            // The link reached this inbox
+            emailVerified: new Date(),
+            roles: { create: roles.map(({ id }) => ({ roleId: id })) },
+          },
+          select: { id: true, email: true },
+        })
+        // Created meanwhile, in Users or by another accept of this link
+        .catch(conflictOn('P2002', accountExists))
       // Conditional: a concurrent accept of the same token rolls this one back
       const { count } = await tx.invitation.updateMany({
         where: { id: invitation.id, status: 'PENDING' },
-        data: { status: 'ACCEPTED', acceptedAt: new Date(), userId: created.id },
+        data: { status: 'ACCEPTED', pendingEmail: null, acceptedAt: new Date(), userId: created.id },
       })
       if (count !== 1) throw gone()
       return created

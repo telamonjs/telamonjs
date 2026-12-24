@@ -14,11 +14,15 @@ const inviter = {
   permissions: ['invitations.write', 'users.read'],
 } as AuthUser
 
+/** What Prisma throws: P2002 breaks a unique, P2025 matches no row. */
+const prismaError = (code: string) => Object.assign(new Error(code), { name: 'PrismaClientKnownRequestError', code })
+
 const DAY = 24 * 60 * 60 * 1000
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'i1',
   tokenHash: 'hash',
   email: 'new@example.com',
+  pendingEmail: 'new@example.com',
   name: 'New',
   roleIds: ['r1'],
   status: 'PENDING',
@@ -59,7 +63,6 @@ function setup() {
       create: jest.fn().mockResolvedValue({ id: 'u2', email: 'new@example.com' }),
     },
     invitation: {
-      findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn().mockImplementation(() => Promise.resolve(db.invitation)),
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve(row(data))),
       update: jest.fn().mockImplementation(({ data }) => Promise.resolve((db.invitation = { ...db.invitation, ...data }))),
@@ -104,6 +107,7 @@ describe('InvitationsService', () => {
     expect(data.tokenHash).toBe(await hashApiKey(token))
     expect(data.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * DAY)
     expect(result).not.toHaveProperty('tokenHash')
+    expect(result).not.toHaveProperty('pendingEmail')
     expect(result.roles).toEqual([{ id: 'r1', name: 'Editor' }])
   })
 
@@ -117,8 +121,9 @@ describe('InvitationsService', () => {
     await expect(existingUser.service.create({ email: 'a@a.com' }, inviter)).rejects.toThrow(ConflictException)
 
     const pending = setup()
-    pending.client.invitation.findFirst.mockResolvedValue(row())
-    await expect(pending.service.create({ email: 'a@a.com' }, inviter)).rejects.toThrow(ConflictException)
+    pending.client.invitation.create.mockRejectedValue(prismaError('P2002'))
+    await expect(pending.service.create({ email: 'a@a.com' }, inviter)).rejects.toThrow('already has a pending invitation')
+    expect(pending.mail.send).not.toHaveBeenCalled()
   })
 
   it('create() refuses roles beyond the inviter (the admin role) and stores no invitation', async () => {
@@ -179,6 +184,14 @@ describe('InvitationsService', () => {
     }
   })
 
+  it('resend() and revoke() answer 409 when the invitation was accepted or changed meanwhile', async () => {
+    const { client, mail, service } = setup()
+    client.invitation.update.mockRejectedValue(prismaError('P2025'))
+    await expect(service.resend('i1', inviter)).rejects.toThrow(ConflictException)
+    await expect(service.revoke('i1')).rejects.toThrow(ConflictException)
+    expect(mail.send).not.toHaveBeenCalled()
+  })
+
   it('byToken() reveals the email only while the invitation is pending', async () => {
     const { client, service } = setup()
     expect(await service.byToken('t')).toMatchObject({ status: 'PENDING', email: 'new@example.com' })
@@ -195,6 +208,12 @@ describe('InvitationsService', () => {
     expect(data).toMatchObject({ email: 'new@example.com', active: true, roles: { create: [{ roleId: 'r1' }] } })
     expect(data.password).not.toBe('long-enough')
     expect(client.invitation.updateMany.mock.calls[0][0].data).toMatchObject({ status: 'ACCEPTED', userId: 'u2' })
+  })
+
+  it('accept() answers 409 when the account was created meanwhile', async () => {
+    const { client, service } = setup()
+    client.user.create.mockRejectedValue(prismaError('P2002'))
+    await expect(service.accept({ token: 't', name: 'New', password: 'long-enough' })).rejects.toThrow('sign in instead')
   })
 
   it('accept() answers 410 for an unusable token, before hashing the password', async () => {

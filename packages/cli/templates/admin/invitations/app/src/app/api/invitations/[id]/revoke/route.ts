@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
-import { invitationStatus, serializeInvitations } from '@/lib/invitations'
+import { CHANGED, conflictOn, invitationStatus, refused, serializeInvitations } from '@/lib/invitations'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -17,7 +17,13 @@ export async function PUT(_request: NextRequest, { params }: Params) {
     return NextResponse.json({ message: 'Only pending or expired invitations can be revoked' }, { status: 409 })
   }
 
-  const invitation = await prisma.invitation.update({ where: { id: found.id }, data: { status: 'REVOKED' } })
-  const [serialized] = await serializeInvitations([invitation])
-  return NextResponse.json(serialized)
+  try {
+    const invitation = await prisma.invitation
+      .update({ where: { id: found.id, status: 'PENDING' }, data: { status: 'REVOKED', pendingEmail: null } })
+      .catch(conflictOn('P2025', CHANGED))
+    const [serialized] = await serializeInvitations([invitation])
+    return NextResponse.json(serialized)
+  } catch (error) {
+    return refused(error)
+  }
 }

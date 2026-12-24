@@ -25,6 +25,11 @@ const state = vi.hoisted(() => {
       row[key] = step === undefined ? value : (row[key] as number) + step
     }
   }
+  const unique = () => Object.assign(new Error('unique constraint'), { code: 'P2002' })
+  /** The unique of `pendingEmail`. */
+  const takePlace = (data: Record<string, unknown>, self?: object) => {
+    if (data.pendingEmail && db.invitations.some((row) => row !== self && row.pendingEmail === data.pendingEmail)) throw unique()
+  }
   const prisma = {
     role: {
       count: async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.length,
@@ -35,6 +40,7 @@ const state = vi.hoisted(() => {
       findMany: async () => [],
       findFirst: async ({ where }: Args) => db.users.find((row) => matches(row, where)) ?? null,
       create: vi.fn(async ({ data }: Args) => {
+        if (db.users.some((row) => row.email === data.email)) throw unique()
         const user = { ...data, id: `u${db.users.length + 1}` }
         db.users.push(user)
         return user
@@ -45,8 +51,8 @@ const state = vi.hoisted(() => {
         const row = db.invitations.find((candidate) => matches(candidate, where))
         return row ? { ...row } : null
       },
-      findFirst: async ({ where }: Args) => db.invitations.find((row) => matches(row, where)) ?? null,
       create: async ({ data }: Args) => {
+        takePlace(data)
         const row = { id: `i${db.invitations.length + 1}`, status: 'PENDING', resendCount: 0, ...data }
         db.invitations.push(row)
         return { ...row }
@@ -54,6 +60,7 @@ const state = vi.hoisted(() => {
       update: async ({ where, data }: Args) => {
         const row = db.invitations.find((candidate) => matches(candidate, where))
         if (!row) throw Object.assign(new Error('not found'), { code: 'P2025' })
+        takePlace(data, row)
         apply(row, data)
         return { ...row }
       },
@@ -90,12 +97,14 @@ vi.mock('@telamonjs/auth', async () => await import('../../../auth/src/index'))
 
 const invitations = await import('../../templates/admin/invitations/app/src/app/api/invitations/route')
 const resendRoute = await import('../../templates/admin/invitations/app/src/app/api/invitations/[id]/resend/route')
+const revokeRoute = await import('../../templates/admin/invitations/app/src/app/api/invitations/[id]/revoke/route')
 const acceptRoute = await import('../../templates/admin/invitations/app/src/app/api/invitations/accept/route')
 
 const { db, prisma, sendMail } = state
 const post = (body: unknown = {}) => new NextRequest('http://app.test/api/x', { method: 'POST', body: JSON.stringify(body) })
 const invite = (email = 'new@example.com', roleIds = ['r-viewer']) => invitations.POST(post({ email, roleIds }))
 const resend = (id = 'i1') => resendRoute.POST(post(), { params: Promise.resolve({ id }) })
+const revoke = (id = 'i1') => revokeRoute.PUT(post(), { params: Promise.resolve({ id }) })
 const accept = (token: string) => acceptRoute.POST(post({ token, name: 'New', password: 'long-enough' }))
 /** The token in the link of the last email. */
 const mailedToken = () => /\/convite\/([\w-]+)/.exec(sendMail.mock.calls.at(-1)?.[0].text ?? '')?.[1] ?? ''
@@ -167,5 +176,45 @@ describe('invitations of the single app', () => {
     for (let n = 0; n < 5; n++) expect((await resend()).status).toBe(200)
     expect((await resend()).status).toBe(409)
     expect(sendMail).toHaveBeenCalledTimes(6)
+  })
+
+  it('one open invitation per email: a second is a 409; an expired or revoked one does not count', async () => {
+    await invite()
+    const again = await invite('New@Example.com')
+    expect(again.status).toBe(409)
+    expect(await again.json()).toEqual({ message: 'This email already has a pending invitation: resend it instead' })
+    expect(sendMail).toHaveBeenCalledTimes(1)
+
+    db.invitations[0].expiresAt = new Date(0)
+    expect((await invite()).status).toBe(201)
+    // the expired one cannot come back while the new one is open
+    expect((await resend('i1')).status).toBe(409)
+
+    expect((await revoke('i2')).status).toBe(200)
+    expect((await resend('i1')).status).toBe(200)
+  })
+
+  it('a user created with the email while the invitation is accepted: 409, the invitation stays open', async () => {
+    await invite()
+    prisma.user.create.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('unique constraint'), { code: 'P2002' })
+    })
+    const res = await accept(mailedToken())
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ message: 'An account with this email already exists: sign in instead' })
+    expect(db.invitations[0].status).toBe('PENDING')
+  })
+
+  it('a revocation that loses the race against the acceptance: 409, the invitation stays accepted', async () => {
+    await invite()
+    const token = mailedToken()
+    const found = { ...db.invitations[0] }
+    await accept(token)
+    vi.spyOn(prisma.invitation, 'findUnique').mockResolvedValueOnce(found)
+    expect((await revoke()).status).toBe(409)
+    vi.spyOn(prisma.invitation, 'findUnique').mockResolvedValueOnce(found)
+    db.users = []
+    expect((await resend()).status).toBe(409)
+    expect(db.invitations[0]).toMatchObject({ status: 'ACCEPTED', pendingEmail: null })
   })
 })

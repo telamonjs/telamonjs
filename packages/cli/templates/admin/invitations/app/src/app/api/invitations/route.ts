@@ -4,11 +4,13 @@ import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/da
 import { prisma } from '@/lib/prisma'
 import { requirePermission } from '@/lib/auth'
 import {
-  InvitationError,
+  ALREADY_PENDING,
   MAIL_TRANSACTION,
   assertCanInvite,
+  conflictOn,
   newToken,
   refused,
+  releaseExpired,
   sendInvitation,
   serializeInvitations,
 } from '@/lib/invitations'
@@ -72,17 +74,17 @@ export async function POST(request: NextRequest) {
   if ((await prisma.role.count({ where: { id: { in: roleIds } } })) !== roleIds.length) {
     return NextResponse.json({ message: 'Unknown role' }, { status: 400 })
   }
+
   try {
     await assertCanInvite(currentUser, email, roleIds)
-    if (await prisma.invitation.findFirst({ where: { email, status: 'PENDING', expiresAt: { gt: new Date() } } })) {
-      throw new InvitationError(409, 'This email already has a pending invitation: resend it instead')
-    }
-
     const { token, tokenHash, expiresAt } = await newToken()
     const invitation = await prisma.$transaction(async (tx) => {
-      const created = await tx.invitation.create({
-        data: { email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },
-      })
+      await releaseExpired(tx, email)
+      const created = await tx.invitation
+        .create({
+          data: { email, pendingEmail: email, name: name || null, roleIds, tokenHash, expiresAt, invitedById: currentUser.id },
+        })
+        .catch(conflictOn('P2002', ALREADY_PENDING))
       await sendInvitation(created, token)
       return created
     }, MAIL_TRANSACTION)

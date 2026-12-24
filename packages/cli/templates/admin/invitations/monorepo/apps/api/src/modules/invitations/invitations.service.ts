@@ -10,9 +10,10 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 import bcrypt from 'bcryptjs'
-import type { Invitation } from '@prisma/client'
+import type { Invitation, Prisma } from '@prisma/client'
 import { generateApiKey, hashApiKey } from '@telamonjs/auth'
 import { createPaginatedResponse, sanitizePaginationParams } from '@telamonjs/data'
+import { isPrismaKnownRequestError } from '@telamonjs/data/nest'
 import { canGrant } from '{{scope}}/shared/rbac'
 import { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
@@ -27,6 +28,19 @@ export const MAX_RESENDS = 5
 
 /** The email goes out inside the transaction: Prisma's default 5 s is short for a mail server. */
 const MAIL_TRANSACTION = { timeout: 30_000 }
+
+const ALREADY_PENDING = 'This email already has a pending invitation: resend it instead'
+const CHANGED = 'The invitation was used, revoked or resent meanwhile'
+
+/** For a `.catch()`: this Prisma error is a 409 (P2002 breaks a unique, P2025 matches no row); any other goes on. */
+const conflictOn = (code: 'P2002' | 'P2025', message: string) => (error: unknown) => {
+  if (isPrismaKnownRequestError(error) && error.code === code) throw new ConflictException(message)
+  throw error
+}
+
+/** An expired invitation gives its place (`pendingEmail`) to a new or resent one of the same email. */
+const releaseExpired = (tx: Prisma.TransactionClient, email: string) =>
+  tx.invitation.updateMany({ where: { pendingEmail: email, expiresAt: { lte: new Date() } }, data: { pendingEmail: null } })
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED'
 
@@ -106,7 +120,7 @@ export class InvitationsService {
     }
   }
 
-  /** API rows: no token hash; role names and the inviter resolved (two queries). */
+  /** API rows: no token hash nor `pendingEmail`; role names and the inviter resolved (two queries). */
   private async serialize(rows: Invitation[]) {
     const client = this.prisma.client
     const [roles, inviters] = await Promise.all([
@@ -121,7 +135,7 @@ export class InvitationsService {
     ])
     const roleById = new Map(roles.map((role) => [role.id, role]))
     const inviterById = new Map(inviters.map((user) => [user.id, user]))
-    return rows.map(({ tokenHash: _tokenHash, ...row }) => ({
+    return rows.map(({ tokenHash: _tokenHash, pendingEmail: _pendingEmail, ...row }) => ({
       ...row,
       status: invitationStatus(row),
       roles: row.roleIds.flatMap((id) => roleById.get(id) ?? []),
@@ -177,15 +191,23 @@ export class InvitationsService {
       throw new BadRequestException('Unknown role')
     }
     await this.assertCanInvite(inviter, dto.email, roleIds)
-    if (await client.invitation.findFirst({ where: { email: dto.email, status: 'PENDING', expiresAt: { gt: new Date() } } })) {
-      throw new ConflictException('This email already has a pending invitation: resend it instead')
-    }
 
     const { token, tokenHash, expiresAt } = await this.newToken()
     const invitation = await client.$transaction(async (tx) => {
-      const created = await tx.invitation.create({
-        data: { email: dto.email, name: dto.name || null, roleIds, tokenHash, expiresAt, invitedById: inviter.id },
-      })
+      await releaseExpired(tx, dto.email)
+      const created = await tx.invitation
+        .create({
+          data: {
+            email: dto.email,
+            pendingEmail: dto.email,
+            name: dto.name || null,
+            roleIds,
+            tokenHash,
+            expiresAt,
+            invitedById: inviter.id,
+          },
+        })
+        .catch(conflictOn('P2002', ALREADY_PENDING))
       await this.send(created, token)
       return created
     }, MAIL_TRANSACTION)
@@ -213,10 +235,15 @@ export class InvitationsService {
     await this.assertCanInvite(user, found.email, found.roleIds)
     const { token, tokenHash, expiresAt } = await this.newToken()
     const invitation = await this.prisma.client.$transaction(async (tx) => {
-      const updated = await tx.invitation.update({
-        where: { id: found.id },
-        data: { tokenHash, expiresAt, resendCount: { increment: 1 } },
-      })
+      await releaseExpired(tx, found.email)
+      const updated = await tx.invitation
+        .update({
+          // Only the row as it was read: not one accepted, revoked or resent meanwhile
+          where: { id: found.id, status: 'PENDING', resendCount: found.resendCount },
+          data: { tokenHash, expiresAt, pendingEmail: found.email, resendCount: { increment: 1 } },
+        })
+        .catch(conflictOn('P2002', ALREADY_PENDING))
+        .catch(conflictOn('P2025', CHANGED))
       await this.send(updated, token)
       return updated
     }, MAIL_TRANSACTION)
@@ -227,10 +254,9 @@ export class InvitationsService {
   /** The link stops working; the row stays for the record. */
   async revoke(id: string) {
     const found = await this.findResendable(id, 'revoked')
-    const invitation = await this.prisma.client.invitation.update({
-      where: { id: found.id },
-      data: { status: 'REVOKED' },
-    })
+    const invitation = await this.prisma.client.invitation
+      .update({ where: { id: found.id, status: 'PENDING' }, data: { status: 'REVOKED', pendingEmail: null } })
+      .catch(conflictOn('P2025', CHANGED))
     const [serialized] = await this.serialize([invitation])
     return serialized
   }
@@ -256,6 +282,7 @@ export class InvitationsService {
   async accept(dto: AcceptInvitationDto) {
     const client = this.prisma.client
     const tokenHash = await hashApiKey(dto.token)
+    const accountExists = 'An account with this email already exists: sign in instead'
     const gone = () => new GoneException('This invitation is invalid or has expired')
 
     // Cheap check first: no bcrypt work for a token that can't be used
@@ -267,26 +294,29 @@ export class InvitationsService {
       const invitation = await tx.invitation.findUnique({ where: { tokenHash } })
       if (!invitation || invitationStatus(invitation) !== 'PENDING') throw gone()
       if (await tx.user.findFirst({ where: { email: { equals: invitation.email, mode: 'insensitive' } } })) {
-        throw new ConflictException('An account with this email already exists: sign in instead')
+        throw new ConflictException(accountExists)
       }
       // Roles deleted since the invitation are skipped
       const roles = await tx.role.findMany({ where: { id: { in: invitation.roleIds } }, select: { id: true } })
-      const user = await tx.user.create({
-        data: {
-          name: dto.name,
-          email: invitation.email,
-          password,
-          active: true,
-          // The link reached this inbox
-          emailVerified: new Date(),
-          roles: { create: roles.map(({ id }) => ({ roleId: id })) },
-        },
-        select: { id: true, email: true },
-      })
+      const user = await tx.user
+        .create({
+          data: {
+            name: dto.name,
+            email: invitation.email,
+            password,
+            active: true,
+            // The link reached this inbox
+            emailVerified: new Date(),
+            roles: { create: roles.map(({ id }) => ({ roleId: id })) },
+          },
+          select: { id: true, email: true },
+        })
+        // Created meanwhile, in Users or by another accept of this link
+        .catch(conflictOn('P2002', accountExists))
       // Conditional: a concurrent accept of the same token rolls this one back
       const { count } = await tx.invitation.updateMany({
         where: { id: invitation.id, status: 'PENDING' },
-        data: { status: 'ACCEPTED', acceptedAt: new Date(), userId: user.id },
+        data: { status: 'ACCEPTED', pendingEmail: null, acceptedAt: new Date(), userId: user.id },
       })
       if (count !== 1) throw gone()
       return { email: user.email }

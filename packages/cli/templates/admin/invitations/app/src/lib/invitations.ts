@@ -7,7 +7,7 @@
  */
 import { NextResponse } from 'next/server'
 import { generateApiKey, hashApiKey } from '@telamonjs/auth'
-import type { Invitation } from '@prisma/client'
+import type { Invitation, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
 import { canGrant } from '@/rbac'
@@ -30,6 +30,19 @@ export class InvitationError extends Error {
     super(message)
   }
 }
+
+export const ALREADY_PENDING = 'This email already has a pending invitation: resend it instead'
+export const CHANGED = 'The invitation was used, revoked or resent meanwhile'
+
+/** For a `.catch()`: this Prisma error is a 409 (P2002 breaks a unique, P2025 matches no row); any other goes on. */
+export const conflictOn = (code: 'P2002' | 'P2025', message: string) => (error: unknown) => {
+  if ((error as { code?: unknown } | null)?.code === code) throw new InvitationError(409, message)
+  throw error
+}
+
+/** An expired invitation gives its place (`pendingEmail`) to a new or resent one of the same email. */
+export const releaseExpired = (tx: Prisma.TransactionClient, email: string) =>
+  tx.invitation.updateMany({ where: { pendingEmail: email, expiresAt: { lte: new Date() } }, data: { pendingEmail: null } })
 
 /** The response of an InvitationError; any other error goes on. */
 export function refused(error: unknown): NextResponse {
@@ -104,7 +117,7 @@ export async function sendInvitation(invitation: Pick<Invitation, 'email' | 'nam
   }
 }
 
-/** API rows: no token hash; role names and the inviter resolved (two queries). */
+/** API rows: no token hash nor `pendingEmail`; role names and the inviter resolved (two queries). */
 export async function serializeInvitations(rows: Invitation[]) {
   const [roles, inviters] = await Promise.all([
     prisma.role.findMany({
@@ -118,7 +131,7 @@ export async function serializeInvitations(rows: Invitation[]) {
   ])
   const roleById = new Map(roles.map((role) => [role.id, role]))
   const inviterById = new Map(inviters.map((user) => [user.id, user]))
-  return rows.map(({ tokenHash: _tokenHash, ...row }) => ({
+  return rows.map(({ tokenHash: _tokenHash, pendingEmail: _pendingEmail, ...row }) => ({
     ...row,
     status: invitationStatus(row),
     roles: row.roleIds.flatMap((id) => roleById.get(id) ?? []),
