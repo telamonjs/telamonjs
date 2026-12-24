@@ -223,6 +223,20 @@ export function WizardForm<T extends Record<string, unknown>>({
     return isValid
   }
 
+  const submit = async () => {
+    try {
+      const formData = visibleValues() as T
+      await onSubmit(formData)
+      clearDraft()
+      toast.success(t('form.submitSuccess'))
+    } catch (error) {
+      logger.error('Error submitting wizard', {
+        error: error instanceof Error ? error : String(error),
+      })
+      toast.error(t('form.submitError'))
+    }
+  }
+
   // Wrapped in startTransition (shared `isPending` with submit) because
   // `onExit` may be async (e.g. persist the step before advancing) — the
   // Back/Next/Submit buttons all disable while it resolves.
@@ -249,6 +263,11 @@ export function WizardForm<T extends Record<string, unknown>>({
 
       // Move to the next step that shows something (else the review)
       const nextStep = shownSteps.find(index => index > currentStep) ?? steps.length
+      // Without a review there is nothing after the last step: "Finish" submits
+      if (nextStep === steps.length && !showReview) {
+        await submit()
+        return
+      }
       setCurrentStep(nextStep)
 
       // Execute onEnter for next step
@@ -272,21 +291,7 @@ export function WizardForm<T extends Record<string, unknown>>({
     }
   }
 
-  const handleSubmit = async () => {
-    startTransition(async () => {
-      try {
-        const formData = visibleValues() as T
-        await onSubmit(formData)
-        clearDraft()
-        toast.success(t('form.submitSuccess'))
-      } catch (error) {
-        logger.error('Error submitting wizard', {
-          error: error instanceof Error ? error : String(error),
-        })
-        toast.error(t('form.submitError'))
-      }
-    })
-  }
+  const handleSubmit = () => startTransition(submit)
 
   // Generate stepper config
   const stepperConfig: StepConfig[] = [

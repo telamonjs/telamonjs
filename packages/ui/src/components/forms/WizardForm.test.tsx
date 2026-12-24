@@ -393,6 +393,32 @@ describe('WizardForm', () => {
     })
   })
 
+  describe('showReview={false}', () => {
+    const steps: WizardStep[] = [
+      { id: 'a', title: 'A', sections: [{ label: 'A', fields: [{ name: 'code', label: 'Code', type: 'text' }] }], onExit: vi.fn() },
+    ]
+    const finish = () => user.click(screen.getByTestId('wizard-next-button'))
+
+    it('Finish submits, after onExit, and stays on the last step', async () => {
+      const { onSubmit } = renderWizard({ steps, showReview: false })
+      await user.type(screen.getByLabelText('Code'), 'X1')
+      await finish()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ code: 'X1' }))
+      expect(steps[0].onExit).toHaveBeenCalledBefore(onSubmit as ReturnType<typeof vi.fn>)
+      expect(screen.getByLabelText('Code')).toBeInTheDocument()
+    })
+
+    it('a failed submit shows the error and can be tried again', async () => {
+      const errorSpy = vi.spyOn(toast, 'error')
+      const onSubmit = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+      renderWizard({ steps, showReview: false, onSubmit })
+      await finish()
+      await waitFor(() => expect(errorSpy).toHaveBeenCalled())
+      await finish()
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    })
+  })
+
   describe('Edge Cases (draft persistence)', () => {
     it('shows the draft-restored toast once, not on later keystrokes', async () => {
       localStorage.setItem(
