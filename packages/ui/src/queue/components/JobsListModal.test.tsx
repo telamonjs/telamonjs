@@ -7,12 +7,10 @@
  * returns an empty virtualItems array — see HistoricoTab.test.tsx for the
  * same workaround).
  *
- * Both the desktop DetailPanel and the mobile stacked JobDetailModal render
- * unconditionally (responsive behavior is CSS-driven, not JS-driven — jsdom
- * doesn't apply `hidden`/`md:flex` at all), so tests assert on the wrapper
- * classes for "which layout" and use distinct testids
- * (`detail-panel-*` vs `job-detail-*`) to avoid colliding queries between
- * the two panels when the same job is selected.
+ * The desktop DetailPanel is hidden by CSS on a phone (jsdom does not apply
+ * `hidden`/`md:flex`: the test asserts on the wrapper classes); the stacked
+ * JobDetailModal opens only on a phone (`useIsMobile`). Their testids differ
+ * (`detail-panel-*` and `job-detail-*`).
  *
  * Sources of truth (read, not altered):
  *   src/queue/components/JobsListModal.tsx
@@ -45,6 +43,9 @@ declare module 'vitest' {
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }))
+
+let mockIsMobile = false
+vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => mockIsMobile }))
 
 // @tanstack/react-virtual renders 0 items in jsdom (no layout engine → 0 height → empty virtualItems).
 // Mock useVirtualizer to render ALL items by returning a virtualItems array covering the full count.
@@ -566,27 +567,30 @@ describe('JobsListModal', () => {
       expect(wrapper).not.toBeNull()
     })
 
-    it('still mounts the stacked JobDetailModal for mobile (< md), wrapped in md:hidden', async () => {
+    it('opens the job in a JobDetailModal on a phone, not on a desktop', async () => {
       const user = userEvent.setup()
-      renderModal(
-        { status: 'failed', onClose: vi.fn() },
-        { getJobsAll: vi.fn().mockResolvedValue({ jobs: [failedJob1], total: 1 }) }
-      )
-      await screen.findByText('Process Data')
-      // Mobile modal renders nothing while no job is selected
+      const open = async () => {
+        const view = renderModal(
+          { status: 'failed', onClose: vi.fn() },
+          { getJobsAll: vi.fn().mockResolvedValue({ jobs: [failedJob1], total: 1 }) }
+        )
+        await user.click(await screen.findByTestId(`job-row-${failedJob1.id}`))
+        return view
+      }
+      const view = await open()
       expect(screen.queryByTestId('job-detail-modal-close')).not.toBeInTheDocument()
+      view.unmount()
 
-      await user.click(screen.getByTestId(`job-row-${failedJob1.id}`))
-      const mobileClose = screen.getByTestId('job-detail-modal-close')
-      const wrapper = mobileClose.closest('.md\\:hidden')
-      expect(wrapper).not.toBeNull()
-      // And within that mobile modal, the failed job's retry action is present
-      expect(within(wrapper as HTMLElement).getByTestId('job-detail-retry')).toBeInTheDocument()
+      mockIsMobile = true
+      await open()
+      const dialog = screen.getByRole('dialog', { name: 'Falhou' })
+      expect(within(dialog).getByTestId('job-detail-retry')).toBeInTheDocument()
+      mockIsMobile = false
     })
   })
 
   describe('Accessibility', () => {
-    it('has no axe violations with a job selected (list + inline detail + mobile modal all mounted)', async () => {
+    it('has no axe violations with a job selected (list + inline detail)', async () => {
       const { container } = renderModal(
         { status: 'failed', onClose: vi.fn() },
         { getJobsAll: vi.fn().mockResolvedValue({ jobs: [failedJob1], total: 1 }) }

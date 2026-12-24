@@ -42,6 +42,7 @@ export function TabToolbarFilterSelect({
   className,
   helpTarget,
   filterKey,
+  note,
   searchable = false,
   loading = false,
   error = false,
@@ -57,6 +58,8 @@ export function TabToolbarFilterSelect({
   helpTarget?: string
   /** Which filter it is: the trigger's test id becomes `filter-select-trigger-<key>` */
   filterKey?: string
+  /** A short text after the value, on the trigger */
+  note?: I18nText
   /** A search field over the options once there are more than 10 (accents and case ignored) */
   searchable?: boolean
   /** The rest of `options` is on its way: said in the menu and on the trigger */
@@ -93,6 +96,7 @@ export function TabToolbarFilterSelect({
   const labelOf = (opt: FilterSelectOption) => (opt === allOption ? allLabel : (text(opt.label) ?? ''))
   const displayLabel = selectedOption ? labelOf(selectedOption) : allLabel
   const name = text(label)
+  const noteText = text(note)
   const active = selectedOption ?? allOption
   const hasSearch = searchable && options.length >= SEARCH_FROM
   const shown = search
@@ -165,7 +169,7 @@ export function TabToolbarFilterSelect({
           aria-busy={loading || undefined}
           aria-haspopup='listbox'
           aria-controls={open ? listId : undefined}
-          aria-label={name ? `${name}: ${displayLabel}` : undefined}
+          aria-label={name ? `${name}: ${displayLabel}${noteText ? `, ${noteText}` : ''}` : undefined}
           onKeyDown={e => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
             e.preventDefault()
@@ -187,6 +191,7 @@ export function TabToolbarFilterSelect({
               <span className={cn('h-2 w-2 rounded-full shrink-0', selectedOption.dot)} />
             )}
             <span className={cn(searchable && 'max-w-48 truncate')}>{displayLabel}</span>
+            {noteText && <span className='font-semibold'>· {noteText}</span>}
             <ChevronDown className='h-3 w-3 text-muted-foreground' />
           </span>
         </Button>

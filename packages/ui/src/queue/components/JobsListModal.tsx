@@ -10,8 +10,8 @@
  * stacked modal (same component/behavior as before).
  *
  * 2-column layout, limit 500 + virtualization, memoized JobRow, inline DetailPanel.
- * Both panels render unconditionally (responsive via CSS, not JS) — that's
- * why tests assert on wrapper classes rather than visibility.
+ * The desktop pane is hidden by CSS; the stacked modal opens only on a phone (JS:
+ * it is a real dialog, which traps the focus even when nobody sees it).
  *
  * Hook: useQueueJobsAll (staleTime: 5s, refetch on focus)
  * Kept from v4: manual debounce (300ms), UI state (filters, search, bulk selection)
@@ -24,6 +24,7 @@ import { cn } from '../../utils/cn'
 import { logger } from '../../utils/logger'
 import { toast } from 'sonner'
 import { useEscapeToClose } from '../hooks/use-escape-to-close'
+import { useIsMobile } from '../../hooks/use-mobile'
 import { useFormatter } from 'next-intl'
 import { useQueueApi } from '../api/provider'
 import { useBulkJobAction, useQueueJobsAll, useCopyToClipboard } from '../hooks'
@@ -91,6 +92,7 @@ export default function JobsListModal({
   const bulkAction = useBulkJobAction()
 
   // ESC: closes the open job detail first, then the modal
+  const isMobile = useIsMobile()
   useEscapeToClose(status !== null, () => (selectedJobId ? setSelectedJobId(null) : onClose()))
 
   useEffect(() => {
@@ -479,15 +481,13 @@ export default function JobsListModal({
       </div>
 
       {/* Mobile fallback: JobDetailModal as a stacked modal */}
-      <div className='md:hidden'>
-        <JobDetailModal
-          job={activeJob}
-          onClose={() => setSelectedJobId(null)}
-          onRetry={canRetry ? handleRetry : undefined}
-          onRemove={canRemove ? handleRemove : undefined}
-          onPromote={canPromote ? handlePromote : undefined}
-        />
-      </div>
+      <JobDetailModal
+        job={isMobile ? activeJob : null}
+        onClose={() => setSelectedJobId(null)}
+        onRetry={canRetry ? handleRetry : undefined}
+        onRemove={canRemove ? handleRemove : undefined}
+        onPromote={canPromote ? handlePromote : undefined}
+      />
     </Fragment>
   )
 }

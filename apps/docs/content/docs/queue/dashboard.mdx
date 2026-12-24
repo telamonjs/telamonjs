@@ -93,12 +93,14 @@ export default function JobsPage() {
 The Real-time tab lists the queues in groups, one per module. Above them, buttons filter by
 situation, each with its count:
 
-- **Needs attention**: late (a scheduled run is overdue) or failing (the latest run failed,
+- **Attention**: late (a scheduled run is overdue) or failing (the latest run failed,
   however long ago).
 - **Up to date**: the rest.
 - **Paused**: paused queues, failing or not.
 - **All**: every queue, and the only filter that counts a queue the health endpoint did not
   answer for.
+
+In a narrow panel the buttons become one dropdown, which still says how many queues need attention.
 
 With a filter on, the groups that match show open. "All" brings back the groups you had open.
 

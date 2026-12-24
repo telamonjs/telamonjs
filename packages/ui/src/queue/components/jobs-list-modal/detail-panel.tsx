@@ -7,9 +7,8 @@
  * has for its master-detail layout.
  *
  * testids are prefixed `detail-panel-` (distinct from JobDetailModal's
- * `job-detail-*`) because both this panel and the mobile stacked
- * JobDetailModal render simultaneously in jsdom (no CSS-driven hide) when the
- * same job is selected — colliding testids would break `getByTestId`.
+ * `job-detail-*`): on a phone both are mounted for the same job, this one
+ * hidden by CSS — colliding testids would break `getByTestId`.
  */
 
 import {

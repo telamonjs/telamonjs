@@ -34,7 +34,6 @@ import FailureGroupsModal from './FailureGroupsModal'
 import JobDetailModal from './JobDetailModal'
 import { QueueRunDetails } from './QueueRunDetails'
 import { OPEN_ROW_CLASS } from '../../data/row-expand'
-import { useEscapeToClose } from '../hooks/use-escape-to-close'
 import { healthLook } from '../lib/health-look'
 import { TabToolbar } from '../../components/toolbar/TabToolbar'
 import { useQueueLabels } from './labels-context'
@@ -220,7 +219,6 @@ export default React.memo(function QueuesTable({
   const [openQueues, setOpenQueues] = useState<Set<string>>(new Set())
   const [viewedRun, setViewedRun] = useState<JobInfo | null>(null)
   const closeRun = () => setViewedRun(null)
-  useEscapeToClose(!!viewedRun, closeRun)
   const baseId = useId()
 
   const groupedQueues = useMemo(() => {
@@ -248,6 +246,7 @@ export default React.memo(function QueuesTable({
     .map(([module, moduleQueues]) => [module, moduleQueues.filter(q => matches(q, filter))] as const)
     .filter(([, moduleQueues]) => moduleQueues.length > 0)
   const countOf = (value: QueueFilter) => (queues || []).filter(q => matches(q, value)).length
+  const attention = countOf('attention')
 
   const chooseFilter = (value: string) => {
     setChosenFilter(value as QueueFilter)
@@ -321,7 +320,7 @@ export default React.memo(function QueuesTable({
             <TabToolbar.FilterButtons
               options={[
                 { value: 'all', label: t('queue.queuesTable.filter.all'), count: countOf('all') },
-                { value: 'attention', label: t('queue.queuesTable.filter.attention'), count: countOf('attention'), dot: 'bg-orange-500' },
+                { value: 'attention', label: t('queue.queuesTable.filter.attention'), count: attention, dot: 'bg-orange-500' },
                 { value: 'ok', label: t('queue.queuesTable.filter.ok'), count: countOf('ok'), dot: 'bg-green-500' },
                 { value: 'paused', label: t('queue.queuesTable.filter.paused'), count: countOf('paused'), dot: 'bg-yellow-500' }
               ]}
@@ -330,7 +329,9 @@ export default React.memo(function QueuesTable({
               allValue="all"
               showAll
               label={t('dashboard.statusLabel')}
-              className="col-span-2 justify-self-start"
+              collapsedNote={attention > 0 ? t('queue.queuesTable.filter.attentionCount', { count: attention }) : undefined}
+              // tight: the panel is ~410px wide on a 1280px screen with the sidebar open
+              className="col-span-2 justify-self-start [&>button]:px-2"
             />
           </TabToolbar>
         )}
@@ -350,6 +351,7 @@ export default React.memo(function QueuesTable({
               {/* Module Header */}
               <button
                 onClick={() => toggleModule(module)}
+                aria-expanded={isExpanded}
                 data-testid={`queue-module-toggle-${module}`}
                 className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/50 transition-colors"
               >

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -93,8 +93,24 @@ describe('QueuesTable filters', () => {
     it('counts each queue once, and one without health only in "All"', () => {
       setup()
       const buttons = screen.getAllByTestId(/^filter-button-/)
-      expect(buttons.map(b => b.textContent)).toEqual(['Precisam de atenção2', 'Em dia1', 'Pausadas1', 'Todas5'])
+      expect(buttons.map(b => b.textContent)).toEqual(['Atenção2', 'Em dia1', 'Pausadas1', 'Todas5'])
       expect(filter('all')).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('tells how many need attention when the row collapses into a dropdown', () => {
+      // jsdom has no layout: a row wider than its box
+      const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500)
+      const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300)
+      try {
+        const { update } = setup()
+        const trigger = screen.getByRole('button', { name: 'Status: Todas, 2 precisam de atenção' })
+        expect(trigger).toHaveTextContent('2 precisam de atenção')
+        update({ queues: [fine] })
+        expect(screen.getByRole('button', { name: 'Status: Todas' })).not.toHaveTextContent('atenção')
+      } finally {
+        scroll.mockRestore()
+        client.mockRestore()
+      }
     })
 
     it('has no filters without health', () => {
@@ -125,6 +141,14 @@ describe('QueuesTable filters', () => {
       await user.click(filter('all'))
       expect(groups()).toEqual(['billing', 'mail', 'sync'])
       expect(rows()).toEqual(['mail_stopped', 'mail_unknown'])
+    })
+
+    it('says whether a group is open', async () => {
+      const { user } = setup()
+      const group = screen.getByTestId('queue-module-toggle-mail')
+      expect(group).toHaveAttribute('aria-expanded', 'false')
+      await user.click(group)
+      expect(group).toHaveAttribute('aria-expanded', 'true')
     })
 
     it('works from the keyboard', async () => {

@@ -136,7 +136,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
-  vi.restoreAllMocks()
 })
 
 describe('QueuesTable: the row that opens in place', () => {

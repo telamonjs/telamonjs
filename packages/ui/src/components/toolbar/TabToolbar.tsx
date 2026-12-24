@@ -707,6 +707,7 @@ function TabToolbarFilterButtons({
   label,
   helpTarget,
   filterKey,
+  collapsedNote,
 }: {
   options: FilterButtonOption[]
   value: string
@@ -721,6 +722,8 @@ function TabToolbarFilterButtons({
   helpTarget?: string
   /** Which filter it is, for the test id of the dropdown it becomes (`filter-select-trigger-<key>`) */
   filterKey?: string
+  /** A short text that stays on the dropdown the buttons become (its counts are inside the menu): "3 need attention" */
+  collapsedNote?: I18nText
   /**
    * Value meaning "no filter": its option is not rendered and an active button
    * toggles back to it. Default: the first option's value.
@@ -756,6 +759,7 @@ function TabToolbarFilterButtons({
         className={className}
         helpTarget={helpTarget}
         filterKey={filterKey}
+        note={collapsedNote}
       />
     )
 

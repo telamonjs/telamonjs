@@ -449,7 +449,8 @@ export const queue = {
     in: 'in {value}',
     filter: {
       all: 'All',
-      attention: 'Needs attention',
+      attention: 'Attention',
+      attentionCount: '{count, plural, one {# needs attention} other {# need attention}}',
       ok: 'Up to date',
       paused: 'Paused',
       none: 'No queue in this filter.',

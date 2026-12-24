@@ -453,7 +453,8 @@ export const queue = {
     in: 'en {value}',
     filter: {
       all: 'Todas',
-      attention: 'Requieren atención',
+      attention: 'Atención',
+      attentionCount: '{count, plural, one {# requiere atención} other {# requieren atención}}',
       ok: 'Al día',
       paused: 'Pausadas',
       none: 'Ninguna cola en este filtro.',

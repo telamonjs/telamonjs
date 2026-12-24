@@ -10547,7 +10547,7 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | `TabToolbar.Fullscreen` | Fullscreen toggle | `isFullscreen`, `onToggle` |
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
-| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row) |
+| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row), `collapsedNote?` (a short text that stays on that dropdown, e.g. "3 need attention": its counts are inside the menu) |
 | `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `filterKey?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
@@ -29879,12 +29879,14 @@ export default function JobsPage() {
 The Real-time tab lists the queues in groups, one per module. Above them, buttons filter by
 situation, each with its count:
 
-- **Needs attention**: late (a scheduled run is overdue) or failing (the latest run failed,
+- **Attention**: late (a scheduled run is overdue) or failing (the latest run failed,
   however long ago).
 - **Up to date**: the rest.
 - **Paused**: paused queues, failing or not.
 - **All**: every queue, and the only filter that counts a queue the health endpoint did not
   answer for.
+
+In a narrow panel the buttons become one dropdown, which still says how many queues need attention.
 
 With a filter on, the groups that match show open. "All" brings back the groups you had open.
 

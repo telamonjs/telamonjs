@@ -12,7 +12,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
@@ -401,10 +402,8 @@ describe('JobDetailModal', () => {
     it('icon-only buttons (X close, copy-to-clipboard) have accessible names (button-name)', async () => {
       // All icon-only buttons now carry aria-label (F1b button-accessibility pass) —
       // axe's button-name check must no longer fire for this modal.
-      const { container } = render(
-        <JobDetailModal job={completedJobWithResult} onClose={vi.fn()} />
-      )
-      const results = await axe(container, {
+      render(<JobDetailModal job={completedJobWithResult} onClose={vi.fn()} />)
+      const results = await axe(screen.getByRole('dialog'), {
         rules: {
           'color-contrast': { enabled: false },
           region: { enabled: false },
@@ -412,6 +411,29 @@ describe('JobDetailModal', () => {
       })
       const violationIds = results.violations.map(v => v.id)
       expect(violationIds).not.toContain('button-name')
+    })
+
+    it('is a dialog named by its status, takes the focus and gives it back', async () => {
+      const user = userEvent.setup()
+      function Opener() {
+        const [job, setJob] = useState<JobInfo | null>(null)
+        return (
+          <>
+            <button onClick={() => setJob(baseJob)}>open</button>
+            <JobDetailModal job={job} onClose={() => setJob(null)} />
+          </>
+        )
+      }
+      render(<Opener />)
+      const opener = screen.getByRole('button', { name: 'open' })
+      await user.click(opener)
+      const dialog = screen.getByRole('dialog', { name: 'Concluído' })
+      expect(dialog).toHaveAccessibleDescription('Process Data')
+      expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await waitFor(() => expect(opener).toHaveFocus())
     })
 
     it('renders accessible heading hierarchy (h2 in modal header)', () => {
