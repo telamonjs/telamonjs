@@ -40,6 +40,13 @@ export interface IOption {
 
 type ResolvedOption = Omit<IOption, 'label'> & { label: string }
 
+/** Matches no option. Not `''`: cmdk points at the first option by itself when it has no value */
+const NOTHING = '\0'
+
+/** `value` is a field's: the option's own value, or an object with its `id` */
+const isValue = (option: ResolvedOption, value: ControllerRenderProps['value']) =>
+  option.value === value || option.value === value?.id
+
 export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
   (
     {
@@ -59,16 +66,24 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
     const resolvedPlaceholder =
       placeholder ?? t('business.selector.choosePlaceholder')
     const [open, setOpen] = useState(false)
-    // Auto-open on focus is for keyboard (Tab into an empty field) only:
-    // - a click focuses first and then toggles (Radix) — opening on that focus
-    //   made the click close the list again
-    // - closing returns focus to the trigger (always, in a modal popover inside
-    //   a Dialog) — reopening on it trapped the user in an empty field
-    const skipFocusOpen = useRef(false)
     const [search, setSearch] = useState('')
+    const searchRef = useRef<HTMLInputElement>(null)
+    /** Opened by a character typed on the closed field: the next ones go after it */
+    const openedByTyping = useRef(false)
     const [options, setOptions] = useState<ResolvedOption[]>([])
+    /** The chosen option last seen: a search may leave it out of `options`, and the button still names it */
+    const [chosen, setChosen] = useState<ResolvedOption>()
+    /** What Enter picks: the first result, or where the arrows and the mouse went */
+    const [pointed, setPointed] = useState(NOTHING)
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
+
+    // Until the answer arrives the list on screen is the one of the previous search
+    const searchFor = (next: string) => {
+      if (next === search) return
+      setSearch(next)
+      setPointed(NOTHING)
+    }
 
     // Value of the `dependsOn` field; outside a FormProvider the field name
     // itself is passed through (backward compatibility).
@@ -99,7 +114,12 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             dependentValue
           )
           if (ignore) return
-          setOptions((data || []).map(o => resolveLabel(text, o)))
+          const loaded = (data || []).map(o => resolveLabel(text, o))
+          setOptions(loaded)
+          const current = loaded.find(o => isValue(o, fieldValueRef.current))
+          setPointed(String((current ?? loaded[0])?.value ?? NOTHING))
+          // only a search hides it: out of the whole list (another `dependsOn` value), it is no longer an option
+          setChosen(prev => current ?? (search ? prev : undefined))
         } catch (err) {
           if (ignore) return
           setError(
@@ -136,10 +156,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
       )
     }
 
-    const selectedOption = options.find(
-      (item: ResolvedOption) =>
-        item.value === field.value || item.value === field.value?.id
-    )
+    const selectedOption = [...options, ...(chosen ? [chosen] : [])].find(o => isValue(o, field.value))
 
     return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -158,16 +175,6 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
               'w-full justify-between bg-card drop-shadow-md',
               className
             )}
-            onPointerDown={() => {
-              skipFocusOpen.current = true
-            }}
-            onPointerUp={() => {
-              skipFocusOpen.current = false
-            }}
-            onFocus={() => {
-              if (skipFocusOpen.current) return
-              if (!field.value) setOpen(true)
-            }}
             onKeyDown={e => {
               if (e.key === 'Enter' && !open) {
                 e.preventDefault()
@@ -178,6 +185,13 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
               }
               if (e.key === 'ArrowDown' && !open) {
                 e.preventDefault()
+                setOpen(true)
+              }
+              // A character starts the search with it. Space is the button's own click
+              if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !open) {
+                e.preventDefault()
+                openedByTyping.current = true
+                searchFor(e.key)
                 setOpen(true)
               }
             }}
@@ -193,12 +207,13 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          onCloseAutoFocus={() => {
-            // Radix focuses the trigger synchronously right after this handler
-            skipFocusOpen.current = true
-            setTimeout(() => {
-              skipFocusOpen.current = false
-            })
+          onOpenAutoFocus={e => {
+            if (!openedByTyping.current) return
+            openedByTyping.current = false
+            // Radix would select the text, and the second character would replace the first
+            e.preventDefault()
+            searchRef.current?.focus()
+            searchRef.current?.setSelectionRange(search.length, search.length)
           }}
           className='w-[var(--radix-popover-trigger-width)] bg-popover p-0'
           side='bottom'
@@ -210,17 +225,18 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             e.stopPropagation()
           }}
         >
-          <Command shouldFilter={false}>
+          <Command shouldFilter={false} value={pointed} onValueChange={setPointed}>
             <div
               className='flex items-center border-b px-3'
               cmdk-input-wrapper=''
             >
               <Search className='mr-2 h-4 w-4 shrink-0 opacity-50' />
               <input
+                ref={searchRef}
                 aria-label={t('business.selector.searchAria')}
                 className='flex h-11 w-full select-none rounded-md border-none bg-transparent py-3 text-sm shadow-none outline-none ring-offset-0 placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50'
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={e => searchFor(e.target.value)}
                 placeholder={t('business.selector.searchPlaceholder')}
               />
             </div>
@@ -240,10 +256,12 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
                   {options.map((item: ResolvedOption, idx: number) => (
                     <CommandItem
                       key={idx}
+                      value={String(item.value)}
                       role='option'
                       aria-selected={field.value === item.value}
                       onSelect={() => {
                         field.onChange(item.value)
+                        setChosen(item)
                         setOpen(false)
                       }}
                     >
