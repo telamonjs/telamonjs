@@ -3826,10 +3826,13 @@ do the same. On a phone:
   height follows the visible viewport (`h-dvh`) and the iOS safe areas pad the top and bottom.
 - A long title takes up to two lines; the header actions and the close button stay in place.
 - A rich `headerConfig` header shows the record first, then its stats as a compact strip
-  (up to three side by side, more scroll sideways).
+  (up to three side by side, more scroll sideways, by keyboard too).
 - The view footer is `[trash] [Edit ......]`: Delete is an icon whose `aria-label` is the
   full delete text (the confirmation is unchanged) and Close goes away (the close button,
   Esc and back close). Forms drop Cancel and the submit button takes the row.
+
+Which of the two it is, is decided when the dialog opens: a phone turned sideways keeps the
+dialog and what was typed in it, and the next opening decides again.
 
 `forceDesktopMode` on `ViewDialog`, `DialogFrame` or `SplitDialogFrame` keeps the centered
 dialog on a phone.
@@ -4198,6 +4201,10 @@ be stale. That fetch costs one round-trip behind a loading state.
 *under* the fetched record: the fetch wins on every key it returns, the row fills the rest.
 So joined or denormalized display fields (a related entity's name that only the list
 returns) still show in a rich header even though `getForEdit` does not return them.
+A link (`urlParam`) to a record outside the loaded page has no row: the header functions get
+only what `getForEdit` answers. Return those fields too, or read them with `?.`. A `title` or
+header function that throws costs only itself: the dialog shows a plain title, the form works,
+and the error goes to the log.
 
 **Edit-only sections.** Nested collections edited in place live in an `editOnly` section:
 
@@ -4493,9 +4500,19 @@ The library dialogs share one footer look. If you build your own around `AdminFo
 - Put the form **directly** in the dialog body. A wrapper with its own padding (`px-4`)
   breaks the negative margins and leaves white gaps at the footer's edges.
 - No bottom padding on the body (`pb-0`), or a gap appears under the footer.
-- The focus returns by itself to the element that had it when the dialog opened (`Dialog`, `Sheet` and
-  `AlertDialog`, with or without a trigger). Set `onCloseAutoFocus` only to send it elsewhere, and call
+- The focus returns by itself to the element that had it, or was clicked, when the dialog opened (`Dialog`,
+  `Sheet` and `AlertDialog`, with or without a trigger). Set `onCloseAutoFocus` only to send it elsewhere, and call
   `event.preventDefault()` in it.
+- A window built directly on Radix gets the same from `useReturnFocus`:
+
+```tsx
+const { openerMarker, onCloseAutoFocus } = useReturnFocus()
+
+<DialogPrimitive.Content onCloseAutoFocus={onCloseAutoFocus}>
+  {openerMarker} {/* draws nothing: it remembers what opened the window */}
+  ...
+</DialogPrimitive.Content>
+```
 
 ---
 
@@ -25359,6 +25376,7 @@ only when you build a custom screen on top of the same config.
 | --- | --- |
 | [`useShellPage`](/docs/hooks/use-shell-page) | Page title/actions inside `AdminShell` |
 | `useIsMobile` | Responsive breakpoint |
+| `useReturnFocus` | Focus back to what opened a window built directly on Radix ([Dialogs](/docs/patterns/dialogs)); the library's own do it by themselves |
 
 ## Utilities
 

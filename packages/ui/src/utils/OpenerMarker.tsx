@@ -1,5 +1,27 @@
 import { useLayoutEffect, useState } from 'react'
 
+/**
+ * The control of the last click. Safari does not focus a button on click: the focus goes to what is
+ * around it that takes it (the list), or nowhere.
+ */
+let clicked: Element | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    e => {
+      const el = e.target instanceof Element ? e.target : null
+      clicked = el?.closest('button, a[href], input, select, textarea, summary, [tabindex]') ?? null
+    },
+    true
+  )
+}
+
+/** What had the focus, or the control clicked inside it that did not take it. */
+function opener(): Element | null {
+  const active = document.activeElement
+  return clicked && active?.contains(clicked) ? clicked : active
+}
+
 /** The openers of each dialog on screen, the last opened at the end. */
 const onScreen: HTMLElement[][] = []
 
@@ -22,11 +44,11 @@ function openersFrom(el: Element | null): HTMLElement[] {
 
 /**
  * Draws nothing. Inside the content of a dialog it mounts when the dialog opens, and tells what had
- * the focus before anything inside takes it (`autoFocus` included). See `useReturnFocus`.
+ * the focus (or was clicked) before anything inside takes it (`autoFocus` included). See `useReturnFocus`.
  * @internal
  */
 export function OpenerMarker({ onOpen }: { onOpen: (openers: HTMLElement[]) => void }) {
-  const [openers] = useState(() => openersFrom(document.activeElement))
+  const [openers] = useState(() => openersFrom(opener()))
   useLayoutEffect(() => {
     onOpen(openers)
     onScreen.push(openers)

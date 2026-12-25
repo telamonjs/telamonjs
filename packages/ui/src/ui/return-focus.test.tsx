@@ -3,9 +3,11 @@
  */
 import { useState, type ReactNode } from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as Menu from '@radix-ui/react-dropdown-menu'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { useReturnFocus } from '../index'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './dialog'
 import { Sheet, SheetContent, SheetTitle } from './sheet'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogTitle } from './alert-dialog'
@@ -237,4 +239,106 @@ describe('focus after a dialog with no trigger closes', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveFocus()
   })
+})
+
+/** Safari: a click on a button focuses what is around it that takes the focus, or nothing. */
+describe('a click that does not focus the button', () => {
+  const click = (name: string) => act(async () => void fireEvent.click(button(name)))
+
+  function Page({ children }: { children?: ReactNode }) {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button onClick={() => setOpen(true)}><span>Row</span></button>
+        <button>Other</button>
+        <p>Text</p>
+        <MyDialog open={open} name='View' onClose={() => setOpen(false)}>{children}</MyDialog>
+      </>
+    )
+  }
+
+  it('returns to the clicked button', async () => {
+    render(<Page />)
+    await act(async () => void fireEvent.click(screen.getByText('Row')))
+    await close()
+    expect(button('Row')).toHaveFocus()
+  })
+
+  it('in a list that took the focus instead: still to the button', async () => {
+    render(<div role='region' aria-label='Records' tabIndex={0}><Page /></div>)
+    screen.getByRole('region').focus()
+    await click('Row')
+    await close()
+    expect(button('Row')).toHaveFocus()
+  })
+
+  it('one over another: back inside the first, then to the row', async () => {
+    function Inner() {
+      const [open, setOpen] = useState(false)
+      return <><button onClick={() => setOpen(true)}>Delete</button><MyDialog open={open} name='Sure?' onClose={() => setOpen(false)} /></>
+    }
+    render(<Page><Inner /></Page>)
+    await click('Row')
+    await click('Delete')
+    await close()
+    expect(button('Delete')).toHaveFocus()
+    await close()
+    expect(button('Row')).toHaveFocus()
+  })
+
+  it('opened by a key, with the focus in a field: to the field, not to the last click', async () => {
+    function Keys() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button>Other</button>
+          <input aria-label='Search' onKeyDown={e => e.key === 'Enter' && setOpen(true)} />
+          <MyDialog open={open} name='View' onClose={() => setOpen(false)} />
+        </>
+      )
+    }
+    render(<Keys />)
+    await click('Other')
+    screen.getByRole('textbox').focus()
+    await userEvent.keyboard('{Enter}')
+    await close()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('opened later, after a click on nothing: takes the focus nowhere', async () => {
+    const later = (open: boolean) => (
+      <><button>Other</button><p>Text</p><MyDialog open={open} name='View' onClose={() => {}} /></>
+    )
+    const { rerender } = render(later(false))
+    await click('Other')
+    fireEvent.click(screen.getByText('Text'))
+    rerender(later(true))
+    rerender(later(false))
+    await settle()
+    expect(document.body).toHaveFocus()
+  })
+})
+
+it('useReturnFocus: the same for a window of the app, built on Radix', async () => {
+  function Window({ onClose }: { onClose: () => void }) {
+    const { openerMarker, onCloseAutoFocus } = useReturnFocus()
+    return (
+      <DialogPrimitive.Root open onOpenChange={o => !o && onClose()}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
+            {openerMarker}
+            <DialogPrimitive.Title>Map</DialogPrimitive.Title>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    )
+  }
+  function Page() {
+    const [open, setOpen] = useState(false)
+    return <><button onClick={() => setOpen(true)}>Open map</button>{open && <Window onClose={() => setOpen(false)} />}</>
+  }
+  render(<Page />)
+  await userEvent.click(button('Open map'))
+  await close()
+  expect(button('Open map')).toHaveFocus()
 })

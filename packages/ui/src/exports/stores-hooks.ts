@@ -45,6 +45,7 @@ export { useCrudMutations } from '../hooks/useCrudMutations'
 // ADDITIONAL HOOKS
 // ============================================================================
 export { useIsMobile } from '../hooks/use-mobile'
+export { useReturnFocus } from '../utils/use-return-focus'
 
 // ============================================================================
 // FORM STORE (Zustand Forms)

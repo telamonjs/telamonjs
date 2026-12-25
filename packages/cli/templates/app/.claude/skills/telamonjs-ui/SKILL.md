@@ -367,7 +367,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   `dialogs.view.renderContent` (up to five sections, a `_components/<X>Detail.tsx`) or `dialogs.view.portal`
   (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. `dialogs.*.urlParam` gives each
   dialog a deep link. A link to a record outside the loaded page has no list row: there the edit's `title` and header
-  functions get only what `getForEdit` answers, so return the joined fields too or read them with `?.`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
+  functions get only what `getForEdit` answers, so return the joined fields too or read them with `?.`. A window built directly on Radix (not on
+  `DialogFrame`) returns the focus with `useReturnFocus()`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +
   `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
   config={header} actions={editButton} />`: icon, title and subtitle, the status and the stats as badges;

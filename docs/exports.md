@@ -366,6 +366,7 @@ Runtime:
 - `useInfiniteListQuery`
 - `useIsMobile`
 - `useRecordRefresh`
+- `useReturnFocus`
 - `useSession`
 - `useShellPage`
 - `useSystemConfig`
