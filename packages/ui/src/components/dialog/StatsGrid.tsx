@@ -1,11 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../utils'
 import { renderIcon } from '../../utils/icon'
 import { getColorClasses } from '../../utils/color-presets'
-import { useText } from '../../i18n/use-t'
+import { observeFit } from '../../utils/observe-fit'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { Badge } from '../../ui/badge'
 import type { StatsGridProps, StatItem } from '../../types/dialog-header'
 
@@ -72,20 +73,46 @@ function StatLabel<T>({ stat, text, className }: { stat: StatItem<T>; text: Text
 }
 
 /**
+ * Props of a line of stats that scrolls sideways when it does not fit: only then it is a stop of
+ * the keyboard, with a name. `shown`: the line is on screen.
+ */
+function useScrollStop(shown: boolean) {
+  const t = useTelamonjsT()
+  const ref = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!shown || !el) return
+    const measure = () => setScrolls(el.scrollWidth > el.clientWidth + 1)
+    measure()
+    return observeFit(el, measure)
+  }, [shown])
+  return {
+    ref,
+    ...(scrolls && { tabIndex: 0, role: 'group', 'aria-label': t('dialog.stats') }),
+  }
+}
+
+// The ring goes outside: inset, the cards would cover it
+const SCROLL_FOCUS = 'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/**
  * StatsRow Component - Inline stats displayed on the right side of header
  *
  * Uses accent style: white bg, left border, gradient icon
  */
-export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
+export function StatsRow<T>({ item, stats, className }: StatsGridProps<T> & { className?: string }) {
   const text = useText()
   const visibleItems = stats.items.filter(
     statItem => !isHidden(item, statItem.hidden)
   )
 
+  const stop = useScrollStop(visibleItems.length > 0)
+
   if (visibleItems.length === 0) return null
 
   return (
-    <div className='flex items-stretch gap-2 overflow-x-auto scrollbar-hide'>
+    <div {...stop} data-slot='dialog-header-stats-row' className={cn('flex items-stretch gap-2 overflow-x-auto scrollbar-hide', SCROLL_FOCUS, className)}>
       {visibleItems.map((statItem, i) => (
         <StatCardInline key={i} item={item} stat={statItem} text={text} />
       ))}
@@ -103,15 +130,18 @@ export function StatsRow<T>({ item, stats }: StatsGridProps<T>) {
 export function StatsStrip<T>({ item, stats }: StatsGridProps<T>) {
   const text = useText()
   const visibleItems = stats.items.filter(s => !isHidden(item, s.hidden))
+  const stop = useScrollStop(visibleItems.length > 0)
   if (visibleItems.length === 0) return null
   const fits = visibleItems.length <= 3
   const cols = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' }[visibleItems.length]
 
   return (
     <div
+      {...stop}
       data-slot='dialog-header-stats'
       className={cn(
         'mt-3 gap-2',
+        SCROLL_FOCUS,
         fits ? cn('grid', cols) : 'flex overflow-x-auto snap-x snap-mandatory scrollbar-hide'
       )}
     >

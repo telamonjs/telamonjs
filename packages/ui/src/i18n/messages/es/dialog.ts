@@ -17,4 +17,5 @@ export const dialog = {
   previousRecord: 'Registro anterior',
   nextRecord: 'Registro siguiente',
   defaultTitle: 'Diálogo',
+  stats: 'Resumen',
 } satisfies MessagesShape<typeof base>

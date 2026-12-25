@@ -18,4 +18,5 @@ export const dialog = {
   previousRecord: 'Registro anterior',
   nextRecord: 'Próximo registro',
   defaultTitle: 'Diálogo',
+  stats: 'Resumo',
 } as const

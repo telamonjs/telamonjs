@@ -1,5 +1,5 @@
 /**
- * Initial focus of a dialog whose header has controls (a help button): the first focusable
+ * Initial focus of a dialog whose header has controls (a help button, stats that scroll): the first focusable
  * element after them, as if they were not there. They come first in the DOM, so Radix would
  * open every form on the help button. Same walk as Radix otherwise (links skipped, a text
  * field selected); without header controls, or with the event already handled, does nothing.
@@ -12,6 +12,7 @@ export function skipHeaderActionsFocus(event: Event) {
   const skipped = [
     content.querySelector('[data-slot="dialog-header-actions"]'),
     content.querySelector('[data-slot="dialog-navigation"]'),
+    content.querySelector('[data-slot^="dialog-header-stats"]'),
   ]
   if (!skipped.some(Boolean)) return
   for (const el of content.querySelectorAll<HTMLElement>('*')) {
