@@ -32,6 +32,7 @@ import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
 import { AdminForm, useAdminForm } from './AdminForm'
 import type { FormField, FormSection } from './AdminForm'
+import { TEST_IDS } from '../../utils/test-ids'
 
 describe('AdminForm - behaviors (tab-jump, onFieldChange, row layout, useAdminForm)', () => {
   const mockAction = vi.fn()
@@ -40,6 +41,33 @@ describe('AdminForm - behaviors (tab-jump, onFieldChange, row layout, useAdminFo
   beforeEach(() => {
     vi.clearAllMocks()
     user = userEvent.setup()
+  })
+
+  describe('Currency', () => {
+    const fields: FormField[] = [{ name: 'total', label: 'Total', type: 'currency' }]
+    const edit = async (schema: z.ZodTypeAny, keys: string) => {
+      const onSubmitValues = vi.fn().mockResolvedValue({ success: true })
+      render(<AdminForm fields={fields} data={{ total: '0.05' }} validation={schema} onSubmitValues={onSubmitValues} />)
+      await user.type(screen.getByRole('textbox', { name: /Total/ }), keys)
+      await user.click(screen.getByTestId(TEST_IDS.FORM.SUBMIT))
+      return onSubmitValues
+    }
+
+    it('cleared and optional: saves null', async () => {
+      const save = await edit(z.object({ total: z.string().nullish() }), '{Backspace}{Backspace}')
+      await waitFor(() => expect(save).toHaveBeenCalledWith({ total: null }))
+    })
+
+    it('cleared and required: the validation speaks, no zero is saved', async () => {
+      const save = await edit(z.object({ total: z.string() }), '{Backspace}{Backspace}')
+      await waitFor(() => expect(screen.getByRole('textbox', { name: /Total/ })).toHaveAttribute('aria-invalid', 'true'))
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('a zero left in the field is saved as zero', async () => {
+      const save = await edit(z.object({ total: z.string() }), '{Backspace}')
+      await waitFor(() => expect(save).toHaveBeenCalledWith({ total: '0.00' }))
+    })
   })
 
   describe('Interactions', () => {

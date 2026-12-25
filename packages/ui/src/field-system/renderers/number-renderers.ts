@@ -141,12 +141,17 @@ export const FloatRenderer: FieldRenderer = {
   render: ({ field }) => React.createElement(NumericInput, { field, mode: 'float' }),
 }
 
+/** `''` for no value: an empty field is not a zero. */
 function formatCurrencyDisplay(value: unknown, locale: string): string {
-  const num = value === null || value === undefined || value === '' ? 0 : (parseLocaleNumber(String(value)) ?? 0)
+  const num = value === null || value === undefined ? undefined : parseLocaleNumber(String(value))
+  if (num === undefined) return ''
   return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num)
 }
 
-/** Cents-shift mask (typing `1250` → `12,50`); display follows the active locale. */
+/**
+ * Cents-shift mask (typing `1250` → `12,50`); display follows the active locale.
+ * Emits a dot-decimal string, and `null` when cleared (why not `undefined`: see `NumericInput`).
+ */
 function CurrencyInput({ field }: { field: NumericInputProps['field'] }) {
   const locale = useLocale()
   const accessibilityAttrs = getFieldAccessibilityAttrs({
@@ -156,23 +161,34 @@ function CurrencyInput({ field }: { field: NumericInputProps['field'] }) {
     error: field.error,
     description: field.description,
   })
+  const shown = formatCurrencyDisplay(field.value, locale)
+  const zero = formatCurrencyDisplay(0, locale)
 
   return React.createElement(Input, {
     type: 'text',
     inputMode: 'numeric',
     ...accessibilityAttrs,
     name: field.name,
-    value: formatCurrencyDisplay(field.value, locale),
+    value: shown,
     onBlur: field.onBlur,
     ref: field.ref,
-    placeholder: field.placeholder || formatCurrencyDisplay(0, locale),
+    placeholder: field.placeholder || zero,
     autoFocus: field.focus,
     readOnly: field.readOnly,
+    disabled: field.disabled,
     required: field.required,
     onChange: (evt: React.ChangeEvent<HTMLInputElement>) => {
-      const digits = evt.target.value.replace(/\D/g, '')
-      const cents = parseInt(digits, 10) || 0
-      field.onChange((cents / 100).toFixed(2))
+      const raw = evt.target.value
+      const digits = raw.replace(/\D/g, '')
+      const { inputType } = evt.nativeEvent as InputEvent
+      // Deleting from `0,00` leaves the mask at zero for ever: there it empties the field.
+      // A `0` typed over the selected text makes it shorter too, and is still a zero.
+      const deletedFromZero = shown === zero && raw.length < shown.length && !inputType?.startsWith('insert')
+      if (digits === '' || deletedFromZero) {
+        if (shown !== '') field.onChange(null)
+        return
+      }
+      field.onChange((parseInt(digits, 10) / 100).toFixed(2))
     },
   })
 }

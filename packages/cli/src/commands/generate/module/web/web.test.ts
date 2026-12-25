@@ -1425,6 +1425,10 @@ describe('generated validation schema (runtime)', () => {
     expect(schema.safeParse({ ...input, households: '501' }).success).toBe(false)
     expect(schema.safeParse({ ...input, fee: '-0.01' }).success).toBe(false)
     expect(schema.parse({ ...input, fee: 0.1 }).fee).toBe(10)
+    // a cleared currency field is null: accepted where optional, never saved as a zero where required
+    expect(schema.parse({ ...input, deposit: null }).deposit).toBeNull()
+    expect(schema.parse({ ...input, deposit: '0.00' }).deposit).toBe(0)
+    expect(schema.safeParse({ ...input, fee: null }).success).toBe(false)
     // an empty datetime is null, one without an offset is refused
     expect(schema.parse({ ...input, visitAt: '' }).visitAt).toBeNull()
     expect(schema.safeParse({ ...input, visitAt: '2026-02-01T15:30' }).success).toBe(false)

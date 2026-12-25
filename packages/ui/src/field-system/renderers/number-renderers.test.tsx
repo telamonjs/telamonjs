@@ -20,11 +20,13 @@ function Harness({
   renderer,
   initial,
   scale,
+  disabled,
   onValue,
 }: {
   renderer: FieldRenderer
   initial?: unknown
   scale?: number
+  disabled?: boolean
   onValue: (v: unknown) => void
 }) {
   const [value, setValue] = React.useState<unknown>(initial)
@@ -34,6 +36,7 @@ function Harness({
     value,
     placeholder: 'valor',
     scale,
+    disabled,
     onChange: (v: unknown) => {
       setValue(v)
       onValue(v)
@@ -335,6 +338,60 @@ describe('number renderers', () => {
       await userEvent.clear(input)
       await userEvent.type(input, '1250')
       expect(last(onValue)).toBe('12.50')
+    })
+
+    it.each([undefined, null, ''])('%j shows empty, not zero, and leaving it emits nothing', async initial => {
+      const onValue = vi.fn()
+      render(<Harness renderer={CurrencyRenderer} initial={initial} onValue={onValue} />)
+      const input = screen.getByRole('textbox')
+      expect(input).toHaveValue('')
+      await userEvent.type(input, 'a{Backspace}')
+      await userEvent.tab()
+      expect(input).toHaveValue('')
+      expect(onValue).not.toHaveBeenCalled()
+    })
+
+    it.each([0, '0', '0.00'])('a stored zero (%j) shows as zero', initial => {
+      render(<Harness renderer={CurrencyRenderer} initial={initial} onValue={vi.fn()} />)
+      expect(screen.getByRole('textbox')).toHaveValue('0,00')
+    })
+
+    it('typing 0 keeps 0, also over a selected zero', async () => {
+      const onValue = vi.fn()
+      render(<Harness renderer={CurrencyRenderer} onValue={onValue} />)
+      const input = screen.getByRole('textbox')
+      await userEvent.type(input, '0')
+      expect(input).toHaveValue('0,00')
+      expect(last(onValue)).toBe('0.00')
+      await userEvent.type(input, '0', { initialSelectionStart: 0, initialSelectionEnd: 4 })
+      expect(input).toHaveValue('0,00')
+      expect(last(onValue)).toBe('0.00')
+    })
+
+    it('clearing everything emits null', async () => {
+      const onValue = vi.fn()
+      render(<Harness renderer={CurrencyRenderer} initial='1234.50' onValue={onValue} />)
+      const input = screen.getByRole('textbox')
+      await userEvent.clear(input)
+      expect(input).toHaveValue('')
+      expect(last(onValue)).toBeNull()
+    })
+
+    it('deleting digit by digit stops at zero, and once more empties', async () => {
+      const onValue = vi.fn()
+      render(<Harness renderer={CurrencyRenderer} initial='0.05' onValue={onValue} />)
+      const input = screen.getByRole('textbox')
+      await userEvent.type(input, '{Backspace}')
+      expect(input).toHaveValue('0,00')
+      expect(last(onValue)).toBe('0.00')
+      await userEvent.type(input, '{Backspace}')
+      expect(input).toHaveValue('')
+      expect(last(onValue)).toBeNull()
+    })
+
+    it('passes `disabled` to the input', () => {
+      render(<Harness renderer={CurrencyRenderer} initial='10' disabled onValue={vi.fn()} />)
+      expect(screen.getByRole('textbox')).toBeDisabled()
     })
   })
 })

@@ -29385,6 +29385,21 @@ While it is not focused, the field shows the thousands separator of the locale: 
 
 `scale` does not round or limit what is typed: that is the schema's job. `generate module` writes it from the `decimal` field of the definition.
 
+---
+
+## Empty numbers
+
+`number`, `float` and `currency` fields emit `null` when they are cleared, never `0` or `''`. An optional field needs a schema that accepts `null`; in a required one, `null` fails the schema and the form asks for the value:
+
+```typescript
+z.object({
+  discount: z.string().nullish(), // optional currency: a decimal string ('12.50'), or null
+  total: z.string(), // required: an empty field is an error, a typed 0 is '0.00'
+})
+```
+
+`z.coerce.number()` turns `null` into `0`: in a required field, refuse the `null` before it, with `z.number()` for a `number` field and `z.string().pipe(z.coerce.number())` for `float` and `currency`, which emit text. A `currency` field without a value is empty and shows `0,00` (as the locale writes it) as its placeholder; your own `placeholder` wins.
+
 ## Categories
 
 | Category | Field Types |

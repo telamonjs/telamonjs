@@ -271,6 +271,11 @@ of the save and a rejection puts the event back (toast the error yourself). For 
 in `CalendarDragProvider` and each entry in `CalendarDragItem`, and handle `onItemDrop(id, date)`. Load
 events with `onRangeChange({ from, to })`: a week may belong to two months.
 
+**Empty numbers in a form**: a `number`, `float` or `currency` field emits `null` when it is cleared, and a
+`currency` field without a value is empty, not zero. An optional one needs a schema that accepts `null`
+(`z.string().nullish()`); a required one refuses it: `z.number()` for `number`, `z.string().pipe(z.coerce.number())`
+for `float` and `currency`, which emit text (`z.coerce.number()` alone turns `null` into a saved 0).
+
 ## 6. i18n
 
 - In `config.tsx` (no hooks) every text slot is `msg('orders.key')` (`I18nText`). Inside JSX in a cell,
