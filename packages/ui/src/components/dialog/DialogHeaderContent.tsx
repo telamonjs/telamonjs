@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { cn } from '../../utils'
+import { observeFit } from '../../utils/observe-fit'
 import { renderIcon } from '../../utils/icon'
 import {
   getColorClasses,
@@ -74,6 +75,18 @@ export function DialogHeaderContent<T>({
   const actions = resolveActions(config.actions, { mode, title, item, helpKey: config.helpKey })
   const hasStats = Boolean(config.stats && item)
   const isMobile = useMobileLayout()
+  const rowRef = React.useRef<HTMLDivElement>(null)
+  const [statsBelow, setStatsBelow] = React.useState(false)
+  React.useLayoutEffect(() => {
+    const row = rowRef.current
+    if (!row || !hasStats) return
+    const measure = () => {
+      const [first, stats] = row.children as unknown as HTMLElement[]
+      setStatsBelow(Boolean(first && stats && stats.offsetTop > first.offsetTop))
+    }
+    measure()
+    return observeFit(row, measure)
+  }, [hasStats, isMobile])
   const badges = headerBadges(item, config.badges, text)
   const badgesLine = badges.length > 0 && (
     <div data-slot='dialog-header-badges' className='mt-1 flex flex-wrap items-center gap-1.5'>
@@ -143,16 +156,17 @@ export function DialogHeaderContent<T>({
       )}
     >
       {/* One row while everything fits; else the stats go to a line of their own, and the
-          title, the badge and the subtitle keep the first. The right padding clears the
-          dialog's close button and, with `navigation`, the two beside it. */}
-      <div
-        className={cn(
-          'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
-          hasStats ? 'pr-[calc(1.5rem+var(--dialog-nav,0px))]' : 'pr-[calc(1rem+var(--dialog-nav,0px))]'
-        )}
-      >
-        {/* flex-auto: as wide as its content wants, so it is the stats that leave the row */}
-        <div className='flex min-w-0 flex-auto items-start justify-between gap-4'>
+          title, the badge and the subtitle keep the first. */}
+      <div ref={rowRef} className='flex flex-wrap items-start justify-between gap-x-4 gap-y-3'>
+        {/* flex-auto: as wide as its content wants, so it is the stats that leave the row.
+            The right padding clears the dialog's close button and, with `navigation`, the two
+            beside it: only on this line. */}
+        <div
+          className={cn(
+            'flex min-w-0 flex-auto items-start justify-between gap-4',
+            hasStats ? 'pr-[calc(1.5rem+var(--dialog-nav,0px))]' : 'pr-[calc(1rem+var(--dialog-nav,0px))]'
+          )}
+        >
           {/* Left: Icon + Title + Subtitle + Badge */}
           <div className='flex min-w-0 flex-auto items-start gap-3'>
             <div className={cn('rounded-full p-2.5 flex-shrink-0', iconColors.bg)}>
@@ -180,7 +194,15 @@ export function DialogHeaderContent<T>({
           )}
         </div>
 
-        {config.stats && item && <StatsRow item={item} stats={config.stats} />}
+        {config.stats && item && (
+          <StatsRow
+            item={item}
+            stats={config.stats}
+            // beside the title they go over its padding: a shift changes no size, so it never
+            // changes which line they are on
+            className={statsBelow ? undefined : 'relative right-[calc(1.5rem+var(--dialog-nav,0px))]'}
+          />
+        )}
       </div>
     </div>
   )
