@@ -28,6 +28,7 @@ import { formHeaderConfig } from './form-header-config'
 import { useRecordTitle } from './resolve-dialog-title'
 import { lockSectionFields } from './lock-section-fields'
 import { CrudDialogShell } from './CrudDialogShell'
+import { RecordHeader } from './RecordHeader'
 
 export interface EditDialogProps<T extends Record<string, unknown>> {
   /** Entity ID to edit (null when dialog is closed) */
@@ -261,7 +262,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   // refetchSilent: a nested CrudField calls this after creating/editing/deleting
   // a row — without reloading the record, the header counters go stale.
   // Silent because the form cannot be unmounted mid-edit.
-  const { data, isLoading, error, refetch, refetchSilent } = useDialogData(
+  const { data, dataId, isLoading, error, refetch, refetchSilent } = useDialogData(
     id,
     fetchAction,
     open
@@ -276,7 +277,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   )
 
   // A function waits for the record (a deep link has no list row)
-  const resolvedTitle = useRecordTitle(title, headerSource, Boolean(error))
+  const resolvedTitle = useRecordTitle(title, headerSource, Boolean(error), 'edit')
 
   const handleSuccess = React.useCallback(
     async (_result: FormActionResult<T>) => {
@@ -365,14 +366,16 @@ export function EditDialog<T extends Record<string, unknown>>({
       return <QueryErrorState error={error} onRetry={refetch} className='my-8' />
     }
 
-    if (!data || !id) {
+    // `dataId`: a list drops `id` as the dialog starts to close, and the content stays until the end
+    const recordId = id ?? dataId
+    if (!data || !recordId) {
       return null
     }
 
     return (
       <RecordRefreshProvider refresh={refetchSilent}>
         <EditForm
-          id={id}
+          id={recordId}
           data={data}
           sections={formSections}
           action={updateAction}
@@ -418,7 +421,7 @@ export function EditDialog<T extends Record<string, unknown>>({
         helpKey={helpKeyProp ?? headerConfig?.helpKey}
         customHeader={
           renderHeader && headerSource ? (
-            <>{renderHeader(headerSource)}</>
+            <RecordHeader render={renderHeader} item={headerSource} />
           ) : undefined
         }
         sheetContentClassName={getSheetClassName(dialogClassName)}

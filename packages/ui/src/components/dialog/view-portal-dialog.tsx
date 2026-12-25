@@ -6,6 +6,7 @@ import { Pencil } from 'lucide-react'
 
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { ViewDialog } from './view-dialog'
+import { recordTitle } from './resolve-dialog-title'
 import type { ViewDialogProps } from './view-dialog'
 import { ContentPortal } from '../../layouts/content-portal'
 import type { ContentPortalProps, PortalItem } from '../../layouts/content-portal'
@@ -344,7 +345,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
     resolvedHeaderActions((item: T | null) =>
       resolveActions(own, {
         mode: 'portal',
-        title: typeof title === 'function' ? (item ? title(item) : '') : title,
+        title: typeof title === 'function' ? (item ? recordTitle(title, item, '') : '') : title,
         item,
         helpKey: helpKey ?? headerConfig?.helpKey,
       })

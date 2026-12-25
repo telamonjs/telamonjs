@@ -505,6 +505,10 @@ be stale. That fetch costs one round-trip behind a loading state.
 *under* the fetched record: the fetch wins on every key it returns, the row fills the rest.
 So joined or denormalized display fields (a related entity's name that only the list
 returns) still show in a rich header even though `getForEdit` does not return them.
+A link (`urlParam`) to a record outside the loaded page has no row: the header functions get
+only what `getForEdit` answers. Return those fields too, or read them with `?.`. A `title` or
+header function that throws costs only itself: the dialog shows a plain title, the form works,
+and the error goes to the log.
 
 **Edit-only sections.** Nested collections edited in place live in an `editOnly` section:
 

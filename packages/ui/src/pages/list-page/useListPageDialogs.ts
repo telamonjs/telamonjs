@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useReducer, type RefObject } from 'react'
+import { useCallback, useMemo, useReducer, useState, type RefObject } from 'react'
 import { CLOSED_DIALOG, dialogReducer } from './dialog-state'
 import { logger } from '../../utils/logger'
 import { useDialogUrlSync, type DialogUrlParams } from './useDialogUrlSync'
@@ -41,6 +41,23 @@ interface UseListPageDialogsParams<TData> {
   rootRef?: RefObject<HTMLElement | null>
   /** false → ignore every `urlParam` (ListPage nested in another one's dialog). */
   dialogUrlSync?: boolean
+}
+
+const idOf = (row: unknown) => String((row as { id: string | number }).id)
+
+/**
+ * The list row behind a dialog, for as long as the dialog is on screen: the last one known when a
+ * refetch leaves it out of the loaded page, and while the dialog closes (`id` is null by then, and
+ * the content still renders during the exit animation). Undefined for a record that was never on
+ * the loaded page (deep link).
+ */
+function useDialogRow<TData>(id: string | null, data: TData[]): TData | undefined {
+  const [last, setLast] = useState<{ id: string; row: TData | undefined }>()
+  const listed = useMemo(() => (id === null ? undefined : data.find(row => idOf(row) === id)), [id, data])
+  if (id === null) return last?.row
+  const row = listed ?? (last?.id === id ? last.row : undefined)
+  if (last?.id !== id || last.row !== row) setLast({ id, row })
+  return row
 }
 
 /**
@@ -99,28 +116,12 @@ export function useListPageDialogs<TData>({
   const editDialogOpen = dialogState.type === 'edit'
   const selectedEntityId = dialogState.type === 'edit' ? dialogState.id : null
   // List row behind the edit dialog (EditDialog.headerRow): fills the header
-  // fields getForEdit does not return. Undefined when the id is not on the
-  // loaded page (deep link) — the header then uses the fetched record alone.
-  const rowById = useCallback(
-    (id: string | null) =>
-      id === null
-        ? undefined
-        : data.find(
-            item => String((item as TData & { id: string | number }).id) === id
-          ),
-    [data]
-  )
-  const selectedEditRow = useMemo(
-    () => rowById(selectedEntityId),
-    [rowById, selectedEntityId]
-  )
+  // fields getForEdit does not return. On a deep link the header uses the
+  // fetched record alone.
+  const selectedEditRow = useDialogRow(selectedEntityId, data)
   // List row behind the view dialog: the footer evaluates the row actions'
   // `visible`/`enabled` against it — the same object the row buttons see.
-  // Undefined on a deep link to a record outside the loaded page.
-  const selectedViewRow = useMemo(
-    () => rowById(selectedViewEntityId),
-    [rowById, selectedViewEntityId]
-  )
+  const selectedViewRow = useDialogRow(selectedViewEntityId, data)
   const createDialogOpen = dialogState.type === 'create'
   const createFromUrl = dialogState.type === 'create' ? dialogState.fromUrl : undefined
 
@@ -268,16 +269,9 @@ export function useListPageDialogs<TData>({
       typeof deleteAction === 'object' ? deleteAction.handler : undefined
 
     if (handler) {
-      // Find the row data to pass to handler
-      const row = data.find(item => {
-        const candidateId = (item as TData & { id: string | number }).id
-        const itemId =
-          typeof candidateId === 'string' ? candidateId : String(candidateId)
-        return itemId === selectedViewEntityId
-      })
-      if (!row) return
+      if (!selectedViewRow) return
 
-      const result = await handler(row as TData)
+      const result = await handler(selectedViewRow)
       // handler returns Promise<unknown> — only proceeds on {success: true}
       const succeeded =
         typeof result === 'object' &&
@@ -291,7 +285,7 @@ export function useListPageDialogs<TData>({
     }
 
     await handleRefresh()
-  }, [selectedViewEntityId, actionsConfig, data, deleteMutation, handleRefresh])
+  }, [selectedViewEntityId, selectedViewRow, actionsConfig, deleteMutation, handleRefresh])
 
   return {
     // Edit dialog

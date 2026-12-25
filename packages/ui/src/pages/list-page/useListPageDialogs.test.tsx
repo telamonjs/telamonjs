@@ -305,6 +305,40 @@ describe('useListPageDialogs', () => {
       expect(result.current.editDialogOpen).toBe(true)
       expect(result.current.selectedEditRow).toBeUndefined()
     })
+
+    it('stays while the dialog closes, and is never the one of another record', () => {
+      const { result, rerender } = renderHook(({ data }) => useListPageDialogs(makeBaseParams({ data })), {
+        initialProps: { data: sampleData },
+      })
+      act(() => { result.current.openEditForRow(sampleData[0]) })
+      act(() => { result.current.setEditDialogOpen(false) })
+      expect(result.current.selectedEntityId).toBeNull()
+      expect(result.current.selectedEditRow).toBe(sampleData[0])
+
+      rerender({ data: [] })
+      act(() => { result.current.openEditForRow(sampleData[1]) })
+      expect(result.current.selectedEditRow).toBeUndefined()
+      act(() => { result.current.setEditDialogOpen(false) })
+      expect(result.current.selectedEditRow).toBeUndefined()
+    })
+  })
+
+  describe('selectedViewRow', () => {
+    it('stays when a refetch leaves it out of the page, and the delete handler still gets it', async () => {
+      const handler = vi.fn().mockResolvedValue({ success: true })
+      const { result, rerender } = renderHook(
+        ({ data }) =>
+          useListPageDialogs(
+            makeBaseParams({ data, actionsConfig: { standard: { delete: { handler } } } as any })
+          ),
+        { initialProps: { data: sampleData } }
+      )
+      act(() => { result.current.openViewForRow(sampleData[0]) })
+      rerender({ data: [sampleData[1]] })
+      expect(result.current.selectedViewRow).toBe(sampleData[0])
+      await act(() => result.current.handleViewDialogDelete())
+      expect(handler).toHaveBeenCalledWith(sampleData[0])
+    })
   })
 
   // ── State Management ──────────────────────────────────────────────────────

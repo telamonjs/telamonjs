@@ -28,6 +28,7 @@ import {
   SAFE_AREA_BOTTOM,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
+import { HeaderBoundary } from './RecordHeader'
 import { DialogNavigation, type ViewDialogNavigation } from './DialogNavigation'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
@@ -185,6 +186,11 @@ export function CrudDialogShell({
   const isMobile = isMobileDetected && !forceDesktopMode
 
   const hasCustomHeader = customHeader !== undefined
+  const richHeader = (
+    <HeaderBoundary item={actionsItem} title={title}>
+      {customHeader}
+    </HeaderBoundary>
+  )
 
   // A custom header owns its controls; the default header gets the dialog's
   // own `actions`, else the DialogDefaultsProvider default.
@@ -234,7 +240,7 @@ export function CrudDialogShell({
                       {description}
                     </SheetDescription>
                   )}
-                  {customHeader}
+                  {richHeader}
                 </>
               ) : (
                 // pr-12 clears the close button
@@ -316,9 +322,9 @@ export function CrudDialogShell({
               </DialogDescription>
             )}
             {wrapDesktopCustomHeader ? (
-              <div className='flex-shrink-0'>{customHeader}</div>
+              <div className='flex-shrink-0'>{richHeader}</div>
             ) : (
-              customHeader
+              richHeader
             )}
           </>
         ) : (

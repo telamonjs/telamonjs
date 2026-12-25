@@ -32,6 +32,7 @@ import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { useRecordTitle } from './resolve-dialog-title'
 import { CrudDialogShell } from './CrudDialogShell'
+import { RecordHeader } from './RecordHeader'
 import type { ViewDialogNavigation } from './DialogNavigation'
 import { useIsMobile } from '../../hooks/use-mobile'
 import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
@@ -266,7 +267,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [confirmDialogOpen, setConfirmDialogOpen] = React.useState(false)
 
-  const resolvedTitle = useRecordTitle(title, data, Boolean(error))
+  const resolvedTitle = useRecordTitle(title, data, Boolean(error), 'view')
 
   // A gated action waits for the record: never offer what the gate would refuse
   const gate = (can: ((item: T) => boolean) | undefined) =>
@@ -319,14 +320,16 @@ export function ViewDialog<T extends Record<string, unknown>>({
       return <QueryErrorState error={error} onRetry={refetch} className='my-8' />
     }
 
-    if (!data || !id) {
+    // `dataId`: a list drops `id` as the dialog starts to close, and the content stays until the end
+    const recordId = dataId ?? id
+    if (!data || !recordId) {
       return null
     }
 
     return (
       <RecordRefreshProvider refresh={refetchSilent}>
         {renderBody ? (
-          renderBody(data, dataId ?? id)
+          renderBody(data, recordId)
         ) : (
           // Another record is another content: no state left from the previous one
           <React.Fragment key={dataId}>{renderContent(data)}</React.Fragment>
@@ -473,7 +476,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
       actions={actions as HeaderActionsOverride<unknown> | undefined}
       helpKey={helpKey}
       customHeader={
-        renderHeader && data ? <>{renderHeader(data)}</> : undefined
+        renderHeader && data ? <RecordHeader render={renderHeader} item={data} /> : undefined
       }
       forceDesktopMode={forceDesktopMode}
       sheetContentClassName={getSheetClassName(dialogClassName)}
