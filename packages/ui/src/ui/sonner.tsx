@@ -2,16 +2,28 @@
 
 import { useTheme } from 'next-themes'
 import { Toaster as Sonner } from 'sonner'
+import { useTelamonjsT } from '../i18n/use-t'
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
+/** `undefined` (sonner's own, in English) outside an intl provider: the toasts still work there. */
+function useRegionName(): string | undefined {
+  try {
+    return useTelamonjsT()('shell.toasts')
+  } catch {
+    return undefined
+  }
+}
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = 'system' } = useTheme()
+  const containerAriaLabel = useRegionName()
 
   return (
     <Sonner
       theme={theme as ToasterProps['theme']}
       className='toaster group'
+      containerAriaLabel={containerAriaLabel}
       toastOptions={{
         classNames: {
           toast:

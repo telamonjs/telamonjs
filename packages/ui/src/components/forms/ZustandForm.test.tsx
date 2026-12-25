@@ -173,6 +173,7 @@ describe('ZustandForm', () => {
 
       expect(section1Button).toBeInTheDocument()
       expect(section2Button).toBeInTheDocument()
+      expect(screen.getByRole('navigation', { name: 'Abas' })).toContainElement(section1Button)
     })
   })
 

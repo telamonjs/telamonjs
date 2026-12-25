@@ -38,7 +38,8 @@ export const shell = {
   sections: 'Seções',
   scrollTabsLeft: 'Rolar abas para a esquerda',
   scrollTabsRight: 'Rolar abas para a direita',
-  tabsNav: 'Tabs',
+  tabsNav: 'Abas',
+  toasts: 'Notificações',
   sidebarNav: 'Navegação lateral',
   rail: {
     areas: 'Áreas',

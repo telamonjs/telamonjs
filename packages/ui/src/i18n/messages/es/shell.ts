@@ -41,7 +41,8 @@ export const shell = {
   sections: 'Secciones',
   scrollTabsLeft: 'Desplazar pestañas a la izquierda',
   scrollTabsRight: 'Desplazar pestañas a la derecha',
-  tabsNav: 'Tabs',
+  tabsNav: 'Pestañas',
+  toasts: 'Notificaciones',
   sidebarNav: 'Navegación lateral',
   rail: {
     areas: 'Áreas',

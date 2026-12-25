@@ -493,7 +493,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
       >
         {/* Modern tabs */}
         <div className='border-b border-border bg-gradient-to-r from-muted/40 to-muted/30 rounded-t-2xl'>
-          <nav className='flex space-x-3 p-3' aria-label='Tabs'>
+          <nav className='flex space-x-3 p-3' aria-label={t('shell.tabsNav')}>
             {sections.map((section, index) => {
               const isActive = currentSectionIndex === index
 

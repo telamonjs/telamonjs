@@ -42,6 +42,7 @@ export const shell = {
   scrollTabsLeft: 'Scroll tabs left',
   scrollTabsRight: 'Scroll tabs right',
   tabsNav: 'Tabs',
+  toasts: 'Notifications',
   sidebarNav: 'Sidebar navigation',
   rail: {
     areas: 'Areas',
