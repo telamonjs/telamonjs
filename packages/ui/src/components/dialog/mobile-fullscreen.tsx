@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { useIsMobile } from '../../hooks/use-mobile'
 
 /**
  * SheetContent of a dialog on a phone (< 768px): the whole screen (dynamic
@@ -42,4 +43,31 @@ export const MobileDialogContext = createContext(false)
 /** @internal */
 export function useInMobileDialog(): boolean {
   return useContext(MobileDialogContext)
+}
+
+/**
+ * `useIsMobile` for the frame of a dialog, which is a Sheet or a Dialog: decided when it opens and
+ * kept until the next opening. Turning a phone sideways crosses the 768px, and changing the frame
+ * mounts the content again, without what was typed in it.
+ *
+ * @internal
+ */
+export function useMobileFrame(open: boolean): boolean {
+  const live = useIsMobile()
+  // `useIsMobile` only knows after the first effects: a dialog mounted already open waits for it
+  const [mounted, setMounted] = useState(false)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the point is to run with the effect of `useIsMobile`, in the same batch
+  useEffect(() => setMounted(true), [])
+  const [frame, setFrame] = useState({ open: false, mobile: live })
+  if (mounted && open !== frame.open) setFrame({ open, mobile: open ? live : frame.mobile })
+  return open && !frame.open ? live : frame.mobile
+}
+
+/** What `useMobileFrame` gave the dialog around, for its header (`null`: not in a dialog). @internal */
+export const MobileFrameContext = createContext<boolean | null>(null)
+
+/** The phone layout, as the dialog around has it; on a page, by the width of the screen. @internal */
+export function useMobileLayout(): boolean {
+  const live = useIsMobile()
+  return useContext(MobileFrameContext) ?? live
 }

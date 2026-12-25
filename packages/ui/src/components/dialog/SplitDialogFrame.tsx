@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useIsMobile } from '../../hooks/use-mobile'
 import {
   Dialog,
   DialogContent,
@@ -21,7 +20,9 @@ import {
   MOBILE_DIALOG_HEADER,
   MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
+  MobileFrameContext,
   SAFE_AREA_BOTTOM,
+  useMobileFrame,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
 import { useHeaderActionsResolver } from "../../providers/DialogDefaultsProvider"
@@ -123,17 +124,21 @@ export function SplitDialogFrame({
   actions,
   helpKey,
 }: SplitDialogFrameProps) {
-  const isMobileDetected = useIsMobile()
-  const isMobile = isMobileDetected && !forceDesktopMode
+  const mobileFrame = useMobileFrame(open)
+  const isMobile = mobileFrame && !forceDesktopMode
   const resolveActions = useHeaderActionsResolver()
   // Only the default header asks: renderHeader owns its controls
   const headerActions = renderHeader
     ? null
     : resolveActions(actions, { mode: 'frame', title, item: null, helpKey })
 
+  const inFrame = (dialog: React.ReactNode) => (
+    <MobileFrameContext.Provider value={mobileFrame}>{dialog}</MobileFrameContext.Provider>
+  )
+
   // Mobile: stacked layout, the whole screen; header and footer never scroll
   if (isMobile) {
-    return (
+    return inFrame(
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="bottom" className={MOBILE_FULLSCREEN_SHEET} aria-describedby={undefined}>
           <div data-slot="mobile-dialog-header" className={MOBILE_DIALOG_HEADER}>
@@ -155,7 +160,7 @@ export function SplitDialogFrame({
             className={cn(MOBILE_DIALOG_BODY, !footer && SAFE_AREA_BOTTOM)}
           >
             <div className="p-4 space-y-4 border-b">{sidePanel}</div>
-            <div className="h-[300px] shrink-0">{children}</div>
+            <div className="relative h-[300px] shrink-0">{children}</div>
             {mainPanelHint && (
               <div className="px-4 py-2.5 bg-muted/50 border-t text-sm text-muted-foreground text-center">
                 {mainPanelHint}
@@ -175,10 +180,11 @@ export function SplitDialogFrame({
     )
   }
 
-  // Desktop: side-by-side layout
+  // Desktop: side-by-side layout. Stacked when the screen got narrow with it open
+  const narrow = (classes: string) => !forceDesktopMode && classes
   const sizeClass = `w-[90vw] ${DIALOG_SIZES[resolveDialogSize(size)]}`
 
-  return (
+  return inFrame(
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
@@ -201,20 +207,21 @@ export function SplitDialogFrame({
         )}
 
         {/* Body: side-by-side panels */}
-        <div className="flex flex-1 min-h-0">
+        <div className={cn('flex flex-1 min-h-0', narrow('max-md:flex-col max-md:overflow-y-auto'))}>
           {/* Side panel */}
           <div
             className={cn(
               'shrink-0 border-r overflow-y-auto',
-              sidePanelWidth
+              sidePanelWidth,
+              narrow('max-md:w-full max-md:overflow-visible max-md:border-r-0 max-md:border-b')
             )}
           >
             {sidePanel}
           </div>
 
           {/* Main panel */}
-          <div className="flex-1 flex flex-col min-w-0">
-            <div className="flex-1 relative">{children}</div>
+          <div className={cn('flex-1 flex flex-col min-w-0', narrow('max-md:flex-none'))}>
+            <div className={cn('flex-1 relative', narrow('max-md:h-[300px] max-md:flex-none'))}>{children}</div>
             {mainPanelHint && (
               <div className="px-4 py-2.5 bg-muted/50 border-t text-sm text-muted-foreground text-center shrink-0">
                 {mainPanelHint}
@@ -225,7 +232,7 @@ export function SplitDialogFrame({
 
         {/* Footer */}
         {footer && (
-          <DialogFooter className="border-t bg-muted/50 px-6 py-4 shrink-0">
+          <DialogFooter className="border-t bg-muted/50 px-6 py-4 shrink-0 max-sm:gap-2">
             {footer}
           </DialogFooter>
         )}

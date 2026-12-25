@@ -9,8 +9,7 @@ import {
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
 import { StatsRow, StatsStrip } from './StatsGrid'
-import { useIsMobile } from '../../hooks/use-mobile'
-import { MOBILE_DIALOG_TITLE } from './mobile-fullscreen'
+import { MOBILE_DIALOG_TITLE, useMobileLayout } from './mobile-fullscreen'
 import { HEADER_ACTIONS, HEADER_ACTIONS_BELOW, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
@@ -74,7 +73,7 @@ export function DialogHeaderContent<T>({
   // config.actions, else the DialogDefaultsProvider default
   const actions = resolveActions(config.actions, { mode, title, item, helpKey: config.helpKey })
   const hasStats = Boolean(config.stats && item)
-  const isMobile = useIsMobile()
+  const isMobile = useMobileLayout()
   const badges = headerBadges(item, config.badges, text)
   const badgesLine = badges.length > 0 && (
     <div data-slot='dialog-header-badges' className='mt-1 flex flex-wrap items-center gap-1.5'>

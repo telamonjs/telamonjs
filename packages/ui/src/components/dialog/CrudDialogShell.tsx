@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 
-import { useIsMobile } from '../../hooks/use-mobile'
 import {
   Dialog,
   DialogContent,
@@ -25,7 +24,9 @@ import {
   MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
   MobileDialogContext,
+  MobileFrameContext,
   SAFE_AREA_BOTTOM,
+  useMobileFrame,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
 import { HeaderBoundary } from './RecordHeader'
@@ -148,7 +149,7 @@ function handleNavigationKey(e: React.KeyboardEvent<HTMLElement>) {
  *
  * Consolidates the structure previously duplicated across the three CRUD
  * dialogs:
- * - Mobile full-screen Sheet vs desktop Dialog branching via useIsMobile
+ * - Mobile full-screen Sheet vs desktop Dialog branching via useMobileFrame
  * - Header precedence: custom header (with a11y sr-only title) > default header
  * - Desktop centered loading/error status dialog
  * - Body wrapper + optional footer
@@ -182,8 +183,8 @@ export function CrudDialogShell({
   footer,
   children,
 }: CrudDialogShellProps) {
-  const isMobileDetected = useIsMobile()
-  const isMobile = isMobileDetected && !forceDesktopMode
+  const mobileFrame = useMobileFrame(open)
+  const isMobile = mobileFrame && !forceDesktopMode
 
   const hasCustomHeader = customHeader !== undefined
   const richHeader = (
@@ -220,10 +221,14 @@ export function CrudDialogShell({
   }
   const bodyClass = navigation && cn('[--dialog-nav:0px]', busy && 'opacity-60 transition-opacity delay-200')
 
+  const inFrame = (dialog: React.ReactNode) => (
+    <MobileFrameContext.Provider value={mobileFrame}>{dialog}</MobileFrameContext.Provider>
+  )
+
   // Mobile: the whole screen (Sheet keeps Radix focus trap, Esc and aria).
   // Header and footer never scroll; only the body does.
   if (isMobile) {
-    return (
+    return inFrame(
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side='bottom'
@@ -281,7 +286,7 @@ export function CrudDialogShell({
   // Only while open: swapping the DialogContent tree during the exit animation
   // (data is reset ~200ms after close) races the Radix Presence unmount.
   if (desktopStatus && open) {
-    return (
+    return inFrame(
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className={cn(
@@ -307,7 +312,7 @@ export function CrudDialogShell({
   }
 
   // Desktop: Use Dialog (centered modal)
-  return (
+  return inFrame(
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(dialogContentClassName, navigation && '[--dialog-nav:4.5rem]')}

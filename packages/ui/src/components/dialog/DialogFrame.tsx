@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useIsMobile } from '../../hooks/use-mobile'
 import {
   Dialog,
   DialogContent,
@@ -23,7 +22,9 @@ import {
   MOBILE_DIALOG_HEADER,
   MOBILE_DIALOG_TITLE,
   MOBILE_FULLSCREEN_SHEET,
+  MobileFrameContext,
   SAFE_AREA_BOTTOM,
+  useMobileFrame,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
@@ -101,17 +102,21 @@ export function DialogFrame({
   actions,
   helpKey,
 }: DialogFrameProps) {
-  const isMobileDetected = useIsMobile()
-  const isMobile = isMobileDetected && !forceDesktopMode
+  const mobileFrame = useMobileFrame(open)
+  const isMobile = mobileFrame && !forceDesktopMode
   const resolveActions = useHeaderActionsResolver()
   // Only the default header asks: renderHeader owns its controls
   const headerActions = renderHeader
     ? null
     : resolveActions(actions, { mode: 'frame', title, item: null, helpKey })
 
+  const inFrame = (dialog: React.ReactNode) => (
+    <MobileFrameContext.Provider value={mobileFrame}>{dialog}</MobileFrameContext.Provider>
+  )
+
   // Mobile: the whole screen; header and footer never scroll
   if (isMobile) {
-    return (
+    return inFrame(
       <Sheet open={open} onOpenChange={onOpenChange}>
         {/* No description in sheet mode: tell Radix explicitly (a11y warning otherwise) */}
         <SheetContent side='bottom' className={MOBILE_FULLSCREEN_SHEET} aria-describedby={undefined}>
@@ -160,7 +165,7 @@ export function DialogFrame({
     className
   )
 
-  return (
+  return inFrame(
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={finalDialogClassName}>
         {hasCustomHeader ? (
@@ -177,7 +182,7 @@ export function DialogFrame({
         {footer && (
           <DialogFooter
             className={cn(
-              'border-t bg-muted/50 px-6 py-4',
+              'border-t bg-muted/50 px-6 py-4 max-sm:gap-2',
               !hasCustomHeader && '-mx-6 -mb-6'
             )}
           >

@@ -34,7 +34,7 @@ import { useRecordTitle } from './resolve-dialog-title'
 import { CrudDialogShell } from './CrudDialogShell'
 import { RecordHeader } from './RecordHeader'
 import type { ViewDialogNavigation } from './DialogNavigation'
-import { useIsMobile } from '../../hooks/use-mobile'
+import { useMobileFrame } from './mobile-fullscreen'
 import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 export interface ViewDialogProps<T extends Record<string, unknown>> {
@@ -235,7 +235,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
   // Same rule as CrudDialogShell: full screen on a phone unless forced
-  const isMobile = useIsMobile() && !forceDesktopMode
+  const isMobile = useMobileFrame(open) && !forceDesktopMode
   const helpKey = helpKeyProp ?? headerConfigProp?.helpKey
   const headerConfig =
     headerConfigProp && helpKey !== headerConfigProp.helpKey
@@ -361,7 +361,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
         className={cn(
           'flex items-center border-t bg-muted/50',
           // Phone: one row that fits — [trash] [ Edit ...... ]
-          isMobile ? 'gap-2 px-4 py-3' : 'justify-between px-6 py-4'
+          isMobile ? 'gap-2 px-4 py-3' : 'flex-wrap justify-between gap-2 px-6 py-4'
         )}
       >
         {/* Delete button (left) */}
