@@ -585,6 +585,12 @@ CLI changed and nobody regenerated) or was edited by hand. Add it to CI next to 
 Locally, `--diff` prints what a run would change, and `--force` overwrites hand edits in generated
 files (move them to a seam first).
 
+**Removing a module.** Delete the definition and run the command: it removes nothing, and names what is
+left, file by file (the generated files, the model, the other side of its relations, its lines in
+`app.module.ts`, `rbac.ts`, the menu and the parents' `tabs.ts`). Delete those by hand with your own files
+beside them, and create the migration that drops the table. The warning comes back on every run, `--check`
+included, until nothing is left; it does not change the exit code.
+
 ## 9. Trees, join modules and server-only columns
 
 A few definition keys cover models that go beyond a list and a form.

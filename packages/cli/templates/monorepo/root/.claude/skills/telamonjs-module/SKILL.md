@@ -340,6 +340,9 @@ export default defineModule({
   `list: { ...config.list, expand: { render: (row) => <OrderItems orderId={row.id} /> } }`.
 - **After adding a `ref`, regenerate the parent too.** A run that names only the child leaves the parent's
   model and spec stale; `--check` lists them. Run without names.
+- **Deleting a definition removes nothing.** Run without names: the output names what is left, by file (the
+  generated files, the model, the other side of its relations, the lines in `app.module.ts`, `rbac.ts`, the
+  menu and the parents' `tabs.ts`). Delete them and your own files beside them, then migrate the table away.
 - **A CLI upgrade changes generated output** (`page.tsx` above all: header, filters, URL state). After
   upgrading, run `pnpm telamonjs generate module --diff`, review the diff, regenerate and commit it with the
   upgrade; `--check` fails until you do. Owned files keep their old shape: compare them with what the new

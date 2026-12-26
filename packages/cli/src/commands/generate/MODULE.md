@@ -287,6 +287,19 @@ well); after a child-only run, `--check` says what is stale:
   would modify packages/shared/prisma/schema.prisma
 ```
 
+## Removing a module
+
+Delete the definition and run without names. Nothing is removed; the run (and
+`--check`) names what is left:
+
+```
+  ⚠ telamonjs/modules/milestones.ts is gone, and what it generated is still here. ...
+      apps/api/src/modules/milestones/generated/milestones.controller.ts
+      packages/shared/prisma/schema.prisma: model Milestone
+      apps/api/src/app.module.ts: MilestonesModule
+      apps/web/src/app/admin/projects/[id]/tabs.ts: milestones
+```
+
 ## Trees, join modules and server columns
 
 Output of the definitions in

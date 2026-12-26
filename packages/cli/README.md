@@ -246,6 +246,12 @@ CLI changed without a regeneration, or when a generated file was edited. A new
 `ref` also changes its parent (the inverse relation in its model, its spec):
 regenerate without names, or name the parent too.
 
+Deleting a definition removes nothing from the app. Every run, `--check` included, names
+what that definition left, by file: the files and the model with its `@generated` header, the other
+side of its relations, its lines in `app.module.ts`, `rbac.ts` (only the codes nothing
+else in the API uses), the menu and the parents' `tabs.ts`. It is a warning: the exit
+code does not change. Messages and your own files beside the generated ones are not listed.
+
 ### Messages
 
 The module's namespace (`title`, `one`, `new`, `description`, `counter`, `fields`, `descriptions`,
