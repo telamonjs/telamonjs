@@ -57,7 +57,7 @@ import {
 import { OpenRow, RowExpandProvider } from './row-expand-parts'
 import { useRowGroups, type RowGroupConfig } from './row-group'
 import { useRowNavigate } from './use-row-navigate'
-import { columnWidth, unsizedColumn } from './column-width'
+import { columnAlign, columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
 import { LIST_LOOK } from './list-look'
 import { ListStatusBar } from './ListStatusBar'
@@ -229,7 +229,7 @@ export function InfiniteList<TData>({
   const isMobile = useIsMobile()
   const cardMode = mobileCards && isMobile
   // A card has little room: the row actions go to the "..." menu, but for `maxInlineMobile` of them
-  const maxInlineMobile = useActionsDisplay(actionsConfig?.display)?.maxInlineMobile
+  const { maxInlineMobile, mobileFullWidth } = useActionsDisplay(actionsConfig?.display) ?? {}
   const rowActionsConfig = useMemo(
     () =>
       cardMode && actionsConfig
@@ -457,6 +457,7 @@ export function InfiniteList<TData>({
   const cellClass = (column: Column<TData, unknown>) =>
     cn(
       LIST_LOOK.cell,
+      columnAlign(column.columnDef).cell,
       isPinnedActions(column) && PINNED_CELL_CLASS,
       expandCellClass(column)
     )
@@ -569,6 +570,7 @@ export function InfiniteList<TData>({
                     rowLabel={rowLabel}
                     cardComponent={cardComponent}
                     actionsBelow={!!maxInlineMobile && !!actionsConfig && showsMainAction(actionsConfig)}
+                    actionsFullWidth={mobileFullWidth}
                   />
                 </div>
               )
@@ -593,6 +595,7 @@ export function InfiniteList<TData>({
                       className={cn(
                         LIST_LOOK.head,
                         uppercaseHeaders && LIST_LOOK.headUppercase,
+                        columnAlign(header.column.columnDef).cell,
                         tableId &&
                           header.column.getCanSort() &&
                           'cursor-pointer select-none hover:text-foreground',
@@ -607,7 +610,7 @@ export function InfiniteList<TData>({
                       }
                     >
                       {header.isPlaceholder ? null : (
-                        <div className='flex items-center gap-1'>
+                        <div className={cn('flex items-center gap-1', columnAlign(header.column.columnDef).head)}>
                           {flexRender(
                             header.column.columnDef.header,
                             header.getContext()

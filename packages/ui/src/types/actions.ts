@@ -248,6 +248,11 @@ export interface ActionsDisplayConfig {
    * record, and delete is too easy to hit. Default: none.
    */
   maxInlineMobile?: number
+  /**
+   * On the cards of `list.mobile: 'cards'`, the actions that `maxInlineMobile` keeps visible share
+   * the full width of the card, beside the "⋯" menu. Default: as wide as their text, at the end.
+   */
+  mobileFullWidth?: boolean
   /** Alignment of actions */
   alignment?: 'left' | 'center' | 'right'
   /** Spacing between actions */

@@ -500,7 +500,7 @@ row with the muted label at the left and the value at the right (up to three), `
 status (a `StatusBadge` cell) in the card's top row, before the "..." menu, and `false` leaves the
 column out. Cells render with the column's own `cell`. Without any `meta.mobile`, the first column
 is the title and the next two are details, with no badge. The card is tight enough for about four
-on a phone screen.
+on a phone screen; a value that does not fit goes to more lines, it is never cut.
 
 If the list keeps its table on phones, `actionsConfig.display.mode: 'auto'` moves every row
 action into the "..." menu below 768px and keeps them inline on larger screens.
@@ -509,7 +509,8 @@ To keep the main action in sight, on the cards and with `mode: 'auto'`, set `dis
 the first action of the row stays a button and the others go to the menu. The first is a custom action
 with `position: 'before'`, else edit. View and delete never take the place while there are other actions: a tap on
 the row already opens the record, and delete is too easy to hit. With only those two, the row shows just the
-menu. On a card, a visible action and the menu get a last line of their own. It can be set for the whole app in
+menu. On a card, a visible action and the menu get a last line of their own; `display.mobileFullWidth: true`
+makes the visible action as wide as the card, easier to hit (give it a `variant` with a border or a color). It can be set for the whole app in
 [`ListDefaultsProvider`](#row-and-header-actions).
 
 ---

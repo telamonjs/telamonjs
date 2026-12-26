@@ -419,8 +419,8 @@ describe('MobileCard', () => {
 
       renderWithProviders(<MobileCard data={longData} columns={mockColumns} />)
 
-      // Should render with truncation (truncate class)
-      expect(screen.getByText('A'.repeat(200))).toBeInTheDocument()
+      // goes to more lines instead of being cut
+      expect(screen.getByText('A'.repeat(200))).toHaveClass('[overflow-wrap:anywhere]')
     })
 
     it('handles special characters in data', () => {

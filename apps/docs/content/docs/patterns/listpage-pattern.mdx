@@ -765,6 +765,18 @@ columns: [
 - Both cut a longer text with an ellipsis. A `cell` that renders blocks (two lines, an avatar and a name)
   cuts its own text: `<div className='truncate'>`.
 
+### Column alignment
+
+`meta.align: 'right'` puts an amount or a count, and its header, at the right, with figures of one width so
+that the digits line up; `'center'` and `'left'` are the others:
+
+```tsx
+{ accessorKey: 'total', header: 'Total', meta: { align: 'right' }, cell: totalCell },
+```
+
+It works in `ListPage`, `DataTable`, `InfiniteList`, `VirtualDataTable` and in the `listFields` of `SubList`. It is
+the cell's `text-align`: a `cell` that returns a flex box aligns its own content. The mobile card does not use it.
+
 ### Columns only in the export
 
 `meta.exportOnly` keeps a column out of the table and in the CSV/Excel/PDF export, so a table that

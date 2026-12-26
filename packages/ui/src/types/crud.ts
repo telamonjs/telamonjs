@@ -132,6 +132,13 @@ export type CrudColumnDef<T> = DistributiveOmit<ColumnDef<T>, 'header'> & {
      * is then its minimum (default 128 px).
      */
     grow?: boolean
+    /**
+     * Alignment of the header and the cells, in every table; the mobile card does not use it.
+     * `'right'` also gives the figures one width (`tabular-nums`), for amounts and counts. It is
+     * the cell's `text-align`: a `cell` that returns a flex box aligns its own content.
+     * Default: left.
+     */
+    align?: 'left' | 'center' | 'right'
   }
 }
 

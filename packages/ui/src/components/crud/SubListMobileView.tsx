@@ -141,7 +141,7 @@ function SubListMobileViewComponent<TData extends Record<string, unknown>>({
                           return (
                             <p
                               key={field.accessorKey || fieldIndex}
-                              className='font-medium text-sm truncate'
+                              className='font-medium text-sm [overflow-wrap:anywhere]'
                             >
                               {value}
                             </p>
@@ -151,7 +151,7 @@ function SubListMobileViewComponent<TData extends Record<string, unknown>>({
                         return (
                           <p
                             key={field.accessorKey || fieldIndex}
-                            className='text-xs text-muted-foreground truncate'
+                            className='text-xs text-muted-foreground [overflow-wrap:anywhere]'
                           >
                             <span className='font-medium text-muted-foreground/80'>
                               <SubListHeaderText header={field.header} />:

@@ -27,7 +27,7 @@ import { getDensityStyles } from './density'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps, SELECTED_ROW_CLASS } from '../row-click'
 import { RowLinkAnchor } from '../row-link-anchor'
 import { useRowNavigate } from '../use-row-navigate'
-import { columnWidth } from '../column-width'
+import { columnAlign, columnWidth } from '../column-width'
 import { ViewMode } from './types'
 import {
   isPinnedActions,
@@ -124,6 +124,7 @@ export function TableDesktopView<TData>({
   const cellClass = (column: Column<TData, unknown>) =>
     cn(
       listLook ? LIST_LOOK.cell : cn('transition-colors whitespace-nowrap', getDensityStyles(viewMode)),
+      columnAlign(column.columnDef).cell,
       listLook && handleCellClass(column),
       // The "..." of Move up and Move down is taller than the other buttons: the row stays as high
       listLook && isPinnedActions(column) && 'h-10 py-1',
@@ -205,6 +206,7 @@ export function TableDesktopView<TData>({
                       listLook
                         ? cn(LIST_LOOK.head, uppercaseHeaders && LIST_LOOK.headUppercase, handleCellClass(header.column))
                         : 'h-12 border-b font-semibold',
+                      columnAlign(header.column.columnDef).cell,
                       header.column.getCanSort() && 'cursor-pointer select-none',
                       isPinnedActions(header.column) &&
                         // the header's tint is on the thead, not on its row
@@ -214,7 +216,7 @@ export function TableDesktopView<TData>({
                     style={columnWidth(header.column.columnDef)}
                     onClick={header.column.getToggleSortingHandler()}
                   >
-                    <div className='flex items-center space-x-2'>
+                    <div className={cn('flex items-center gap-2', columnAlign(header.column.columnDef).head)}>
                       {header.isPlaceholder
                         ? null
                         : flexRender(

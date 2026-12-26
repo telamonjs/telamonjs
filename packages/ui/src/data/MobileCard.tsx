@@ -99,7 +99,7 @@ function columnValue<TData>(col: AnyColumn<TData> | undefined, data: TData): unk
  * - **Actions dropdown:** 3-dot menu in top-right corner
  * - **Selection support:** Click to select with visual ring indicator
  * - **Boolean badges:** Automatic "Sim/Não" badges for boolean values
- * - **Truncation:** Long text automatically truncates with ellipsis
+ * - **Long text:** Goes to more lines, never cut
  * - **Hover effect:** Shadow on hover for better UX
  *
  * **Column Mapping:**
@@ -358,10 +358,10 @@ export function MobileCardImpl<TData, TValue = unknown>({
       <CardHeader className='pb-2'>
         <div className='flex items-start justify-between'>
           <div className='flex-1 min-w-0'>
-            <h3 className='font-semibold text-sm truncate'>{titleValue}</h3>
+            <h3 className='font-semibold text-sm [overflow-wrap:anywhere]'>{titleValue}</h3>
             {subtitleValue && (
               // div, not p: a cell may return a block element
-              <div className='text-xs text-muted-foreground truncate mt-1 empty:hidden'>
+              <div className='text-xs text-muted-foreground mt-1 empty:hidden [overflow-wrap:anywhere]'>
                 {subtitleValue}
               </div>
             )}
@@ -421,7 +421,7 @@ export function MobileCardImpl<TData, TValue = unknown>({
                     {header ?? t('data.fieldFallback', { n: colIdx + 3 })}
                     :
                   </span>
-                  <div className='truncate ml-2 max-w-[60%]'>
+                  <div className='ml-2 max-w-[60%] text-right [overflow-wrap:anywhere]'>
                     {typeof value === 'boolean' ? (
                       <Badge
                         variant={value ? 'default' : 'secondary'}

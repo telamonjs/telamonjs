@@ -52,6 +52,8 @@ export interface InfiniteListCardProps<TData> {
   }>
   /** Actions on a last line of their own: a visible button would take the room of the title */
   actionsBelow?: boolean
+  /** On that line, the visible ones share the width (`display.mobileFullWidth`) */
+  actionsFullWidth?: boolean
 }
 
 /**
@@ -67,6 +69,7 @@ export function InfiniteListCard<TData>({
   rowLabel,
   cardComponent: CustomCard,
   actionsBelow,
+  actionsFullWidth,
 }: InfiniteListCardProps<TData>) {
   const cells = row.getVisibleCells()
   const select = cells.find(c => c.column.id === 'select')
@@ -74,7 +77,15 @@ export function InfiniteListCard<TData>({
   const actions = cells.find(c => c.column.id === 'actions')
 
   const actionsLine = actions && actionsBelow && (
-    <div data-slot='card-actions' className='flex justify-end'>
+    <div
+      data-slot='card-actions'
+      className={cn(
+        'flex justify-end',
+        // the menu keeps its size; a disabled button with a tooltip sits in a span
+        actionsFullWidth &&
+          '[&>div>*:not([aria-haspopup=menu])]:flex-1 [&>div>span>button]:w-full [&>div]:w-full'
+      )}
+    >
       {renderCell(actions)}
     </div>
   )
@@ -121,7 +132,7 @@ export function InfiniteListCard<TData>({
           {title && (
             <div
               data-testid='infinite-list-card-title'
-              className='truncate text-sm font-semibold leading-5'
+              className='text-sm font-semibold leading-5 [overflow-wrap:anywhere]'
             >
               {renderCell(title)}
             </div>
@@ -130,7 +141,7 @@ export function InfiniteListCard<TData>({
             <div
               data-testid='infinite-list-card-subtitle'
               className={cn(
-                'truncate text-xs leading-4 text-muted-foreground',
+                'text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]',
                 // CSS decides what is empty: only the rendered cell knows
                 '[&>:not(:empty)~:not(:empty)]:before:inline-block'
               )}
@@ -150,7 +161,7 @@ export function InfiniteListCard<TData>({
         {badge && (
           <div
             data-testid='infinite-list-card-badge'
-            className='max-w-[45%] shrink-0 truncate'
+            className='max-w-[45%] shrink-0 [overflow-wrap:anywhere]'
           >
             {renderCell(badge)}
           </div>

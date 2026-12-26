@@ -446,11 +446,15 @@ export default function UsersTable({ users }: { users: User[] }) {
   enableSorting: true,             // Allow sorting
   enableHiding: true,              // Allow hiding column
   size: 200,                       // Fixed width in px (default: the content decides)
-  meta: { grow: true },            // Or: takes the width the other columns leave
+  meta: {
+    grow: true,                    // Or: takes the width the other columns leave
+    align: 'right',                // Header and cells: 'left' (default), 'center' or 'right'
+  },
 }
 ```
 
-See [Column widths](/docs/patterns/listpage-pattern#column-widths).
+See [Column widths](/docs/patterns/listpage-pattern#column-widths) and
+[Column alignment](/docs/patterns/listpage-pattern#column-alignment).
 
 **Advanced features:**
 

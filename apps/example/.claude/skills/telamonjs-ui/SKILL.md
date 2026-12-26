@@ -196,13 +196,14 @@ Working example: `src/app/admin/papeis/`; guide: https://telamonjs.com/docs/comp
 **Column widths**: a long text pushes the table sideways. Give that one column `meta: { grow: true }` (it takes
 the width left and ends in an ellipsis), and `size: 110` (px) to a column that must not move. Never set widths
 with a class inside `cell`. A `cell` of blocks needs its own `truncate`.
+Amounts and counts: `meta: { align: 'right' }` (header and cell), not a `text-right` inside `cell`. Recent: check the `.d.ts`.
 
 **On phones** (below 768px): inside `AdminPortal`/`ContentPortal` pass `mobileFill`; the open section
 scrolls by itself, so no scroll wrapper per panel. Cards instead of table rows are opt-in:
 `list.mobile: 'cards'`, with `meta.mobile: 'title' | 'subtitle' | 'detail' | 'badge' | false` on the columns
 (`'badge'`, ui >= 1.51: the status cell in the card's top row; or `cardComponent`); a list that keeps its table
 takes `actionsConfig.display.mode: 'auto'`. Several `'subtitle'` columns share one line, the empty ones left
-out. `display.maxInlineMobile: 1` keeps the first action other than view and delete a button on the phone, outside the "⋯" menu. Recent: check `mobile` in the installed `.d.ts` first.
+out. `display.maxInlineMobile: 1` keeps the first action other than view and delete a button on the phone, outside the "⋯" menu (`display.mobileFullWidth: true`: as wide as the card). Recent: check `mobile` in the installed `.d.ts` first.
 Since ui 1.51 the rest is automatic below 768px, nothing to configure: two-row list toolbar (filters other
 than the status buttons go to a Filters sheet, so `toolbarPrepend` selectors land there), one-line
 `AdminHeader`, full-screen create/edit/view dialogs (no Cancel/Close buttons, the header X closes). Do not

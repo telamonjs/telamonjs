@@ -121,8 +121,8 @@ const isFilled = (node: ReactNode) => node !== undefined && node !== null && nod
 export function CardLine({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className='flex items-baseline justify-between gap-3 text-xs leading-5'>
-      <dt className='shrink-0 text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0 truncate text-right tabular-nums'>{children}</dd>
+      <dt className='max-w-[50%] shrink-0 text-muted-foreground'>{label}</dt>
+      <dd className='min-w-0 text-right tabular-nums [overflow-wrap:anywhere]'>{children}</dd>
     </div>
   )
 }

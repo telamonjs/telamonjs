@@ -35,6 +35,7 @@ import {
 } from '../ui/table'
 import { cn } from '../utils'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
+import { columnAlign } from './column-width'
 
 interface VirtualDataTableProps<TData> {
   data: TData[]
@@ -136,6 +137,7 @@ export function VirtualDataTable<TData>({
                   key={header.id}
                   className={cn(
                     'h-12 border-b bg-muted/50 font-semibold',
+                    columnAlign(header.column.columnDef).cell,
                     header.column.getCanSort() && 'cursor-pointer select-none'
                   )}
                   onClick={header.column.getToggleSortingHandler()}
@@ -177,7 +179,7 @@ export function VirtualDataTable<TData>({
                 )}
               >
                 {row.getVisibleCells().map(cell => (
-                  <TableCell key={cell.id} className='py-2'>
+                  <TableCell key={cell.id} className={cn('py-2', columnAlign(cell.column.columnDef).cell)}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}

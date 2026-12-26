@@ -38,6 +38,7 @@ import {
 import { ConfirmActionDialog } from '../dialog/confirm-action-dialog'
 import { cn } from '../../utils'
 import { TEST_IDS } from '../../utils/test-ids'
+import type { ColumnAlign } from '../../data/column-width'
 import { resolveSubListPath } from '../../utils/sub-list-helpers'
 import { SubListMobileView } from './SubListMobileView'
 import { SubListToolbar } from './sub-list/toolbar'
@@ -53,6 +54,8 @@ export interface SubListField<TData = Record<string, unknown>> {
   accessorKey?: string
   accessorFn?: (row: TData) => unknown
   cell?: (props: { row: Row<TData> }) => React.ReactNode
+  /** `align`: alignment of the header and the cells in the table; `'right'` also gives the figures one width */
+  meta?: { align?: ColumnAlign }
 }
 
 export interface SubListProps<TData = Record<string, unknown>> {
@@ -360,23 +363,30 @@ const SubListComponent = <
           )
         }
 
+        const align = field.meta?.align
         return (
           <Button
             variant='ghost'
             size='sm'
             data-testid={`sub-list-sort-${field.accessorKey || field.id || column.id}`}
-            className='-ml-3 h-8 hover:bg-transparent'
+            className={cn(
+              '-ml-3 h-8 hover:bg-transparent',
+              // the text, not the padding of the button, lines up with the cells
+              align === 'center' && 'ml-0',
+              align === 'right' && '-mr-3 ml-0 flex-row-reverse'
+            )}
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           >
             <span className='text-xs font-medium text-muted-foreground uppercase tracking-wide'>
               <SubListHeaderText header={field.header} />
             </span>
-            <ArrowUpDown className='ml-2 h-3.5 w-3.5 text-muted-foreground/50' />
+            <ArrowUpDown className={cn('h-3.5 w-3.5 text-muted-foreground/50', align === 'right' ? 'mr-2' : 'ml-2')} />
           </Button>
         )
       },
       accessorKey: field.accessorKey,
       accessorFn: field.accessorFn,
+      meta: field.meta,
       cell: ({ row }: { row: Row<TData> }) => {
         // Priority: field.cell -> accessorFn -> accessorKey
         let value: unknown
@@ -397,7 +407,7 @@ const SubListComponent = <
         // Handle boolean fields with Switch (same as SubList)
         if (typeof value === 'boolean') {
           return (
-            <div className='flex items-center gap-2'>
+            <div className='inline-flex items-center gap-2'>
               <div
                 className={cn(
                   'h-2 w-2 rounded-full transition-colors',

@@ -964,7 +964,7 @@ describe('InfiniteList mobile cards', () => {
       expect(label.tagName).toBe('DT')
       expect(label).toHaveClass('text-muted-foreground')
       const value = within(card).getByText('alice@example.com').closest('dd')!
-      expect(value).toHaveClass('text-right', 'truncate')
+      expect(value).toHaveClass('text-right')
       // no meta.mobile: no badge slot
       expect(within(card).queryByTestId('infinite-list-card-badge')).not.toBeInTheDocument()
     })

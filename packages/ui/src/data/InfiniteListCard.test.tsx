@@ -75,6 +75,20 @@ describe('InfiniteListCard', () => {
     expect(parts.filter(part => part.matches(':not(:empty) ~ :not(:empty)'))).toEqual([parts[2]])
   })
 
+  it('no value is cut: a long one goes to more lines', () => {
+    show({
+      columns: [
+        ...columns,
+        { id: 'status', header: 'Status', cell: () => 'Waiting', meta: { mobile: 'badge' } },
+        { id: 'note', header: 'Note', cell: () => 'Ring twice', meta: { mobile: 'detail' } },
+      ],
+    })
+    for (const text of ['A-1', 'Acme', 'Waiting', 'Ring twice']) {
+      expect(screen.getByText(text).closest('.truncate')).toBeNull()
+      expect(screen.getByText(text).closest('[class*="[overflow-wrap:anywhere]"]')).not.toBeNull()
+    }
+  })
+
   it('the expand arrow has a wider touch area in the card', () => {
     show({ expand: { render: () => 'items' } })
     expect(screen.getByRole('button', { name: /^Details/ })).toHaveClass('relative', 'max-md:after:absolute')
@@ -134,6 +148,22 @@ describe('InfiniteListCard', () => {
         show({ actionsConfig: { ...actionsConfig, display }, cardComponent: () => <p>Mine</p> })
         expect(lineOf('row-action-edit-1')).toBe('card-actions')
       })
+    })
+
+    it('mobileFullWidth: the visible actions share the width of the card, here or from the provider; the menu does not', () => {
+      const full = '[&>div>*:not([aria-haspopup=menu])]:flex-1'
+      const line = () => screen.getByTestId('row-action-edit-1').closest('[data-slot=card-actions]')
+      const { unmount } = show({ actionsConfig: { ...actionsConfig, display: { maxInlineMobile: 1 } } })
+      expect(line()).not.toHaveClass(full)
+      unmount()
+      const own = show({ actionsConfig: { ...actionsConfig, display: { maxInlineMobile: 1, mobileFullWidth: true } } })
+      expect(line()).toHaveClass(full)
+      // the menu's button is a mock here, without its aria-haspopup: seen in a browser
+      own.unmount()
+      show({ actionsConfig }, list => (
+        <ListDefaultsProvider actionsDisplay={{ maxInlineMobile: 1, mobileFullWidth: true }}>{list}</ListDefaultsProvider>
+      ))
+      expect(line()).toHaveClass(full)
     })
 
     it("a table row that is not in mode 'auto' keeps its order", () => {

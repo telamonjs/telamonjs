@@ -22,3 +22,22 @@ export function columnWidth({ size, meta }: { size?: number; meta?: unknown }): 
   }
   return size === undefined ? undefined : { width: size, minWidth: size, maxWidth: size, ...cut }
 }
+
+export type ColumnAlign = 'left' | 'center' | 'right'
+
+const ALIGN = {
+  left: { cell: 'text-left', head: undefined },
+  center: { cell: 'text-center', head: 'justify-center' },
+  // The sort arrow goes before the text, which then ends where the numbers do
+  right: { cell: 'text-right tabular-nums', head: 'flex-row-reverse' },
+} as const
+
+/**
+ * The classes of `meta.align`: `cell` for the `td` and the `th`, `head` for the flex row with
+ * the header's text and its sort arrow.
+ * @internal
+ */
+export function columnAlign({ meta }: { meta?: unknown }): { cell?: string; head?: string } {
+  const align = (meta as { align?: ColumnAlign } | undefined)?.align
+  return align ? ALIGN[align] : {}
+}

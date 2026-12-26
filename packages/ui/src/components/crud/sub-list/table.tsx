@@ -19,6 +19,7 @@ import {
 } from '@tanstack/react-table'
 import { useTelamonjsT } from '../../../i18n/use-t'
 import { cn } from '../../../utils'
+import { columnAlign } from '../../../data/column-width'
 import { EmptyState } from '../empty-state'
 
 /**
@@ -63,7 +64,7 @@ function SubListTableComponent<TData extends Record<string, unknown>>({
               className='bg-muted/30 hover:bg-muted/30 border-b border-border/50'
             >
               {headerGroup.headers.map((header: Header<TData, unknown>) => (
-                <TableHead key={header.id} className='py-3'>
+                <TableHead key={header.id} className={cn('py-3', columnAlign(header.column.columnDef).cell)}>
                   {header.isPlaceholder
                     ? null
                     : flexRender(
@@ -96,7 +97,7 @@ function SubListTableComponent<TData extends Record<string, unknown>>({
                 }}
               >
                 {row.getVisibleCells().map((cell: Cell<TData, unknown>) => (
-                  <TableCell key={cell.id} className='py-2'>
+                  <TableCell key={cell.id} className={cn('py-2', columnAlign(cell.column.columnDef).cell)}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
