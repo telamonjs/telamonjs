@@ -7,7 +7,14 @@ import type { ListStatusBarConfig, ToolbarConfig } from '../types/crud'
 /** Only how the toolbar looks: `filters`, `helpTargets` and the like are about one list. */
 type ToolbarDefaults = Pick<
   ToolbarConfig,
-  'actionsMenu' | 'addPosition' | 'showCounter' | 'showRefresh' | 'collapse' | 'search' | 'filtersMenu'
+  | 'actionsMenu'
+  | 'addPosition'
+  | 'showCounter'
+  | 'showRefresh'
+  | 'showColumns'
+  | 'collapse'
+  | 'search'
+  | 'filtersMenu'
 >
 
 export interface ListDefaultsProviderProps {

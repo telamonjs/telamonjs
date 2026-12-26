@@ -10,7 +10,7 @@ const accessorKeyOf = (column: SortableColumn): string | undefined =>
   typeof column.accessorKey === 'string' ? column.accessorKey : undefined
 
 // TanStack 8 derives the id of a dotted accessorKey with every '.' → '_'
-const columnIdOf = (column: SortableColumn): string | undefined =>
+export const columnIdOf = (column: SortableColumn): string | undefined =>
   column.id ?? accessorKeyOf(column)?.replace(/\./g, '_')
 
 // ponytail: top-level columns only; group columns (`columns: [...]`) are not

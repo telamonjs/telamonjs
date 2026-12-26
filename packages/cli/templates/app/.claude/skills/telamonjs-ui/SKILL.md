@@ -308,7 +308,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   list's button, `list.onAdd: () => ...` (no `dialogs.create` needed, `permissions.create` still applies). Recent: check the `.d.ts`.
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh`,
   `search: { width: 'lg' | 'fill' }`, `filtersMenu` (phone: one "Filters" button holds the status buttons too, with
-  "Clear" and "Show N") and `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
+  "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay) and
+  `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the status bar (`statusBar={{ count, allLoaded, separator }}`, or `list.statusBar`) and the look of the tables: `frame={false}` (paginated tables without border and card background) and
   `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written).
   A list with `list.reorder` looks like the infinite ones, status bar included; `list.frame: true` gives it the paginated table's look.

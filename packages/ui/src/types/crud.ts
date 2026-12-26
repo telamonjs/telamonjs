@@ -285,6 +285,13 @@ export interface ToolbarConfig {
    */
   showAdd?: boolean
   /**
+   * A "Columns" button where the user hides columns: in the table, in the cards of a phone and in
+   * the export. The choice is kept per table (`tableId`) until the page reloads. A column with
+   * `enableHiding: false`, the selection and the actions always show. Default: `false`; the toolbar
+   * of a standalone paginated table has its own.
+   */
+  showColumns?: boolean
+  /**
    * Where the create button sits on desktop: `'start'` (default) before refresh and the "⋯"
    * menu, `'end'` after them, as the last control of the row. On phones it is always the last one.
    */

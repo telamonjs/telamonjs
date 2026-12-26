@@ -58,6 +58,7 @@ const storeSorting = vi.hoisted(() => ({
   setSorting: vi.fn(),
 }))
 vi.mock('../stores/datatable-store', () => ({
+  useTableColumnVisibility: () => ({}),
   useTableSorting: () => storeSorting.current,
   useDataTableActions: () => ({
     setSorting: storeSorting.setSorting,

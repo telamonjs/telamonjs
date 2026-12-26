@@ -68,9 +68,9 @@ import { useTelamonjsT } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { HeadingLevel } from '../ui/heading-level'
 import { SkeletonTable } from '../components/skeletons/SkeletonTable'
-import { useTableSorting, useDataTableActions } from '../stores/datatable-store'
+import { useTableColumnVisibility, useTableSorting, useDataTableActions } from '../stores/datatable-store'
 import type { SortField } from '../types/pagination'
-import { resolveSortColumnId } from './datatable/sort-field'
+import { columnIdOf, resolveSortColumnId } from './datatable/sort-field'
 import {
   isPinnedActions,
   PINNED_BOX_CLASS,
@@ -274,6 +274,9 @@ export function InfiniteList<TData>({
     [storeSorting, columns]
   )
 
+  // Hidden in the column chooser (`toolbar.showColumns`), kept beside the sort
+  const columnVisibility = useTableColumnVisibility(tableId ?? '')
+
   const handleSortingChange = useCallback(
     (updater: Updater<SortingState>) => {
       if (!tableId) return
@@ -296,7 +299,7 @@ export function InfiniteList<TData>({
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row: TData) =>
       (row as Record<string, unknown>).id?.toString() ?? '',
-    state: { sorting, rowSelection },
+    state: { sorting, rowSelection, columnVisibility },
     manualSorting: true,
     onSortingChange: tableId ? handleSortingChange : undefined,
     enableMultiSort: false,
@@ -403,7 +406,7 @@ export function InfiniteList<TData>({
     return (
       <div className={cn('flex-1 min-h-0 overflow-hidden', className)}>
         <Table>
-          <SkeletonTable columns={columns} rows={10} />
+          <SkeletonTable columns={columns.filter(c => columnVisibility[columnIdOf(c) ?? ''] !== false)} rows={10} />
         </Table>
       </div>
     )

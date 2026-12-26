@@ -17,7 +17,7 @@ import {
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Badge } from '../../ui/badge'
-import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
+import { ColumnChooser } from '../ColumnChooser'
 import {
   Dialog,
   DialogContent,
@@ -394,8 +394,17 @@ export function TableToolbar<TData, TValue>({
 
           {/* Column visibility */}
           {enableColumnVisibility && currentViewMode === 'table' && (
-            <Popover>
-              <PopoverTrigger asChild>
+            <ColumnChooser
+              columns={table
+                .getAllColumns()
+                .filter(column => column.getCanHide())
+                .map(column => ({
+                  id: column.id,
+                  label: getColumnLabel(column.columnDef) ?? column.id,
+                  visible: column.getIsVisible(),
+                }))}
+              onToggle={(id, visible) => table.getColumn(id)?.toggleVisibility(visible)}
+              trigger={
                 <Button
                   variant='outline'
                   size='sm'
@@ -406,44 +415,8 @@ export function TableToolbar<TData, TValue>({
                   <Eye className='h-4 w-4' />
                   <span className='ml-1.5'>{t('list.columns')}</span>
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align='end' className='w-[200px]'>
-                <div className='space-y-2'>
-                  <h4 className='font-medium leading-none'>
-                    {t('list.columnVisibility')}
-                  </h4>
-                  <div className='space-y-2'>
-                    {table
-                      .getAllColumns()
-                      .filter(column => column.getCanHide())
-                      .map(column => {
-                        return (
-                          <div
-                            key={column.id}
-                            className='flex items-center space-x-2'
-                          >
-                            <input
-                              type='checkbox'
-                              id={column.id}
-                              checked={column.getIsVisible()}
-                              onChange={e =>
-                                column.toggleVisibility(e.target.checked)
-                              }
-                              className='h-4 w-4'
-                            />
-                            <label
-                              htmlFor={column.id}
-                              className='text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
-                            >
-                              {getColumnLabel(column.columnDef) ?? column.id}
-                            </label>
-                          </div>
-                        )
-                      })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+              }
+            />
           )}
 
           {/* Header Actions */}

@@ -37,12 +37,17 @@ import {
   SheetTrigger,
 } from '../../ui/sheet'
 import {
+  Columns3,
   Download,
   MoreHorizontal,
   RefreshCw,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
+import { ColumnChooser } from '../../data/ColumnChooser'
+import { getColumnLabel } from '../../data/column-label'
+import { columnIdOf } from '../../data/datatable/sort-field'
+import { useDataTableActions, useTableColumnVisibility } from '../../stores/datatable-store'
 import { resolveColumns } from './resolve-columns'
 import { ToolbarFilterSelect } from './ToolbarFilterSelect'
 import type { ActiveFilterChip } from './types'
@@ -98,6 +103,8 @@ interface ListPageToolbarProps<TData> {
   list: ListConfig<TData>
   /** `query.queryKey` of the list: the options of a filter with `loadOptions` are cached under it */
   queryKey?: QueryKey
+  /** Where the hidden columns are kept (`toolbar.showColumns`) */
+  tableId?: string
   /** Custom React content to render BEFORE search (e.g. DateRange picker) */
   toolbarPrepend?: ReactNode
   /** Custom React content to render after filters, before Spacer */
@@ -147,6 +154,7 @@ const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur(
 export function ListPageToolbar<TData>({
   list,
   queryKey = [],
+  tableId = '',
   toolbarPrepend,
   toolbarContent,
   localSearch,
@@ -211,10 +219,41 @@ export function ListPageToolbar<TData>({
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false)
   // `onExport` alone shows the menu too (the app exports; no rows needed)
   const exportEnabled = Boolean(list.enableExport || list.onExport)
-  const exportColumns = useMemo(
-    () => (exportEnabled ? resolveColumns(list.columns, text) : []),
-    [exportEnabled, list.columns, text]
+  const showColumns = list.toolbar?.showColumns === true
+  const hidden = useTableColumnVisibility(tableId)
+  const { setColumnVisibility } = useDataTableActions(tableId)
+  const columns = useMemo(
+    () => (exportEnabled || showColumns ? resolveColumns(list.columns, text) : []),
+    [exportEnabled, showColumns, list.columns, text]
   )
+  const exportColumns = useMemo(
+    () => (showColumns ? columns.filter(c => hidden[columnIdOf(c) ?? ''] !== false) : columns),
+    [showColumns, columns, hidden]
+  )
+  const columnChooser = (className: string, withText: boolean) =>
+    showColumns && (
+      <ColumnChooser
+        columns={columns.flatMap(c => {
+          const id = columnIdOf(c)
+          if (!id || c.enableHiding === false || (c.meta as { exportOnly?: boolean } | undefined)?.exportOnly) return []
+          return [{ id, label: getColumnLabel(c) ?? id, visible: hidden[id] !== false }]
+        })}
+        onToggle={(id, visible) => setColumnVisibility({ ...hidden, [id]: visible })}
+        trigger={
+          <Button
+            variant='outline'
+            size='sm'
+            className={className}
+            aria-label={t('list.columns')}
+            title={withText ? undefined : t('list.columns')}
+            data-testid='toolbar-columns'
+          >
+            <Columns3 className='h-4 w-4' />
+            {withText && <span className='ml-1.5'>{t('list.columns')}</span>}
+          </Button>
+        }
+      />
+    )
   // "No filter" choice: `allValue` when declared, else the first option
   const resetOf = (f: ToolbarFilterConfig) =>
     f.allValue ?? f.options[0]?.value ?? ''
@@ -532,6 +571,8 @@ export function ListPageToolbar<TData>({
               {counterBeside && mobileCounter}
             </div>
 
+            {columnChooser(iconButton, false)}
+
             {exportEnabled &&
               !actionsMenu &&
               exportMenuNode(
@@ -778,6 +819,8 @@ export function ListPageToolbar<TData>({
               loading={loading}
             />
           )}
+
+          {columnChooser(cn('h-8 shrink-0', desktopMenu && 'w-8 p-0'), !desktopMenu)}
 
           {/* Export (Excel/CSV/PDF, locale-aware) — the TabToolbar path had none since
             infinite became the default; DataTable's paginated toolbar always had it. */}

@@ -3425,8 +3425,15 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
 | `toolbar.addPosition` | `list.toolbar` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
+| `toolbar.showColumns` | `list.toolbar` | A "Columns" button where the user hides columns (see below) |
 | `toolbar.filtersMenu` | `list.toolbar` | On a phone, one "Filters" button for every filter (see below) |
 | `toolbar.search.width` | `list.toolbar` | On desktop, a wider search: `'lg'`, or `'fill'` for the free space of the row (default `'md'`) |
+
+With `showColumns: true` the user chooses the columns of an infinite list, as in a paginated table. A
+hidden column leaves the table, the cards of a phone and the exported file; one with `meta.exportOnly`
+stays in the file. The choice is kept per table (its `tableId`, else the route) while the app is open: it
+survives a change of page, not a reload. `enableHiding: false` keeps a column out of the chooser (the
+title of the card, say); the selection and the actions never hide.
 
 With `filtersMenu: true`, the status buttons leave the bar of the phone and join the other filters in
 the sheet of the "Filters" button; the active one shows as a chip under the bar. At the bottom of the
@@ -11222,6 +11229,7 @@ The same provider takes `toolbar`, how every `ListPage` toolbar looks:
 | --- | --- |
 | `actionsMenu` | Export and Refresh in one "⋯" menu |
 | `addPosition` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
+| `showColumns` | `true` adds a "Columns" button where the user hides columns |
 | `filtersMenu` | On a phone, one "Filters" button for every filter, with "Clear" and "Show 42 results" under them |
 | `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
 | `search: { width }` | Width of the search on a desktop: `'md'` (default), `'lg'`, or `'fill'` for the free space of the row. It gives the extra width back before any button collapses |
