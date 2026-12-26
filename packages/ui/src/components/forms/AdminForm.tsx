@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'reac
 import { whileSaving } from '../../hooks/leave-guard'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { MobileDialogContext, useInMobileDialog } from '../dialog/mobile-fullscreen'
+import { ConfirmActionDialog } from '../dialog/confirm-action-dialog'
 import { useScrollableNav } from '../../hooks/use-scrollable-nav'
 import {
   FieldErrors,
@@ -40,6 +41,7 @@ import type {
   FormField,
   FormActionResult,
   AdminFormProps,
+  ConfirmSaveConfig,
   DialogSubmitAction,
 } from '../../types/forms/admin-form'
 
@@ -49,6 +51,7 @@ export type {
   FormSection,
   FormActionResult,
   AdminFormProps,
+  ConfirmSaveConfig,
   DialogSubmitAction,
   IOption,
   CrudListingFn,
@@ -267,6 +270,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   validation,
   onSuccess,
   submitActions,
+  confirmSave,
   id,
   grid,
   useTabs,
@@ -297,6 +301,10 @@ export function AdminForm<T extends Record<string, unknown>>({
   const submittingRef = useRef<{ action?: DialogSubmitAction<T> } | null>(null)
   // The button of the last submit (index in `extraSubmits`), for the spinner
   const [pressed, setPressed] = useState<number | undefined>()
+  // `confirmSave`: the question on screen, kept while it closes
+  const [asked, setAsked] = useState<{ open: boolean; question: ConfirmSaveConfig; answer: (yes: boolean) => void }>()
+  const ask = (question: ConfirmSaveConfig) =>
+    new Promise<boolean>(resolve => setAsked({ open: true, question, answer: resolve }))
   const [currentSectionIndex, setCurrentSectionIndex] = useState(
     activeTab ? parseInt(activeTab) : 0
   )
@@ -527,6 +535,12 @@ export function AdminForm<T extends Record<string, unknown>>({
       hiddenFieldNames
     ) as FieldValues
 
+    const question = confirmSave?.(values)
+    if (question && !(await ask(question))) {
+      submittingRef.current = null
+      return
+    }
+
     const handleFormSubmission = async () => {
       try {
         let result: FormActionResult<T> | void
@@ -734,6 +748,20 @@ export function AdminForm<T extends Record<string, unknown>>({
     [fields, text, boxedSwitches]
   )
   const sectionHeadingId = useId()
+
+  const saveQuestion = asked && (
+    <ConfirmActionDialog
+      {...asked.question}
+      open={asked.open}
+      // the form shows the progress and the error, so it closes at once
+      onConfirm={() => asked.answer(true)}
+      onOpenChange={() => {
+        // after a yes, this no is not heard
+        asked.answer(false)
+        setAsked({ ...asked, open: false })
+      }}
+    />
+  )
 
   // Tabbed layout (multi-section with tabs)
   if (renderSections && renderSections.length > 1 && useTabs) {
@@ -975,6 +1003,7 @@ export function AdminForm<T extends Record<string, unknown>>({
             />
           </div>
         </form>
+        {saveQuestion}
       </FormProvider>
     )
   }
@@ -1114,6 +1143,7 @@ export function AdminForm<T extends Record<string, unknown>>({
             </div>
           )}
         </form>
+        {saveQuestion}
       </FormProvider>
     </div>
   )

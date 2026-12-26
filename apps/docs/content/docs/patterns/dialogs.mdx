@@ -93,6 +93,7 @@ first open, so a list that never opens one never pays for the form code.
 | `buttonIcons` | create, edit, view | `false` takes the icons off Cancel and the submit button (in `view`, the section forms of the portal). Default: the app's, set on `DialogDefaultsProvider`, else `true` |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
 | `submitActions` | create | More submit buttons ("Publish", "Save and new") — see [More submit buttons](#more-submit-buttons-submitactions) |
+| `confirmSave` | create, edit | A question before saving, for some values — see [A question before saving](#a-question-before-saving-confirmsave) |
 | `urlDefaults` | create | The fields a link may fill — see [A link that fills the form](#a-link-that-fills-the-form-urldefaults) |
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
 | `renderContent` | view | The dialog body |
@@ -504,6 +505,35 @@ pressed button shows the spinner.
 - `keepOpen` refreshes the list and starts a new form: the default values, the focus on the first
   field, and a message (the mutation's `message`, else "Item created").
 - `permission` hides the button, checked like the actions of the list.
+
+### A question before saving (`confirmSave`)
+
+"This also changes the open invoices. Go on?", only when it does:
+
+```tsx
+edit: {
+  title: 'Edit customer',
+  confirmSave: (values, customer) =>
+    values.plan !== customer.plan && customer.openInvoices > 0
+      ? {
+          title: msg('customers.changePlan'),
+          description: msg('customers.openInvoicesToo', { count: customer.openInvoices }),
+          confirmText: msg('customers.changeBoth'),
+        }
+      : null,
+}
+```
+
+- It runs after the validation and before the request, with the values about to be sent and, in `edit`, the
+  record: what `getForEdit` answered over the row of the list. `null` or `undefined` saves without asking.
+- `create` takes it too, without the record. The `values` of the pressed `submitActions` are among the values.
+- Confirming closes the question and saves, with the progress and the errors in the form. Cancel sends
+  nothing, and the form is as it was, with the focus back on the button.
+- The object takes `title`, `description`, `subtitle`, `body` (JSX), `variant`, `icon`, `iconColor`, `size`,
+  `confirmText` and `cancelText` of [ConfirmActionDialog](/docs/components/confirm-action-dialog), and follows
+  `confirmHeader`. A value to ask for, such as a reason, is a field of the form.
+- `CreateDialog` and `EditDialog` have the same prop; so do `AdminForm`, `CreateForm` and `EditForm`, where it
+  gets the values alone. The section forms of a portal view save through `onSaveSection` and do not ask.
 
 Give each section an `icon` and an optional `description` — they show up in the tabs:
 

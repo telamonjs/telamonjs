@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { CreateForm } from '../forms/CreateForm'
 import type { DialogSubmitAction, FormSection, FormActionResult } from '../forms/AdminForm'
+import type { ConfirmSaveConfig } from '../../types/forms/admin-form'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
 import { DialogDirtyContext } from '../../hooks/leave-guard'
@@ -91,6 +92,8 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   onSuccess?: () => void | Promise<void>
   /** Optional custom submit button text (default: "Criar") */
   submitText?: string
+  /** A question before saving, only when it answers one (see `dialogs.create.confirmSave`) */
+  confirmSave?: (values: Record<string, unknown>) => ConfirmSaveConfig | null | undefined
   /** More submit buttons, before the main one (see `dialogs.create.submitActions`) */
   submitActions?: DialogSubmitAction<T>[]
   /** Extra dialog className, merged over the `size` preset (and applied to the mobile Sheet minus w-/h- utilities) */
@@ -177,6 +180,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   helpKey: helpKeyProp,
   onSuccess,
   submitText,
+  confirmSave,
   submitActions,
   dialogClassName,
   dialogHeight,
@@ -320,6 +324,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
             onSubmitValues={onSubmitValues}
             validation={validation}
             submitText={resolvedSubmitText}
+            confirmSave={confirmSave}
             submitActions={submitActions}
             onSuccess={handleSuccess}
             defaultValues={defaultValues as Partial<T>}

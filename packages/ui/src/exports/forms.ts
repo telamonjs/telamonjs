@@ -22,6 +22,7 @@ export type {
   FormField as AdminFormField,
   FormSection,
   FormActionResult,
+  ConfirmSaveConfig,
   DialogSubmitAction,
   AdminFormProps,
   IOption,

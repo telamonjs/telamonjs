@@ -20,6 +20,8 @@ export interface CreateFormProps<T = Record<string, unknown>> {
   cancelAction?: () => void
   validation?: z.ZodType
   onSuccess?: AdminFormProps<T>['onSuccess']
+  /** See `AdminFormProps.confirmSave` */
+  confirmSave?: AdminFormProps<T>['confirmSave']
   /** @internal CreateDialog's */
   submitActions?: AdminFormProps<T>['submitActions']
   grid?: string
@@ -73,6 +75,7 @@ export function CreateForm<T extends Record<string, unknown>>({
   cancelAction,
   validation,
   onSuccess,
+  confirmSave,
   submitActions,
   grid,
   useTabs = false, // Default false to simplify creation
@@ -213,6 +216,7 @@ export function CreateForm<T extends Record<string, unknown>>({
       cancelAction={cancelAction}
       validation={validation}
       onSuccess={onSuccess}
+      confirmSave={confirmSave}
       submitActions={submitActions}
       grid={grid}
       useTabs={useTabs}

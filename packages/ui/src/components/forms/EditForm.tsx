@@ -1,7 +1,7 @@
 'use client'
 
 import { AdminForm } from './AdminForm'
-import type { FormField, FormSection, FormActionResult } from './AdminForm'
+import type { AdminFormProps, FormField, FormSection, FormActionResult } from './AdminForm'
 import { z } from 'zod'
 import { useMemo, useEffect } from 'react'
 import { hasNestedStructure } from '../../utils/form-data-converter'
@@ -22,6 +22,8 @@ export interface EditFormProps<T = Record<string, unknown>> {
   cancelAction?: () => void
   validation?: z.ZodType
   onSuccess?: (result: FormActionResult<T>) => void | Promise<void>
+  /** See `AdminFormProps.confirmSave` */
+  confirmSave?: AdminFormProps<T>['confirmSave']
   grid?: string
   useTabs?: boolean
   /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
@@ -89,6 +91,7 @@ export function EditForm<T extends Record<string, unknown>>({
   cancelAction,
   validation,
   onSuccess,
+  confirmSave,
   grid,
   useTabs = true,
   sectionTitles,
@@ -153,6 +156,7 @@ export function EditForm<T extends Record<string, unknown>>({
       cancelAction={cancelAction}
       validation={validation}
       onSuccess={onSuccess}
+      confirmSave={confirmSave}
       grid={grid}
       useTabs={useTabs}
       sectionTitles={sectionTitles}

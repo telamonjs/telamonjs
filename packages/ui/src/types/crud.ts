@@ -73,7 +73,7 @@ import type { ListQueryParams, PaginatedResponse, SortField } from './pagination
 import type { ExportFormat } from '../data/ExportMenu'
 import type { CsvDelimiter } from '../data/exportUtils'
 import type { ExportColumn } from '../components/export/ExportButtons'
-import type { FormSection } from './forms/admin-form'
+import type { ConfirmSaveConfig, FormSection } from './forms/admin-form'
 import type { DialogHeaderConfig } from './dialog-header'
 import type { DialogSize, DialogHeight } from '../utils/spacing'
 import type { DialogSubmitAction, FormActionResult } from '../components/forms/AdminForm'
@@ -876,8 +876,30 @@ export interface DialogConfig<T> {
   }
 }
 
+/** The edit dialog: every `DialogConfig` option and its own. */
+export interface EditDialogConfig<T> extends DialogConfig<T> {
+  /**
+   * A question before saving, only when it answers one: called with the values about to be sent
+   * and the record, after the validation and before the request. Cancel sends nothing and leaves
+   * the form as it was.
+   *
+   * @example
+   * ```typescript
+   * confirmSave: (values, item) =>
+   *   values.plan !== item.plan ? { title: msg('customers.changePlan'), description: msg('customers.openInvoicesToo') } : null
+   * ```
+   */
+  confirmSave?: (values: Record<string, unknown>, item: T) => ConfirmSaveConfig | null | undefined
+}
+
 /** The create dialog: every `DialogConfig` option and its own. */
 export interface CreateDialogConfig<T, TResult = T> extends DialogConfig<T> {
+  /**
+   * A question before saving, only when it answers one: called with the values about to be sent
+   * (those of the pressed `submitActions` included), after the validation and before the request.
+   * Cancel sends nothing and leaves the form as it was.
+   */
+  confirmSave?: (values: Record<string, unknown>) => ConfirmSaveConfig | null | undefined
   /**
    * More submit buttons, before the main one: "Publish" (`values`), "Save and open"
    * (`onSuccess`), "Save and new" (`keepOpen`). Enter submits with the main one.
@@ -901,7 +923,7 @@ export interface DialogsConfig<T, TResult = T> {
   /** View dialog configuration */
   view?: DialogConfig<T>
   /** Edit dialog configuration */
-  edit?: DialogConfig<T>
+  edit?: EditDialogConfig<T>
   /** Create dialog configuration */
   create?: CreateDialogConfig<T, TResult>
 }

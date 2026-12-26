@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FieldType } from '../../field-system/field-registry'
 import type { I18nText } from '../../i18n/msg'
 import type { DateLimit } from '../../field-system/date-limits'
+import type { ConfirmActionDialogProps } from '../../components/dialog/confirm-action-dialog'
 import type { SubListField } from '../../components/crud/sub-list'
 
 // ============================================================================
@@ -399,6 +400,26 @@ export interface DialogSubmitAction<T = Record<string, unknown>, TResult = T> {
 }
 
 /**
+ * The question of `confirmSave`: the texts and the look of a `ConfirmActionDialog`. The buttons are
+ * its own: confirming saves, and anything else goes back to the form.
+ *
+ * @category Forms
+ */
+export type ConfirmSaveConfig = Pick<
+  ConfirmActionDialogProps,
+  | 'title'
+  | 'description'
+  | 'subtitle'
+  | 'body'
+  | 'icon'
+  | 'iconColor'
+  | 'variant'
+  | 'size'
+  | 'confirmText'
+  | 'cancelText'
+>
+
+/**
  * AdminFormProps - Configuration for AdminForm component
  *
  * @category Forms
@@ -443,6 +464,13 @@ export interface AdminFormProps<T = Record<string, unknown>> {
     /** The one of `submitActions` that was pressed */
     submitAction?: DialogSubmitAction<T>
   ) => void | Promise<void>
+
+  /**
+   * A question before saving, only when it answers one: called with the values about to be sent,
+   * after the validation and before the request, whichever the button. Cancel sends nothing and
+   * leaves the form as it was.
+   */
+  confirmSave?: (values: Record<string, unknown>) => ConfirmSaveConfig | null | undefined
 
   /**
    * Submit buttons before the main one. `values` and `permission` are the form's work;

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { EditForm } from '../forms/EditForm'
 import type { FormSection, FormActionResult } from '../forms/AdminForm'
+import type { ConfirmSaveConfig } from '../../types/forms/admin-form'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { useDialogData } from '../../hooks/useDialogData'
 import { DialogDirtyContext } from '../../hooks/leave-guard'
@@ -132,6 +133,11 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
   headerRow?: T
   /** Optional callback after successful update (called before dialog closes) */
   onSuccess?: () => void | Promise<void>
+  /**
+   * A question before saving, only when it answers one (see `dialogs.edit.confirmSave`). `item` is
+   * the record the header shows: the fetched one over `headerRow`, or `headerData`.
+   */
+  confirmSave?: (values: Record<string, unknown>, item: T) => ConfirmSaveConfig | null | undefined
   /** Optional custom submit button text (default: common.save, "Salvar") */
   submitText?: string
   /** Extra dialog className, merged over the `size` preset (and applied to the mobile Sheet minus w-/h- utilities) */
@@ -250,6 +256,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   headerData,
   headerRow,
   onSuccess,
+  confirmSave,
   submitText,
   dialogClassName,
   dialogHeight,
@@ -398,6 +405,7 @@ export function EditDialog<T extends Record<string, unknown>>({
           submitText={resolvedSubmitText}
           cancelAction={handleCancel}
           onSuccess={handleSuccess}
+          confirmSave={confirmSave && (values => confirmSave(values, headerSource ?? data))}
           useTabs={effectiveUseTabs}
           sectionTitles={sectionTitles}
           buttonIcons={buttonIcons}

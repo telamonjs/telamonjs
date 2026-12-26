@@ -107,6 +107,7 @@ export function CrudEditDialog<TData>({
         buttonIcons={edit.buttonIcons}
         lockedFields={edit.lockedFields}
         onFieldChange={form?.onFieldChange}
+        confirmSave={edit.confirmSave}
         onSuccess={onSuccess}
       />
     </Suspense>

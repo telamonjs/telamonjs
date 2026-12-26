@@ -311,6 +311,7 @@ export function ListPageDialogs<TData>({
             title={resolveDialogTitle(dialogs.create.title, text)}
             description={text(dialogs.create.description)}
             submitText={text(dialogs.create.submitText)}
+            confirmSave={dialogs.create.confirmSave}
             submitActions={submitActions}
             renderHeader={
               // CreateDialog headers render without item data
