@@ -15,7 +15,7 @@ import type { RowExpandConfig } from '../row-expand'
 export type DataTableExportMenuProps<TData> = Partial<
   Pick<
     ExportMenuProps<TData>,
-    'loadAll' | 'allCount' | 'onServerExport' | 'formats' | 'filename'
+    'loadAll' | 'allCount' | 'onServerExport' | 'formats' | 'filename' | 'delimiter'
   >
 >
 

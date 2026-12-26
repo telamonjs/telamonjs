@@ -146,6 +146,18 @@ describe('exportUtils', () => {
       )
     })
 
+    it('delimiter: `;` separates, and is what gets quoted', async () => {
+      const { blobs } = captureDownloads()
+      const columns: ColumnDef<{ a: string; b: string }>[] = [
+        { header: 'A', accessorKey: 'a' },
+        { header: 'B', accessorKey: 'b' },
+      ]
+      exportToCSV([{ a: 'x; y', b: 'x, y' }], columns, 'x', { ...base, delimiter: ';' })
+      expect(await readBlob(blobs[0] as Blob)).toBe('\uFEFFA;B\r\n"x; y";x, y')
+      exportToCSV([{ a: 'x; y', b: 'x, y' }], columns, 'x', base)
+      expect(await readBlob(blobs[1] as Blob)).toBe('\uFEFFA,B\r\nx; y,"x, y"')
+    })
+
     it('neutralizes text cells a spreadsheet would read as a formula; numbers stay as they are', async () => {
       const { blobs } = captureDownloads()
       const values = ['=1+1', '+1+1', '-1+1', '@SUM(1,1)', '\t=1+1', '\r=1+1', -5, '-12.50', '+55', 'ok']

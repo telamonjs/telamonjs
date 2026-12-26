@@ -473,6 +473,7 @@ Types:
 - `CrudPermissions` (type)
 - `CrudScope` (type)
 - `CrudViewDialogProps` (type)
+- `CsvDelimiter` (type)
 - `CustomAction` (type)
 - `DashboardFullscreenProps` (type)
 - `DashboardGridProps` (type)

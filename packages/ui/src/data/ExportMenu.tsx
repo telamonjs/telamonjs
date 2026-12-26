@@ -33,7 +33,8 @@ import {
 } from '../ui/dropdown-menu'
 import { ColumnDef } from '@tanstack/react-table'
 // Type-only: exportUtils (and the jspdf peer behind it) loads on demand in handleExport
-import type { PDFExportOptions } from './exportUtils'
+import type { CsvDelimiter, PDFExportOptions } from './exportUtils'
+import { useListDefaults } from '../providers/ListDefaultsProvider'
 import { MissingPeerError } from './missing-peer'
 import { toast } from 'sonner'
 
@@ -58,6 +59,8 @@ export interface ExportMenuProps<T> {
   sheetName?: string
   /** Append `_YYYY-MM-DD` to the filename, once (default `true`). */
   appendDate?: boolean
+  /** What separates the fields of the CSV. Default: the one of `ListDefaultsProvider`, else `,`. */
+  delimiter?: CsvDelimiter
   pdfOptions?: Omit<
     PDFExportOptions,
     'filename' | 't' | 'locale' | 'sheetName' | 'appendDate'
@@ -112,6 +115,7 @@ export function ExportMenu<T>({
   formats = ['excel', 'csv', 'pdf'],
   sheetName,
   appendDate,
+  delimiter,
   pdfOptions = {},
   onExport,
   loadAll,
@@ -128,6 +132,7 @@ export function ExportMenu<T>({
 }: ExportMenuProps<T>) {
   const t = useTelamonjsT()
   const locale = useLocale()
+  const { exportDelimiter } = useListDefaults()
   const [isExporting, setIsExporting] = useState(false)
   // The running `loadAll`: cancelled from its toast, or when the menu unmounts
   const loadAllRef = useRef<AbortController | null>(null)
@@ -259,7 +264,10 @@ export function ExportMenu<T>({
           })
           break
         case 'csv':
-          exportToCSV(dataToExport, columns, filename, common)
+          exportToCSV(dataToExport, columns, filename, {
+            ...common,
+            delimiter: delimiter ?? exportDelimiter ?? ',',
+          })
           break
         case 'pdf':
           await exportToPDF(dataToExport, columns, filename, {

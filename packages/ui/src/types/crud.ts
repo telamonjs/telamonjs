@@ -71,6 +71,7 @@ import type { UrlWriteOptions } from '../hooks/useUrlSync'
 import type { ActionConfig, DataTableActionsConfig } from './actions'
 import type { ListQueryParams, PaginatedResponse, SortField } from './pagination'
 import type { ExportFormat } from '../data/ExportMenu'
+import type { CsvDelimiter } from '../data/exportUtils'
 import type { ExportColumn } from '../components/export/ExportButtons'
 import type { FormSection } from './forms/admin-form'
 import type { DialogHeaderConfig } from './dialog-header'
@@ -468,6 +469,11 @@ export interface ListConfig<T> {
   exportAll?: boolean | ExportAllOptions
   /** Formats the export menu offers (default: Excel, CSV, PDF) */
   exportFormats?: ExportFormat[]
+  /**
+   * What separates the fields of the exported CSV. `';'` opens in columns in an Excel whose decimal mark is
+   * the comma. Default: the one of `ListDefaultsProvider`, else `','`.
+   */
+  exportDelimiter?: CsvDelimiter
   /**
    * App-side export, e.g. a file the server generates from the same query: the menu lists
    * `exportFormats` only and calls this with the list's current query. Wins over `exportAll`;

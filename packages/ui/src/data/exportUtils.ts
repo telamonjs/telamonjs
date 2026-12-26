@@ -13,6 +13,9 @@ import { writeXlsx } from './xlsx-writer'
 import { MissingPeerError, isModuleNotFound } from './missing-peer'
 import type { ExportColumn } from '../components/export/ExportButtons'
 
+/** What separates the fields of an exported CSV. */
+export type CsvDelimiter = ',' | ';'
+
 export interface ExportOptions {
   includeHiddenColumns?: boolean
   filename?: string
@@ -23,6 +26,8 @@ export interface ExportOptions {
    * the filename already ends with a date.
    */
   appendDate?: boolean
+  /** What separates the fields of a CSV (default `,`). `;` is what Excel expects where the comma is the decimal mark. */
+  delimiter?: CsvDelimiter
   /** i18n translator (telamonjs.*) — required, no pt-BR literal fallback. */
   t: ReturnType<typeof useTelamonjsT>
   /** Active locale (e.g. from `useLocale()`), used to format exported cell values (dates). */
@@ -71,15 +76,15 @@ function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url))
 }
 
-/** RFC 4180 field: quoted when it holds a delimiter, quote, line break, BOM or edge space. */
-function csvField(value: unknown): string {
+/** RFC 4180 field: quoted when it holds the delimiter, quote, line break, BOM or edge space. */
+function csvField(value: unknown, delimiter: CsvDelimiter): string {
   let text = String(value)
   // Spreadsheets run a text cell starting with = + - @ tab or CR as a formula; a leading '
   // keeps it text. A number (or numeric string like '-12.50') cannot be a formula.
   if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !/^[+-]?\d[\d.,]*$/.test(text)) {
     text = `'${text}`
   }
-  return /[",\r\n\uFEFF]|^ | $/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  return text.includes(delimiter) || /["\r\n\uFEFF]|^ | $/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 /**
@@ -282,7 +287,7 @@ export function exportToCSV<T>(
   filename: string = 'export',
   options: ExportOptions
 ): void {
-  const { includeHiddenColumns = false, appendDate, t, locale } = options
+  const { includeHiddenColumns = false, appendDate, delimiter = ',', t, locale } = options
 
   // Filter exportable columns
   const exportColumns = getExportableColumns(columns, includeHiddenColumns)
@@ -291,7 +296,7 @@ export function exportToCSV<T>(
   const rows = data.map(row =>
     exportColumns.map(col => formatValueForExport(getCellValue(row, col), t, locale))
   )
-  const csv = [headers, ...rows].map(r => r.map(csvField).join(',')).join('\r\n')
+  const csv = [headers, ...rows].map(r => r.map(value => csvField(value, delimiter)).join(delimiter)).join('\r\n')
 
   // UTF-8 BOM so Excel detects the encoding
   downloadBlob(

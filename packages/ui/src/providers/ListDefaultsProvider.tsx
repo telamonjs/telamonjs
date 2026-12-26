@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import type { CsvDelimiter } from '../data/exportUtils'
 import type { ActionsDisplayConfig } from '../types/actions'
 import type { ListStatusBarConfig, ToolbarConfig } from '../types/crud'
 
@@ -47,6 +48,8 @@ export interface ListDefaultsProviderProps {
    * leaves it out, field by field. E.g. `{ allLoaded: false, separator: true }`.
    */
   statusBar?: ListStatusBarConfig
+  /** What separates the fields of the CSV every export menu writes, unless the list says it (`list.exportDelimiter`). Default: `','`. */
+  exportDelimiter?: CsvDelimiter
   children: ReactNode
 }
 
@@ -76,12 +79,13 @@ export function ListDefaultsProvider({
   frame,
   uppercaseHeaders,
   statusBar,
+  exportDelimiter,
   children,
 }: ListDefaultsProviderProps) {
   const outer = useContext(ListDefaultsContext)
   const value = useMemo(
-    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar }),
-    [actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, outer]
+    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, exportDelimiter }),
+    [actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, exportDelimiter, outer]
   )
   return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }

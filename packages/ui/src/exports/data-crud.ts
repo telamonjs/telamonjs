@@ -55,7 +55,7 @@ export {
   exportToPDF,
   exportTableData,
 } from '../data/exportUtils'
-export type { ExportOptions, PDFExportOptions } from '../data/exportUtils'
+export type { CsvDelimiter, ExportOptions, PDFExportOptions } from '../data/exportUtils'
 
 // Actions Architecture Types
 export type {

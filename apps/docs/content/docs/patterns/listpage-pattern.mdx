@@ -835,6 +835,11 @@ columns: [
 ]
 ```
 
+An Excel whose decimal mark is the comma (Portuguese, Spanish) opens a CSV with commas in one column.
+`exportDelimiter: ';'` in the list, or `<ListDefaultsProvider exportDelimiter=';'>` for every export menu,
+writes `;` instead. Only the separator changes: a number is still written with a point, so give a money
+column a text with a comma in `meta.exportFormat`.
+
 ---
 
 ## Lists Scoped to a Parent

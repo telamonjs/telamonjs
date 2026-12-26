@@ -33,7 +33,7 @@ export function useListPageExport<TData>({
   total,
 }: UseListPageExportParams<TData>): DataTableExportMenuProps<TData> | undefined {
   const { module, list, query } = config
-  const { enableExport, exportAll, exportFormats, exportFilename, onExport } =
+  const { enableExport, exportAll, exportFormats, exportFilename, exportDelimiter, onExport } =
     list
   const listPageSize = list.defaultPageSize || 50
 
@@ -42,6 +42,7 @@ export function useListPageExport<TData>({
     const base: DataTableExportMenuProps<TData> = {
       formats: exportFormats,
       filename: exportFilename || module.name,
+      delimiter: exportDelimiter,
     }
     if (onExport) {
       return { ...base, onServerExport: format => onExport(listQuery, format) }
@@ -67,6 +68,7 @@ export function useListPageExport<TData>({
     exportAll,
     exportFormats,
     exportFilename,
+    exportDelimiter,
     module.name,
     listQuery,
     total,

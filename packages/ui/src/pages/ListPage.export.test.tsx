@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
 import type { CrudConfig } from '../types/crud'
 import type { PaginationParams } from '../types/pagination'
+import { ListDefaultsProvider } from '../providers/ListDefaultsProvider'
 import { PermissionsProvider } from '../providers/PermissionsProvider'
 
 // Avoid loading @telamonjs/logger (published dist breaks Node ESM resolution)
@@ -129,12 +130,14 @@ function makeConfig(list: Partial<CrudConfig<User>['list']>, queryFn = pagedQuer
   }
 }
 
-function renderList(config: CrudConfig<User>, providerCan?: (permission: string) => boolean) {
+function renderList(config: CrudConfig<User>, providerCan?: (permission: string) => boolean, exportDelimiter?: ',' | ';') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       <PermissionsProvider can={providerCan}>
-        <ListPage<User> config={config} />
+        <ListDefaultsProvider exportDelimiter={exportDelimiter}>
+          <ListPage<User> config={config} />
+        </ListDefaultsProvider>
       </PermissionsProvider>
     </QueryClientProvider>
   )
@@ -162,6 +165,23 @@ describe('ListPage - export', () => {
       await exportAllCsv(user)
       await waitFor(() => expect(exportToCSV).toHaveBeenCalled())
       expect(exportToCSV.mock.calls[0]?.[0]).toEqual(ALL.slice(0, 2))
+    })
+
+    it.each([
+      ['a comma by default', undefined, undefined, ','],
+      ['the one of the app', ';', undefined, ';'],
+      ['the one of the list over it', ';', ',', ','],
+    ] as const)('CSV delimiter: %s', async (_, ofApp, ofList, expected) => {
+      const user = userEvent.setup()
+      renderList(
+        makeConfig({ enableExport: true, exportFormats: ['csv'], exportDelimiter: ofList }),
+        undefined,
+        ofApp
+      )
+      await screen.findByText(/5 resultados/)
+      await exportAllCsv(user)
+      await waitFor(() => expect(exportToCSV).toHaveBeenCalled())
+      expect(exportToCSV.mock.calls[0]?.[3]).toMatchObject({ delimiter: expected })
     })
 
     it('exportAll: "All" fetches every page with the current filter and exports all of them', async () => {

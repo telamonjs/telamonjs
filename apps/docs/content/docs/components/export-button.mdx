@@ -132,6 +132,7 @@ import type { ColumnDef } from '@tanstack/react-table'
     currentPageRows: { description: 'When set, offers exporting only the current page', type: 'T[]' },
     filename: { description: 'Base filename', type: 'string', default: "'export'" },
     appendDate: { description: 'Append `_YYYY-MM-DD` (local day) to the filename, once', type: 'boolean', default: 'true' },
+    delimiter: { description: 'What separates the fields of the CSV: the one of `ListDefaultsProvider` (`exportDelimiter`), else a comma', type: "',' | ';'", default: "','" },
     sheetName: { description: 'Excel sheet name (default: localized "Data")', type: 'string' },
     formats: { description: 'Formats offered in the menu', type: "Array<'excel' | 'csv' | 'pdf'>", default: "['excel', 'csv', 'pdf']" },
     pdfOptions: { description: 'PDF title, subtitle, orientation, logo (string or `{ src, width?, height? }` in mm), footer and generatedAt (`datetime` or `date`)', type: "Omit<PDFExportOptions, 'filename' | 't' | 'locale' | 'sheetName' | 'appendDate'>" },
@@ -165,6 +166,7 @@ interface ExportOptions {
   filename?: string
   sheetName?: string   // Excel only
   appendDate?: boolean // default true
+  delimiter?: ',' | ';' // CSV only, default ','
 }
 
 interface PDFExportOptions extends ExportOptions {
