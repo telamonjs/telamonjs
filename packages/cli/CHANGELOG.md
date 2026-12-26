@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.35.0
+
+### Minor Changes
+
+- ed37611: What `generate crud`, `generate module` and `add admin` write works on zod 3 and on zod 4, with no change in the generated code: its type check and its schemas now run on both. One route of `add admin parameters` was wrong on zod 4 and is fixed: a `PATCH` that names one field no longer puts the type and the visibility of the parameter back to their defaults (zod 4 fills the `.default()` of a `.partial()` schema). An app that already has the module and moves to zod 4 changes `src/app/api/parameters/[id]/route.ts` by hand, see the zod 4 guide.
+- 5431dc9: A new app starts on zod 4 (single app and monorepo). It no longer declares `@hookform/resolvers`, which it never imported: `@telamonjs/ui` brings its own. An app that exists changes nothing: zod 3 stays supported, and the docs have a page about the move ([Moving an app to zod 4](https://telamonjs.com/docs/reference/zod-4)).
+
+  The `telamonjs-crud` skill says to leave the `.default()`s of the create out of the schema of a `PATCH`.
+
+### Patch Changes
+
+- e611d12: `generate crud`: a `Float` or `Decimal` column gets a `float` field, with the `scale` of its `@db.Decimal(p, s)`. Before, it was a `number` field, which takes no decimal separator: `12.5` could not be typed. An optional text left empty is saved as `null`, where the form (and the route) refused it: a record with an optional password, which opens empty on edit, could not be saved. An empty optional password keeps the one the record has. Generated code is yours: in a module you already have, change these fields by hand.
+- b2e93ff: `urlParam` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`, `CreateDialog`, `CrudViewDialog` and `CrudEditDialog`: a dialog that your own page opens by the address (`?view=<id>`), outside a `ListPage`, names its query param, and the browser's Back asks before it closes the dialog with unsaved changes. Before, what was typed was lost without a question. It covers `useDialogDirty`, the section forms of the portal and the dialogs opened inside this one. The dialogs of a `ListPage` are as before.
+
 ## 1.34.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # Changelog
 
+## ui 1.83.0, queue 1.12.0, cli 1.35.0 (2026-12-26)
+
+**An app can be on zod 3 or on zod 4.** On zod 3 this update asks for nothing and staying there is supported. To move, follow [Moving an app to zod 4](https://telamonjs.com/docs/reference/zod-4), in its order: these versions first, zod after. Look first for `.partial()` over a schema with `.default()`: on zod 4 a `PATCH` of one field writes the defaults over the others.
+
+- `@telamonjs/ui` forms, sections of `ViewPortalDialog`, translated messages and the types work on both majors (peer `^3.0.0 || ^4.0.0`).
+- `@telamonjs/queue` takes the zod the app has, in one copy, and the `schema` of a job contract from either.
+- `@telamonjs/cli` a new app starts on zod 4, and what the generators write is right on both. The route `parameters/[id]` of `add admin parameters` is the one thing to change by hand in an app that has it and moves to zod 4: the guide has the lines.
+
+Also:
+
+- `@telamonjs/ui` `urlParam` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`, `CreateDialog`, `CrudViewDialog` and `CrudEditDialog`: a dialog your own page opens by the address, outside a `ListPage`, asks before the browser's Back closes it with unsaved changes. Add it to the dialogs you open that way.
+- `@telamonjs/cli` `generate crud`: `Float` and `Decimal` columns get a field that takes decimals, and an optional text or password left empty no longer stops the form. In a module you already have, change those fields by hand.
+- Since cli 1.34.0, with the new `close()` of `int-harness.ts`: a test suite you wrote by hand that leaves rows pointing at the test users fails at its end. Delete those rows in `afterAll`, or keep the previous `close()`.
+
 ## ui 1.82.0, cli 1.34.0, auth 1.13.1 (2026-12-26)
 
 **Read before updating.** What an app may have to do:

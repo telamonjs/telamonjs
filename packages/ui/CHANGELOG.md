@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.83.0
+
+### Minor Changes
+
+- b2e93ff: `urlParam` on `ViewDialog`, `ViewPortalDialog`, `EditDialog`, `CreateDialog`, `CrudViewDialog` and `CrudEditDialog`: a dialog that your own page opens by the address (`?view=<id>`), outside a `ListPage`, names its query param, and the browser's Back asks before it closes the dialog with unsaved changes. Before, what was typed was lost without a question. It covers `useDialogDirty`, the section forms of the portal and the dialogs opened inside this one. The dialogs of a `ListPage` are as before.
+- ef6011d: An app can be on zod 3 or on zod 4 (peer `^3.0.0 || ^4.0.0`). On zod 3 nothing changes. On zod 4 the forms work the same, types included:
+
+  - a hidden field that the schema refuses does not stop the form, the rules between the visible fields still run and their values still leave converted (a price in cents);
+  - a section edited in `ViewPortalDialog` is validated by its own fields of the whole schema. As on zod 3, a schema with rules between fields (`refine`/`superRefine`) gives no validation to the section: pass `edit.validation`;
+  - `setupZodLocale` and `AppProviders` translate the messages of zod;
+  - `cpf()`, `cnpj()`, `uniqueCPF()` and the others have the type that `z.string().refine()` has in the zod of the app.
+
 ## 1.82.0
 
 ### Minor Changes
