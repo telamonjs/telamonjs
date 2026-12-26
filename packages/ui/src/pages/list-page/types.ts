@@ -114,7 +114,7 @@ export interface ListPageProps<TData> {
   onClearFilters?: () => void
 
   /**
-   * Extra content in the list status bar, after "N of M" (infinite scroll), e.g. totals of the
+   * Extra content in the list status bar, after "N of M" (infinite scroll, `reorder`), e.g. totals of the
    * filter. A function gets the selected rows (`enableBulkActions`): the sum of the selection.
    */
   footerContent?: ReactNode | ((state: { selectedRows: TData[] }) => ReactNode)

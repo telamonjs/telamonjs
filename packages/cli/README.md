@@ -490,8 +490,7 @@ the parent's) and, with `list.empty`, the module's own title and description
 (`<name>.empty.*` messages); without it, the library's texts.
 
 `list.footer: 'Amounts include taxes'` is a fixed note in the list's status bar,
-after the row count (message `<name>.footer`), on the page and in a parent's tab. Not
-with `list.reorder`, whose list has no status bar.
+after the row count (message `<name>.footer`), on the page and in a parent's tab.
 
 ### The dialogs
 

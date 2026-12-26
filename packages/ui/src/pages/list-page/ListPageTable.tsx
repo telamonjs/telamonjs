@@ -4,6 +4,7 @@ import { useEffect, useMemo, type ComponentType, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { DataTable } from '../../data/DataTable'
 import { InfiniteList } from '../../data/InfiniteList'
+import { ListStatusBar } from '../../data/ListStatusBar'
 import { useExpandUnlessReorder } from '../../data/row-expand'
 import type { UseInfiniteListQueryReturn } from '../../hooks/useInfiniteListQuery'
 import type { DataTableActionsConfig } from '../../types/actions'
@@ -13,6 +14,7 @@ import type { BulkAction } from '../../data/BulkActionsToolbar'
 import type { DataTableExportMenuProps, DataTableReorder } from '../../data/datatable/types'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { actionGranted } from '../../components/data/action-access'
+import { useListDefaults } from '../../providers/ListDefaultsProvider'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { Button } from '../../ui/button'
 import { prefetchCreateDialog } from './prefetch-create-dialog'
@@ -22,7 +24,7 @@ import type { I18nText } from '../../i18n/msg'
 
 interface ListPageTableProps<TData> {
   list: ListConfig<TData>
-  /** Status bar extra (infinite scroll) — ListPage `footerContent` */
+  /** Status bar extra (infinite scroll, `reorder`) — ListPage `footerContent` */
   footerContent?: ListPageProps<TData>['footerContent']
   data: TData[]
   total: number
@@ -322,19 +324,28 @@ export function ListPageTable<TData>({
     expand,
   }
 
+  // A reorderable list looks like every other list, unless it asks for the frame of a paginated table
+  const listDefaults = useListDefaults()
+  const listFrame = list.frame ?? listDefaults.frame
+  const listLook = listReorder !== undefined && listFrame !== true
+
   // Infinite scroll path: same component for both embedded and standalone.
   // The parent (ListPage) ensures the root container has flex + h-full so
   // InfiniteList has a fixed-height scroll container to work with.
-  if (isInfiniteScroll) {
+  // A reorderable list borrows its loading, error and empty states.
+  if (isInfiniteScroll || (listLook && (loading || (data.length === 0 && (error || total === 0))))) {
+    const query = isInfiniteScroll
+      ? infiniteQuery
+      : { data, total, isLoading: loading, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: () => {}, error }
     return (
       <InfiniteList
-        columns={columns}
-        data={infiniteQuery.data}
-        total={infiniteQuery.total}
-        isLoading={infiniteQuery.isLoading}
-        isFetchingNextPage={infiniteQuery.isFetchingNextPage}
-        hasNextPage={infiniteQuery.hasNextPage}
-        fetchNextPage={infiniteQuery.fetchNextPage}
+        columns={tableColumns}
+        data={query.data}
+        total={query.total}
+        isLoading={query.isLoading}
+        isFetchingNextPage={query.isFetchingNextPage}
+        hasNextPage={query.hasNextPage}
+        fetchNextPage={query.fetchNextPage}
         onRowClick={onRowClick}
         rowLabel={rowLabel}
         rowHref={list.rowHref}
@@ -349,7 +360,7 @@ export function ListPageTable<TData>({
         errorTitle={text(list.errorTitle)}
         counterLabel={list.toolbar?.counterLabel}
         footerContent={footerContent}
-        error={infiniteQuery.error}
+        error={query.error}
         onRetry={retry}
         enableSelection={enableBulkActions}
         bulkActions={refreshingBulkActions}
@@ -359,7 +370,30 @@ export function ListPageTable<TData>({
     )
   }
 
-  // Paginated embedded, and every reorderable list: ListPage renders the toolbar above.
+  if (listLook) {
+    return (
+      <DataTable
+        {...sharedTableProps}
+        error={undefined}
+        hideToolbar
+        hideTitleSection
+        enableMobileCards={list.mobile === 'cards'}
+        listStatusBar={({ off = t('data.reorderHint'), selectedRows }) => (
+          <ListStatusBar
+            count={data.length}
+            total={total}
+            counterLabel={list.toolbar?.counterLabel}
+            selected={selectedRows.length}
+            end={reorder && off && <span>{off}</span>}
+          >
+            {typeof footerContent === 'function' ? footerContent({ selectedRows }) : footerContent}
+          </ListStatusBar>
+        )}
+      />
+    )
+  }
+
+  // Paginated embedded, and a framed reorderable list: ListPage renders the toolbar above.
   if (embedded || listReorder) {
     return (
       <div

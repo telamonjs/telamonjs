@@ -27,10 +27,11 @@ export interface ListDefaultsProviderProps {
   /**
    * `false`: every `DataTable`, the paginated table of a `ListPage` included, without its border,
    * rounded corners and background, unless it sets its own `frame` (`list.frame`). Default: `true`.
+   * A list with `reorder` only has the frame, and the look of that table, with an explicit `true`.
    */
   frame?: boolean
   /**
-   * `false`: the column headers of an infinite list as they are written. Default: `true`,
+   * `false`: the column headers of an infinite list, and of one with `reorder`, as they are written. Default: `true`,
    * in uppercase. The headers of a `DataTable` are never changed.
    */
   uppercaseHeaders?: boolean

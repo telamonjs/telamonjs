@@ -230,10 +230,7 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       const l = d.list
       for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'extraFilters', 'status', 'empty', 'footer', 'reorder', 'rowHref'].includes(key)) add('list', `unknown key "${key}"`)
       if (l.reorder !== undefined) validateReorder(l.reorder, d, filters, fields, add)
-      if (l.footer !== undefined) {
-        if (!isText(l.footer)) add('list.footer', 'must be a non-empty string')
-        else if (l.reorder !== undefined) add('list.footer', 'not with list.reorder: that list has no status bar')
-      }
+      if (l.footer !== undefined && !isText(l.footer)) add('list.footer', 'must be a non-empty string')
       if (l.empty !== undefined) {
         if (!isObj(l.empty)) add('list.empty', 'must be { title, description?, icon? }')
         else {

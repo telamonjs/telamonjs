@@ -452,11 +452,12 @@ export interface ListConfig<T> {
 
   /**
    * Rows the user reorders by dragging a handle, with the arrow keys on it, or
-   * with "Move up"/"Move down" in the row menu. The list is the paginated
-   * table (not infinite scroll) and must hold every row of the order on its
-   * page; a search, a column sort, a filter other than `within`, or rows past
-   * the page turn dragging off with the reason on the handles. After a save
-   * the list refetches.
+   * with "Move up"/"Move down" in the row menu. The list looks like an
+   * infinite one (`frame: true`: like the paginated table) but does not load
+   * by scrolling, and must hold every row of the order on its page; a search,
+   * a column sort, a filter other than `within`, or rows past the page turn
+   * dragging off, with the reason in the status bar and on the handles. After
+   * a save the list refetches.
    */
   reorder?: ListReorderConfig<T>
   /**
@@ -478,16 +479,17 @@ export interface ListConfig<T> {
    */
   groupBy?: RowGroupConfig<T>
   /**
-   * Infinite scroll below 768px: `'cards'` renders each row as a card instead of a table
+   * Infinite scroll and `reorder` below 768px: `'cards'` renders each row as a card instead of a table
    * row: ListPage's `cardComponent` when given, else a card built from the columns'
    * `meta.mobile`. Row actions go to the card's "..." menu and a tap does what a row click
    * does. Default: the table on every screen.
    */
   mobile?: 'cards'
   /**
-   * The paginated table (`infiniteScroll: false`, `reorder`) inside a border with rounded corners
-   * and the card background; `false` leaves only the lines between rows. An infinite list has no
-   * frame. Default: the app's (`ListDefaultsProvider`), else `true`.
+   * The paginated table (`infiniteScroll: false`) inside a border with rounded corners and the card
+   * background; `false` leaves only the lines between rows. An infinite list has no frame. Default:
+   * the app's (`ListDefaultsProvider`), else `true`. With `reorder`, only `true` (here or the app's)
+   * gives the list the look of that table; without it, it looks like an infinite list.
    */
   frame?: boolean
 }

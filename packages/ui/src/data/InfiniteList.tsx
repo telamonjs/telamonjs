@@ -59,12 +59,11 @@ import { useRowGroups, type RowGroupConfig } from './row-group'
 import { useRowNavigate } from './use-row-navigate'
 import { columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
+import { LIST_LOOK } from './list-look'
+import { ListStatusBar } from './ListStatusBar'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useActionsDisplay, useListDefaults } from '../providers/ListDefaultsProvider'
-import { useTranslations } from 'next-intl'
-import { useTelamonjsT, useText } from '../i18n/use-t'
-import { isMessageRef, msg } from '../i18n/msg'
-import { usesCount } from '../i18n/uses-count'
+import { useTelamonjsT } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { HeadingLevel } from '../ui/heading-level'
 import { SkeletonTable } from '../components/skeletons/SkeletonTable'
@@ -220,42 +219,10 @@ export function InfiniteList<TData>({
         else onRowClick?.(row)
       }
     : onRowClick
-  const text = useText()
-  const tAll = useTranslations()
   const Heading = `h${headingLevel}` as const
   const emptyTitle = emptyTitleProp ?? t('list.empty')
   const emptyDescription =
     emptyDescriptionProp ?? t('list.emptyDescriptionNewItem')
-  // Footer counter: ICU messages only, the domain label is a value, never concatenated
-  const footerCounter = (() => {
-    const count = data.length
-    if (!counterLabel) return t('data.itemsOfTotal', { count, total })
-    if (typeof counterLabel === 'function') {
-      return t('data.itemsOfTotalLabel', {
-        count,
-        total,
-        label: counterLabel(total),
-      })
-    }
-    if (
-      isMessageRef(counterLabel) &&
-      usesCount(
-        tAll.has(counterLabel.key as never)
-          ? tAll.raw(counterLabel.key as never)
-          : null
-      )
-    ) {
-      const counted =
-        text(msg(counterLabel.key, { ...counterLabel.values, count: total })) ??
-        ''
-      return t('data.itemsOfTotalCounted', { count, counted })
-    }
-    return t('data.itemsOfTotalLabel', {
-      count,
-      total,
-      label: text(counterLabel) ?? '',
-    })
-  })()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
@@ -489,7 +456,7 @@ export function InfiniteList<TData>({
 
   const cellClass = (column: Column<TData, unknown>) =>
     cn(
-      'py-1.5 px-3 text-xs whitespace-nowrap tabular-nums',
+      LIST_LOOK.cell,
       isPinnedActions(column) && PINNED_CELL_CLASS,
       expandCellClass(column)
     )
@@ -524,7 +491,7 @@ export function InfiniteList<TData>({
         aria-selected={selected}
         data-state={selected && 'selected'}
         className={cn(
-          'border-0 transition-colors hover:bg-primary/5',
+          LIST_LOOK.row,
           rowClass,
           (onRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS),
           selected && SELECTED_ROW_CLASS
@@ -568,7 +535,7 @@ export function InfiniteList<TData>({
         role='region'
         aria-label={t('list.recordsRegion')}
         className={cn(
-          'flex-1 min-h-0 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          LIST_LOOK.box,
           PINNED_BOX_CLASS,
           // the surface of the pinned cells, whatever the list sits on
           'data-[pin-actions]:bg-background'
@@ -615,9 +582,8 @@ export function InfiniteList<TData>({
             )}
           </div>
         ) : (
-          /* border-separate fixes position:sticky on thead in Chrome (border-collapse breaks it) */
-          <Table className='border-separate border-spacing-0'>
-            <TableHeader className='sticky top-0 z-10 bg-background [&_tr]:border-b-0'>
+          <Table className={LIST_LOOK.table}>
+            <TableHeader className={LIST_LOOK.header}>
               {table.getHeaderGroups().map(headerGroup => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map(header => (
@@ -625,8 +591,8 @@ export function InfiniteList<TData>({
                       key={header.id}
                       data-pinned={isPinnedActions(header.column) || undefined}
                       className={cn(
-                        'h-8 px-3 text-xs font-medium text-muted-foreground border-b border-border/50',
-                        uppercaseHeaders && 'uppercase tracking-wider',
+                        LIST_LOOK.head,
+                        uppercaseHeaders && LIST_LOOK.headUppercase,
                         tableId &&
                           header.column.getCanSort() &&
                           'cursor-pointer select-none hover:text-foreground',
@@ -698,7 +664,7 @@ export function InfiniteList<TData>({
               <TableBody>
                 {paddingTop}
                 {virtualRows.map(({ index }) =>
-                  renderRow(rows[index], 'even:bg-muted/40', {
+                  renderRow(rows[index], LIST_LOOK.zebra, {
                     ref: virtualizer.measureElement,
                     'data-index': index,
                   })
@@ -725,35 +691,29 @@ export function InfiniteList<TData>({
         )}
       </div>
 
-      {/* Status bar */}
-      <div className='flex-shrink-0 flex items-center justify-between gap-3 px-3 py-1 border-t bg-muted/30 text-xs text-muted-foreground'>
-        <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]'>
-          <span>{footerCounter}</span>
-          {typeof footerContent === 'function'
-            ? footerContent({ selectedRows: selectedRows.map(row => row.original) })
-            : footerContent}
-          {selectedCount > 0 && (
-            <span
-              className='font-medium text-foreground'
-              data-testid='infinite-list-selection-counter'
-            >
-              {t('data.loadedOfTotal', {
-                selected: selectedCount,
-                loaded: data.length,
-              })}
-            </span>
-          )}
-        </span>
-        {isFetchingNextPage && (
-          <span className='flex shrink-0 items-center gap-1'>
-            <Loader2 className='h-3 w-3 animate-spin' />
-            {t('common.loading')}
-          </span>
-        )}
-        {!hasNextPage && data.length > 0 && !isFetchingNextPage && (
-          <span className='shrink-0'>{t('pagination.allLoaded')}</span>
-        )}
-      </div>
+      <ListStatusBar
+        count={data.length}
+        total={total}
+        counterLabel={counterLabel}
+        selected={selectedCount}
+        end={
+          <>
+            {isFetchingNextPage && (
+              <span className='flex shrink-0 items-center gap-1'>
+                <Loader2 className='h-3 w-3 animate-spin' />
+                {t('common.loading')}
+              </span>
+            )}
+            {!hasNextPage && data.length > 0 && !isFetchingNextPage && (
+              <span className='shrink-0'>{t('pagination.allLoaded')}</span>
+            )}
+          </>
+        }
+      >
+        {typeof footerContent === 'function'
+          ? footerContent({ selectedRows: selectedRows.map(row => row.original) })
+          : footerContent}
+      </ListStatusBar>
     </div>
   )
   return <RowExpandProvider value={rowExpand}>{list}</RowExpandProvider>

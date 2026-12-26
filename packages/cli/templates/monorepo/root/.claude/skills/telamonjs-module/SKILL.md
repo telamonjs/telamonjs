@@ -236,7 +236,7 @@ export default defineModule({
 - **`list.empty: { title, description?, icon? }`**: the empty list's own text (source language, like
   labels) and icon. Without it the empty state still shows the module's icon with the library's texts.
 - **`list.footer`**: a fixed note in the list's status bar, after the row count (`'Amounts include taxes'`).
-  Messages get `<name>.footer`. Not with `list.reorder`. For a total of the filter, pass `footerContent`
+  Messages get `<name>.footer`. For a total of the filter, pass `footerContent`
   in an owned page instead (`own: ['page.tsx']`).
 - **`description`**: one sentence under the title in the list page header, saying what the list is for.
 - **`label.new`**: the create dialog's title and the create button's text (`'New invoice'`), written out

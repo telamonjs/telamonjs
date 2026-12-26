@@ -323,8 +323,7 @@ list: { filters: ['status'], empty: { title: 'No project yet', description: 'Pro
 ```
 
 **A note in the status bar.** `list.footer: 'Amounts include taxes'` shows a fixed text after the row
-count (message `<name>.footer`), on the list page and in a parent's tab. A list with `list.reorder` has
-no status bar, so the two do not go together.
+count (message `<name>.footer`), on the list page and in a parent's tab.
 
 **Reordering rows.** `list.reorder: { field, within? }` lets the user order the rows by dragging
 them, never by typing a number. It generates the ListPage's

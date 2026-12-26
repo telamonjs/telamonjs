@@ -299,7 +299,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh` and
   `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the look of the tables: `frame={false}` (paginated tables without border and card background) and
-  `uppercaseHeaders={false}` (headers of infinite lists as written).
+  `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written).
+  A list with `list.reorder` looks like the infinite ones, status bar included; `list.frame: true` gives it the paginated table's look.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
   generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`. The create button and "Clear search and filters"
   are already there; `list.errorTitle` names what failed to load.

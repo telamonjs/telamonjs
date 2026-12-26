@@ -403,7 +403,7 @@ the parent's).
 
 `list.footer: 'Amounts include taxes'` is a fixed note in the status bar: the message
 `<name>.footer`, passed as `footerContent` to the `ListPage` of the page and of a
-parent's tab. Refused with `list.reorder`, whose list has no status bar.
+parent's tab.
 
 `list.reorder: { field, within? }` orders the rows by dragging them (needs
 `@telamonjs/ui` >= 1.61.0 in the app). `field`, a required `int`, is the position

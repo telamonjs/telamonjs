@@ -24,7 +24,7 @@ import { renderIcon } from '../../utils/icon'
 import type { HeadingLevel } from '../../ui/heading-level'
 import { SkeletonTable } from '../../components/skeletons/SkeletonTable'
 import { getDensityStyles } from './density'
-import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from '../row-click'
+import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps, SELECTED_ROW_CLASS } from '../row-click'
 import { RowLinkAnchor } from '../row-link-anchor'
 import { useRowNavigate } from '../use-row-navigate'
 import { columnWidth } from '../column-width'
@@ -35,7 +35,9 @@ import {
   PINNED_CELL_CLASS,
   usePinnedActions,
 } from './pinned-actions'
-import { BodyRow } from './reorder-rows'
+import { LIST_LOOK } from '../list-look'
+import { useListDefaults } from '../../providers/ListDefaultsProvider'
+import { BodyRow, ReorderCell } from './reorder-rows'
 import {
   expandCellClass,
   OPEN_ROW_CLASS,
@@ -49,6 +51,8 @@ export interface TableDesktopViewProps<TData> {
   table: TanStackTable<TData>
   /** Inside DataTable's card; without it, on the page background. */
   framed: boolean
+  /** The look of an infinite list, in a scroll box of its own (needs a height-bounded flex column). */
+  listLook?: boolean
   sorting: SortingState
   loading: boolean
   manualPagination: boolean
@@ -75,6 +79,10 @@ export interface TableDesktopViewProps<TData> {
   handleAdd: () => void
 }
 
+/** A list's handle column: as narrow as the handle, which does not make the row taller. */
+const handleCellClass = <T,>(column: Column<T, unknown>) =>
+  column.columnDef.cell === ReorderCell ? 'w-px py-0 pl-2 pr-0' : undefined
+
 /**
  * Desktop table rendering: header groups with multi-sort indicators,
  * body rows, the content of open rows, skeleton loading, and
@@ -85,6 +93,7 @@ export interface TableDesktopViewProps<TData> {
 export function TableDesktopView<TData>({
   table,
   framed,
+  listLook = false,
   sorting,
   loading,
   manualPagination,
@@ -107,14 +116,17 @@ export function TableDesktopView<TData>({
   const t = useTelamonjsT()
   const navigate = useRowNavigate()
   const Heading = `h${headingLevel}` as const
+  const { uppercaseHeaders = true } = useListDefaults()
   const boxRef = useRef<HTMLDivElement>(null)
   usePinnedActions(boxRef)
   useRowBoxWidth(boxRef, Boolean(rowExpand))
 
   const cellClass = (column: Column<TData, unknown>) =>
     cn(
-      'transition-colors whitespace-nowrap',
-      getDensityStyles(viewMode),
+      listLook ? LIST_LOOK.cell : cn('transition-colors whitespace-nowrap', getDensityStyles(viewMode)),
+      listLook && handleCellClass(column),
+      // The "..." of Move up and Move down is taller than the other buttons: the row stays as high
+      listLook && isPinnedActions(column) && 'h-10 py-1',
       isPinnedActions(column) && cn(PINNED_CELL_CLASS, framed && 'before:bg-card'),
       expandCellClass(column)
     )
@@ -127,7 +139,9 @@ export function TableDesktopView<TData>({
         key={row.id}
         id={row.id}
         className={cn(
-          'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
+          listLook
+            ? cn(LIST_LOOK.row, LIST_LOOK.zebra, 'group', row.getIsSelected() && SELECTED_ROW_CLASS)
+            : 'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
           rowClass,
           (handleRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
         )}
@@ -155,14 +169,18 @@ export function TableDesktopView<TData>({
 
   const rows = table.getRowModel().rows
   return (
-    <div ref={boxRef} className={cn(
-        'overflow-x-auto',
+    <div
+      ref={boxRef}
+      {...(listLook && { tabIndex: 0, role: 'region', 'aria-label': t('list.recordsRegion') })}
+      className={cn(
+        listLook ? LIST_LOOK.box : 'overflow-x-auto',
         PINNED_BOX_CLASS,
         // the surface of the pinned cells, whatever the table sits on
         !framed && 'data-[pin-actions]:bg-background'
-      )}>
-      <Table className='min-w-full'>
-        <TableHeader>
+      )}
+    >
+      <Table className={listLook ? LIST_LOOK.table : 'min-w-full'}>
+        <TableHeader className={listLook ? LIST_LOOK.header : undefined}>
           {table.getHeaderGroups().map(headerGroup => (
             <TableRow key={headerGroup.id} className='hover:bg-transparent'>
               {headerGroup.headers.map(header => {
@@ -184,11 +202,13 @@ export function TableDesktopView<TData>({
                     className={cn(
                       // no bg here: TableHeader already paints bg-muted/50 —
                       // a second layer drops the header text below 4.5:1
-                      'h-12 border-b font-semibold',
+                      listLook
+                        ? cn(LIST_LOOK.head, uppercaseHeaders && LIST_LOOK.headUppercase, handleCellClass(header.column))
+                        : 'h-12 border-b font-semibold',
                       header.column.getCanSort() && 'cursor-pointer select-none',
                       isPinnedActions(header.column) &&
                         // the header's tint is on the thead, not on its row
-                        cn(PINNED_CELL_CLASS, framed && 'before:bg-card', 'after:bg-muted/50'),
+                        cn(PINNED_CELL_CLASS, framed && 'before:bg-card', !listLook && 'after:bg-muted/50'),
                       expandCellClass(header.column)
                     )}
                     style={columnWidth(header.column.columnDef)}

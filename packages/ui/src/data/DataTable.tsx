@@ -8,6 +8,8 @@ import { Button } from '../ui/button'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { CustomAction } from '../types/actions'
 import { useReorder } from './use-reorder'
+import { LIST_LOOK } from './list-look'
+import { BulkActionsToolbar } from './BulkActionsToolbar'
 import { TableReorder } from './datatable/reorder-rows'
 import { useExpandUnlessReorder, useRowExpand } from './row-expand'
 import { RowExpandProvider } from './row-expand-parts'
@@ -301,9 +303,11 @@ export function DataTable<TData, TValue>({
   hideToolbar = false,
   hideTitleSection = false,
   reorder,
+  listStatusBar,
 }: DataTableProps<TData, TValue>) {
   const listDefaults = useListDefaults()
-  const framed = frame ?? listDefaults.frame ?? true
+  const listLook = listStatusBar !== undefined
+  const framed = !listLook && (frame ?? listDefaults.frame ?? true)
   const router = useRouter()
   const pathname = usePathname()
   const t = useTelamonjsT()
@@ -461,7 +465,11 @@ export function DataTable<TData, TValue>({
     onQueryBuilderChange,
   })
 
-  const selectedRowCount = table.getFilteredSelectedRowModel().rows.length
+  // ponytail: `enableMobileCards={false}` alone only hides the toolbar's switch, as it always did
+  const showsTable = currentViewMode === 'table' || (listLook && !enableMobileCards)
+
+  const selectedRows = table.getFilteredSelectedRowModel().rows.map(row => row.original)
+  const selectedRowCount = selectedRows.length
 
   const isFiltered = storeGlobalFilter !== '' || columnFilters.length > 0
 
@@ -509,10 +517,31 @@ export function DataTable<TData, TValue>({
     }
   }, [onAdd, router, pathname])
 
+  const cardsView = (
+    <TableCardsView
+      table={table}
+      columns={columns}
+      loading={loading}
+      manualPagination={manualPagination}
+      storePageSize={storePageSize}
+      pageSize={pageSize}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
+      emptyIcon={emptyIcon}
+      emptyAction={emptyAction}
+      onRefresh={onRefresh}
+      cardComponent={cardComponent}
+      cardActions={cardActions}
+      handleRowClick={cardClick}
+      rowLabel={rowLabel}
+      expandable={Boolean(rowExpand)}
+    />
+  )
+
   const content = (
     <div
       className={cn(
-        'flex flex-col space-y-4',
+        listLook ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col space-y-4',
         isFullscreen && 'fixed inset-0 bg-background p-4',
         className
       )}
@@ -600,8 +629,25 @@ export function DataTable<TData, TValue>({
         </div>
       )}
 
+      {/* A list has no toolbar here, where a table shows its bulk actions */}
+      {listLook && enableBulkActions && selectedRowCount > 0 && bulkActions.length > 0 && (
+        <div className='flex-shrink-0 px-3 py-2'>
+          <BulkActionsToolbar
+            selectedCount={selectedRowCount}
+            selectedRows={selectedRows}
+            actions={bulkActions}
+            onClearSelection={() => setRowSelection({})}
+          />
+        </div>
+      )}
+
       {/* Table */}
-      <div className={framed ? 'rounded-lg border bg-card overflow-hidden' : undefined}>
+      <div
+        className={cn(
+          framed && 'rounded-lg border bg-card overflow-hidden',
+          listLook && 'flex min-h-0 flex-1 flex-col'
+        ) || undefined}
+      >
         {error ? (
           <div className='flex h-32 items-center justify-center'>
             <div className='text-center'>
@@ -627,10 +673,11 @@ export function DataTable<TData, TValue>({
             value={reorder ? { state: reorderState as never, off: reorderOff } : undefined}
           >
             {/* Conditional rendering based on view mode */}
-            {currentViewMode === 'table' ? (
+            {showsTable ? (
               <TableDesktopView
                 table={table}
                 framed={framed}
+                listLook={listLook}
                 sorting={sorting}
                 loading={loading}
                 manualPagination={manualPagination}
@@ -651,24 +698,11 @@ export function DataTable<TData, TValue>({
               />
             ) : (
               /* Cards view */
-              <TableCardsView
-                table={table}
-                columns={columns}
-                loading={loading}
-                manualPagination={manualPagination}
-                storePageSize={storePageSize}
-                pageSize={pageSize}
-                emptyTitle={emptyTitle}
-                emptyDescription={emptyDescription}
-                emptyIcon={emptyIcon}
-                emptyAction={emptyAction}
-                onRefresh={onRefresh}
-                cardComponent={cardComponent}
-                cardActions={cardActions}
-                handleRowClick={cardClick}
-                rowLabel={rowLabel}
-                expandable={Boolean(rowExpand)}
-              />
+              listLook ? (
+                <div className={LIST_LOOK.box} tabIndex={0} role='region' aria-label={t('list.recordsRegion')}>
+                  {cardsView}
+                </div>
+              ) : cardsView
             )}
 
             {/* Footer */}
@@ -690,6 +724,11 @@ export function DataTable<TData, TValue>({
             )}
           </TableReorder>
         )}
+        {listStatusBar?.({
+          // cards have no handle: nothing to say about dragging
+          off: showsTable ? reorderOff : '',
+          selectedRows,
+        })}
       </div>
       {reorder && (
         <div role='status' aria-live='polite' className='sr-only'>

@@ -64,7 +64,7 @@ function SortableRow({ id, off, className, style, ...props }: ComponentProps<'tr
       <tr
         ref={setNodeRef}
         style={{ ...style, transform: CSS.Translate.toString(transform), transition }}
-        className={cn(className, isDragging && 'relative z-10 bg-background opacity-80 shadow-sm')}
+        className={cn(className, isDragging && 'relative z-[9] bg-background even:bg-background hover:bg-background opacity-80 shadow-sm')}
         {...props}
       />
     </RowSortableContext.Provider>

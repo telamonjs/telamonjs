@@ -272,6 +272,13 @@ export interface DataTableProps<TData, TValue> {
    */
   reorder?: DataTableReorder<TData>
 
+  /**
+   * The look of an infinite list, with the status bar this returns: `ListPage` with `list.reorder`.
+   * `off`: why the rows cannot be dragged now ('' without a reason), undefined when they can.
+   * @internal
+   */
+  listStatusBar?: (state: { off: string | undefined; selectedRows: TData[] }) => React.ReactNode
+
   // Query Builder (Advanced Filters)
   /** Enable visual query builder for advanced filtering. Default: false */
   enableQueryBuilder?: boolean

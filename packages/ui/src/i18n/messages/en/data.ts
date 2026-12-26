@@ -101,6 +101,7 @@ export const data = {
   moveUp: 'Move up',
   moveDown: 'Move down',
   reorderColumn: 'Order',
+  reorderHint: 'Drag the rows to reorder them',
   reorderOffSearch: 'Clear the search to reorder',
   reorderOffFilters: 'Clear the filters to reorder',
   reorderOffSort: 'Go back to the default order to reorder',
