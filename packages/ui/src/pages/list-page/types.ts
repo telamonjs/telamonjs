@@ -103,6 +103,12 @@ export interface ListPageProps<TData> {
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
 
   /**
+   * A control of the app at the end of the embedded TabToolbar, after every control of the list
+   * (e.g. a maximize button). It never leaves the row; on a phone it ends the line of the actions.
+   */
+  toolbarEnd?: ReactNode
+
+  /**
    * Second level of the toolbar: content of the "Filters" popover
    * (selects of client, period…). The button shows how many `activeFilters`.
    */

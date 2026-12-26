@@ -110,6 +110,7 @@ export function ListPage<TData>({
   errorFallback,
   toolbarPrepend,
   toolbarContent,
+  toolbarEnd,
   footerContent,
   filtersPanel,
   activeFilters,
@@ -581,6 +582,8 @@ export function ListPage<TData>({
               tableId={tableId}
               toolbarPrepend={toolbarPrepend}
               toolbarContent={resolvedToolbarContent}
+              toolbarEnd={toolbarEnd}
+              embedded={embedded}
               filtersPanel={filtersPanel}
               activeFilters={activeFilters}
               onClearFilters={onClearFilters}

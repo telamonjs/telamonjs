@@ -79,6 +79,7 @@ import type { DialogSize, DialogHeight } from '../utils/spacing'
 import type { DialogSubmitAction, FormActionResult } from '../components/forms/AdminForm'
 import type { PortalFooterAction, ViewPortalSection } from '../components/dialog/view-portal-dialog'
 import type { I18nText } from '../i18n/msg'
+import type { IconComponent } from './menu'
 
 /**
  * Distributes `Omit` over a union so each member keeps its own discriminant
@@ -246,6 +247,20 @@ export interface ToolbarFilterConfig {
  * Toolbar config for embedded ListPage
  */
 export interface ToolbarConfig {
+  /**
+   * The page's title in the toolbar's own row, for a page without an `AdminHeader`: an `h1`, or an
+   * `h2` in an `embedded` list. It gives its width back first, ending in an ellipsis, so no other
+   * control collapses because of a long one; below `lg` it has a line of its own above the
+   * search. In a section (`AdminTabs`, `AdminPortal`) the tab names the list and no title shows.
+   */
+  title?: I18nText
+  /** Icon before `title`: a `getIcon()` name or a component. */
+  icon?: string | IconComponent
+  /**
+   * Right after `title` (e.g. a "pin this page" star). Replaces the `titleAddon` of
+   * `AdminHeaderDefaultsProvider`; `null` hides it here.
+   */
+  titleAddon?: ReactNode
   /** Declarative Select filters */
   filters?: ToolbarFilterConfig[]
   /**

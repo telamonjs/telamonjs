@@ -54,6 +54,9 @@ import type { ActiveFilterChip } from './types'
 import { ListToolbarSlot } from '../../layouts/shell/ListToolbarSlot'
 import { SHEET_CLOSE_TARGET } from '../../components/dialog/mobile-fullscreen'
 import { PAGE_CHROME } from '../../layouts/shell/page-chrome'
+import { headerIcon } from '../../layouts/shell/header-icon'
+import { useInSection } from '../../layouts/shell/SectionContext'
+import { useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
 
 /**
  * Counter label → `TabToolbar.Counter` props. A MessageRef whose message uses `{count}` (ICU plural)
@@ -109,6 +112,10 @@ interface ListPageToolbarProps<TData> {
   toolbarPrepend?: ReactNode
   /** Custom React content to render after filters, before Spacer */
   toolbarContent?: ReactNode
+  /** Custom React content to render after every other control */
+  toolbarEnd?: ReactNode
+  /** The list is not the page: `toolbar.title` is an `h2` */
+  embedded?: boolean
   /** Debounced local search value */
   localSearch: string
   onSearchChange: (value: string) => void
@@ -140,6 +147,31 @@ interface ListPageToolbarProps<TData> {
   onResetFilters?: (keys: string[]) => void
 }
 
+/** `toolbar.title`: cells of the desktop row, a line of its own below `lg` */
+function ListTitle({ title, toolbar, embedded }: { title: string; toolbar: ToolbarConfig; embedded: boolean }) {
+  const addon = useTitleAddon(toolbar.titleAddon, { title, density: 'compact', nested: embedded })
+  const Heading = embedded ? 'h2' : 'h1'
+  return (
+    <div className='col-span-2 flex min-w-0 items-center gap-2 lg:contents'>
+      {headerIcon(toolbar.icon, true)}
+      <Heading
+        title={title}
+        className={cn(
+          'min-w-0 truncate text-base font-semibold leading-tight',
+          // The row counts at most 7rem of it (some 12 letters) when it measures if it fits; a longer
+          // title takes what is left over, before the spacer and a search that fills the row
+          'lg:max-w-max lg:shrink-0 lg:grow-[999] lg:basis-28',
+          // and gives more than that before the row breaks in two
+          'lg:[[data-collapsed=status]_&]:min-w-16 lg:[[data-collapsed=status]_&]:shrink'
+        )}
+      >
+        {title}
+      </Heading>
+      {addon != null && addon !== false && <div className='flex shrink-0 items-center'>{addon}</div>}
+    </div>
+  )
+}
+
 /** Closing on Esc or outside takes the field away without a blur, which is when a text filter says its value */
 const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur()
 
@@ -157,6 +189,8 @@ export function ListPageToolbar<TData>({
   tableId = '',
   toolbarPrepend,
   toolbarContent,
+  toolbarEnd,
+  embedded = false,
   localSearch,
   onSearchChange,
   toolbarFilters,
@@ -182,6 +216,12 @@ export function ListPageToolbar<TData>({
   // Phone: the status buttons are in the sheet too
   const foldStatus = filtersMenu && isMobile
   const text = useText()
+  const title = text(list.toolbar?.title)
+  // In a section the tab or rail label already names the list, as in AdminHeader
+  const inSection = useInSection()
+  const titleNode = title && !inSection && list.toolbar && (
+    <ListTitle title={title} toolbar={list.toolbar} embedded={embedded} />
+  )
   // "Filtros" opens on hover like the other toolbar dropdowns. It stays open
   // while the person works in it: typing in a field, or focus in a popup the
   // panel opened (selector list, calendar — portals, outside the panel's DOM).
@@ -466,6 +506,7 @@ export function ListPageToolbar<TData>({
           data-slot='page-toolbar'
           className={cn('flex flex-col gap-2 border-b bg-background px-3 py-2', PAGE_CHROME)}
         >
+          {titleNode}
           {/* Row 1: search + Filters */}
           <div data-slot='list-toolbar-row' className='flex items-center gap-2'>
             {list.toolbar?.showSearch !== false && (
@@ -638,6 +679,7 @@ export function ListPageToolbar<TData>({
                 helpTarget={helpTargets?.add}
               />
             )}
+            {toolbarEnd}
           </div>
 
           {!counterBeside && mobileCounter}
@@ -690,6 +732,7 @@ export function ListPageToolbar<TData>({
         collapse={collapseOn ? 'auto' : undefined}
         onCollapsedChange={(_, at) => setStage(at)}
       >
+        {titleNode}
         {toolbarPrepend}
 
         {showSearch && (
@@ -895,6 +938,7 @@ export function ListPageToolbar<TData>({
           )}
 
           {addAtEnd && addButton}
+          {toolbarEnd}
         </div>
       </TabToolbar>
 

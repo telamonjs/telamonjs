@@ -11,9 +11,9 @@ import { useShellPage } from './ShellPageContext'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { useInSection, useListToolbarSlot, useNestedHeader } from './SectionContext'
 import type { IconComponent } from '../../types/menu'
-import { getIcon } from '../../utils/icon'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
+import { headerIcon } from './header-icon'
 import { PAGE_CHROME } from './page-chrome'
 import { HeaderActionsBar } from '../header-actions'
 import { useEyebrow, useTitleAddon } from '../../providers/AdminHeaderDefaultsProvider'
@@ -77,20 +77,6 @@ export interface AdminHeaderProps {
    */
   inSection?: 'compact' | 'full'
   className?: string
-}
-
-/**
- * Resolves and renders the header icon (string key or direct component).
- * Plain function (not a component) so react-compiler doesn't treat the
- * locally-resolved icon as a JSX element type created during render.
- */
-function renderAdminHeaderIcon(
-  icon: string | IconComponent | undefined,
-  className: string
-) {
-  if (!icon) return null
-  const Icon = typeof icon === 'string' ? getIcon(icon) : icon
-  return <Icon className={className} />
 }
 
 /**
@@ -206,11 +192,7 @@ export function AdminHeader({
       )}
     >
       <div className='flex items-center gap-2.5 min-w-0'>
-        {icon && (
-          <div className={cn('rounded-lg bg-primary/10 shrink-0', dense ? 'p-1.5' : 'p-2')}>
-            {renderAdminHeaderIcon(icon, cn('text-primary', dense ? 'h-4 w-4' : 'h-5 w-5'))}
-          </div>
-        )}
+        {headerIcon(icon, dense)}
         <div className='min-w-0'>
           {eyebrow != null && eyebrow !== '' && (
             <div className='text-[11px] font-medium leading-tight text-muted-foreground truncate'>

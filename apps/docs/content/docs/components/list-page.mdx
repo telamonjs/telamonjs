@@ -120,6 +120,7 @@ interface ListPageProps<TData> {
   errorFallback?: ReactNode
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
+  toolbarEnd?: ReactNode
   filtersPanel?: ReactNode
   activeFilters?: Array<{ key: string; label: string; onRemove: () => void; apiKey?: string; isDefault?: boolean; isAll?: boolean }>
   onClearFilters?: () => void
@@ -404,6 +405,29 @@ under a title you can replace with `list.errorTitle` (`errorTitle: msg('approval
 
 ---
 
+## The page title in the toolbar
+
+A page that is only a list can have its title in the toolbar's own row, and no `AdminHeader` above it:
+
+```tsx
+list: {
+  toolbar: { title: msg('orders.title'), icon: 'Package' },
+}
+
+<ListPage config={ordersConfig} toolbarEnd={<MaximizeButton />} />
+```
+
+- `toolbar.title` is the `h1` of the page (an `h2` with `embedded`), with the look of a compact
+  `AdminHeader`. A long title takes the space the row has left and ends in an ellipsis: no filter
+  collapses and no second row appears because of it. Below `lg` it has a line of its own above the search.
+- `toolbar.titleAddon` goes right after it. Without one, the page's title gets the addon of
+  [`AdminHeaderDefaultsProvider`](/docs/components/admin-header#a-control-on-every-page-header), as a page header does.
+- `toolbarEnd` is a control of your own, the last of the row at every width.
+- In a section (`AdminTabs`, `AdminPortal`) the title does not show: the tab names the list.
+- The toolbar of a standalone paginated table (`infiniteScroll: false`) has none of this: keep the `AdminHeader`.
+
+---
+
 ## Embedded (Dashboard Tabs)
 
 Inside a tabbed dashboard (`ShellPage` + `AdminHeader` + `AdminTabs`), render the list with
@@ -468,7 +492,8 @@ Below `md` (768px) the page itself is compact, on every list:
   filters; it opens a bottom sheet holding every filter that is not a status button
   (`toolbarPrepend`, `displayMode: 'select'` filters, the `more` options, `filtersPanel`). Row 2:
   the status buttons, then Export and Refresh as icons (their name is the `aria-label` and the
-  tooltip) and the create button with its label. The counter is a small line under them.
+  tooltip) and the create button with its label. The counter is a small line under them, and
+  `toolbar.title` a line above them.
 - **Page header in one line.** `AdminHeader` hides its description and the fullscreen toggle;
   the title truncates.
 - **Dialogs fill the screen.** Create, edit and view dialogs (the row click's view dialog

@@ -165,8 +165,8 @@ export default function UsersPage() {
 | `urlFilters` | `Record<string, 'string' \| 'number'>` | Extra filters read from the URL (with `urlSync`) and passed to `queryFn` |
 | `filterOptions` / `loadFilterOptions` | `ColumnFilterConfig` / `() => Promise<ColumnFilterConfig>` | Column filter options, static or loaded on mount |
 | `enableBulkActions` / `bulkActions` | `boolean` / `BulkAction<T>[]` | Checkbox column and toolbar for selected rows |
-| `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra toolbar buttons |
-| `toolbarPrepend` / `toolbarContent` | `ReactNode` | Custom toolbar content before search / after filters |
+| `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra buttons in the toolbar of a standalone paginated table |
+| `toolbarPrepend` / `toolbarContent` / `toolbarEnd` | `ReactNode` | Custom toolbar content before search / after filters / after every other control |
 | `filtersPanel`, `activeFilters`, `onClearFilters`, `footerContent` | | Second toolbar level (see below) |
 | `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view: the paginated table, and an infinite list with `list.mobile: 'cards'` |
 | `embedded` | `boolean` | Render inside a container that owns the toolbar (e.g. a tab) |
@@ -619,6 +619,7 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 
 | Option | Where | Effect |
 | --- | --- | --- |
+| `toolbar.title`, `icon`, `titleAddon` | `list.toolbar` | The page's title in the row, for a page without an `AdminHeader` (see [ListPage](/docs/components/list-page#the-page-title-in-the-toolbar)) |
 | `filtersPanel` | `ListPage` prop | Content of a "Filters" popover (selects of client, period...) |
 | `activeFilters` | `ListPage` prop | `ActiveFilterChip[]` (`key`, `label`, `onRemove`, `apiKey?`, `isDefault?`, `isAll?`) shown as removable chips under the toolbar |
 | `onClearFilters` | `ListPage` prop | "Clear filters" next to the chips |
