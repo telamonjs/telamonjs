@@ -15,7 +15,7 @@
 'use client'
 
 import React, { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
-import { useEditor, EditorContent, Editor } from '@tiptap/react'
+import { useEditor, useEditorState, EditorContent, Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link, { isAllowedUri } from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
@@ -108,11 +108,12 @@ export interface RichTextEditorHandle {
 interface ToolbarButtonProps extends Omit<React.ComponentPropsWithoutRef<typeof Button>, 'title'> {
   icon: React.ReactNode
   title: string
+  /** For a button that is on or off */
   isActive?: boolean
 }
 
 const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonProps>(function ToolbarButton(
-  { icon, title, isActive = false, ...props },
+  { icon, title, isActive, ...props },
   ref
 ) {
   return (
@@ -124,6 +125,7 @@ const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonProps>(fu
       size='sm'
       title={title}
       aria-label={title}
+      aria-pressed={isActive}
       className='h-8 w-8 p-0'
     >
       {icon}
@@ -253,6 +255,26 @@ function Toolbar({
 }: ToolbarProps) {
   const t = useTelamonjsT()
   const filesRef = useRef<HTMLInputElement>(null)
+  // Read at every key and move of the cursor, and drawn again only when one of them changes
+  const is = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      strike: editor.isActive('strike'),
+      code: editor.isActive('code'),
+      heading1: editor.isActive('heading', { level: 1 }),
+      heading2: editor.isActive('heading', { level: 2 }),
+      heading3: editor.isActive('heading', { level: 3 }),
+      bulletList: editor.isActive('bulletList'),
+      orderedList: editor.isActive('orderedList'),
+      blockquote: editor.isActive('blockquote'),
+      link: editor.isActive('link'),
+      table: editor.isActive('table'),
+      undoable: editor.can().undo(),
+      redoable: editor.can().redo(),
+    }),
+  })
 
   const setLink = (href: string) => {
     const { empty } = editor.state.selection
@@ -279,28 +301,28 @@ function Toolbar({
         title={t('form.toolbar.bold')}
         aria-label={t('form.toolbar.bold')}
         onClick={() => editor.chain().focus().toggleBold().run()}
-        isActive={editor.isActive('bold')}
+        isActive={is.bold}
       />
       <ToolbarButton
         icon={<Italic className='h-4 w-4' />}
         title={t('form.toolbar.italic')}
         aria-label={t('form.toolbar.italic')}
         onClick={() => editor.chain().focus().toggleItalic().run()}
-        isActive={editor.isActive('italic')}
+        isActive={is.italic}
       />
       <ToolbarButton
         icon={<Strikethrough className='h-4 w-4' />}
         title={t('form.toolbar.strikethrough')}
         aria-label={t('form.toolbar.strikethrough')}
         onClick={() => editor.chain().focus().toggleStrike().run()}
-        isActive={editor.isActive('strike')}
+        isActive={is.strike}
       />
       <ToolbarButton
         icon={<Code className='h-4 w-4' />}
         title={t('form.toolbar.code')}
         aria-label={t('form.toolbar.code')}
         onClick={() => editor.chain().focus().toggleCode().run()}
-        isActive={editor.isActive('code')}
+        isActive={is.code}
       />
 
       <Separator orientation='vertical' className='mx-1 h-6' />
@@ -311,21 +333,21 @@ function Toolbar({
         title={t('form.toolbar.heading1')}
         aria-label={t('form.toolbar.heading1')}
         onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-        isActive={editor.isActive('heading', { level: 1 })}
+        isActive={is.heading1}
       />
       <ToolbarButton
         icon={<Heading2 className='h-4 w-4' />}
         title={t('form.toolbar.heading2')}
         aria-label={t('form.toolbar.heading2')}
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-        isActive={editor.isActive('heading', { level: 2 })}
+        isActive={is.heading2}
       />
       <ToolbarButton
         icon={<Heading3 className='h-4 w-4' />}
         title={t('form.toolbar.heading3')}
         aria-label={t('form.toolbar.heading3')}
         onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-        isActive={editor.isActive('heading', { level: 3 })}
+        isActive={is.heading3}
       />
 
       <Separator orientation='vertical' className='mx-1 h-6' />
@@ -336,21 +358,21 @@ function Toolbar({
         title={t('form.toolbar.bulletList')}
         aria-label={t('form.toolbar.bulletList')}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
-        isActive={editor.isActive('bulletList')}
+        isActive={is.bulletList}
       />
       <ToolbarButton
         icon={<ListOrdered className='h-4 w-4' />}
         title={t('form.toolbar.orderedList')}
         aria-label={t('form.toolbar.orderedList')}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        isActive={editor.isActive('orderedList')}
+        isActive={is.orderedList}
       />
       <ToolbarButton
         icon={<Quote className='h-4 w-4' />}
         title={t('form.toolbar.quote')}
         aria-label={t('form.toolbar.quote')}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
-        isActive={editor.isActive('blockquote')}
+        isActive={is.blockquote}
       />
 
       <Separator orientation='vertical' className='mx-1 h-6' />
@@ -361,7 +383,7 @@ function Toolbar({
         icon={<LinkIcon className='h-4 w-4' />}
         title={t('form.toolbar.insertLink')}
         label={t('form.linkAddress')}
-        isActive={editor.isActive('link')}
+        isActive={is.link}
         current={() => String(editor.getAttributes('link').href ?? '')}
         onApply={setLink}
         onRemove={() => editor.chain().extendMarkRange('link').unsetLink().run()}
@@ -405,7 +427,7 @@ function Toolbar({
           title={t('form.toolbar.insertTable')}
           aria-label={t('form.toolbar.insertTable')}
           onClick={addTable}
-          isActive={editor.isActive('table')}
+          isActive={is.table}
         />
       )}
 
@@ -424,14 +446,14 @@ function Toolbar({
         title={t('form.toolbar.undo')}
         aria-label={t('form.toolbar.undo')}
         onClick={() => editor.chain().focus().undo().run()}
-        disabled={!editor.can().undo()}
+        disabled={!is.undoable}
       />
       <ToolbarButton
         icon={<Redo className='h-4 w-4' />}
         title={t('form.toolbar.redo')}
         aria-label={t('form.toolbar.redo')}
         onClick={() => editor.chain().focus().redo().run()}
-        disabled={!editor.can().redo()}
+        disabled={!is.redoable}
       />
     </div>
   )
