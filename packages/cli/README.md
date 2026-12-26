@@ -281,8 +281,9 @@ After the suite, every row it created is deleted through `api.prisma`, newest fi
 service that refuses DELETE keeps nothing. A row the database refuses to delete (one
 your code created points at it) does not stop the others: the suite fails at the end
 with the module, the id and the constraint. So does an error of the harness's `close()`,
-which removes the test users. For such a module, say how its rows go in
-the definition:
+which removes the test users: a suite written by hand that leaves rows pointing at them
+deletes those rows before `api.close()`, or the app keeps its previous `close()`. For a module
+with rows the database keeps, say how they go in the definition:
 
 ```ts
 spec: {

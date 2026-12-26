@@ -240,7 +240,7 @@ export async function updateUsuarioAction(formData: FormData) {
     return { success: true, message: 'User updated successfully' }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const fields = error.errors.map((e) => `${e.path.join('.')}: ${e.message}`)
+      const fields = error.issues.map((e) => `${e.path.join('.')}: ${e.message}`)
       throw new Error('Invalid data: ' + fields.join(', '))
     }
     throw error
@@ -305,7 +305,7 @@ Component without `'use client'`.
   `['usuarios', id]`, or navigate after `await`ing the update.
 - Server Action variant: missing `revalidatePath` for the affected routes.
 
-### "Expected string, received null" (Zod)
+### "Expected string, received null" (Zod 3), "expected string, received null" (Zod 4)
 
 Empty inputs arrive as `''` in `FormData`. Either normalize with a
 `processFormData` helper (Server Action variant) or make the schema accept the

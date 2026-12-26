@@ -550,6 +550,11 @@ With `remove`, the module's own spec leaves what DELETE answers as an `it.todo` 
 `<name>.spec.ts`: use it too when your service refuses DELETE, or the generated case fails. An entry a
 preset sets in the `spec.setup` slot (`removers['projects'] = async (id) => { ... }`) wins over it.
 
+The `close()` of a harness created by a recent CLI also deletes the users the suite signed in as, and fails
+when the database keeps one of them. A suite you wrote by hand that leaves rows pointing at those users (an
+`authorId`, a history) fails at the end for that: delete these rows in its `afterAll`, before
+`api.close()`, or keep the previous `close()` in `int-harness.ts`, which is yours.
+
 If the app's Prisma client is extended for soft
 deletion, the rows are only marked: return the client without the extension as `prisma` in
 `int-harness.ts` to really delete them.

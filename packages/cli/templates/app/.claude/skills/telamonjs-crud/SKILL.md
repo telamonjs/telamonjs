@@ -26,7 +26,9 @@ stubs, `<module>.spec.ts`), regenerate, and finish with
    `pnpm db:migrate`.
 2. **Route Handlers** — `src/app/api/<module>/route.ts` (GET list, POST
    create) and `src/app/api/<module>/[id]/route.ts` (GET/PATCH/DELETE).
-   These are the ONLY files that import Prisma for this module.
+   These are the ONLY files that import Prisma for this module. The zod schema
+   of the PATCH has no `.default()`: zod 4 fills the defaults of a
+   `createSchema.partial()`, and a change of one field would reset the others.
 3. **API client** — `src/lib/api/<module>-client.ts`. The ONLY file that
    calls `fetch()` against those routes. Export `list`, `create`, `update`,
    `delete`, `getById` — shape them to match what `config.tsx` needs (see

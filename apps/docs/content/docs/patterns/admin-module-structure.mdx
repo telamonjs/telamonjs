@@ -295,7 +295,9 @@ export async function POST(request: NextRequest) {
 ```
 
 The `[id]/route.ts` sibling implements `GET` (one record), `PATCH` (partial update,
-every field optional) and `DELETE`. Route params are async:
+every field optional) and `DELETE`. Write the schema of the `PATCH` without the `.default()`s of the create:
+on zod 4, `createSchema.partial()` fills them, and a change of one field resets the others
+([Moving an app to zod 4](/docs/reference/zod-4)). Route params are async:
 `const { id } = await params`.
 
 Conventions:

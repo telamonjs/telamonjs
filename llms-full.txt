@@ -180,6 +180,8 @@ each:
 
 <PeerDeps pkg="ui" />
 
+Zod 3 and zod 4 both work: [Moving an app to zod 4](/docs/reference/zod-4) has the differences.
+
 The `jspdf` pair is optional: it only powers the PDF option of the export menu
 every `ListPage` toolbar shows (Excel and CSV need nothing), and without it that
 option shows an error naming the packages. `DashboardGrid` also needs `import 'react-grid-layout/css/styles.css'`.
@@ -2255,7 +2257,9 @@ export async function POST(request: NextRequest) {
 ```
 
 The `[id]/route.ts` sibling implements `GET` (one record), `PATCH` (partial update,
-every field optional) and `DELETE`. Route params are async:
+every field optional) and `DELETE`. Write the schema of the `PATCH` without the `.default()`s of the create:
+on zod 4, `createSchema.partial()` fills them, and a change of one field resets the others
+([Moving an app to zod 4](/docs/reference/zod-4)). Route params are async:
 `const { id } = await params`.
 
 Conventions:
@@ -7126,6 +7130,11 @@ With `remove`, the module's own spec leaves what DELETE answers as an `it.todo` 
 `<name>.spec.ts`: use it too when your service refuses DELETE, or the generated case fails. An entry a
 preset sets in the `spec.setup` slot (`removers['projects'] = async (id) => { ... }`) wins over it.
 
+The `close()` of a harness created by a recent CLI also deletes the users the suite signed in as, and fails
+when the database keeps one of them. A suite you wrote by hand that leaves rows pointing at those users (an
+`authorId`, a history) fails at the end for that: delete these rows in its `afterAll`, before
+`api.close()`, or keep the previous `close()` in `int-harness.ts`, which is yours.
+
 If the app's Prisma client is extended for soft
 deletion, the rows are only marked: return the client without the extension as `prisma` in
 `int-harness.ts` to really delete them.
@@ -8323,7 +8332,7 @@ export async function updateUsuarioAction(formData: FormData) {
     return { success: true, message: 'User updated successfully' }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const fields = error.errors.map((e) => `${e.path.join('.')}: ${e.message}`)
+      const fields = error.issues.map((e) => `${e.path.join('.')}: ${e.message}`)
       throw new Error('Invalid data: ' + fields.join(', '))
     }
     throw error
@@ -8388,7 +8397,7 @@ Component without `'use client'`.
   `['usuarios', id]`, or navigate after `await`ing the update.
 - Server Action variant: missing `revalidatePath` for the affected routes.
 
-### "Expected string, received null" (Zod)
+### "Expected string, received null" (Zod 3), "expected string, received null" (Zod 4)
 
 Empty inputs arrive as `''` in `FormData`. Either normalize with a
 `processFormData` helper (Server Action variant) or make the schema accept the
@@ -29734,6 +29743,135 @@ without errors):
 src/app/admin/vendas/_components/VendaDetail.tsx
      5  warning  `DetailCard` from '@telamonjs/ui' is deprecated — import it from '@telamonjs/ui/detail' (`telamonjs migrate` rewrites it)  prefer-subpath-import
 ```
+
+---
+
+# Moving an app to zod 4
+
+> @telamonjs/ui and @telamonjs/queue work on zod 3 and on zod 4: the order that avoids surprises, what the type check finds and what changes in silence.
+
+Source: apps/docs/content/docs/reference/zod-4.mdx
+
+A new app starts on zod 4. **An app on zod 3 can stay there**: `@telamonjs/ui` and `@telamonjs/queue`
+support both, what the generators write is right on both, and nothing forces the move.
+
+## 1. Update TelamonJS first, on zod 3
+
+```bash
+pnpm up -r --latest "@telamonjs/*"
+pnpm type-check && pnpm test
+```
+
+The versions before zod 4 support do not work with it. On zod 3 this update changes nothing about your
+schemas, so what breaks after the next step comes from zod.
+
+Apps created by an older CLI declare `@hookform/resolvers` 4 and never import it: remove it. If a form of
+yours calls `zodResolver` itself, it needs version 5: with version 4 and zod 4, an invalid form throws
+instead of showing its errors.
+
+## 2. Move zod, in one copy
+
+```bash
+pnpm up -r zod@^4
+pnpm why -r zod
+```
+
+The lines under `@telamonjs/ui`, `@telamonjs/queue` and your own packages must show the same version. With
+zod 3 beside zod 4, the messages of one of them stay in English and `instanceof ZodError` is false for the
+errors of the other.
+
+## 3. What the type check finds
+
+Run `pnpm type-check` and change:
+
+| zod 3 | On zod 4 |
+| --- | --- |
+| `error.errors` | `error.issues` (also right on zod 3) |
+| `z.string({ required_error: 'A', invalid_type_error: 'B' })` | `z.string({ error: (issue) => (issue.input === undefined ? 'A' : 'B') })` |
+| `z.string({ errorMap: () => ({ message: 'A' }) })` | `z.string({ error: () => 'A' })`, or `{ message: 'A' }`, right on both |
+| `z.record(z.string())` | `z.record(z.string(), z.string())` (also right on zod 3) |
+| `z.string().transform((s) => s.length).default('abc')` | `.default(3)`: the default is a value of the output, and the transform does not run on it |
+| `z.string().pipe(z.number())` | a target that accepts what comes out of the source: `z.string().pipe(z.coerce.number())` |
+| `.refine(fn, (value) => ({ message }))` | `.superRefine((value, ctx) => ctx.addIssue({ code: 'custom', message }))` (also right on zod 3) |
+| the type `z.ZodEffects<T>`, and `.innerType()` | gone: a schema with `refine` keeps its own type |
+| `z.enum([...]).Enum`, `.Values` | `.enum` (also right on zod 3) |
+| `ctx.path` in `superRefine` | gone: give the `path` in `addIssue` |
+| `z.setErrorMap((issue, ctx) => ...)` of your own | there is no `ctx`, so `ctx.defaultError` throws: return `undefined` for the text of zod. `AppProviders` installs the one of the library for you |
+
+`z.string().email()`, `.uuid()`, `.datetime()` and `z.nativeEnum()` are deprecated in zod 4 and keep working.
+
+## 4. What changes in silence
+
+The type check says nothing about most of these. The first one writes wrong data, so search for it first.
+
+**Defaults in a partial schema.** `.partial()` over a `.default()`, or `.default().optional()`, now fills the
+default when the key is missing:
+
+```ts
+const createSchema = z.object({
+  title: z.string(),
+  status: z.enum(['open', 'closed']).default('open'),
+})
+
+createSchema.partial().parse({ title: 'Roof' })
+// zod 3: { title: 'Roof' }
+// zod 4: { title: 'Roof', status: 'open' }
+```
+
+A `PATCH` of the title reopens a closed order. Take the default out before (right on both):
+
+```ts
+const updateSchema = createSchema
+  .extend({ status: createSchema.shape.status.removeDefault() })
+  .partial()
+```
+
+An app that ran `telamonjs add admin parameters` before the CLI supported zod 4 has this in
+`src/app/api/parameters/[id]/route.ts` (the monorepo does not: its API does not use zod). Replace the
+`updateSchema` there:
+
+```ts title="src/app/api/parameters/[id]/route.ts"
+const { type, public: isPublic } = parameterSchema.shape
+const updateSchema = parameterSchema
+  .extend({ type: type.removeDefault(), public: isPublic.removeDefault() })
+  .partial()
+```
+
+**Missing keys.**
+
+- `z.any()` and `z.unknown()` in an object refuse a missing key on the current zod 4: add `.optional()`.
+- `z.preprocess(fn, schema.nullish())` leaves a missing key out on the current zod 4, even when `fn` turns
+  `undefined` into `null`. The forms of the generators have this: a field that nobody touched is absent from
+  the body of a create instead of `null`, and the row is the same.
+- `z.record(z.enum(['a', 'b']), value)` asks for every key of the enum. With some of them, use
+  `z.partialRecord`, which only zod 4 has.
+
+**Stricter values.**
+
+- `.uuid()` checks the version and the variant: ids typed by hand such as
+  `11111111-1111-1111-1111-111111111111`, usual in seeds and tests, are refused. `z.guid()` accepts them.
+- `.datetime()` refuses a time without seconds (`2026-01-01T10:00Z`) on the current zod 4.
+- `z.number()` refuses `Infinity`.
+
+**Messages.**
+
+- An object given to `refine` or to a check loses its `message` (zod moves it to `error`). A constant shared
+  with a later `ctx.addIssue(ISSUE)` then says "Invalid input", and a frozen one throws. Write the object
+  where it is used.
+- `ctx.addIssue({ code: 'custom', message: '' })` says "Invalid input" instead of nothing.
+
+**Texts without a message of yours.** The forms keep the texts of the library, in the language of the app;
+a wrong `z.literal`, which was in English on zod 3, is translated too. Outside the forms (a Route Handler
+that answers `error.issues[0].message`, a failed job) the texts of zod are other ones: "Required" is now
+"Invalid input: expected string, received undefined". Look for tests that compare them.
+
+## Two more things to know
+
+- **A section of a schema with rules between fields.** `ViewPortalDialog` checks an edited section with its
+  fields of the whole schema. When that schema has a `refine` or a `superRefine`, the section has no validation,
+  on zod 3 and on zod 4: pass `edit.validation` for it.
+- **A project that declares no zod** (a worker of its own, for instance) gets the queue on zod 4 in a fresh
+  install. Only the texts of the validation errors change. Add zod 3 to its dependencies to keep them.
 
 ---
 
