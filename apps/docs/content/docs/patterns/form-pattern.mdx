@@ -248,6 +248,44 @@ moves the day.
 Without `civil` the value stays an instant (local noon of the picked day). Show a civil day
 elsewhere with `useFormat().civilDate` or `fmtText.civilDate`.
 
+### The Save button in the page header
+
+A form that is the page may have its button in `AdminHeader` or `DetailHeader`. HTML does it: `formId` names the
+`<form>` and the button says which one it submits. `hideButtons` takes the form's own away.
+
+```tsx
+const save = useMutation({ mutationFn: ordersApi.update })
+const guard = useUnsavedChangesGuard({ page: true })
+
+<ShellPage>
+  <AdminHeader
+    title='Order'
+    actions={
+      <Button type='submit' form='order-form' size='sm' loading={save.isPending} disabled={save.isPending}>
+        {t('common.save')}
+      </Button>
+    }
+  />
+  <EditForm
+    formId='order-form'
+    hideButtons
+    id={order.id}
+    data={order}
+    sections={orderSections}
+    validation={orderSchema}
+    onSubmitValues={async values => ({ success: true, data: await save.mutateAsync(values) })}
+    onDirtyChange={guard.setDirty}
+    onSuccess={() => router.push('/admin/orders')}
+  />
+  {guard.dialog}
+</ShellPage>
+```
+
+- The button validates, saves and jumps to the tab with an error as the form's own does; so does Enter in a field.
+- The pending state is the mutation's. A `useState` set inside `onSubmitValues` would not do: React shows it only when
+  the submit ends. A second click while it saves does nothing either way.
+- `formId` is not `id`, which is the record's.
+
 ### Reading other fields in a custom field
 
 In a `type: 'component'` field, import `useWatch` and `useFormContext` from
@@ -341,7 +379,8 @@ interface AdminFormProps<T> {
   submitText?: I18nText // Default: localized "Save"
   cancelAction?: () => void
   grid?: string // '1', '2', '3', '4'
-  hideButtons?: boolean
+  hideButtons?: boolean // With tabs, Previous and Next stay
+  formId?: string // id of the <form> element, for a submit button out of it
   useTabs?: boolean // Use tabs for sections
   flush?: boolean // No border/shadow — inside a dialog
 

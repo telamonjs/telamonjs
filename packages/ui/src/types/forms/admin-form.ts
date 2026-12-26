@@ -495,7 +495,13 @@ export interface AdminFormProps<T = Record<string, unknown>> {
    */
   sectionTitles?: 'auto' | 'always'
 
-  /** Hide submit/cancel buttons. Useful for custom button layouts. */
+  /**
+   * `id` of the `<form>` element, for a submit button out of it, e.g. in the page header:
+   * `<Button type='submit' form='order-form'>`, with `hideButtons` here. Not the record's: that is `id`.
+   */
+  formId?: string
+
+  /** Hide submit/cancel buttons (with tabs, Previous and Next stay). For a button of your own: `formId`. */
   hideButtons?: boolean
 
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */

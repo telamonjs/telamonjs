@@ -275,6 +275,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   grid,
   useTabs,
   sectionTitles = 'auto',
+  formId,
   hideButtons,
   buttonIcons,
   flush: flushProp = false,
@@ -775,6 +776,7 @@ export function AdminForm<T extends Record<string, unknown>>({
     return (
       <FormProvider {...form}>
         <form
+          id={formId}
           onSubmit={submit}
           className={cn(
             'w-full bg-card flex flex-col',
@@ -914,94 +916,99 @@ export function AdminForm<T extends Record<string, unknown>>({
           </div>
 
           {/* Footer with navigation and actions - flex-shrink-0 to prevent compression */}
-          <div
-            className={cn(
-              'flex-shrink-0 flex items-center border-t px-6 py-4 bg-muted/50',
-              isMobile ? 'justify-end' : 'justify-between',
-              // Too many to sit beside the navigation: a line of their own
-              extraSubmits?.length && 'flex-wrap gap-y-3',
-              footerClassName
-            )}
-          >
-            {/* Navigation buttons on left - hidden on mobile */}
-            {!isMobile && (
-              <div className='flex gap-2'>
-                <Button
-                  type='button'
-                  onClick={() => goTo(position - 1)}
-                  disabled={position <= 0}
-                  variant='outline'
-                  aria-label={t('common.previous')}
-                  className={cn(
-                    'h-10 px-4 gap-2',
-                    position <= 0
-                      ? 'cursor-not-allowed opacity-50'
-                      : 'hover:bg-muted/50'
-                  )}
-                >
-                  <ChevronLeft className='h-4 w-4' />
-                  {t('common.previous')}
-                </Button>
-
-                <Button
-                  type='button'
-                  onClick={() => goTo(position + 1)}
-                  disabled={position === shownTabs.length - 1}
-                  variant='outline'
-                  aria-label={t('common.next')}
-                  className={cn(
-                    'h-10 px-4 gap-2',
-                    position === shownTabs.length - 1
-                      ? 'cursor-not-allowed opacity-50'
-                      : 'hover:bg-muted/50'
-                  )}
-                >
-                  {t('common.next')}
-                  <ChevronRight className='h-4 w-4' />
-                </Button>
-              </div>
-            )}
-
-            {/* Progress indicator - hidden on mobile */}
-            {!isMobile && (
-              <div
-                className='flex gap-1'
-                role='status'
-                aria-label={t('form.stepOf', {
-                  step: position + 1,
-                  total: shownTabs.length,
-                })}
-              >
-                {shownTabs.map((sectionIdx, i) => (
-                  <button
-                    key={renderSections[sectionIdx].label || `progress-${sectionIdx}`}
+          {(!hideButtons || !isMobile) && (
+            <div
+              data-slot='form-tabs-footer'
+              className={cn(
+                'flex-shrink-0 flex items-center border-t px-6 py-4 bg-muted/50',
+                isMobile ? 'justify-end' : 'justify-between',
+                // Too many to sit beside the navigation: a line of their own
+                extraSubmits?.length && 'flex-wrap gap-y-3',
+                footerClassName
+              )}
+            >
+              {/* Navigation buttons on left - hidden on mobile */}
+              {!isMobile && (
+                <div className='flex gap-2'>
+                  <Button
                     type='button'
-                    onClick={() => setCurrentSectionIndex(sectionIdx)}
-                    aria-label={t('form.tab', { number: i + 1 })}
+                    onClick={() => goTo(position - 1)}
+                    disabled={position <= 0}
+                    variant='outline'
+                    aria-label={t('common.previous')}
                     className={cn(
-                      'w-2 h-2 rounded-full transition-all',
-                      currentSectionIndex === sectionIdx
-                        ? 'bg-blue-600 w-8'
-                        : 'bg-muted-foreground/30 hover:bg-muted-foreground/50'
+                      'h-10 px-4 gap-2',
+                      position <= 0
+                        ? 'cursor-not-allowed opacity-50'
+                        : 'hover:bg-muted/50'
                     )}
-                  />
-                ))}
-              </div>
-            )}
+                  >
+                    <ChevronLeft className='h-4 w-4' />
+                    {t('common.previous')}
+                  </Button>
 
-            {/* Action buttons on right */}
-            {/* eslint-disable-next-line telamonjs-accessibility/button-accessibility -- composite wrapper; its own Submit/Cancel buttons already carry data-testid/aria-label (see AdminFormButtons.tsx) */}
-            <AdminFormButtons
-              isPending={isPending}
-              submitLabel={text(submitText)}
-              onCancel={cancelAction}
-              fullWidth={inMobileDialog}
-              buttonIcons={buttonIcons}
-              extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
-              onExtraSubmit={submit}
-              pressed={pressed}
-            />
-          </div>
+                  <Button
+                    type='button'
+                    onClick={() => goTo(position + 1)}
+                    disabled={position === shownTabs.length - 1}
+                    variant='outline'
+                    aria-label={t('common.next')}
+                    className={cn(
+                      'h-10 px-4 gap-2',
+                      position === shownTabs.length - 1
+                        ? 'cursor-not-allowed opacity-50'
+                        : 'hover:bg-muted/50'
+                    )}
+                  >
+                    {t('common.next')}
+                    <ChevronRight className='h-4 w-4' />
+                  </Button>
+                </div>
+              )}
+
+              {/* Progress indicator - hidden on mobile */}
+              {!isMobile && (
+                <div
+                  className='flex gap-1'
+                  role='status'
+                  aria-label={t('form.stepOf', {
+                    step: position + 1,
+                    total: shownTabs.length,
+                  })}
+                >
+                  {shownTabs.map((sectionIdx, i) => (
+                    <button
+                      key={renderSections[sectionIdx].label || `progress-${sectionIdx}`}
+                      type='button'
+                      onClick={() => setCurrentSectionIndex(sectionIdx)}
+                      aria-label={t('form.tab', { number: i + 1 })}
+                      className={cn(
+                        'w-2 h-2 rounded-full transition-all',
+                        currentSectionIndex === sectionIdx
+                          ? 'bg-blue-600 w-8'
+                          : 'bg-muted-foreground/30 hover:bg-muted-foreground/50'
+                      )}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Action buttons on right */}
+              {!hideButtons && (
+                // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- composite wrapper; its own Submit/Cancel buttons already carry data-testid/aria-label (see AdminFormButtons.tsx)
+                <AdminFormButtons
+                  isPending={isPending}
+                  submitLabel={text(submitText)}
+                  onCancel={cancelAction}
+                  fullWidth={inMobileDialog}
+                  buttonIcons={buttonIcons}
+                  extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
+                  onExtraSubmit={submit}
+                  pressed={pressed}
+                />
+              )}
+            </div>
+          )}
         </form>
         {saveQuestion}
       </FormProvider>
@@ -1070,6 +1077,7 @@ export function AdminForm<T extends Record<string, unknown>>({
     >
       <FormProvider {...form}>
         <form
+          id={formId}
           onSubmit={submit}
           className={cn(
             flush
