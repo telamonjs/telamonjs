@@ -159,17 +159,22 @@ export function RailShell({
   // Collapsed panel: the saved state until toggled here, then saved again
   const saved = useSyncExternalStore(noSubscribe, savedCollapsed, () => false)
   const [toggled, setToggled] = useState<boolean>()
-  const collapsed = toggled ?? saved
+  const { collapsed: controlled, onCollapsedChange } = navigation
+  const collapsed = controlled ?? toggled ?? saved
+  // Expanded from outside: the overlay would be there again at the next collapse
+  if (!collapsed && overlayOpen) setOverlayOpen(false)
   const toggleCollapsed = useCallback(() => {
     const next = !collapsed
-    setToggled(next)
+    onCollapsedChange?.(next)
     setOverlayOpen(false)
+    if (controlled !== undefined) return
+    setToggled(next)
     try {
       localStorage.setItem(RAIL_PANEL_STORAGE_KEY, next ? 'collapsed' : 'expanded')
     } catch {
       // storage unavailable: the state still applies to this page
     }
-  }, [collapsed])
+  }, [collapsed, controlled, onCollapsedChange])
 
   // A rail click shows the area; while collapsed it opens (or, on the shown area, closes) the
   // overlay, except in columns, where the compact column just shows the area's icons
@@ -203,7 +208,11 @@ export function RailShell({
     setDrawerOpen(false)
   }, [])
 
-  const logoAlt = systemName ?? t('shell.systemName')
+  const logoText = text(navigation.logoText)
+  const logoName = logoText ?? systemName ?? t('shell.systemName')
+  // The name written beside the image would be read twice
+  const logoAlt = logoText ? '' : logoName
+  const linkedLogo = !!navigation.logoHref && !!(logoUrl || logoText)
   const footerHeight = navigation.footerHeight ?? 56
   const hasFooter = navigation.footerStart != null || navigation.footer != null
 
@@ -224,12 +233,12 @@ export function RailShell({
 
   // The link's own name covers the images inside it
   const logoLink = (logo: ReactNode) =>
-    navigation.logoHref && logoUrl ? (
+    navigation.logoHref && linkedLogo ? (
       <Link
         href={navigation.logoHref}
-        aria-label={text(navigation.logoLabel) ?? `${logoAlt}: ${t('shell.breadcrumbHome')}`}
+        aria-label={text(navigation.logoLabel) ?? `${logoName}: ${t('shell.breadcrumbHome')}`}
         onClick={closeLayers}
-        className='flex min-w-0 max-w-full items-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        className='flex min-w-0 max-w-full items-center gap-2 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       >
         {logo}
       </Link>
@@ -279,6 +288,7 @@ export function RailShell({
                   className={cn(
                     // --shell-logo-height (44px) tunes it; the width stays inside the slot
                     'h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-[40vw] object-contain lg:max-w-full',
+                    logoText && (collapsed ? 'max-lg:shrink-0' : 'shrink-0'),
                     collapsed && (compactLogoUrl ? 'lg:hidden' : 'lg:max-w-12'),
                     logoClassName
                   )}
@@ -290,6 +300,11 @@ export function RailShell({
                   alt={logoAlt}
                   className={cn('hidden h-8 w-8 object-contain lg:block', logoClassName)}
                 />
+              )}
+              {logoText && (
+                <span className={cn(logoTextClass, 'max-w-48 max-sm:sr-only lg:max-w-none', collapsed && 'lg:sr-only')}>
+                  {logoText}
+                </span>
               )}
             </>
           )}
@@ -503,17 +518,25 @@ export function RailShell({
           >
             {drawerFocus.openerMarker}
             <div className='flex h-16 shrink-0 items-center justify-between border-b border-border px-4'>
-              <DialogPrimitive.Title className={navigation.logoHref && logoUrl ? 'sr-only' : 'text-sm font-semibold'}>
+              <DialogPrimitive.Title className={linkedLogo ? 'sr-only' : 'text-sm font-semibold'}>
                 {t('shell.menu')}
               </DialogPrimitive.Title>
-              {navigation.logoHref &&
-                logoUrl &&
+              {linkedLogo &&
                 logoLink(
-                  <img
-                    src={logoUrl}
-                    alt={logoAlt}
-                    className={cn('h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-full object-contain', logoClassName)}
-                  />
+                  <>
+                    {logoUrl && (
+                      <img
+                        src={logoUrl}
+                        alt={logoAlt}
+                        className={cn(
+                          'h-[var(--shell-logo-height,44px)] w-auto min-w-0 max-w-full object-contain',
+                          logoText && 'shrink-0',
+                          logoClassName
+                        )}
+                      />
+                    )}
+                    {logoText && <span className={logoTextClass}>{logoText}</span>}
+                  </>
                 )}
               <DialogPrimitive.Close asChild>
                 <Button variant='ghost' size='icon' aria-label={t('shell.closeMenu')}>
@@ -581,6 +604,9 @@ export function RailShell({
 }
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────
+
+// Gives way with an ellipsis; the image beside it keeps its width
+const logoTextClass = 'min-w-0 truncate text-sm font-semibold text-foreground'
 
 // Columns: the line under a header cell (the header itself draws none on lg)
 const cellLine = 'lg:h-full lg:border-b lg:border-border'

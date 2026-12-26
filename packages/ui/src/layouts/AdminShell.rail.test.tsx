@@ -248,6 +248,101 @@ describe("AdminShell rail drawer: 'list'", () => {
   })
 })
 
+describe('AdminShell rail: logoText', () => {
+  beforeEach(() => {
+    mockPathname = '/admin/sales/orders'
+    mockSearch = ''
+    localStorage.clear()
+  })
+  const topBar = () => within(screen.getByRole('banner'))
+
+  it('is written beside the logo, whose image is then decorative', () => {
+    renderRail({}, { logoText: 'Acme Orders' })
+    expect(topBar().getByText('Acme Orders')).toHaveClass('truncate', 'min-w-0')
+    expect(screen.queryByRole('img', { name: 'Acme' })).not.toBeInTheDocument()
+    expect(topBar().getAllByText(/Acme/)).toHaveLength(1)
+  })
+
+  it('collapsed: out of sight on a desktop, and still the name of the logo', () => {
+    localStorage.setItem(RAIL_PANEL_STORAGE_KEY, 'collapsed')
+    const { container } = renderRail({ compactLogoUrl: undefined }, { logoText: 'Acme Orders' })
+    expect(topBar().getByText('Acme Orders')).toHaveClass('lg:sr-only')
+    // the full logo still shrinks into the narrow cell
+    expect(container.querySelector('header img')).toHaveClass('max-lg:shrink-0')
+    expect(container.querySelector('header img')).not.toHaveClass('shrink-0')
+  })
+
+  it('names the link of the logo, once, with or without an image', () => {
+    const { unmount } = renderRail({}, { logoText: 'Acme Orders', logoHref: '/admin' })
+    expect(screen.getByRole('link', { name: 'Acme Orders: Home' })).toHaveTextContent('Acme Orders')
+    unmount()
+    renderRail({ logoUrl: undefined }, { logoText: 'Acme Orders', logoHref: '/admin' })
+    expect(screen.getByRole('link', { name: 'Acme Orders: Home' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('is in the drawer too, with the linked logo', async () => {
+    const user = userEvent.setup()
+    renderRail({}, { logoText: 'Acme Orders', logoHref: '/admin' })
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    const drawer = within(screen.getByRole('dialog', { name: 'Menu' }))
+    expect(drawer.getByRole('link', { name: 'Acme Orders: Home' })).toHaveTextContent('Acme Orders')
+  })
+
+  it('has no axe violations', async () => {
+    const { container } = renderRail({}, { logoText: 'Acme Orders', logoHref: '/admin' })
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('AdminShell rail: collapsed from the app', () => {
+  beforeEach(() => {
+    mockPathname = '/admin/sales/orders'
+    mockSearch = ''
+    localStorage.clear()
+  })
+  const panelShown = () => screen.queryByRole('heading', { name: 'Sales' }) !== null
+  const ctrlB = () => fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
+
+  it('the prop wins over the saved state, and a toggle only asks', async () => {
+    const onCollapsedChange = vi.fn()
+    const { rerenderRail } = renderRail({}, { collapsed: true, onCollapsedChange })
+    expect(panelShown()).toBe(false)
+    await userEvent.click(within(rail()).getByRole('button', { name: 'Expand panel' }))
+    ctrlB()
+    expect(onCollapsedChange.mock.calls).toEqual([[false], [false]])
+    expect(panelShown()).toBe(false)
+    expect(localStorage.getItem(RAIL_PANEL_STORAGE_KEY)).toBeNull()
+    rerenderRail({ collapsed: false })
+    expect(panelShown()).toBe(true)
+  })
+
+  it('undefined gives the panel back to the person, as they had it', () => {
+    const { rerenderRail } = renderRail({}, { collapsed: true })
+    rerenderRail({ collapsed: undefined })
+    expect(panelShown()).toBe(true)
+    ctrlB()
+    expect(panelShown()).toBe(false)
+    expect(localStorage.getItem(RAIL_PANEL_STORAGE_KEY)).toBe('collapsed')
+  })
+
+  it('onCollapsedChange alone tells the toggles, saved as before', () => {
+    const onCollapsedChange = vi.fn()
+    renderRail({}, { onCollapsedChange })
+    ctrlB()
+    expect(onCollapsedChange).toHaveBeenCalledExactlyOnceWith(true)
+    expect(localStorage.getItem(RAIL_PANEL_STORAGE_KEY)).toBe('collapsed')
+  })
+
+  it('an overlay left open does not come back when the app expands and collapses again', async () => {
+    const { rerenderRail } = renderRail({}, { collapsed: true })
+    await userEvent.click(railButton(/^Sales/))
+    expect(screen.getByRole('dialog', { name: 'Sales' })).toBeInTheDocument()
+    rerenderRail({ collapsed: false })
+    rerenderRail({ collapsed: true })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
 describe('AdminShell rail layout', () => {
   beforeEach(() => {
     mockPathname = '/admin/sales/orders'

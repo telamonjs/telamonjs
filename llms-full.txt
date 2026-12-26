@@ -9045,6 +9045,16 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   )
 }
 ```
+  ```tsx
+  const reading = usePathname().startsWith('/admin/help')
+  const [open, setOpen] = useState(false) // the person may still open the panel there
+  const navigation: AdminNavigation = {
+    mode: 'rail',
+    areas,
+    collapsed: reading ? !open : undefined,
+    onCollapsedChange: collapsed => setOpen(!collapsed),
+  }
+  ```
 ```css
 :root {
   --rail-background: 222 47% 11%; /* default */

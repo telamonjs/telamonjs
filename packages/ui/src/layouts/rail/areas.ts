@@ -47,6 +47,18 @@ export interface AdminNavigation {
   logoHref?: string
   /** Accessible name of the logo link. Default: `systemName` and the localized "Home" */
   logoLabel?: I18nText
+  /**
+   * The name of the system written beside the logo, whose image is then decorative. A long one ends in
+   * "…"; it goes away while the panel is collapsed and, in the top bar, below `sm`.
+   */
+  logoText?: I18nText
+  /**
+   * The panel collapsed or not, decided by the app: a toggle then only calls `onCollapsedChange`, and
+   * nothing is saved. `undefined` (default): the person's own choice, saved in the browser.
+   */
+  collapsed?: boolean
+  /** Every toggle of the panel by the person (its buttons, Ctrl/Cmd+B) */
+  onCollapsedChange?: (collapsed: boolean) => void
   /** Rendered at the top of the area panel, above the items (pinned items, a filter); hidden in the compact column */
   panelTop?: ReactNode
   /**

@@ -185,12 +185,27 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 - **Collapsed panel**: the content takes the width and the choice is saved in `localStorage`.
   A rail click then opens the panel as an overlay over the content, closed by Esc, an outside
   click, navigation or a click on a link in the panel (`panelTop` links included).
+  `navigation.collapsed` decides it from the app, for a page that wants the width; the toggles then only
+  call `onCollapsedChange`. `undefined` gives the panel back as the person left it:
+
+  ```tsx
+  const reading = usePathname().startsWith('/admin/help')
+  const [open, setOpen] = useState(false) // the person may still open the panel there
+  const navigation: AdminNavigation = {
+    mode: 'rail',
+    areas,
+    collapsed: reading ? !open : undefined,
+    onCollapsedChange: collapsed => setOpen(!collapsed),
+  }
+  ```
 - **Top bar** (64px): the logo in a block as wide as the visible rail and panel (328px, or 64px
   with the compact logo while collapsed), up to 44px tall and as wide as the block allows (set
   `--shell-logo-height` on a parent, e.g. `[--shell-logo-height:52px]`, to change it), a search button that opens the command palette, as Cmd/Ctrl+K does (with
   `onSearch`, the app's own search, both run it instead), and
   `headerActions`. `logoHref` makes the logo a link to the app's start page, here and in the
-  mobile drawer (`logoLabel` names it; default: `systemName` and "Home"). There is no breadcrumb: the page title stays in the content. Below `sm`
+  mobile drawer (`logoLabel` names it; default: `logoText` or `systemName`, and "Home"). `logoText`
+  writes a name beside the logo, which makes the image decorative: a long one ends in "…", and it goes
+  away while the panel is collapsed and below `sm`, where the drawer shows it with the linked logo. There is no breadcrumb: the page title stays in the content. Below `sm`
   (640px) the search is an icon button with the same action.
 - **Footer** (`footerHeight`, 56 or 40px, rendered when a slot is set): `footerStart` in a 328px
   block, `footer` in the rest. `footerStart` may be a function, `({ collapsed }) => ReactNode`,
@@ -338,7 +353,7 @@ global CSS, as HSL channels like the other tokens:
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
-        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, logoHref?, logoLabel?, panelTop?, drawer?, drawerFooter?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, logoHref?, logoLabel?, logoText?, collapsed?, onCollapsedChange?, panelTop?, drawer?, drawerFooter?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
       type: 'AdminNavigation',
     },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },
