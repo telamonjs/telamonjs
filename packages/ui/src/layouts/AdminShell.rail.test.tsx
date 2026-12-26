@@ -132,6 +132,122 @@ const railButton = (name: RegExp) => within(rail()).getByRole('button', { name }
 /** Radix registers its outside-pointer listener on the next tick after opening */
 const nextTick = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
+describe("AdminShell rail drawer: 'list'", () => {
+  beforeEach(() => {
+    mockPathname = '/admin/sales/orders'
+    mockSearch = ''
+    localStorage.clear()
+  })
+
+  const openDrawer = async (nav: Partial<AdminNavigation> = {}) => {
+    const user = userEvent.setup()
+    const view = renderRail({}, { drawer: 'list', ...nav })
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    return { ...view, user, drawer: within(screen.getByRole('dialog', { name: 'Menu' })) }
+  }
+
+  describe('Rendering', () => {
+    it('one list: each area a heading with its badge, only the current one open', async () => {
+      const { drawer } = await openDrawer()
+      expect(drawer.getAllByRole('navigation')).toHaveLength(1)
+      const current = drawer.getByRole('button', { name: /^Sales\s*3$/ })
+      expect(current.closest('h2')).not.toBeNull()
+      expect(current).toHaveAttribute('aria-expanded', 'true')
+      expect(drawer.getByRole('button', { name: /^Inventory/ })).toHaveAttribute('aria-expanded', 'false')
+      expect(drawer.getByRole('link', { name: /Orders/ })).toHaveAttribute('aria-current', 'page')
+      expect(drawer.queryByRole('link', { name: 'Stock' })).not.toBeInTheDocument()
+    })
+
+    it('configItems come at the end of their area, with no switch', async () => {
+      const { drawer } = await openDrawer()
+      expect(drawer.getAllByRole('link').at(-1)).toHaveTextContent('Price lists')
+      expect(drawer.getByText('Configure')).toBeInTheDocument()
+      expect(drawer.queryByRole('group', { name: 'Panel mode' })).not.toBeInTheDocument()
+      expect(drawer.queryByTestId('rail-panel-configure')).not.toBeInTheDocument()
+    })
+
+    it('panelTop is above the list', async () => {
+      const { drawer } = await openDrawer({ panelTop: <span>Pinned</span> })
+      const top = drawer.getByText('Pinned')
+      expect(top.compareDocumentPosition(drawer.getByRole('navigation'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+  })
+
+  describe('Interactions', () => {
+    it('a heading opens and closes its own area in place, the others stay', async () => {
+      const { drawer, user } = await openDrawer()
+      const inventoryHead = drawer.getByRole('button', { name: /^Inventory/ })
+      await user.click(inventoryHead)
+      expect(inventoryHead).toHaveAttribute('aria-expanded', 'true')
+      const stock = drawer.getByRole('link', { name: 'Stock' })
+      expect(document.getElementById(inventoryHead.getAttribute('aria-controls')!)).toContainElement(stock)
+      expect(drawer.getByRole('link', { name: /Orders/ })).toBeInTheDocument()
+      await user.click(drawer.getByRole('button', { name: /^Sales/ }))
+      expect(drawer.queryByRole('link', { name: /Orders/ })).not.toBeInTheDocument()
+      expect(stock).toBeInTheDocument()
+    })
+
+    it('a link closes the drawer, and the next opening shows the area of the page alone', async () => {
+      const { drawer, user, rerenderRail } = await openDrawer()
+      await user.click(drawer.getByRole('button', { name: /^Inventory/ }))
+      const link = drawer.getByRole('link', { name: 'Stock' })
+      link.addEventListener('click', e => e.preventDefault())
+      await user.click(link)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      mockPathname = '/admin/inventory'
+      rerenderRail()
+      await user.click(screen.getByRole('button', { name: 'Open menu' }))
+      expect(screen.getByRole('button', { name: /^Inventory/, expanded: true })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Sales/, expanded: false })).toBeInTheDocument()
+    })
+
+    it('Escape gives the focus back to the menu button', async () => {
+      const { user } = await openDrawer()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus())
+    })
+  })
+
+  describe('drawerFooter', () => {
+    it.each(['areas', 'list'] as const)('%s: at the bottom, outside the scroll, and its links close the drawer', async mode => {
+      const { drawer, user } = await openDrawer({ drawer: mode, drawerFooter: <a href='#profile'>Ana</a> })
+      const link = drawer.getByRole('link', { name: 'Ana' })
+      expect(link.closest('[data-slot=drawer-footer]')?.nextElementSibling).toBeNull()
+      await user.click(link)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Edge Cases', () => {
+    it('a page of no area: every area closed', async () => {
+      mockPathname = '/elsewhere'
+      const { drawer } = await openDrawer()
+      expect(drawer.queryByRole('button', { expanded: true })).not.toBeInTheDocument()
+    })
+
+    it('brings the active item into view when it opens', async () => {
+      const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return { top: this.getAttribute('aria-current') ? 900 : 0, height: 44 } as DOMRect
+      })
+      try {
+        const { drawer } = await openDrawer()
+        expect(drawer.getByRole('navigation').scrollTop).toBe(900 - (400 - 44) / 2)
+      } finally {
+        height.mockRestore()
+        rect.mockRestore()
+      }
+    })
+  })
+
+  describe('Accessibility', () => {
+    it('has no axe violations', async () => {
+      await openDrawer({ drawerFooter: <button type='button'>Ana</button> })
+      expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations()
+    })
+  })
+})
+
 describe('AdminShell rail layout', () => {
   beforeEach(() => {
     mockPathname = '/admin/sales/orders'

@@ -50,6 +50,14 @@ export interface AdminNavigation {
   /** Rendered at the top of the area panel, above the items (pinned items, a filter); hidden in the compact column */
   panelTop?: ReactNode
   /**
+   * The menu below `lg`. `'areas'` (default): the areas on top and the menu of the selected one under
+   * them. `'list'`: one list, each area a heading that opens in place (the one of the page open) with
+   * its `items` and then its `configItems`.
+   */
+  drawer?: 'areas' | 'list'
+  /** Rendered at the bottom of that drawer, always in sight (the user and their menu). A link in it closes the drawer. */
+  drawerFooter?: ReactNode
+  /**
    * Footer, left block as wide as the rail and panel (the only footer content on
    * mobile). A function gets the panel state on desktop (`collapsed: false` below `lg`).
    */

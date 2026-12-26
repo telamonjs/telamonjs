@@ -207,7 +207,11 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
   with no overlay. The `footerStart` block follows the columns: 328px open, 128px collapsed.
   The default, `'bar'`, is the layout described above.
 - **Below `lg`** (1024px): a menu button in the top bar opens a drawer with the area names written
-  and the selected area's items. The footer shows only `footerStart`.
+  and the selected area's items. The footer shows only `footerStart`. With many areas,
+  `drawer: 'list'` makes it one list: each area is a heading that opens in place, with its `items`
+  and then its `configItems`, and each opening of the drawer starts with the area of the page open and
+  its active item in sight. `drawerFooter` (in both) stays at the bottom of the drawer: the place for
+  the user and their menu. A link in it closes the drawer.
 - **Permissions**: `can` (or the `PermissionsProvider`) filters each area's `permission` and its
   items; an area left without items disappears.
 
@@ -220,7 +224,7 @@ the screens, the pinned items and the keyboard. Use `navigation.onSearch` only w
 of its own to open instead (a page, a dialog with filters): then the palette never opens, and
 `commandPalette` and `commandActions` have no effect.
 `menuConfig`, the breadcrumb, `session`, the user menu and `sidebarFooter` are not rendered: put
-the user menu in `headerActions`.
+the user menu in `headerActions`, or in `drawerFooter` on a phone.
 
 The rail has its own dark colors, so it reads the same in light and dark themes. Set them in your
 global CSS, as HSL channels like the other tokens:
@@ -334,7 +338,7 @@ global CSS, as HSL channels like the other tokens:
     breadcrumbProps: { description: 'Passthrough props for the breadcrumb', type: 'AdminShellBreadcrumbProps' },
     navigation: {
       description:
-        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, logoHref?, logoLabel?, panelTop?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
+        "Opt-in rail layout ({ mode: 'rail', areas, layout?, activeAreaId?, activeHref?, onSearch?, logoHref?, logoLabel?, panelTop?, drawer?, drawerFooter?, footerStart?, footer?, footerHeight? }); see Rail navigation. Without it, the sidebar layout",
       type: 'AdminNavigation',
     },
     className: { description: 'Extra CSS classes on the scrollable <main> (merged after contentClassName)', type: 'string' },

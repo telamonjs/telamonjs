@@ -3,16 +3,18 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { Menu, PanelLeftClose, PanelLeftOpen, Search, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Search, X, type LucideIcon } from 'lucide-react'
 import { cn } from '../../utils'
 import { HeaderActionsBar } from '../header-actions'
 import { getIcon, renderIcon } from '../../utils/icon'
@@ -519,35 +521,54 @@ export function RailShell({
                 </Button>
               </DialogPrimitive.Close>
             </div>
-            <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-              <nav
-                aria-label={t('shell.rail.areas')}
-                className='space-y-1 p-2 bg-[hsl(var(--rail-background,222_47%_11%))] text-[hsl(var(--rail-foreground,210_40%_98%))]'
+            {navigation.drawer === 'list' ? (
+              <DrawerList
+                areas={areas}
+                currentAreaId={routeAreaId}
+                panelTop={navigation.panelTop}
+                activeHref={activeHref}
+                onNavigate={closeLayers}
+              />
+            ) : (
+              <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+                <nav
+                  aria-label={t('shell.rail.areas')}
+                  className='space-y-1 p-2 bg-[hsl(var(--rail-background,222_47%_11%))] text-[hsl(var(--rail-foreground,210_40%_98%))]'
+                >
+                  {areas.map(area => {
+                    const selected = area.id === shownArea?.id
+                    return (
+                      <button
+                        key={area.id}
+                        type='button'
+                        data-testid={`rail-drawer-area-${area.id}`}
+                        aria-pressed={selected}
+                        onClick={() => setPicked({ areaId: area.id })}
+                        className={cn(railButtonClass(selected, true), 'h-10 w-full justify-start gap-3 px-3 text-sm')}
+                      >
+                        {iconNode(area.icon, 'h-5 w-5 shrink-0')}
+                        <span className='truncate'>{text(area.title)}</span>
+                        {area.badge && (
+                          <span className={cn('ml-auto rounded-full border px-1.5 text-xs font-medium leading-5', STATUS_TONE_BADGE[area.badge.tone])}>
+                            {badgeText(area.badge.count)}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </nav>
+                {panel(<h2 className={panelHeadingClass}>{shownArea && text(shownArea.title)}</h2>)}
+              </div>
+            )}
+            {navigation.drawerFooter != null && (
+              <div
+                data-slot='drawer-footer'
+                className='shrink-0 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+                onClick={onLinkClick(closeLayers)}
               >
-                {areas.map(area => {
-                  const selected = area.id === shownArea?.id
-                  return (
-                    <button
-                      key={area.id}
-                      type='button'
-                      data-testid={`rail-drawer-area-${area.id}`}
-                      aria-pressed={selected}
-                      onClick={() => setPicked({ areaId: area.id })}
-                      className={cn(railButtonClass(selected, true), 'h-10 w-full justify-start gap-3 px-3 text-sm')}
-                    >
-                      {iconNode(area.icon, 'h-5 w-5 shrink-0')}
-                      <span className='truncate'>{text(area.title)}</span>
-                      {area.badge && (
-                        <span className={cn('ml-auto rounded-full border px-1.5 text-xs font-medium leading-5', STATUS_TONE_BADGE[area.badge.tone])}>
-                          {badgeText(area.badge.count)}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </nav>
-              {panel(<h2 className={panelHeadingClass}>{shownArea && text(shownArea.title)}</h2>)}
-            </div>
+                {navigation.drawerFooter}
+              </div>
+            )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
@@ -696,18 +717,95 @@ function AreaPanel({
         </div>
       )}
       {panelTop != null && (
-        // A link the app renders here (a pinned page) closes the overlay/drawer like the panel's own
-        <div
-          className='shrink-0 px-3 pt-3'
-          onClick={e => {
-            if (e.target instanceof Element && e.target.closest('a[href]')) onNavigate()
-          }}
-        >
+        <div className='shrink-0 px-3 pt-3' onClick={onLinkClick(onNavigate)}>
           {panelTop}
         </div>
       )}
       <MenuScroll as='nav' aria-label={text(area.title)} className='min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3'>
         <PanelItems items={items} activeHref={activeHref} onNavigate={onNavigate} />
+      </MenuScroll>
+    </>
+  )
+}
+
+// A link the app renders in a slot (a pinned page) closes the overlay/drawer like the panel's own
+const onLinkClick = (onNavigate: () => void) => (e: MouseEvent) => {
+  if (e.target instanceof Element && e.target.closest('a[href]')) onNavigate()
+}
+
+/**
+ * The drawer as one list (`navigation.drawer: 'list'`). Mounted with the drawer, so each opening
+ * starts at the area of the page. The areas open one by one, not one at a time: nothing above the
+ * heading just touched closes and moves it.
+ */
+function DrawerList({
+  areas,
+  currentAreaId,
+  panelTop,
+  activeHref,
+  onNavigate,
+}: {
+  areas: NavigationArea[]
+  currentAreaId?: string
+  panelTop?: ReactNode
+  activeHref?: string
+  onNavigate: () => void
+}) {
+  const t = useTelamonjsT()
+  const text = useText()
+  const baseId = useId()
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  return (
+    <>
+      {panelTop != null && (
+        <div className='shrink-0 px-3 pt-3' onClick={onLinkClick(onNavigate)}>
+          {panelTop}
+        </div>
+      )}
+      <MenuScroll as='nav' aria-label={t('shell.rail.areas')} className='min-h-0 flex-1 overflow-y-auto p-2'>
+        {areas.map(area => {
+          const open = toggled[area.id] ?? area.id === currentAreaId
+          const id = `${baseId}-${area.id}`
+          return (
+            <div key={area.id}>
+              <h2>
+                <button
+                  type='button'
+                  data-testid={`rail-drawer-area-${area.id}`}
+                  aria-expanded={open}
+                  aria-controls={id}
+                  onClick={() => setToggled({ ...toggled, [area.id]: !open })}
+                  className={cn(
+                    'flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-accent',
+                    focusRing
+                  )}
+                >
+                  {iconNode(area.icon, 'h-5 w-5 shrink-0')}
+                  <span className='min-w-0 flex-1 truncate'>{text(area.title)}</span>
+                  {area.badge && (
+                    <span className={cn('rounded-full border px-1.5 text-xs font-medium leading-5', STATUS_TONE_BADGE[area.badge.tone])}>
+                      {badgeText(area.badge.count)}
+                    </span>
+                  )}
+                  <ChevronDown
+                    aria-hidden='true'
+                    className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+                  />
+                </button>
+              </h2>
+              {/* Hidden, not removed: the active item is the same one when its area opens again */}
+              <div id={id} hidden={!open} className='space-y-0.5 pb-2 pl-5 [&_:is(a,[aria-disabled])]:h-11'>
+                <PanelItems items={area.items} activeHref={activeHref} onNavigate={onNavigate} />
+                {!!area.configItems?.length && (
+                  <>
+                    {area.items.length > 0 && <p className={groupHeadClass}>{t('shell.rail.configure')}</p>}
+                    <PanelItems items={area.configItems} activeHref={activeHref} onNavigate={onNavigate} />
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        })}
       </MenuScroll>
     </>
   )
