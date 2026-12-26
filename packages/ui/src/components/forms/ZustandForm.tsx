@@ -21,7 +21,10 @@ import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
-import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
+import { whileSaving } from '../../hooks/leave-guard'
+import { useDialogDirty } from '../../hooks/useDialogDirty'
+import { useBoxedSwitches, useButtonIcons } from '../../providers/DialogDefaultsProvider'
+import { useDirtyChange } from './admin-form/use-dirty-change'
 import { hasNoLabelAbove } from './i18n-fields'
 
 /**
@@ -33,7 +36,7 @@ import { hasNoLabelAbove } from './i18n-fields'
  * Props for ZustandForm component that uses Zustand state management for advanced
  * form scenarios like multi-step wizards, real-time preview, or complex validation.
  */
-interface ZustandFormProps {
+export interface ZustandFormProps {
   /** Unique form ID for Zustand store isolation. Each form instance needs a unique ID. */
   formId: string
 
@@ -72,6 +75,13 @@ interface ZustandFormProps {
 
   /** Hide submit/cancel buttons. Useful for custom button layouts. Default: false */
   hideButtons?: boolean
+
+  /** `false`: Cancel and submit without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
+
+  /** The form has, or no longer has, something typed and not saved: for `useUnsavedChangesGuard({ page: true })`.
+   * Inside a dialog of the library nothing is needed, it asks on its own. */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 const FieldRenderer: React.FC<{
@@ -345,6 +355,8 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
   onSuccess,
   cancelAction,
   hideButtons = false,
+  buttonIcons,
+  onDirtyChange,
 }) => {
   const t = useTelamonjsT()
   const text = useText()
@@ -360,6 +372,13 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
   const form = useForm(formId, data)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0)
+  const icons = useButtonIcons(buttonIcons)
+
+  // What the last save took: the store keeps the form dirty, and every edit gives new data
+  const [saved, setSaved] = useState<unknown>()
+  const isDirty = form.isDirty && form.data !== saved
+  useDialogDirty(isDirty)
+  useDirtyChange(isDirty, onDirtyChange)
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -430,6 +449,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
 
           // Debug: Log action result
           debugLogger.logActionResult(result)
+          if (result?.success !== false) setSaved(form.data)
 
           if (onSuccess && result) {
             await onSuccess(result)
@@ -447,6 +467,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
           }
         } else if (onSubmit) {
           await onSubmit(form.data)
+          setSaved(form.data)
         }
       } catch (error) {
         logger.error('Form submission error', {
@@ -466,6 +487,9 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
     },
     [form, sections, debugLogger, action, id, onSuccess, onSubmit, cancelAction, t]
   )
+
+  // A `router.push` of the app when it is saved does not ask
+  const submit = (e: React.FormEvent) => whileSaving(() => handleSubmit(e))
 
   const handlePrevSection = useCallback(() => {
     setCurrentSectionIndex(prev => Math.max(0, prev - 1))
@@ -487,13 +511,47 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
     }
   }, [cancelAction])
 
+  const buttons = (
+    <>
+      <Button
+        type='button'
+        variant='outline'
+        onClick={handleCancel}
+        disabled={isSubmitting}
+        data-testid='zustand-form-cancel-button'
+        className='h-10 px-6 gap-2'
+      >
+        {icons && <X className='h-4 w-4' />}
+        {t('common.cancel')}
+      </Button>
+      <Button
+        type='submit'
+        disabled={isSubmitting}
+        data-testid='zustand-form-submit-button'
+        className='h-10 px-6 gap-2'
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className='h-4 w-4 animate-spin' />
+            {t('common.saving')}
+          </>
+        ) : (
+          <>
+            {icons && <Save className='h-4 w-4' />}
+            {resolvedSubmitText}
+          </>
+        )}
+      </Button>
+    </>
+  )
+
   // Render with tabs
   if (sections && sections.length > 0 && useTabs) {
     const currentSection = sections[currentSectionIndex]
 
     return (
       <form
-        onSubmit={handleSubmit}
+        onSubmit={submit}
         className={cn(
           'w-full bg-card rounded-2xl shadow-lg border border-border',
           className
@@ -607,35 +665,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
 
             {/* Action buttons (right) */}
             <div className='flex gap-3'>
-              <Button
-                type='button'
-                variant='outline'
-                onClick={handleCancel}
-                disabled={isSubmitting}
-                data-testid='zustand-form-cancel-button'
-                className='h-10 px-6 gap-2'
-              >
-                <X className='h-4 w-4' />
-                {t('common.cancel')}
-              </Button>
-              <Button
-                type='submit'
-                disabled={isSubmitting}
-                data-testid='zustand-form-submit-button'
-                className='h-10 px-6 gap-2'
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className='h-4 w-4 animate-spin' />
-                    {t('common.saving')}
-                  </>
-                ) : (
-                  <>
-                    <Save className='h-4 w-4' />
-                    {resolvedSubmitText}
-                  </>
-                )}
-              </Button>
+              {buttons}
             </div>
           </div>
         </div>
@@ -665,7 +695,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
   // Default render (no sections or no tabs)
   return (
     <div className='w-full'>
-      <form onSubmit={handleSubmit} className={cn('space-y-6', className)}>
+      <form onSubmit={submit} className={cn('space-y-6', className)}>
         {sections && sections.length > 0 && (
           <>
             {sections.map((section, idx) => (
@@ -683,35 +713,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
 
         {!hideButtons && (
           <div className='flex justify-end space-x-3 mt-6 border-t border-border pt-4'>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={handleCancel}
-              disabled={isSubmitting}
-              data-testid='zustand-form-cancel-button'
-              className='h-10 px-6 gap-2'
-            >
-              <X className='h-4 w-4' />
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type='submit'
-              disabled={isSubmitting}
-              data-testid='zustand-form-submit-button'
-              className='h-10 px-6 gap-2'
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className='h-4 w-4 animate-spin' />
-                  {t('common.saving')}
-                </>
-              ) : (
-                <>
-                  <Save className='h-4 w-4' />
-                  {resolvedSubmitText}
-                </>
-              )}
-            </Button>
+            {buttons}
           </div>
         )}
 

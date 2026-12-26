@@ -67,6 +67,9 @@ interface ZustandFormServerProps {
 
   /** Hide submit/cancel buttons. Useful for custom button layouts. Default: false */
   hideButtons?: boolean
+
+  /** `false`: Cancel and submit without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
 }
 
 /**

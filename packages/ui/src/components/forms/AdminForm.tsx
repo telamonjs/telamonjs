@@ -69,6 +69,7 @@ import type { AdminFormRenderContext } from './admin-form/field-renderer'
 import { ConditionalField } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
 import { initialValues, sentValues } from './admin-form/form-values'
+import { useDirtyChange } from './admin-form/use-dirty-change'
 import { useShownTabs } from './admin-form/use-shown-tabs'
 import {
   allFields,
@@ -344,15 +345,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   // (render scope) is required for RHF's proxy to subscribe to it.
   const { dirtyFields } = form.formState
   const isDirty = hasDirtyField(dirtyFields)
-  useEffect(() => {
-    onDirtyChange?.(isDirty)
-  }, [isDirty, onDirtyChange])
-  // A form that left the screen has nothing to lose any more
-  const onDirtyChangeRef = useRef(onDirtyChange)
-  useEffect(() => {
-    onDirtyChangeRef.current = onDirtyChange
-  })
-  useEffect(() => () => onDirtyChangeRef.current?.(false), [])
+  useDirtyChange(isDirty, onDirtyChange)
 
   // onFieldChange: watch all fields and call callback when a field changes
   useEffect(() => {

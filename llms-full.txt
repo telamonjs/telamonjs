@@ -16022,10 +16022,15 @@ export default function SignUpWizard() {
     onSuccess: { description: 'Called after a successful Server Action with its result', type: '(result: FormActionResult) => void | Promise<void>' },
     cancelAction: { description: 'Cancel button handler', type: '() => void', default: 'window.history.back()' },
     hideButtons: { description: 'Hide submit/cancel buttons (for custom button layouts)', type: 'boolean', default: 'false' },
+    buttonIcons: { description: '`false`: Cancel and submit without their icons', type: 'boolean', default: "the app's (DialogDefaultsProvider), else true" },
+    onDirtyChange: { description: 'The form has, or no longer has, something typed and not saved', type: '(dirty: boolean) => void' },
     showDebug: { description: 'Debug panel with form state (data, meta, validation) — dev only', type: 'boolean', default: 'false' },
     className: { description: 'Additional classes on the form container', type: 'string' },
   }}
 />
+
+Inside a dialog of the library, closing with something typed and not saved asks first, with nothing to write.
+In a form that is the page, pass `onDirtyChange={guard.setDirty}` of `useUnsavedChangesGuard({ page: true })`.
 
 <Callout type='info' title='Prefer onSubmit + React Query'>
   `action` exists for Server Action integration, but the data pattern is
