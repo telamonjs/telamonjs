@@ -162,7 +162,7 @@ describe('DashboardShell', () => {
         </DashboardShell>
       )
 
-      const fullscreenButton = screen.getByTitle('Fullscreen')
+      const fullscreenButton = screen.getByTitle('Tela cheia')
       fireEvent.click(fullscreenButton)
 
       // Without fullscreenContent, CSS fullscreen mode is applied to the shell
@@ -170,7 +170,7 @@ describe('DashboardShell', () => {
       expect(shell).toHaveClass('fixed', 'inset-0', 'z-50')
 
       // Toggle button now offers exiting fullscreen
-      expect(screen.getByTitle('Sair do fullscreen')).toBeInTheDocument()
+      expect(screen.getByTitle('Sair da tela cheia')).toBeInTheDocument()
     })
 
     it('does not render fullscreen when allowFullscreen=false', () => {
@@ -180,7 +180,7 @@ describe('DashboardShell', () => {
         </DashboardShell>
       )
 
-      expect(screen.queryByTitle('Fullscreen')).not.toBeInTheDocument()
+      expect(screen.queryByTitle('Tela cheia')).not.toBeInTheDocument()
     })
 
     it('renders custom fullscreenContent', () => {
@@ -194,7 +194,7 @@ describe('DashboardShell', () => {
         </DashboardShell>
       )
 
-      const fullscreenButton = screen.getByTitle('Fullscreen')
+      const fullscreenButton = screen.getByTitle('Tela cheia')
       fireEvent.click(fullscreenButton)
 
       expect(screen.getByText('Fullscreen Content')).toBeInTheDocument()

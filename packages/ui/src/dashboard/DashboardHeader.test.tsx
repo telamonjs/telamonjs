@@ -130,7 +130,7 @@ describe('DashboardHeader', () => {
           onFullscreenToggle={() => {}}
         />
       )
-      expect(screen.getByTitle('Fullscreen')).toBeInTheDocument()
+      expect(screen.getByTitle('Tela cheia')).toBeInTheDocument()
     })
 
     it('calls onFullscreenToggle when clicked', () => {
@@ -143,7 +143,7 @@ describe('DashboardHeader', () => {
         />
       )
 
-      fireEvent.click(screen.getByTitle('Fullscreen'))
+      fireEvent.click(screen.getByTitle('Tela cheia'))
       expect(onFullscreenToggle).toHaveBeenCalledTimes(1)
     })
   })
