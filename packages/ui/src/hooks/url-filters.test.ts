@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   chipText,
   dateFromIso,
   dependentsOf,
   filterApiKey,
   filterParams,
+  isDefaultValue,
   isoFromDate,
   paramsOnChange,
   paramsOnClear,
@@ -126,6 +127,38 @@ describe('readUrlFilters', () => {
 
   it('unique params: a list does not see the param of another list', () => {
     expect(readUrlFilters([STATUS], p => ({ otherStatus: 'OPEN' })[p] ?? null).values).toEqual({})
+  })
+})
+
+describe('dateRange with a default period', () => {
+  const PERIOD: UrlFilterDef = { kind: 'dateRange', param: 'due', label: 'Due', defaultValue: 'last7Days' }
+  const read = (params: Record<string, string>) => readUrlFilters([PERIOD], p => params[p] ?? null, 'America/Sao_Paulo')
+  beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-03-10T01:00:00Z') })) // still the 9th there
+  afterEach(() => void vi.useRealTimers())
+
+  it('applies with nothing in the URL, computed when it is read, and shows as the default', () => {
+    const { values, active } = read({})
+    expect(values).toEqual({ dueFrom: '2026-03-03', dueTo: '2026-03-09' })
+    expect(isDefaultValue(active[0], 'America/Sao_Paulo')).toBe(true)
+    vi.setSystemTime(new Date('2026-03-11T12:00:00Z'))
+    expect(read({}).values).toEqual({ dueFrom: '2026-03-05', dueTo: '2026-03-11' })
+  })
+
+  it('gives way to what the URL has, one end included, but not to a malformed date', () => {
+    expect(read({ dueFrom: '2026-01-01' }).values).toEqual({ dueFrom: '2026-01-01' })
+    expect(isDefaultValue(read({ dueFrom: '2026-01-01' }).active[0], 'America/Sao_Paulo')).toBe(false)
+    expect(read({ dueFrom: 'soon' }).values).toEqual({ dueFrom: '2026-03-03', dueTo: '2026-03-09' })
+  })
+
+  it('choosing it, removing it and clearing leave the URL without the params', () => {
+    const none = { dueFrom: null, dueTo: null }
+    expect(paramsOnChange([PERIOD], PERIOD, '2026-03-03', '2026-03-09', 'America/Sao_Paulo')).toEqual(none)
+    expect(paramsOnRemove([PERIOD], read({}).active[0])).toEqual(none)
+    expect(paramsOnClear([PERIOD])).toEqual(none)
+    expect(paramsOnChange([PERIOD], PERIOD, '2026-03-01', '2026-03-09', 'America/Sao_Paulo')).toEqual({
+      dueFrom: '2026-03-01',
+      dueTo: '2026-03-09',
+    })
   })
 })
 

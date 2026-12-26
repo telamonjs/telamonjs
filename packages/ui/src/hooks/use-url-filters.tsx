@@ -13,6 +13,7 @@ import {
   chipText,
   filterApiKey,
   filterParams,
+  isDefaultValue,
   paramsOnChange,
   paramsOnClear,
   paramsOnRemove,
@@ -146,7 +147,7 @@ export function useUrlFilters(
     write(
       value === null && def.kind === 'options' && def.defaultValue
         ? paramsOnRemove(defs, { def, value: def.defaultValue })
-        : paramsOnChange(defs, def, value, to)
+        : paramsOnChange(defs, def, value, to, timeZone)
     )
 
   const activeFilters: ActiveFilterChip[] = active.map(a => ({
@@ -161,7 +162,7 @@ export function useUrlFilters(
     }),
     onRemove: () => write(paramsOnRemove(defs, a)),
     apiKey: filterApiKey(a.def),
-    isDefault: a.def.kind === 'options' && a.value === a.def.defaultValue,
+    isDefault: isDefaultValue(a, timeZone),
     isAll: a.def.kind === 'options' && a.value === a.def.noDefaultValue,
   }))
 
@@ -205,6 +206,7 @@ export function useUrlFilters(
                 from={current?.value ?? ''}
                 to={current?.to ?? ''}
                 presets={def.presets}
+                isDefault={current !== undefined && isDefaultValue(current, timeZone)}
                 timeZone={timeZone}
                 onChange={(from, to) => change(def, from, to)}
               />

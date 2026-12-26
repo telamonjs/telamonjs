@@ -106,6 +106,12 @@ export interface UrlFilterDateRangeDef extends UrlFilterBase {
    * months back to today.
    */
   presets?: readonly UrlFilterDatePreset[]
+  /**
+   * The period when the URL has none: one of the shortcuts, computed when it is used. The list then
+   * never asks for all time, on the first render included. As with the default of an `'options'`
+   * filter, it shows as a chip and the URL stays clean; clearing goes back to it.
+   */
+  defaultValue?: UrlFilterDatePreset
   /** Default `${param}From`. */
   fromParam?: string
   /** Default `${param}To`. */
@@ -157,8 +163,9 @@ export function readUrlFilters(
   const active: ActiveUrlFilter[] = []
   for (const def of defs) {
     if (def.kind === 'dateRange') {
-      const from = isoOrEmpty(getParam(fromParam(def)))
-      const to = isoOrEmpty(getParam(toParam(def)))
+      let from = isoOrEmpty(getParam(fromParam(def)))
+      let to = isoOrEmpty(getParam(toParam(def)))
+      if (!from && !to && def.defaultValue) ({ from, to } = presetRange(def.defaultValue, timeZone))
       const start = (d: string) =>
         def.apiValue === 'instant' ? zonedDayStart(d, timeZone) : def.apiValue === 'utcDay' ? `${d}T00:00:00.000Z` : d
       const end = (d: string) =>
@@ -182,6 +189,14 @@ export function readUrlFilters(
   return { values, active }
 }
 
+/** Is it the default of its filter, and not a choice? */
+export function isDefaultValue({ def, value, to }: ActiveUrlFilter, timeZone: string = DEFAULT_TIME_ZONE): boolean {
+  if (def.kind === 'text' || !def.defaultValue) return false
+  if (def.kind === 'options') return value === def.defaultValue
+  const range = presetRange(def.defaultValue, timeZone)
+  return value === range.from && to === range.to
+}
+
 /** `param` of every filter that depends on this one, directly or not (project → goal → step). */
 export function dependentsOf(defs: readonly UrlFilterDef[], param: string): string[] {
   const direct = defs
@@ -199,8 +214,10 @@ export function paramsOnChange(
   defs: readonly UrlFilterDef[],
   def: UrlFilterDef,
   value: string | null,
-  to?: string | null
+  to?: string | null,
+  timeZone?: string
 ): Record<string, string | null> {
+  if (def.kind === 'dateRange' && value && to && isDefaultValue({ def, value, to }, timeZone)) return paramsOnClear([def])
   if (def.kind === 'dateRange')
     return { [fromParam(def)]: value || null, [toParam(def)]: to || null }
   const clean = value?.trim() || null

@@ -125,7 +125,7 @@ same list. Two mechanisms, and they must not share a param:
    import { ordersConfig } from './config'
 
    const FILTERS: UrlFilterDef[] = [
-     { kind: 'dateRange', param: 'due', label: 'Due date' },
+     { kind: 'dateRange', param: 'due', label: 'Due date', defaultValue: 'last30Days' },
      { kind: 'text', param: 'doc', apiKey: 'document', label: 'Document' },
    ]
 
@@ -157,6 +157,9 @@ same list. Two mechanisms, and they must not share a param:
    ```
 
    In a real app the labels are `msg()` keys, like every other text slot.
+
+   `defaultValue` of a `dateRange` is a period by name, for a table too large to list whole: it applies from
+   the first query, and clearing goes back to it. Leave it out when "all time" is a fair answer.
 
    `shallow: true` writes the filters without asking the server for the page again. Leave it out
    when a Server Component of the page reads them from `searchParams`. The params of `urlSync` and

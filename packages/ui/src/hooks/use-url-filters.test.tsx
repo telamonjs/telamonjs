@@ -365,6 +365,28 @@ describe('useUrlFilters (panel)', () => {
     expect(screen.getByTestId('date-range-picker-trigger')).toHaveTextContent('Qualquer data')
   })
 
+  it('a default period: in the first values, as a chip, and clearing goes back to it', async () => {
+    const user = userEvent.setup()
+    const def: UrlFilterDef = { ...PERIOD, defaultValue: 'today' }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    const seen: unknown[] = []
+    renderHook(() => seen.push(useUrlFilters([def]).values), { wrapper })
+    expect(seen[0]).toEqual({ periodFrom: today, periodTo: today })
+    expect(hook([def]).result.current.activeFilters[0]).toMatchObject({ isDefault: true })
+
+    renderPanel([def])
+    const shown = today.split('-').reverse().join('/')
+    const trigger = screen.getByTestId('date-range-picker-trigger')
+    expect(trigger).toHaveTextContent(shown)
+    // the default itself, then a chosen period
+    for (const query of ['', 'periodFrom=2026-01-01&periodTo=2026-01-31']) {
+      act(() => setUrl(query))
+      await user.click(trigger.querySelector('svg:last-child')!)
+      expect(url()).toEqual({})
+      expect(trigger).toHaveTextContent(shown)
+    }
+  })
+
   it('presets list the chosen shortcuts and write the URL days', async () => {
     const user = userEvent.setup()
     renderPanel([{ ...PERIOD, presets: ['today', 'last3Months'] }])

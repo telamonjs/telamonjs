@@ -137,6 +137,7 @@ server search:
 | `fromParam`, `toParam` | `${param}From`, `${param}To` | URL keys. Set them to keep links that already exist |
 | `apiFrom`, `apiTo` | `${apiKey}From`, `${apiKey}To` | Keys in `values` |
 | `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone. `'utcDay'`: the same days in UTC (`…T00:00:00.000Z` to `…T23:59:59.999Z`), for date-only values stored at midnight UTC |
+| `defaultValue` | — | The period when the URL has none: one of the `presets` ids, computed when it is used ("last 7 days" is always the last seven). See below |
 | `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'` |
 
 Dates travel in the URL as `YYYY-MM-DD`; anything else is ignored. Either end may be missing:
@@ -161,6 +162,17 @@ instant: `'instant'` would move the first day out of the range west of UTC. Use
 { kind: 'dateRange', param: 'due', label: msg('invoices.due'), apiValue: 'utcDay' }
 // URL ?dueFrom=2026-03-01&dueTo=2026-03-31, any time zone
 // values: { dueFrom: '2026-03-01T00:00:00.000Z', dueTo: '2026-03-31T23:59:59.999Z' }
+```
+
+With `defaultValue`, the list never asks for all time, on the first render included. It works as the
+default of an `'options'` filter does: it shows as a chip (an invisible default would make the list
+look complete), and while it is on the address has no param, so a link pasted next week opens next
+week's "last 7 days". Clearing the dates, the chip's X and "Clear filters" go back to it. An address
+with dates wins, one end included:
+
+```ts
+{ kind: 'dateRange', param: 'due', label: msg('orders.due'), defaultValue: 'last30Days' }
+// URL without params: values = { dueFrom: '2026-03-02', dueTo: '2026-03-31' }
 ```
 
 `last7Days` and `last30Days` end today; `last3Months` runs from the same day three months back

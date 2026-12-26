@@ -111,6 +111,7 @@ export function DateRangeFilter({
   from,
   to,
   presets,
+  isDefault,
   timeZone,
   onChange,
 }: {
@@ -118,6 +119,8 @@ export function DateRangeFilter({
   to: string
   /** Shortcuts in the user's time zone; undefined keeps the picker's own list */
   presets?: readonly UrlFilterDatePreset[]
+  /** The default period is on: clearing it changes nothing in the URL */
+  isDefault: boolean
   timeZone: string
   onChange: (from: string | null, to: string | null) => void
 }) {
@@ -127,10 +130,13 @@ export function DateRangeFilter({
     const r = presetRange(p, timeZone)
     return { label: t(PRESET_LABEL[p]), value: { from: dateFromIso(r.from), to: dateFromIso(r.to) } }
   })
-  // Same object while the URL does not change: the picker resets its draft on a new `value`
+  const [cleared, setCleared] = useState(0)
+  // Same object while the URL does not change: the picker resets its draft on a new `value`.
+  // Clearing the default is not a change there, so it asks for the reset itself (`cleared`).
   const range = useMemo(
     () => (from || to ? { from: dateFromIso(from), to: dateFromIso(to) } : undefined),
-    [from, to]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [from, to, cleared]
   )
   return (
     <DateRangePicker
@@ -138,7 +144,10 @@ export function DateRangeFilter({
       placeholder={t('list.filterAnyDate')}
       presets={pickerPresets}
       value={range}
-      onChange={r => onChange(isoFromDate(r.from), isoFromDate(r.to))}
+      onChange={r => {
+        if (isDefault && !r.from && !r.to) setCleared(n => n + 1)
+        onChange(isoFromDate(r.from), isoFromDate(r.to))
+      }}
     />
   )
 }
