@@ -45,6 +45,7 @@ export type {
   ToolbarFilterOption,
   ToolbarFilterConfig,
   ToolbarConfig,
+  ListStatusBarConfig,
 } from '../types/crud'
 
 // Dialog Header Types

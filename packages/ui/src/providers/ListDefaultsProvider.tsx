@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import type { ActionsDisplayConfig } from '../types/actions'
-import type { ToolbarConfig } from '../types/crud'
+import type { ListStatusBarConfig, ToolbarConfig } from '../types/crud'
 
 /** Only how the toolbar looks: `filters`, `helpTargets` and the like are about one list. */
 type ToolbarDefaults = Pick<
@@ -35,6 +35,11 @@ export interface ListDefaultsProviderProps {
    * in uppercase. The headers of a `DataTable` are never changed.
    */
   uppercaseHeaders?: boolean
+  /**
+   * What the status bar of an infinite list, and of one with `reorder`, shows when `list.statusBar`
+   * leaves it out, field by field. E.g. `{ allLoaded: false, separator: true }`.
+   */
+  statusBar?: ListStatusBarConfig
   children: ReactNode
 }
 
@@ -63,12 +68,13 @@ export function ListDefaultsProvider({
   toolbar,
   frame,
   uppercaseHeaders,
+  statusBar,
   children,
 }: ListDefaultsProviderProps) {
   const outer = useContext(ListDefaultsContext)
   const value = useMemo(
-    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders }),
-    [actionsDisplay, toolbar, frame, uppercaseHeaders, outer]
+    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar }),
+    [actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, outer]
   )
   return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }
@@ -82,6 +88,17 @@ export function ListDefaultsProvider({
 export function useActionsDisplay(own: ActionsDisplayConfig | undefined): ActionsDisplayConfig | undefined {
   const { actionsDisplay: fallback } = useContext(ListDefaultsContext)
   return fallback ? underDefaults(fallback, own) : own
+}
+
+/**
+ * The status bar of a list: the provider default under the list's own `statusBar`.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useActionsDisplay
+export function useStatusBar(own: ListStatusBarConfig | undefined): ListStatusBarConfig {
+  const { statusBar: fallback } = useContext(ListDefaultsContext)
+  return underDefaults(fallback ?? {}, own)
 }
 
 /**

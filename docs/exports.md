@@ -571,6 +571,7 @@ Types:
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
 - `ListReorderConfig` (type)
+- `ListStatusBarConfig` (type)
 - `LoadingSkeletonProps` (type)
 - `LocaleSwitcherProps` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `MenuItem` (type)

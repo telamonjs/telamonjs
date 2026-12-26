@@ -62,7 +62,8 @@ import { InfiniteListCard } from './InfiniteListCard'
 import { LIST_LOOK } from './list-look'
 import { ListStatusBar } from './ListStatusBar'
 import { useIsMobile } from '../hooks/use-mobile'
-import { useActionsDisplay, useListDefaults } from '../providers/ListDefaultsProvider'
+import { useActionsDisplay, useListDefaults, useStatusBar } from '../providers/ListDefaultsProvider'
+import type { ListStatusBarConfig } from '../types/crud'
 import { useTelamonjsT } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { HeadingLevel } from '../ui/heading-level'
@@ -133,6 +134,8 @@ export interface InfiniteListProps<TData> {
    * function gets the selected rows (`enableSelection`), e.g. for the sum of the selection.
    */
   footerContent?: ReactNode | ((state: { selectedRows: TData[] }) => ReactNode)
+  /** What the status bar shows, over the app's (`ListDefaultsProvider`): the count, "all items loaded", a separator. */
+  statusBar?: ListStatusBarConfig
   /**
    * Query error. Renders an error state with "Try again" instead of the empty
    * state (a failed request is not an empty list).
@@ -198,6 +201,7 @@ export function InfiniteList<TData>({
   counterLabel,
   headingLevel = 2,
   footerContent,
+  statusBar,
   error,
   errorTitle,
   onRetry,
@@ -210,6 +214,7 @@ export function InfiniteList<TData>({
 }: InfiniteListProps<TData>) {
   const t = useTelamonjsT()
   const { uppercaseHeaders = true } = useListDefaults()
+  const { allLoaded: showAllLoaded = true } = useStatusBar(statusBar)
   const navigate = useRowNavigate()
   // Cards have no link semantics: a tap on a row with a page goes there, the others do the row click
   const cardClick = rowHref
@@ -699,18 +704,18 @@ export function InfiniteList<TData>({
         total={total}
         counterLabel={counterLabel}
         selected={selectedCount}
+        config={statusBar}
         end={
-          <>
-            {isFetchingNextPage && (
-              <span className='flex shrink-0 items-center gap-1'>
-                <Loader2 className='h-3 w-3 animate-spin' />
-                {t('common.loading')}
-              </span>
-            )}
-            {!hasNextPage && data.length > 0 && !isFetchingNextPage && (
+          isFetchingNextPage ? (
+            <span className='flex shrink-0 items-center gap-1'>
+              <Loader2 className='h-3 w-3 animate-spin' />
+              {t('common.loading')}
+            </span>
+          ) : (
+            !hasNextPage && showAllLoaded && data.length > 0 && (
               <span className='shrink-0'>{t('pagination.allLoaded')}</span>
-            )}
-          </>
+            )
+          )
         }
       >
         {typeof footerContent === 'function'

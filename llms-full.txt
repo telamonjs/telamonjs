@@ -3465,6 +3465,17 @@ totals of the current filter. As a function it gets the selected rows (with `ena
 />
 ```
 
+`list.statusBar` chooses what else the bar shows, and `<ListDefaultsProvider statusBar={{ ... }}>` does it for
+every list, field by field:
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `count` | `true` | "100 of 129 items" |
+| `allLoaded` | `true` | "All items loaded" at the right of an infinite list |
+| `separator` | `false` | A line between the count and `footerContent`; it goes away when `footerContent` wraps to a line of its own |
+
+With nothing left to show (both off, no `footerContent`, no selection) there is no bar.
+
 ### Content above the list
 
 Something about the rows (an alert, a pending import) goes between the toolbar and the list, in

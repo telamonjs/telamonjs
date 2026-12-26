@@ -311,6 +311,16 @@ export interface ToolbarConfig {
   collapse?: boolean
 }
 
+/** The status bar under an infinite list, and under one with `reorder` */
+export interface ListStatusBarConfig {
+  /** "100 of 129 items". Default: `true` */
+  count?: boolean
+  /** "All items loaded" at the right, once an infinite list has them all. Default: `true` */
+  allLoaded?: boolean
+  /** A line between the count and `footerContent`, gone when that goes to a line of its own. Default: `false` */
+  separator?: boolean
+}
+
 /**
  * List page configuration
  */
@@ -527,6 +537,11 @@ export interface ListConfig<T> {
    * gives the list the look of that table; without it, it looks like an infinite list.
    */
   frame?: boolean
+  /**
+   * What the status bar under the rows shows (infinite scroll, `reorder`), over the app's
+   * (`ListDefaultsProvider`) field by field. With nothing left to show, there is no bar.
+   */
+  statusBar?: ListStatusBarConfig
 }
 
 /**

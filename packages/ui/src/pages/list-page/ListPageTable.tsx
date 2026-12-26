@@ -363,6 +363,7 @@ export function ListPageTable<TData>({
         errorTitle={text(list.errorTitle)}
         counterLabel={list.toolbar?.counterLabel}
         footerContent={footerContent}
+        statusBar={list.statusBar}
         error={query.error}
         onRetry={retry}
         enableSelection={enableBulkActions}
@@ -387,6 +388,7 @@ export function ListPageTable<TData>({
             total={total}
             counterLabel={list.toolbar?.counterLabel}
             selected={selectedRows.length}
+            config={list.statusBar}
             end={reorder && off && <span>{off}</span>}
           >
             {typeof footerContent === 'function' ? footerContent({ selectedRows }) : footerContent}
