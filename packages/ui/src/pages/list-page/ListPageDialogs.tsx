@@ -179,6 +179,9 @@ export function ListPageDialogs<TData>({
           description:
             resolveItemText(confirmCfg.description) ??
             t('list.deleteConfirmDescription'),
+          subtitle: resolveItemText(confirmCfg.subtitle),
+          icon: confirmCfg.icon,
+          iconColor: confirmCfg.iconColor,
         }
       : undefined,
   }

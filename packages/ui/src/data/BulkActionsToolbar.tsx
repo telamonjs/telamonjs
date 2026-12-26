@@ -9,20 +9,11 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../ui/alert-dialog'
 import { Trash2, Download, MoreHorizontal, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
+import { ConfirmActionDialog } from '../components/dialog/confirm-action-dialog'
 import { withComponent } from '../utils/logger'
 import { getErrorMessage } from '../utils/error-message'
 import { wasToasted } from '../utils/toasted-error'
@@ -232,6 +223,20 @@ export function BulkActionsToolbar<TData>({
     ? preview.rows.filter(row => !blockedRows.has(row))
     : []
 
+  const confirmLook = (action: BulkAction<TData> | null) => {
+    const destructive = action?.variant === 'destructive'
+    return {
+      variant: destructive ? ('destructive' as const) : ('default' as const),
+      library: {
+        deletes: action?.id === 'delete',
+        plainConfirm: { className: destructive ? 'bg-destructive' : '' },
+      },
+    }
+  }
+  const confirm = pendingAction?.confirmDialog
+  const ofRows = (value: I18nText | ((rows: TData[]) => I18nText) | undefined) =>
+    typeof value === 'function' ? value(selectedRows) : value
+
   return (
     <>
       <div className='flex items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50'>
@@ -321,103 +326,62 @@ export function BulkActionsToolbar<TData>({
       {/* Preview Dialog — mounted only while open, so the toolbar of an
           action without `preview` renders exactly what it did before */}
       {preview && (
-        <AlertDialog
+        <ConfirmActionDialog
           open
           onOpenChange={open => {
             if (!open) setPreview(null)
           }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{text(preview.action.label)}</AlertDialogTitle>
-              <AlertDialogDescription asChild>
-                <div>{preview.result.summary}</div>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {blocked.length > 0 && (
-              <div className='text-sm'>
-                <p className='font-medium'>
-                  {t('list.bulkPreviewBlocked', { count: blocked.length })}
-                </p>
-                <ul className='mt-1 max-h-48 overflow-auto list-disc pl-5 text-muted-foreground'>
-                  {blocked.map(({ row, reason }, i) => (
-                    <li key={i}>
-                      {preview.action.rowLabel?.(row) ??
-                        t('list.bulkPreviewRow', {
-                          index: preview.rows.indexOf(row) + 1,
-                        })}
-                      {': '}
-                      {text(reason)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {runnable.length === 0 && (
-              <p className='text-sm text-destructive'>
-                {t('list.bulkPreviewAllBlocked')}
-              </p>
-            )}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isExecuting}>
-                {t('common.cancel')}
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => executeAction(preview.action, runnable)}
-                disabled={isExecuting || runnable.length === 0}
-                className={
-                  preview.action.variant === 'destructive' ? 'bg-destructive' : ''
-                }
-              >
-                {t('common.confirm')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          title={preview.action.label}
+          description={preview.result.summary}
+          body={
+            (blocked.length > 0 || runnable.length === 0) && (
+              <>
+                {blocked.length > 0 && (
+                  <div className='text-sm'>
+                    <p className='font-medium'>
+                      {t('list.bulkPreviewBlocked', { count: blocked.length })}
+                    </p>
+                    <ul className='mt-1 max-h-48 overflow-auto list-disc pl-5 text-muted-foreground'>
+                      {blocked.map(({ row, reason }, i) => (
+                        <li key={i}>
+                          {preview.action.rowLabel?.(row) ??
+                            t('list.bulkPreviewRow', {
+                              index: preview.rows.indexOf(row) + 1,
+                            })}
+                          {': '}
+                          {text(reason)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {runnable.length === 0 && (
+                  <p className='text-sm text-destructive'>
+                    {t('list.bulkPreviewAllBlocked')}
+                  </p>
+                )}
+              </>
+            )
+          }
+          confirmDisabled={runnable.length === 0}
+          onConfirm={() => void executeAction(preview.action, runnable)}
+          {...confirmLook(preview.action)}
+        />
       )}
 
       {/* Confirmation Dialog */}
-      <AlertDialog
+      <ConfirmActionDialog
         open={!!pendingAction}
         onOpenChange={() => setPendingAction(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingAction?.confirmDialog?.title
-                ? typeof pendingAction.confirmDialog.title === 'function'
-                  ? text(pendingAction.confirmDialog.title(selectedRows))
-                  : text(pendingAction.confirmDialog.title)
-                : t('list.bulkConfirmTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingAction?.confirmDialog?.description
-                ? typeof pendingAction.confirmDialog.description === 'function'
-                  ? text(pendingAction.confirmDialog.description(selectedRows))
-                  : text(pendingAction.confirmDialog.description)
-                : t('list.bulkConfirmDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isExecuting}>
-              {text(pendingAction?.confirmDialog?.cancelText) || t('common.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (pendingAction) {
-                  executeAction(pendingAction)
-                }
-              }}
-              disabled={isExecuting}
-              className={
-                pendingAction?.variant === 'destructive' ? 'bg-destructive' : ''
-              }
-            >
-              {text(pendingAction?.confirmDialog?.confirmText) || t('common.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={ofRows(confirm?.title) || t('list.bulkConfirmTitle')}
+        description={ofRows(confirm?.description) || t('list.bulkConfirmDescription')}
+        confirmText={confirm?.confirmText}
+        cancelText={confirm?.cancelText}
+        onConfirm={() => {
+          if (pendingAction) void executeAction(pendingAction)
+        }}
+        {...confirmLook(pendingAction)}
+      />
     </>
   )
 }

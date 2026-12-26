@@ -7,16 +7,6 @@ import type { LucideIcon } from 'lucide-react'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useDialogData } from '../../hooks/useDialogData'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../ui/alert-dialog'
 import { cn } from '../../utils'
 import { Button } from '../../ui/button'
 import {
@@ -28,7 +18,8 @@ import {
 import { DialogLoadingState } from './DialogLoadingState'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import { logger } from '../../utils/logger'
-import type { DialogHeaderConfig } from '../../types/dialog-header'
+import type { ColorPreset, DialogHeaderConfig } from '../../types/dialog-header'
+import { ConfirmActionDialog, type ConfirmActionDialogProps } from './confirm-action-dialog'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { useRecordTitle } from './resolve-dialog-title'
 import { CrudDialogShell } from './CrudDialogShell'
@@ -132,6 +123,12 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
     title: string | ((item: T) => string)
     /** String, or a function that receives the viewed item */
     description: string | ((item: T) => string)
+    /** Line under the title. String, or a function that receives the viewed item */
+    subtitle?: string | ((item: T) => string)
+    /** See `ConfirmActionDialog`: turns on its tinted header (`null` keeps it plain) */
+    icon?: ConfirmActionDialogProps['icon']
+    /** Color of the tinted header, or a function that receives the viewed item. Default: red */
+    iconColor?: ColorPreset | ((item: T) => ColorPreset)
   }
   /** Delete button label (default: "Delete"). A function receives the viewed item. */
   deleteLabel?: string | ((item: T) => string)
@@ -354,6 +351,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
     const confirmDescription =
       resolve(deleteConfirmation?.description) ||
       t('dialog.confirmDeleteDescription')
+    const iconColor = deleteConfirmation?.iconColor
     const deleteText = resolve(deleteLabel) || t('common.delete')
 
     return (
@@ -367,10 +365,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
         {/* Delete button (left) */}
         <div className={cn(isMobile && !showDelete && 'hidden')}>
           {showDelete ? (
-            <AlertDialog
-              open={confirmDialogOpen}
-              onOpenChange={setConfirmDialogOpen}
-            >
+            <>
               <Button
                 variant='destructive'
                 onClick={handleDeleteClick}
@@ -399,24 +394,23 @@ export function ViewDialog<T extends Record<string, unknown>>({
                   </>
                 )}
               </Button>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{confirmTitle}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {confirmDescription}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                  <AlertDialogAction
-                    className='bg-red-500 text-white hover:bg-red-600'
-                    onClick={executeDelete}
-                  >
-                    {deleteText}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              <ConfirmActionDialog
+                open={confirmDialogOpen}
+                onOpenChange={setConfirmDialogOpen}
+                title={confirmTitle}
+                description={confirmDescription}
+                subtitle={resolve(deleteConfirmation?.subtitle)}
+                icon={deleteConfirmation?.icon}
+                iconColor={
+                  typeof iconColor === 'function' ? (data ? iconColor(data) : undefined) : iconColor
+                }
+                confirmText={deleteText}
+                variant='destructive'
+                // Closes at once: the button of the dialog shows the progress
+                onConfirm={() => void executeDelete()}
+                library={{ deletes: true }}
+              />
+            </>
           ) : (
             <div />
           )}

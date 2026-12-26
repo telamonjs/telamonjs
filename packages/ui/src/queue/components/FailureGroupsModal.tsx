@@ -17,16 +17,7 @@ import { useFormatter } from 'next-intl'
 import { cn } from '../../utils/cn'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useQueueReadOnly } from './read-only-context'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../ui/alert-dialog'
+import { ConfirmActionDialog } from '../../components/dialog/confirm-action-dialog'
 import { useBulkJobAction } from '../hooks/use-queue-actions'
 import { useFailureGroups } from '../hooks/use-queue-health'
 import { useQueueLabels } from './labels-context'
@@ -50,6 +41,8 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
   const [showJobs, setShowJobs] = useState(false)
   // Bulk retry/discard of a whole group waits for an explicit confirmation
   const [pending, setPending] = useState<{ action: 'retry' | 'remove'; reason: string; jobIds: string[] } | null>(null)
+
+  const retrying = pending?.action === 'retry'
 
   if (!queueName) return null
 
@@ -208,54 +201,33 @@ export default function FailureGroupsModal({ queueName, onClose }: FailureGroups
         </div>
       </JobDialog>
 
-      <AlertDialog open={!!pending} onOpenChange={(open: boolean) => !open && setPending(null)}>
-        <AlertDialogContent>
-          {pending && (
-            <>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  {t(
-                    pending.action === 'retry'
-                      ? 'queue.failureGroupsModal.confirmRetryTitle'
-                      : 'queue.failureGroupsModal.confirmDiscardTitle'
-                  )}
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t(
-                    pending.action === 'retry'
-                      ? 'queue.failureGroupsModal.confirmRetryDescription'
-                      : 'queue.failureGroupsModal.confirmDiscardDescription',
-                    { count: pending.jobIds.length, reason: pending.reason }
-                  )}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                <AlertDialogAction
-                  data-testid='failure-groups-confirm'
-                  className={
-                    pending.action === 'remove'
-                      ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                      : undefined
-                  }
-                  onClick={() => {
-                    const { action, reason, jobIds } = pending
-                    setPending(null)
-                    void run(action, reason, jobIds)
-                  }}
-                >
-                  {t(
-                    pending.action === 'retry'
-                      ? 'queue.failureGroupsModal.retryCount'
-                      : 'queue.failureGroupsModal.discardCount',
-                    { count: pending.jobIds.length }
-                  )}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmActionDialog
+        open={!!pending}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={t(
+          retrying ? 'queue.failureGroupsModal.confirmRetryTitle' : 'queue.failureGroupsModal.confirmDiscardTitle'
+        )}
+        description={t(
+          retrying
+            ? 'queue.failureGroupsModal.confirmRetryDescription'
+            : 'queue.failureGroupsModal.confirmDiscardDescription',
+          { count: pending?.jobIds.length ?? 0, reason: pending?.reason ?? '' }
+        )}
+        confirmText={t(retrying ? 'queue.failureGroupsModal.retryCount' : 'queue.failureGroupsModal.discardCount', {
+          count: pending?.jobIds.length ?? 0,
+        })}
+        variant={retrying ? 'default' : 'destructive'}
+        onConfirm={() => {
+          if (pending) void run(pending.action, pending.reason, pending.jobIds)
+        }}
+        library={{
+          deletes: !retrying,
+          confirmTestId: 'failure-groups-confirm',
+          plainConfirm: {
+            className: retrying ? '' : 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+          },
+        }}
+      />
 
       <JobsListModal
         status={showJobs ? 'failed' : null}

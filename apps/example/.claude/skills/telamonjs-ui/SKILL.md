@@ -371,7 +371,9 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
 
 - **Dialogs** (`AGENTS.md`, "Lists, dialogs and hubs"): create and edit come from `form.sections`; view is
   `dialogs.view.renderContent` (up to five sections, a `_components/<X>Detail.tsx`) or `dialogs.view.portal`
-  (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. `dialogs.*.urlParam` gives each
+  (six or more); delete is `actionsConfig.standard.delete.confirmDialog`. A confirmation takes `icon`, `iconColor` and
+  `subtitle` (a tinted header; the color comes from `variant`); for all of them, `<DialogDefaultsProvider confirmHeader='tinted'>`
+  beside the shell, not an `icon` in each. `dialogs.*.urlParam` gives each
   dialog a deep link. A link to a record outside the loaded page has no list row: there the edit's `title` and header
   functions get only what `getForEdit` answers, so return the joined fields too or read them with `?.`. A window built directly on Radix (not on
   `DialogFrame`) returns the focus with `useReturnFocus()`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.

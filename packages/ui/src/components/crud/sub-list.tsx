@@ -27,16 +27,6 @@ import {
 import { toast } from 'sonner'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../ui/alert-dialog'
 import { Button } from '../../ui/button'
 import {
   Tooltip,
@@ -44,6 +34,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../ui/tooltip'
+import { ConfirmActionDialog } from '../dialog/confirm-action-dialog'
 import { cn } from '../../utils'
 import { TEST_IDS } from '../../utils/test-ids'
 import { resolveSubListPath } from '../../utils/sub-list-helpers'
@@ -568,41 +559,29 @@ const SubListComponent = <
         </div>
       </div>
 
-      <AlertDialog
+      <ConfirmActionDialog
         open={deleteRowId !== null}
         onOpenChange={open => {
           if (!open) setDeleteRowId(null)
         }}
-      >
-        {deleteRowId !== null && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('list.confirmDeleteRecordNamedTitle', {
-                  name: deleteRow ? rowLabel(deleteRow) : deleteRowId,
-                })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('list.confirmDeleteRecordDescriptionShort')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={deleting}
-                onClick={async e => {
-                  e.preventDefault()
-                  await handleDeleteFn(deleteRowId)
-                }}
-                className='gap-1 bg-red-500 text-white hover:bg-red-600'
-              >
-                <span>{t('common.delete')}</span>
-                <Trash2 className='h-4 w-4' />
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
-      </AlertDialog>
+        title={t('list.confirmDeleteRecordNamedTitle', {
+          name: deleteRow ? rowLabel(deleteRow) : (deleteRowId ?? ''),
+        })}
+        description={t('list.confirmDeleteRecordDescriptionShort')}
+        confirmText={t('common.delete')}
+        variant='destructive'
+        // `handleDeleteFn` closes it; Cancel works meanwhile
+        pending={false}
+        confirmDisabled={deleting}
+        onConfirm={() => deleteRowId !== null && handleDeleteFn(deleteRowId)}
+        library={{
+          deletes: true,
+          plainConfirm: {
+            className: 'gap-1 bg-red-500 text-white hover:bg-red-600',
+            icon: <Trash2 className='h-4 w-4' />,
+          },
+        }}
+      />
     </div>
   )
 }

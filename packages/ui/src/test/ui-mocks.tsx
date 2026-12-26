@@ -364,9 +364,9 @@ vi.mock('../ui/alert-dialog', () => ({
       { 'data-testid': 'alert-dialog-title' },
       children
     ),
-  AlertDialogDescription: ({ children }: any) =>
+  AlertDialogDescription: ({ children, asChild }: any) =>
     React.createElement(
-      'p',
+      asChild ? 'div' : 'p',
       { 'data-testid': 'alert-dialog-description' },
       children
     ),

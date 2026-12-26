@@ -54,6 +54,38 @@ Pass `open` / `onOpenChange` to control it (for example from a menu item), or a 
 trigger and nothing else to let it own its state. `children` is always the trigger; content
 inside the dialog goes in `body`.
 
+## Tinted header
+
+`icon` turns on a header like the one of the other dialogs: a tinted band with the icon in a circle, the title,
+the `subtitle` (the record it is about) and a close button. The description, the fields and the error go below it, and
+the buttons in a grey footer.
+
+```tsx
+<ConfirmActionDialog
+  open={open}
+  onOpenChange={setOpen}
+  icon='Truck'
+  title='Cancel the delivery?'
+  subtitle={`Order ${order.code} · ${order.customer}`}
+  variant='destructive'
+  onConfirm={() => ordersApi.cancel(order.id)}
+/>
+```
+
+The color comes from `variant`: red, green or blue. `iconColor` changes it, never the button's. A name in `icon` is
+looked up in your `setIconResolver`, then in the library's own icons; a component works too.
+
+For the whole app, put it in the provider beside the shell:
+
+```tsx
+<DialogDefaultsProvider confirmHeader='tinted'>
+```
+
+Every confirmation then opens with it, the library's own included (delete in the view dialog, unsaved changes, bulk
+actions, sub-lists, the jobs screen), with an icon by `variant` and a red header with a trash can for the library's
+deletions. An `icon` of its own wins, and `icon={null}` leaves one confirmation plain. A nested provider that does not
+set `confirmHeader` keeps the outer value; `'plain'` turns it off there.
+
 ## Caller-controlled pending
 
 When you already run the action yourself — typically a React Query mutation — pass `pending`.
@@ -177,6 +209,9 @@ the inputs out as in a form section, in one column on a phone. `footerNote` is a
 | `children` | `ReactNode` — the element that opens it | — |
 | `title` | `I18nText \| ReactNode` | localized "Confirm action" |
 | `description` | `I18nText \| ReactNode` | — |
+| `subtitle` | `I18nText \| ReactNode` — line under the title, announced with the description | — |
+| `icon` | `string \| ComponentType \| null` — turns on the [tinted header](#tinted-header); `null` keeps it plain | the app's (`DialogDefaultsProvider`) |
+| `iconColor` | `ColorPreset` — color of the tinted header | by `variant` |
 | `body` | `ReactNode` — between the description and the inputs | — |
 | `bodyAfterInputs` | `ReactNode` — between the inputs and the buttons | — |
 | `footerNote` | `I18nText \| ReactNode` — beside the buttons, above them on a phone | — |
@@ -205,7 +240,8 @@ check, and the trimmed value is what the rule measures.
 ## In row actions
 
 `ActionConfig.confirmDialog` renders this dialog with the same `title`, `description`, button
-texts, `variant`, `size`, `grid`, `inputs` (every input option) and `disableUntilValid`. Its `inputs` reach the
+texts, `variant`, `size`, `grid`, `icon`, `iconColor`, `subtitle`, `inputs` (every input option) and `disableUntilValid`.
+`title`, `description`, `subtitle` and `iconColor` may be functions of the row. Its `inputs` reach the
 action as a second argument, only when inputs are declared (handlers written for the row alone
 keep working):
 

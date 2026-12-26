@@ -1,16 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../ui/alert-dialog'
+import { ConfirmActionDialog } from '../components/dialog/confirm-action-dialog'
 import { useTelamonjsT } from '../i18n/use-t'
 
 export interface UseUnsavedChangesGuardReturn {
@@ -23,7 +14,7 @@ export interface UseUnsavedChangesGuardReturn {
   guard: (action: () => void) => void
   /** Clear the dirty flag without running any pending action. */
   reset: () => void
-  /** The confirmation AlertDialog — render it once, anywhere in the tree. */
+  /** The confirmation — render it once, anywhere in the tree. */
   dialog: ReactNode
 }
 
@@ -82,27 +73,18 @@ export function useUnsavedChangesGuard(): UseUnsavedChangesGuardReturn {
   }, [])
 
   const dialog = (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('form.unsavedChanges.title')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('form.unsavedChanges.description')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleCancel}>
-            {t('form.unsavedChanges.stay')}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            className='bg-red-500 text-white hover:bg-red-600'
-            onClick={handleConfirm}
-          >
-            {t('form.unsavedChanges.leave')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmActionDialog
+      open={open}
+      onOpenChange={next => {
+        if (!next) handleCancel()
+      }}
+      title={t('form.unsavedChanges.title')}
+      description={t('form.unsavedChanges.description')}
+      cancelText={t('form.unsavedChanges.stay')}
+      confirmText={t('form.unsavedChanges.leave')}
+      variant='destructive'
+      onConfirm={handleConfirm}
+    />
   )
 
   return { setDirty, guard, reset, dialog }

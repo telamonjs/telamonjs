@@ -7,7 +7,9 @@
  */
 import type { HTMLAttributes } from 'react'
 import type { I18nText } from '../i18n/msg'
+import type { IconInput } from '../utils/icon'
 import type { DialogSize } from '../utils/spacing'
+import type { ColorPreset } from './dialog-header'
 
 /**
  * Button variant types for actions
@@ -42,6 +44,15 @@ export interface ConfirmDialogConfig<TData = any> {
   cancelText?: I18nText
   /** Dialog variant: `'destructive'` paints the confirm button red, `'success'` green */
   variant?: 'default' | 'destructive' | 'success'
+  /**
+   * Icon of a tinted header, which it turns on: a component or a name (see `setIconResolver`).
+   * `null` keeps the plain look under `<DialogDefaultsProvider confirmHeader='tinted'>`.
+   */
+  icon?: IconInput | null
+  /** Color of the tinted header. Default: by `variant` (red, green or blue). Never the button's */
+  iconColor?: ColorPreset | ((row: TData) => ColorPreset)
+  /** Line under the title, e.g. the record it is about */
+  subtitle?: I18nText | ((row: TData) => I18nText)
   /** Dialog width, with the names of the other dialogs (`'md'`: 672px). Default: 512px */
   size?: Exclude<DialogSize, 'auto'>
   /** Columns of `inputs` (`'2'`); an input takes several with `span`. Default: one */

@@ -196,6 +196,7 @@ async function runAction<TData>({
  */
 function RowConfirmDialog<TData>({
   action,
+  actionId,
   row,
   open,
   onOpenChange,
@@ -203,6 +204,7 @@ function RowConfirmDialog<TData>({
   children,
 }: {
   action: ActionConfig<TData>
+  actionId: string
   row: TData & { id: string | number | BigInt }
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -226,6 +228,9 @@ function RowConfirmDialog<TData>({
           ? ofRow(config.description)
           : t('dialog.confirmActionDescription')
       }
+      icon={config?.icon}
+      iconColor={ofRow(config?.iconColor)}
+      subtitle={ofRow(config?.subtitle)}
       confirmText={config?.confirmText}
       cancelText={config?.cancelText}
       variant={config?.variant}
@@ -237,6 +242,7 @@ function RowConfirmDialog<TData>({
         const result = await onRun(inputs ? { inputs: values } : undefined)
         if (result !== true) throw new Error(result)
       }}
+      library={{ deletes: actionId === 'delete' }}
     >
       {children}
     </ConfirmActionDialog>
@@ -418,6 +424,7 @@ export function ActionButton<TData>({
     return withDisabledHint(
       <RowConfirmDialog
         action={action}
+        actionId={actionId}
         row={row}
         open={confirmDialogOpen}
         onOpenChange={setConfirmDialogOpen}
@@ -782,6 +789,7 @@ export function DataTableActions<TData>({
       {pendingConfirm && (
         <RowConfirmDialog
           action={pendingConfirm.config}
+          actionId={pendingConfirm.id}
           row={row.original}
           open
           onOpenChange={open => {

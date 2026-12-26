@@ -41,6 +41,14 @@ export interface DialogDefaultsProviderProps {
    * @default true
    */
   buttonIcons?: boolean
+  /**
+   * `'tinted'`: every confirmation (`ConfirmActionDialog`, `confirmDialog` of the actions, the
+   * library's own) opens with a tinted header, its icon by `variant` and a trash can for the
+   * library's deletions. A confirmation's own `icon` wins, and `icon: null` keeps it plain. A
+   * nested provider without it keeps the outer one's.
+   * @default 'plain'
+   */
+  confirmHeader?: 'plain' | 'tinted'
   children: ReactNode
 }
 
@@ -48,9 +56,14 @@ interface DialogDefaults {
   headerActions?: HeaderActionsDefault
   mode: 'replace' | 'append'
   buttonIcons: boolean
+  confirmHeader: 'plain' | 'tinted'
 }
 
-const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace', buttonIcons: true })
+const DialogDefaultsContext = createContext<DialogDefaults>({
+  mode: 'replace',
+  buttonIcons: true,
+  confirmHeader: 'plain',
+})
 
 /**
  * App-wide defaults for the library dialogs. Without it nothing changes.
@@ -65,11 +78,21 @@ const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace', b
  * </DialogDefaultsProvider>
  * ```
  */
-export function DialogDefaultsProvider({ headerActions, headerActionsMode, buttonIcons, children }: DialogDefaultsProviderProps) {
+export function DialogDefaultsProvider({
+  headerActions,
+  headerActionsMode,
+  buttonIcons,
+  confirmHeader,
+  children,
+}: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
   const mode = headerActionsMode ?? outer.mode
   const icons = buttonIcons ?? outer.buttonIcons
-  const value = useMemo(() => ({ headerActions, mode, buttonIcons: icons }), [headerActions, mode, icons])
+  const confirm = confirmHeader ?? outer.confirmHeader
+  const value = useMemo(
+    () => ({ headerActions, mode, buttonIcons: icons, confirmHeader: confirm }),
+    [headerActions, mode, icons, confirm]
+  )
   return (
     <DialogDefaultsContext.Provider value={value}>
       {children}
@@ -86,6 +109,16 @@ export function DialogDefaultsProvider({ headerActions, headerActionsMode, butto
 export function useButtonIcons(own: boolean | undefined): boolean {
   const { buttonIcons } = useContext(DialogDefaultsContext)
   return own ?? buttonIcons
+}
+
+/**
+ * Whether the app gives every confirmation the tinted header.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useTintedConfirm(): boolean {
+  return useContext(DialogDefaultsContext).confirmHeader === 'tinted'
 }
 
 /** A dialog's own header actions, same shape as `DialogHeaderConfig.actions`. */

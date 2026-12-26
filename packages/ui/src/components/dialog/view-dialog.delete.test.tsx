@@ -40,6 +40,26 @@ describe('ViewDialog delete footer (#11)', () => {
     expect(screen.getByText('Ana perde o acesso')).toBeInTheDocument()
   })
 
+  it('hands the icon, the color and the subtitle to the confirmation', async () => {
+    render(
+      <ViewDialog<Item>
+        {...props}
+        deleteConfirmation={{
+          title: 'Desativar?',
+          description: 'Sem volta',
+          subtitle: item => `Conta de ${item.nome}`,
+          icon: 'User',
+          iconColor: item => (item.nome === 'Ana' ? 'amber' : 'red'),
+        }}
+      />
+    )
+    await screen.findByText('conteudo')
+    await userEvent.click(screen.getByTestId('view-dialog-delete-button'))
+    const header = document.querySelector('[data-slot=confirm-header]')!
+    expect(header).toHaveTextContent('Conta de Ana')
+    expect(header.querySelector('.bg-amber-600 svg')).toHaveAttribute('data-icon', 'User')
+  })
+
   it('defaults to generic label when nothing is configured', async () => {
     render(<ViewDialog<Item> {...props} />)
     const btn = await screen.findByTestId('view-dialog-delete-button')

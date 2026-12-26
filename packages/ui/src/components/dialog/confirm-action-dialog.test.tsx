@@ -514,6 +514,10 @@ describe('ConfirmActionDialog', () => {
             description='It leaves the list.'
             confirmText='Archive'
             cancelText='Keep'
+            icon='Truck'
+            iconColor='amber'
+            subtitle='Item A-12'
+            variant='destructive'
           />
         )
         rerender(<ConfirmActionDialog {...props} open={false} />)
@@ -525,6 +529,9 @@ describe('ConfirmActionDialog', () => {
         expect(dialog).toHaveTextContent('It leaves the list.')
         expect(screen.getByTestId('modal-confirm')).toHaveTextContent('Archive')
         expect(screen.getByTestId('modal-cancel')).toHaveTextContent('Keep')
+        expect(dialog).toHaveTextContent('Item A-12')
+        expect(dialog.querySelector('[data-slot=confirm-header] .bg-amber-600')).not.toBeNull()
+        expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-red-500')
       } finally {
         spy.mockRestore()
       }

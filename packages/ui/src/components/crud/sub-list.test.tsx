@@ -31,6 +31,9 @@ import { msg } from '../../i18n/msg'
 // ---------------------------------------------------------------------------
 // dropdown-menu — SubList imports from '../../ui/dropdown-menu' (not aliased).
 // ---------------------------------------------------------------------------
+// The real one: the mock shows the confirmation even while it is closed
+vi.unmock('../../ui/alert-dialog')
+vi.unmock('@radix-ui/react-slot')
 vi.mock('../../ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: any) => <div>{children}</div>,
@@ -249,7 +252,7 @@ describe('SubList', () => {
       // One confirmation for the list: trash on the row, then confirm.
       const d = within(desktop(container))
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      fireEvent.click(screen.getByTestId('alert-dialog-action'))
+      fireEvent.click(screen.getByTestId('modal-confirm'))
       await vi.waitFor(() => expect(deleteFn).toHaveBeenCalledWith('1'))
     })
 
@@ -263,7 +266,7 @@ describe('SubList', () => {
         />
       )
       expect(
-        screen.queryByTestId('alert-dialog-content')
+        screen.queryByRole('alertdialog')
       ).not.toBeInTheDocument()
       const d = within(desktop(container))
       expect(d.getByTestId('row-action-delete-1')).toHaveAttribute(
@@ -281,7 +284,7 @@ describe('SubList', () => {
       ).toBeInTheDocument()
 
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      expect(screen.getAllByTestId('alert-dialog-content')).toHaveLength(1)
+      expect(screen.getAllByRole('alertdialog')).toHaveLength(1)
       expect(screen.getByText('Excluir "ABC1234"?')).toBeInTheDocument()
     })
 
@@ -318,7 +321,7 @@ describe('SubList', () => {
       )
       const d = within(desktop(container))
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      fireEvent.click(screen.getByTestId('alert-dialog-action'))
+      fireEvent.click(screen.getByTestId('modal-confirm'))
       await vi.waitFor(() =>
         expect(deleteFn).toHaveBeenCalledWith({ parentId: 'parent-9', id: '1' })
       )
@@ -331,7 +334,7 @@ describe('SubList', () => {
       )
       const d = within(desktop(container))
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      fireEvent.click(screen.getByTestId('alert-dialog-action'))
+      fireEvent.click(screen.getByTestId('modal-confirm'))
       await vi.waitFor(() =>
         expect(toastSuccess).toHaveBeenCalledWith('Item excluído com sucesso')
       )
@@ -345,7 +348,7 @@ describe('SubList', () => {
       )
       const d = within(desktop(container))
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      fireEvent.click(screen.getByTestId('alert-dialog-action'))
+      fireEvent.click(screen.getByTestId('modal-confirm'))
       await vi.waitFor(() => expect(deleteFn).toHaveBeenCalled())
       expect(toastSuccess).not.toHaveBeenCalled()
       resolveDelete(undefined)
@@ -361,7 +364,7 @@ describe('SubList', () => {
       fireEvent.click(
         within(desktop(container)).getByTestId('row-action-delete-1')
       )
-      const confirm = screen.getByTestId('alert-dialog-action')
+      const confirm = screen.getByTestId('modal-confirm')
       fireEvent.click(confirm)
       await vi.waitFor(() => expect(confirm).toBeDisabled())
       fireEvent.click(confirm)
@@ -387,10 +390,10 @@ describe('SubList', () => {
         fireEvent.click(
           within(desktop(container)).getByTestId('row-action-delete-1')
         )
-        fireEvent.click(screen.getByTestId('alert-dialog-action'))
+        fireEvent.click(screen.getByTestId('modal-confirm'))
         await vi.waitFor(() => expect(deleteFn).toHaveBeenCalled())
         await vi.waitFor(() =>
-          expect(screen.queryByTestId('alert-dialog-action')).toBeNull()
+          expect(screen.queryByTestId('modal-confirm')).toBeNull()
         )
         expect(toastSuccess).toHaveBeenCalledTimes(n)
       }
@@ -403,7 +406,7 @@ describe('SubList', () => {
       )
       const d = within(desktop(container))
       fireEvent.click(d.getByTestId('row-action-delete-1'))
-      fireEvent.click(screen.getByTestId('alert-dialog-action'))
+      fireEvent.click(screen.getByTestId('modal-confirm'))
       await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('falhou'))
     })
 

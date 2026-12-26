@@ -17,16 +17,7 @@ import {
   Droplets
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '../../ui/alert-dialog'
+import { ConfirmActionDialog } from '../../components/dialog/confirm-action-dialog'
 import type { JobInfo, QueueHealth, QueueHealthStatus, QueueStats } from '../types'
 import DispatchJobModal from './DispatchJobModal'
 import JobsListModal from './JobsListModal'
@@ -294,6 +285,9 @@ export default React.memo(function QueuesTable({
     setConfirmAction(null)
     await executeAction(action)
   }
+
+  const confirmTextsOf = confirmAction && confirmTexts(t, jobLabel, confirmAction)
+  const retryingAll = confirmAction?.action.type === 'retry-all'
 
   const getModuleStats = (moduleQueues: QueueStats[]) => {
     return {
@@ -926,36 +920,21 @@ export default React.memo(function QueuesTable({
       <JobDetailModal job={viewedRun} onClose={closeRun} />
 
       {/* Confirm Dialog for destructive actions */}
-      <AlertDialog
+      <ConfirmActionDialog
         open={!!confirmAction}
-        onOpenChange={(open: boolean) => !open && setConfirmAction(null)}
-      >
-        <AlertDialogContent>
-          {confirmAction && (
-            <>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{confirmTexts(t, jobLabel, confirmAction).title}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {confirmTexts(t, jobLabel, confirmAction).description}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleConfirm}
-                  className={
-                    confirmAction.action.type === 'retry-all'
-                      ? undefined
-                      : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                  }
-                >
-                  {confirmTexts(t, jobLabel, confirmAction).confirm}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </>
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => !open && setConfirmAction(null)}
+        title={confirmTextsOf?.title}
+        description={confirmTextsOf?.description}
+        confirmText={confirmTextsOf?.confirm}
+        variant={retryingAll ? 'default' : 'destructive'}
+        onConfirm={() => void handleConfirm()}
+        library={{
+          deletes: !retryingAll,
+          plainConfirm: {
+            className: retryingAll ? '' : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+          }
+        }}
+      />
     </>
   )
 })
