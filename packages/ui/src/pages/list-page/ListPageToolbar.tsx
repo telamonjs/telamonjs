@@ -849,7 +849,8 @@ export function ListPageToolbar<TData>({
                   {filtersFooter(
                     // only what is in the panel: the status buttons are in the row
                     [...moreChips.map(c => c.key), ...panelSelects.map(f => f.key)],
-                    () => showFilters(false)
+                    // the press on the button took the focus from the field: its text is applied
+                    () => setFiltersOpen(false)
                   )}
                 </>
               ) : (
