@@ -24,6 +24,7 @@ import { ordersConfig, header } from '../config'
   <DetailHeader
     config={ordersConfig.dialogs?.view?.headerConfig ?? header}
     item={data ?? null}
+    error={error}
     actions={<Button size='sm' onClick={() => setEditing(true)}>Edit</Button>}
   />
   <AdminTabs tabs={tabs} value={activeTab} onValueChange={setTab} />
@@ -66,6 +67,7 @@ Any other node cannot become a menu row, so it stays and wraps onto a second lin
 | --- | --- | --- | --- |
 | `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `iconStyle`, `gradient` and the layout of `stats` belong to the dialog and are not used |
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
+| `error` | `unknown` | - | The `error` of the query: without an `item`, the title says the record failed to load instead of "Loading" |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row, the subtitle on the title's line ([compact density](/docs/components/admin-header#compact-density)) |
 | `eyebrow` | `I18nText \| null` | - | A short line above the title. Replaces the `AdminHeaderDefaultsProvider` default; `null` hides it |

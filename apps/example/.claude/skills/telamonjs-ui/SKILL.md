@@ -423,7 +423,7 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
 - **Test what a form sends** with `submittedValues(config.form, typed)` from `@telamonjs/ui/testing`: `{ values }` or `{ errors }`,
   by the code of the real submit, without rendering. Never import a file of the package's `dist`.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +
-  `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
+  `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null} error={error}
   config={header} actions={editButton} />`: icon, title and subtitle, the status and the stats as badges;
   at the right, always in this order, `config.actions`, the `actions` prop, then maximize), with an Edit
   button for writers (`actions`, primary, `Pencil`, last before maximize) that opens the list's edit dialog right there (`<CrudEditDialog config={xConfig}

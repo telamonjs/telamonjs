@@ -17,6 +17,8 @@ export interface DetailHeaderProps<T> {
   config: DialogHeaderConfig<T>
   /** The record; `null` while it loads (the title reads "Loading", no badges). */
   item: T | null
+  /** The `error` of the query. Without an `item`, the title says the record failed to load, not "Loading". */
+  error?: unknown
   /**
    * Controls after `config.actions` and before the maximize button, e.g. Edit. Wrap the
    * secondary ones (here or in `config.actions`) in `HeaderAction priority='low'`: they move
@@ -48,7 +50,7 @@ export interface DetailHeaderProps<T> {
  * </ShellPage>
  * ```
  */
-export function DetailHeader<T>({ config, item, actions, density, eyebrow, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
+export function DetailHeader<T>({ config, item, error, actions, density, eyebrow, maximizable = true, titleAddon, className }: DetailHeaderProps<T>) {
   const t = useTelamonjsT()
   const text = useText()
   // ponytail: no DialogDefaultsProvider fallback here: its default is a dialog's (e.g. a link to this very page)
@@ -56,7 +58,7 @@ export function DetailHeader<T>({ config, item, actions, density, eyebrow, maxim
   const hasActions = (extra != null && extra !== false) || actions != null
   return (
     <AdminHeader
-      title={resolveString(item, config.title, text) || t('common.loading')}
+      title={resolveString(item, config.title, text) || t(!item && error ? 'dialog.loadDataError' : 'common.loading')}
       description={resolveSubtitle(item, config.subtitle, text)}
       icon={config.icon}
       badges={

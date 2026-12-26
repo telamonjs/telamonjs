@@ -54,6 +54,20 @@ describe('DetailHeader', () => {
       expect(screen.getByTestId('icon-user')).toBeInTheDocument()
     })
 
+    it('without the record: loading, or that it failed; a fixed title stays', () => {
+      const error = new Error('500')
+      const { rerender } = render(<DetailHeader config={config} item={null} error={null} />)
+      const heading = () => screen.getByRole('heading', { level: 1 })
+      expect(heading()).toHaveTextContent('Carregando...')
+      rerender(<DetailHeader config={config} item={null} error={error} />)
+      expect(heading()).toHaveTextContent('Erro ao carregar dados')
+      rerender(<DetailHeader config={{ ...config, title: 'Owner' }} item={null} error={error} />)
+      expect(heading()).toHaveTextContent('Owner')
+      // a refetch that failed: the record is still there
+      rerender(<DetailHeader config={config} item={owner} error={error} />)
+      expect(heading()).toHaveTextContent('Ana Lima')
+    })
+
     it('shows the status as a StatusBadge in its tone', () => {
       inShell(<DetailHeader config={config} item={owner} />)
       expect(screen.getByText('Active')).toHaveClass('bg-green-100')
