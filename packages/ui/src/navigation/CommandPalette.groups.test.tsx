@@ -19,14 +19,14 @@ const items: CommandPaletteItem[] = [
   { id: 'reports', label: 'Reports', type: 'navigation', group: 'Sales' },
   { id: 'logout', label: 'Sign out', type: 'action' },
   { id: 'reports', label: 'Reports', type: 'navigation', group: 'Stock' },
-  { id: 'old', label: 'Old rates delivered', type: 'navigation', group: 'Sales' },
+  { id: 'old', label: 'Old orders', type: 'navigation', group: 'Sales' },
 ]
 
 describe('CommandPalette groups', () => {
   it('group is the heading instead of the one of the type, in the order they first appear', () => {
     render(<CommandPalette items={items} open />)
     expect(shown()).toEqual([
-      ['Sales', 'Orders', 'Reports', 'Old rates delivered'],
+      ['Sales', 'Orders', 'Reports', 'Old orders'],
       ['Ações', 'Sign out'],
       ['Stock', 'Reports'],
     ])
@@ -67,7 +67,7 @@ describe('CommandPalette groups', () => {
     render(
       <CommandPalette
         items={[
-          { id: 'a', label: 'Old rates delivered', type: 'navigation' },
+          { id: 'a', label: 'Old orders', type: 'navigation' },
           { id: 'c', label: 'Orders archive', type: 'navigation' },
           { id: 'b', label: 'Order', type: 'action' },
         ]}
@@ -77,7 +77,7 @@ describe('CommandPalette groups', () => {
     await type('order')
     expect(shown()).toEqual([
       ['Ações', 'Order'],
-      ['Navegação', 'Orders archive', 'Old rates delivered'],
+      ['Navegação', 'Orders archive', 'Old orders'],
     ])
     expect(selected()).toBe('Order')
   })

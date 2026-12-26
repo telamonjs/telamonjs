@@ -63,7 +63,7 @@ export interface CommandPaletteItem {
   badgeTone?: 'warning' | 'info'
 
   /**
-   * Search keywords (for fuzzy search)
+   * More text a search finds the item by
    */
   keywords?: string[]
 
@@ -149,7 +149,7 @@ export interface CommandPaletteProps {
   className?: string
 }
 
-/** cmdk's fuzzy scoring, accent-insensitive. */
+/** cmdk's scoring, accent-insensitive: only for the order, it takes loose letters ("sair" in "Safras e itens a receber"). */
 const accentInsensitiveFilter = (
   value: string,
   search: string,
@@ -202,12 +202,18 @@ function byHeading(options: Option[]): OptionGroup[] {
 }
 
 /**
- * The options that match `query`, best first, in their groups. The group with the
+ * The options that match `query`, best first, in their groups: each word of it is a piece of the
+ * title, of the name of the group or of a keyword, accents and case aside. The group with the
  * best option comes first, whatever its type: Enter opens the closest title. On a
  * tie the types keep their order, so a screen goes ahead of an action.
  */
 function matching(options: Option[], query: string) {
   const types = [...new Set(options.map(o => o.item.type))]
+  const words = fold(query).split(/\s+/)
+  const matches = ({ item, label, heading }: Option) => {
+    const texts = [label, item.group ? heading : '', ...(item.keywords ?? [])].map(fold)
+    return words.every(word => texts.some(text => text.includes(word)))
+  }
   const rate = (name: string, o: Option) => accentInsensitiveFilter(name, query, o.item.keywords)
   // the name of its group finds an item too, alone or before the title ("sales orders")
   const scores = new Map(
@@ -220,7 +226,7 @@ function matching(options: Option[], query: string) {
   const typeOrder = (o: Option) => types.indexOf(o.item.type)
   return byHeading(
     options
-      .filter(o => score(o) > 0)
+      .filter(matches)
       .sort((a, b) => score(b) - score(a) || typeOrder(a) - typeOrder(b))
   )
 }
@@ -228,7 +234,7 @@ function matching(options: Option[], query: string) {
 /**
  * CommandPalette - Cmd+K command palette
  *
- * Quick navigation and action execution with fuzzy search.
+ * Quick navigation and action execution, with search.
  *
  * @example
  * ```tsx

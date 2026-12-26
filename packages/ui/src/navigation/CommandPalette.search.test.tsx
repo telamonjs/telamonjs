@@ -20,6 +20,29 @@ describe('CommandPalette (consumer QA 7.3.1)', () => {
     expect(screen.queryByText('Produtos')).not.toBeInTheDocument()
   })
 
+  it('every word is a piece of the title, the group or a keyword: loose letters find nothing', async () => {
+    const screens: CommandPaletteItem[] = [
+      { id: 'out', label: 'Sair do sistema', type: 'action' },
+      // s-a-i-r, in order, in both
+      { id: 'cal', label: 'Safras e itens a receber', type: 'navigation' },
+      { id: 'sol', label: 'Solicitações', type: 'navigation', group: 'Administração', keywords: ['pedidos de férias'] },
+    ]
+    render(<CommandPalette items={screens} open onOpenChange={() => undefined} />)
+    const found = () => screen.queryAllByRole('option').map(o => o.textContent)
+    const input = screen.getByRole('combobox')
+    for (const [query, expected] of [
+      ['sair', ['Sair do sistema']],
+      ['SISTEMA  sair', ['Sair do sistema']], // any order, spaces to spare
+      ['ferias admin', ['Solicitações']], // a keyword and the group
+      ['sair ferias', []],
+      ['receb safra', ['Safras e itens a receber']],
+    ] as const) {
+      await userEvent.clear(input)
+      await userEvent.type(input, query)
+      expect(found()).toEqual(expected)
+    }
+  })
+
   it('does not list disabled items', () => {
     render(<CommandPalette items={items} open onOpenChange={() => undefined} />)
     expect(screen.queryByText('Desligado')).not.toBeInTheDocument()
