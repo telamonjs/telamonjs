@@ -39,8 +39,8 @@ describe('zodFor', () => {
   it('maps types to zod expressions', () => {
     expect(zodFor(field({ name: 'nome' }))).toBe("z.string().min(1, 'nome é obrigatório')")
     expect(zodFor(field({ name: 'email' }))).toBe("z.string().email('Email inválido')")
-    expect(zodFor(field({ name: 'idade', type: 'Int' }))).toBe('z.coerce.number()')
-    expect(zodFor(field({ name: 'quando', type: 'DateTime' }))).toBe('z.coerce.date()')
+    expect(zodFor(field({ name: 'idade', type: 'Int' }))).toMatch(/^z\.preprocess\(.*, z\.number\(\)\)$/)
+    expect(zodFor(field({ name: 'quando', type: 'DateTime' }))).toMatch(/^z\.preprocess\(.*, z\.date\(\)\)$/)
     expect(zodFor(field({ name: 'ativo', type: 'Boolean' }))).toContain('z.preprocess(')
     expect(zodFor(field({ name: 'cliente', isRelation: true }))).toBe('z.string()')
     expect(zodFor(field({ name: 'status', enumValues: ['A', 'B'] }))).toBe("z.enum(['A', 'B'])")
@@ -49,9 +49,12 @@ describe('zodFor', () => {
   it('optional fields accept null; forceOptional only lets required fields be omitted', () => {
     const optional = field({ name: 'idade', type: 'Int', isRequired: false })
     const required = field({ name: 'idade', type: 'Int' })
-    expect(zodFor(optional)).toBe('z.coerce.number().nullish()')
-    expect(zodFor(required, { forceOptional: true })).toBe('z.coerce.number().optional()')
-    expect(zodFor(optional, { forceOptional: true })).toBe('z.coerce.number().nullish()')
+    expect(zodFor(optional)).toContain('z.number().nullish())')
+    expect(zodFor(required, { forceOptional: true })).toContain('z.number().optional())')
+    expect(zodFor(optional, { forceOptional: true })).toContain('z.number().nullish())')
+    const name = field({ name: 'cliente', isRelation: true })
+    expect(zodFor(name, { forceOptional: true })).toBe('z.string().optional()')
+    expect(zodFor({ ...name, isRequired: false })).toBe('z.string().nullish()')
   })
 })
 

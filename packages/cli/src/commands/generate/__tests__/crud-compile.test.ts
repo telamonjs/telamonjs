@@ -278,6 +278,56 @@ describe('generate crud — compile guard', () => {
       expect(fromJson.dataNascimento).toBeInstanceOf(Date)
     })
 
+    it('a cleared number is never a silent 0: refused where required, null where optional', () => {
+      const number = (isRequired: boolean, forceOptional = false) =>
+        new Function(
+          'z',
+          `return z.object({ n: ${zodFor({ name: 'n', type: 'Decimal', isRequired, isUnique: false, isId: false, isRelation: false }, { forceOptional })} })`
+        )(z) as z.ZodTypeAny
+      const read = (schema: z.ZodTypeAny, n: unknown) => {
+        const result = schema.safeParse({ n })
+        return result.success ? result.data.n : 'refused'
+      }
+      // what the fields emit: a number (`number`), a decimal string (`float`, `currency`), null (all, cleared)
+      for (const schema of [number(true), number(false), number(true, true), number(false, true)]) {
+        expect([30, 0, '12.50', '0.00'].map(n => read(schema, n))).toEqual([30, 0, 12.5, 0])
+        expect(read(schema, 'abc')).toBe('refused')
+      }
+      for (const schema of [number(true), number(true, true)]) expect([null, '', ' '].map(n => read(schema, n))).toEqual(['refused', 'refused', 'refused'])
+      for (const schema of [number(false), number(false, true)]) expect([null, ''].map(n => read(schema, n))).toEqual([null, null])
+      // missing: refused on create, left out of a PATCH (never turned into null, which would clear the column)
+      expect(number(true).safeParse({}).success).toBe(false)
+      for (const schema of [number(true, true), number(false, true)]) expect(schema.parse({})).toStrictEqual({})
+      const empty = number(true).safeParse({ n: null })
+      expect(empty.error?.issues[0]).toMatchObject({ code: 'invalid_type', received: 'null' })
+    })
+
+    it('a cleared date is never 1970: refused where required, null where optional', () => {
+      const date = (isRequired: boolean, forceOptional = false) =>
+        new Function(
+          'z',
+          `return z.object({ d: ${zodFor({ name: 'd', type: 'DateTime', isRequired, isUnique: false, isId: false, isRelation: false }, { forceOptional })} })`
+        )(z) as z.ZodTypeAny
+      const read = (schema: z.ZodTypeAny, d: unknown) => {
+        const result = schema.safeParse({ d })
+        return result.success ? result.data.d : 'refused'
+      }
+      const day = new Date('2024-05-01T00:00:00.000Z')
+      for (const schema of [date(true), date(false), date(true, true), date(false, true)]) {
+        // the `date` field, a JSON body, an ISO time and FormData
+        expect([day, '2024-05-01', day.toISOString(), String(day)].map(d => read(schema, d))).toEqual([day, day, day, day])
+        const bad = schema.safeParse({ d: 'abc' })
+        expect(bad.error?.issues[0]).toMatchObject({ code: 'invalid_date', message: 'Invalid date' })
+      }
+      for (const schema of [date(true), date(true, true)]) {
+        expect([null, '', ' '].map(d => read(schema, d))).toEqual(['refused', 'refused', 'refused'])
+        expect(schema.safeParse({ d: null }).error?.issues[0]).toMatchObject({ code: 'invalid_type', received: 'null' })
+      }
+      for (const schema of [date(false), date(false, true)]) expect([null, ''].map(d => read(schema, d))).toEqual([null, null])
+      expect(date(true).safeParse({}).success).toBe(false)
+      for (const schema of [date(true, true), date(false, true)]) expect(schema.parse({})).toStrictEqual({})
+    })
+
     it('bug 1 + 3 — rejects an invalid enum value', () => {
       const schema = buildSchema()
       const result = schema.safeParse({

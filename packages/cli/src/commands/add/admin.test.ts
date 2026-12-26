@@ -233,6 +233,8 @@ describe('addAdmin', () => {
       expect(rbac).toContain("code: 'parameters.write'")
       expect(read(app, 'src/config/menu.ts')).toContain("permission: 'parameters.read',")
       expect(JSON.parse(read(app, 'messages/en.json')).parametros.types.BOOLEAN).toBe('Yes/No')
+      // z.coerce.number() would save a cleared value as 0
+      expect(read(app, 'src/app/admin/parametros/config.tsx')).toContain('valueNumber: z.number().nullish()')
       for (const file of [
         'src/lib/parameters.ts',
         'src/app/api/parameters/route.ts',

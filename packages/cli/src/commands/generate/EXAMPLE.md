@@ -86,13 +86,22 @@ import ProdutoDetail from './_components/ProdutoDetail'
 export const validationSchema = z.object({
   nome: z.string().min(1, 'nome é obrigatório'),
   descricao: z.string().min(1, 'descricao é obrigatório').nullish(),
-  preco: z.coerce.number(),
-  estoque: z.coerce.number(),
+  preco: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() ? Number(v) : null) : v),
+    z.number()
+  ),
+  estoque: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() ? Number(v) : null) : v),
+    z.number()
+  ),
   ativo: z.preprocess(
     (v) => (typeof v === 'string' ? v === 'true' : v),
     z.boolean()
   ),
-  validade: z.coerce.date().nullish(),
+  validade: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() ? new Date(v) : null) : v),
+    z.date().nullish()
+  ),
 })
 
 export type ProdutoFormData = z.infer<typeof validationSchema>

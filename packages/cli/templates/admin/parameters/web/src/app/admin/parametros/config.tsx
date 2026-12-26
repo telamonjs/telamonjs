@@ -30,7 +30,8 @@ export const validationSchema = z.object({
   key: z.string().regex(/^[A-Za-z0-9_.-]+$/),
   type: z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'JSON']),
   valueText: z.string().optional(),
-  valueNumber: z.coerce.number().optional(),
+  // null when cleared: the API refuses the empty value, z.coerce.number() would save a 0
+  valueNumber: z.number().nullish(),
   valueBoolean: bool.optional(),
   valueJson: z.string().optional(),
   group: z.string().optional(),

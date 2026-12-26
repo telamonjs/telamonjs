@@ -51,32 +51,34 @@ export function crudFieldType(field: PrismaField): CrudFieldType {
   }
 }
 
-function zodBase(field: PrismaField): string {
+function zodBase(field: PrismaField, suffix: string): string {
   if (field.enumValues) {
-    return `z.enum([${field.enumValues.map(v => `'${v}'`).join(', ')}])`
+    return `z.enum([${field.enumValues.map(v => `'${v}'`).join(', ')}])${suffix}`
   }
-  if (field.isRelation) return 'z.string()'
+  if (field.isRelation) return `z.string()${suffix}`
 
   switch (field.type) {
     case 'Int':
     case 'Float':
     case 'Decimal':
-      // AdminForm's FormData submit path serializes numbers as String(value)
-      // (see AdminForm.tsx) -- coerce so create/edit form parses ('30') and
-      // route handler JSON bodies (real number) both work.
-      return 'z.coerce.number()'
+      // A number (JSON body, `number` field) or its text (FormData, `float` and `currency`
+      // fields); null is a cleared field. Not z.coerce.number(): it reads null and '' as 0,
+      // and a cleared price would be saved as zero. The suffix goes inside, so that '' clears
+      // an optional field and a key left out of a PATCH stays out.
+      return `z.preprocess((v) => (typeof v === 'string' ? (v.trim() ? Number(v) : null) : v), z.number()${suffix})`
     case 'Boolean':
       // FormData mode serializes booleans as the literal strings 'true'/'false'.
       // z.coerce.boolean() would treat ANY non-empty string (including 'false')
       // as true, so coerce explicitly instead.
-      return "z.preprocess((v) => (typeof v === 'string' ? v === 'true' : v), z.boolean())"
+      return `z.preprocess((v) => (typeof v === 'string' ? v === 'true' : v), z.boolean())${suffix}`
     case 'DateTime':
-      // ISO string over JSON, Date instance from the 'date' field/RHF -- coerce covers both
-      return 'z.coerce.date()'
+      // An ISO string (JSON) or a Date ('date' field). Not z.coerce.date(): it reads the null of
+      // a cleared field as 1970. Same shape as the numbers above.
+      return `z.preprocess((v) => (typeof v === 'string' ? (v.trim() ? new Date(v) : null) : v), z.date()${suffix})`
     default:
       return field.name.toLowerCase().includes('email')
-        ? "z.string().email('Email inválido')"
-        : `z.string().min(1, '${field.name} é obrigatório')`
+        ? `z.string().email('Email inválido')${suffix}`
+        : `z.string().min(1, '${field.name} é obrigatório')${suffix}`
   }
 }
 
@@ -95,11 +97,8 @@ function zodBase(field: PrismaField): string {
  * would let `null` through to a NOT NULL column and blow up at the DB.
  */
 export function zodFor(field: PrismaField, opts: { forceOptional?: boolean } = {}): string {
-  const base = zodBase(field)
-  if (opts.forceOptional) {
-    return field.isRequired ? `${base}.optional()` : `${base}.nullish()`
-  }
-  return field.isRequired ? base : `${base}.nullish()`
+  if (!field.isRequired) return zodBase(field, '.nullish()')
+  return zodBase(field, opts.forceOptional ? '.optional()' : '')
 }
 
 /** TS type for this field, as used in the generated API client's entity interface. */
