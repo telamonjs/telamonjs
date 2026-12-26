@@ -30,7 +30,7 @@ import {
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
 import { HeaderBoundary } from './RecordHeader'
-import { DialogMaximize, MAXIMIZED_DIALOG } from './DialogMaximize'
+import { useMaximize } from './DialogMaximize'
 import { DialogNavigation, type ViewDialogNavigation } from './DialogNavigation'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
@@ -190,11 +190,8 @@ export function CrudDialogShell({
   const mobileFrame = useMobileFrame(open)
   const isMobile = mobileFrame && !forceDesktopMode
 
-  // Every opening starts in the normal size; while closing it stays as it is
-  const [size, setSize] = React.useState({ open, maximized: false })
-  if (open !== size.open) setSize({ open, maximized: !open && size.maximized })
   const canMaximize = maximizable && !mobileFrame
-  const maximized = canMaximize && size.maximized
+  const { maximized, className: maximizeClass, button: maximizeButton } = useMaximize(open, canMaximize)
 
   const hasCustomHeader = customHeader !== undefined
   const richHeader = (
@@ -223,13 +220,6 @@ export function CrudDialogShell({
       title={busy || (desktopStatus && !isMobile) || !actionsItem ? '' : title}
       mobile={isMobile}
       besideMaximize={canMaximize}
-    />
-  )
-  const maximizeButton = canMaximize && (
-    <DialogMaximize
-      key='maximize'
-      maximized={maximized}
-      onToggle={() => setSize({ open, maximized: !maximized })}
     />
   )
   const hasControls = Boolean(navigation) || canMaximize
@@ -314,7 +304,7 @@ export function CrudDialogShell({
           className={cn(
             'flex flex-col items-center justify-center',
             desktopStatus.sizeClass,
-            maximized && MAXIMIZED_DIALOG
+            maximizeClass
           )}
           onKeyDown={onKeyDown}
         >
@@ -341,9 +331,8 @@ export function CrudDialogShell({
       <DialogContent
         className={cn(
           dialogContentClassName,
-          navigation && '[--dialog-nav:4.5rem]',
-          canMaximize && (navigation ? '[--dialog-nav:6.25rem]' : '[--dialog-nav:2.75rem]'),
-          maximized && MAXIMIZED_DIALOG
+          maximizeClass,
+          navigation && (canMaximize ? '[--dialog-nav:6.25rem]' : '[--dialog-nav:4.5rem]')
         )}
         data-maximized-form={growForm || undefined}
         onKeyDown={onKeyDown}

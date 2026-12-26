@@ -123,6 +123,9 @@ dialogs: {
 
 - `maximizable` is for a dialog with a wide table or a long form. What was typed stays, every opening starts in
   the normal size, and there is no button on a phone, where the dialog already fills the screen.
+  `DialogFrame` and `SplitDialogFrame` take it too, as a prop; there a phone has no button either,
+  `forceDesktopMode` included. Their `renderHeader` leaves the room of the button free at its right with
+  `var(--dialog-nav, 0px)`, as `DialogHeaderContent` already does.
 - `dialogHeight: 'auto'` sizes to the content, capped at 90vh. Use `'full'` instead of
   hand-written `h-[90vh]`-style classes when the height must stay fixed.
 - `dialogClassName` also reaches the mobile full-screen dialog, minus width/height utilities.

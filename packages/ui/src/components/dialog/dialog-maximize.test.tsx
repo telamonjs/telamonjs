@@ -1,11 +1,13 @@
-/** `maximizable` of the CRUD dialogs, on the real dialog. */
+/** `maximizable` of the CRUD dialogs and of the frames, on the real dialog. */
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { CreateDialog } from './create-dialog'
+import { DialogFrame } from './DialogFrame'
 import { EditDialog } from './edit-dialog'
+import { SplitDialogFrame } from './SplitDialogFrame'
 import { ViewDialog } from './view-dialog'
 import { ViewPortalDialog } from './view-portal-dialog'
 
@@ -33,6 +35,8 @@ const dialogs: Record<string, (frame: Frame) => React.ReactNode> = {
   create: frame => <CreateDialog<Order> {...frame} title='Order' sections={sections} onSubmitValues={save} />,
   edit: frame => <EditDialog<Order> {...frame} id='1' title='Order' fetchAction={fetchAction} sections={sections} onSubmitValues={save} />,
   portal: frame => <ViewPortalDialog<Order> {...frame} id='1' title='Order' fetchAction={fetchAction} sections={() => [{ value: 'data', label: 'Data', content: <input aria-label='Code' /> }]} defaultSection='data' />,
+  frame: frame => <DialogFrame {...frame} title='Order' footer={<button>Save</button>}><input aria-label='Code' /></DialogFrame>,
+  split: frame => <SplitDialogFrame {...frame} title='Order' sidePanel={<input aria-label='Code' />}>Map</SplitDialogFrame>,
 }
 function Host({ kind, maximizable = true }: { kind: string; maximizable?: boolean }) {
   const [open, setOpen] = useState(true)
@@ -90,9 +94,32 @@ describe('maximizable', () => {
     expect(screen.getByRole('dialog')).not.toHaveClass('!h-dvh')
   })
 
-  it('does not take the first focus from the content', async () => {
-    render(<Host kind='create' />)
+  it.each(['create', 'frame', 'split'])('does not take the first focus from the content: %s', async kind => {
+    render(<Host kind={kind} />)
     await waitFor(async () => expect(await field()).toHaveFocus())
+  })
+
+  it.each([DialogFrame, SplitDialogFrame])('$name: a header leaves the room of the button, what is in the body does not', Frame => {
+    const probe = <i style={{ paddingRight: 'var(--dialog-nav, 0px)' }} />
+    const dialog = (props: object) => (
+      <Frame open onOpenChange={vi.fn()} title='Order' maximizable sidePanel={null} {...props}>
+        {probe}
+      </Frame>
+    )
+    const { rerender } = render(dialog({ actions: <button>Help</button> }))
+    expect(screen.getByRole('dialog')).toHaveClass('[--dialog-nav:2.75rem]')
+    expect(screen.getByText('Help').closest('[class*="--dialog-nav))"]')).toHaveClass('pr-[calc(1.5rem+var(--dialog-nav))]')
+    expect(screen.getByRole('dialog').querySelector('i')!.closest('[class*="--dialog-nav:"]')).toHaveClass('[--dialog-nav:0px]')
+    rerender(dialog({ renderHeader: () => <p>Mine</p> }))
+    expect(screen.getByText('Mine').closest('[class*="--dialog-nav:"]')).toBe(screen.getByRole('dialog'))
+    rerender(dialog({ maximizable: false }))
+    expect(screen.getByRole('dialog').outerHTML).not.toContain('--dialog-nav:')
+  })
+
+  it('a frame kept centered on a phone (`forceDesktopMode`) has no button either', () => {
+    mobile.value = true
+    render(<DialogFrame open onOpenChange={vi.fn()} title='Order' maximizable forceDesktopMode>Body</DialogFrame>)
+    expect(screen.queryByRole('button', { name: 'Maximizar' })).toBeNull()
   })
 
   it('has no axe violations', async () => {

@@ -27,6 +27,7 @@ import {
   useMobileFrame,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
+import { useMaximize } from './DialogMaximize'
 import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
 
 export interface DialogFrameProps {
@@ -49,6 +50,13 @@ export interface DialogFrameProps {
   size?: DialogSize
   /** Force desktop mode (Dialog) even on mobile - useful for wide content */
   forceDesktopMode?: boolean
+  /**
+   * A button beside the close button that makes the dialog fill the screen, and back. What was typed
+   * stays; every opening starts in the normal size; nothing on a phone, `forceDesktopMode` included.
+   * A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right (`DialogHeaderContent` does).
+   * @default false
+   */
+  maximizable?: boolean
   /** Optional custom className for the dialog content */
   className?: string
   /** Dialog content */
@@ -95,6 +103,7 @@ export function DialogFrame({
   title,
   size = 'full',
   forceDesktopMode = false,
+  maximizable = false,
   className,
   children,
   footer,
@@ -104,6 +113,8 @@ export function DialogFrame({
 }: DialogFrameProps) {
   const mobileFrame = useMobileFrame(open)
   const isMobile = mobileFrame && !forceDesktopMode
+  const canMaximize = maximizable && !mobileFrame
+  const maximize = useMaximize(open, canMaximize)
   const resolveActions = useHeaderActionsResolver()
   // Only the default header asks: renderHeader owns its controls
   const headerActions = renderHeader
@@ -162,7 +173,8 @@ export function DialogFrame({
     'flex flex-col max-h-[90vh]',
     hasCustomHeader ? '!p-0 !gap-0' : 'px-6',
     sizeClass,
-    className
+    className,
+    maximize.className
   )
 
   return inFrame(
@@ -174,9 +186,11 @@ export function DialogFrame({
             {renderHeader?.()}
           </>
         ) : (
-          <DialogHeader>{withHeaderActions(<DialogTitle>{title}</DialogTitle>, headerActions)}</DialogHeader>
+          <DialogHeader className={cn(canMaximize && 'pr-[calc(1.5rem+var(--dialog-nav))]')}>
+            {withHeaderActions(<DialogTitle>{title}</DialogTitle>, headerActions)}
+          </DialogHeader>
         )}
-        <div className={cn('flex-1 overflow-y-auto flex flex-col', !hasCustomHeader && 'mt-4')}>
+        <div className={cn('flex-1 overflow-y-auto flex flex-col', !hasCustomHeader && 'mt-4', canMaximize && '[--dialog-nav:0px]')}>
           {children}
         </div>
         {footer && (
@@ -189,6 +203,7 @@ export function DialogFrame({
             {footer}
           </DialogFooter>
         )}
+        {maximize.button}
       </DialogContent>
     </Dialog>
   )

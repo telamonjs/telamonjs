@@ -339,7 +339,7 @@ A list is not done with a plain title on a white dialog. Every module gets:
   A link to a filled form is `?create=1&type=visit` with `dialogs.create.urlDefaults: ['type']`: name only fields the
   person will look at, never an amount, an owner or a permission.
   `dialogs.view.navigation: true` adds previous/next (Alt+Up / Alt+Down) for people who check record after record.
-  `maximizable: true` (view, edit, create) adds a button that makes the dialog fill the screen: wide tables, long forms.
+  `maximizable: true` (view, edit, create, and a prop of `DialogFrame` and `SplitDialogFrame`) adds a button that makes the dialog fill the screen: wide tables, long forms.
   When the record has its own richer dialog, `list.onRowClick: (row, { setParams }) => setParams({ order: row.id })`
   replaces the view (one click, not view + "Open"); that handler owns its URL param.
 - **Row actions: one inline at most, the rest in the "..." menu.** With a detail hub, its arrow

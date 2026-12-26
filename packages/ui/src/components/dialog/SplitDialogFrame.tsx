@@ -25,6 +25,7 @@ import {
   useMobileFrame,
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
+import { useMaximize } from './DialogMaximize'
 import { useHeaderActionsResolver } from "../../providers/DialogDefaultsProvider"
 
 export interface SplitDialogFrameProps {
@@ -46,6 +47,13 @@ export interface SplitDialogFrameProps {
   height?: string
   /** Force desktop mode (Dialog) even on mobile */
   forceDesktopMode?: boolean
+  /**
+   * A button beside the close button that makes the dialog fill the screen, and back. What was typed
+   * stays; every opening starts in the normal size; nothing on a phone, `forceDesktopMode` included.
+   * A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right (`DialogHeaderContent` does).
+   * @default false
+   */
+  maximizable?: boolean
   /** Custom header renderer (replaces default title and its `actions`) */
   renderHeader?: () => React.ReactNode
   /**
@@ -114,6 +122,7 @@ export function SplitDialogFrame({
   size = 'full',
   height = 'h-[min(750px,85vh)]',
   forceDesktopMode = false,
+  maximizable = false,
   renderHeader,
   sidePanel,
   sidePanelWidth = 'w-[420px]',
@@ -126,6 +135,8 @@ export function SplitDialogFrame({
 }: SplitDialogFrameProps) {
   const mobileFrame = useMobileFrame(open)
   const isMobile = mobileFrame && !forceDesktopMode
+  const canMaximize = maximizable && !mobileFrame
+  const maximize = useMaximize(open, canMaximize)
   const resolveActions = useHeaderActionsResolver()
   // Only the default header asks: renderHeader owns its controls
   const headerActions = renderHeader
@@ -191,7 +202,8 @@ export function SplitDialogFrame({
           '!p-0 !gap-0 flex flex-col',
           height,
           sizeClass,
-          className
+          className,
+          maximize.className
         )}
       >
         {/* Header */}
@@ -201,13 +213,13 @@ export function SplitDialogFrame({
             <div className="shrink-0">{renderHeader()}</div>
           </>
         ) : (
-          <div className="px-6 py-4 border-b shrink-0">
+          <div className={cn('px-6 py-4 border-b shrink-0', canMaximize && 'pr-[calc(1.5rem+var(--dialog-nav))]')}>
             {withHeaderActions(<DialogTitle className="text-lg">{title}</DialogTitle>, headerActions, 'bar')}
           </div>
         )}
 
         {/* Body: side-by-side panels */}
-        <div className={cn('flex flex-1 min-h-0', narrow('max-md:flex-col max-md:overflow-y-auto'))}>
+        <div className={cn('flex flex-1 min-h-0', canMaximize && '[--dialog-nav:0px]', narrow('max-md:flex-col max-md:overflow-y-auto'))}>
           {/* Side panel */}
           <div
             className={cn(
@@ -236,6 +248,7 @@ export function SplitDialogFrame({
             {footer}
           </DialogFooter>
         )}
+        {maximize.button}
       </DialogContent>
     </Dialog>
   )
