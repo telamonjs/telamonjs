@@ -80,6 +80,14 @@ describe('Validation', () => {
 
       expect(validated.enableDLQ).toBe(true)
     })
+
+    // `maxAge: Infinity` with a `maxLen`: cut by number, never by age
+    it('dlqRetention: an infinite maxAge stays as it is, a text or NaN is refused', () => {
+      const parse = (maxAge: unknown) => validateQueueConfig({ redis: {}, dlqRetention: { maxAge, maxLen: 5 } }).dlqRetention
+      expect(parse(Infinity)).toEqual({ maxAge: Infinity, maxLen: 5 })
+      expect(parse(60_000)).toEqual({ maxAge: 60_000, maxLen: 5 })
+      for (const wrong of ['60000', NaN, null]) expect(() => parse(wrong)).toThrow(ZodError)
+    })
   })
 
   describe('WorkerConfig', () => {

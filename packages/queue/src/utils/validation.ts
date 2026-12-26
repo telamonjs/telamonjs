@@ -113,7 +113,11 @@ export const QueueConfigSchema = z.object({
   enableDLQ: z.boolean().optional(),
   // Shape only; DeadLetterQueue's constructor validates the values.
   dlqRetention: z
-    .object({ maxAge: z.number().optional(), maxLen: z.number().optional() })
+    .object({
+      // the number of zod 4 leaves Infinity out, a `maxAge` that zod 3 takes
+      maxAge: z.number().or(z.literal(Infinity)).optional(),
+      maxLen: z.number().optional(),
+    })
     .optional(),
 })
 
