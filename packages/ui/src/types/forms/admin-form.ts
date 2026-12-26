@@ -114,6 +114,12 @@ export interface FormField<TValue = unknown> {
   required?: boolean
   description?: I18nText
   placeholder?: I18nText
+  /**
+   * `boolean` fields: `true` shows a bordered row, the label and the description at the left and
+   * the switch at the right, that toggles with a click anywhere on it. Default: the app's
+   * (`DialogDefaultsProvider boxedSwitches`), else the label above the switch
+   */
+  boxed?: boolean
   // Layout properties
   span?: string
   // Advanced field properties

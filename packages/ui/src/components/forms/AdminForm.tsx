@@ -20,6 +20,7 @@ import {
   validateFormSections,
 } from './validators/config-validator'
 import { toast } from 'sonner'
+import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { actionGranted } from '../data/action-access'
 import { wasToasted } from '../../utils/toasted-error'
@@ -726,13 +727,14 @@ export function AdminForm<T extends Record<string, unknown>>({
   // once here, right before render — renderFieldGroup and the JSX below keep
   // receiving plain strings. `sections`/`fields` above (hooks, validation,
   // debug logging) intentionally use the raw props — structure only, no text.
+  const boxedSwitches = useBoxedSwitches()
   const renderSections = useMemo(
-    () => resolveFormSections(sections, text),
-    [sections, text]
+    () => resolveFormSections(sections, text, boxedSwitches),
+    [sections, text, boxedSwitches]
   )
   const renderFields = useMemo(
-    () => resolveFormFieldsList(fields, text),
-    [fields, text]
+    () => resolveFormFieldsList(fields, text, boxedSwitches),
+    [fields, text, boxedSwitches]
   )
   const sectionHeadingId = useId()
 

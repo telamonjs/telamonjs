@@ -27,6 +27,7 @@ import { ValidationErrors } from './ValidationErrors'
 import { ChevronLeft, ChevronRight, Loader2, Save, X } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
+import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import {
   resolveFormSections,
   type ResolvedFormField,
@@ -450,6 +451,7 @@ export function BaseForm<T extends Record<string, unknown>>({
     onSubmit
   )
 
+  const boxedSwitches = useBoxedSwitches()
   // Get sections from fields or sections prop — I18nText label/placeholder/
   // description slots are resolved once here; everything downstream (field
   // renderers, section headings) keeps receiving plain strings.
@@ -459,8 +461,8 @@ export function BaseForm<T extends Record<string, unknown>>({
       : fields
         ? [{ label: '', fields: [...fields] }]
         : []
-    return resolveFormSections(raw, text) ?? []
-  }, [sections, fields, text])
+    return resolveFormSections(raw, text, boxedSwitches) ?? []
+  }, [sections, fields, text, boxedSwitches])
 
   // Filter editOnly fields if no ID (create mode)
   const filteredSections = useMemo(() => {

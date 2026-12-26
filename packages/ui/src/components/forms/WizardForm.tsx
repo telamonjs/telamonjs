@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useState, useTransition, useEffect, useMemo } from 'react'
 import {
   useForm,
   FormProvider,
@@ -22,6 +22,8 @@ import {
 } from './AdminFormRenderer'
 import { ConditionalField } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
+import { hasNoLabelAbove, resolveFormField } from './i18n-fields'
+import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import {
   collectHiddenFieldNames,
   omitHiddenFields,
@@ -61,9 +63,11 @@ function WizardStepFields({
   form: UseFormReturn<FieldValues>
 }) {
   const text = useText()
-  const flatFields = Array.isArray(fields[0])
-    ? (fields as FormField[][]).flat()
-    : (fields as FormField[])
+  const boxedSwitches = useBoxedSwitches()
+  const flatFields = useMemo(
+    () => (fields as (FormField | FormField[])[]).flat().map(f => resolveFormField(f, text, boxedSwitches)),
+    [fields, text, boxedSwitches]
+  )
 
   return (
     <div className={cn('grid gap-4', gridColsClass(grid))} role='group'>
@@ -77,9 +81,9 @@ function WizardStepFields({
             key={field.name}
             className={cn('space-y-2', field.span && colSpanClass(field.span))}
           >
-            {field.type !== 'space' && (
+            {!hasNoLabelAbove(field) && (
               <Label htmlFor={field.name}>
-                {text(field.label)}{' '}
+                {field.label}{' '}
                 {field.required && <span className='text-red-500 ml-1'>*</span>}
               </Label>
             )}

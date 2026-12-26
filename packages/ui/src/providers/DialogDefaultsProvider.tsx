@@ -49,6 +49,13 @@ export interface DialogDefaultsProviderProps {
    * @default 'plain'
    */
   confirmHeader?: 'plain' | 'tinted'
+  /**
+   * `true`: every `boolean` field of the library's forms shows as a bordered row, label and
+   * description at the left, switch at the right. A field's own `boxed` wins; a nested provider
+   * without it keeps the outer one's.
+   * @default false
+   */
+  boxedSwitches?: boolean
   children: ReactNode
 }
 
@@ -57,12 +64,14 @@ interface DialogDefaults {
   mode: 'replace' | 'append'
   buttonIcons: boolean
   confirmHeader: 'plain' | 'tinted'
+  boxedSwitches: boolean
 }
 
 const DialogDefaultsContext = createContext<DialogDefaults>({
   mode: 'replace',
   buttonIcons: true,
   confirmHeader: 'plain',
+  boxedSwitches: false,
 })
 
 /**
@@ -83,15 +92,17 @@ export function DialogDefaultsProvider({
   headerActionsMode,
   buttonIcons,
   confirmHeader,
+  boxedSwitches,
   children,
 }: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
   const mode = headerActionsMode ?? outer.mode
   const icons = buttonIcons ?? outer.buttonIcons
   const confirm = confirmHeader ?? outer.confirmHeader
+  const boxed = boxedSwitches ?? outer.boxedSwitches
   const value = useMemo(
-    () => ({ headerActions, mode, buttonIcons: icons, confirmHeader: confirm }),
-    [headerActions, mode, icons, confirm]
+    () => ({ headerActions, mode, buttonIcons: icons, confirmHeader: confirm, boxedSwitches: boxed }),
+    [headerActions, mode, icons, confirm, boxed]
   )
   return (
     <DialogDefaultsContext.Provider value={value}>
@@ -119,6 +130,16 @@ export function useButtonIcons(own: boolean | undefined): boolean {
 // eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
 export function useTintedConfirm(): boolean {
   return useContext(DialogDefaultsContext).confirmHeader === 'tinted'
+}
+
+/**
+ * Whether the app shows every `boolean` field in a box.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useBoxedSwitches(): boolean {
+  return useContext(DialogDefaultsContext).boxedSwitches
 }
 
 /** A dialog's own header actions, same shape as `DialogHeaderConfig.actions`. */

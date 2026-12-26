@@ -22,50 +22,59 @@ export type ResolvedFormSection = Omit<FormSection, 'label' | 'description' | 'f
  * strings, once, at the BaseForm/AdminForm boundary — the field-system renderers and
  * the admin-form field-group layout keep receiving strings, unchanged.
  */
-function resolveFormField(field: FormField, text: Text): ResolvedFormField {
+export function resolveFormField(field: FormField, text: Text, boxedSwitches = false): ResolvedFormField {
   return {
     ...field,
     label: text(field.label) ?? '',
     placeholder: text(field.placeholder),
     description: text(field.description),
+    boxed: field.type === 'boolean' && (field.boxed ?? boxedSwitches),
   }
 }
 
+/** A field that draws no label above itself: a space has none, a boxed switch has it inside. */
+export const hasNoLabelAbove = (field: Pick<FormField, 'type' | 'boxed'>) =>
+  field.type === 'space' || (field.type === 'boolean' && Boolean(field.boxed))
+
 function resolveFormFields(
   fields: FormField[] | FormField[][],
-  text: Text
+  text: Text,
+  boxedSwitches?: boolean
 ): ResolvedFormField[] | ResolvedFormField[][] {
   if (Array.isArray(fields[0])) {
     return (fields as FormField[][]).map(row =>
-      row.map(f => resolveFormField(f, text))
+      row.map(f => resolveFormField(f, text, boxedSwitches))
     )
   }
-  return (fields as FormField[]).map(f => resolveFormField(f, text))
+  return (fields as FormField[]).map(f => resolveFormField(f, text, boxedSwitches))
 }
 
 /** Resolves a `FormSection`'s `label`/`description` and its fields' I18nText slots. */
 export function resolveFormSection(
   section: FormSection,
-  text: Text
+  text: Text,
+  boxedSwitches?: boolean
 ): ResolvedFormSection {
   return {
     ...section,
     label: text(section.label) ?? '',
     description: text(section.description),
-    fields: resolveFormFields(section.fields, text),
+    fields: resolveFormFields(section.fields, text, boxedSwitches),
   }
 }
 
 export function resolveFormSections(
   sections: FormSection[] | readonly FormSection[] | undefined,
-  text: Text
+  text: Text,
+  boxedSwitches?: boolean
 ): ResolvedFormSection[] | undefined {
-  return sections?.map(s => resolveFormSection(s, text))
+  return sections?.map(s => resolveFormSection(s, text, boxedSwitches))
 }
 
 export function resolveFormFieldsList(
   fields: FormField[] | readonly FormField[] | undefined,
-  text: Text
+  text: Text,
+  boxedSwitches?: boolean
 ): ResolvedFormField[] | undefined {
-  return fields?.map(f => resolveFormField(f, text))
+  return fields?.map(f => resolveFormField(f, text, boxedSwitches))
 }

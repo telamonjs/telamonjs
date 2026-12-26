@@ -21,6 +21,8 @@ import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
+import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
+import { hasNoLabelAbove } from './i18n-fields'
 
 /**
  * ZustandFormProps - Configuration for ZustandForm component
@@ -85,6 +87,9 @@ const FieldRenderer: React.FC<{
   const touched = form.meta.touched[field.name]
   const showError = touched && error
 
+  const boxedSwitches = useBoxedSwitches()
+  const boxed = field.type === 'boolean' && (field.boxed ?? boxedSwitches)
+
   // Get the field renderer from registry
   const renderer = getFieldRenderer(field.type)
 
@@ -112,7 +117,7 @@ const FieldRenderer: React.FC<{
 
   return (
     <div className='space-y-2'>
-      {field.type !== 'space' && field.type !== 'crud' && (
+      {!hasNoLabelAbove({ type: field.type, boxed }) && field.type !== 'crud' && (
         <Label
           htmlFor={field.name}
           className={cn(
@@ -128,6 +133,9 @@ const FieldRenderer: React.FC<{
         {renderer.render({
           field: {
             ...field,
+            label: text(field.label),
+            description: text(field.description),
+            boxed,
             id: field.name,
             name: field.name,
             value: value ?? getDefaultValue(),
