@@ -141,13 +141,6 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
       }
     }, [search, dependentValue, loadOptions, t, text])
 
-    // Auto focus if needed
-    useEffect(() => {
-      if (autoFocus && ref && typeof ref === 'object' && ref.current) {
-        ref.current.focus()
-      }
-    }, [autoFocus, ref])
-
     if (error) {
       return (
         <div className='p-2 text-sm text-red-600 dark:text-red-400 border border-red-200 rounded-md bg-red-50 dark:bg-red-950/30'>
@@ -163,6 +156,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
         <PopoverTrigger asChild>
           <Button
             ref={ref}
+            autoFocus={autoFocus}
             variant='outline'
             role='combobox'
             aria-expanded={open}

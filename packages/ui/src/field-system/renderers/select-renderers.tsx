@@ -42,11 +42,12 @@ export const RelationshipRenderer: FieldRenderer = {
       >
         <Combobox
           {...accessibilityAttrs}
+          ref={field.ref}
           field={field}
           loadOptions={field.loadField}
           dependsOn={field.dependsOn}
           autoFocus={field.focus}
-          disabled={field.readOnly}
+          disabled={field.disabled || field.readOnly}
           label={field.label}
           placeholder={field.placeholder}
         />
