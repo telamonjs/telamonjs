@@ -709,6 +709,7 @@ export function AdminForm<T extends Record<string, unknown>>({
       <FormProvider {...form}>
         <form
           id={formId}
+          data-slot='form'
           onSubmit={submit}
           className={cn(
             'w-full bg-card flex flex-col',
@@ -1002,6 +1003,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   // When flush=true, use flex layout with sticky footer
   return (
     <div
+      data-slot='form'
       className={cn(
         'w-full',
         flush ? 'h-full min-h-0 flex-1 flex flex-col' : '[[data-maximized-form]_&]:flex [[data-maximized-form]_&]:grow [[data-maximized-form]_&]:flex-col'
@@ -1063,6 +1065,7 @@ export function AdminForm<T extends Record<string, unknown>>({
           {/* Footer - sticky when flush */}
           {!hideButtons && (
             <div
+              data-slot='form-footer'
               className={cn(
                 'flex justify-end space-x-3 border-t px-6 py-4 flex-shrink-0',
                 flush ? 'bg-muted/50' : 'bg-muted/50 -mx-6 -mb-6',

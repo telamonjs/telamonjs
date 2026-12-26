@@ -307,7 +307,8 @@ export function CreateDialog<T extends Record<string, unknown>>({
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
         sheetContentClassName={getSheetClassName(dialogClassName)}
         sheetTitleClassName='text-base'
-        sheetBodyClassName={renderContent && 'px-4 pt-4 pb-6'}
+        // A form of the library that is the content has its own padding on a phone
+        sheetBodyClassName={renderContent && 'px-4 pt-4 pb-6 [&:has(>.contents>[data-slot=form])]:p-0'}
         dialogContentClassName={finalDialogClassName}
         dialogBodyClassName={cn(
           'flex-1 min-h-0 flex flex-col',
@@ -318,8 +319,9 @@ export function CreateDialog<T extends Record<string, unknown>>({
           // the body's border-box instead of overflowing (which otherwise turned
           // overflow-y-auto into an x-scrollbar).
           !hasCustomHeader && 'overflow-y-auto -mx-6 px-6 mt-4',
-          // The same room whatever the header: a form of the library (not `flush`) fits in it
-          renderContent && 'overflow-y-auto mt-0 px-6 pt-4 pb-6'
+          // The same room whatever the header: a form of the library (not `flush`) fits in it, with
+          // its footer at the bottom
+          renderContent && 'overflow-y-auto mt-0 px-6 pt-4 pb-6 [&:has([data-slot=form-footer])]:pb-0'
         )}
         wrapDesktopCustomHeader
       >
