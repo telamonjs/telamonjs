@@ -566,6 +566,7 @@ Types:
 - `ListConfig` (type)
 - `ListDefaultsProviderProps` (type)
 - `ListNoticeProps` (type)
+- `ListPageProps` (type)
 - `ListQueryParams` (type)
 - `ListQueryState` (type)
 - `ListReorderConfig` (type)
@@ -615,6 +616,7 @@ Types:
 - `QueryErrorStateProps` (type)
 - `QuickActionCardProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
 - `QuickActionGridProps` (type) — deprecated here, import from `@telamonjs/ui/cards`
+- `ReadOnlyCrudConfig` (type)
 - `RecordLinkProps` (type)
 - `ReorderHandler` (type)
 - `ReportLayoutProps` (type)

@@ -41,6 +41,19 @@ A read-only list also needs no form: without `form`, `ListPage` offers no "New"
 button and no create or edit dialog, even if `dialogs.create` / `dialogs.edit`
 are set. The view dialog keeps working.
 
+Typed as `ReadOnlyCrudConfig<T>`, the config of such a list leaves `form` and `mutations` out;
+`mutations: { getForView }` is only for a view dialog:
+
+```tsx
+import type { ReadOnlyCrudConfig } from '@telamonjs/ui'
+
+export const accessLogConfig: ReadOnlyCrudConfig<AccessLog> = {
+  module: { name: 'access-log', title: 'Access log', description: 'Who signed in', route: '/admin/access-log' },
+  list: { title: 'Access log', description: 'Who signed in', columns },
+  query: { queryKey: ['access-log'], queryFn: accessLogApi.list },
+}
+```
+
 ### Permissions
 
 `permissions` names the permission each operation needs (a string, or an array

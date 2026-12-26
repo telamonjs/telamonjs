@@ -1471,6 +1471,19 @@ A read-only list also needs no form: without `form`, `ListPage` offers no "New"
 button and no create or edit dialog, even if `dialogs.create` / `dialogs.edit`
 are set. The view dialog keeps working.
 
+Typed as `ReadOnlyCrudConfig<T>`, the config of such a list leaves `form` and `mutations` out;
+`mutations: { getForView }` is only for a view dialog:
+
+```tsx
+import type { ReadOnlyCrudConfig } from '@telamonjs/ui'
+
+export const accessLogConfig: ReadOnlyCrudConfig<AccessLog> = {
+  module: { name: 'access-log', title: 'Access log', description: 'Who signed in', route: '/admin/access-log' },
+  list: { title: 'Access log', description: 'Who signed in', columns },
+  query: { queryKey: ['access-log'], queryFn: accessLogApi.list },
+}
+```
+
 ### Permissions
 
 `permissions` names the permission each operation needs (a string, or an array
@@ -10997,7 +11010,7 @@ export default function UsersPage() {
   type={{
     config: {
       description: 'Complete CRUD configuration — module/list/form/query/mutations',
-      type: 'CrudConfigWithAnyForm<TData>',
+      type: 'CrudConfigWithAnyForm<TData> | ReadOnlyCrudConfig<TData>',
       required: true,
     },
     tableId: {
@@ -11026,7 +11039,7 @@ any form-data shape — `TFormData` on `CrudConfig` is invariant.
 
 ```typescript
 interface ListPageProps<TData> {
-  config: CrudConfigWithAnyForm<TData>
+  config: CrudConfigWithAnyForm<TData> | ReadOnlyCrudConfig<TData>
   tableId?: string
   urlSync?: boolean
   urlFilters?: Record<string, 'string' | 'number'>
@@ -11117,6 +11130,16 @@ export const config: CrudConfig<User, UserFormData> = {
 
 The create button shows when `dialogs.create` is set and allowed. Its text is `list.createLabel`
 (`createLabel: msg('orders.new')`), "New" by default.
+
+To do something else on that click (go to a page, open your own dialog), set `list.onAdd`. The button
+then shows without `dialogs.create`, still under `permissions.create`:
+
+```tsx title="config.tsx"
+list: {
+  // ...
+  onAdd: () => openOrderWizard(),
+},
+```
 
 By default every row action is a button on the row. `actionsConfig.display` changes that per
 list (`{ mode: 'dropdown' }`, `{ mode: 'auto', maxInline: 1 }`). To set it once for the whole
@@ -11297,8 +11320,9 @@ list: {
 ```
 
 The create button shows under those texts too, with the toolbar button's text (`list.createLabel`) and
-permission: none without `dialogs.create`, with `permissions.create` denied, or with
-`list.toolbar.showAdd: false`.
+permission: none without `dialogs.create` or `list.onAdd`, with `permissions.create` denied, or with
+`list.toolbar.showAdd: false`. `list.emptyAction` puts something else in its place in the empty state (an
+"Import" button, two buttons, or `null` for nothing); it shows to everyone, so check the permission yourself.
 
 With a search, a toolbar filter off its `defaultValue`, or a filter of the Filters panel (a chip in
 `activeFilters`), the list says "No results found" instead, naming the search term, with a "Clear search

@@ -45,6 +45,7 @@ function warnUnchecked<TData>(
  *   edit/view injection, no footer Edit, no `?create=1` / `?edit=` deep link;
  * - the row view/edit/delete (configured, or injected by a dialog) inherit
  *   `permissions.<op>` unless they declare their own `permission`;
+ * - a denied create drops `list.onAdd`;
  * - a denied export turns off `list.enableExport` and `list.onExport`;
  * - `permissions.can` becomes `actionsConfig.can` unless that one is set;
  * - with neither (nor `userPermissions`), `fallback` — the
@@ -97,11 +98,14 @@ export function applyCrudPermissions<TData>(
     standard[op] = { ...own, permission: own.permission ?? required }
   }
 
+  const noAdd = Boolean(list.onAdd) && !allowed('create')
+  const noExport = !allowed('export')
+
   return {
     dialogs,
-    list: allowed('export')
-      ? list
-      : { ...list, enableExport: false, onExport: undefined },
+    list: noAdd || noExport
+      ? { ...list, ...(noAdd && { onAdd: undefined }), ...(noExport && { enableExport: false, onExport: undefined }) }
+      : list,
     actionsConfig: {
       ...actionsConfig,
       standard,

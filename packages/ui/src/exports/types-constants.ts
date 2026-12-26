@@ -40,6 +40,7 @@ export type {
   PagesConfig,
   CrudConfig,
   CrudConfigWithAnyForm,
+  ReadOnlyCrudConfig,
   CrudPermissions,
   ToolbarFilterOption,
   ToolbarFilterConfig,

@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentType, ReactNode } from 'react'
-import type { CrudConfigWithAnyForm, ListQueryState } from '../../types/crud'
+import type { CrudConfigWithAnyForm, ListQueryState, ReadOnlyCrudConfig } from '../../types/crud'
 import type { ColumnFilterConfig } from '../../types/filters'
 import type { BulkAction } from '../../data/BulkActionsToolbar'
 
@@ -15,11 +15,12 @@ import type { BulkAction } from '../../data/BulkActionsToolbar'
 export interface ListPageProps<TData> {
   /**
    * Complete CRUD configuration: module, list (columns, search, filters),
-   * form, `query` (React Query `queryFn`), `mutations` and dialogs.
+   * form, `query` (React Query `queryFn`), `mutations` and dialogs. A list that
+   * only reads takes a `ReadOnlyCrudConfig`.
    *
    * @see {@link CrudConfig} for the interface definition
    */
-  config: CrudConfigWithAnyForm<TData>
+  config: CrudConfigWithAnyForm<TData> | ReadOnlyCrudConfig<TData>
 
   /** Unique table ID for Zustand store. Defaults to config.module.route if not provided. */
   tableId?: string

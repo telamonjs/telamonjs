@@ -303,7 +303,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
 
 - **The create button of the library's lists**: `ListPage`'s toolbar renders it when `dialogs.create`
   exists; `list.createLabel: msg('orders.new')` names it. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
-  (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one.
+  (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one. To go to a page or open your own dialog from the
+  list's button, `list.onAdd: () => ...` (no `dialogs.create` needed, `permissions.create` still applies). Recent: check the `.d.ts`.
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh` and
   `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the look of the tables: `frame={false}` (paginated tables without border and card background) and
@@ -311,7 +312,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   A list with `list.reorder` looks like the infinite ones, status bar included; `list.frame: true` gives it the paginated table's look.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the
   generic text says nothing useful, `list.emptyTitle` / `list.emptyDescription` as `msg()`. The create button and "Clear search and filters"
-  are already there; `list.errorTitle` names what failed to load.
+  are already there (`list.emptyAction` replaces the first); `list.errorTitle` names what failed to load.
+- **A list that only reads** is a `ReadOnlyCrudConfig<T>`: no `form`, no `mutations`.
 - **Something to say about the whole list** (overdue invoices, a pending import): `list.notice`, a component
   that returns `<ListNotice tone='warning' icon='AlertTriangle' action={...}>` or `null`. It sits between the
   toolbar and the rows; do not put a banner in ListPage's `header` for that.

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { z } from 'zod'
-import type { CrudConfig } from '../types/crud'
+import type { CrudConfig, ReadOnlyCrudConfig } from '../types/crud'
 import type { FormSection } from '../types/forms/admin-form'
 import { CreateForm } from '../components/forms/CreateForm'
 import { renderWithProviders } from '../test/test-utils'
@@ -236,6 +236,14 @@ describe('withScope', () => {
       [{ name: 'nome', label: 'Nome', type: 'text' }],
       [{ name: 'email', label: 'E-mail', type: 'text' }],
     ])
+  })
+
+  it('scopes a read-only config, which has no mutations', async () => {
+    const { module, list, query } = makeConfig(flatSections)
+    const base: ReadOnlyCrudConfig<Row> = { module, list, query }
+    const scoped = withScope(base, { filters: { clienteId: 'c1' } })
+    expect(scoped.query.queryKey).toEqual(['contatos', { clienteId: 'c1' }])
+    expect(scoped).not.toHaveProperty('mutations')
   })
 
   it('works when the base has no update/delete mutations', async () => {

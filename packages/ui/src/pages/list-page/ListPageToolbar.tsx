@@ -513,7 +513,7 @@ export function ListPageToolbar<TData>({
               <TabToolbar.AddButton
                 onClick={onAdd}
                 label={text(list.createLabel)}
-                onPrefetch={prefetchCreateDialog}
+                onPrefetch={list.onAdd ? undefined : prefetchCreateDialog}
                 className='h-10 shrink-0'
                 helpTarget={helpTargets?.add}
               />
@@ -540,7 +540,7 @@ export function ListPageToolbar<TData>({
     <TabToolbar.AddButton
       onClick={onAdd}
       label={text(list.createLabel)}
-      onPrefetch={prefetchCreateDialog}
+      onPrefetch={list.onAdd ? undefined : prefetchCreateDialog}
       helpTarget={helpTargets?.add}
     />
   )

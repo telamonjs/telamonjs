@@ -14,7 +14,7 @@ import { withComponent } from '../utils/logger'
 import { ErrorBoundary } from '../components/utilities/ErrorBoundary'
 import type { FormSection } from '../components/forms/AdminForm'
 import { useCrudMutations } from '../hooks/useCrudMutations'
-import type { ToolbarConfig } from '../types/crud'
+import type { CrudConfigWithAnyForm, ToolbarConfig } from '../types/crud'
 import { ColumnFilterConfig } from '../types/filters'
 import type { ListPageProps, ListQueryState } from './list-page/types'
 import { useUrlSync } from '../hooks/useUrlSync'
@@ -93,7 +93,7 @@ const logger = withComponent('ListPage')
  * @see apps/docs/content/docs/patterns/admin-module-structure.mdx and apps/docs/content/docs/patterns/listpage-pattern.mdx
  */
 export function ListPage<TData>({
-  config,
+  config: givenConfig,
   tableId: providedTableId,
   urlSync = false,
   urlFilters = {},
@@ -118,6 +118,11 @@ export function ListPage<TData>({
   dialogUrlSync = true,
   header,
 }: ListPageProps<TData>) {
+  // A `ReadOnlyCrudConfig` may come without `mutations`
+  const config = useMemo(
+    () => (givenConfig.mutations ? givenConfig : { ...givenConfig, mutations: {} }) as CrudConfigWithAnyForm<TData>,
+    [givenConfig]
+  )
   // Destructure config for easier access
   const { module, form, mutations, actionsConfig: rawActionsConfig } = config
   const actionsDisabled = rawActionsConfig === false
@@ -459,6 +464,10 @@ export function ListPage<TData>({
     dropFromUrlRef.current = dropFromUrl
   })
 
+  const { onAdd } = list
+  const canAdd = Boolean(onAdd || dialogs?.create)
+  const add = onAdd ? () => onAdd() : handleAdd
+
   const viewNavigation = useViewNavigation({
     enabled: Boolean(dialogs?.view?.navigation),
     id: selectedViewEntityId,
@@ -580,8 +589,8 @@ export function ListPage<TData>({
               total={effectiveTotal}
               loading={effectiveLoading}
               isFetching={effectiveIsFetching}
-              showAddButton={!!dialogs?.create}
-              onAdd={handleAdd}
+              showAddButton={canAdd}
+              onAdd={add}
               onRefresh={handleRefresh}
               exportData={isInfiniteScroll ? infiniteQuery.data : data}
               exportFilename={module.name}
@@ -611,14 +620,14 @@ export function ListPage<TData>({
             embedded={embedded}
             isInfiniteScroll={isInfiniteScroll}
             infiniteQuery={infiniteQuery}
-            hasCreateDialog={!!dialogs?.create}
+            hasCreateDialog={canAdd}
             onRowClick={rowClick ?? (dialogs?.view ? handleRowClick : undefined)}
             rowTitle={rowClick ? undefined : viewTitle}
             viewTitle={viewTitle}
             actionsConfig={finalActionsConfig}
             onRefresh={handleRefresh}
             exportMenu={exportMenu}
-            onAdd={handleAdd}
+            onAdd={add}
             hasActiveQuery={canClearQuery || Object.keys(customFilters).length > 0}
             search={search}
             onClearQuery={canClearQuery ? clearQuery : undefined}

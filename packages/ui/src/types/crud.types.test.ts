@@ -10,7 +10,9 @@ import type {
   CrudConfigWithAnyForm,
   ListQueryState,
   MutationsConfig,
+  ReadOnlyCrudConfig,
 } from './crud'
+import type { ListPageProps } from '../pages/list-page/types'
 import type { DialogHeaderConfig } from './dialog-header'
 import type { FormField } from './forms/admin-form'
 import type { ListQueryParams, PaginatedResponse, SortField } from './pagination'
@@ -232,6 +234,17 @@ describe('CrudConfig types', () => {
       },
     }
     expect(config.mutations.create).toBeDefined()
+  })
+
+  it('a list that only reads needs no form and no mutations; a CrudConfig still promises them', () => {
+    const { module, list, query } = {} as CrudConfig<Product>
+    const readOnly: ReadOnlyCrudConfig<Product> = { module, list, query }
+    const props: ListPageProps<Product>[] = [{ config: readOnly }, { config: {} as CrudConfig<Product, ProductFormData> }]
+    // @ts-expect-error nothing to create in a list that only reads
+    const wrong: ReadOnlyCrudConfig<Product> = { module, list, query, mutations: { create: undefined } }
+    // apps read `config.mutations.getForView` of a CrudConfig without a check
+    const read = (config: CrudConfig<Product>) => config.mutations.getForView
+    expect([props.length, wrong, read]).toBeDefined()
   })
 
   // Pinned: these already compile — a regression here is a breaking change

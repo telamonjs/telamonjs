@@ -1,5 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query'
-import type { CrudConfig, MutationConfig } from '../types/crud'
+import type { CrudConfig, MutationConfig, MutationsConfig, ReadOnlyCrudConfig } from '../types/crud'
 import type { ListQueryParams } from '../types/pagination'
 
 /**
@@ -74,7 +74,7 @@ function stripFields(node: unknown, locked: Set<string>): unknown {
  * ```
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- must accept every CrudConfig<T, TFormData> (see CrudConfigWithAnyForm)
-export function withScope<C extends CrudConfig<any, any>>(
+export function withScope<C extends CrudConfig<any, any> | ReadOnlyCrudConfig<any>>(
   config: C,
   scope: CrudScope
 ): C {
@@ -90,7 +90,10 @@ export function withScope<C extends CrudConfig<any, any>>(
   const withInvalidates = (m: MutationConfig | undefined) =>
     m && { ...m, invalidates: [...(m.invalidates ?? []), ...extraInvalidates] }
 
-  const create = withInvalidates(config.mutations.create)
+  // a ReadOnlyCrudConfig may have none
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as `C` above
+  const mutations: MutationsConfig<any, any> | undefined = config.mutations
+  const create = withInvalidates(mutations?.create)
   if (create) {
     const baseCreate = create.mutationFn
     create.mutationFn = (d: unknown) =>
@@ -149,16 +152,18 @@ export function withScope<C extends CrudConfig<any, any>>(
       queryKey: [...config.query.queryKey, filters],
       queryFn: (p: ListQueryParams) => config.query.queryFn(scoped(p)),
     },
-    mutations: {
-      ...config.mutations,
-      ...(create && { create }),
-      ...(config.mutations.update && {
-        update: withInvalidates(config.mutations.update),
-      }),
-      ...(config.mutations.delete && {
-        delete: withInvalidates(config.mutations.delete),
-      }),
-    },
+    ...(mutations && {
+      mutations: {
+        ...mutations,
+        ...(create && { create }),
+        ...(mutations.update && {
+          update: withInvalidates(mutations.update),
+        }),
+        ...(mutations.delete && {
+          delete: withInvalidates(mutations.delete),
+        }),
+      },
+    }),
     ...(dialogs && { dialogs }),
   } as C
 }

@@ -47,7 +47,7 @@ interface ListPageTableProps<TData> {
   /** True when embedded mode with list.infiniteScroll enabled */
   isInfiniteScroll: boolean
   infiniteQuery: UseInfiniteListQueryReturn<TData>
-  /** True when dialogs.create survives permissions/form (enables the Add button and the "start by adding" empty copy) */
+  /** True when `list.onAdd` or dialogs.create survives permissions/form (enables the Add button and the "start by adding" empty copy) */
   hasCreateDialog: boolean
   /** Already resolved: undefined when no view dialog is configured */
   onRowClick: ((row: TData) => void) | undefined
@@ -141,16 +141,19 @@ export function ListPageTable<TData>({
         {t('list.clearSearchAndFilters')}
       </Button>
     )
+  } else if (list.emptyAction !== undefined) {
+    emptyAction = list.emptyAction
   } else if (hasCreateDialog && list.toolbar?.showAdd !== false) {
     // The toolbar's create button again: the paginated table's own toolbar says "Add"
+    const prefetch = list.onAdd ? undefined : prefetchCreateDialog
     const ownToolbar = isInfiniteScroll || embedded || list.reorder
     emptyAction = (
       <Button
         variant='outline'
         size='sm'
         onClick={onAdd}
-        onMouseEnter={prefetchCreateDialog}
-        onFocus={prefetchCreateDialog}
+        onMouseEnter={prefetch}
+        onFocus={prefetch}
         data-testid='table-empty-add-item'
       >
         <Plus className='mr-2 h-4 w-4' />

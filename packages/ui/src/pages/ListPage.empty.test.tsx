@@ -6,7 +6,7 @@ import { telamonjsMessages } from '../i18n/messages'
 import { useDataTableStore } from '../stores/datatable-store'
 import { ListPage } from './ListPage'
 import type { ListPageProps } from './list-page/types'
-import type { CrudConfig } from '../types/crud'
+import type { CrudConfig, ReadOnlyCrudConfig } from '../types/crud'
 
 vi.unmock('../ui/dialog')
 vi.mock('next/navigation', () => ({
@@ -294,6 +294,87 @@ describe('ListPage create button inside the empty state', () => {
       expect(within(await emptyBox()).queryByRole('button')).not.toBeInTheDocument()
       cleanup()
     }
+  })
+})
+
+describe('ListPage list.emptyAction and list.onAdd', () => {
+  const create = { dialogs: { create: { title: 'New approval' } } }
+  const denied = { permissions: { can: () => false, create: 'approvals.create' } }
+  const importButton = <button type='button'>Import approvals</button>
+  type Overrides = Partial<CrudConfig<User, { name: string }>>
+  function setup(infiniteScroll: boolean, list: ListOverrides, overrides: Overrides = {}) {
+    useDataTableStore.setState({ tables: {} })
+    renderConfig({ ...makeConfig(infiniteScroll, list), ...overrides } as CrudConfig<User, { name: string }>)
+  }
+  const emptyBox = async () => (await screen.findByText('Nothing pending')).parentElement as HTMLElement
+  const inEmpty = async () => within(await emptyBox()).queryAllByRole('button').map(b => b.textContent)
+
+  it.each([true, false])('emptyAction replaces the create button of the empty list (infinite: %s)', async infinite => {
+    setup(infinite, { emptyAction: importButton }, create)
+    expect(await inEmpty()).toEqual(['Import approvals'])
+    // the toolbar keeps its own create button
+    expect(screen.getByTestId(/^toolbar-add/)).toBeInTheDocument()
+  })
+
+  it.each([true, false])('emptyAction shows without a create button too; null shows none (infinite: %s)', async infinite => {
+    setup(infinite, { emptyAction: importButton })
+    expect(await inEmpty()).toEqual(['Import approvals'])
+    cleanup()
+    setup(infinite, { emptyAction: null }, create)
+    expect(await inEmpty()).toEqual([])
+  })
+
+  it('with a search, "Clear search and filters" stays in its place', async () => {
+    setup(true, { emptyAction: importButton }, create)
+    await emptyBox()
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'zz' } })
+    expect(await screen.findByRole('button', { name: 'Clear search and filters' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import approvals' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['infinite, no create dialog', true, {}],
+    ['infinite, with a create dialog', true, create],
+    ['paginated, no create dialog', false, {}],
+    ['paginated, with a create dialog', false, create],
+  ] as [string, boolean, Overrides][])('onAdd: both buttons call it (%s)', async (_, infinite, overrides) => {
+    const onAdd = vi.fn()
+    setup(infinite, { onAdd }, overrides)
+    fireEvent.click(within(await emptyBox()).getByRole('button'))
+    fireEvent.click(screen.getByTestId(/^toolbar-add/))
+    expect(onAdd.mock.calls).toEqual([[], []])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([true, false])('onAdd follows permissions.create (infinite: %s)', async infinite => {
+    setup(infinite, { onAdd: vi.fn() }, denied)
+    expect(await inEmpty()).toEqual([])
+    expect(screen.queryByTestId(/^toolbar-add/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ListPage with a read-only config (no form, no mutations)', () => {
+  it.each([true, false])('lists the rows (infinite: %s)', async infinite => {
+    useDataTableStore.setState({ tables: {} })
+    const { module, list } = makeConfig(infinite)
+    const config: ReadOnlyCrudConfig<User> = {
+      module,
+      list,
+      query: {
+        queryKey: ['users-read-only', String(infinite)],
+        queryFn: async () => ({ data: [{ id: '1', name: 'Ana' }], total: 1, page: 1, pageSize: 10, totalPages: 1 }),
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
+          <ListPage config={config} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    )
+    // jsdom has no layout: the infinite list draws no rows, only its count
+    expect(await screen.findByText(infinite ? /^1 (item|result|record)/ : 'Ana')).toBeInTheDocument()
+    expect(screen.queryByTestId(/^toolbar-add/)).not.toBeInTheDocument()
   })
 })
 

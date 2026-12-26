@@ -264,7 +264,7 @@ export interface ToolbarConfig {
   /** Show refresh (default: true) */
   showRefresh?: boolean
   /**
-   * Show the toolbar's "New" button when `dialogs.create` is set (default:
+   * Show the toolbar's "New" button when `dialogs.create` or `list.onAdd` is set (default:
    * true). Turn it off when the page offers its own primary action (a header
    * button opening the create dialog through its `urlParam`).
    */
@@ -325,6 +325,12 @@ export interface ListConfig<T> {
   /** Text (and accessible name) of the create button, e.g. `msg('orders.new')`. Default: localized "New" ("Add" in the paginated table's own toolbar). */
   createLabel?: I18nText
   /**
+   * What the create button does (toolbar and empty state), instead of opening `dialogs.create`:
+   * go to a page, open the app's own dialog. The button then shows without `dialogs.create` and
+   * without a `form`; `permissions.create` and `toolbar.showAdd` still decide if it shows.
+   */
+  onAdd?: () => void
+  /**
    * Empty-state title for a list with no rows. Applies only when no search/filter is active
    * (an active search keeps the localized "no results" text). Works for DataTable and InfiniteList.
    * Default: localized "No items found".
@@ -348,6 +354,12 @@ export interface ListConfig<T> {
    * Default: a generic list icon.
    */
   emptyIcon?: string
+  /**
+   * What the empty state offers instead of the create button: another button, more than one, or
+   * `null` for none. Only for a list with no rows: with a search or filter active, "Clear search
+   * and filters" stays. No permission hides it: that is up to the app.
+   */
+  emptyAction?: ReactNode
   /**
    * Title of the error state, when the list could not load (the error's own message goes under
    * it, with "Try again"). Default: localized "Failed to load data".
@@ -962,7 +974,7 @@ export interface CrudConfig<T = any, TFormData = T, TResult = T> {
 
   /**
    * React Query mutations configuration
-   * REQUIRED - Replaces Server Actions pattern
+   * REQUIRED - Replaces Server Actions pattern (a list that only reads: `ReadOnlyCrudConfig`)
    */
   mutations: MutationsConfig<T, TFormData, TResult>
 
@@ -981,6 +993,17 @@ export interface CrudConfig<T = any, TFormData = T, TResult = T> {
    * section saving. Omit it and nothing changes.
    */
   permissions?: CrudPermissions
+}
+
+/**
+ * The config of a list that only reads: no `form`, and `mutations` only to load the record of
+ * `dialogs.view`. `ListPage` and `withScope` take it like a `CrudConfig`.
+ *
+ * @category CRUD
+ */
+export interface ReadOnlyCrudConfig<T> extends Omit<CrudConfig<T>, 'form' | 'mutations'> {
+  form?: undefined
+  mutations?: Pick<MutationsConfig<T>, 'getForView'>
 }
 
 /**
