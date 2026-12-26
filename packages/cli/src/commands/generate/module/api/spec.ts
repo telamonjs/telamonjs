@@ -306,8 +306,10 @@ export function specFile(
   )
 
   const byName = new Map(modules.map((m) => [m.name, m]))
+  // with spec.remove, what DELETE answers is a rule of the owned service (refused, or only in some state)
+  const ownDelete = !!mod.spec?.remove && !mod.insertOnly && !ro
   // an insert-only row is never deleted: nothing to refuse
-  const children = (mod.insertOnly || ro ? [] : mod.inverse)
+  const children = (mod.insertOnly || ro || ownDelete ? [] : mod.inverse)
     .map((i) => ({ i, column: byName.get(i.module)?.fields.find((f) => f.name === i.field)?.column }))
     .filter((c): c is { i: (typeof mod.inverse)[number]; column: string } => !!c.column)
     .map(
@@ -464,10 +466,12 @@ export function specFile(
     : `    const updated = await api.request('PATCH', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer, body: change })
     expect(updated.status).toBe(200)
     expect(updated.body).toMatchObject(change)
+${ownDelete ? `  })
 
+  it.todo(${q(`deletes a row, or refuses to (spec.remove: DELETE has a rule of its own, test it in ../${mod.name}.spec.ts)`)})` : `
     expect((await api.request('DELETE', \`/\${MODULE}/\${row.id}\`, { token: tokens.writer })).status).toBe(204)
     expect((await api.request('GET', \`/\${MODULE}/\${row.id}\`, { token: tokens.reader })).status).toBe(404)
-  })`
+  })`}`
 
   // a read-only module has no POST: its rows are written through Prisma (dates and date-times as `Date`s)
   const seedable = involved.filter((m) => m.readOnly)
@@ -540,9 +544,9 @@ ${seed}  beforeAll(async () => {
     tokens.nobody = await api.token([])
   })
 
-  /** Deletes a row through Prisma: no rule of its service, nor a module without DELETE, keeps it. */
+  /** Deletes a row through Prisma: no rule of its service, nor a module without DELETE, keeps it.${involved.some((m) => m.spec?.remove) ? ' A definition says otherwise in `spec.remove`.' : ''} */
   const removers: Record<string, (id: string) => Promise<unknown>> = {
-${involved.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } }),\n`).join('')}  }
+${involved.map((m) => `    ${q(m.name)}: ${m.spec?.remove ? `async (id) => (${m.spec.remove})` : `(id) => api.prisma.${delegate(m.model)}.deleteMany({ where: { id } })`},\n`).join('')}  }
 
   afterAll(async () => {
     if (!api) return
@@ -562,7 +566,7 @@ ${involved.map((m) => `    ${q(m.name)}: (id) => api.prisma.${delegate(m.model)}
     if (left.length) throw new Error(\`rows of this suite are still in the database:\\n\${left.join('\\n')}\`)
   })
 ${setup ? `\n${setup}` : ''}
-  it(${q(ro ? 'lists and reads a seeded row; create, update and delete are refused (read-only)' : mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : 'creates, reads, updates and deletes a row')}, async () => {
+  it(${q(ro ? 'lists and reads a seeded row; create, update and delete are refused (read-only)' : mod.insertOnly ? 'creates and reads a row; update and delete are refused (insert-only)' : ownDelete ? 'creates, reads and updates a row' : 'creates, reads, updates and deletes a row')}, async () => {
     const body = await bodies[MODULE]()
     const row = await create(MODULE, body)
 ${ro ? '' : '    expect(row).toMatchObject(body)\n'}

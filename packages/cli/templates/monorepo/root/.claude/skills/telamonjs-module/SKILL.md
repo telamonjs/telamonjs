@@ -294,6 +294,21 @@ export default defineModule({
   the generator cannot sample also gets its value from `body`. `together: [['operator', 'product']]`:
   refs that must match each other (a product of the chosen operator); the 409 case of a unique copies
   the whole group from the first row.
+- **`spec: { remove }`**: how a row of this module is deleted after the suite, in every spec that creates
+  one (its own, its parents', its children's), when a plain delete through Prisma fails (a history row
+  points at it). One expression, with `api`, `id` and `tokens` in scope:
+
+  ```ts
+  spec: {
+    remove: `api.prisma.$transaction([
+      api.prisma.invoiceEvent.deleteMany({ where: { invoiceId: id } }),
+      api.prisma.invoice.deleteMany({ where: { id } }),
+    ])`,
+  },
+  ```
+
+  The module's own spec then stops calling DELETE (an `it.todo`): test what it answers in the owned
+  `<name>.spec.ts`. Set it too when the owned service refuses DELETE, or the generated case fails.
 
 ## 5. Known pitfalls
 
@@ -304,8 +319,9 @@ export default defineModule({
   needs a field), give the values with `spec.body` / `spec.change`; do not weaken the rule.
 - **"rows of this suite are still in the database"**: the generated spec deletes what it created through
   Prisma and names the rows a foreign key kept. The usual cause is a row your service writes on its own (a
-  history, a movement) with `onDelete: Restrict`. Delete it first in a preset's `spec.setup`
-  (`removers['invoices'] = async (id) => { ... }`); do not weaken the constraint. A Prisma client extended
+  history, a movement) with `onDelete: Restrict`. Delete it first in the definition's `spec.remove`
+  (a module without a definition: `removers['name'] = async (id) => { ... }` in a preset's `spec.setup`,
+  which wins over `spec.remove`); do not weaken the constraint. A Prisma client extended
   for soft deletion or tenancy only marks or skips the rows, without an error: return the plain client as
   `prisma` in `apps/api/test/int-harness.ts`.
 - **A `unique` on the parent ref alone** (one child per parent) conflicts with the generated case

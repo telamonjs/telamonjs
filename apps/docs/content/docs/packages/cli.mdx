@@ -277,7 +277,7 @@ panel and the URL, the rule in the owned service's `listWhere`), `list.rowHref`
 (`true`: a row links to the detail page instead of opening the view dialog; needs `detail`), `list.empty` (`{ title, description?, icon? }`: the
 empty state's text and icon; the module's icon by default), `list.reorder` (`{ field, within? }`:
 rows ordered by dragging, `field` an `int` position the server writes, out of the form;
-`PATCH /<name>/reorder`; needs the ListPage reordering of `@telamonjs/ui`), `spec: { body, change, together }` (example values for the generated spec),
+`PATCH /<name>/reorder`; needs the ListPage reordering of `@telamonjs/ui`), `spec: { body, change, together, remove }` (example values for the generated spec),
 `own` (generated files the app takes over, the spec `<name>.int.spec.ts`
 included) and `meta` (preset keys, typed by augmenting `ModuleMeta`).
 
@@ -341,7 +341,9 @@ that needs specific values gets them from the definition's `spec.body`, an
 object expression merged over the generated body (`api`, `b`, `uniq()` and
 `parent(module)` in scope), `spec.change` replaces the PATCH body of the
 CRUD case, and `spec.together` (field groups such as `[['operator', 'product']]`)
-makes the 409 case of a unique copy the whole group from the first row. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
+makes the 409 case of a unique copy the whole group from the first row. `spec.remove`
+(an expression with `api`, `id` and `tokens` in scope) deletes a row of the module after
+every spec that creates one, and leaves the DELETE cases of its own spec to the owned one. An `insertOnly` module's CRUD case asserts that PATCH and DELETE are
 refused and the row survives. A `readOnly` module's spec seeds its rows through
 Prisma and asserts that POST, PATCH and DELETE answer 404.
 

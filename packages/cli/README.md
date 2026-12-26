@@ -184,7 +184,7 @@ validator); a definition uses the kind's name as `type`.
 | `form` | `{ sections?, tabs? }`: the create/edit form. `sections` (`[{ label, description?, icon?, column?, fields }]`) groups the fields under titled headings, in the order each section lists them; `label` and `description` are source-language text like labels, `icon` a Lucide name (`'MapPin'`), `column: 1 \| 2` puts neighbour sections side by side in a wide dialog (the left ones first; not with `tabs`). Every form field (one not hidden from the form) goes in exactly one section: a field missing from all of them is refused. `tabs: true` shows a tab per section in both dialogs (two or more sections; default: tabs only past 20 fields). Without `sections`, one "Details" section with every field. Not with `readOnly` |
 | `insertOnly` | `true`: rows are created and read, never updated or deleted; no update or delete in the service base, controller (PATCH and DELETE answer 404: no route), REST client and list actions |
 | `readOnly` | `true`: for rows only the server writes (an audit-like child). The API has `GET` list and `GET /:id` only (POST, PATCH and DELETE answer 404: no route), no DTOs, no create, update or delete in the service base or REST client, no `write` code in the permission catalog; the list has no "New" button, row mutations or form, only the view dialog. Works as a detail tab and as a child of a `parent`. The spec seeds rows through Prisma. Cannot be combined with `insertOnly` |
-| `spec` | `{ body?, change?, together? }` for the generated spec: `body` (JS expression source of an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case, `together` lists groups of fields that only go together (see [Integration specs](#integration-specs)) |
+| `spec` | `{ body?, change?, together?, remove? }` for the generated spec: `body` (JS expression source of an object) is merged over the generated create body wherever the module's body is built, `change` replaces the PATCH body of its CRUD case, `together` lists groups of fields that only go together, `remove` is how a row goes after the suite when a plain delete through Prisma cannot take it (see [Integration specs](#integration-specs)) |
 | `own` | generated files the app takes over, e.g. `['page.tsx']` or `['<name>.int.spec.ts']`: created once, never rewritten, ignored by `--check` |
 | `meta` | preset keys; augment `ModuleMeta` to type them |
 
@@ -270,8 +270,26 @@ database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 After the suite, every row it created is deleted through `api.prisma`, newest first, so a
 service that refuses DELETE keeps nothing. A row the database refuses to delete (one
 your code created points at it) does not stop the others: the suite fails at the end
-with the module, the id and the constraint. For such a module, change how its rows go in
-`spec.setup`: `removers['invoices'] = async (id) => { ... }`. With a client extended for
+with the module, the id and the constraint. For such a module, say how its rows go in
+the definition:
+
+```ts
+spec: {
+  remove: `api.prisma.$transaction([
+    api.prisma.invoiceEvent.deleteMany({ where: { invoiceId: id } }),
+    api.prisma.invoice.deleteMany({ where: { id } }),
+  ])`,
+},
+```
+
+`remove` is one expression, awaited, with `api`, `id` and `tokens` in scope (`tokens.writer`
+holds the codes of every module the spec creates). Every spec that creates a row of the
+module uses it: its own, its parents' and its children's. The module's own spec then does
+not call DELETE as the writer, because the owned service decides the answer: that case and
+"refuses to delete a row that has children" become one `it.todo` for `<name>.spec.ts`. So
+set it as well for a service that refuses DELETE, whose generated case would fail. A preset
+can still set `removers['invoices'] = async (id) => { ... }` in `spec.setup`; that entry
+wins over `spec.remove`. With a client extended for
 soft deletion, the rows are only marked and stay in the table; one that hides rows (a
 tenant filter) deletes nothing and reports nothing. Return the client without the
 extension as `prisma` in `int-harness.ts` to really delete them.

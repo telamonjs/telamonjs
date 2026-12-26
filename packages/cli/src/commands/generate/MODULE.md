@@ -523,5 +523,9 @@ With `insertOnly: true` in a definition, the controller has no `@Patch` nor
 (an object expression, `b` is the generated body) is merged over the generated
 body in every spec that builds it, `change` replaces the PATCH body of the CRUD
 case, and `together` (field groups, e.g. `[['operator', 'product']]`) makes the
-409 case of a unique copy the whole group from the first row.
+409 case of a unique copy the whole group from the first row. `remove` (an
+expression with `api`, `id` and `tokens` in scope) deletes a row of the module
+after the suite, in every spec that creates one, in place of the plain delete
+through Prisma; the module's own spec then leaves what DELETE answers as an
+`it.todo`, since the owned service decides it.
 `own: ['<name>.int.spec.ts']` takes the whole spec over instead.

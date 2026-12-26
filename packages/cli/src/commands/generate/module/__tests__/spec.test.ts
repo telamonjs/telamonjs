@@ -99,6 +99,29 @@ describe('generate module — integration spec options', () => {
     expect(spec('communities')).toContain('body: { ...(await bodies[MODULE]()), territoryId: first.territoryId, name: first.name, originId: first.originId },')
   })
 
+  it('spec.remove is how a row of the module goes, in every spec that creates one; its DELETE cases are left to the owned spec', async () => {
+    define('communities', "  spec: { remove: 'api.prisma.$transaction([api.prisma.note.deleteMany({ where: { communityId: id } }), api.prisma.community.deleteMany({ where: { id } })])' },")
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const remover = "    'communities': async (id) => (api.prisma.$transaction([api.prisma.note.deleteMany({ where: { communityId: id } }), api.prisma.community.deleteMany({ where: { id } })])),\n"
+    // its own spec, its parent's and its child's
+    for (const name of ['communities', 'territories', 'community-visits']) {
+      expect(spec(name), name).toContain(remover)
+      expect(spec(name), name).toContain("    'territories': (id) => api.prisma.territory.deleteMany({ where: { id } }),\n")
+    }
+    const communities = spec('communities')
+    expect(communities).toContain("it('creates, reads and updates a row'")
+    expect(communities).not.toMatch(/'DELETE'[^\n]*tokens\.writer/)
+    expect(communities).toContain("it.todo('deletes a row, or refuses to (spec.remove: DELETE has a rule of its own, test it in ../communities.spec.ts)')")
+    // the guard answers before any rule of the service
+    expect(communities).toMatch(/'DELETE'[^\n]*tokens\.reader[^\n]*403/)
+    // the other modules keep their DELETE cases
+    expect(spec('territories')).toContain("it('creates, reads, updates and deletes a row'")
+    expect(spec('territories')).toContain("it('refuses to delete a row that has communities (400)'")
+    for (const name of ['communities', 'territories', 'community-visits']) {
+      expect(ts.transpileModule(spec(name), { reportDiagnostics: true }).diagnostics, name).toEqual([])
+    }
+  })
+
   it('the delete-with-children case creates the child from its own body and deletes the parent it points at', async () => {
     expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
     const territories = spec('territories')

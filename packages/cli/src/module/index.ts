@@ -471,8 +471,15 @@ export interface ModuleDefinition<F extends ModuleFields = ModuleFields, S exten
    * `uniq()`. Both run inside an async function: `await` works. `together`: groups
    * of fields that only go together (a product and the operator it belongs to);
    * the 409 case of a unique copies the whole group from the first row.
+   * `remove`: how a row of this module goes after the suite, in every spec that
+   * creates one (its own, its parents' and its children's), for a row a plain
+   * delete through Prisma cannot take (a history points at it). An expression
+   * too, awaited; in scope: `api`, `id` and `tokens` (`tokens.writer` holds the
+   * codes of every module the spec creates). With it the module's own spec does
+   * not call DELETE as the writer: those cases are an `it.todo` for the owned
+   * spec, since the rule of the service decides what they answer.
    */
-  spec?: { body?: string; change?: string; together?: Array<Array<Extract<keyof F, string>>> }
+  spec?: { body?: string; change?: string; together?: Array<Array<Extract<keyof F, string>>>; remove?: string }
   /**
    * Generated files the app takes over (created once, never rewritten, ignored
    * by `--check`), e.g. `'page.tsx'` or `'<name>.int.spec.ts'`.
@@ -608,7 +615,7 @@ export interface NormalizedModule {
   form: { sections: ModuleFormSection[]; tabs?: boolean }
   insertOnly: boolean
   readOnly: boolean
-  spec?: { body?: string; change?: string; together?: string[][] }
+  spec?: { body?: string; change?: string; together?: string[][]; remove?: string }
   own: string[]
   meta: ModuleMeta
   /** Sorted by name. */
@@ -652,8 +659,9 @@ export interface NormalizedModule {
  * in a `beforeAll`), `bodies` (a valid create body per module, replaceable),
  * `create(module, body, token?)` (POST, 201 expected, deleted after the suite),
  * `parent(module)` (creates a row, returns its id) and `removers` (how a row of
- * each module is deleted after the suite; add an entry to create rows of a module
- * the spec does not know, or replace one that must stay).
+ * each module is deleted after the suite, its `spec.remove` or a delete through
+ * Prisma; add an entry to create rows of a module the spec does not know, or
+ * replace one that must stay: an entry set here wins over `spec.remove`).
  */
 export const MODULE_SLOTS = [
   'service.imports',

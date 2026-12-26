@@ -534,8 +534,23 @@ TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec
 
 After the suite, every row it created is deleted through Prisma, newest first, whatever the service
 says about DELETE. A row the database keeps (one your code created points at it) fails the suite with
-its module, id and constraint; tell the spec how to delete it in the `spec.setup` slot
-(`removers['projects'] = async (id) => { ... }`). If the app's Prisma client is extended for soft
+its module, id and constraint; say how it goes in the definition, for every spec that creates one:
+
+```ts title="telamonjs/modules/projects.ts"
+spec: {
+  // one expression, with `api`, `id` and `tokens` in scope
+  remove: `api.prisma.$transaction([
+    api.prisma.projectEvent.deleteMany({ where: { projectId: id } }),
+    api.prisma.project.deleteMany({ where: { id } }),
+  ])`,
+},
+```
+
+With `remove`, the module's own spec leaves what DELETE answers as an `it.todo` for the owned
+`<name>.spec.ts`: use it too when your service refuses DELETE, or the generated case fails. An entry a
+preset sets in the `spec.setup` slot (`removers['projects'] = async (id) => { ... }`) wins over it.
+
+If the app's Prisma client is extended for soft
 deletion, the rows are only marked: return the client without the extension as `prisma` in
 `int-harness.ts` to really delete them.
 
