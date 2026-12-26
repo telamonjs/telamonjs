@@ -415,6 +415,20 @@ describe('DataTableActions overflow menu confirmation', () => {
       expect(screen.getByRole('menuitem', { name: 'Cancel' })).toHaveAccessibleDescription('Alpha is invoiced')
     })
 
+    it('the reason does not name a standard action without a label', async () => {
+      const { openMenu } = renderMenu({
+        display: { mode: 'dropdown' },
+        standard: {
+          view: true,
+          edit: { enabled: false, tooltip: { content: 'Already invoiced', showWhenDisabled: true }, handler: vi.fn() },
+        },
+      })
+      await openMenu()
+      const edit = screen.getByRole('menuitem', { name: 'Editar' })
+      expect(edit).toHaveAccessibleDescription('Already invoiced')
+      expect(edit).toHaveAttribute('aria-disabled', 'true')
+    })
+
     it('says nothing without showWhenDisabled, nor while the action is on', async () => {
       const { openMenu, unmount } = renderMenu(off({ content: 'Already invoiced' }))
       await openMenu()

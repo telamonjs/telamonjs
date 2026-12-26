@@ -737,12 +737,17 @@ export function DataTableActions<TData>({
             {overflowActions.map(({ id, config: actionConfig }, index) => {
               const isEnabled = actionEnabled(actionConfig, row.original)
 
-              // The tooltip names an item without a label
+              // The tooltip names an item without a label, unless it says why the item is off
               const tooltip = actionTooltip(actionConfig, row.original, text)
+              const standardName = standardActionName(t, id)
+              const isReason = !isEnabled && tooltip.whyOff
               const label =
-                text(actionLabel(actionConfig, row.original)) || tooltip.content || standardActionName(t, id) || id
-              const whyOff =
-                !isEnabled && tooltip.whyOff && tooltip.content !== label ? tooltip.content : undefined
+                text(actionLabel(actionConfig, row.original)) ||
+                (isReason && standardName) ||
+                tooltip.content ||
+                standardName ||
+                id
+              const whyOff = isReason && tooltip.content !== label ? tooltip.content : undefined
               const labelId = `${menuId}-${id}`
               // Convert BigInt to number/string for test ID
               const entityId =
