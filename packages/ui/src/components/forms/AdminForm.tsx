@@ -267,6 +267,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   id,
   grid,
   useTabs,
+  sectionTitles = 'auto',
   hideButtons,
   buttonIcons,
   flush: flushProp = false,
@@ -974,10 +975,10 @@ export function AdminForm<T extends Record<string, unknown>>({
   }
 
   const renderSection = ({ section, idx }: SectionAt) => {
-    // A single section shows no heading: the dialog or page
-    // title already names the form
+    // A single section shows no heading by default: the dialog or
+    // page title already names the form
     const headingId =
-      sections && sections.length > 1 && section.label
+      sections && (sections.length > 1 || sectionTitles === 'always') && section.label
         ? `${sectionHeadingId}-section-${idx}`
         : undefined
     const sectionElement = (

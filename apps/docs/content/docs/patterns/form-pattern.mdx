@@ -122,7 +122,8 @@ static class, so no Tailwind safelist is needed.
 With more than one section, each section's `label` renders as a heading (`h3`) above its fields,
 with `icon` beside it and `description` under it; the heading also names the section's group for
 assistive technology. A single section shows no heading: the dialog or page title already names the
-form. With `useTabs` the label and icon go on the tab instead. `icon` is a Lucide name
+form. `sectionTitles: 'always'` (in `form` of a CrudConfig, or a prop of the form) shows that one too.
+With `useTabs` the label and icon go on the tab instead. `icon` is a Lucide name
 (`'MapPin'`), resolved like the dialog header icons, or an element:
 
 ```tsx

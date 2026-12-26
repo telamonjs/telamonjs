@@ -314,7 +314,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   left out: `<DetailCard layout='vertical' hideEmpty fieldLayout='2-col' fields={...} />`.
 - **A form in titled sections**: past a handful of fields, group `form.sections` by topic (identification,
   address, contact), each with a `label`, an `icon` (a Lucide name string) and, when it helps, a
-  `description`. With two or more sections the labels render as headings (tabs with `useTabs`).
+  `description`. With two or more sections the labels render as headings (tabs with `useTabs`);
+  `form.sectionTitles: 'always'` shows the one of a single section too.
   A long form reads better in two columns than in tabs: `column: 1` on the sections of the left, then `column: 2` on
   those of the right (one column on a phone).
 - **Placeholders that show the format**: set `placeholder` (a `msg()`) where the format is not obvious

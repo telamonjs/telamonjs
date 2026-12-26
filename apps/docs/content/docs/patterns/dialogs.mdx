@@ -762,7 +762,7 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
 second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
-`buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
+`sectionTitles`, `buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
 `ViewPortalDialog` take `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).
 

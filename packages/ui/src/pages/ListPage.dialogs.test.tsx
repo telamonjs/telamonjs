@@ -187,6 +187,13 @@ describe('ListPage - dialog useTabs pass-through', () => {
     expect(props.useTabs).toBe(false)
   })
 
+  it('forwards form.sectionTitles to CreateDialog', async () => {
+    const config = makeConfig({ create: { title: 'Novo usuário' } })
+    renderListPage({ ...config, form: { ...config.form!, sectionTitles: 'always' } })
+    await openDialogs({ create: { title: 'Novo usuário' } })
+    expect(createDialogSpy.mock.calls.at(-1)![0].sectionTitles).toBe('always')
+  })
+
   it('forwards dialogs.create.useTabs: true to CreateDialog', async () => {
     renderListPage(
       makeConfig({ create: { title: 'Novo usuário', useTabs: true } })

@@ -57,6 +57,20 @@ describe('AdminForm — section headings', () => {
       expect(screen.getByText('Como o registro aparece nas listas')).toBeInTheDocument()
     })
 
+    it.each([undefined, 'auto', 'always'] as const)('a single section with sectionTitles=%s', async sectionTitles => {
+      const one = sections.slice(0, 1)
+      const { container } = render(<AdminForm sections={one} action={action} sectionTitles={sectionTitles} />)
+      const shown = sectionTitles === 'always'
+      expect(screen.queryAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(shown ? ['Identificação'] : [])
+      expect(screen.queryAllByRole('region', { name: 'Identificação' })).toHaveLength(shown ? 1 : 0)
+      expect((await runAxe(container)).violations).toEqual([])
+    })
+
+    it('`always` shows the title of a single section with `useTabs` too, which makes no tab of it', () => {
+      render(<AdminForm sections={sections.slice(0, 1)} action={action} useTabs sectionTitles='always' />)
+      expect(screen.getByRole('heading', { name: 'Identificação' })).toBeInTheDocument()
+    })
+
     it('resolves a string icon by name next to the label, decorative', () => {
       render(<AdminForm sections={sections} action={action} />)
       const heading = screen.getByRole('heading', { name: 'Endereço' })

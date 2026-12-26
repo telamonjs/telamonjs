@@ -113,6 +113,8 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
    * than one section and more than 20 fields; shorter forms are one page
    */
   useTabs?: boolean
+  /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
+  sectionTitles?: 'auto' | 'always'
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
   buttonIcons?: boolean
   /** Optional default values for form fields */
@@ -173,6 +175,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   dialogHeight,
   size = 'auto',
   useTabs,
+  sectionTitles,
   buttonIcons,
   defaultValues,
   onFieldChange,
@@ -313,6 +316,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
             defaultValues={defaultValues as Partial<T>}
             cancelAction={handleCancel}
             useTabs={effectiveUseTabs}
+            sectionTitles={sectionTitles}
             buttonIcons={buttonIcons}
             flush={hasCustomHeader}
             onFieldChange={onFieldChange}

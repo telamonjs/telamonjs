@@ -24,6 +24,8 @@ export interface CreateFormProps<T = Record<string, unknown>> {
   submitActions?: AdminFormProps<T>['submitActions']
   grid?: string
   useTabs?: boolean
+  /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
+  sectionTitles?: 'auto' | 'always'
   hideButtons?: boolean
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
   buttonIcons?: boolean
@@ -74,6 +76,7 @@ export function CreateForm<T extends Record<string, unknown>>({
   submitActions,
   grid,
   useTabs = false, // Default false to simplify creation
+  sectionTitles,
   hideButtons,
   buttonIcons,
   flush = false,
@@ -213,6 +216,7 @@ export function CreateForm<T extends Record<string, unknown>>({
       submitActions={submitActions}
       grid={grid}
       useTabs={useTabs}
+      sectionTitles={sectionTitles}
       hideButtons={hideButtons}
       buttonIcons={buttonIcons}
       flush={flush}

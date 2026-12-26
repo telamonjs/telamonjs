@@ -29,7 +29,7 @@ describe('CrudEditDialog', () => {
           {
             dialogs: { edit: { title: 'Editar', headerConfig, size: 'lg', lockedFields: ['nome'] } },
             mutations: { getForEdit, update: { mutationFn } },
-            form: { sections, validation, useTabs: true },
+            form: { sections, validation, useTabs: true, sectionTitles: 'always' },
           } as never
         }
         id='3'
@@ -47,6 +47,7 @@ describe('CrudEditDialog', () => {
     expect(p.lockedFields).toEqual(['nome'])
     // dialogs.edit.useTabs unset: form.useTabs
     expect(p.useTabs).toBe(true)
+    expect(p.sectionTitles).toBe('always')
 
     await (p.fetchAction as (id: string) => Promise<unknown>)('3')
     expect(getForEdit).toHaveBeenCalledWith('3')

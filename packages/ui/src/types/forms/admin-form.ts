@@ -451,6 +451,13 @@ export interface AdminFormProps<T = Record<string, unknown>> {
   /** Enable tab navigation for sections. Shows tabs at top with section labels. */
   useTabs?: boolean
 
+  /**
+   * Titles of the sections: `'auto'` shows them from two sections on, `'always'` also shows the
+   * title of a single one. With tabs the title is the tab's.
+   * @default 'auto'
+   */
+  sectionTitles?: 'auto' | 'always'
+
   /** Hide submit/cancel buttons. Useful for custom button layouts. */
   hideButtons?: boolean
 

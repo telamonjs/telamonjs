@@ -296,6 +296,7 @@ export function ListPageDialogs<TData>({
           dialogClassName={dialogs.create.dialogClassName}
           dialogHeight={dialogs.create.dialogHeight}
           useTabs={dialogs.create.useTabs ?? form?.useTabs}
+          sectionTitles={form?.sectionTitles}
           buttonIcons={dialogs.create.buttonIcons}
           defaultValues={createDefaults.values}
           onFieldChange={form?.onFieldChange}

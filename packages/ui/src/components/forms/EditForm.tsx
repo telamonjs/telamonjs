@@ -24,6 +24,8 @@ export interface EditFormProps<T = Record<string, unknown>> {
   onSuccess?: (result: FormActionResult<T>) => void | Promise<void>
   grid?: string
   useTabs?: boolean
+  /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
+  sectionTitles?: 'auto' | 'always'
   hideButtons?: boolean
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
   buttonIcons?: boolean
@@ -89,6 +91,7 @@ export function EditForm<T extends Record<string, unknown>>({
   onSuccess,
   grid,
   useTabs = true,
+  sectionTitles,
   hideButtons,
   buttonIcons,
   flush = false,
@@ -152,6 +155,7 @@ export function EditForm<T extends Record<string, unknown>>({
       onSuccess={onSuccess}
       grid={grid}
       useTabs={useTabs}
+      sectionTitles={sectionTitles}
       hideButtons={hideButtons}
       buttonIcons={buttonIcons}
       flush={flush}

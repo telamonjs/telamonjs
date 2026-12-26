@@ -503,6 +503,12 @@ export interface FormConfig {
   /** Use tabs for sections (default: false for create, true for edit) */
   useTabs?: boolean
   /**
+   * Titles of the sections: `'auto'` shows them from two sections on, `'always'` also shows the
+   * title of a single one. With tabs the title is the tab's.
+   * @default 'auto'
+   */
+  sectionTitles?: 'auto' | 'always'
+  /**
    * Callback fired when any form field value changes.
    * Use to auto-fill fields based on other field selections.
    *
