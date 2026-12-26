@@ -471,6 +471,7 @@ describe('useUrlFilters (panel)', () => {
     const def: UrlFilterDef = { ...PERIOD, defaultValue: 'today', presets: ['today', 'last7Days'] }
     const Toolbar = () => <DateRangePicker {...useUrlFilters([def]).dateRangeProps('period')} showPresetName />
     render(<Toolbar />, { wrapper })
+    expect(screen.getByTestId('date-range-picker-trigger')).toHaveClass('h-10', 'md:h-8')
     expect(screen.getByRole('button', { name: 'Período: Hoje' })).toBeInTheDocument()
     await user.click(screen.getByTestId('date-range-picker-trigger'))
     await user.click(screen.getByRole('button', { name: 'Últimos 7 dias' }))

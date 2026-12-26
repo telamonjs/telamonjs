@@ -35,7 +35,7 @@ export default function UsuariosPage() {
   return (
     <ListPage
       config={config}
-      toolbarContent={<DateRangePicker {...dateRangeProps('createdAt')} showPresetName triggerClassName="h-9" />}
+      toolbarContent={<DateRangePicker {...dateRangeProps('createdAt')} showPresetName />}
     />
   )
 }

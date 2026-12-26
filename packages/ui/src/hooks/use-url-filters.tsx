@@ -79,7 +79,7 @@ export interface UseUrlFiltersResult {
 
 export type UrlFilterPickerProps = Pick<
   DateRangePickerProps,
-  'value' | 'onChange' | 'label' | 'placeholder' | 'presets' | 'minDate' | 'maxDate' | 'maxDays' | 'clearable'
+  'value' | 'onChange' | 'label' | 'placeholder' | 'presets' | 'minDate' | 'maxDate' | 'maxDays' | 'clearable' | 'triggerClassName'
 >
 
 type RemoteActive = ActiveUrlFilter & { def: UrlFilterRemoteOptionsDef }
@@ -271,7 +271,8 @@ export function useUrlFilters(
     dateRangeProps: param => {
       const def = defs.find(d => d.param === param)
       if (def?.kind !== 'dateRange') throw new Error(`useUrlFilters: no dateRange filter "${param}"`)
-      return pickerProps(def)
+      // the height of the toolbar's own controls
+      return { ...pickerProps(def), triggerClassName: 'h-10 md:h-8' }
     },
     params,
   }
