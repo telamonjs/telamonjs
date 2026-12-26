@@ -159,7 +159,8 @@ another field, use `RichSelectorField` in a `type: 'component'` field: see
 ### Conditional visibility (`visibleWhen`)
 
 To show or hide a field from the form's current values, use `visibleWhen`. On a section it hides
-the whole group (only in the default layout; with `useTabs`, use it per field).
+the whole group. With `useTabs` the tab goes away, and so does one with no field left to show (all hidden,
+or `editOnly` in a create form); when the open tab goes, the first one opens.
 
 ```tsx
 const sections: FormSection[] = [

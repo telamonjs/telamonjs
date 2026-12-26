@@ -4,13 +4,16 @@ import * as React from 'react'
 import { useState, useEffect, useId, useContext } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
-import { Badge } from '../ui/badge'
+import { Badge, type badgeVariants } from '../ui/badge'
 import { cn } from '../utils'
 import { useScrollableNav } from '../hooks/use-scrollable-nav'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
 import { getIcon } from '../utils/icon'
+import { STATUS_TONE_BADGE } from '../utils/color-presets'
+import type { StatusTone } from '../types/dialog-header'
+import type { VariantProps } from 'class-variance-authority'
 import { PAGE_CHROME, PageTabsContext } from './shell/page-chrome'
 import { useGrantedTabs, useReplaceDeniedTab } from './use-granted-tabs'
 
@@ -31,6 +34,8 @@ export interface TabItem {
    */
   icon?: string | IconComponent
   badge?: number | string
+  /** Color of the badge, as `MenuItem.badgeTone`: `warning` for what waits for someone. Default: neutral */
+  badgeTone?: StatusTone
   /**
    * Short copy (I18nText): the tab's tooltip. In `AdminTabs` it keeps the
    * description of a section whose own `AdminHeader` went compact. On a
@@ -130,6 +135,23 @@ const contentStyles: Record<Exclude<ContentTabsVariant, 'default'>, string> = {
   pill: 'mt-6 border-0 p-0',
   glass: 'mt-6 border-0 p-0',
   gradient: 'mt-6 border-0 p-0',
+}
+
+/** The count of a tab, or of an item of a `ContentPortal`, in its tone. @internal */
+export function TabBadge({
+  item: { badge, badgeTone },
+  variant,
+  className,
+}: { item: Pick<TabItem, 'badge' | 'badgeTone'>; className?: string } & VariantProps<typeof badgeVariants>) {
+  if (badge === undefined) return null
+  return (
+    <Badge
+      variant={badgeTone ? 'outline' : variant}
+      className={cn(className, badgeTone && STATUS_TONE_BADGE[badgeTone])}
+    >
+      {badge}
+    </Badge>
+  )
 }
 
 /**
@@ -346,11 +368,7 @@ export function ContentTabs({
                   {tab.shortLabel && (
                     <span className='sm:hidden'>{text(tab.shortLabel)}</span>
                   )}
-                  {tab.badge !== undefined && (
-                    <Badge variant='secondary' className='ml-1 text-xs'>
-                      {tab.badge}
-                    </Badge>
-                  )}
+                  <TabBadge item={tab} variant='secondary' className='ml-1 text-xs' />
                 </button>
               )
             })}
@@ -431,19 +449,17 @@ export function ContentTabs({
             {tab.shortLabel && (
               <span className='sm:hidden'>{text(tab.shortLabel)}</span>
             )}
-            {tab.badge !== undefined && (
-              <Badge
-                variant='secondary'
-                className={cn(
-                  'ml-1 text-xs',
-                  variant === 'gradient' &&
-                    // eslint-disable-next-line no-restricted-syntax -- translucent white overlay on a colored gradient (readable in both themes)
-                    'group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white'
-                )}
-              >
-                {tab.badge}
-              </Badge>
-            )}
+            <TabBadge
+              item={tab}
+              variant='secondary'
+              className={cn(
+                'ml-1 text-xs',
+                variant === 'gradient' &&
+                  !tab.badgeTone &&
+                  // eslint-disable-next-line no-restricted-syntax -- translucent white overlay on a colored gradient (readable in both themes)
+                  'group-data-[state=active]:bg-white/20 group-data-[state=active]:text-white'
+              )}
+            />
           </TabsTrigger>
         ))}
       </TabsList>

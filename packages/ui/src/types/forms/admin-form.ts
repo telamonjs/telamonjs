@@ -317,9 +317,8 @@ export interface FormSection {
   /**
    * Conditional visibility for the whole section — same semantics as
    * `FormField.visibleWhen` (reactive, hidden fields dropped from
-   * validation/submit). Only supported in the default (non-`useTabs`)
-   * multi-section layout; tabs are rendered statically, so use per-field
-   * `visibleWhen` inside a tab instead. A `wizard` field skips a step whose
+   * validation/submit). With `useTabs` its tab goes away, and so does the tab of
+   * a section whose fields are all hidden. A `wizard` field skips a step whose
    * sections are all hidden.
    */
   visibleWhen?: (values: Record<string, unknown>) => boolean

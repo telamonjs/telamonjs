@@ -10,6 +10,22 @@ function flattenSectionFields(fields: FormSection['fields']): FormField[] {
 }
 
 /**
+ * The fields of a section that are on screen: not hidden by `visibleWhen`, nor `editOnly` (or a
+ * sub-list) in a form without a record.
+ */
+export function visibleFields(
+  section: Pick<FormSection, 'fields' | 'editOnly' | 'visibleWhen'>,
+  values: Record<string, unknown>,
+  id: string | undefined
+): FormField[] {
+  const fields = flattenSectionFields(section.fields)
+  // As `renderFieldGroup`: without a record, one sub-list hides its whole section
+  if (!id && (section.editOnly || fields.some(f => f.type === 'crud'))) return []
+  if (section.visibleWhen && !section.visibleWhen(values)) return []
+  return fields.filter(f => (id || !f.editOnly) && (!f.visibleWhen || f.visibleWhen(values)))
+}
+
+/**
  * Names of every field currently hidden by a `visibleWhen` predicate — its
  * own, or its section's (a hidden section hides all of its fields). Used to
  * strip hidden fields from validation errors and from submitted values. A name

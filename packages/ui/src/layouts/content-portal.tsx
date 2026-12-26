@@ -2,13 +2,12 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { LayoutGrid } from 'lucide-react'
-import { Badge } from '../ui/badge'
 import { cn } from '../utils'
 import { resolveIcon } from '../utils/icon'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import { cardColorStyles } from '../components/cards/colors'
 import type { CardColor } from '../components/cards/types'
-import type { TabItem } from './content-tabs'
+import { TabBadge, type TabItem } from './content-tabs'
 import { useGrantedTabs, useReplaceDeniedTab } from './use-granted-tabs'
 
 export type PortalItem = TabItem & {
@@ -187,9 +186,7 @@ function PortalNavItem({
       <span className='flex-1 min-w-0 truncate text-sm font-medium'>
         {text(item.label)}
       </span>
-      {item.badge !== undefined && (
-        <Badge className='ml-auto shrink-0'>{item.badge}</Badge>
-      )}
+      <TabBadge item={item} className='ml-auto shrink-0' />
     </button>
   )
 }
@@ -213,9 +210,7 @@ function PortalGridCard({
       data-help-target={item.helpTarget}
       className='group relative flex flex-col items-center rounded-xl bg-card p-4 text-center shadow-sm transition-all duration-200 hover:shadow-md'
     >
-      {item.badge !== undefined && (
-        <Badge className='absolute right-2 top-2'>{item.badge}</Badge>
-      )}
+      <TabBadge item={item} className='absolute right-2 top-2' />
       <span
         className={cn(
           'mb-3 flex h-14 w-14 items-center justify-center rounded-xl',

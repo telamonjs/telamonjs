@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { ContentTabs, type TabItem } from './content-tabs'
+import { ContentPortal } from './content-portal'
 import { AdminTabs } from './shell/AdminTabs'
 
 expect.extend(axeMatchers)
@@ -74,6 +75,21 @@ describe('ContentTabs / AdminTabs ARIA tabs pattern', () => {
       expect(screen.getByRole('tab', { name: 'Alpha3' })).toHaveFocus()
       expect(screen.getByRole('tabpanel')).toHaveTextContent('Alpha body')
     })
+  })
+
+  it('badgeTone colors the count, in the tabs and in a ContentPortal', () => {
+    const toned: TabItem[] = [{ ...tabs[0]!, badgeTone: 'warning' }, { ...tabs[1]!, badge: 7 }]
+    render(
+      <>
+        <ContentTabs tabs={toned} />
+        <ContentTabs tabs={toned} variant='gradient' />
+        <ContentPortal tabs={toned} />
+      </>
+    )
+    const counts = screen.getAllByText('3')
+    expect(counts).toHaveLength(3)
+    for (const count of counts) expect(count).toHaveClass('bg-amber-100')
+    for (const count of screen.getAllByText('7')) expect(count).not.toHaveClass('bg-amber-100')
   })
 
   describe('State Management', () => {

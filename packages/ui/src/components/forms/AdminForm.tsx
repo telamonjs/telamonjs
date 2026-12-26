@@ -38,7 +38,6 @@ import { resolveFormSections, resolveFormFieldsList, type ResolvedFormSection } 
 // Import and re-export extracted types
 import type {
   FormField,
-  FormSection,
   FormActionResult,
   AdminFormProps,
   DialogSubmitAction,
@@ -67,9 +66,11 @@ import { renderFieldGroup } from './admin-form/field-group'
 import type { AdminFormRenderContext } from './admin-form/field-renderer'
 import { ConditionalField } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
+import { useShownTabs } from './admin-form/use-shown-tabs'
 import {
   collectHiddenFieldNames,
   omitHiddenFields,
+  visibleFields,
   withValues,
 } from './admin-form/visibility'
 
@@ -446,14 +447,11 @@ export function AdminForm<T extends Record<string, unknown>>({
     formRef.current = form
   }, [data, form, debugLogger, isDirty, allFormFields])
 
-  // Helper: get all field names from a section
-  const getSectionFieldNames = (section: FormSection): string[] => {
-    const firstField = section.fields[0]
-    const isNestedArray = Array.isArray(firstField)
-    if (isNestedArray) {
-      return (section.fields as FormField[][]).flat().map(f => f.name)
-    }
-    return (section.fields as FormField[]).map(f => f.name)
+  const shownTabs = useShownTabs(form, useTabs ? sections : undefined, id)
+  // The active tab went away: the first one takes over. In the state, so that it does not take
+  // the place back in the middle of something else when it shows again.
+  if (shownTabs.length > 0 && !shownTabs.includes(currentSectionIndex)) {
+    setCurrentSectionIndex(shownTabs[0])
   }
 
   // Dotted paths of the leaves of RHF's error object: an error on
@@ -494,12 +492,11 @@ export function AdminForm<T extends Record<string, unknown>>({
           fieldName.startsWith(`${errorPath}.`)
       )
 
-    for (let i = 0; i < sections.length; i++) {
-      if (getSectionFieldNames(sections[i]).some(matches)) {
-        setCurrentSectionIndex(i)
-        break
-      }
-    }
+    const values = form.getValues()
+    const tab = sections.findIndex(section =>
+      visibleFields(section, values, id).some(field => matches(field.name))
+    )
+    if (tab >= 0) setCurrentSectionIndex(tab)
   }
 
   // Handle form submission
@@ -741,6 +738,11 @@ export function AdminForm<T extends Record<string, unknown>>({
   // Tabbed layout (multi-section with tabs)
   if (renderSections && renderSections.length > 1 && useTabs) {
     const currentSection = renderSections[currentSectionIndex]
+    const position = shownTabs.indexOf(currentSectionIndex)
+    const goTo = (next: number) => {
+      const tab = shownTabs[next]
+      if (tab !== undefined) setCurrentSectionIndex(tab)
+    }
 
     return (
       <FormProvider {...form}>
@@ -784,7 +786,8 @@ export function AdminForm<T extends Record<string, unknown>>({
               aria-label={t('form.tabsAriaLabel')}
               role='tablist'
             >
-              {renderSections.map((section, sectionIdx) => {
+              {shownTabs.map(sectionIdx => {
+                const section = renderSections[sectionIdx]
                 const isActive = currentSectionIndex === sectionIdx
 
                 return (
@@ -854,7 +857,7 @@ export function AdminForm<T extends Record<string, unknown>>({
             aria-labelledby={`tab-${currentSectionIndex}`}
           >
             {/* Section description if present */}
-            {currentSection.description && (
+            {position >= 0 && currentSection.description && (
               <div className='flex-shrink-0 mb-2'>
                 <p className='text-sm text-muted-foreground leading-relaxed'>
                   {currentSection.description}
@@ -872,11 +875,8 @@ export function AdminForm<T extends Record<string, unknown>>({
             >
               {/* A form nested in a field is not the dialog's own form */}
               <MobileDialogContext.Provider value={false}>
-                {renderFieldGroup(
-                  renderCtx,
-                  currentSection.fields,
-                  { ...currentSection, column: undefined }
-                )}
+                {position >= 0 &&
+                  renderFieldGroup(renderCtx, currentSection.fields, { ...currentSection, column: undefined })}
               </MobileDialogContext.Provider>
             </div>
 
@@ -900,15 +900,13 @@ export function AdminForm<T extends Record<string, unknown>>({
               <div className='flex gap-2'>
                 <Button
                   type='button'
-                  onClick={() =>
-                    setCurrentSectionIndex(Math.max(0, currentSectionIndex - 1))
-                  }
-                  disabled={currentSectionIndex === 0}
+                  onClick={() => goTo(position - 1)}
+                  disabled={position <= 0}
                   variant='outline'
                   aria-label={t('common.previous')}
                   className={cn(
                     'h-10 px-4 gap-2',
-                    currentSectionIndex === 0
+                    position <= 0
                       ? 'cursor-not-allowed opacity-50'
                       : 'hover:bg-muted/50'
                   )}
@@ -919,20 +917,13 @@ export function AdminForm<T extends Record<string, unknown>>({
 
                 <Button
                   type='button'
-                  onClick={() =>
-                    setCurrentSectionIndex(
-                      Math.min(
-                        renderSections.length - 1,
-                        currentSectionIndex + 1
-                      )
-                    )
-                  }
-                  disabled={currentSectionIndex === renderSections.length - 1}
+                  onClick={() => goTo(position + 1)}
+                  disabled={position === shownTabs.length - 1}
                   variant='outline'
                   aria-label={t('common.next')}
                   className={cn(
                     'h-10 px-4 gap-2',
-                    currentSectionIndex === renderSections.length - 1
+                    position === shownTabs.length - 1
                       ? 'cursor-not-allowed opacity-50'
                       : 'hover:bg-muted/50'
                   )}
@@ -949,16 +940,16 @@ export function AdminForm<T extends Record<string, unknown>>({
                 className='flex gap-1'
                 role='status'
                 aria-label={t('form.stepOf', {
-                  step: currentSectionIndex + 1,
-                  total: renderSections.length,
+                  step: position + 1,
+                  total: shownTabs.length,
                 })}
               >
-                {renderSections.map((section, sectionIdx) => (
+                {shownTabs.map((sectionIdx, i) => (
                   <button
-                    key={section.label || `progress-${sectionIdx}`}
+                    key={renderSections[sectionIdx].label || `progress-${sectionIdx}`}
                     type='button'
                     onClick={() => setCurrentSectionIndex(sectionIdx)}
-                    aria-label={t('form.tab', { number: sectionIdx + 1 })}
+                    aria-label={t('form.tab', { number: i + 1 })}
                     className={cn(
                       'w-2 h-2 rounded-full transition-all',
                       currentSectionIndex === sectionIdx
