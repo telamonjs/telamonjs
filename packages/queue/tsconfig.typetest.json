@@ -2,6 +2,6 @@
   // Type-level tests: compile-time assertions that `vitest` alone doesn't check.
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["src/nestjs/types.ts", "src/nestjs/types.test.ts"],
+  "include": ["src/nestjs/types.ts", "src/nestjs/types.test.ts", "src/contracts/types.test.ts"],
   "exclude": []
 }

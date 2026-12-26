@@ -76,7 +76,22 @@ export const JobOptionsSchema = z.object({
   jobId: z.string().min(1).optional(),
 })
 
-export type ValidatedJobOptions = z.infer<typeof JobOptionsSchema>
+type ValidatedKeepJobs = boolean | number | { count: number } | { age: number; count?: number; limit?: number }
+
+/**
+ * The output of `JobOptionsSchema`. Written out, not inferred: the published types would
+ * carry the schema as zod 3 declares it, which does not read with zod 4.
+ */
+export type ValidatedJobOptions = {
+  attempts: number
+  backoff?: number | { type: 'fixed' | 'exponential'; delay: number }
+  priority?: number
+  delay?: number
+  timeout?: number
+  removeOnComplete?: ValidatedKeepJobs
+  removeOnFail?: ValidatedKeepJobs
+  jobId?: string
+}
 
 // ============================================================================
 // Queue Configuration
@@ -118,8 +133,8 @@ export const WorkerConfigSchema = z.object({
     .optional(),
   autoRun: z.boolean().optional().default(true),
   metrics: z.boolean().optional().default(false),
-  concurrencyPerQueue: z.record(z.number().int().min(1).max(100)).optional(),
-  timeoutPerQueue: z.record(z.number().int().positive()).optional(),
+  concurrencyPerQueue: z.record(z.string(), z.number().int().min(1).max(100)).optional(),
+  timeoutPerQueue: z.record(z.string(), z.number().int().positive()).optional(),
 })
 
 export type ValidatedWorkerConfig = z.infer<typeof WorkerConfigSchema>
@@ -185,7 +200,7 @@ export function validateJobName(name: unknown): string {
  * Format Zod validation errors into readable message
  */
 export function formatValidationError(error: z.ZodError): string {
-  const errors = error.errors.map(err => {
+  const errors = error.issues.map(err => {
     const path = err.path.join('.')
     return `${path}: ${err.message}`
   })

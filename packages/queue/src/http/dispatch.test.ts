@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { z } from 'zod'
+import { z as z3 } from 'zod3'
+import type { JobDefinition } from '../contracts/types'
 import { handleGetDispatchableJobs, handleDispatch } from './dispatch.js'
 import { QueueHttpError } from './types.js'
 import { makeDeps, makeContracts, makeQueue, makeQueueSource, makeBullJob } from './test-support.js'
@@ -132,6 +134,30 @@ describe('handleDispatch', () => {
       },
       undefined
     )
+  })
+
+  it('takes a schema of another copy of zod than its own', async () => {
+    const queue = makeQueue()
+    const contracts = makeContracts([
+      {
+        name: 'export',
+        module: 'reports',
+        description: 'Export',
+        dispatchable: true,
+        schema: z3.object({ pageSize: z3.number().max(100).default(50) }) as unknown as JobDefinition['schema'],
+      },
+    ])
+    const deps = makeDeps({ queues: makeQueueSource({ export: queue }), contracts })
+
+    await handleDispatch(deps, { queueName: 'export', data: { ownerId: 'x' } }, 'actor')
+    expect(queue.add.mock.calls[0][1]).toEqual({
+      pageSize: 50,
+      triggeredBy: 'actor',
+      triggeredAt: expect.any(String),
+    })
+    await expect(
+      handleDispatch(deps, { queueName: 'export', data: { pageSize: 500 } }, 'actor')
+    ).rejects.toMatchObject({ status: 422, message: expect.stringContaining('"fieldErrors":{"pageSize":[') })
   })
 
   it('applies the contract defaultOptions when adding the job', async () => {

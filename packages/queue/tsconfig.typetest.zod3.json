@@ -1,0 +1,6 @@
+{
+  // The same as an app on zod 3 sees: `zod`, which is zod 4 in this package, is the zod 3 alias in the test and in src.
+  "extends": "./tsconfig.typetest.json",
+  "compilerOptions": { "baseUrl": ".", "paths": { "zod": ["./node_modules/zod3/index.d.ts"] } },
+  "include": ["src/contracts/types.test.ts"]
+}

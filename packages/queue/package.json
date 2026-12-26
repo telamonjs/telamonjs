@@ -149,7 +149,7 @@
     "test:ci": "vitest run --coverage --reporter=verbose",
     "lint": "eslint src --ext ts --report-unused-disable-directives --max-warnings 0",
     "format": "prettier --write src",
-    "type-check": "tsc --noEmit && tsc -p tsconfig.typetest.json"
+    "type-check": "tsc --noEmit && tsc -p tsconfig.typetest.json && tsc -p tsconfig.typetest.zod3.json"
   },
   "keywords": [
     "queue",
@@ -181,7 +181,7 @@
     "express-basic-auth": "^1.2.1",
     "ioredis": "~5.11.1",
     "prom-client": "^15.1.3",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76 || ^4.0.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^10.0.0 || ^11.0.0",
@@ -213,7 +213,8 @@
     "supertest": "^7.3.2",
     "tsup": "^8.5.1",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod3": "catalog:"
   },
   "files": [
     "dist",
