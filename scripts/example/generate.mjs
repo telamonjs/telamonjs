@@ -6,7 +6,7 @@
  *   pnpm --filter @telamonjs/cli build && pnpm example:generate
  *   pnpm example:generate --check   (CI: regenerates into a temp dir and diffs against apps/example)
  *
- * Framework deps become workspace:*; deps the catalog pins become catalog:;
+ * Framework deps become workspace:*; deps the catalog pins (but zod) become catalog:;
  * the ui peers outside the catalog take the version ui itself installs.
  * A second copy of react / react-hook-form / react-query in the workspace
  * breaks hooks at runtime, which an app installed from npm never sees.
@@ -39,6 +39,7 @@ const catalog = readFileSync(join(ROOT, 'pnpm-workspace.yaml'), 'utf8').split(/^
 const catalogNames = new Set([...catalog.matchAll(/^ {2}'?([@\w./-]+)'?:/gm)].map(m => m[1]))
 for (const field of ['dependencies', 'devDependencies']) {
   for (const dep of Object.keys(pkg[field] ?? {})) {
+    if (dep === 'zod') continue // the range of the template: the catalog has the zod 3 the packages are developed on
     if (dep.startsWith('@telamonjs/')) pkg[field][dep] = 'workspace:*'
     else if (catalogNames.has(dep)) pkg[field][dep] = 'catalog:'
     else if (uiPkg.peerDependencies?.[dep] && uiPkg.devDependencies?.[dep]) pkg[field][dep] = uiPkg.devDependencies[dep]
@@ -48,6 +49,14 @@ for (const field of ['dependencies', 'devDependencies']) {
 delete pkg.pnpm
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
 rmSync(join(appDir, '.npmrc'), { force: true })
+
+// ui is linked from the workspace, where its own node_modules has zod 3: its code and its types take
+// the zod of the example, as they do in an app that installs ui from npm (one copy of zod)
+const tsconfigPath = join(appDir, 'tsconfig.json')
+const tsconfig = readFileSync(tsconfigPath, 'utf8')
+const paths = '"@/*": ["./src/*"]'
+if (!tsconfig.includes(paths)) throw new Error(`example: ${paths} not found in the tsconfig.json of the template`)
+writeFileSync(tsconfigPath, tsconfig.replace(paths, `${paths},\n      "zod": ["./node_modules/zod"]`))
 
 if (!CHECK) {
   console.log('✓ apps/example regenerated — run `pnpm install` and review the diff')
