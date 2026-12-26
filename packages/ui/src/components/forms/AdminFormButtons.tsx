@@ -6,6 +6,7 @@ import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 import { TEST_IDS } from '../../utils/test-ids'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { useButtonIcons } from '../../providers/DialogDefaultsProvider'
 
 /**
  * AdminFormButtons Props
@@ -34,6 +35,8 @@ export interface AdminFormButtonsProps {
    * it) and the submit button takes the whole row.
    */
   fullWidth?: boolean
+  /** `false`: no icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /** More submit buttons, before the main one */
   extraLabels?: string[]
   /** One of `extraLabels` was pressed */
@@ -87,11 +90,13 @@ export const AdminFormButtons = memo(function AdminFormButtons({
   onCancel,
   hide = false,
   fullWidth = false,
+  buttonIcons,
   extraLabels = [],
   onExtraSubmit,
   pressed,
 }: AdminFormButtonsProps) {
   const t = useTelamonjsT()
+  const icons = useButtonIcons(buttonIcons)
 
   if (hide) return null
 
@@ -117,7 +122,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
           className='h-10 px-6 gap-2'
           data-testid={TEST_IDS.FORM.CANCEL}
         >
-          <X className='h-4 w-4' />
+          {icons && <X className='h-4 w-4' />}
           {resolvedCancelLabel}
         </Button>
       )}
@@ -150,7 +155,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
           t('common.saving')
         ) : (
           <>
-            <Save className='h-4 w-4' />
+            {icons && <Save className='h-4 w-4' />}
             {resolvedSubmitLabel}
           </>
         )}

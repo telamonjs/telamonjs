@@ -3782,6 +3782,7 @@ first open, so a list that never opens one never pays for the form code.
 | `urlParam` | all | Deep link query param — see [Deep links](#deep-links) |
 | `useTabs` | create, edit | Force tabs on or off (default: automatic) |
 | `submitText` | create, edit | Label of the submit button (`I18nText`). Default: localized "Create" / "Save" |
+| `buttonIcons` | create, edit, view | `false` takes the icons off Cancel and the submit button (in `view`, the section forms of the portal). Default: the app's, set on `DialogDefaultsProvider`, else `true` |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
 | `submitActions` | create | More submit buttons ("Publish", "Save and new") — see [More submit buttons](#more-submit-buttons-submitactions) |
 | `urlDefaults` | create | The fields a link may fill — see [A link that fills the form](#a-link-that-fills-the-form-urldefaults) |
@@ -4454,7 +4455,7 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
 second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
-`lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
+`buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
 `ViewPortalDialog` take `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).
 
@@ -5698,6 +5699,9 @@ tells it the topic:
 ```
 
 See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-every-dialog).
+
+The same provider takes `buttonIcons={false}`, for an app whose form buttons carry no icons: it reaches
+every form of the library under it, in a dialog or on a page. `dialogs.*.buttonIcons` changes one dialog.
 
 ### Page header defaults (optional)
 
@@ -14763,6 +14767,7 @@ export function UserForm() {
     useTabs: { description: 'Show sections as tabs instead of stacked', type: 'boolean' },
     activeTab: { description: "Index of the initially active tab with useTabs ('0', '1', ...)", type: 'string' },
     hideButtons: { description: 'Hide the submit/cancel bar', type: 'boolean' },
+    buttonIcons: { description: "Icons on Cancel and the submit button. Default: the app's (DialogDefaultsProvider), else true", type: 'boolean' },
     flush: { description: 'Remove rounded corners/shadow/border — for use inside a dialog', type: 'boolean' },
     footerClassName: { description: 'Extra classes for the submit/cancel bar', type: 'string' },
     contentClassName: { description: 'Extra classes for the fields container (flush mode only)', type: 'string' },
@@ -15091,7 +15096,7 @@ Same submit contract as [`Form`](/docs/components/form#submitting).
 - `cancelAction?: () => void` - Cancel button handler
 - `onSuccess?: (result) => void | Promise<void>` - Called after a successful submit
 - `useTabs?: boolean` - Sections as tabs (default: `false` for creation)
-- `grid`, `hideButtons`, `flush`, `onFieldChange`, `onDirtyChange` - Same as `Form`
+- `grid`, `hideButtons`, `buttonIcons`, `flush`, `onFieldChange`, `onDirtyChange` - Same as `Form`
 
 ---
 
@@ -15486,7 +15491,7 @@ Same submit contract as [`Form`](/docs/components/form#submitting), with **requi
 - `cancelAction?: () => void` - Cancel button handler
 - `onSuccess?: (result) => void | Promise<void>` - Called after a successful submit
 - `useTabs?: boolean` - Sections as tabs (default: `true`)
-- `grid`, `hideButtons`, `flush`, `footerClassName`, `contentClassName`, `onFieldChange`, `onDirtyChange` - Same as `Form`
+- `grid`, `hideButtons`, `buttonIcons`, `flush`, `footerClassName`, `contentClassName`, `onFieldChange`, `onDirtyChange` - Same as `Form`
 
 ---
 

@@ -25,6 +25,8 @@ export interface EditFormProps<T = Record<string, unknown>> {
   grid?: string
   useTabs?: boolean
   hideButtons?: boolean
+  /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /**
    * Flush mode - removes rounded corners, shadows, and borders.
    * Use when the form is rendered inside a dialog with a custom header.
@@ -88,6 +90,7 @@ export function EditForm<T extends Record<string, unknown>>({
   grid,
   useTabs = true,
   hideButtons,
+  buttonIcons,
   flush = false,
   onFieldChange,
   onDirtyChange,
@@ -150,6 +153,7 @@ export function EditForm<T extends Record<string, unknown>>({
       grid={grid}
       useTabs={useTabs}
       hideButtons={hideButtons}
+      buttonIcons={buttonIcons}
       flush={flush}
       onFieldChange={onFieldChange}
       onDirtyChange={onDirtyChange}

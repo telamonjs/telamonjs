@@ -113,6 +113,8 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
    * than one section and more than 20 fields; shorter forms are one page
    */
   useTabs?: boolean
+  /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /** Optional default values for form fields */
   defaultValues?: Record<string, unknown>
   /** Callback fired when any form field value changes */
@@ -171,6 +173,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   dialogHeight,
   size = 'auto',
   useTabs,
+  buttonIcons,
   defaultValues,
   onFieldChange,
 }: CreateDialogProps<T>) {
@@ -310,6 +313,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
             defaultValues={defaultValues as Partial<T>}
             cancelAction={handleCancel}
             useTabs={effectiveUseTabs}
+            buttonIcons={buttonIcons}
             flush={hasCustomHeader}
             onFieldChange={onFieldChange}
             onDirtyChange={guard.setDirty}

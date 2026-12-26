@@ -268,6 +268,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   grid,
   useTabs,
   hideButtons,
+  buttonIcons,
   flush: flushProp = false,
   footerClassName,
   contentClassName,
@@ -961,6 +962,7 @@ export function AdminForm<T extends Record<string, unknown>>({
               submitLabel={text(submitText)}
               onCancel={cancelAction}
               fullWidth={inMobileDialog}
+              buttonIcons={buttonIcons}
               extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
               onExtraSubmit={submit}
               pressed={pressed}
@@ -1091,6 +1093,7 @@ export function AdminForm<T extends Record<string, unknown>>({
                 submitLabel={text(submitText)}
                 onCancel={cancelAction}
                 fullWidth={inMobileDialog}
+                buttonIcons={buttonIcons}
                 extraLabels={extraSubmits?.map(a => text(a.label) ?? '')}
                 onExtraSubmit={submit}
                 pressed={pressed}

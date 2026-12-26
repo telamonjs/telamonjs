@@ -25,6 +25,8 @@ export interface CreateFormProps<T = Record<string, unknown>> {
   grid?: string
   useTabs?: boolean
   hideButtons?: boolean
+  /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /** Flush mode for embedding in dialogs with custom headers */
   flush?: boolean
   /** Callback fired when any form field value changes */
@@ -73,6 +75,7 @@ export function CreateForm<T extends Record<string, unknown>>({
   grid,
   useTabs = false, // Default false to simplify creation
   hideButtons,
+  buttonIcons,
   flush = false,
   onFieldChange,
   onDirtyChange,
@@ -211,6 +214,7 @@ export function CreateForm<T extends Record<string, unknown>>({
       grid={grid}
       useTabs={useTabs}
       hideButtons={hideButtons}
+      buttonIcons={buttonIcons}
       flush={flush}
       onFieldChange={onFieldChange}
       onDirtyChange={onDirtyChange}

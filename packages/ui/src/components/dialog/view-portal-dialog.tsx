@@ -72,6 +72,8 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
   validation?: z.ZodType
   /** Persists one section's edited values. Called with ONLY that section's field names. */
   onSaveSection?: SaveSectionFn<T>
+  /** `false`: the form of a section without the icons of its buttons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /**
    * The main actions of the record, in a fixed footer at the right: the actions of a row
    * (`visible`, `enabled`, `permission`, `confirmDialog`…). The record is read again after one
@@ -98,6 +100,7 @@ interface PortalSectionPanelProps<T extends Record<string, unknown>> {
   guard: UseUnsavedChangesGuardReturn
   monolithicValidation?: z.ZodType
   onSaveSection?: SaveSectionFn<T>
+  buttonIcons?: boolean
   onStartEdit: () => void
   onCancelEdit: () => void
   onSaved: () => void
@@ -112,6 +115,7 @@ function PortalSectionPanel<T extends Record<string, unknown>>({
   guard,
   monolithicValidation,
   onSaveSection,
+  buttonIcons,
   onStartEdit,
   onCancelEdit,
   onSaved,
@@ -165,6 +169,7 @@ function PortalSectionPanel<T extends Record<string, unknown>>({
             { label: section.label, fields: edit.fields, grid: edit.grid },
           ]}
           useTabs={false}
+          buttonIcons={buttonIcons}
           flush
           validation={sectionValidation}
           submitText={t('dialog.saveSection')}
@@ -209,6 +214,7 @@ interface PortalBodyProps<T extends Record<string, unknown>> {
   columns?: number
   monolithicValidation?: z.ZodType
   onSaveSection?: SaveSectionFn<T>
+  buttonIcons?: boolean
   guard: UseUnsavedChangesGuardReturn
   editingSection: string | null
   setEditingSection: (section: string | null) => void
@@ -223,6 +229,7 @@ function PortalBody<T extends Record<string, unknown>>({
   columns,
   monolithicValidation,
   onSaveSection,
+  buttonIcons,
   guard,
   editingSection,
   setEditingSection,
@@ -259,6 +266,7 @@ function PortalBody<T extends Record<string, unknown>>({
         guard={guard}
         monolithicValidation={monolithicValidation}
         onSaveSection={onSaveSection}
+        buttonIcons={buttonIcons}
         onStartEdit={() => setEditingSection(section.value)}
         onCancelEdit={() => guard.guard(() => setEditingSection(null))}
         onSaved={() => {
@@ -328,6 +336,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   columns,
   validation,
   onSaveSection,
+  buttonIcons,
   footerActions,
   onOpenChange,
   actions,
@@ -446,6 +455,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
             columns={columns}
             monolithicValidation={validation}
             onSaveSection={onSaveSection}
+            buttonIcons={buttonIcons}
             guard={guard}
             editingSection={editingSection}
             setEditingSection={setEditingSection}

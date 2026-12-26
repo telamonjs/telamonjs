@@ -159,6 +159,8 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
    * than one section and more than 20 fields; shorter forms are one page
    */
   useTabs?: boolean
+  /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
   /** Callback fired when any form field value changes */
   onFieldChange?: (params: {
     field: string
@@ -244,6 +246,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   dialogHeight,
   size = 'auto',
   useTabs,
+  buttonIcons,
   onFieldChange,
   lockedFields,
 }: EditDialogProps<T>) {
@@ -385,6 +388,7 @@ export function EditDialog<T extends Record<string, unknown>>({
           cancelAction={handleCancel}
           onSuccess={handleSuccess}
           useTabs={effectiveUseTabs}
+          buttonIcons={buttonIcons}
           flush={hasCustomHeader}
           onFieldChange={onFieldChange}
           onDirtyChange={guard.setDirty}

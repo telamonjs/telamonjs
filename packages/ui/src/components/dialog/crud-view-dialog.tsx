@@ -118,6 +118,7 @@ export function CrudViewDialog<TData>({
           defaultSection={view.portal.defaultSection}
           variant={view.portal.variant}
           columns={view.portal.columns}
+          buttonIcons={view.buttonIcons}
           validation={form?.validation}
           onSaveSection={
             crudGranted(config, 'edit', providerCan)

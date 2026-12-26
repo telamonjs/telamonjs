@@ -454,6 +454,9 @@ export interface AdminFormProps<T = Record<string, unknown>> {
   /** Hide submit/cancel buttons. Useful for custom button layouts. */
   hideButtons?: boolean
 
+  /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  buttonIcons?: boolean
+
   /**
    * Flush mode - removes rounded corners, shadows, and borders.
    * Use when the form is rendered inside a dialog with a custom header.

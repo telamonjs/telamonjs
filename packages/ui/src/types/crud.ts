@@ -693,6 +693,11 @@ export interface DialogConfig<T> {
   /** Use tabs for sections (default: true for edit and create dialogs) */
   useTabs?: boolean
   /**
+   * `false`: Cancel and the submit button of the form without their icons (in `view`, the form
+   * of a section of the `portal`). Default: the app's (`DialogDefaultsProvider`), else `true`.
+   */
+  buttonIcons?: boolean
+  /**
    * Extra dialog className. it is merged OVER the `size` preset
    * (the app class wins conflicts such as `max-w-*`) and also reaches the
    * mobile Sheet, minus width/height utilities.

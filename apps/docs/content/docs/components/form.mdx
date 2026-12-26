@@ -91,6 +91,7 @@ export function UserForm() {
     useTabs: { description: 'Show sections as tabs instead of stacked', type: 'boolean' },
     activeTab: { description: "Index of the initially active tab with useTabs ('0', '1', ...)", type: 'string' },
     hideButtons: { description: 'Hide the submit/cancel bar', type: 'boolean' },
+    buttonIcons: { description: "Icons on Cancel and the submit button. Default: the app's (DialogDefaultsProvider), else true", type: 'boolean' },
     flush: { description: 'Remove rounded corners/shadow/border — for use inside a dialog', type: 'boolean' },
     footerClassName: { description: 'Extra classes for the submit/cancel bar', type: 'string' },
     contentClassName: { description: 'Extra classes for the fields container (flush mode only)', type: 'string' },

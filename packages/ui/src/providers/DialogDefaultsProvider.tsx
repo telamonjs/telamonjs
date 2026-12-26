@@ -34,15 +34,23 @@ export interface DialogDefaultsProviderProps {
    * the default either way. A nested provider without it keeps the outer provider's mode.
    */
   headerActionsMode?: 'replace' | 'append'
+  /**
+   * `false`: the forms of the library (create, edit, a section of the portal view, a form on a
+   * page) show Cancel and the submit button without their icons. A dialog's own `buttonIcons`
+   * wins; a nested provider without it keeps the outer one's.
+   * @default true
+   */
+  buttonIcons?: boolean
   children: ReactNode
 }
 
 interface DialogDefaults {
   headerActions?: HeaderActionsDefault
   mode: 'replace' | 'append'
+  buttonIcons: boolean
 }
 
-const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace' })
+const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace', buttonIcons: true })
 
 /**
  * App-wide defaults for the library dialogs. Without it nothing changes.
@@ -57,15 +65,27 @@ const DialogDefaultsContext = createContext<DialogDefaults>({ mode: 'replace' })
  * </DialogDefaultsProvider>
  * ```
  */
-export function DialogDefaultsProvider({ headerActions, headerActionsMode, children }: DialogDefaultsProviderProps) {
+export function DialogDefaultsProvider({ headerActions, headerActionsMode, buttonIcons, children }: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
   const mode = headerActionsMode ?? outer.mode
-  const value = useMemo(() => ({ headerActions, mode }), [headerActions, mode])
+  const icons = buttonIcons ?? outer.buttonIcons
+  const value = useMemo(() => ({ headerActions, mode, buttonIcons: icons }), [headerActions, mode, icons])
   return (
     <DialogDefaultsContext.Provider value={value}>
       {children}
     </DialogDefaultsContext.Provider>
   )
+}
+
+/**
+ * Whether the buttons of a form show their icons: its own `buttonIcons`, else the app's.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useButtonIcons(own: boolean | undefined): boolean {
+  const { buttonIcons } = useContext(DialogDefaultsContext)
+  return own ?? buttonIcons
 }
 
 /** A dialog's own header actions, same shape as `DialogHeaderConfig.actions`. */
