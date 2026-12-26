@@ -1,5 +1,24 @@
 # Changelog
 
+## ui 1.84.0, cli 1.35.1 (2026-12-26)
+
+**One way to choose a period, everywhere.** [Choosing a period](https://telamonjs.com/docs/components/date-range) says which of the three to use.
+
+**Read before updating:**
+
+- `DateRangePicker`, the `daterange` field and the `dateRange` filter of `useUrlFilters` take two clicks. Before, the first click applied a one-day period and closed the calendar. For one day, click it twice. A test that clicks a day needs the second click.
+- `DateRangePickerDialog` and `TabToolbar.DateRange` call `onChange` on close only when something changed and the period is complete. One over `maxDays` cannot be chosen; before, it was cut without a word.
+- With `list.toolbar.title`, a row that does not fit moves the counter, Export and Refresh into the "⋯" menu before the title is cut. From 768 to 1023 px the toolbar of every `ListPage` is one row that collapses, not a grid of up to five lines.
+
+New:
+
+- `@telamonjs/ui` `DateRangeCalendar`: the calendar with shortcuts, limits and hours, to embed in a panel of your own.
+- `@telamonjs/ui` `DateRangePicker`: `minDate`, `maxDate`, `maxDays`, `confirm`, `withTime`, `label`, `showPresetName`, `clearable`, and the days as `YYYY-MM-DD` in the second argument of `onChange`, safe in any time zone. On a phone it no longer runs off the screen.
+- `@telamonjs/ui` `useUrlFilters`: "All time" over a default period (`'allTime'` in `presets`), `defaultOnlyUnfiltered` for links that arrive with a filter, `maxDays`, and `dateRangeProps(param)` to show the period as a button in the toolbar.
+- `@telamonjs/ui` `TabToolbar`: `actionsFirst`, and `icon={null}` on `PeriodSelector`.
+- `@telamonjs/ui` the list toolbar no longer stays collapsed on a wide screen after a phone width (a small tablet that turns).
+- `@telamonjs/cli` the users list of a new app has the created-at period in its toolbar.
+
 ## ui 1.83.0, queue 1.12.0, cli 1.35.0 (2026-12-26)
 
 **An app can be on zod 3 or on zod 4.** On zod 3 this update asks for nothing and staying there is supported. To move, follow [Moving an app to zod 4](https://telamonjs.com/docs/reference/zod-4), in its order: these versions first, zod after. Look first for `.partial()` over a schema with `.default()`: on zod 4 a `PATCH` of one field writes the defaults over the others.

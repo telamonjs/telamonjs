@@ -3460,6 +3460,9 @@ row still does not fit:
 3. The status buttons become one dropdown ("Status: Open"), dots and counts kept.
 4. The row wraps onto a second line.
 
+With a `toolbar.title`, step 2 comes before step 1, so the counter leaves before the title is cut.
+All this starts at 768 px; a narrower screen has the phone's toolbar.
+
 Search, the active filter and the Add button stay in the row throughout. The row measures itself,
 so this works at any width, and again when its content grows (counts that load). `toolbar.collapse:
 false` turns it off (the row scrolls sideways, as before). Controls of your own in
@@ -11097,7 +11100,7 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | Sub-component | Purpose | Main props |
 | --- | --- | --- |
 | `TabToolbar.Select` | Generic dropdown | `options`, `value`, `onChange`, `aria-label?` (what it filters: the trigger shows only the value) |
-| `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?`, `helpTarget?`, `aria-label?` (names the group) |
+| `TabToolbar.PeriodSelector` | Period buttons (the chosen one is `aria-pressed`) | `options`, `value`, `onChange`, `loading?`, `icon?` (`null` for none), `helpTarget?`, `aria-label?` (names the group) |
 | `TabToolbar.StatsPills` | Inline stat badges | `items: TabToolbarStatPill[]`, `helpTarget?` |
 | `TabToolbar.Search` | Search input with icon; `urlParam` keeps it in the URL instead | `placeholder`, `value`, `onChange`, or `urlParam`, `debounceMs?` (default 300) |
 | `TabToolbar.Refresh` | Refresh button with spin | `onClick`, `loading?` |
@@ -11118,7 +11121,7 @@ closes, and the focus goes back to the button. Its accessible name is the label 
 ("Status: Open"). With `filterKey` the button's test id is `filter-select-trigger-<key>` (a `ListPage` sets
 it from the filter's `key`), and each option has `filter-select-option-<value>`.
 
-Root props: `children`, `className?`, `collapse?: 'auto'`, `onCollapsedChange?: (collapsed, stage) => void`.
+Root props: `children`, `className?`, `collapse?: 'auto'`, `actionsFirst?: boolean`, `onCollapsedChange?: (collapsed, stage) => void`.
 
 ### When the row does not fit
 
@@ -11133,6 +11136,9 @@ below their content. While the row does not fit, it collapses one stage further
 | `'actions'` | Nothing in the toolbar itself: the page's turn, through `onCollapsedChange` (a `ListPage` moves its counter, Export and Refresh into a "⋯" menu) |
 | `'status'` | Each `TabToolbar.FilterButtons` becomes one dropdown, the "all" choice first, dots and counts kept, prefixed by its `label` |
 | `'wrap'` | The row breaks onto a second line |
+
+With `actionsFirst`, `'actions'` comes before `'filters'`: the page's own actions leave the row before
+the `Secondary` controls (a `ListPage` with a `toolbar.title` does this, to keep the title whole).
 
 Search and the remaining actions stay in the row; once the box is wide enough again, the
 controls come back, one stage at a time:
@@ -11652,8 +11658,9 @@ list: {
 ```
 
 - `toolbar.title` is the `h1` of the page (an `h2` with `embedded`), with the look of a compact
-  `AdminHeader`. A long title takes the space the row has left and ends in an ellipsis: no filter
-  collapses and no second row appears because of it. Below `lg` it has a line of its own above the search.
+  `AdminHeader`. When the row does not fit, the counter, Export and Refresh move into the "⋯" menu before
+  the title is cut. After that it takes the space the row has left and ends in an ellipsis: no filter
+  collapses and no second row appears because of it. On a phone it has a line of its own above the search.
 - `toolbar.titleAddon` goes right after it. Without one, the page's title gets the addon of
   [`AdminHeaderDefaultsProvider`](/docs/components/admin-header#a-control-on-every-page-header), as a page header does.
 - `toolbarEnd` is a control of your own, the last of the row at every width.
