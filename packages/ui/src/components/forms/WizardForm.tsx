@@ -9,7 +9,6 @@ import {
   type UseFormReturn,
 } from 'react-hook-form'
 import { Button } from '../../ui/button'
-import { Label } from '../../ui/label'
 import { cn } from '../../utils'
 import { colSpanClass, gridColsClass } from './grid-classes'
 import { ChevronLeft, ChevronRight, Loader2, CheckCircle2 } from 'lucide-react'
@@ -22,6 +21,7 @@ import {
 } from './AdminFormRenderer'
 import { ConditionalField, followValues } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
+import { FieldLabel } from './FieldLabel'
 import { hasNoLabelAbove, resolveFormField } from './i18n-fields'
 import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import {
@@ -82,10 +82,10 @@ function WizardStepFields({
             className={cn('space-y-2', field.span && colSpanClass(field.span))}
           >
             {!hasNoLabelAbove(field) && (
-              <Label htmlFor={field.name}>
+              <FieldLabel name={field.name}>
                 {field.label}{' '}
                 {field.required && <span className='text-red-500 ml-1'>*</span>}
-              </Label>
+              </FieldLabel>
             )}
             <AdminFormRenderer
               // The resolver's inferred `Control<FieldValues, unknown, unknown>`

@@ -3,7 +3,6 @@
 import React, { useState, useCallback, memo } from 'react'
 import { useForm } from '../../stores/form-store'
 import { Button } from '../../ui/button'
-import { Label } from '../../ui/label'
 import { cn } from '../../utils'
 import { colSpanClass, gridColsClass } from './grid-classes'
 import {
@@ -25,6 +24,7 @@ import { whileSaving } from '../../hooks/leave-guard'
 import { useDialogDirty } from '../../hooks/useDialogDirty'
 import { useBoxedSwitches, useButtonIcons } from '../../providers/DialogDefaultsProvider'
 import { useDirtyChange } from './admin-form/use-dirty-change'
+import { FieldLabel } from './FieldLabel'
 import { hasNoLabelAbove } from './i18n-fields'
 
 /**
@@ -128,15 +128,15 @@ const FieldRenderer: React.FC<{
   return (
     <div className='space-y-2'>
       {!hasNoLabelAbove({ type: field.type, boxed }) && field.type !== 'crud' && (
-        <Label
-          htmlFor={field.name}
+        <FieldLabel
+          name={field.name}
           className={cn(
             field.required &&
               "after:content-['*'] after:text-red-500 after:ml-1"
           )}
         >
           {text(field.label)}
-        </Label>
+        </FieldLabel>
       )}
 
       <div className='drop-shadow-md'>

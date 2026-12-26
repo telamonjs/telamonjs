@@ -83,6 +83,8 @@ export interface FileUploadProps {
    * abort on remove/unmount. Takes precedence over `uploadEndpoint`.
    */
   presigned?: PresignedUpload
+  /** Accessible name of the file input */
+  'aria-label'?: string
 }
 
 interface FileWithPreview extends File {
@@ -321,6 +323,7 @@ export function FileUpload({
   uploadParams,
   onUploadComplete,
   presigned,
+  'aria-label': ariaLabel,
 }: FileUploadProps) {
   const t = useTelamonjsT()
   const text = useText()
@@ -655,7 +658,7 @@ export function FileUpload({
             onChange={handleFileSelect}
             disabled={disabled}
             className='sr-only'
-            aria-label='File upload input'
+            aria-label={ariaLabel ?? 'File upload input'}
           />
         </div>
 

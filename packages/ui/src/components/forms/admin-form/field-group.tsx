@@ -2,8 +2,8 @@
 
 import { cn } from '../../../utils'
 import { COLUMN_FIELDS, colSpanClass, gridColsClass } from '../grid-classes'
-import { Label } from '../../../ui/label'
 import { TEST_IDS } from '../../../utils/test-ids'
+import { FieldLabel } from '../FieldLabel'
 import { hasNoLabelAbove, type ResolvedFormField, type ResolvedFormSection } from '../i18n-fields'
 import { hasCrudFields, getFieldError as lookupFieldError } from './helpers'
 import { renderField, type AdminFormRenderContext } from './field-renderer'
@@ -113,12 +113,12 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                 return followValues(ctx.form, field, field => (
                   <div key={field.name} className={cn('space-y-1', spanClass)}>
                     {!hasNoLabelAbove(field) && (
-                      <Label htmlFor={field.name}>
+                      <FieldLabel name={field.name}>
                         {field.label}{' '}
                         {field.required && (
                           <span className='text-red-500 ml-1'>*</span>
                         )}
-                      </Label>
+                      </FieldLabel>
                     )}
                     {/* aria-invalid/aria-required live on the input itself
                         (field renderer); they are not allowed on a plain
@@ -231,10 +231,10 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
         return followValues(ctx.form, field, field => (
           <div key={field.name} className={cn('space-y-2', spanClass)}>
             {!hasNoLabelAbove(field) && (
-              <Label htmlFor={field.name}>
+              <FieldLabel name={field.name}>
                 {field.label}{' '}
                 {field.required && <span className='text-red-500 ml-1'>*</span>}
-              </Label>
+              </FieldLabel>
             )}
             {/* aria-invalid/aria-required live on the input itself
                 (field renderer); not allowed on a plain div */}
