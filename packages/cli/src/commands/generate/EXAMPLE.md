@@ -21,7 +21,7 @@ model Produto {
   id         String   @id @default(cuid())
   nome       String
   descricao  String?
-  preco      Float
+  preco      Decimal  @db.Decimal(10, 2)
   estoque    Int      @default(0)
   ativo      Boolean  @default(true)
   validade   DateTime?
@@ -85,7 +85,7 @@ import ProdutoDetail from './_components/ProdutoDetail'
 // ============================================================================
 export const validationSchema = z.object({
   nome: z.string().min(1, 'nome é obrigatório'),
-  descricao: z.string().min(1, 'descricao é obrigatório').nullish(),
+  descricao: z.preprocess((v) => (v === '' ? null : v), z.string().nullish()),
   preco: z.preprocess(
     (v) => (typeof v === 'string' ? (v.trim() ? Number(v) : null) : v),
     z.number()
@@ -159,7 +159,7 @@ export const formSections: FormSection[] = [
         focus: true,
       },
       { name: 'descricao', label: 'Descricao', type: 'text' },
-      { name: 'preco', label: 'Preco', type: 'number', required: true },
+      { name: 'preco', label: 'Preco', type: 'float', scale: 2, required: true },
       { name: 'estoque', label: 'Estoque', type: 'number', required: true },
       { name: 'ativo', label: 'Ativo', type: 'boolean', required: true },
       { name: 'validade', label: 'Validade', type: 'date' },

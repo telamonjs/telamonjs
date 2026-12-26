@@ -11,6 +11,7 @@ export type CrudFieldType =
   | 'email'
   | 'password'
   | 'number'
+  | 'float'
   | 'boolean'
   | 'date'
   | 'relationship'
@@ -35,9 +36,10 @@ export function crudFieldType(field: PrismaField): CrudFieldType {
 
   switch (field.type) {
     case 'Int':
+      return 'number'
     case 'Float':
     case 'Decimal':
-      return 'number'
+      return 'float'
     case 'Boolean':
       return 'boolean'
     case 'DateTime':
@@ -75,10 +77,16 @@ function zodBase(field: PrismaField, suffix: string): string {
       // An ISO string (JSON) or a Date ('date' field). Not z.coerce.date(): it reads the null of
       // a cleared field as 1970. Same shape as the numbers above.
       return `z.preprocess((v) => (typeof v === 'string' ? (v.trim() ? new Date(v) : null) : v), z.date()${suffix})`
-    default:
-      return field.name.toLowerCase().includes('email')
+    default: {
+      const isEmail = field.name.toLowerCase().includes('email')
+      // An empty input is '': null in an optional column. A credential never comes back from the API and
+      // opens empty on edit, so there it is left out (null would erase the one the record has).
+      if (!field.isRequired)
+        return `z.preprocess((v) => (v === '' ? ${isSensitive(field) ? 'undefined' : 'null'} : v), z.string()${isEmail ? ".email('Email inválido')" : ''}${suffix})`
+      return isEmail
         ? `z.string().email('Email inválido')${suffix}`
         : `z.string().min(1, '${field.name} é obrigatório')${suffix}`
+    }
   }
 }
 

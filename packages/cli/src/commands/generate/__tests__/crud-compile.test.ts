@@ -135,6 +135,7 @@ model Cliente {
   status         StatusCliente @default(ATIVO)
   dataNascimento DateTime?
   senha          String
+  limite         Decimal?      @db.Decimal(10, 2)
   vendedor       Usuario       @relation(fields: [ownerId], references: [id])
   ownerId        String
   perfil         Perfil?
@@ -169,6 +170,7 @@ describe('generate crud — compile guard', () => {
       },
       cwd
     )
+    expect(files[0]?.content).toMatch(/name: 'limite', .*type: 'float', scale: 2/)
     expect(files.map(f => f.path.replace(cwd, '.'))).toEqual([
       './src/app/admin/clientes/config.tsx',
       './src/app/admin/clientes/page.tsx',
@@ -301,6 +303,29 @@ describe('generate crud — compile guard', () => {
       for (const schema of [number(true, true), number(false, true)]) expect(schema.parse({})).toStrictEqual({})
       const empty = number(true).safeParse({ n: null })
       expect(empty.error?.issues[0]).toMatchObject({ code: 'invalid_type', message: expect.stringContaining('received null') })
+    })
+
+    it('an optional text left empty is saved as null; an empty password keeps the one the record has', () => {
+      const read = (name: string, isRequired: boolean, value: unknown, forceOptional = false) => {
+        const schema = new Function(
+          'z',
+          `return z.object({ v: ${zodFor({ name, type: 'String', isRequired, isUnique: false, isId: false, isRelation: false }, { forceOptional })} })`
+        )(z) as z.ZodTypeAny
+        const result = schema.safeParse({ v: value })
+        return result.success ? result.data.v : 'refused'
+      }
+      for (const patch of [false, true]) {
+        for (const name of ['apelido', 'emailContato']) {
+          expect(read(name, false, '', patch)).toBeNull()
+          expect(read(name, false, null, patch)).toBeNull()
+          expect(read(name, true, '', patch)).toBe('refused')
+        }
+        // not null, which would erase it: the form always opens with this field empty
+        expect(read('senha', false, '', patch)).toBeUndefined()
+        expect(read('senha', false, 'nova', patch)).toBe('nova')
+        expect(read('emailContato', false, 'x', patch)).toBe('refused')
+        expect(read('emailContato', false, 'a@example.com', patch)).toBe('a@example.com')
+      }
     })
 
     it('a cleared date is never 1970: refused where required, null where optional', () => {

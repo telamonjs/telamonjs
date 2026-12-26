@@ -142,6 +142,14 @@ describe('parsePrismaModel', () => {
     expect(user?.fields.find(f => f.name === 'email')).toMatchObject({ section: 'contact', searchable: true })
   })
 
+  it('reads the decimal places of a column that says them', () => {
+    const product = parse(
+      ['model Product {', '  price  Decimal @default(0) @db.Decimal(10, 2)', '  factor Decimal', '  weight Float', '}'].join('\n'),
+      'Product'
+    )
+    expect(product?.fields.map(f => f.scale)).toEqual([2, undefined, undefined])
+  })
+
   it('does not stop at a } inside a string default', () => {
     const settings = parse(
       [

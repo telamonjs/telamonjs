@@ -15,6 +15,8 @@ export interface PrismaField {
   relationType?: string
   /** FK column name from `@relation(fields: [x], ...)` (owning side only). */
   relationFk?: string
+  /** Decimal places of the column, from `@db.Decimal(p, s)`. */
+  scale?: number
   default?: string
   showInTable?: boolean
   searchable?: boolean
@@ -333,6 +335,8 @@ function parseFieldLine(line: string, modelNames: Set<string>): PrismaField | nu
     defaultValue = rest.slice(open + 1, matchingClose(rest, open))
   }
 
+  const scale = rest.match(/@db\.(?:Decimal|Numeric)\(\s*\d+\s*,\s*(\d+)\s*\)/)?.[1]
+
   // Determine if should show in table (exclude relations, timestamps by default)
   const showInTable =
     !isRelation && !['createdAt', 'updatedAt', 'deletedAt'].includes(name)
@@ -357,6 +361,7 @@ function parseFieldLine(line: string, modelNames: Set<string>): PrismaField | nu
     isRelation,
     relationType,
     relationFk,
+    ...(scale && { scale: Number(scale) }),
     default: defaultValue,
     showInTable,
     searchable,

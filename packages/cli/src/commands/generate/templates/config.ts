@@ -250,6 +250,8 @@ function generateFormField(field: PrismaField, focus: boolean, moduleName: strin
   const type = crudFieldType(field)
   const required = field.isRequired ? ', required: true' : ''
   const focusAttr = focus ? ', focus: true' : ''
+  // Without it a `float` reads `1.500` as 1.5, in a locale that groups by dots
+  const scale = field.scale === undefined ? '' : `, scale: ${field.scale}`
 
   if (field.enumValues) {
     const options = field.enumValues.map(v => `{ value: '${v}', label: '${v}' }`).join(', ')
@@ -258,5 +260,5 @@ function generateFormField(field: PrismaField, focus: boolean, moduleName: strin
   if (field.isRelation) {
     return `      { name: '${prop}', label: ${label}, type: 'relationship'${required}${focusAttr}, loadField: async () => [] /* TODO: load ${field.relationType} options via API */ },`
   }
-  return `      { name: '${prop}', label: ${label}, type: '${type}'${required}${focusAttr} },`
+  return `      { name: '${prop}', label: ${label}, type: '${type}'${scale}${required}${focusAttr} },`
 }
