@@ -5,16 +5,18 @@ import { Checkbox } from '../../ui/checkbox'
 import { DataTableActions } from '../../components/data/DataTableActions'
 import type { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { useListDefaults } from '../../providers/ListDefaultsProvider'
 
 /**
  * Header of the actions column the library adds: for screen readers only, as an
- * empty `<th>` fails axe's empty-table-header. Also what tells that column from
+ * empty `<th>` fails axe's empty-table-header, unless the app shows it (`actionsHeader`). Also what tells that column from
  * an app's own `actions` column (see `isPinnedActions`).
  * @internal
  */
 export function ActionsHeader() {
   const t = useTelamonjsT()
-  return <span className='sr-only'>{t('list.actionsColumn')}</span>
+  const { actionsHeader } = useListDefaults()
+  return <span className={actionsHeader ? 'ml-auto' : 'sr-only'}>{t('list.actionsColumn')}</span>
 }
 
 /** Header of the arrow column of rows that open in place, by the same rules. @internal */

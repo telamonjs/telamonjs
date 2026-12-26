@@ -311,7 +311,7 @@ A list is not done with a plain title on a white dialog. Every module gets:
   "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay) and
   `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the status bar (`statusBar={{ count, allLoaded, separator }}`, or `list.statusBar`) and the look of the tables: `frame={false}` (paginated tables without border and card background) and
-  `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written). `exportDelimiter=';'` there (or
+  `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written), `actionsHeader` ("Actions" shown over the actions column). `exportDelimiter=';'` there (or
   `list.exportDelimiter`) for a CSV that opens in columns where the decimal mark is the comma.
   A list with `list.reorder` looks like the infinite ones, status bar included; `list.frame: true` gives it the paginated table's look.
 - **An empty state that names the module**: `list.emptyIcon` (the module's icon, a string) and, when the

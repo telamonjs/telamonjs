@@ -43,6 +43,8 @@ export interface ListDefaultsProviderProps {
    * in uppercase. The headers of a `DataTable` are never changed.
    */
   uppercaseHeaders?: boolean
+  /** `true`: "Actions" shows over the actions column of every list. Default: `false`, only screen readers get it. */
+  actionsHeader?: boolean
   /**
    * What the status bar of an infinite list, and of one with `reorder`, shows when `list.statusBar`
    * leaves it out, field by field. E.g. `{ allLoaded: false, separator: true }`.
@@ -78,14 +80,15 @@ export function ListDefaultsProvider({
   toolbar,
   frame,
   uppercaseHeaders,
+  actionsHeader,
   statusBar,
   exportDelimiter,
   children,
 }: ListDefaultsProviderProps) {
   const outer = useContext(ListDefaultsContext)
   const value = useMemo(
-    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, exportDelimiter }),
-    [actionsDisplay, toolbar, frame, uppercaseHeaders, statusBar, exportDelimiter, outer]
+    () => underDefaults<ListDefaults>(outer, { actionsDisplay, toolbar, frame, uppercaseHeaders, actionsHeader, statusBar, exportDelimiter }),
+    [actionsDisplay, toolbar, frame, uppercaseHeaders, actionsHeader, statusBar, exportDelimiter, outer]
   )
   return <ListDefaultsContext.Provider value={value}>{children}</ListDefaultsContext.Provider>
 }

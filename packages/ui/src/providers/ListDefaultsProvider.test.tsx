@@ -1,4 +1,4 @@
-/** `ListDefaultsProvider`: how the tables look (`frame`, `uppercaseHeaders`). `toolbar`: ListPage.toolbar-defaults.test; `actionsDisplay`: DataTableActions.test. */
+/** `ListDefaultsProvider`: how the tables look (`frame`, `uppercaseHeaders`, `actionsHeader`). `toolbar`: ListPage.toolbar-defaults.test; `actionsDisplay`: DataTableActions.test. */
 import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -100,5 +100,35 @@ describe('uppercaseHeaders', () => {
     show(<ListDefaultsProvider uppercaseHeaders={false}>{list}</ListDefaultsProvider>)
     expect(header()).not.toHaveClass('uppercase')
     expect(header()).not.toHaveClass('tracking-wider')
+  })
+})
+
+describe('actionsHeader', () => {
+  const actionsConfig = { standard: { edit: { onClick: vi.fn() } } }
+  const lists = {
+    InfiniteList: (
+      <InfiniteList<Order>
+        columns={columns}
+        data={data}
+        actionsConfig={actionsConfig}
+        total={1}
+        isLoading={false}
+        isFetchingNextPage={false}
+        hasNextPage={false}
+        fetchNextPage={vi.fn()}
+      />
+    ),
+    DataTable: <DataTable<Order, unknown> columns={columns} data={data} actionsConfig={actionsConfig} hideToolbar />,
+  }
+
+  it.each(['InfiniteList', 'DataTable'] as const)('%s: the name of the actions column is read aloud only, or shown', name => {
+    const label = () => screen.getByRole('columnheader', { name: 'Actions' }).querySelector('span')
+    const { unmount } = show(lists[name])
+    expect(label()).toHaveClass('sr-only')
+    unmount()
+    show(<ListDefaultsProvider actionsHeader>{lists[name]}</ListDefaultsProvider>)
+    // over the actions, which sit at the right end of their cell
+    expect(label()).toHaveClass('ml-auto')
+    expect(label()).not.toHaveClass('sr-only')
   })
 })
