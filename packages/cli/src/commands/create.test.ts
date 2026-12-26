@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createApp } from './create.js'
+import { zodPaths } from './__fixtures__/zod-paths.js'
 
 describe('createApp — generated app structure', () => {
   const cwds: string[] = []
@@ -448,6 +449,15 @@ describe('template usuarios/papeis modules — compile guard', () => {
       ]) {
         cpSync(join(template, rel), join(cwd, rel), { recursive: true })
       }
+      // The screens `telamonjs add admin` copies next to them
+      for (const [kit, rel] of [
+        ['parameters/web', 'src/app/admin/parametros'],
+        ['parameters/app', 'src/lib/api/parameters-client.ts'],
+        ['invitations/web', 'src/app/admin/convites'],
+        ['invitations/app', 'src/lib/api/invitations-client.ts'],
+      ]) {
+        cpSync(join(cliRoot, 'templates/admin', kit, rel), join(cwd, rel), { recursive: true })
+      }
       mkdirSync(join(cwd, 'src', 'lib'), { recursive: true })
       writeFileSync(
         join(cwd, 'src', 'lib', 'utils.ts'),
@@ -472,7 +482,7 @@ describe('template usuarios/papeis modules — compile guard', () => {
             isolatedModules: true,
             jsx: 'preserve',
             target: 'ES2017',
-            paths: { '@/*': ['./src/*'] },
+            paths: { ...zodPaths(), '@/*': ['./src/*'] },
           },
           include: ['src/**/*.ts', 'src/**/*.tsx'],
         })

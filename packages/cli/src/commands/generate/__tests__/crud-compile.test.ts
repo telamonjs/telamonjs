@@ -38,6 +38,7 @@ import {
 } from '../templates/route-handlers.js'
 import { generateFiles } from '../crud.js'
 import { lintProject } from '../../lint/lint.js'
+import { zodPaths } from '../../__fixtures__/zod-paths.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // packages/cli/src/commands/generate/__tests__ -> packages/cli
@@ -87,7 +88,7 @@ function typeCheckGenerated(cwd: string): void {
           isolatedModules: true,
           jsx: 'preserve',
           target: 'ES2017',
-          paths: { '@/*': ['./src/*'] },
+          paths: { ...zodPaths(), '@/*': ['./src/*'] },
         },
         include: ['src/**/*.ts', 'src/**/*.tsx'],
         exclude: ['node_modules'],
@@ -299,7 +300,7 @@ describe('generate crud — compile guard', () => {
       expect(number(true).safeParse({}).success).toBe(false)
       for (const schema of [number(true, true), number(false, true)]) expect(schema.parse({})).toStrictEqual({})
       const empty = number(true).safeParse({ n: null })
-      expect(empty.error?.issues[0]).toMatchObject({ code: 'invalid_type', received: 'null' })
+      expect(empty.error?.issues[0]).toMatchObject({ code: 'invalid_type', message: expect.stringContaining('received null') })
     })
 
     it('a cleared date is never 1970: refused where required, null where optional', () => {
@@ -317,11 +318,12 @@ describe('generate crud — compile guard', () => {
         // the `date` field, a JSON body, an ISO time and FormData
         expect([day, '2024-05-01', day.toISOString(), String(day)].map(d => read(schema, d))).toEqual([day, day, day, day])
         const bad = schema.safeParse({ d: 'abc' })
-        expect(bad.error?.issues[0]).toMatchObject({ code: 'invalid_date', message: 'Invalid date' })
+        // its own code in zod 3, a wrong type in zod 4: the form says "invalid date" for both
+        expect(bad.error?.issues[0]?.message).toMatch(/^Invalid (date|input: expected date, received Date)$/)
       }
       for (const schema of [date(true), date(true, true)]) {
         expect([null, '', ' '].map(d => read(schema, d))).toEqual(['refused', 'refused', 'refused'])
-        expect(schema.safeParse({ d: null }).error?.issues[0]).toMatchObject({ code: 'invalid_type', received: 'null' })
+        expect(schema.safeParse({ d: null }).error?.issues[0]).toMatchObject({ code: 'invalid_type', message: expect.stringContaining('received null') })
       }
       for (const schema of [date(false), date(false, true)]) expect([null, ''].map(d => read(schema, d))).toEqual([null, null])
       expect(date(true).safeParse({}).success).toBe(false)

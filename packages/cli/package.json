@@ -87,7 +87,8 @@
     "rxjs": "^7.8.1",
     "sonner": "^2.0.7",
     "vitest": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "zod4": "catalog:"
   },
   "files": [
     "dist",

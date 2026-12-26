@@ -6,6 +6,7 @@
 import { execSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { zodPaths } from '../../../__fixtures__/zod-paths.js'
 
 export function typeCheckWeb(web: string): void {
   // Stand-ins for what the template app provides; the generator only imports them.
@@ -57,7 +58,7 @@ export declare const usuariosApi: { list: (params: PaginationParams) => Promise<
         jsx: 'preserve',
         target: 'ES2017',
         // the template's alias of the shared package (@acme in every fixture)
-        paths: { '@/*': ['./src/*'], '@acme/shared/*': ['../../packages/shared/src/*'] },
+        paths: { ...zodPaths(), '@/*': ['./src/*'], '@acme/shared/*': ['../../packages/shared/src/*'] },
       },
       include: ['src/**/*.ts', 'src/**/*.tsx'],
     })

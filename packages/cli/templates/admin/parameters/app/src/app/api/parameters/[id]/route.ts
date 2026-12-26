@@ -5,7 +5,12 @@ import { invalidValue, parameterSchema } from '@/lib/parameters'
 
 type Params = { params: Promise<{ id: string }> }
 
-const updateSchema = parameterSchema.partial()
+// Without the defaults of the POST: zod 4 fills them in a partial schema too, and a PATCH of the
+// description would write the type and the visibility back to them
+const { type, public: isPublic } = parameterSchema.shape
+const updateSchema = parameterSchema
+  .extend({ type: type.removeDefault(), public: isPublic.removeDefault() })
+  .partial()
 
 export async function GET(_request: NextRequest, { params }: Params) {
   const currentUser = await requirePermission('parameters.read')
