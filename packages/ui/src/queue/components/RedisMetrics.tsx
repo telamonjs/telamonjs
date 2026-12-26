@@ -21,7 +21,7 @@ import { useTelamonjsT } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
 
 function getUtilizationClassName(percent: number) {
-  if (percent >= 90) return 'border-destructive/50 bg-destructive/10 text-destructive' // Red (critical)
+  if (percent >= 90) return 'border-destructive/50 bg-destructive/10 text-red-700 dark:text-red-400' // Red (critical)
   if (percent >= 75) return 'border-orange-500/50 bg-orange-500/10 text-orange-600' // Orange (high)
   if (percent >= 50) return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-700' // Yellow (warning)
   return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600' // Green (healthy)
@@ -57,7 +57,7 @@ export default function RedisMetrics() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-sm text-destructive">
+          <div className="text-sm text-red-700 dark:text-red-400">
             {t('queue.redis.loadError')}
           </div>
         </CardContent>
@@ -168,7 +168,7 @@ export default function RedisMetrics() {
               <div
                 className={`font-medium ${
                   (metrics.rejected_connections ?? 0) > 0
-                    ? 'text-destructive'
+                    ? 'text-red-700 dark:text-red-400'
                     : 'text-muted-foreground'
                 }`}
               >

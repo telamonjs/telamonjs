@@ -1,4 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from 'react'
+import { GREY_ON_TINT } from '../utils/grey-on-tint'
 
 /** Clicks on these keep their own meaning; they never also trigger the row. */
 const INTERACTIVE = 'button, a[href], input, textarea, select'
@@ -26,8 +27,8 @@ export function isOwnRowClick(event: MouseEvent<Element>): boolean {
 export const ROW_FOCUS_CLASS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
 
-/** Background of the row shown as selected (`isRowSelected`), over the striping and the hover */
-export const SELECTED_ROW_CLASS = 'bg-primary/10 even:bg-primary/10 hover:bg-primary/15'
+/** Background of the row shown as selected (`isRowSelected`), over the striping and the hover; the grey text in it is darker, to be read on it */
+export const SELECTED_ROW_CLASS = `bg-primary/10 even:bg-primary/10 hover:bg-primary/15 ${GREY_ON_TINT}`
 
 /**
  * Keyboard access for a clickable row (or card): in the tab order, Enter or

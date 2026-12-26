@@ -127,7 +127,7 @@ export function ForgotPasswordForm({
   return (
     <form onSubmit={submit} noValidate className={cn('space-y-4', className)}>
       {failed && (
-        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-destructive', errorClassName)}>
+        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-red-700 dark:text-red-400', errorClassName)}>
           {(typeof failed !== 'boolean' && text(failed)) || t('auth.forgotError')}
         </div>
       )}

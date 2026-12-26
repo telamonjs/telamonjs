@@ -1,3 +1,5 @@
+import { GREY_ON_TINT_HOVER } from '../utils/grey-on-tint'
+
 /**
  * The look of a list, shared by `InfiniteList` and the reorderable table of `ListPage`.
  * @internal
@@ -10,7 +12,7 @@ export const LIST_LOOK = {
   header: 'sticky top-0 z-10 bg-background [&_tr]:border-b-0',
   head: 'h-8 px-3 text-xs font-medium text-muted-foreground border-b border-border/50',
   headUppercase: 'uppercase tracking-wider',
-  row: 'border-0 transition-colors hover:bg-primary/5',
+  row: `border-0 transition-colors hover:bg-primary/5 ${GREY_ON_TINT_HOVER}`,
   zebra: 'even:bg-muted/40',
   cell: 'py-1.5 px-3 text-xs whitespace-nowrap tabular-nums',
 } as const

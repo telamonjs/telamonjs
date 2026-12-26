@@ -12,7 +12,7 @@ import { useTelamonjsT } from '../../../i18n/use-t'
 import { useFormat } from '../../../i18n/use-format'
 
 function getUtilizationClassName(percent: number) {
-  if (percent >= 90) return 'border-destructive/50 bg-destructive/10 text-destructive'
+  if (percent >= 90) return 'border-destructive/50 bg-destructive/10 text-red-700 dark:text-red-400'
   if (percent >= 75) return 'border-orange-500/50 bg-orange-500/10 text-orange-600'
   if (percent >= 50) return 'border-yellow-500/50 bg-yellow-500/10 text-yellow-700'
   return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600'
@@ -45,7 +45,7 @@ export default function RedisTab() {
             <Database className="text-destructive h-5 w-5" />
             <h3 className="font-semibold">{t('queue.redis.title')}</h3>
           </div>
-          <p className="text-destructive text-sm">{t('queue.redis.loadError')}</p>
+          <p className="text-red-700 dark:text-red-400 text-sm">{t('queue.redis.loadError')}</p>
         </div>
       </div>
     )
@@ -163,7 +163,7 @@ export default function RedisTab() {
           <div
             className={`text-2xl font-bold ${
               (metrics.rejected_connections ?? 0) > 0
-                ? 'text-destructive'
+                ? 'text-red-700 dark:text-red-400'
                 : 'text-muted-foreground'
             }`}
           >

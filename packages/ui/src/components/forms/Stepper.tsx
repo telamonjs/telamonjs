@@ -76,7 +76,7 @@ export function Stepper({
                     step.status === 'current' &&
                       'bg-blue-500 border-blue-500 text-white',
                     step.status === 'error' &&
-                      'bg-red-500 border-red-500 text-white',
+                      'bg-red-600 border-red-600 text-white',
                     step.status === 'pending' &&
                       'bg-card border-border text-muted-foreground'
                   )}
@@ -153,7 +153,7 @@ export function Stepper({
                     step.status === 'current' &&
                       'bg-blue-500 border-blue-500 text-white',
                     step.status === 'error' &&
-                      'bg-red-500 border-red-500 text-white',
+                      'bg-red-600 border-red-600 text-white',
                     step.status === 'pending' &&
                       'bg-card border-border text-muted-foreground'
                   )}

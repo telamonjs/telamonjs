@@ -56,12 +56,12 @@ const openQueue = async (action: RegExp) => {
 
 const cases: [string, React.ReactNode, () => Promise<unknown>, { button: string; tinted?: string; icon: string; testId?: string }][] = [
   ['delete of a view', <ViewDialog key='v' id='1' open onOpenChange={vi.fn()} title='Order' fetchAction={async () => ({ id: '1' })} renderContent={() => <p>loaded</p>} onDelete={async () => {}} />,
-    async () => { await screen.findByText('loaded'); await click(screen.getByTestId('view-dialog-delete-button')) }, { button: 'bg-red-500', icon: 'Trash2' }],
-  ['unsaved changes', <Guarded key='g' />, () => click(screen.getByText('leave')), { button: 'bg-red-500', icon: 'AlertTriangle' }],
+    async () => { await screen.findByText('loaded'); await click(screen.getByTestId('view-dialog-delete-button')) }, { button: 'bg-red-600', icon: 'Trash2' }],
+  ['unsaved changes', <Guarded key='g' />, () => click(screen.getByText('leave')), { button: 'bg-red-600', icon: 'AlertTriangle' }],
   ['delete of a sub-list', <SubList key='s' data={[{ id: '1', code: 'A' }]} listFields={[{ header: 'Code', accessorKey: 'code' }]} deleteFn={vi.fn()} />,
-    () => click(screen.getAllByTestId('row-action-delete-1')[0]!), { button: 'bg-red-500', icon: 'Trash2' }],
+    () => click(screen.getAllByTestId('row-action-delete-1')[0]!), { button: 'bg-red-600', icon: 'Trash2' }],
   ['delete of a row', <ActionButton key='r' actionId='delete' row={{ id: '1' } as never} action={{ confirmDialog: true, label: 'Delete', handler: async () => {} }} />,
-    () => click(screen.getByRole('button')), { button: 'bg-primary', tinted: 'bg-red-500', icon: 'Trash2' }],
+    () => click(screen.getByRole('button')), { button: 'bg-primary', tinted: 'bg-red-600', icon: 'Trash2' }],
   ['bulk delete', bulk('delete', 'destructive'), () => click(screen.getByTestId('bulk-action-delete')), { button: 'bg-destructive', icon: 'Trash2' }],
   ['bulk preview', bulk('ship', undefined, true), () => click(screen.getByTestId('bulk-action-ship')), { button: 'bg-primary', icon: 'HelpCircle' }],
   ['clean of a queue', queues, () => openQueue(/Limpar/), { button: 'bg-destructive', icon: 'Trash2' }],

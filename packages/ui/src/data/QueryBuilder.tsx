@@ -372,7 +372,7 @@ function RuleEditor({ rule, fields, onChange, onRemove }: RuleEditorProps) {
         </Button>
       </div>
 
-      {error && <p className='text-xs text-destructive pl-2'>{error}</p>}
+      {error && <p className='text-xs text-red-700 dark:text-red-400 pl-2'>{error}</p>}
     </>
   )
 }

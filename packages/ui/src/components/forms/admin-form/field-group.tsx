@@ -33,7 +33,7 @@ export function renderFieldDescription(field: ResolvedFormField) {
 function renderFieldError(name: string, message: string) {
   return (
     <>
-      <p id={TEST_IDS.FORM.error(name)} className='text-sm text-red-500 mt-1'>
+      <p id={TEST_IDS.FORM.error(name)} className='text-sm text-red-700 dark:text-red-400 mt-1'>
         {message}
       </p>
       <span id={`${name}-error`} className='sr-only' role='alert'>
@@ -130,7 +130,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                       <FieldLabel name={field.name}>
                         {field.label}{' '}
                         {field.required && (
-                          <span className='text-red-500 ml-1'>*</span>
+                          <span className='text-red-700 dark:text-red-400 ml-1'>*</span>
                         )}
                       </FieldLabel>
                     )}
@@ -221,7 +221,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
             {!hasNoLabelAbove(field) && (
               <FieldLabel name={field.name}>
                 {field.label}{' '}
-                {field.required && <span className='text-red-500 ml-1'>*</span>}
+                {field.required && <span className='text-red-700 dark:text-red-400 ml-1'>*</span>}
               </FieldLabel>
             )}
             {/* aria-invalid/aria-required live on the input itself

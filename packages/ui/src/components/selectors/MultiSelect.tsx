@@ -271,7 +271,7 @@ export const MultiSelect = forwardRef<ControllerRenderProps, MultiSelectProps>(
 
     if (error) {
       return (
-        <span className='text-red-500'>
+        <span className='text-red-700 dark:text-red-400'>
           {t('business.selector.errorPrefix', { message: error })}
         </span>
       )

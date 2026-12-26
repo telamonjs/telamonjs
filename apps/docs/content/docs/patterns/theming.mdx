@@ -29,6 +29,12 @@ override the library's classes: a token change reaches every component that uses
 Values are bare HSL channels (`H S% L%`), with no `hsl()` wrapper: the preset adds it and
 Tailwind's opacity modifiers (`bg-muted/30`) work on top.
 
+**Contrast.** Keep 4.5:1 between each color and its text: `--primary` and `--primary-foreground`,
+`--destructive` and `--destructive-foreground`, `--muted` and `--muted-foreground`. Under the pointer the
+primary button is 90% of `--primary`, too light for its text when the color is light already (a mid blue with
+white text). Set `--primary-hover` to a darker one, for example `--primary-hover: 221 83% 46%`.
+`--destructive` is a background: the library writes its error messages in its own red.
+
 ---
 
 ## Tokens the shell uses

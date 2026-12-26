@@ -84,7 +84,7 @@ function WizardStepFields({
             {!hasNoLabelAbove(field) && (
               <FieldLabel name={field.name}>
                 {field.label}{' '}
-                {field.required && <span className='text-red-500 ml-1'>*</span>}
+                {field.required && <span className='text-red-700 dark:text-red-400 ml-1'>*</span>}
               </FieldLabel>
             )}
             <AdminFormRenderer
@@ -102,7 +102,7 @@ function WizardStepFields({
             />
             {renderFieldDescription(field)}
             {error?.message && (
-              <p className='text-sm text-red-500 mt-1' role='alert'>
+              <p className='text-sm text-red-700 dark:text-red-400 mt-1' role='alert'>
                 {error.message}
               </p>
             )}

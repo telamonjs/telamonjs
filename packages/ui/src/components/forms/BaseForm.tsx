@@ -299,7 +299,7 @@ const FieldRenderer = memo<FieldRendererProps>(({ field, form, id }) => {
   if (!renderer) {
     return (
       <div key={field.name}>
-        <p className='text-sm text-red-500'>
+        <p className='text-sm text-red-700 dark:text-red-400'>
           Field type "{field.type}" not found in registry
         </p>
       </div>

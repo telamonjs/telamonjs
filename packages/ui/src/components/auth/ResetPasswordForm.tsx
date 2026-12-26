@@ -159,7 +159,7 @@ export function ResetPasswordForm({
   if (error?.code && tokenErrorCodes.includes(error.code)) {
     return (
       <div className={cn('space-y-4', className)}>
-        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-destructive', errorClassName)}>
+        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-red-700 dark:text-red-400', errorClassName)}>
           <p>{error.message}</p>
           <p>{t('auth.resetRequestNewLink')}</p>
         </div>
@@ -174,7 +174,7 @@ export function ResetPasswordForm({
   return (
     <form onSubmit={submit} noValidate className={cn('space-y-4', className)}>
       {error && (
-        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-destructive', errorClassName)}>
+        <div role='alert' className={cn('rounded-md bg-destructive/10 p-3 text-sm text-red-700 dark:text-red-400', errorClassName)}>
           {error.message}
         </div>
       )}

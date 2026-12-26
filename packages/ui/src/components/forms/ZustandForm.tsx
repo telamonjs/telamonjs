@@ -132,7 +132,7 @@ const FieldRenderer: React.FC<{
           name={field.name}
           className={cn(
             field.required &&
-              "after:content-['*'] after:text-red-500 after:ml-1"
+              "after:content-['*'] after:text-red-700 after:dark:text-red-400 after:ml-1"
           )}
         >
           {text(field.label)}
@@ -161,7 +161,7 @@ const FieldRenderer: React.FC<{
         })}
       </div>
 
-      {showError && <p className='text-sm text-red-500'>{error}</p>}
+      {showError && <p className='text-sm text-red-700 dark:text-red-400'>{error}</p>}
     </div>
   )
 })

@@ -209,7 +209,7 @@ function AskAddress({ editor, label, current, onApply, onRemove, ...button }: As
           }}
         />
         {refused && (
-          <p id={`${id}-error`} role='alert' className='text-sm text-red-500'>
+          <p id={`${id}-error`} role='alert' className='text-sm text-red-700 dark:text-red-400'>
             {t('form.addressRefused')}
           </p>
         )}

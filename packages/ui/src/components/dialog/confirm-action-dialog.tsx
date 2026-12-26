@@ -483,7 +483,7 @@ export function ConfirmActionDialog({
                         <Label id={`${id}-label`} htmlFor={input.type === 'radio' ? undefined : id}>
                           {text(input.label)}
                           {input.required && (
-                            <span aria-hidden='true' className='text-destructive'>
+                            <span aria-hidden='true' className='text-red-700 dark:text-red-400'>
                               {' *'}
                             </span>
                           )}
@@ -568,7 +568,7 @@ export function ConfirmActionDialog({
                             id={errorId}
                             data-state={asError ? 'error' : 'hint'}
                             className={
-                              asError ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+                              asError ? 'text-sm text-red-700 dark:text-red-400' : 'text-sm text-muted-foreground'
                             }
                           >
                             {text(message)}
@@ -588,7 +588,7 @@ export function ConfirmActionDialog({
             <p
               role='alert'
               data-testid='confirm-action-error'
-              className='text-sm text-destructive'
+              className='text-sm text-red-700 dark:text-red-400'
             >
               {error}
             </p>
@@ -612,9 +612,9 @@ export function ConfirmActionDialog({
               'max-md:h-11',
               plainConfirm?.className ??
                 (variant === 'destructive'
-                  ? 'bg-red-500 text-white hover:bg-red-600'
+                  ? 'bg-red-600 text-white hover:bg-red-700'
                   : variant === 'success'
-                    ? 'bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600'
+                    ? 'bg-green-700 text-white hover:bg-green-800'
                     : '')
             )}
             onClick={handleConfirm}

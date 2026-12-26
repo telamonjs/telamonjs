@@ -734,7 +734,7 @@ function AreaPanel({
               aria-pressed={configMode === config}
               onClick={() => onConfigModeChange(config)}
               className={cn(
-                'h-7 rounded text-xs font-medium text-muted-foreground transition-colors',
+                'h-7 rounded text-xs font-medium text-foreground/70 transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 configMode === config && 'bg-background text-foreground shadow-sm'
               )}

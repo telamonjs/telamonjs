@@ -240,7 +240,7 @@ export function BulkActionsToolbar<TData>({
   return (
     <>
       <div className='flex items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50'>
-        <span className='text-sm font-medium text-muted-foreground'>
+        <span className='text-sm font-medium text-foreground/70'>
           {t('list.itemsSelected', { count: selectedCount })}
         </span>
 
@@ -356,7 +356,7 @@ export function BulkActionsToolbar<TData>({
                   </div>
                 )}
                 {runnable.length === 0 && (
-                  <p className='text-sm text-destructive'>
+                  <p className='text-sm text-red-700 dark:text-red-400'>
                     {t('list.bulkPreviewAllBlocked')}
                   </p>
                 )}

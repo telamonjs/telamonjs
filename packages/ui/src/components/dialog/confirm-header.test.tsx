@@ -51,7 +51,7 @@ describe('ConfirmActionDialog header', () => {
     it('iconColor changes the header, never the button', () => {
       show({ icon: 'Truck', variant: 'destructive', iconColor: 'amber' })
       expect(circle()).toHaveClass('bg-amber-600')
-      expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-red-500')
+      expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-red-600')
     })
 
     it('has the title and the subtitle in it, and the description below', () => {

@@ -10,6 +10,7 @@ import { SubRowContext } from './row-expand'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps, rowLinkProps } from './row-click'
 import { RowLinkAnchor } from './row-link-anchor'
 import { useRowNavigate } from './use-row-navigate'
+import { GREY_ON_TINT } from '../utils/grey-on-tint'
 
 /** Columns the library adds: never the title or the indented cell of a sub-row. */
 const SPECIAL = ['reorder', 'select', 'expand', 'actions']
@@ -96,7 +97,7 @@ export function SubRow({ label, onClick, href, cells, children }: SubRowProps) {
 
   const first = columns.find(c => !SPECIAL.includes(c.id))
   return (
-    <tr className={cn('bg-primary/5 transition-colors', clickable, clickable && 'hover:bg-primary/10')} {...props}>
+    <tr className={cn('bg-primary/5 transition-colors', GREY_ON_TINT, clickable, clickable && 'hover:bg-primary/10')} {...props}>
       {cells ? (
         columns.map((column, index) => (
           <TableCell key={column.id} className={cn(cellClass(column), column === first && 'pl-8')} style={columnWidth(column.columnDef)}>

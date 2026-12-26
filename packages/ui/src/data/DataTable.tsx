@@ -653,7 +653,7 @@ export function DataTable<TData, TValue>({
         {error ? (
           <div className='flex h-32 items-center justify-center'>
             <div className='text-center'>
-              <p className='text-sm text-destructive'>
+              <p className='text-sm text-red-700 dark:text-red-400'>
                 {errorTitle ?? t('dialog.loadDataError')}
               </p>
               <p className='text-xs text-muted-foreground'>{error}</p>

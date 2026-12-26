@@ -311,7 +311,7 @@ export function ImpersonationDialog({
           )}
 
           {searchError && (
-            <p role='alert' className='py-6 text-center text-sm text-destructive'>
+            <p role='alert' className='py-6 text-center text-sm text-red-700 dark:text-red-400'>
               {searchError}
             </p>
           )}
@@ -374,7 +374,7 @@ export function ImpersonationDialog({
         </div>
 
         {confirmError && (
-          <p role='alert' className='shrink-0 text-sm text-destructive'>
+          <p role='alert' className='shrink-0 text-sm text-red-700 dark:text-red-400'>
             {confirmError}
           </p>
         )}

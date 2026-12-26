@@ -46,6 +46,7 @@ import {
 } from '../row-expand'
 import { OpenRow } from '../row-expand-parts'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { GREY_ON_TINT_HOVER } from '../../utils/grey-on-tint'
 
 export interface TableDesktopViewProps<TData> {
   table: TanStackTable<TData>
@@ -142,7 +143,7 @@ export function TableDesktopView<TData>({
         className={cn(
           listLook
             ? cn(LIST_LOOK.row, LIST_LOOK.zebra, 'group', row.getIsSelected() && SELECTED_ROW_CLASS)
-            : 'border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group',
+            : cn('border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group', GREY_ON_TINT_HOVER),
           rowClass,
           (handleRowClick || href) && cn('cursor-pointer', ROW_FOCUS_CLASS)
         )}

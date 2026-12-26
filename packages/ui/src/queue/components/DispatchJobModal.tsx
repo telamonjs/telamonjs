@@ -321,7 +321,7 @@ export default function DispatchJobModal({
                     placeholder='{"rotaId": "..."}'
                   />
                   {jsonError && (
-                    <p className="text-xs text-red-500 flex items-center gap-1">
+                    <p className="text-xs text-red-700 dark:text-red-400 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
                       {jsonError}
                     </p>
@@ -337,7 +337,7 @@ export default function DispatchJobModal({
                       >
                         {field.name}
                         {field.required && (
-                          <span className="text-red-500">*</span>
+                          <span className="text-red-700 dark:text-red-400">*</span>
                         )}
                       </label>
                       {field.description && (

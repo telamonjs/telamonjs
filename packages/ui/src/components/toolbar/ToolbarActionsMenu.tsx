@@ -154,7 +154,7 @@ export function ToolbarActionsMenu({
               className={cn(
                 'lg:hidden',
                 action.variant === 'destructive' &&
-                  'text-destructive focus:text-destructive'
+                  'text-red-700 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400'
               )}
             >
               {action.icon &&

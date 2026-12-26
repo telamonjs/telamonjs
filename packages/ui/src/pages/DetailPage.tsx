@@ -298,7 +298,7 @@ export function DetailPage({
     return (
       <div className='flex items-center justify-center min-h-[400px]'>
         <div className='text-center space-y-4'>
-          <div className='text-destructive'>
+          <div className='text-red-700 dark:text-red-400'>
             <Info className='h-8 w-8 mx-auto' />
           </div>
           <div>

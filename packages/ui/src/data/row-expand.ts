@@ -14,6 +14,7 @@ import { ExpandHeader } from './datatable/actions-header'
 import { getEntityLabel } from '../components/data/entity-label'
 import { useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
+import { GREY_ON_TINT } from '../utils/grey-on-tint'
 
 /**
  * Rows that open in place: the `expand` prop of `InfiniteList` and `DataTable`,
@@ -47,8 +48,8 @@ export interface RowExpandConfig<T> {
   rowLabel?: (row: T) => I18nText | undefined
 }
 
-/** Background of an open row, over the striping and the hover. @internal */
-export const OPEN_ROW_CLASS = 'bg-primary/10 hover:bg-primary/15'
+/** Background of an open row, over the striping and the hover; the grey text in it is darker, to be read on it. @internal */
+export const OPEN_ROW_CLASS = `bg-primary/10 hover:bg-primary/15 ${GREY_ON_TINT}`
 
 /** @internal */
 export interface RowExpandState<T> {

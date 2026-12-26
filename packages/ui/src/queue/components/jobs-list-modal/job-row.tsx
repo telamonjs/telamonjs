@@ -88,7 +88,7 @@ export const JobRow = memo(function JobRow({
               </span>
             )}
             {status === 'failed' && job.failedReason && (
-              <span className='flex items-center gap-1 text-red-500 min-w-0'>
+              <span className='flex items-center gap-1 text-red-700 dark:text-red-400 min-w-0'>
                 <AlertCircle className='h-3 w-3 flex-shrink-0' />
                 <span className='truncate'>{job.failedReason.slice(0, 30)}</span>
               </span>

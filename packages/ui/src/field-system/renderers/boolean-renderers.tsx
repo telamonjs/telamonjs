@@ -39,7 +39,7 @@ export const BooleanRenderer: FieldRenderer = {
           <span className='min-w-0 space-y-0.5'>
             <span className='block text-sm font-medium leading-snug'>
               {field.label}
-              {field.required && <span className='ml-1 text-red-500'>*</span>}
+              {field.required && <span className='ml-1 text-red-700 dark:text-red-400'>*</span>}
             </span>
             {field.description && (
               <span id={descriptionId} className='block text-xs text-muted-foreground'>

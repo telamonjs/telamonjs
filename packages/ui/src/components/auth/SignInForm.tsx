@@ -409,7 +409,7 @@ export function SignInForm({
         <div
           role='alert'
           className={cn(
-            'rounded-md bg-destructive/10 p-3 text-sm text-destructive',
+            'rounded-md bg-destructive/10 p-3 text-sm text-red-700 dark:text-red-400',
             typeof errorClassName === 'function' ? errorClassName(errorCode) : errorClassName
           )}
         >

@@ -96,7 +96,7 @@ export const RadioField = forwardRef<HTMLDivElement, RadioFieldProps>(({ field, 
 
   if (error) {
     return (
-      <p role='alert' className='text-sm text-destructive'>
+      <p role='alert' className='text-sm text-red-700 dark:text-red-400'>
         {t('business.selector.errorPrefix', { message: error })}
       </p>
     )

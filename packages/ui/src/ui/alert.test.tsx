@@ -30,7 +30,7 @@ describe('Alert', () => {
 
     it('default and destructive keep their look', () => {
       render(<Alert variant='destructive'>Failed</Alert>)
-      expect(screen.getByRole('alert')).toHaveClass('text-destructive')
+      expect(screen.getByRole('alert')).toHaveClass('text-red-700')
     })
   })
 

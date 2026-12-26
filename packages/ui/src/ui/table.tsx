@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { cn } from '../utils'
+import { GREY_ON_TINT_HOVER } from '../utils/grey-on-tint'
 
 const Table = React.forwardRef<
   HTMLTableElement,
@@ -61,6 +62,7 @@ const TableRow = React.forwardRef<
     ref={ref}
     className={cn(
       'border-b transition-colors hover:bg-muted/100 data-[state=selected]:bg-muted',
+      GREY_ON_TINT_HOVER,
       className
     )}
     {...props}

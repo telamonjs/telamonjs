@@ -611,7 +611,7 @@ const SubListComponent = <
         library={{
           deletes: true,
           plainConfirm: {
-            className: 'gap-1 bg-red-500 text-white hover:bg-red-600',
+            className: 'gap-1 bg-red-600 text-white hover:bg-red-700',
             icon: <Trash2 className='h-4 w-4' />,
           },
         }}

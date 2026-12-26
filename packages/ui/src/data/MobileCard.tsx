@@ -397,7 +397,7 @@ export function MobileCardImpl<TData, TValue = unknown>({
                       action.onClick(data)
                     }}
                     className={
-                      action.variant === 'destructive' ? 'text-destructive' : ''
+                      action.variant === 'destructive' ? 'text-red-700 dark:text-red-400' : ''
                     }
                   >
                     {action.label}

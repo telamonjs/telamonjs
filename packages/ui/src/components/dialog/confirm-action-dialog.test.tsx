@@ -179,7 +179,7 @@ describe('ConfirmActionDialog', () => {
 
     it("variant 'success' paints the confirm button green", () => {
       setup({ variant: 'success' })
-      expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-green-600')
+      expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-green-700')
     })
 
     it('falls back to the localized title and buttons', () => {
@@ -531,7 +531,7 @@ describe('ConfirmActionDialog', () => {
         expect(screen.getByTestId('modal-cancel')).toHaveTextContent('Keep')
         expect(dialog).toHaveTextContent('Item A-12')
         expect(dialog.querySelector('[data-slot=confirm-header] .bg-amber-600')).not.toBeNull()
-        expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-red-500')
+        expect(screen.getByTestId('modal-confirm')).toHaveClass('bg-red-600')
       } finally {
         spy.mockRestore()
       }

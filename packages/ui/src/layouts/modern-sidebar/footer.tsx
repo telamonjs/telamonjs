@@ -215,7 +215,7 @@ export function SidebarDesktopFooter({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={onSignOut}
-                className='cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive outline-none ring-0'
+                className='cursor-pointer text-red-700 focus:bg-destructive/10 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400 outline-none ring-0'
               >
                 <LogOut className='mr-2 h-4 w-4' />
                 <span>{t('shell.signOut')}</span>
@@ -323,7 +323,7 @@ export function SidebarMobileFooter({
                   setMobileOpen(false)
                   onSignOut?.()
                 }}
-                className='cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive outline-none ring-0'
+                className='cursor-pointer text-red-700 focus:bg-destructive/10 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400 outline-none ring-0'
               >
                 <LogOut className='mr-2 h-4 w-4' />
                 <span>{t('shell.signOut')}</span>
