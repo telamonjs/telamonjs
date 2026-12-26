@@ -248,6 +248,8 @@ describe('generate module — monorepo API', () => {
     expect(harness).not.toContain('loadEnvFile(')
     expect(harness).toContain("import { config } from 'dotenv'\n")
     expect(harness).toMatch(/\nconfig\(\{ path: resolve\(__dirname, '\.\.\/\.\.\/\.\.\/\.env'\), quiet: true \}\)\n/)
+    // .env.example leaves the secret empty: an unset one and an empty one both take the test's
+    expect(harness).toContain("process.env.NEXTAUTH_SECRET ||= 'integration-test-secret'\n")
     // a value import at the top would build the client before the env is loaded (imports run first)
     expect(harness).toContain("import type { PrismaService } from '../src/common/prisma/prisma.service'\n")
     expect(harness).toContain("const { PrismaService } = await import('../src/common/prisma/prisma.service')\n")

@@ -43,7 +43,7 @@ export const describeIntegration = process.env.TEST_INTEGRATION === '1' ? descri
 // the root .env, into the process.env Jest gives each test file (process.loadEnvFile
 // writes the real environment, which Jest does not pass on); a variable already set wins
 config({ path: resolve(__dirname, '../../../.env'), quiet: true })
-process.env.NEXTAUTH_SECRET ??= 'integration-test-secret'
+process.env.NEXTAUTH_SECRET ||= 'integration-test-secret'
 jest.setTimeout(30_000)
 
 /** Boots AppModule as main.ts does (pipe, filter, prefix), on a random port. */
