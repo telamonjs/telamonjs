@@ -364,7 +364,7 @@ describe('ViewPortalDialog', () => {
       await screen.findByTestId('field-nome')
 
       await user.click(
-        screen.getByRole('button', { name: /cancelar formulário/i })
+        screen.getByRole('button', { name: 'Cancelar' })
       )
 
       expect(await screen.findByTestId('view-dados')).toBeInTheDocument()

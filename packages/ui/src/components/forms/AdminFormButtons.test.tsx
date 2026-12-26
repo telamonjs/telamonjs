@@ -210,34 +210,15 @@ describe('AdminFormButtons', () => {
 
   // 5. Accessibility
   describe('Accessibility', () => {
-    it('has proper ARIA labels on cancel button', () => {
-      render(<AdminFormButtons isPending={false} />)
-
-      const cancelButton = screen.getByRole('button', { name: /cancelar/i })
-      expect(cancelButton).toHaveAttribute('aria-label', 'Cancelar formulário')
-    })
-
-    it('has proper ARIA labels on submit button when not pending', () => {
-      render(<AdminFormButtons isPending={false} />)
-
-      const submitButton = screen.getByRole('button', { name: /salvar/i })
-      expect(submitButton).toHaveAttribute('aria-label', 'Salvar formulário')
-    })
-
-    it('a label of its own is the name: what a voice user reads is what the button answers to', () => {
-      const { rerender } = render(<AdminFormButtons isPending={false} submitLabel='Criar' cancelLabel='Voltar' />)
-      expect(screen.getByRole('button', { name: 'Criar' })).toHaveAttribute('type', 'submit')
+    it('the visible text is the name: what a voice user reads is what the button answers to', () => {
+      const { rerender } = render(<AdminFormButtons isPending={false} />)
+      expect(screen.getByRole('button', { name: 'Salvar' })).toHaveAttribute('type', 'submit')
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+      rerender(<AdminFormButtons isPending={false} submitLabel='Criar' cancelLabel='Voltar' />)
+      expect(screen.getByRole('button', { name: 'Criar' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument()
-      rerender(<AdminFormButtons isPending={false} submitLabel='Salvar' cancelLabel='Cancelar' />)
-      expect(screen.getByRole('button', { name: 'Salvar formulário' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Cancelar formulário' })).toBeInTheDocument()
-    })
-
-    it('has proper ARIA labels on submit button when pending', () => {
-      render(<AdminFormButtons isPending={true} />)
-
-      const submitButton = screen.getByRole('button', { name: /salvando/i })
-      expect(submitButton).toHaveAttribute('aria-label', 'Salvando formulário')
+      rerender(<AdminFormButtons isPending />)
+      expect(screen.getByRole('button', { name: 'Salvando...' })).toBeInTheDocument()
     })
 
     it('has aria-busy on submit button when pending', () => {

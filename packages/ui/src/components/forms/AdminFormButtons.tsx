@@ -54,7 +54,7 @@ export interface AdminFormButtonsProps {
  *
  * **Features:**
  * - Loading states with spinner
- * - Accessibility (ARIA labels, busy state)
+ * - Accessibility (the visible text is the name, busy state)
  * - Test IDs for E2E testing
  * - Default cancel behavior (window.history.back)
  * - Customizable labels
@@ -98,9 +98,6 @@ export const AdminFormButtons = memo(function AdminFormButtons({
   const handleCancel = onCancel || (() => window.history.back())
   const resolvedSubmitLabel = submitLabel || t('common.save')
   const resolvedCancelLabel = cancelLabel || t('common.cancel')
-  // The longer names only over the text they contain: any other label is the name itself
-  const submitName = resolvedSubmitLabel === t('common.save') ? t('form.saveForm') : undefined
-  const cancelName = resolvedCancelLabel === t('common.cancel') ? t('form.cancelForm') : undefined
   const mainPending = isPending && pressed === undefined
   const row = extraLabels.length
     ? // Phone: equal buttons, on another line when the labels do not fit (as the portal footer)
@@ -119,7 +116,6 @@ export const AdminFormButtons = memo(function AdminFormButtons({
           disabled={isPending}
           className='h-10 px-6 gap-2'
           data-testid={TEST_IDS.FORM.CANCEL}
-          aria-label={cancelName}
         >
           <X className='h-4 w-4' />
           {resolvedCancelLabel}
@@ -148,7 +144,6 @@ export const AdminFormButtons = memo(function AdminFormButtons({
         loading={mainPending}
         className={fullWidth ? 'h-10 flex-1 gap-2' : 'h-10 px-6 gap-2'}
         data-testid={TEST_IDS.FORM.SUBMIT}
-        aria-label={mainPending ? t('form.savingForm') : submitName}
         aria-busy={mainPending}
       >
         {mainPending ? (

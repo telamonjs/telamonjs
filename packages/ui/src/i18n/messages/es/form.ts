@@ -11,9 +11,6 @@ export const form = {
   stepOf: 'Pestaña {step} de {total}',
   fieldsAriaLabel: 'Campos del formulario',
   create: 'Crear',
-  cancelForm: 'Cancelar formulario',
-  saveForm: 'Guardar formulario',
-  savingForm: 'Guardando formulario',
 
   fillRequiredFields: 'Complete todos los campos obligatorios',
   submitSuccess: '¡Formulario enviado con éxito!',

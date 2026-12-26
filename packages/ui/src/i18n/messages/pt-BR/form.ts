@@ -9,9 +9,6 @@ export const form = {
   stepOf: 'Aba {step} de {total}',
   fieldsAriaLabel: 'Campos do formulário',
   create: 'Criar',
-  cancelForm: 'Cancelar formulário',
-  saveForm: 'Salvar formulário',
-  savingForm: 'Salvando formulário',
 
   // Wizard
   fillRequiredFields: 'Preencha todos os campos obrigatórios',

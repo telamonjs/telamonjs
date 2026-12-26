@@ -293,7 +293,7 @@ describe('CreateDialog (characterization)', () => {
       const user = userEvent.setup()
       const onOpenChange = vi.fn()
       render(<CreateDialog<Entity> {...baseProps} sections={oneSection} onOpenChange={onOpenChange} />)
-      await user.click(screen.getByRole('button', { name: /cancelar formulário/i }))
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }))
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
 
@@ -302,7 +302,7 @@ describe('CreateDialog (characterization)', () => {
       const onOpenChange = vi.fn()
       render(<CreateDialog<Entity> {...baseProps} sections={oneSection} onOpenChange={onOpenChange} />)
       await user.type(await screen.findByTestId('field-name'), 'x')
-      await user.click(screen.getByRole('button', { name: /cancelar formulário/i }))
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }))
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(screen.getByText('Descartar alterações?')).toBeInTheDocument()
       await user.click(screen.getByTestId('alert-dialog-action'))
@@ -651,7 +651,7 @@ describe('EditDialog (characterization)', () => {
     )
 
     await screen.findByTestId('field-name')
-    await user.click(screen.getByRole('button', { name: /salvar formulário/i }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalled()
@@ -673,7 +673,7 @@ describe('EditDialog (characterization)', () => {
     )
 
     await screen.findByTestId('field-name')
-    await user.click(screen.getByRole('button', { name: /salvar formulário/i }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(onSubmitValues).toHaveBeenCalledTimes(1))
     const [values, context] = onSubmitValues.mock.calls[0]
@@ -700,7 +700,7 @@ describe('EditDialog (characterization)', () => {
 
       await screen.findByTestId('field-name')
       await user.click(
-        screen.getByRole('button', { name: /cancelar formulário/i })
+        screen.getByRole('button', { name: 'Cancelar' })
       )
 
       expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -720,7 +720,7 @@ describe('EditDialog (characterization)', () => {
 
       await screen.findByTestId('field-name')
       await user.click(
-        screen.getByRole('button', { name: /cancelar formulário/i })
+        screen.getByRole('button', { name: 'Cancelar' })
       )
 
       expect(onOpenChange).toHaveBeenCalledTimes(1)
@@ -743,7 +743,7 @@ describe('EditDialog (characterization)', () => {
       await user.type(input, 'x')
 
       await user.click(
-        screen.getByRole('button', { name: /cancelar formulário/i })
+        screen.getByRole('button', { name: 'Cancelar' })
       )
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(screen.getByText('Descartar alterações?')).toBeInTheDocument()
@@ -767,7 +767,7 @@ describe('EditDialog (characterization)', () => {
       const input = await screen.findByTestId('field-name')
       await user.type(input, 'x')
       await user.click(
-        screen.getByRole('button', { name: /cancelar formulário/i })
+        screen.getByRole('button', { name: 'Cancelar' })
       )
 
       await user.click(screen.getByTestId('alert-dialog-cancel'))

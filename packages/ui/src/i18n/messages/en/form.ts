@@ -11,9 +11,6 @@ export const form = {
   stepOf: 'Tab {step} of {total}',
   fieldsAriaLabel: 'Form fields',
   create: 'Create',
-  cancelForm: 'Cancel form',
-  saveForm: 'Save form',
-  savingForm: 'Saving form',
 
   fillRequiredFields: 'Fill in all required fields',
   submitSuccess: 'Form submitted successfully!',
