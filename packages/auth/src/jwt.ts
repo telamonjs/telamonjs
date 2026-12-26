@@ -26,7 +26,7 @@ export function resolveTokenConfig(
   config?: TokenConfig
 ): Required<TokenConfig> {
   const secret =
-    config?.secret ?? process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
+    config?.secret || process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
   if (!secret) {
     throw new Error('AUTH_SECRET or NEXTAUTH_SECRET must be defined')
   }

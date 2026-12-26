@@ -114,6 +114,12 @@ describe('encode/decodeSessionToken', () => {
     expect(resolveTokenConfig().secret).toBe('from-auth-env')
     expect(resolveTokenConfig().salt).toBe(DEFAULT_SALT)
   })
+
+  it('an empty AUTH_SECRET does not hide NEXTAUTH_SECRET', () => {
+    process.env.AUTH_SECRET = ''
+    process.env.NEXTAUTH_SECRET = 'from-nextauth-env'
+    expect(resolveTokenConfig().secret).toBe('from-nextauth-env')
+  })
 })
 
 describe('payloadToAuthUser', () => {
