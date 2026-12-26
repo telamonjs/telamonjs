@@ -37,7 +37,7 @@ const AlertDialogContent = React.forwardRef<
 >(({ className, onCloseAutoFocus, ...props }, ref) => {
   const { openerMarker, ...returnFocus } = useReturnFocus(onCloseAutoFocus)
   return (
-    <AlertDialogPortal container={typeof document !== 'undefined' ? document.body : undefined}>
+    <AlertDialogPortal>
       <AlertDialogOverlay>{openerMarker}</AlertDialogOverlay>
       <AlertDialogPrimitive.Content
         ref={ref}
