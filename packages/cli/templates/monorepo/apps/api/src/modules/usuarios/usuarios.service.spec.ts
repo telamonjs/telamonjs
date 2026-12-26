@@ -1,7 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common'
+import { plainToInstance } from 'class-transformer'
 import { UsuariosService } from './usuarios.service'
 import type { PrismaService } from '../../common/prisma/prisma.service'
 import type { AuthUser } from '../../common/guards/jwt-auth.guard'
+import { CreateUsuarioDto } from './dto/create-usuario.dto'
+import { UpdateUsuarioDto } from './dto/update-usuario.dto'
 
 // Holds users.read and users.write, not the admin role
 const actor = {
@@ -82,6 +85,31 @@ describe('UsuariosService', () => {
     await expect(service.create({ name: 'A', email: 'a@a.com', password: '12345' }, actor)).rejects.toThrow(
       ConflictException
     )
+  })
+
+  it('create() and update() answer 409 when another request takes the email between the check and the write', async () => {
+    const prisma = makePrisma()
+    const refused = Object.assign(new Error('unique constraint'), { code: 'P2002' })
+    ;(prisma.client.user.create as jest.Mock).mockRejectedValue(refused)
+    ;(prisma.client.user.update as jest.Mock).mockRejectedValue(refused)
+    const findUnique = prisma.client.user.findUnique as jest.Mock
+    const service = new UsuariosService(prisma)
+
+    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'other' })
+    await expect(service.create({ name: 'A', email: 'a@a.com', password: '12345' }, actor)).rejects.toThrow(ConflictException)
+    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'other' })
+    await expect(service.update('u2', { email: 'a@a.com' }, actor)).rejects.toThrow(ConflictException)
+
+    // the email is free: another unique refused the write, and the exception filter answers it
+    findUnique.mockResolvedValue(null)
+    await expect(service.create({ name: 'A', email: 'a@a.com', password: '12345' }, actor)).rejects.toBe(refused)
+    await expect(service.update('u2', { name: 'A' }, actor)).rejects.toBe(refused)
+  })
+
+  it('the DTOs trim the email and put it in lower case, as the sign-in looks it up', () => {
+    expect(plainToInstance(CreateUsuarioDto, { email: ' A@X.com ' }).email).toBe('a@x.com')
+    expect(plainToInstance(UpdateUsuarioDto, { email: ' A@X.com ' }).email).toBe('a@x.com')
+    expect(plainToInstance(UpdateUsuarioDto, {}).email).toBeUndefined()
   })
 
   it('create() refuses a role beyond the actor (the admin role) and creates nothing', async () => {

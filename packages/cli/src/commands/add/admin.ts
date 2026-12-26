@@ -465,6 +465,9 @@ function patchAuditedRoutes(plan: Plan, root: string): void {
   const marker = "from '@/lib/audit'"
   const api = (rel: string) => join(root, 'src/app/api', rel)
   const manual = (what: string) => `call audit() from src/lib/audit.ts after ${what}`
+  // The end of the user's update: the 409 of the email, or the write itself in an app generated before it
+  const updated = '  if (!usuario) return conflict()\n'
+  const written = plan.read(api('usuarios/[id]/route.ts'))?.includes(updated) ? updated : '    include,\n  })\n'
 
   plan.patch(
     api('usuarios/route.ts'),
@@ -489,7 +492,7 @@ function patchAuditedRoutes(plan: Plan, root: string): void {
         '  const before = await prisma.user.findUnique({ where: { id }, include })\n'
       ),
       after(
-        '    include,\n  })\n',
+        written,
         "\n  await audit(request, currentUser, {\n    action: active === false ? 'DEACTIVATE' : active && before?.active === false ? 'ACTIVATE' : 'UPDATE',\n    entityType: 'usuarios',\n    entityId: id,\n    before: before ? { ...before, roleIds: before.roles.map(({ role }) => role.id) } : undefined,\n    changes: parsed.data,\n  })\n"
       ),
     ],

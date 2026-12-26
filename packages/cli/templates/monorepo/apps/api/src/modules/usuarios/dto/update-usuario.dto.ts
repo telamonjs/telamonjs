@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer'
 import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator'
 import { MIN_PASSWORD_LENGTH } from '{{scope}}/shared/domain/password-policy'
 
@@ -7,6 +8,8 @@ export class UpdateUsuarioDto {
   name?: string
 
   @IsOptional()
+  // Stored as the sign-in looks it up: `A@x.com` and `a@x.com` are one account
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   email?: string
 

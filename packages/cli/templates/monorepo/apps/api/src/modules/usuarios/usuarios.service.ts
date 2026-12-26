@@ -75,18 +75,28 @@ export class UsuariosService {
     if (!(await canGrant(client, currentUser, { roleIds: dto.roleIds }))) {
       throw new ForbiddenException('You can only grant roles and permissions you hold')
     }
-    const existing = await client.user.findUnique({ where: { email: dto.email } })
-    if (existing) throw new ConflictException('This email is already in use')
+    const assertEmailFree = async () => {
+      if (await client.user.findUnique({ where: { email: dto.email } })) {
+        throw new ConflictException('This email is already in use')
+      }
+    }
+    await assertEmailFree()
 
     const { roleIds = [], password, ...data } = dto
-    const usuario = await client.user.create({
-      data: {
-        ...data,
-        password: await hashPassword(password),
-        roles: { create: roleIds.map((roleId) => ({ roleId })) },
-      },
-      include,
-    })
+    const usuario = await client.user
+      .create({
+        data: {
+          ...data,
+          password: await hashPassword(password),
+          roles: { create: roleIds.map((roleId) => ({ roleId })) },
+        },
+        include,
+      })
+      .catch(async (error: unknown) => {
+        // Taken since the check above, by a request at the same time: the unique index refused this one
+        await assertEmailFree()
+        throw error
+      })
     return serialize(usuario)
   }
 
@@ -102,30 +112,35 @@ export class UsuariosService {
     if (!(await canGrant(client, currentUser, { roleIds: [...held.map(({ roleId }) => roleId), ...(dto.roleIds ?? [])] }))) {
       throw new ForbiddenException('You can only grant roles and permissions you hold')
     }
-    if (dto.email) {
-      const existing = await client.user.findUnique({ where: { email: dto.email } })
-      if (existing && existing.id !== id) {
-        throw new ConflictException('This email is already in use by another user')
-      }
+    const assertEmailFree = async () => {
+      const holder = dto.email ? await client.user.findUnique({ where: { email: dto.email } }) : null
+      if (holder && holder.id !== id) throw new ConflictException('This email is already in use by another user')
     }
+    await assertEmailFree()
 
     const { password, roleIds, active, ...rest } = dto
     const now = new Date()
-    const usuario = await client.user.update({
-      where: { id },
-      data: {
-        ...rest,
-        // New password: every open session ends, like a deactivation
-        ...(password ? { password: await hashPassword(password), sessionsRevokedAt: now } : {}),
-        // New roles: the user's token goes stale and is refreshed on the next request
-        ...(roleIds
-          ? { roles: { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) }, accessChangedAt: now }
-          : {}),
-        // Deactivated: every open session ends
-        ...(active === undefined ? {} : { active, ...(active ? {} : { sessionsRevokedAt: now }) }),
-      },
-      include,
-    })
+    const usuario = await client.user
+      .update({
+        where: { id },
+        data: {
+          ...rest,
+          // New password: every open session ends, like a deactivation
+          ...(password ? { password: await hashPassword(password), sessionsRevokedAt: now } : {}),
+          // New roles: the user's token goes stale and is refreshed on the next request
+          ...(roleIds
+            ? { roles: { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) }, accessChangedAt: now }
+            : {}),
+          // Deactivated: every open session ends
+          ...(active === undefined ? {} : { active, ...(active ? {} : { sessionsRevokedAt: now }) }),
+        },
+        include,
+      })
+      .catch(async (error: unknown) => {
+        // Taken since the check above, by a request at the same time: the unique index refused this one
+        await assertEmailFree()
+        throw error
+      })
     return serialize(usuario)
   }
 }

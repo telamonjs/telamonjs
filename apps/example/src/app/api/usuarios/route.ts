@@ -9,7 +9,8 @@ import { canGrant } from '@/rbac'
 
 const createSchema = z.object({
   name: z.string().min(1),
-  email: z.string().email(),
+  // Stored as the sign-in looks it up: `A@x.com` and `a@x.com` are one account
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
   roleIds: z.array(z.string()).default([]),
   active: z.boolean().default(true),
@@ -83,20 +84,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'You can only grant roles and permissions you hold' }, { status: 403 })
   }
 
-  const existing = await prisma.user.findUnique({ where: { email: parsed.data.email } })
-  if (existing) {
-    return NextResponse.json({ message: 'This email is already in use' }, { status: 409 })
-  }
-
   const { roleIds, password, ...data } = parsed.data
-  const usuario = await prisma.user.create({
-    data: {
-      ...data,
-      password: await hashPassword(password),
-      roles: { create: roleIds.map((roleId) => ({ roleId })) },
-    },
-    include,
-  })
+  const emailTaken = async () => (await prisma.user.findUnique({ where: { email: data.email } })) !== null
+  const conflict = () => NextResponse.json({ message: 'This email is already in use' }, { status: 409 })
+  if (await emailTaken()) return conflict()
+
+  const usuario = await prisma.user
+    .create({
+      data: {
+        ...data,
+        password: await hashPassword(password),
+        roles: { create: roleIds.map((roleId) => ({ roleId })) },
+      },
+      include,
+    })
+    .catch(async (error: unknown) => {
+      // Taken since the check above, by a request at the same time: the unique index refused this one
+      if (await emailTaken()) return null
+      throw error
+    })
+  if (!usuario) return conflict()
 
   return NextResponse.json(serialize(usuario), { status: 201 })
 }

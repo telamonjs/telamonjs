@@ -9,7 +9,8 @@ import { canGrant } from '@/rbac'
 
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  // Stored as the sign-in looks it up: `A@x.com` and `a@x.com` are one account
+  email: z.string().trim().toLowerCase().email().optional(),
   password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`).optional(),
   roleIds: z.array(z.string()).optional(),
   active: z.boolean().optional(),
@@ -71,36 +72,41 @@ export async function PATCH(
     return NextResponse.json({ message: 'You can only grant roles and permissions you hold' }, { status: 403 })
   }
 
-  if (parsed.data.email) {
-    const existing = await prisma.user.findUnique({ where: { email: parsed.data.email } })
-    if (existing && existing.id !== id) {
-      return NextResponse.json(
-        { message: 'This email is already in use by another user' },
-        { status: 409 }
-      )
-    }
+  const { email } = parsed.data
+  const emailTaken = async () => {
+    const holder = email ? await prisma.user.findUnique({ where: { email } }) : null
+    return holder !== null && holder.id !== id
   }
+  const conflict = () => NextResponse.json({ message: 'This email is already in use by another user' }, { status: 409 })
+  if (await emailTaken()) return conflict()
 
   const { password, roleIds, active, ...rest } = parsed.data
   const now = new Date()
-  const usuario = await prisma.user.update({
-    where: { id },
-    data: {
-      ...rest,
-      // New password: every open session ends, like a deactivation
-      ...(password ? { password: await hashPassword(password), sessionsRevokedAt: now } : {}),
-      // New roles: the user's token goes stale and is refreshed on the next request
-      ...(roleIds
-        ? {
-            roles: { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) },
-            accessChangedAt: now,
-          }
-        : {}),
-      // Deactivated: every open session ends
-      ...(active === undefined ? {} : { active, ...(active ? {} : { sessionsRevokedAt: now }) }),
-    },
-    include,
-  })
+  const usuario = await prisma.user
+    .update({
+      where: { id },
+      data: {
+        ...rest,
+        // New password: every open session ends, like a deactivation
+        ...(password ? { password: await hashPassword(password), sessionsRevokedAt: now } : {}),
+        // New roles: the user's token goes stale and is refreshed on the next request
+        ...(roleIds
+          ? {
+              roles: { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) },
+              accessChangedAt: now,
+            }
+          : {}),
+        // Deactivated: every open session ends
+        ...(active === undefined ? {} : { active, ...(active ? {} : { sessionsRevokedAt: now }) }),
+      },
+      include,
+    })
+    .catch(async (error: unknown) => {
+      // Taken since the check above, by a request at the same time: the unique index refused this one
+      if (await emailTaken()) return null
+      throw error
+    })
+  if (!usuario) return conflict()
 
   return NextResponse.json(serialize(usuario))
 }

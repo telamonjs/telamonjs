@@ -388,6 +388,28 @@ describe('addAdmin', () => {
       expect(snapshot(app)).toEqual(before)
     })
 
+    it("audits the user's update after its 409, and right after the write in an app generated before that", () => {
+      const rel = 'src/app/api/usuarios/[id]/route.ts'
+      const older = [
+        "import { requirePermission } from '@/lib/auth'",
+        '  const { password, roleIds, active, ...rest } = parsed.data',
+        '  const usuario = await prisma.user.update({',
+        '    include,',
+        '  })',
+        '',
+        '  return NextResponse.json(serialize(usuario))',
+        '',
+      ].join('\n')
+      const auditedAfter = (line: string) => expect(read(app, rel)).toContain(`${line}\n\n  await audit(request, currentUser, {`)
+
+      addAdmin('audit', { cwd: app })
+      auditedAfter('  if (!usuario) return conflict()')
+
+      writeFileSync(join(app, rel), older)
+      expect(addAdmin('audit', { cwd: app }).warnings).toEqual([])
+      auditedAfter('    include,\n  })')
+    })
+
     it('warns instead of patching a route handler that no longer matches the template', () => {
       const path = join(app, 'src/app/api/roles/route.ts')
       const edited = read(app, 'src/app/api/roles/route.ts').replace('return NextResponse.json(role, { status: 201 })', 'return Response.json(role)')

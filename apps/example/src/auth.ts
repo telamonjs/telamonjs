@@ -53,7 +53,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const user = await prisma.user.findUnique({
           where: {
-            email: credentials.email as string,
+            // As the users API stores it
+            email: String(credentials.email).trim().toLowerCase(),
           },
         })
 

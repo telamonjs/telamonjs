@@ -6,6 +6,7 @@
  * the packages the CLI doesn't install are faked; `src/rbac.ts` is the
  * template's own.
  */
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
@@ -73,12 +74,13 @@ const state = vi.hoisted(() => {
 const tenant = vi.hoisted(() => vi.fn<() => Promise<string>>())
 
 type JwtCallback = (args: { token: Record<string, unknown>; user?: object }) => Promise<Record<string, unknown> | null>
-type AuthConfig = { callbacks: { jwt: JwtCallback } }
+type Authorize = (credentials: Record<string, unknown>) => Promise<{ id: string } | null>
+type AuthConfig = { callbacks: { jwt: JwtCallback }; providers: { authorize: Authorize }[] }
 
 vi.mock('@/lib/prisma', () => ({ prisma: state.prisma }))
 vi.mock('@/lib/auth', () => ({ requirePermission: vi.fn(async () => state.actor) }))
 vi.mock('@/rbac', async () => await import('../../templates/app/src/rbac'))
-vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(async () => 'hashed') } }))
+vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(async () => 'hashed'), compare: vi.fn(async () => true) } }))
 vi.mock('@/password', async () => await import('../../templates/app/src/password'))
 vi.mock('@/lib/password-policy', async () => await import('../../templates/app/src/lib/password-policy'))
 vi.mock('@telamonjs/data', async () => ({
@@ -119,6 +121,8 @@ const json = (method: string, body?: unknown, headers?: Record<string, string>) 
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+/** What Prisma throws when a write breaks a unique index. */
+const uniqueViolation = () => Object.assign(new Error('unique constraint'), { code: 'P2002' })
 const params = <T extends object>(value: T) => ({ params: Promise.resolve(value) })
 
 /** users.write, roles.write and invitations.write, but no admin role and no roles.read/users.write-free power. */
@@ -166,9 +170,63 @@ describe('POST /api/usuarios', () => {
     const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: 'long-enough', roleIds: ['r-viewer'] }))
     expect(res.status).toBe(201)
   })
+
+  it('stores the email trimmed and in lower case, and looks for a duplicate the same way', async () => {
+    const res = await usuarios.POST(json('POST', { name: 'X', email: ' X@App.Test ', password: 'long-enough' }))
+    expect(res.status).toBe(201)
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'x@app.test' } })
+    expect(prisma.user.create.mock.calls[0][0].data.email).toBe('x@app.test')
+  })
+
+  it('409 when another request takes the email between the check and the insert', async () => {
+    prisma.user.create.mockRejectedValue(uniqueViolation())
+    prisma.user.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ id: 'u-other' })
+    const res = await usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: 'long-enough' }))
+    expect([res.status, await res.json()]).toEqual([409, { message: 'This email is already in use' }])
+  })
+
+  it('any other failure of the insert goes on (a role repeated in the body breaks another unique)', async () => {
+    prisma.user.create.mockRejectedValue(uniqueViolation())
+    await expect(usuarios.POST(json('POST', { name: 'X', email: 'x@app.test', password: 'long-enough' }))).rejects.toThrow('unique constraint')
+  })
+})
+
+describe('sign-in: authorize() of src/auth.ts', () => {
+  it('finds the account whatever the capitals and the spaces typed', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', email: 'x@app.test', active: true, password: 'hashed' })
+    const user = await state.authConfig.providers[0].authorize({ email: ' X@App.Test ', password: 'long-enough' })
+    expect(user?.id).toBe('u1')
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'x@app.test' } })
+  })
+
+  it('the monorepo looks the account up the same way', () => {
+    const lookup = (file: string) =>
+      /async authorize[\s\S]*?!user\.active/.exec(readFileSync(new URL(`../../templates/${file}`, import.meta.url), 'utf-8'))?.[0]
+    expect(lookup('monorepo/apps/web-overlay/src/auth.ts')).toBe(lookup('app/src/auth.ts'))
+  })
 })
 
 describe('PATCH /api/usuarios/[id]', () => {
+  it('stores the email trimmed and in lower case', async () => {
+    const res = await usuario.PATCH(json('PATCH', { email: ' X@App.Test ' }), params({ id: 'u-target' }))
+    expect(res.status).toBe(200)
+    expect(prisma.user.update.mock.calls[0][0].data.email).toBe('x@app.test')
+  })
+
+  it('409 when another request takes the email between the check and the update', async () => {
+    prisma.user.update.mockRejectedValue(uniqueViolation())
+    prisma.user.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ id: 'u-other' })
+    const res = await usuario.PATCH(json('PATCH', { email: 'x@app.test' }), params({ id: 'u-target' }))
+    expect([res.status, await res.json()]).toEqual([409, { message: 'This email is already in use by another user' }])
+  })
+
+  it('any other failure of the update goes on', async () => {
+    prisma.user.update.mockRejectedValue(uniqueViolation())
+    prisma.user.findUnique.mockResolvedValue({ id: 'u-target' })
+    await expect(usuario.PATCH(json('PATCH', { email: 'x@app.test' }), params({ id: 'u-target' }))).rejects.toThrow('unique constraint')
+    await expect(usuario.PATCH(json('PATCH', { name: 'X' }), params({ id: 'u-target' }))).rejects.toThrow('unique constraint')
+  })
+
   it('403 when the new roles exceed the actor (admin role)', async () => {
     const res = await usuario.PATCH(json('PATCH', { roleIds: ['r-admin'] }), params({ id: 'u-target' }))
     expect(res.status).toBe(403)
