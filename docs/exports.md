@@ -644,6 +644,7 @@ Types:
 - `RichSelectorRemoteSource` (type)
 - `RichSelectorSingleProps` (type)
 - `RichSelectorValue` (type)
+- `RichTextEditorHandle` (type)
 - `RichTextEditorProps` (type)
 - `RowExpandConfig` (type)
 - `RowGroupConfig` (type)

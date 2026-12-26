@@ -146,6 +146,15 @@ export interface FormField<TValue = unknown> {
   ) => Promise<string> | ((id: string, file: File) => Promise<string>)
   path?: string
   /**
+   * `richtext` fields: uploads an image pasted, dropped or chosen in the toolbar, and resolves to
+   * its address. Default: the toolbar asks for the address of an image
+   */
+  onUploadImage?: (file: File) => Promise<string>
+  /** `fileupload` fields, and `richtext` with `onUploadImage`: the types taken (`'image/png,.pdf'`) */
+  accept?: string
+  /** `fileupload` fields, and `richtext` with `onUploadImage`: the largest file, in bytes. Default: 10 MB */
+  maxSize?: number
+  /**
    * `file` fields: turns the stored value (e.g. a storage key) into the URL
    * the download button opens — sync or async (signed URL). Default: opens
    * the stored value as is. Only http(s), blob: and relative URLs are opened

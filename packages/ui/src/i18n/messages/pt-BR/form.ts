@@ -62,6 +62,13 @@ export const form = {
   selectLabel: 'Selecione {label}',
   richTextPlaceholder: 'Digite o conteúdo...',
   richTextEditor: 'Editor de texto',
+  linkAddress: 'Endereço do link',
+  imageAddress: 'Endereço da imagem',
+  removeLink: 'Remover link',
+  addressRefused: 'Este endereço não é aceito',
+  uploadingImages:
+    '{count, plural, one {Enviando # imagem…} other {Enviando # imagens…}}',
+  uploadImageError: 'Não foi possível enviar {name}',
   svgPlaceholder: 'Insira o código SVG...',
   colorTextLabel: '{label} (texto)',
   colorEmpty: 'Nenhuma cor escolhida',

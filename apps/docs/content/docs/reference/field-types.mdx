@@ -102,6 +102,28 @@ Every field also accepts `name`, `label`, `type`, `required`, `description`, `pl
 | `'svg'` | Special | SVG upload/preview |
 | `'space'` | Special | Layout spacer (renders no input) |
 
+### Images in a `richtext`
+
+The image button of the toolbar asks for an address. With `onUploadImage` it opens the files, and images can
+also be pasted and dropped into the text, several at once:
+
+```tsx
+{
+  name: 'body',
+  label: 'Body',
+  type: 'richtext',
+  onUploadImage: file => filesApi.upload(file).then(saved => saved.url),
+  accept: 'image/png,image/jpeg', // default: image/*
+  maxSize: 2 * 1024 * 1024, // default: 10 MB
+}
+```
+
+- The text stays free while it uploads, with a note where the images will go. The note is not in the value: a form saved
+  meanwhile goes without them.
+- A rejection takes the note away and shows a toast with the name of the file and the message of the error.
+- It may answer a `blob:` address (`URL.createObjectURL(file)`), for an app that uploads when it saves: the editor
+  shows it, and the app swaps the addresses in the HTML before it sends it.
+
 ---
 
 ## Masks

@@ -16,6 +16,15 @@ describe('sanitize-html', () => {
     }
   })
 
+  it('keeps the blob: address of an image, and of nothing else', async () => {
+    const { sanitizeRichText, sanitizeSvg } = await import('./sanitize-html')
+    const image = '<img src="blob:https://acme.com/1">'
+    expect(sanitizeRichText(image)).toBe(image)
+    expect(sanitizeRichText('<a href="blob:https://acme.com/1">x</a>')).toBe('<a>x</a>')
+    expect(sanitizeRichText('<img src="javascript:alert(1)">')).toBe('<img>')
+    expect(sanitizeSvg(image)).toBe('<img>')
+  })
+
   it('fails closed without a DOM (SSR): returns an empty string, never the raw input', async () => {
     vi.stubGlobal('window', undefined)
     vi.resetModules()

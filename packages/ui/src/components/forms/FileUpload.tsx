@@ -34,6 +34,7 @@ import { Progress } from '../../ui/progress'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { NO_LIMIT, fileProblem, formatFileSize, readableAccept } from './file-rules'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
 import { MissingETagError, uploadMultipart, type PresignedUpload } from './multipart-upload'
 
@@ -102,52 +103,6 @@ interface ExistingFile {
 
 // Union type to accept both
 type FileItem = FileWithPreview | ExistingFile
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
-}
-
-/** A `maxSize` from here on (`Number.MAX_SAFE_INTEGER`, `Infinity`) is how apps say "no limit". */
-const NO_LIMIT = 1024 ** 4
-
-/** MIME subtypes whose extension is not the subtype itself (`application/pdf` is PDF). */
-const MIME_EXTENSION: Record<string, string> = {
-  jpeg: 'JPG',
-  plain: 'TXT',
-  markdown: 'MD',
-  mpeg: 'MP3',
-  quicktime: 'MOV',
-  msword: 'DOC',
-  'vnd.ms-excel': 'XLS',
-  'vnd.ms-powerpoint': 'PPT',
-  'vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
-  'vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
-  'vnd.openxmlformats-officedocument.presentationml.presentation': 'PPTX',
-  'vnd.oasis.opendocument.text': 'ODT',
-  'vnd.oasis.opendocument.spreadsheet': 'ODS',
-  'x-zip-compressed': 'ZIP',
-}
-
-const isAnyType = (type: string) => type === '*/*' || type === '*'
-
-/** `accept` as people read it (`PDF, JPG, images`); `undefined` when it accepts any type. */
-function readableAccept(accept: string | undefined, t: ReturnType<typeof useTelamonjsT>): string | undefined {
-  const types = (accept ?? '').split(',').map(a => a.trim()).filter(Boolean)
-  if (types.length === 0 || types.some(isAnyType)) return undefined
-  const names = types.map(type => {
-    if (type.startsWith('.')) return type.slice(1).toUpperCase()
-    if (type === 'image/*') return t('form.typeImages')
-    if (type === 'video/*') return t('form.typeVideos')
-    if (type === 'audio/*') return t('form.typeAudio')
-    if (type === 'video/mpeg') return 'MPEG'
-    const subtype = type.slice(type.indexOf('/') + 1).toLowerCase()
-    return MIME_EXTENSION[subtype] ?? subtype.replace(/^x-|\+.*$/g, '').toUpperCase()
-  })
-  return [...new Set(names)].join(', ')
-}
 
 // Derives `files` state from the `value` prop. Returns `undefined` when the
 // value doesn't match a recognized shape, meaning the caller should leave
@@ -397,40 +352,7 @@ export function FileUpload({
     }
   }
 
-  const validateFile = useCallback(
-    (file: File): string | undefined => {
-      // Check file size
-      if (maxSize && file.size > maxSize) {
-        return t('form.uploadMax', { size: formatFileSize(maxSize) })
-      }
-
-      // Check file type
-      if (accept) {
-        const acceptedTypes = accept.split(',').map(a => a.trim())
-        const fileType = file.type
-        const fileExt = `.${file.name.split('.').pop()?.toLowerCase()}`
-
-        const isAccepted = acceptedTypes.some(type => {
-          if (isAnyType(type)) return true
-          if (type.startsWith('.')) {
-            return fileExt === type.toLowerCase()
-          }
-          if (type.endsWith('/*')) {
-            const category = type.split('/')[0]
-            return fileType.startsWith(category + '/')
-          }
-          return fileType === type
-        })
-
-        if (!isAccepted) {
-          return t('form.uploadInvalidType', { accept: accepted ?? accept })
-        }
-      }
-
-      return undefined
-    },
-    [maxSize, accept, accepted, t]
-  )
+  const validateFile = useCallback((file: File) => fileProblem(file, { accept, maxSize }, t), [maxSize, accept, t])
 
   const processFiles = useCallback(
     (newFiles: FileList | File[]) => {

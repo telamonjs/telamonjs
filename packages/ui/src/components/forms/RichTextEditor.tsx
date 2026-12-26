@@ -14,10 +14,10 @@
 
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useEditor, EditorContent, Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Link from '@tiptap/extension-link'
+import Link, { isAllowedUri } from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import { Table } from '@tiptap/extension-table'
 import { TableRow } from '@tiptap/extension-table-row'
@@ -42,18 +42,24 @@ import {
   Table as TableIcon,
   Minus,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
+import { Label } from '../../ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { Separator } from '../../ui/separator'
 import { cn } from '../../utils'
 import { sanitizeRichText } from '../../utils/sanitize-html'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { fileProblem } from './file-rules'
+import { UploadPlaces, insertUploads } from './rich-text-uploads'
 
 export interface RichTextEditorProps {
   /** Current HTML content */
   value?: string
   /** Callback when content changes */
   onChange?: (html: string) => void
-  /** Placeholder text */
+  /** Shown while the editor is empty. Default: a localized "Type the content..." */
   placeholder?: string
   /** Disable editing */
   disabled?: boolean
@@ -63,8 +69,18 @@ export interface RichTextEditorProps {
   showToolbar?: boolean
   /** Class name for container */
   className?: string
-  /** Enable image upload */
+  /** Images: a button in the toolbar, that asks for an address or, with `onUploadImage`, for files */
   enableImages?: boolean
+  /**
+   * Uploads an image and resolves to its address (a `blob:` one too, for an app that uploads when it
+   * saves). With it the button opens the files, and images can be pasted and dropped. Meanwhile the
+   * editor stays free, and a rejection is told in a toast. Without it, the button asks for an address.
+   */
+  onUploadImage?: (file: File) => Promise<string>
+  /** With `onUploadImage`: the images it takes, as in `FileUpload`. Default: `image/*` */
+  accept?: string
+  /** With `onUploadImage`: the largest image, in bytes, as in `FileUpload`. Default: 10 MB */
+  maxSize?: number
   /** Enable table support */
   enableTables?: boolean
   /**
@@ -79,28 +95,31 @@ export interface RichTextEditorProps {
   'aria-labelledby'?: string
 }
 
-interface ToolbarButtonProps {
-  icon: React.ReactNode
-  title: string
-  onClick: () => void
-  isActive?: boolean
-  disabled?: boolean
+/** What an app does to the text from outside the editor (`ref`), at the cursor. */
+export interface RichTextEditorHandle {
+  /** Puts the text as it is: `<` is a `<`, and a line break a line break */
+  insertText: (text: string) => void
+  /** Puts formatted text, sanitized like `value` */
+  insertHtml: (html: string) => void
 }
 
-function ToolbarButton({
-  icon,
-  title,
-  onClick,
-  isActive = false,
-  disabled = false,
-}: ToolbarButtonProps) {
+interface ToolbarButtonProps extends Omit<React.ComponentPropsWithoutRef<typeof Button>, 'title'> {
+  icon: React.ReactNode
+  title: string
+  isActive?: boolean
+}
+
+const ToolbarButton = React.forwardRef<HTMLButtonElement, ToolbarButtonProps>(function ToolbarButton(
+  { icon, title, isActive = false, ...props },
+  ref
+) {
   return (
     <Button
+      {...props}
+      ref={ref}
       type='button'
       variant={isActive ? 'default' : 'ghost'}
       size='sm'
-      onClick={onClick}
-      disabled={disabled}
       title={title}
       aria-label={title}
       className='h-8 w-8 p-0'
@@ -108,33 +127,138 @@ function ToolbarButton({
       {icon}
     </Button>
   )
+})
+
+/** `acme.com` is a page of Acme, not of this app; an e-mail opens a message. */
+const withScheme = (address: string) => {
+  if (/^([a-z][a-z\d+.-]*:|[/#?.])/i.test(address)) return address
+  return /^[^\s/@]+@[^\s/@]+$/.test(address) ? `mailto:${address}` : `https://${address}`
+}
+
+interface AskAddressProps extends Pick<ToolbarButtonProps, 'icon' | 'title' | 'isActive'> {
+  editor: Editor
+  label: string
+  /** The address there is under the cursor */
+  current?: () => string
+  onApply: (address: string) => void
+  onRemove?: () => void
+}
+
+/** A button of the toolbar that asks for an address */
+function AskAddress({ editor, label, current, onApply, onRemove, ...button }: AskAddressProps) {
+  const t = useTelamonjsT()
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [found, setFound] = useState('')
+  const [address, setAddress] = useState('')
+  const [refused, setRefused] = useState(false)
+
+  const change = (next: boolean) => {
+    if (next) {
+      const now = current?.() ?? ''
+      setFound(now)
+      setAddress(now)
+    }
+    setRefused(false)
+    setOpen(next)
+  }
+  const apply = () => {
+    const url = withScheme(address.trim())
+    if (!address.trim() || !isAllowedUri(url)) return setRefused(true)
+    onApply(url)
+    setOpen(false)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={change}>
+      <PopoverTrigger asChild>
+        <ToolbarButton {...button} />
+      </PopoverTrigger>
+      <PopoverContent
+        align='start'
+        collisionPadding={8}
+        aria-label={button.title}
+        className='w-80 max-w-[calc(100vw-2rem)] space-y-2'
+        onCloseAutoFocus={e => {
+          // Back to the text, where the next thing is typed
+          e.preventDefault()
+          if (!editor.isDestroyed) editor.commands.focus()
+        }}
+      >
+        <Label htmlFor={id}>{label}</Label>
+        <Input
+          id={id}
+          value={address}
+          placeholder='https://'
+          inputMode='url'
+          autoComplete='off'
+          aria-invalid={refused || undefined}
+          aria-describedby={refused ? `${id}-error` : undefined}
+          onChange={e => {
+            setAddress(e.target.value)
+            setRefused(false)
+          }}
+          onKeyDown={e => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            apply()
+          }}
+        />
+        {refused && (
+          <p id={`${id}-error`} role='alert' className='text-sm text-red-500'>
+            {t('form.addressRefused')}
+          </p>
+        )}
+        <div className='flex justify-end gap-2'>
+          {onRemove && found && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              data-testid='rich-text-remove-link'
+              onClick={() => {
+                onRemove()
+                setOpen(false)
+              }}
+            >
+              {t('form.removeLink')}
+            </Button>
+          )}
+          <Button type='button' size='sm' data-testid='rich-text-apply-address' onClick={apply}>
+            {t('common.apply')}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 interface ToolbarProps {
   editor: Editor
   enableImages?: boolean
   enableTables?: boolean
+  accept: string
+  /** With uploads: takes the files chosen */
+  onFiles?: (files: File[]) => void
 }
 
 function Toolbar({
   editor,
   enableImages = true,
   enableTables = true,
+  accept,
+  onFiles,
 }: ToolbarProps) {
   const t = useTelamonjsT()
+  const filesRef = useRef<HTMLInputElement>(null)
 
-  const addLink = () => {
-    const url = window.prompt('Enter URL:')
-    if (url) {
-      editor.chain().focus().setLink({ href: url }).run()
-    }
-  }
-
-  const addImage = () => {
-    const url = window.prompt('Enter image URL:')
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run()
-    }
+  const setLink = (href: string) => {
+    const { empty } = editor.state.selection
+    // With nothing to turn into a link, the address is the text
+    if (empty && !editor.isActive('link')) {
+      const text = href.replace(/^(https?:\/\/|mailto:)/, '')
+      editor.commands.insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] })
+    } else editor.chain().extendMarkRange('link').setLink({ href }).run()
   }
 
   const addTable = () => {
@@ -230,21 +354,47 @@ function Toolbar({
       <Separator orientation='vertical' className='mx-1 h-6' />
 
       {/* Special */}
-      <ToolbarButton
+      <AskAddress
+        editor={editor}
         icon={<LinkIcon className='h-4 w-4' />}
         title={t('form.toolbar.insertLink')}
-        aria-label={t('form.toolbar.insertLink')}
-        onClick={addLink}
+        label={t('form.linkAddress')}
         isActive={editor.isActive('link')}
+        current={() => String(editor.getAttributes('link').href ?? '')}
+        onApply={setLink}
+        onRemove={() => editor.chain().extendMarkRange('link').unsetLink().run()}
       />
 
-      {enableImages && (
-        <ToolbarButton
+      {enableImages && !onFiles && (
+        <AskAddress
+          editor={editor}
           icon={<ImageIcon className='h-4 w-4' />}
           title={t('form.toolbar.insertImage')}
-          aria-label={t('form.toolbar.insertImage')}
-          onClick={addImage}
+          label={t('form.imageAddress')}
+          onApply={src => editor.commands.setImage({ src })}
         />
+      )}
+      {enableImages && onFiles && (
+        <>
+          <ToolbarButton
+            icon={<ImageIcon className='h-4 w-4' />}
+            title={t('form.toolbar.insertImage')}
+            aria-label={t('form.toolbar.insertImage')}
+            onClick={() => filesRef.current?.click()}
+          />
+          <input
+            ref={filesRef}
+            type='file'
+            multiple
+            hidden
+            accept={accept}
+            onChange={e => {
+              onFiles([...(e.target.files ?? [])])
+              // The same file again is a change too
+              e.target.value = ''
+            }}
+          />
+        </>
       )}
 
       {enableTables && (
@@ -285,28 +435,72 @@ function Toolbar({
   )
 }
 
-export function RichTextEditor({
+/** The images among `files`; none when they are only a picture of the text that comes with them */
+const imagesOf = (data: DataTransfer | null, onlyFiles: boolean): File[] => {
+  const html = onlyFiles ? '' : (data?.getData('text/html') ?? '')
+  // A spreadsheet or a document pastes its text, and an image of it
+  if (html && new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim()) return []
+  return [...(data?.files ?? [])].filter(file => file.type.startsWith('image/'))
+}
+
+// The extension marks the empty paragraph and leaves the drawing to the page
+const PLACEHOLDER =
+  '[&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted-foreground [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]'
+
+export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEditorProps>(function RichTextEditor({
   value = '',
   onChange,
-  placeholder = 'Start typing...',
+  placeholder,
   disabled = false,
   minHeight = 200,
   showToolbar = true,
   className,
   enableImages = true,
   enableTables = true,
+  onUploadImage,
+  accept = 'image/*',
+  maxSize = 10 * 1024 * 1024,
   sanitize = true,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
-}: RichTextEditorProps) {
+}, ref) {
   const t = useTelamonjsT()
+  const [uploading, setUploading] = useState(0)
   // Sanitize incoming HTML at the boundary unless the consumer opts out.
   const sanitizeValue = React.useCallback(
     (html: string) => (sanitize ? sanitizeRichText(html) : html),
     [sanitize]
   )
 
-  const editor = useEditor({
+  const uploadFiles = async (target: Editor, files: File[], pos: number) => {
+    if (!onUploadImage) return
+    const failed = (file: File, why: unknown) =>
+      toast.error(t('form.uploadImageError', { name: file.name }), {
+        description: why instanceof Error ? why.message : typeof why === 'string' ? why : undefined,
+      })
+    const fine = files.filter(file => {
+      const problem = fileProblem(file, { accept, maxSize }, t)
+      if (problem) failed(file, problem)
+      return !problem
+    })
+    if (fine.length === 0) return
+    setUploading(count => count + fine.length)
+    await insertUploads(target, fine, pos, {
+      upload: onUploadImage,
+      text: t('form.uploadingImages', { count: fine.length }),
+      failed,
+    })
+    setUploading(count => count - fine.length)
+  }
+  const takesFiles = enableImages && !disabled && onUploadImage
+  const take = (data: DataTransfer | null, pos: number | undefined, dropped: boolean) => {
+    const images = takesFiles && editor ? imagesOf(data, dropped) : []
+    if (!editor || images.length === 0 || pos === undefined) return false
+    void uploadFiles(editor, images, pos)
+    return true
+  }
+
+  const editor: Editor | null = useEditor({
     immediatelyRender: false,
     extensions: [
       // StarterKit 3 bundles Link; ours (configured below) replaces it —
@@ -318,7 +512,7 @@ export function RichTextEditor({
           class: 'text-primary underline',
         },
       }),
-      ...(enableImages ? [Image] : []),
+      ...(enableImages ? [Image, UploadPlaces] : []),
       ...(enableTables
         ? [
             Table.configure({
@@ -330,10 +524,13 @@ export function RichTextEditor({
           ]
         : []),
       Placeholder.configure({
-        placeholder,
+        placeholder: placeholder ?? t('form.richTextPlaceholder'),
       }),
     ],
     editorProps: {
+      handlePaste: (view, event) => take(event.clipboardData, view.state.selection.to, false),
+      handleDrop: (view, event, _slice, moved) =>
+        !moved && take(event.dataTransfer, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos, true),
       attributes: {
         // `role` is set here because ProseMirror only applies its own default when
         // no custom attributes are given: adding the label alone left a bare
@@ -378,6 +575,21 @@ export function RichTextEditor({
     }
   }, [disabled, editor])
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertText: text =>
+        editor?.commands.insertContent(
+          text.split('\n').flatMap((line, i) => [
+            ...(i > 0 ? [{ type: 'hardBreak' }] : []),
+            ...(line ? [{ type: 'text', text: line }] : []),
+          ])
+        ),
+      insertHtml: html => editor?.commands.insertContent(sanitizeValue(html)),
+    }),
+    [editor, sanitizeValue]
+  )
+
   if (!editor) {
     return null
   }
@@ -395,14 +607,23 @@ export function RichTextEditor({
           editor={editor}
           enableImages={enableImages}
           enableTables={enableTables}
+          accept={accept}
+          onFiles={
+            onUploadImage ? files => void uploadFiles(editor, files, editor.state.selection.to) : undefined
+          }
         />
       )}
 
       <EditorContent
         editor={editor}
-        className='prose prose-sm max-w-none p-4 focus:outline-none dark:prose-invert'
+        className={cn('prose prose-sm max-w-none p-4 focus:outline-none dark:prose-invert', PLACEHOLDER)}
         style={{ minHeight }}
       />
+      {onUploadImage && (
+        <p role='status' className='sr-only'>
+          {uploading > 0 && t('form.uploadingImages', { count: uploading })}
+        </p>
+      )}
     </div>
   )
-}
+})

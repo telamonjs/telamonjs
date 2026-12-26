@@ -22,7 +22,7 @@
  * `scripts/check-lazy-deps.mjs`, so importing it statically here is fine.
  */
 
-import DOMPurify from 'dompurify'
+import DOMPurify, { type UponSanitizeAttributeHook } from 'dompurify'
 
 /** True only where a real DOM exists (browser/jsdom). DOMPurify needs a window. */
 const canSanitize = typeof window !== 'undefined'
@@ -44,18 +44,25 @@ export function sanitizeSvg(input: string): string {
   })
 }
 
+/** An image runs nothing, and only the page itself makes a `blob:`. A link to one is a page: refused. */
+const keepImageBlob: UponSanitizeAttributeHook = (node, data) => {
+  if (node.nodeName === 'IMG' && data.attrName === 'src' && /^blob:/i.test(data.attrValue)) data.forceKeepAttr = true
+}
+
 /**
  * Sanitize a rich-text HTML string for the set of tags/attributes the
  * TipTap-based `RichTextEditor` produces (paragraphs, marks, links, lists,
  * headings, images, tables, code/blockquote/hr).
  *
  * Strips `<script>` and event-handler attributes while preserving benign
- * formatting. `target`/`rel` on links and safe `img` attributes are kept.
+ * formatting. `target`/`rel` on links and safe `img` attributes are kept, with
+ * a `blob:` address too: a picture the app shows before it uploads it.
  */
 export function sanitizeRichText(input: string): string {
   if (!input) return ''
   if (!canSanitize) return ''
-  return DOMPurify.sanitize(input, {
+  DOMPurify.addHook('uponSanitizeAttribute', keepImageBlob)
+  const clean = DOMPurify.sanitize(input, {
     ALLOWED_TAGS: [
       // block
       'p',
@@ -123,4 +130,6 @@ export function sanitizeRichText(input: string): string {
     // DOMPurify already forbids javascript: URIs by default; keep links safe.
     ALLOW_DATA_ATTR: false,
   })
+  DOMPurify.removeHook('uponSanitizeAttribute', keepImageBlob)
+  return clean
 }

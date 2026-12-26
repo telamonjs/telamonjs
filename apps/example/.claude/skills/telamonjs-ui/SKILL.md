@@ -409,6 +409,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   calls `useDialogDirty(dirty)`, and `false` once saved. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
   with `onDirtyChange={guard.setDirty}` and `{guard.dialog}`; never a `beforeunload` or `popstate` listener of your own.
   Its Save button goes in the page header with `formId='x' hideButtons` on the form and `<Button type='submit' form='x'>` in `actions`.
+- **Rich text**: images are uploaded with `onUploadImage: file => Promise<url>` on the `richtext` field (button, paste and drop);
+  a button that inserts a text at the cursor uses the `ref` of `RichTextEditorLazy` (`insertText`, `insertHtml`), never TipTap directly.
 - **Test what a form sends** with `submittedValues(config.form, typed)` from `@telamonjs/ui/testing`: `{ values }` or `{ errors }`,
   by the code of the real submit, without rendering. Never import a file of the package's `dist`.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +

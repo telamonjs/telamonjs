@@ -19,7 +19,7 @@
 
 import React, { Suspense } from 'react'
 import { Skeleton } from '../../ui/skeleton'
-import type { RichTextEditorProps } from './RichTextEditor'
+import type { RichTextEditorHandle, RichTextEditorProps } from './RichTextEditor'
 
 // Lazy load the heavy Tiptap-based editor
 const RichTextEditorImpl = React.lazy(() =>
@@ -56,13 +56,15 @@ function RichTextEditorSkeleton({ minHeight = 200 }: { minHeight?: number }) {
  * - Bundle size is critical
  * - Initial page load performance is a priority
  */
-export function RichTextEditorLazy(props: RichTextEditorProps) {
-  return (
-    <Suspense fallback={<RichTextEditorSkeleton minHeight={props.minHeight} />}>
-      <RichTextEditorImpl {...props} />
-    </Suspense>
-  )
-}
+export const RichTextEditorLazy = React.forwardRef<RichTextEditorHandle, RichTextEditorProps>(
+  function RichTextEditorLazy(props, ref) {
+    return (
+      <Suspense fallback={<RichTextEditorSkeleton minHeight={props.minHeight} />}>
+        <RichTextEditorImpl {...props} ref={ref} />
+      </Suspense>
+    )
+  }
+)
 
 // Re-export types for convenience
 export type { RichTextEditorProps }

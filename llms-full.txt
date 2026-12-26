@@ -15225,6 +15225,8 @@ Each part is a `PUT` sent with `XMLHttpRequest`, so the file's progress bar foll
 - `'richtext'` - WYSIWYG editor. Outside a form, use the editor itself:
   `<RichTextEditorLazy value={html} onChange={setHtml} />` (Tiptap loads in its own chunk)
   or `RichTextEditor`, both from `@telamonjs/ui`. The incoming HTML is sanitized unless `sanitize={false}`.
+  Its `ref` (`RichTextEditorHandle`) has `insertText('{{customer}}')` and `insertHtml(html)`, which insert at the cursor:
+  for a list of fields or ready-made texts beside it. Images: [Field types](/docs/reference/field-types#images-in-a-richtext).
 - `'wizard'` - Multi-step form
 
 ### Special
@@ -29747,6 +29749,28 @@ Every field also accepts `name`, `label`, `type`, `required`, `description`, `pl
 | `'wizard'` | Advanced | Multi-step flow inside the form |
 | `'svg'` | Special | SVG upload/preview |
 | `'space'` | Special | Layout spacer (renders no input) |
+
+### Images in a `richtext`
+
+The image button of the toolbar asks for an address. With `onUploadImage` it opens the files, and images can
+also be pasted and dropped into the text, several at once:
+
+```tsx
+{
+  name: 'body',
+  label: 'Body',
+  type: 'richtext',
+  onUploadImage: file => filesApi.upload(file).then(saved => saved.url),
+  accept: 'image/png,image/jpeg', // default: image/*
+  maxSize: 2 * 1024 * 1024, // default: 10 MB
+}
+```
+
+- The text stays free while it uploads, with a note where the images will go. The note is not in the value: a form saved
+  meanwhile goes without them.
+- A rejection takes the note away and shows a toast with the name of the file and the message of the error.
+- It may answer a `blob:` address (`URL.createObjectURL(file)`), for an app that uploads when it saves: the editor
+  shows it, and the app swaps the addresses in the HTML before it sends it.
 
 ---
 

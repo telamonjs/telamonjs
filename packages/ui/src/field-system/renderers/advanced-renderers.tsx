@@ -37,6 +37,9 @@ export const RichTextRenderer: FieldRenderer = {
         minHeight={field.minHeight || 200}
         enableImages={field.enableImages !== false}
         enableTables={field.enableTables !== false}
+        onUploadImage={field.onUploadImage}
+        accept={field.accept}
+        maxSize={field.maxSize}
       />
     )
   },

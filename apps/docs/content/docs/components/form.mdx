@@ -211,6 +211,8 @@ Each part is a `PUT` sent with `XMLHttpRequest`, so the file's progress bar foll
 - `'richtext'` - WYSIWYG editor. Outside a form, use the editor itself:
   `<RichTextEditorLazy value={html} onChange={setHtml} />` (Tiptap loads in its own chunk)
   or `RichTextEditor`, both from `@telamonjs/ui`. The incoming HTML is sanitized unless `sanitize={false}`.
+  Its `ref` (`RichTextEditorHandle`) has `insertText('{{customer}}')` and `insertHtml(html)`, which insert at the cursor:
+  for a list of fields or ready-made texts beside it. Images: [Field types](/docs/reference/field-types#images-in-a-richtext).
 - `'wizard'` - Multi-step form
 
 ### Special
