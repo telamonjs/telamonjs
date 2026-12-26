@@ -274,7 +274,8 @@ database: `TEST_INTEGRATION=1 pnpm --filter <api> test -- --runInBand int.spec`.
 After the suite, every row it created is deleted through `api.prisma`, newest first, so a
 service that refuses DELETE keeps nothing. A row the database refuses to delete (one
 your code created points at it) does not stop the others: the suite fails at the end
-with the module, the id and the constraint. For such a module, say how its rows go in
+with the module, the id and the constraint. So does an error of the harness's `close()`,
+which removes the test users. For such a module, say how its rows go in
 the definition:
 
 ```ts

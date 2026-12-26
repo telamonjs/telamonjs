@@ -551,18 +551,16 @@ ${involved.map((m) => `    ${q(m.name)}: ${m.spec?.remove ? `async (id) => (${m.
   afterAll(async () => {
     if (!api) return
     const left: string[] = []
-    try {
-      for (const { module, id } of created.reverse()) {
-        try {
-          await removers[module](id)
-        } catch (error) {
-          // the reason is the last line of a Prisma message
-          left.push(\`\${module} \${id}: \${String(error).trim().split('\\n').pop()}\`)
-        }
+    // the reason is the last line of a Prisma message
+    const reason = (error: unknown) => String(error).trim().split('\\n').pop()
+    for (const { module, id } of created.reverse()) {
+      try {
+        await removers[module](id)
+      } catch (error) {
+        left.push(\`\${module} \${id}: \${reason(error)}\`)
       }
-    } finally {
-      await api.close()
     }
+    await api.close().catch((error: unknown) => left.push(\`api.close(): \${reason(error)}\`))
     if (left.length) throw new Error(\`rows of this suite are still in the database:\\n\${left.join('\\n')}\`)
   })
 ${setup ? `\n${setup}` : ''}
@@ -847,10 +845,16 @@ export async function startApi(): Promise<Api> {
       return { status: res.status, body: text ? JSON.parse(text) : {} }
     },
     async close() {
-      await prisma.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined)
-      await app.close()
-      // the shared package's client, not Nest's: left connected, Jest would not exit
-      await prisma.$disconnect()
+      try {
+        await prisma.user.deleteMany({ where: { id: { in: users } } })
+      } catch (error) {
+        // a row your code wrote points at one of them; the reason is the last line of a Prisma message
+        throw new Error(\`\${users.length} test user(s) still in the database: \${String(error).trim().split('\\n').pop()}\`)
+      } finally {
+        await app.close()
+        // the shared package's client, not Nest's: left connected, Jest would not exit
+        await prisma.$disconnect()
+      }
     },
   }
 }

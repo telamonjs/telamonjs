@@ -206,7 +206,7 @@ describe('generate module — the spec removes what it created', () => {
    * always refuses (409), and returns what its cleanup did. `remove` runs
    * before each delete in the database: throw to keep the row.
    */
-  async function run(name: string, remove?: (delegate: string, id: string) => void) {
+  async function run(name: string, remove?: (delegate: string, id: string) => void, closeError?: Error) {
     const source = spec(name)
     const removed: string[] = []
     const posted: string[] = []
@@ -230,7 +230,10 @@ describe('generate module — the spec removes what it created', () => {
         posted.push(id)
         return { status: 201, body: { ...body, id } }
       },
-      close: async () => void closed++,
+      close: async () => {
+        closed++
+        if (closeError) throw closeError
+      },
     }
     const hooks = { before: [] as Hook[], after: [] as Hook[], tests: [] as Hook[] }
     const top = (_: string, body: Hook) => body()
@@ -276,6 +279,62 @@ describe('generate module — the spec removes what it created', () => {
     expect(error?.message).toContain('territories territories-1: Foreign key constraint violated on the constraint: `badges_territoryId_fkey`')
     expect(error?.message).not.toContain('invocation')
     expect(closed).toBe(1)
+  })
+
+  it('an error of close() fails the suite too, beside the rows that stayed', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const closing = new Error('2 test users are still in the database')
+    expect((await run('community-visits', undefined, closing)).error?.message).toContain('api.close(): Error: 2 test users are still in the database')
+    const { error } = await run('community-visits', (_, id) => {
+      if (id === 'territories-1') throw new Error('kept by a foreign key')
+    }, closing)
+    expect(error?.message).toContain('territories territories-1: Error: kept by a foreign key')
+    expect(error?.message).toContain('api.close(): Error: 2 test users are still in the database')
+  })
+
+  it('close() of the harness says why its users stayed, after closing the app and the client', async () => {
+    expect((await generateModule([], { cwd: root })).exitCode).toBe(0)
+    const calls: string[] = []
+    const kept = '\nInvalid `deleteMany()` invocation:\n\n\nForeign key constraint violated on the constraint: `notes_authorId_fkey`'
+    const client = (fails: boolean) => ({
+      user: {
+        create: async () => ({ id: 'u1', email: 'u1@example.test' }),
+        deleteMany: async () => {
+          if (fails) throw new Error(kept)
+        },
+      },
+      $disconnect: async () => void calls.push('disconnect'),
+    })
+    const start = async (fails: boolean) => {
+      const app = {
+        useGlobalFilters: () => undefined,
+        useGlobalPipes: () => undefined,
+        setGlobalPrefix: () => undefined,
+        listen: async () => undefined,
+        getUrl: async () => 'http://[::1]:3000',
+        get: () => ({ client: client(fails) }),
+        close: async () => void calls.push('close'),
+      }
+      const modules: Record<string, unknown> = {
+        '@nestjs/core': { NestFactory: { create: async () => app } },
+        '@telamonjs/auth': { encodeSessionToken: async () => 'token' },
+        dotenv: { config: () => undefined },
+        'node:path': { resolve: () => '' },
+        'node:crypto': { randomUUID: () => 'x' },
+      }
+      const js = ts.transpileModule(read('apps/api/test/int-harness.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+      const exports: { startApi?: () => Promise<{ token: (codes: string[]) => Promise<string>; close: () => Promise<void> }> } = {}
+      const jest = { setTimeout: () => undefined, spyOn: () => ({ mockResolvedValue: () => undefined }) }
+      const nest = { ThrottlerGuard: class {}, PrismaExceptionFilter: class {}, ValidationPipe: class {}, AppModule: class {}, PrismaService: class {} }
+      const describeSkip = Object.assign(() => undefined, { skip: () => undefined })
+      new Function('require', 'exports', 'describe', 'jest', '__dirname', js)((id: string) => modules[id] ?? nest, exports, describeSkip, jest, '')
+      const api = await exports.startApi!()
+      await api.token([])
+      return api
+    }
+    await expect((await start(true)).close()).rejects.toThrow(/^1 test user\(s\) still in the database: Foreign key constraint violated on the constraint: `notes_authorId_fkey`$/)
+    expect(calls).toEqual(['close', 'disconnect'])
+    await expect((await start(false)).close()).resolves.toBeUndefined()
   })
 })
 

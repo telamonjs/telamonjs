@@ -321,7 +321,9 @@ export default defineModule({
   Prisma and names the rows a foreign key kept. The usual cause is a row your service writes on its own (a
   history, a movement) with `onDelete: Restrict`. Delete it first in the definition's `spec.remove`
   (a module without a definition: `removers['name'] = async (id) => { ... }` in a preset's `spec.setup`,
-  which wins over `spec.remove`); do not weaken the constraint. A Prisma client extended
+  which wins over `spec.remove`); do not weaken the constraint. A line `api.close(): ... test user(s)
+  still in the database` is the same for the users the harness signs in as: something your code wrote points
+  at them. A Prisma client extended
   for soft deletion or tenancy only marks or skips the rows, without an error: return the plain client as
   `prisma` in `apps/api/test/int-harness.ts`.
 - **A `unique` on the parent ref alone** (one child per parent) conflicts with the generated case

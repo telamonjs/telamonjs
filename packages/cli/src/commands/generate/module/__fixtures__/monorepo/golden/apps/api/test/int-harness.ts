@@ -83,10 +83,16 @@ export async function startApi(): Promise<Api> {
       return { status: res.status, body: text ? JSON.parse(text) : {} }
     },
     async close() {
-      await prisma.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined)
-      await app.close()
-      // the shared package's client, not Nest's: left connected, Jest would not exit
-      await prisma.$disconnect()
+      try {
+        await prisma.user.deleteMany({ where: { id: { in: users } } })
+      } catch (error) {
+        // a row your code wrote points at one of them; the reason is the last line of a Prisma message
+        throw new Error(`${users.length} test user(s) still in the database: ${String(error).trim().split('\n').pop()}`)
+      } finally {
+        await app.close()
+        // the shared package's client, not Nest's: left connected, Jest would not exit
+        await prisma.$disconnect()
+      }
     },
   }
 }
