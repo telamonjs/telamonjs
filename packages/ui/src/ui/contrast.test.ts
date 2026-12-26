@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { OPEN_ROW_CLASS } from '../data/row-expand'
 import { SELECTED_ROW_CLASS } from '../data/row-click'
 import { STATUS_TONE_BADGE } from '../utils/color-presets'
+import { GREY_ON_TINT, GREY_ON_TINT_HOVER } from '../utils/grey-on-tint'
 
 type Rgb = [number, number, number]
 const rgb = (channels: string): Rgb => {
@@ -45,10 +46,16 @@ describe('contrast of the text', () => {
     })
   })
 
+  // `:where()` adds nothing to the specificity: a grey button or link in the row keeps its own hover color
+  it('the darker grey of a row weighs one class, as the utilities it stands beside', () => {
+    for (const rule of [GREY_ON_TINT, GREY_ON_TINT_HOVER])
+      expect(rule.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '')).toBe('[&_]:text-foreground/70')
+  })
+
   // An app keeps its own tokens: where grey stands on grey, the classes do not count on them
   it('grey text on a tinted row and in a neutral badge comes from the foreground', () => {
     for (const row of [OPEN_ROW_CLASS, SELECTED_ROW_CLASS])
-      expect(row).toContain('[&_.text-muted-foreground]:text-foreground/70')
+      expect(row).toContain('[&_:where(.text-muted-foreground)]:text-foreground/70')
     expect(STATUS_TONE_BADGE.neutral).toContain('text-foreground/70')
   })
 })

@@ -145,4 +145,16 @@ describe('ListPageToolbar Filters popover (keepOpen)', () => {
     await wait(400)
     expect(panelOpen()).toBe(false)
   })
+
+  it('leaving the panel for another field (Tab) does not take the focus from that field', async () => {
+    renderToolbar(<input aria-label='Customer' />)
+    fireEvent.click(screen.getByTestId('list-filters-trigger'))
+    await wait(50)
+    const search = document.querySelector<HTMLInputElement>('[data-slot=page-toolbar] input')!
+    act(() => screen.getByRole('textbox', { name: 'Customer' }).focus())
+    act(() => search.focus())
+    await wait(50)
+    expect(panelOpen()).toBe(false)
+    expect(document.activeElement).toBe(search)
+  })
 })

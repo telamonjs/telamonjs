@@ -719,7 +719,8 @@ export function ListPageToolbar<TData>({
     </>
   )
   const showFilters = (open: boolean) => {
-    if (!open) commitTyping()
+    // Closed by Tab or a click on another field, the focus is there already: leave it
+    if (!open && document.activeElement === filtersFocus.current) commitTyping()
     setFiltersOpen(open)
   }
   const addAtEnd = list.toolbar?.addPosition === 'end'
