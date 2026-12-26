@@ -263,6 +263,16 @@ describe('AdminShell rail: logoText', () => {
     expect(topBar().getAllByText(/Acme/)).toHaveLength(1)
   })
 
+  it.each(['bar', 'columns'] as const)('%s: starts at the left whatever its length; a logo alone and a collapsed one are centered', layout => {
+    const cell = () => screen.getByRole('button', { name: 'Open menu' }).parentElement!
+    const { rerenderRail } = renderRail({}, { layout, logoText: 'Acme', collapsed: false })
+    expect(cell()).toHaveClass('lg:justify-start')
+    rerenderRail({ collapsed: true })
+    expect(cell()).toHaveClass('lg:justify-center')
+    rerenderRail({ logoText: undefined })
+    expect(cell()).toHaveClass('lg:justify-center')
+  })
+
   it('collapsed: out of sight on a desktop, and still the name of the logo', () => {
     localStorage.setItem(RAIL_PANEL_STORAGE_KEY, 'collapsed')
     const { container } = renderRail({ compactLogoUrl: undefined }, { logoText: 'Acme Orders' })

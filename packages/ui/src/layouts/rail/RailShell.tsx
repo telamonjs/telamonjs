@@ -263,7 +263,9 @@ export function RailShell({
         )}
         <div
           className={cn(
-            'flex h-full min-w-0 shrink-0 items-center gap-2 pl-2 pr-4 lg:justify-center lg:px-4',
+            'flex h-full min-w-0 shrink-0 items-center gap-2 pl-2 pr-4 lg:px-4',
+            // A name starts at the same place whatever its length
+            logoText && !collapsed ? 'lg:justify-start' : 'lg:justify-center',
             // Shrinking sooner would hide the overflow that sends the actions to the "⋯" menu
             'max-lg:[header:has([data-collapsed])_&]:shrink',
             collapsed ? 'lg:w-16' : columns ? 'lg:w-[264px]' : 'lg:w-[328px]',
