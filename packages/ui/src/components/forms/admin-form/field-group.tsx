@@ -29,6 +29,20 @@ export function renderFieldDescription(field: ResolvedFormField) {
   )
 }
 
+/** The text has the id every control points to; the live region keeps `<name>-error`, which an app may point to */
+function renderFieldError(name: string, message: string) {
+  return (
+    <>
+      <p id={TEST_IDS.FORM.error(name)} className='text-sm text-red-500 mt-1'>
+        {message}
+      </p>
+      <span id={`${name}-error`} className='sr-only' role='alert'>
+        {message}
+      </span>
+    </>
+  )
+}
+
 /** Render a section's fields (flat, row-structured, or CRUD-only layout). */
 export function renderFieldGroup<T extends Record<string, unknown>>(
   ctx: AdminFormRenderContext<T>,
@@ -132,20 +146,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                       {renderField(ctx, field, entityId)}
                     </div>
                     {renderFieldDescription(field)}
-                    {hasError && (
-                      <>
-                        <p className='text-sm text-red-500 mt-1'>
-                          {getFieldError(field.name)?.message as string}
-                        </p>
-                        <span
-                          id={`${field.name}-error`}
-                          className='sr-only'
-                          role='alert'
-                        >
-                          {getFieldError(field.name)?.message as string}
-                        </span>
-                      </>
-                    )}
+                    {hasError && renderFieldError(field.name, getFieldError(field.name)?.message as string)}
                   </div>
                 ))
               })}
@@ -186,20 +187,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
               >
                 {renderField(ctx, field, entityId)}
               </div>
-              {hasError && (
-                <>
-                  <p className='text-sm text-red-500 mt-1'>
-                    {getFieldError(field.name)?.message as string}
-                  </p>
-                  <span
-                    id={`${field.name}-error`}
-                    className='sr-only'
-                    role='alert'
-                  >
-                    {getFieldError(field.name)?.message as string}
-                  </span>
-                </>
-              )}
+              {hasError && renderFieldError(field.name, getFieldError(field.name)?.message as string)}
             </div>
           ))
         })}
@@ -245,16 +233,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
               {renderField(ctx, field, entityId)}
             </div>
             {renderFieldDescription(field)}
-            {hasError && (
-              <>
-                <p className='text-sm text-red-500 mt-1'>
-                  {getFieldError(field.name)?.message as string}
-                </p>
-                <span id={`${field.name}-error`} className='sr-only' role='alert'>
-                  {getFieldError(field.name)?.message as string}
-                </span>
-              </>
-            )}
+            {hasError && renderFieldError(field.name, getFieldError(field.name)?.message as string)}
           </div>
         ))
       })}

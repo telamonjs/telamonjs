@@ -52,6 +52,8 @@ interface MultiSelectProps {
   maxSelections?: number
   /** Loading state for async operations */
   loading?: boolean
+  /** Id(s) of what describes the control: a help text, an error */
+  'aria-describedby'?: string
 }
 
 interface LiveRegionProps {
@@ -83,6 +85,7 @@ export const MultiSelect = forwardRef<ControllerRenderProps, MultiSelectProps>(
       allowCreate = false,
       onCreateOption,
       maxSelections,
+      'aria-describedby': describedBy,
     },
     _ref
   ) => {
@@ -138,6 +141,7 @@ export const MultiSelect = forwardRef<ControllerRenderProps, MultiSelectProps>(
       'aria-haspopup': 'listbox' as const,
       'aria-controls': `${multiselectId}-listbox`,
       'aria-invalid': fieldState.invalid,
+      'aria-describedby': describedBy,
       role: 'combobox' as const,
     }
 

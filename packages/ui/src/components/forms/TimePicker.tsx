@@ -43,6 +43,8 @@ export interface TimePickerProps {
   error?: string
   /** Accessible name, said before the time */
   'aria-label'?: string
+  /** Id(s) of what describes the control: a help text, an error */
+  'aria-describedby'?: string
 }
 
 interface ParsedTime {
@@ -121,6 +123,7 @@ export function TimePicker({
   className,
   error,
   'aria-label': ariaLabel,
+  'aria-describedby': describedBy,
 }: TimePickerProps) {
   const t = useTelamonjsT()
   const resolvedPlaceholder = placeholder || t('form.selectTime')
@@ -181,6 +184,7 @@ export function TimePicker({
             disabled={disabled}
             data-testid='time-picker-trigger'
             aria-label={ariaLabel && `${ariaLabel}: ${displayValue}`}
+            aria-describedby={describedBy}
             className={cn(
               'w-full justify-start text-left font-normal',
               !inputValue && 'text-muted-foreground',

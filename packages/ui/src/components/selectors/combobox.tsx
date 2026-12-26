@@ -30,6 +30,8 @@ interface ComboboxProps {
   label?: string
   placeholder?: string
   className?: string
+  /** Id(s) of what describes the control: a help text, an error */
+  'aria-describedby'?: string
 }
 
 export interface IOption {
@@ -58,6 +60,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
       label,
       placeholder,
       className,
+      'aria-describedby': describedBy,
     },
     ref
   ) => {
@@ -160,6 +163,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             variant='outline'
             role='combobox'
             aria-expanded={open}
+            aria-describedby={describedBy}
             aria-label={
               label ||
               t('business.selector.comboboxLabel', { name: field.name })

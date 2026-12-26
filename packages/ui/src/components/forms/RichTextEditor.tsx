@@ -93,6 +93,8 @@ export interface RichTextEditorProps {
   'aria-label'?: string
   /** Id(s) of the element(s) labelling the editable region (takes precedence over aria-label for AT). */
   'aria-labelledby'?: string
+  /** Id(s) of what describes the control: a help text, an error */
+  'aria-describedby'?: string
 }
 
 /** What an app does to the text from outside the editor (`ref`), at the cursor. */
@@ -463,6 +465,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
   sanitize = true,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': describedBy,
 }, ref) {
   const t = useTelamonjsT()
   const [uploading, setUploading] = useState(0)
@@ -540,6 +543,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
         role: 'textbox',
         'aria-multiline': 'true',
         ...(ariaLabelledBy ? { 'aria-labelledby': ariaLabelledBy } : {}),
+        ...(describedBy ? { 'aria-describedby': describedBy } : {}),
         ...(ariaLabel || !ariaLabelledBy
           ? { 'aria-label': ariaLabel ?? t('form.richTextEditor') }
           : {}),

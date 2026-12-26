@@ -85,6 +85,8 @@ export interface FileUploadProps {
   presigned?: PresignedUpload
   /** Accessible name of the file input */
   'aria-label'?: string
+  /** Id(s) of what describes the control: a help text, an error */
+  'aria-describedby'?: string
 }
 
 interface FileWithPreview extends File {
@@ -324,6 +326,7 @@ export function FileUpload({
   onUploadComplete,
   presigned,
   'aria-label': ariaLabel,
+  'aria-describedby': describedBy,
 }: FileUploadProps) {
   const t = useTelamonjsT()
   const text = useText()
@@ -659,6 +662,7 @@ export function FileUpload({
             disabled={disabled}
             className='sr-only'
             aria-label={ariaLabel ?? 'File upload input'}
+            aria-describedby={describedBy}
           />
         </div>
 
