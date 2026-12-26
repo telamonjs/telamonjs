@@ -2,12 +2,13 @@
  * MobileCard and a column's own `cell`: rendered as in the table, with the real
  * TanStack context inside DataTable and an equivalent one when used alone.
  */
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import type { ColumnDef } from '@tanstack/react-table'
+import { useDataTableStore } from '../stores/datatable-store'
 import { DataTable } from './DataTable'
 import { MobileCard } from './MobileCard'
 
@@ -151,5 +152,23 @@ describe('DataTable cards view', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(document.querySelector('[data-slot="mobile-card-footer"]')).toBeNull()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('leaves out the columns hidden in the table: the next ones take their places', () => {
+    spy = phone()
+    render(
+      <DataTable
+        tableId='cards-hidden'
+        data={[order]}
+        columns={[...base, status, { accessorKey: 'city', header: 'City' }]}
+        totalItems={1}
+        enableMobileCards
+      />
+    )
+    act(() => useDataTableStore.getState().setColumnVisibility('cards-hidden', { code: false, status: false }))
+    expect(screen.getByRole('heading', { name: 'Acme' })).toBeInTheDocument()
+    expect(screen.getByText('Natal')).toBeInTheDocument()
+    expect(screen.queryByText('SO-1')).toBeNull()
+    expect(screen.queryByTestId('status')).toBeNull()
   })
 })

@@ -93,7 +93,7 @@ function columnValue<TData>(col: AnyColumn<TData> | undefined, data: TData): unk
  * and detail fields. Includes actions dropdown and selection support.
  *
  * **Key Features:**
- * - **Auto column mapping:** Uses first 4 columns (excluding select/actions/id)
+ * - **Auto column mapping:** Uses the first 4 columns (excluding select/actions/id and those hidden in the table)
  * - **Column cells:** A column's own `cell` renders as in the table
  * - **Structured layout:** Title, subtitle, and detail fields with labels
  * - **Actions dropdown:** 3-dot menu in top-right corner
@@ -334,13 +334,12 @@ export function MobileCardImpl<TData, TValue = unknown>({
       col.accessorKey !== 'select' &&
       col.accessorKey !== 'id' &&
       col.id !== 'actions' &&
-      !(isDisplay(col) && TABLE_ONLY.includes(col.id ?? ''))
+      !(isDisplay(col) && TABLE_ONLY.includes(col.id ?? '')) &&
+      cells?.get(columnId(col) ?? '')?.column.getIsVisible() !== false
   )
   const [titleColumn, subtitleColumn, ...rest] = shown
   const detailColumns = rest.filter(col => !isUnnamed(col)).slice(0, 2)
-  const footColumns = rest.filter(
-    col => isUnnamed(col) && cells?.get(columnId(col) ?? '')?.column.getIsVisible() !== false
-  )
+  const footColumns = rest.filter(isUnnamed)
 
   const titleValue = titleColumn ? render(titleColumn) : ''
   const subtitleValue = subtitleColumn ? render(subtitleColumn) : ''

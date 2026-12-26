@@ -810,6 +810,18 @@ describe('DataTableActions', () => {
       expect(wrapper).toHaveAttribute('data-tooltip-text', 'Em breve')
     })
 
+    it('the reason why a standard action is off describes the button, and does not name it', () => {
+      const reason = { content: 'Já faturado', showWhenDisabled: true }
+      renderActions({
+        standard: { delete: { enabled: false, tooltip: reason, onClick: vi.fn() } },
+        custom: [{ id: 'send', enabled: false, tooltip: reason, onClick: vi.fn() }],
+      })
+      const button = screen.getByRole('button', { name: /^Excluir/ })
+      expect(button).toHaveAccessibleDescription('Já faturado')
+      // nothing else would name this one
+      expect(screen.getByRole('button', { name: 'Já faturado' })).toBeInTheDocument()
+    })
+
     it('the wrapper of a disabled action stays outside its confirmation trigger', () => {
       renderActions({
         custom: [

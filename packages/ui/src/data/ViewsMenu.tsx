@@ -491,7 +491,7 @@ export function ViewsMenu({
                 id='set-default'
                 checked={setAsDefault}
                 onChange={e => setSetAsDefault(e.target.checked)}
-                className='h-4 w-4'
+                className='h-4 w-4 dark:[color-scheme:dark]'
               />
               <Label htmlFor='set-default' className='text-sm font-normal'>
                 {t('list.setAsDefaultCheckbox')}

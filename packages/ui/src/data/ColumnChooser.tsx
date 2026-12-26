@@ -28,10 +28,10 @@ export function ColumnChooser({
         align='end'
         collisionPadding={8}
         aria-label={t('list.columnVisibility')}
-        className='max-h-[var(--radix-popover-content-available-height)] w-[200px] overflow-y-auto'
+        className='max-h-[var(--radix-popover-content-available-height)] w-auto min-w-[200px] max-w-xs overflow-y-auto'
       >
         <div className='space-y-2'>
-          <h4 className='font-medium leading-none'>{t('list.columnVisibility')}</h4>
+          <h4 className='font-medium leading-snug'>{t('list.columnVisibility')}</h4>
           <div className='space-y-2'>
             {columns.map(column => (
               // The label holds its field: `id` may repeat one of the page
@@ -41,7 +41,7 @@ export function ColumnChooser({
                   id={column.id}
                   checked={column.visible}
                   onChange={e => onToggle(column.id, e.target.checked)}
-                  className='h-4 w-4 shrink-0'
+                  className='h-4 w-4 shrink-0 dark:[color-scheme:dark]'
                 />
                 <span className='min-w-0 [overflow-wrap:anywhere]'>{column.label}</span>
               </label>

@@ -318,9 +318,11 @@ export function ActionButton<TData>({
   }, [badge, row])
 
   // Accessible name: label, else the tooltip text (when plain text), else the
-  // localized standard action name ("Delete <row>"), else the id
+  // localized standard action name ("Delete <row>"), else the id. The reason why it is off is no
+  // name: it comes after the standard one, and stays as the description (`title`)
   const entityLabel = getEntityLabel(row, rowLabelKey)
-  const tooltipName = tooltipContent ?? ''
+  const isReason = !isEnabled && tooltip.whyOff
+  const tooltipName = (!(isReason && standardActionName(t, actionId)) && tooltipContent) || ''
   const standardName =
     resolvedLabel || tooltipName ? undefined : standardActionName(t, actionId, entityLabel)
   const accessibleName = resolvedLabel || tooltipName || standardName || actionId

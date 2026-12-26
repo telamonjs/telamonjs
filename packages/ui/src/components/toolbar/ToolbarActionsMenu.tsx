@@ -202,7 +202,7 @@ export function ToolbarActionsMenu({
                           type='checkbox'
                           checked={column.getIsVisible()}
                           onChange={() => {}}
-                          className='mr-2 h-4 w-4'
+                          className='mr-2 h-4 w-4 dark:[color-scheme:dark]'
                         />
                         {getColumnLabel(column.columnDef) ?? column.id}
                       </DropdownMenuItem>
