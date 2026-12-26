@@ -40,6 +40,8 @@ interface UseCrudQueryReturn<T> {
   isFetching: boolean
   /** Error state */
   error: string | undefined
+  /** When it last failed (0: never) */
+  errorAt: number
   /** Refetch function */
   refetch: () => Promise<void>
 }
@@ -123,6 +125,7 @@ export function useCrudQuery<T>({
     isLoading: queryResult.isLoading,
     isFetching: queryResult.isFetching,
     error: queryResult.error?.message,
+    errorAt: queryResult.errorUpdatedAt,
     refetch,
   }
 }

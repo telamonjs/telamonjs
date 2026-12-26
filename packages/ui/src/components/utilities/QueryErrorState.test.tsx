@@ -36,6 +36,13 @@ describe('QueryErrorState', () => {
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
 
+    it('says when the last try was, only with `errorAt`', () => {
+      const { rerender } = render(<QueryErrorState error='x' errorAt={0} />)
+      expect(screen.queryByText(/Última tentativa/)).not.toBeInTheDocument()
+      rerender(<QueryErrorState error='x' errorAt={new Date(2026, 2, 1, 14, 32, 5)} />)
+      expect(screen.getByText('Última tentativa às 14:32:05')).toBeInTheDocument()
+    })
+
     it('shows the message extracted from an Error', () => {
       render(<QueryErrorState error={new Error('Servidor indisponível')} />)
       expect(screen.getByText('Servidor indisponível')).toBeInTheDocument()

@@ -11402,8 +11402,8 @@ filter came with the link and stays. A filter the list opens on (its
 still show. `useUrlFilters` marks those chips; in chips you build yourself, set `isDefault: true` or
 `isAll: true`.
 
-When the list could not load, it shows the error's message with "Try again" under a title you can
-replace with `list.errorTitle` (`errorTitle: msg('approvals.loadError')`).
+When the list could not load, it shows the error's message, the time of the last try and "Try again"
+under a title you can replace with `list.errorTitle` (`errorTitle: msg('approvals.loadError')`).
 
 ---
 
@@ -11646,6 +11646,7 @@ export default function UsersTable({ users }: { users: User[] }) {
     cardComponent: { description: 'Custom card component for the mobile view', type: 'React.ComponentType<{ data: TData; onClick?: (data: TData) => void }>' },
     loading: { description: 'Show loading skeleton', type: 'boolean', default: 'false' },
     error: { description: 'Error message to display', type: 'string' },
+    errorAt: { description: 'When it failed, shown under the message (the query\'s errorUpdatedAt)', type: 'number | Date' },
     errorTitle: { description: 'Title above the error message (localized default)', type: 'string' },
     emptyTitle: { description: 'Empty state title (localized default)', type: 'string', default: "t('list.empty')" },
     emptyDescription: { description: 'Empty state description (localized default)', type: 'string', default: "t('list.emptyDescription')" },
@@ -13540,6 +13541,7 @@ Retry them together by returning one promise:
 | `error` | `unknown`: `Error`, string or `{ message: string }` | — |
 | `title` | `I18nText` | localized "Failed to load data" |
 | `description` | `I18nText`, replaces the message of `error` | message of `error` |
+| `errorAt` | `number \| Date`, shows "Last try at 14:32:05": the query's `errorUpdatedAt` | — |
 | `onRetry` | `() => unknown`, pending while its promise runs | no button |
 | `retrying` | `boolean`, caller-driven pending | `false` |
 | `retryLabel` | `I18nText` | localized "Try again" |

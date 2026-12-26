@@ -32,3 +32,21 @@ describe('EmptyState i18n', () => {
     expect(screen.getByRole('button', { name: 'New order' })).toBeInTheDocument()
   })
 })
+
+const button = () => screen.getByRole('button', { name: 'Import orders' })
+const action = { label: 'Import orders', onClick: () => {} }
+
+describe('EmptyState actionIcon', () => {
+  it('is a "+" by default', () => {
+    render(<EmptyState action={action} />)
+    expect(button().querySelector('[data-icon=Plus]')).not.toBeNull()
+  })
+
+  it('takes another icon, or none with null', () => {
+    const { rerender } = render(<EmptyState action={action} actionIcon={<i data-testid='own' />} />)
+    expect(button()).toContainElement(screen.getByTestId('own'))
+    expect(button().querySelector('[data-icon=Plus]')).toBeNull()
+    rerender(<EmptyState action={action} actionIcon={null} />)
+    expect(button().querySelector('svg, i')).toBeNull()
+  })
+})

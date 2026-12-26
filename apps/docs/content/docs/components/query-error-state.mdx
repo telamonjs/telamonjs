@@ -59,6 +59,7 @@ Retry them together by returning one promise:
 | `error` | `unknown`: `Error`, string or `{ message: string }` | — |
 | `title` | `I18nText` | localized "Failed to load data" |
 | `description` | `I18nText`, replaces the message of `error` | message of `error` |
+| `errorAt` | `number \| Date`, shows "Last try at 14:32:05": the query's `errorUpdatedAt` | — |
 | `onRetry` | `() => unknown`, pending while its promise runs | no button |
 | `retrying` | `boolean`, caller-driven pending | `false` |
 | `retryLabel` | `I18nText` | localized "Try again" |

@@ -14,6 +14,7 @@ import { TableReorder } from './datatable/reorder-rows'
 import { useExpandUnlessReorder, useRowExpand } from './row-expand'
 import { RowExpandProvider } from './row-expand-parts'
 import { useTableColumnFilters, useTableGlobalFilter, useTableSorting } from '../stores/datatable-store'
+import { LastTry } from '../components/utilities/LastTry'
 import { useListDefaults } from '../providers/ListDefaultsProvider'
 import { Z_INDEX } from '../constants/z-index'
 import { DataTableProps } from './datatable/types'
@@ -252,6 +253,7 @@ export function DataTable<TData, TValue>({
   loading = false,
   error,
   errorTitle,
+  errorAt,
   emptyTitle: emptyTitleProp,
   emptyDescription: emptyDescriptionProp,
   emptyIcon,
@@ -655,6 +657,7 @@ export function DataTable<TData, TValue>({
                 {errorTitle ?? t('dialog.loadDataError')}
               </p>
               <p className='text-xs text-muted-foreground'>{error}</p>
+              <LastTry at={errorAt} className='mt-1 text-xs text-muted-foreground' />
               {onRefresh && (
                 <Button
                   variant='outline'

@@ -61,6 +61,7 @@ import { columnAlign, columnWidth, unsizedColumn } from './column-width'
 import { InfiniteListCard } from './InfiniteListCard'
 import { LIST_LOOK } from './list-look'
 import { ListStatusBar } from './ListStatusBar'
+import { LastTry } from '../components/utilities/LastTry'
 import { useIsMobile } from '../hooks/use-mobile'
 import { useActionsDisplay, useListDefaults, useStatusBar } from '../providers/ListDefaultsProvider'
 import type { ListStatusBarConfig } from '../types/crud'
@@ -143,6 +144,8 @@ export interface InfiniteListProps<TData> {
   error?: string
   /** Title of the error state. Default: localized "Failed to load data". */
   errorTitle?: string
+  /** When it failed, shown under the message (the query's `errorUpdatedAt`). */
+  errorAt?: number | Date
   /** "Try again" handler for the error state. */
   onRetry?: () => void
   className?: string
@@ -204,6 +207,7 @@ export function InfiniteList<TData>({
   statusBar,
   error,
   errorTitle,
+  errorAt,
   onRetry,
   className,
   estimatedRowHeight = 36,
@@ -426,6 +430,7 @@ export function InfiniteList<TData>({
           {errorTitle ?? t('dialog.loadDataError')}
         </Heading>
         <p className='mt-1 text-sm text-muted-foreground'>{error}</p>
+        <LastTry at={errorAt} className='mt-1 text-xs text-muted-foreground' />
         {onRetry && (
           <Button
             variant='outline'

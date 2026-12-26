@@ -30,6 +30,7 @@ interface ListPageTableProps<TData> {
   total: number
   loading: boolean
   error: string | undefined
+  errorAt?: number
   tableId: string
   page: number
   pageSize: number
@@ -91,6 +92,7 @@ export function ListPageTable<TData>({
   total,
   loading,
   error,
+  errorAt,
   tableId,
   page,
   pageSize,
@@ -286,6 +288,7 @@ export function ListPageTable<TData>({
     searchPlaceholder: text(list.searchPlaceholder) || t('list.search'),
     loading,
     error,
+    errorAt,
     emptyTitle,
     emptyDescription,
     emptyIcon: list.emptyIcon,
@@ -339,7 +342,7 @@ export function ListPageTable<TData>({
   if (isInfiniteScroll || (listLook && (loading || (data.length === 0 && (error || total === 0))))) {
     const query = isInfiniteScroll
       ? infiniteQuery
-      : { data, total, isLoading: loading, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: () => {}, error }
+      : { data, total, isLoading: loading, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: () => {}, error, errorAt }
     return (
       <InfiniteList
         columns={tableColumns}
@@ -365,6 +368,7 @@ export function ListPageTable<TData>({
         footerContent={footerContent}
         statusBar={list.statusBar}
         error={query.error}
+        errorAt={query.errorAt}
         onRetry={retry}
         enableSelection={enableBulkActions}
         bulkActions={refreshingBulkActions}

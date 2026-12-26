@@ -83,6 +83,7 @@ export const list = {
   active: 'Activo',
   clearFilters: 'Limpiar filtros',
   showResults: 'Mostrar {results}',
+  lastTry: 'Último intento a las {time}',
   clearSearchAndFilters: 'Limpiar búsqueda y filtros',
   filterAnyDate: 'Cualquier fecha',
   filterSince: 'desde {date}',

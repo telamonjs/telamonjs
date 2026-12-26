@@ -38,6 +38,8 @@ interface UseListPageDataReturn<TData> {
   loading: boolean
   /** Error message (standard query) */
   error: string | undefined
+  /** When it last failed (standard query) */
+  errorAt: number
   /** Infinite scroll query (only active when isInfiniteScroll) */
   infiniteQuery: UseInfiniteListQueryReturn<TData>
   /** Unified total for toolbar — works for both modes */
@@ -102,6 +104,7 @@ export function useListPageData<TData>({
     isLoading: loading,
     isFetching,
     error,
+    errorAt,
     refetch,
   } = useCrudQuery({
     config,
@@ -229,6 +232,7 @@ export function useListPageData<TData>({
     total,
     loading,
     error,
+    errorAt,
     infiniteQuery,
     effectiveTotal,
     effectiveLoading,

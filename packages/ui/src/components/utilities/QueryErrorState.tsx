@@ -7,6 +7,7 @@ import type { I18nText } from '../../i18n/msg'
 import { Alert } from '../../ui/alert'
 import { Button } from '../../ui/button'
 import { logger } from '../../utils/logger'
+import { LastTry } from './LastTry'
 
 export interface QueryErrorStateProps {
   /**
@@ -19,6 +20,8 @@ export interface QueryErrorStateProps {
   title?: I18nText
   /** Replaces the message extracted from `error` (e.g. a friendlier text). */
   description?: I18nText
+  /** When it failed, shown as "Last try at 14:32:05": the query's `errorUpdatedAt`. */
+  errorAt?: number | Date
   /**
    * Shows the retry button. Called with no arguments, so `onRetry={refetch}` is
    * safe; when it returns a promise the button stays pending until it settles.
@@ -69,6 +72,7 @@ export function QueryErrorState({
   error,
   title,
   description,
+  errorAt,
   onRetry,
   retrying,
   retryLabel,
@@ -115,6 +119,7 @@ export function QueryErrorState({
               {detail}
             </p>
           )}
+          <LastTry at={errorAt} className='text-xs opacity-75' />
         </div>
         {onRetry && (
           <Button

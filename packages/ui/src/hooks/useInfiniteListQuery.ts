@@ -46,6 +46,8 @@ export interface UseInfiniteListQueryReturn<T> {
   refetch: () => Promise<void>
   /** Error message */
   error: string | undefined
+  /** When it last failed (0: never) */
+  errorAt: number
 }
 
 export function useInfiniteListQuery<T>({
@@ -143,5 +145,6 @@ export function useInfiniteListQuery<T>({
     fetchNextPage,
     refetch,
     error: result.error?.message,
+    errorAt: result.errorUpdatedAt,
   }
 }

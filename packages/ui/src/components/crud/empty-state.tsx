@@ -17,6 +17,8 @@ export interface EmptyStateProps {
     label: I18nText
     onClick: () => void
   }
+  /** Icon of the button. Default: a "+"; `null` for none. */
+  actionIcon?: React.ReactNode
   className?: string
   /** Semantic level of the title (default 2: the state is the page's main content). Visual size is unchanged. */
   headingLevel?: HeadingLevel
@@ -27,6 +29,7 @@ export function EmptyState({
   description,
   icon,
   action,
+  actionIcon = <Plus className='h-4 w-4' />,
   className,
   headingLevel = 2,
 }: EmptyStateProps) {
@@ -75,7 +78,7 @@ export function EmptyState({
             className='mt-5 gap-1.5 shadow-sm hover:shadow-md transition-shadow'
             data-testid='empty-state-action-button'
           >
-            <Plus className='h-4 w-4' />
+            {actionIcon}
             {text(action.label)}
           </Button>
         </div>

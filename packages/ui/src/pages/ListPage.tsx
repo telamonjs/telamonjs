@@ -349,6 +349,7 @@ export function ListPage<TData>({
     total,
     loading,
     error,
+    errorAt,
     infiniteQuery,
     effectiveTotal,
     effectiveLoading,
@@ -613,6 +614,7 @@ export function ListPage<TData>({
             total={total}
             loading={loading}
             error={error}
+            errorAt={errorAt}
             tableId={tableId}
             page={page}
             pageSize={pageSize}

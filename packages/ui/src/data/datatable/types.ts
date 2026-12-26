@@ -116,6 +116,9 @@ export interface DataTableProps<TData, TValue> {
   /** Error message to display */
   error?: string
 
+  /** When it failed, shown under the message (the query's `errorUpdatedAt`) */
+  errorAt?: number | Date
+
   /** Title above the error message. Default: localized "Failed to load data" */
   errorTitle?: string
 
