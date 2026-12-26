@@ -1,5 +1,5 @@
 /**
- * Overflow ("...") menu actions honour `confirmDialog`, like inline buttons.
+ * The overflow ("...") menu of a row: its groups and texts, and `confirmDialog`, honoured like in inline buttons.
  * Runs against the REAL Radix DropdownMenu + AlertDialog: the bug only shows
  * when the menu closes while the dialog opens.
  */
@@ -11,8 +11,9 @@ import type { Row } from '@tanstack/react-table'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 
+import { msg } from '../../i18n/msg'
 import { DataTableActions } from './DataTableActions'
-import type { DataTableActionsConfig } from '../../types/actions'
+import type { DataTableActionsConfig, TooltipConfig } from '../../types/actions'
 
 expect.extend(axeMatchers)
 
@@ -303,6 +304,108 @@ describe('DataTableActions overflow menu confirmation', () => {
       expect(await screen.findByTestId('confirm-action-error')).toHaveTextContent('Item has open orders')
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     })
+  })
+
+  describe('Groups (separatorBefore)', () => {
+    const noop = vi.fn()
+    /** The open menu as a list: item names, and `-` for a separator */
+    const shown = () =>
+      [...screen.getByRole('menu').querySelectorAll('[role=menuitem], [role=separator]')].map(el =>
+        el.getAttribute('role') === 'separator' ? '-' : el.textContent
+      )
+    const actions = (hidden: string[]) =>
+      (['A', 'B', 'C', 'D'] as const).map(id => ({
+        id,
+        label: id,
+        position: 'dropdown' as const,
+        separatorBefore: id === 'A' || id === 'B' || id === 'D',
+        visible: !hidden.includes(id),
+        onClick: noop,
+      }))
+
+    it.each([
+      [[], ['A', '-', 'B', 'C', '-', 'D']],
+      [['A'], ['B', 'C', '-', 'D']],
+      // the group that B opened still starts at C
+      [['B'], ['A', '-', 'C', '-', 'D']],
+      [['B', 'C'], ['A', '-', 'D']],
+      [['D'], ['A', '-', 'B', 'C']],
+    ])('hidden %j: %j', async (hidden, expected) => {
+      const { openMenu } = renderMenu({ custom: actions(hidden) })
+      await openMenu()
+      expect(shown()).toEqual(expected)
+    })
+
+    it('takes the place of the separator between the actions that did not fit and the menu\'s own', async () => {
+      const { openMenu } = renderMenu({
+        display: { mode: 'dropdown' },
+        custom: [{ id: 'x', label: 'X', onClick: noop }, ...actions([])],
+      })
+      await openMenu()
+      expect(shown()).toEqual(['X', '-', 'A', '-', 'B', 'C', '-', 'D'])
+    })
+
+    it('also before a standard action', async () => {
+      const { openMenu } = renderMenu({
+        display: { mode: 'dropdown' },
+        standard: { edit: true, delete: { separatorBefore: true, handler: noop } },
+      })
+      await openMenu()
+      expect(shown()).toEqual(['Editar', '-', 'Excluir'])
+    })
+  })
+
+  describe('Texts', () => {
+    const off = (tooltip: TooltipConfig) => ({
+      custom: [{ id: 'cancel', label: 'Cancel', position: 'dropdown' as const, enabled: false, tooltip, onClick: vi.fn() }],
+    })
+
+    it('says under a disabled action why it is off (showWhenDisabled), read with its name', async () => {
+      const { openMenu } = renderMenu(off({ content: 'Already invoiced', showWhenDisabled: true }))
+      await openMenu()
+      const entry = screen.getByRole('menuitem', { name: 'Cancel' })
+      expect(entry).toHaveAccessibleDescription('Already invoiced')
+      expect(screen.getByText('Already invoiced')).toBeVisible()
+      expect(await axe(screen.getByRole('menu'))).toHaveNoViolations()
+    })
+
+    it('says nothing without showWhenDisabled, nor while the action is on', async () => {
+      const { openMenu, unmount } = renderMenu(off({ content: 'Already invoiced' }))
+      await openMenu()
+      expect(screen.queryByText('Already invoiced')).not.toBeInTheDocument()
+      unmount()
+      const on = renderMenu({
+        custom: [{ id: 'cancel', label: 'Cancel', position: 'dropdown', tooltip: { content: 'Already invoiced', showWhenDisabled: true }, onClick: vi.fn() }],
+      })
+      await on.openMenu()
+      expect(screen.queryByText('Already invoiced')).not.toBeInTheDocument()
+    })
+
+    it('does not repeat a tooltip that is already the name', async () => {
+      const { openMenu } = renderMenu({
+        custom: [{ id: 'cancel', position: 'dropdown', enabled: false, tooltip: { content: 'Cancel', showWhenDisabled: true }, onClick: vi.fn() }],
+      })
+      await openMenu()
+      expect(screen.getByRole('menuitem')).toHaveTextContent(/^Cancel$/)
+    })
+
+    it('resolves a msg() returned by a tooltip function, in the menu and on a button', async () => {
+      const tooltip = () => msg('telamonjs.common.close')
+      const { openMenu } = renderMenu({
+        custom: [
+          { id: 'a', tooltip, onClick: vi.fn() },
+          { id: 'b', position: 'dropdown', tooltip, onClick: vi.fn() },
+        ],
+      })
+      expect(screen.getByTestId('row-action-a-1')).toHaveAttribute('data-tooltip-text', 'Fechar')
+      await openMenu()
+      expect(screen.getByRole('menuitem', { name: 'Fechar' })).toBeInTheDocument()
+    })
+  })
+
+  it('the text of a button does not grow under the mouse', () => {
+    renderMenu({ custom: [{ id: 'a', label: 'Approve', onClick: vi.fn() }] })
+    expect(screen.getByTestId('row-action-a-1').className).not.toMatch(/hover:text-(lg|base|xl)/)
   })
 
   describe('Accessibility', () => {

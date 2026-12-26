@@ -348,6 +348,9 @@ A list is not done with a plain title on a white dialog. Every module gets:
   record" too (`headerConfig.actions` on `dialogs.view`). Without a hub, `display: { mode: 'dropdown' }`.
   Keep `standard.view` (in the menu): the focusable menu trigger is the keyboard way to the view. Never an
   eye or a trash button on every row.
+  A custom action without `position` is a button; `position: 'dropdown'` puts it in the menu. There,
+  `separatorBefore: true` starts a group and `tooltip: { content, showWhenDisabled: true }` says under the
+  label why the item is off. Recent: check them in the installed `.d.ts` first.
 
 ```tsx
 const header: DialogHeaderConfig<Order> = {

@@ -11,7 +11,7 @@
 import { Row } from '@tanstack/react-table'
 import { MoreHorizontal } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useId, useMemo, useState } from 'react'
 // IMPORTANT: import directly from the source modules, NOT from the root
 // barrel ('../../'). Importing the barrel pulls the ENTIRE library (including
 // eager tiptap/recharts modules) into the ListPage/DataTable runtime graph.
@@ -31,7 +31,6 @@ import {
   ActionConfig,
   ActionContext,
   DataTableActionsConfig,
-  TooltipConfig,
 } from '../../types/actions'
 import { actionEnabled, actionGranted, actionVisible } from './action-access'
 import { getEntityLabel } from './entity-label'
@@ -43,7 +42,8 @@ import { TEST_IDS, getActionAccessibilityAttrs } from '../../utils/test-ids'
 import { isThenable } from '../../utils/is-thenable'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useIsMobile } from '../../hooks/use-mobile'
-import { isMessageRef } from '../../i18n/msg'
+import { cn } from '../../utils'
+import { isMessageRef, type I18nText } from '../../i18n/msg'
 
 // IResponse type - should be provided by the consuming application
 export interface IResponse {
@@ -64,6 +64,17 @@ interface DataTableActionsProps<TData> {
 
 const actionLabel = <TData,>({ label }: ActionConfig<TData>, row: TData) =>
   typeof label === 'function' ? label(row) : label
+
+/** The text of the tooltip, in any of its forms; `needsOn`: only for an action that can run */
+function actionTooltip<TData>({ tooltip }: ActionConfig<TData>, row: TData, text: ReturnType<typeof useText>) {
+  const value = typeof tooltip === 'function' ? tooltip(row) : tooltip
+  const config = typeof value === 'object' && !isMessageRef(value) ? value : undefined
+  return {
+    content: text(config ? config.content : (value as I18nText | undefined)),
+    needsOn: !!config && !config.showWhenDisabled,
+    whyOff: !!config?.showWhenDisabled,
+  }
+}
 
 /**
  * Localized name of a standard action (view/edit/delete) that has no label or
@@ -259,14 +270,13 @@ export function ActionButton<TData>({
   row,
   actionId,
   rowLabelKey,
-  className = 'hover:text-lg',
+  className,
   onActionComplete,
 }: {
   action: ActionConfig<TData>
   row: TData & { id: string | number | BigInt }
   actionId: string
   rowLabelKey?: string
-  /** Classes of the button. Default: the row's, where the icon grows on hover */
   className?: string
   onActionComplete?: (
     actionId: string,
@@ -282,7 +292,7 @@ export function ActionButton<TData>({
 
   // Desestruturado para as deps dos memos: chamar action.visible(row) faria a
   // regra exhaustive-deps exigir o objeto `action` inteiro (this-binding)
-  const { visible, enabled, loading, tooltip, badge } = action
+  const { visible, enabled, loading, badge } = action
   const resolvedLabel = text(actionLabel(action, row))
 
   // Check if action is visible
@@ -298,19 +308,8 @@ export function ActionButton<TData>({
   }, [loading, row, isLoading])
 
   // Get tooltip content
-  const tooltipContent = useMemo(() => {
-    if (!tooltip) return null
-
-    if (typeof tooltip === 'function') {
-      return tooltip(row)
-    } else if (typeof tooltip === 'string' || isMessageRef(tooltip)) {
-      return text(tooltip)
-    } else {
-      const config = tooltip as TooltipConfig
-      if (!isEnabled && !config.showWhenDisabled) return null
-      return text(config.content)
-    }
-  }, [tooltip, row, isEnabled, text])
+  const tooltip = actionTooltip(action, row, text)
+  const tooltipContent = tooltip.needsOn && !isEnabled ? undefined : tooltip.content
 
   // Get badge content
   const badgeContent = useMemo(() => {
@@ -321,7 +320,7 @@ export function ActionButton<TData>({
   // Accessible name: label, else the tooltip text (when plain text), else the
   // localized standard action name ("Delete <row>"), else the id
   const entityLabel = getEntityLabel(row, rowLabelKey)
-  const tooltipName = typeof tooltipContent === 'string' ? tooltipContent : ''
+  const tooltipName = tooltipContent ?? ''
   const standardName =
     resolvedLabel || tooltipName ? undefined : standardActionName(t, actionId, entityLabel)
   const accessibleName = resolvedLabel || tooltipName || standardName || actionId
@@ -674,8 +673,21 @@ export function DataTableActions<TData>({
     return { inlineActions: inline, overflowActions: overflow }
   }, [displayMode, maxInline, mainInline, filteredInlineActions, filteredDropdownActions])
 
-  // The menu's separator: between the inline actions that did not fit and its own
+  // The menu's separators: between the inline actions that did not fit and its own, and where a
+  // group starts (`separatorBefore`). A group whose first action is hidden starts at the next one.
   const menuOwnStart = overflowActions.length - filteredDropdownActions.length
+  const groupStarts = useMemo(() => {
+    const starts = new Set<string>()
+    let start = false
+    for (const action of [...allActions.inline, ...allActions.dropdown]) {
+      start ||= !!action.config.separatorBefore
+      if (!overflowActions.includes(action)) continue
+      if (start) starts.add(action.id)
+      start = false
+    }
+    return starts
+  }, [allActions, overflowActions])
+  const menuId = useId()
 
   // Calculate spacing classes
   const spacingClass =
@@ -725,19 +737,13 @@ export function DataTableActions<TData>({
             {overflowActions.map(({ id, config: actionConfig }, index) => {
               const isEnabled = actionEnabled(actionConfig, row.original)
 
-              // Same tooltip forms the inline button accepts (string, msg(),
-              // function of the row, TooltipConfig) — used as the item's name.
-              const tooltip = actionConfig.tooltip
-              const tooltipText =
-                typeof tooltip === 'function'
-                  ? tooltip(row.original)
-                  : typeof tooltip === 'string' || isMessageRef(tooltip)
-                    ? text(tooltip)
-                    : tooltip
-                      ? text(tooltip.content)
-                      : ''
+              // The tooltip names an item without a label
+              const tooltip = actionTooltip(actionConfig, row.original, text)
               const label =
-                text(actionLabel(actionConfig, row.original)) || tooltipText || standardActionName(t, id) || id
+                text(actionLabel(actionConfig, row.original)) || tooltip.content || standardActionName(t, id) || id
+              const whyOff =
+                !isEnabled && tooltip.whyOff && tooltip.content !== label ? tooltip.content : undefined
+              const labelId = `${menuId}-${id}`
               // Convert BigInt to number/string for test ID
               const entityId =
                 typeof row.original.id === 'bigint'
@@ -746,12 +752,18 @@ export function DataTableActions<TData>({
 
               return (
                 <React.Fragment key={id}>
-                  {index > 0 && index === menuOwnStart && (
+                  {index > 0 && (index === menuOwnStart || groupStarts.has(id)) && (
                     <DropdownMenuSeparator />
                   )}
                   <DropdownMenuItem
                     data-testid={TEST_IDS.ROW_ACTION.custom(id, entityId)}
                     disabled={!isEnabled}
+                    {...(whyOff && {
+                      'aria-labelledby': labelId,
+                      'aria-describedby': `${labelId}-off`,
+                      // the item is dimmed, not the reason
+                      className: 'max-w-64 flex-wrap data-[disabled]:opacity-100 [&>:not([data-why-off])]:opacity-50',
+                    })}
                     onClick={event => {
                       // Keep the row click handler from also firing
                       event.stopPropagation()
@@ -767,7 +779,7 @@ export function DataTableActions<TData>({
                         {React.createElement(actionConfig.icon)}
                       </span>
                     )}
-                    {label}
+                    {whyOff ? <span id={labelId}>{label}</span> : label}
                     {actionConfig.badge && (
                       <Badge
                         variant={actionConfig.badgeVariant || 'secondary'}
@@ -777,6 +789,15 @@ export function DataTableActions<TData>({
                           ? actionConfig.badge(row.original)
                           : actionConfig.badge}
                       </Badge>
+                    )}
+                    {whyOff && (
+                      <span
+                        id={`${labelId}-off`}
+                        data-why-off=''
+                        className={cn('w-full text-xs text-muted-foreground', actionConfig.icon && 'pl-6')}
+                      >
+                        {whyOff}
+                      </span>
                     )}
                   </DropdownMenuItem>
                 </React.Fragment>

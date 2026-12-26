@@ -181,10 +181,10 @@ export function ListPageDialogs<TData>({
       ? (item: DialogData) => text(v(item)) ?? ''
       : text(v)
   const tooltipCfg = deleteCfg?.tooltip
-  const deleteTooltip: I18nText | ((item: TData) => string) | undefined =
+  const deleteTooltip: I18nText | ((item: TData) => I18nText) | undefined =
     tooltipCfg && typeof tooltipCfg === 'object' && 'content' in tooltipCfg
       ? tooltipCfg.content
-      : (tooltipCfg as I18nText | ((item: TData) => string) | undefined)
+      : (tooltipCfg as I18nText | ((item: TData) => I18nText) | undefined)
   const deleteViewProps = {
     deleteLabel: resolveItemText(deleteCfg?.label ?? deleteTooltip),
     deleteIcon: deleteCfg?.icon as

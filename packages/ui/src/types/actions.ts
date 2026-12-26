@@ -147,7 +147,10 @@ export interface ActionContext {
 export interface TooltipConfig {
   /** Tooltip content */
   content: I18nText
-  /** Show tooltip even when action is disabled */
+  /**
+   * Show it while the action is disabled too, as the reason: the tooltip of the button, and a line
+   * under the label in the "⋯" menu.
+   */
   showWhenDisabled?: boolean
 }
 
@@ -171,12 +174,17 @@ export interface ActionConfig<TData = any> {
   label?: I18nText | ((row: TData) => I18nText)
   /** Button variant */
   variant?: ButtonVariant
+  /**
+   * Starts a group in the "⋯" menu: a separator before this action, or before the next one shown
+   * when a row hides it. Never first in the menu; no effect on the buttons of the row.
+   */
+  separatorBefore?: boolean
   /** Button size */
   size?: 'xs' | 'sm' | 'default' | 'lg'
 
   // Tooltip and help
-  /** Tooltip configuration */
-  tooltip?: I18nText | TooltipConfig | ((row: TData) => string)
+  /** Tooltip: a text, a function of the row that returns one, or a `TooltipConfig` */
+  tooltip?: I18nText | TooltipConfig | ((row: TData) => I18nText)
 
   /**
    * Renders `data-help-target` on the action in every row: a help step's "Show on screen" points at
@@ -266,7 +274,12 @@ export interface StandardActionsConfig<TData = any> {
 export interface CustomAction<TData = any> extends ActionConfig<TData> {
   /** Unique identifier for the action */
   id: string
-  /** Position relative to standard actions */
+  /**
+   * Where it goes: a button before or after the standard ones, or the "⋯" menu (`'dropdown'`).
+   * Default `'after'`. A button goes to the menu too when `display` says so (`mode: 'dropdown'`,
+   * `mode: 'auto'` on a phone, `maxInline`), the default of `ListDefaultsProvider` included, and
+   * on the cards of `list.mobile: 'cards'`.
+   */
   position?: 'before' | 'after' | 'dropdown'
 }
 

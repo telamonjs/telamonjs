@@ -11647,6 +11647,13 @@ a menu action to show: actions hidden by `visible` for that row leave no empty m
 for when the row click opens the same view. A config with no action left to show (view,
 edit and delete off, no custom actions) draws no actions column.
 
+A custom action without `position` is a button after the standard ones; `position: 'dropdown'`
+puts it in the "..." menu, where `display` can send the others too. In that menu,
+`separatorBefore: true` on an action starts a group: the separator is never first, last or
+doubled when a row hides the actions around it. A disabled item says why with
+`tooltip: { content: 'Already invoiced', showWhenDisabled: true }`, a line under its label.
+`tooltip` may also be a function of the row, for a text that shows while the action is enabled.
+
 When the table is wider than its box, this column stays pinned to the right edge while the
 others scroll under it, unless it takes more than half of the width. Your own column with
 the id `actions` replaces it and is not pinned.

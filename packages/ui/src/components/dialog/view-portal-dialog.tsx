@@ -417,7 +417,6 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
             action={{ variant: 'default', size: 'default', ...action }}
             row={item as T & { id: string }}
             actionId={action.id}
-            className=''
             onActionComplete={refresh}
           />
         ))}
