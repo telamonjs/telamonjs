@@ -87,7 +87,12 @@ const click = (name: string) => userEvent.click(screen.getByText(name))
 /** What Next would see of the history */
 const popped = vi.fn(() => window.location.pathname + window.location.search)
 const address = () => window.location.pathname + window.location.search
-const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 60)))
+/** Turns and not one long wait: on a busy machine a single timer comes before the history does */
+const settle = () =>
+  act(async () => {
+    for (let turn = 0; turn < 12; turn++)
+      await new Promise(resolve => setTimeout(resolve, 5))
+  })
 const back = async () => {
   window.history.back()
   await settle()
