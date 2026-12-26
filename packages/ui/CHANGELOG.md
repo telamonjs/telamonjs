@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.81.0
+
+### Minor Changes
+
+- 9fd5cfb: **Read before updating:** if a page of yours has a `ListPage` with `urlSync` and its server puts something back in the address when a filter goes away (a redirect that adds a default period, for example), that no longer happens for the filters of `ListPage` itself (`urlFilters` and the toolbar filters listed there): the server is not asked on each change. There is no error to see, only a list that queries without the filter, which can be a heavy query. Move that default to the client (the `queryFn`, or the `defaultValue` of the filter), or to `useUrlFilters`, which still asks the server.
+
+  Dialogs, filters, search, sort and page write the address without a navigation. With `dialogs.*.urlParam` and `urlSync`, the address changes at once and nothing is asked of the server; before, each change was a round trip of the Next router, and a link clicked while it was on its way was lost. The tab of `QueueTabbedDashboard` and closing the `HelpDrawer` do the same.
+
+  - **What changes for a page of yours:** a Server Component that reads `view`, `edit`, `create`, a key of `urlFilters`, `search`, `sortBy`, `sortOrder`, `page` or `pageSize` from `searchParams` still gets them when the page loads, but is no longer rendered again on each change. Read them in a Client Component (`useSearchParams`, or the `queryFn` of the list), or call `router.refresh()` in an effect that depends on the param.
+  - `useUrlSync`: `setParam`, `setParams`, `clearParam` and `clearAllParams` accept `{ shallow: true }` for the same. Without it they use the router, as before.
+  - `useUrlFilters` accepts `shallow: true`. The default is still the router, for pages that read the filters on the server; set it when yours does not.
+  - `useTabUrlSync` and `useUrlState` still use the router.
+  - A link or a `router.push` to another page is no longer cancelled by a search that was still being typed, or by a dialog that closes with the same click.
+  - Closing a dialog clears its param at once instead of 300 ms later: a test that waited for it can stop waiting.
+
+- 0e65ebc: `useUrlFilters`: a `dateRange` filter takes `defaultValue`, a period by name (`'last30Days'`, or any other id of `presets`). The list never queries without a period, on the first render included, and clearing the dates goes back to the default. As with the default of an `'options'` filter, it shows as a chip and the address has no param while it is on. The days are computed when they are used, in the user's time zone.
+- e782865: `DialogFrame` and `SplitDialogFrame` take `maximizable`: the button beside the close button that makes the dialog fill the screen and back, as in the view, create and edit dialogs. Off by default. What was typed stays, every opening starts in the normal size, and there is no button on a phone, not even with `forceDesktopMode`. The default header and a `DialogHeaderContent` leave the room for it; another `renderHeader` does it with `paddingRight: 'var(--dialog-nav, 0px)'`.
+- f587d19: The command palette (`CommandPalette`, and the Ctrl+K of `AdminShell`) finds an item only when every word typed is a piece of its title, of its group or of one of its `keywords`, in any order, accents and case aside.
+
+  **The default changes:** it used to take loose letters in order, so "sair" also listed "Safras e itens a receber". An abbreviation such as "cnu" no longer finds "Create New User": put it in `keywords`. The order of what is found and the results of `search` (the server's) are as before.
+
+- 6891027: Leaving a page with unsaved changes asks first, with the same "discard changes?" question that closing the dialog already had.
+
+  - **The default changes for the create, edit and view-portal dialogs:** with something typed in them, a link or a `router.push` to another page, the browser's Back and Forward, a change of the tab under the dialog (`useTabUrlSync`) and closing or reloading the browser tab now ask. Staying leaves the address, the dialog and the text as they were. If you had your own `beforeunload` or link handler for this, remove it, or the user is asked twice.
+  - `useUnsavedChangesGuard({ page: true })` does the same for a form that is the page. It is off by default. `params: ['tab']` names the query params that take the form off the screen; changes of the others never ask.
+  - A successful save never asks, nor does a `router.push` in `onSuccess`. `AdminForm` now calls `onDirtyChange(false)` before `onSuccess` and when it leaves the screen, and after a save the next changes count from what was saved.
+  - Keep `<AppProviders>` in the root layout: links and closing the tab are covered anywhere, but Back needs the guard to be there from the first load.
+
+### Patch Changes
+
+- dcb2cc8: In pt-BR, the full-screen button of the dashboards reads "Tela cheia" and "Sair da tela cheia" (it said "Fullscreen" and "Sair do fullscreen"). An app's test that looks for the old text has to change.
+- ba72f7b: The phone drawer of the classic `AdminShell` is no longer see-through in an app that defines no sidebar colours, such as every app the CLI generated so far.
+
+  - `@telamonjs/ui/tailwind-preset`: each `--sidebar-*` falls back to the variable of the theme (`--sidebar-background` to `--background`, `--sidebar-accent` to `--accent`, and so on). An app that sets them looks the same.
+  - An app whose `tailwind.config` does not use the preset gets the drawer in `--background`. To have the hover and the active item of the menu too, add `presets: [telamonPreset]` (`import telamonPreset from '@telamonjs/ui/tailwind-preset'`).
+  - New apps from the CLI use the preset.
+
 ## 1.80.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # Changelog
 
+## ui 1.81.0, cli 1.33.2 (2026-12-26)
+
+**Read before updating.** Four things change without a setting:
+
+- **A `ListPage` with `urlSync` and a dialog with `urlParam` write the address without asking the server for the page again.** If a server page puts something back when a filter of the list goes away (a redirect that adds a default period, for example), that no longer happens for the filters of `ListPage` itself (`urlFilters` and the toolbar filters listed there). There is no error to see, only a list that asks for everything. Search your pages for `searchParams` next to a list with `urlSync`. The filters of `useUrlFilters` and the tabs still go through the server, unless you pass `shallow: true`.
+- **The create and edit dialogs ask before the page is left with something typed**: a link, `router.push`, Back, Forward, closing or reloading the tab. If you had your own handler for this, take it out, or the user is asked twice. Keep `<AppProviders>` in the root layout, or Back is not covered.
+- **The command palette finds whole pieces of words**, no longer loose letters: an abbreviation has to be in `keywords`.
+- **In pt-BR the full-screen button of the dashboards reads "Tela cheia"**, no longer "Fullscreen".
+
+- `@telamonjs/ui` address: opening a dialog, a filter, the sort and the page change it at once, and a link clicked meanwhile is no longer lost. `useUrlSync` and `useUrlFilters` accept `shallow`.
+- `@telamonjs/ui` `useUnsavedChangesGuard({ page: true })` protects a form that is the page; `params` names the query params that take it off the screen. A save never asks.
+- `@telamonjs/ui` `useUrlFilters`: a `dateRange` takes `defaultValue`, a period by name (`'last30Days'`); clearing goes back to it, and the list never asks without a period.
+- `@telamonjs/ui` `DialogFrame` and `SplitDialogFrame` take `maximizable`.
+- `@telamonjs/ui` the phone drawer of the classic menu is no longer see-through in an app without `--sidebar-*` colors; new apps of the cli use the Tailwind preset.
+
 ## ui 1.80.0, cli 1.33.1 (2026-12-25)
 
 **Read before updating.** Four things change without a setting:
