@@ -413,6 +413,8 @@ describe('planWeb — single-file messages and menu', () => {
     const page = readFileSync(join(root, 'apps/web/src/app/admin/communities/[id]/page.tsx'), 'utf-8')
     expect(page).toContain("import { communitiesConfig, header, openRecord } from '../config'")
     expect(page).toMatch(/<DetailHeader\s/)
+    // a record that failed to load says so instead of "Loading..."
+    expect(page).toContain('error={error}')
     expect(page).not.toContain('DialogHeaderContent')
     expect(page).toContain("can(user, 'communities.write')")
     // the record and the list are refetched after saving

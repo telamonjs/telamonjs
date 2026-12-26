@@ -1549,7 +1549,7 @@ ${editable ? "\nconst Pencil = getIcon('Pencil')\n" : ''}
 // It reads the list's final config (config.custom.tsx included): the view dialog's header and fetch${editable ? ', the edit dialog' : ''}.
 export default function ${Page}() {
   const { id } = useParams<{ id: string }>()
-${editable ? '  const { user } = useSession()\n' : ''}  const { data } = useQuery(${detailQuery(mod)})
+${editable ? '  const { user } = useSession()\n' : ''}  const { data, error } = useQuery(${detailQuery(mod)})
   const viewHeader = ${config}.dialogs?.view?.headerConfig ?? header
 ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor color' : ''} in its DetailTab: read as optional
   const sorted = [...(tabs as Array<(typeof tabs)[number] & { icon?: string${rail ? "; color?: PortalItem['color']" : ''} }>)].sort((a, b) => a.order - b.order)
@@ -1560,6 +1560,7 @@ ${editState}  // a tabs.ts created before tab icons has no icon${rail ? ' nor co
     <ShellPage>
       <DetailHeader
         item={data ?? null}
+        error={error}
         config={{
           ...viewHeader,
           // the view's "Open record" leads here: left out; the other actions of config.custom.tsx stay
