@@ -49,7 +49,11 @@ export type {
   DateRangePickerProps,
   DateRange,
   DateRangePreset,
+  DateRangePresetId,
+  DayRange,
 } from '../components/forms/DateRangePicker'
+export { DateRangeCalendar } from '../components/forms/DateRangeCalendar'
+export type { DateRangeCalendarProps } from '../components/forms/DateRangeCalendar'
 
 // Rich text outside a form field; the lazy one splits Tiptap into its own chunk
 export { RichTextEditor } from '../components/forms/RichTextEditor'

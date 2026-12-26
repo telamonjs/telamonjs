@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
 import {
   format,
@@ -11,12 +11,14 @@ import {
 } from 'date-fns'
 import { cn } from '../../utils/cn'
 import { Calendar as CalendarIcon, ChevronsUpDown, Clock as ClockIcon } from 'lucide-react'
-import { WheelSlider } from '../../ui/wheel-slider'
 import { Button } from '../../ui/button'
-import { Calendar } from '../../ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
+import { isoFromDate } from '../../hooks/url-filters'
+import { firstMonth, toDate, toDays, toWall, type RangeDraft } from './day-range'
+import { RangeCalendar, RangeTimes } from './RangeCalendar'
+import { useRangeHint } from './use-range-text'
 
 // ============================================================================
 // Types
@@ -34,10 +36,13 @@ export interface DateRangeLabels {
 }
 
 export interface DateRangePickerDialogProps {
+  /** Instants, shown in the browser's local time */
   value: DateRange
+  /** Called on close when something changed; a choice left halfway, or that does not fit, is discarded */
   onChange: (range: DateRange) => void
   minDate?: Date
   maxDate?: Date
+  /** Longest period, in days of 24 hours (default 7). Longer ones cannot be chosen */
   maxDays?: number
   labels?: Partial<DateRangeLabels>
 }
@@ -80,6 +85,11 @@ const PRESETS: Array<{
   }
 ]
 
+const presetHours = (preset: (typeof PRESETS)[number]) => {
+  const { start, end } = preset.getRange()
+  return end ? differenceInHours(end, start) : 0
+}
+
 function getActivePreset(range: DateRange): PresetKey | null {
   if (!range.end) return null
   const now = new Date()
@@ -108,19 +118,6 @@ function formatDuration(start: Date, end: Date | null): string {
   return `${days}d ${remainingHours}h`
 }
 
-function timeToSliderValue(date: Date): number {
-  return date.getHours() * 2 + (date.getMinutes() >= 30 ? 1 : 0)
-}
-
-function sliderValueToTime(val: number): { hours: number; minutes: number } {
-  return { hours: Math.floor(val / 2), minutes: (val % 2) * 30 }
-}
-
-function formatSliderTime(val: number): string {
-  const { hours, minutes } = sliderValueToTime(val)
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
-}
-
 // ============================================================================
 // Component
 // ============================================================================
@@ -142,31 +139,21 @@ export function DateRangePickerDialog({
   }
   const labels = { ...defaultLabels, ...labelsProp }
 
-  const [draftStart, setDraftStart] = useState(value.start)
-  const [draftEnd, setDraftEnd] = useState(value.end ?? new Date())
+  const limits = { min: toWall(minDate), max: toWall(maxDate), maxDays, withTime: true }
+  const rangeHint = useRangeHint()
 
-  // Calendar range state (separate to handle incomplete two-click selection)
-  const [calRange, setCalRange] = useState<
-    { from: Date; to?: Date } | undefined
-  >({ from: value.start, to: value.end ?? new Date() })
-
-  // Manual click tracking: true = next click sets start, false = next click sets end
-  const [awaitingEnd, setAwaitingEnd] = useState(false)
-  const clickedStartRef = useRef<Date | null>(null)
-
-  // Refs for stable access in close callback. Synced in an effect (not
-  // during render) so the refs stay read-only during render, per the rules
-  // of React.
-  const draftStartRef = useRef(draftStart)
-  const draftEndRef = useRef(draftEnd)
-  const commitRef = useRef(false)
-  useEffect(() => {
-    draftStartRef.current = draftStart
-    draftEndRef.current = draftEnd
-  })
-
-  const sliderStartValue = timeToSliderValue(draftStart)
-  const sliderEndValue = timeToSliderValue(draftEnd)
+  /** The choice in progress; `null` until something is touched */
+  const [draft, setDraft] = useState<RangeDraft | null>(null)
+  const [opened, setOpened] = useState<RangeDraft>({})
+  const [month, setMonth] = useState(value.start)
+  const openRef = useRef(false)
+  const byPresetRef = useRef(false)
+  const shown = draft ?? opened
+  const hint = rangeHint(shown, limits)
+  const draftStart = toDate(shown.from) ?? value.start
+  const draftEnd = toDate(shown.to) ?? value.start
+  // Halfway, or with hours that do not fit: closing discards it
+  const unfinished = draft !== null && hint !== undefined
 
   const duration = useMemo(
     () => formatDuration(value.start, value.end),
@@ -174,136 +161,32 @@ export function DateRangePickerDialog({
   )
   const activePreset = getActivePreset(value)
 
-  // Open/close business logic (state managed by useHoverPopover)
-  const handleOpenStateChange = useCallback(
-    (nextOpen: boolean) => {
-      if (nextOpen) {
-        const s = value.start
-        const e = value.end ?? new Date()
-        setDraftStart(s)
-        setDraftEnd(e)
-        setCalRange({ from: s, to: e })
-        setAwaitingEnd(false)
-        clickedStartRef.current = null
-        commitRef.current = false
-      } else if (!commitRef.current) {
-        // Commit draft on close
-        const ds = draftStartRef.current
-        const de = draftEndRef.current
-        const maxEndDate = new Date(
-          ds.getTime() + maxDays * 24 * 60 * 60 * 1000
-        )
-        const finalEnd = de > maxEndDate ? maxEndDate : de
-        onChange({ start: ds, end: finalEnd })
-      }
-    },
-    [value, maxDays, onChange]
-  )
+  const handleOpenStateChange = (nextOpen: boolean) => {
+    if (nextOpen === openRef.current) return // the pointer coming back asks to open again
+    openRef.current = nextOpen
+    if (nextOpen) {
+      byPresetRef.current = false
+      const current = toDays({ from: value.start, to: value.end ?? new Date() }, true)
+      setOpened(current)
+      setMonth(firstMonth(current, current.to as string, 1))
+    } else if (draft && !unfinished && !byPresetRef.current) {
+      const from = toDate(draft.from)
+      const to = toDate(draft.to)
+      if (from && to) onChange({ start: from, end: to })
+    }
+    setDraft(null)
+  }
 
   const { open, setOpen, triggerProps, contentProps } = useHoverPopover({
-    onOpenChange: handleOpenStateChange
+    onOpenChange: handleOpenStateChange,
+    keepOpen: () => unfinished
   })
 
-  // Calendar range selection — manual two-click tracking
-  // 1st click: set start | 2nd click: set end | 3rd click: reset + new start
-  const handleCalendarSelect = useCallback(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (_range: any, triggerDay: Date) => {
-      if (!awaitingEnd) {
-        // 1st click (or 3rd = reset): set start
-        clickedStartRef.current = triggerDay
-        setCalRange({ from: triggerDay })
-        setDraftStart((prev) => {
-          const d = new Date(triggerDay)
-          d.setHours(prev.getHours(), prev.getMinutes(), 0, 0)
-          return d
-        })
-        setDraftEnd((prev) => {
-          const d = new Date(triggerDay)
-          d.setHours(prev.getHours(), prev.getMinutes(), 0, 0)
-          return d
-        })
-        setAwaitingEnd(true)
-      } else {
-        // 2nd click: set end, sort for display
-        const startDay = clickedStartRef.current ?? triggerDay
-        const endDay = triggerDay
-        const from = startDay <= endDay ? startDay : endDay
-        const to = startDay <= endDay ? endDay : startDay
-
-        setCalRange({ from, to })
-        setDraftStart((prev) => {
-          const d = new Date(from)
-          d.setHours(prev.getHours(), prev.getMinutes(), 0, 0)
-          return d
-        })
-        setDraftEnd((prev) => {
-          const d = new Date(to)
-          d.setHours(prev.getHours(), prev.getMinutes(), 0, 0)
-          return d
-        })
-        setAwaitingEnd(false)
-        clickedStartRef.current = null
-      }
-    },
-    [awaitingEnd]
-  )
-
-  // Disabled days
-  const disabledDays = useMemo(() => {
-    const matchers: Array<{ before: Date } | { after: Date }> = []
-    if (minDate) matchers.push({ before: minDate })
-    if (maxDate) matchers.push({ after: maxDate })
-    return matchers.length > 0 ? matchers : undefined
-  }, [minDate, maxDate])
-
-  // Time sliders — row refs for wheel area
-  const startRowRef = useRef<HTMLDivElement>(null)
-  const endRowRef = useRef<HTMLDivElement>(null)
-
-  const handleStartTimeChange = useCallback((vals: number[]) => {
-    const { hours, minutes } = sliderValueToTime(vals[0])
-    setDraftStart(
-      (prev) =>
-        new Date(
-          prev.getFullYear(),
-          prev.getMonth(),
-          prev.getDate(),
-          hours,
-          minutes
-        )
-    )
-  }, [])
-
-  const handleEndTimeChange = useCallback((vals: number[]) => {
-    const { hours, minutes } = sliderValueToTime(vals[0])
-    setDraftEnd(
-      (prev) =>
-        new Date(
-          prev.getFullYear(),
-          prev.getMonth(),
-          prev.getDate(),
-          hours,
-          minutes
-        )
-    )
-  }, [])
-
-  // Presets
-  const handlePresetClick = useCallback(
-    (preset: (typeof PRESETS)[number]) => {
-      commitRef.current = true
-      onChange(preset.getRange())
-      setOpen(false)
-    },
-    [onChange, setOpen]
-  )
-
-  // Draft summary
-  const draftDuration = useMemo(
-    () => formatDuration(draftStart, draftEnd),
-    [draftStart, draftEnd]
-  )
+  const handlePresetClick = (preset: (typeof PRESETS)[number]) => {
+    byPresetRef.current = true
+    onChange(preset.getRange())
+    setOpen(false)
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -337,8 +220,13 @@ export function DateRangePickerDialog({
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent className="w-auto p-0" align="start" {...contentProps}>
-        <div className="p-3 space-y-3 select-none" style={{ width: 340 }}>
+      <PopoverContent
+        className="max-h-[var(--radix-popover-content-available-height)] w-[342px] max-w-[calc(100vw-1rem)] overflow-y-auto p-0"
+        align="start"
+        collisionPadding={8}
+        {...contentProps}
+      >
+        <div className="p-3 space-y-3 select-none">
           {/* Presets */}
           <div className="flex gap-1.5">
             {PRESETS.map((preset) => (
@@ -346,11 +234,15 @@ export function DateRangePickerDialog({
                 key={preset.key}
                 type="button"
                 onClick={() => handlePresetClick(preset)}
+                aria-pressed={activePreset === preset.key}
+                // +1: a daylight saving change inside the period
+                disabled={presetHours(preset) > maxDays * 24 + 1}
                 className={cn(
                   'flex-1 h-7 rounded-md text-xs font-medium transition-colors',
                   activePreset === preset.key
                     ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted hover:bg-accent text-muted-foreground hover:text-foreground'
+                    : 'bg-muted hover:bg-accent text-muted-foreground hover:text-foreground',
+                  'disabled:pointer-events-none disabled:opacity-50'
                 )}
                 data-testid={`date-range-preset-${preset.key}`}
               >
@@ -361,69 +253,39 @@ export function DateRangePickerDialog({
 
           <div className="h-px bg-border" />
 
-          {/* Calendar — min-h ensures 5 week rows even for short months */}
+          {/* min-h keeps the hours in place from a 5 to a 6 week month */}
           <div className="min-h-[296px]">
-            <Calendar
-              mode="range"
-              selected={calRange}
-              onSelect={handleCalendarSelect}
-              numberOfMonths={1}
-              locale={dateFnsLocale}
-              disabled={disabledDays}
-              className="p-0"
+            <RangeCalendar
+              {...limits}
+              draft={shown}
+              today={isoFromDate(new Date()) as string}
+              months={1}
+              month={month}
+              onMonthChange={setMonth}
+              onDraftChange={setDraft}
             />
           </div>
 
           <div className="h-px bg-border" />
 
-          {/* Time sliders */}
-          <div className="space-y-2.5">
-            <div ref={startRowRef} className="flex items-center gap-3">
-              <span className="text-xs text-muted-foreground w-10 shrink-0">
-                {labels.startTime}
-              </span>
-              <WheelSlider
-                value={[sliderStartValue]}
-                onValueChange={handleStartTimeChange}
-                wheelContainerRef={startRowRef}
-                min={0}
-                max={47}
-                step={1}
-                className="flex-1"
-              />
-              <span className="text-xs font-semibold tabular-nums w-12 text-right">
-                {formatSliderTime(sliderStartValue)}
-              </span>
-            </div>
-            <div ref={endRowRef} className="flex items-center gap-3">
-              <span className="text-xs text-muted-foreground w-10 shrink-0">
-                {labels.endTime}
-              </span>
-              <WheelSlider
-                value={[sliderEndValue]}
-                onValueChange={handleEndTimeChange}
-                wheelContainerRef={endRowRef}
-                min={0}
-                max={47}
-                step={1}
-                className="flex-1"
-              />
-              <span className="text-xs font-semibold tabular-nums w-12 text-right">
-                {formatSliderTime(sliderEndValue)}
-              </span>
-            </div>
-          </div>
+          <RangeTimes draft={shown} onDraftChange={setDraft} labels={labels} />
 
           {/* Summary footer */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1 border-t">
             <ClockIcon className="h-3 w-3 shrink-0" />
-            <span className="tabular-nums" suppressHydrationWarning>
-              {format(draftStart, 'dd/MM HH:mm')} →{' '}
-              {format(draftEnd, 'dd/MM HH:mm')}
+            <span
+              className="tabular-nums"
+              aria-live="polite"
+              suppressHydrationWarning
+            >
+              {hint ??
+                `${format(draftStart, 'dd/MM HH:mm')} → ${format(draftEnd, 'dd/MM HH:mm')}`}
             </span>
-            <span className="ml-auto font-medium text-foreground">
-              ({draftDuration})
-            </span>
+            {!hint && (
+              <span className="ml-auto font-medium text-foreground">
+                ({formatDuration(draftStart, draftEnd)})
+              </span>
+            )}
           </div>
         </div>
       </PopoverContent>

@@ -12,4 +12,13 @@ export const pickers = {
   end: 'Fim',
   now: 'Agora',
   periods: 'Períodos',
+  allTime: 'Todo o período',
+  pickFirstDay: 'Escolha o primeiro dia',
+  pickLastDay: 'Agora escolha o último dia',
+  pickLastDayMax: 'Agora escolha o último dia ({count, plural, one {no máximo # dia} other {no máximo # dias}})',
+  maxDays: '{count, plural, one {O período pode ter no máximo # dia} other {O período pode ter no máximo # dias}}',
+  endBeforeStart: 'O fim precisa ser depois do início',
+  outsideLimits: 'O período tem dias que não podem ser escolhidos',
+  todayDay: 'Hoje, {day}',
+  selectedDay: '{day}, selecionado',
 } as const
