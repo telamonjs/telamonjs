@@ -3425,7 +3425,16 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `more: true` | filter option | The option leaves the toolbar buttons and appears in the "Filters" panel, as a chip when active |
 | `toolbar.actionsMenu` | `list.toolbar` | Export and Refresh in one "⋯" menu instead of two buttons |
 | `toolbar.addPosition` | `list.toolbar` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
+| `toolbar.filtersMenu` | `list.toolbar` | On a phone, one "Filters" button for every filter (see below) |
 | `toolbar.search.width` | `list.toolbar` | On desktop, a wider search: `'lg'`, or `'fill'` for the free space of the row (default `'md'`) |
+
+With `filtersMenu: true`, the status buttons leave the bar of the phone and join the other filters in
+the sheet of the "Filters" button; the active one shows as a chip under the bar. At the bottom of the
+sheet, "Clear" puts its filters back (your `onClearFilters` included) and "Show 42 results" closes it.
+Every choice applies at once, with one request each, so the number is always the list's own total and
+closing the sheet with Esc or a tap outside keeps what was chosen. On a desktop the "Filters" panel gets
+the same two buttons; the status buttons stay in the row, and "Clear" leaves them alone. For every list
+of the app: `<ListDefaultsProvider toolbar={{ filtersMenu: true }}>`.
 
 The row never scrolls sideways nor squeezes its controls: on a desktop width where it does not
 fit (a side panel open, a narrow window, a tablet), it collapses in stages, each one only while the
@@ -11202,6 +11211,7 @@ The same provider takes `toolbar`, how every `ListPage` toolbar looks:
 | --- | --- |
 | `actionsMenu` | Export and Refresh in one "⋯" menu |
 | `addPosition` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
+| `filtersMenu` | On a phone, one "Filters" button for every filter, with "Clear" and "Show 42 results" under them |
 | `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
 | `search: { width }` | Width of the search on a desktop: `'md'` (default), `'lg'`, or `'fill'` for the free space of the row. It gives the extra width back before any button collapses |
 | `collapse` | `false` lets a row that does not fit scroll instead of collapsing |

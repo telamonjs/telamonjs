@@ -295,6 +295,13 @@ export interface ToolbarConfig {
    */
   actionsMenu?: boolean
   /**
+   * Phone: one "Filters" button holds every filter, the status buttons too (they leave the bar, and
+   * the active one shows as a chip), with "Clear" and "Show 42 results" at the bottom of the
+   * sheet. A choice applies at once, so the number follows it and closing the sheet any other way
+   * keeps it. On a desktop the "Filters" panel gets the same two buttons. Default: `false`.
+   */
+  filtersMenu?: boolean
+  /**
    * When the desktop row does not fit (default: true), it collapses in stages
    * while it still does not fit: the `select` filters move into the Filters
    * panel, then the counter, Export and Refresh into the "⋯" menu, then the

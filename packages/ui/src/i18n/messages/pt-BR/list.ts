@@ -79,6 +79,7 @@ export const list = {
   advanced: 'Avançado',
   active: 'Ativo',
   clearFilters: 'Limpar filtros',
+  showResults: 'Mostrar {results}',
   clearSearchAndFilters: 'Limpar busca e filtros',
   filterAnyDate: 'Qualquer data',
   filterSince: 'desde {date}',

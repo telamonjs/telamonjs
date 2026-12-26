@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import type { QueryKey } from '@tanstack/react-query'
 import { TabToolbar, type TabToolbarCollapseStage } from '../../components/toolbar/TabToolbar'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { useFormat } from '../../i18n/use-format'
 import { isMessageRef, msg } from '../../i18n/msg'
 import { usesCount } from '../../i18n/uses-count'
 import type {
@@ -128,7 +129,12 @@ interface ListPageToolbarProps<TData> {
   /** Chips of the active `filtersPanel` filters */
   activeFilters?: ActiveFilterChip[]
   onClearFilters?: () => void
+  /** Puts these toolbar filters back to their default */
+  onResetFilters?: (keys: string[]) => void
 }
+
+/** Closing on Esc or outside takes the field away without a blur, which is when a text filter says its value */
+const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur()
 
 /**
  * ListPageToolbar - Embedded TabToolbar for ListPage (internal)
@@ -159,8 +165,14 @@ export function ListPageToolbar<TData>({
   filtersPanel,
   activeFilters = [],
   onClearFilters,
+  onResetFilters,
 }: ListPageToolbarProps<TData>) {
   const t = useTelamonjsT()
+  const format = useFormat()
+  const isMobile = useIsMobile()
+  const filtersMenu = list.toolbar?.filtersMenu === true
+  // Phone: the status buttons are in the sheet too
+  const foldStatus = filtersMenu && isMobile
   const text = useText()
   // "Filtros" opens on hover like the other toolbar dropdowns. It stays open
   // while the person works in it: typing in a field, or focus in a popup the
@@ -203,13 +215,18 @@ export function ListPageToolbar<TData>({
     () => (exportEnabled ? resolveColumns(list.columns, text) : []),
     [exportEnabled, list.columns, text]
   )
-  // Options marked `more` live in the Filters panel; the active one is a chip
-  const moreFilters = (list.toolbar?.filters ?? [])
-    .map(f => ({ f, more: f.options.filter(o => o.more) }))
-    .filter(x => x.more.length > 0)
   // "No filter" choice: `allValue` when declared, else the first option
   const resetOf = (f: ToolbarFilterConfig) =>
     f.allValue ?? f.options[0]?.value ?? ''
+  // Options marked `more` live in the Filters panel; the active one is a chip
+  const moreFilters = (list.toolbar?.filters ?? [])
+    .map(f => ({
+      f,
+      more: f.options.filter(
+        o => o.more || (foldStatus && f.displayMode !== 'select' && o.value !== resetOf(f))
+      ),
+    }))
+    .filter(x => x.more.length > 0)
   const valueOf = (f: ToolbarFilterConfig) =>
     toolbarFilters[f.key] || f.defaultValue || resetOf(f)
   const moreChips: ActiveFilterChip[] = moreFilters.flatMap(({ f, more }) => {
@@ -249,7 +266,6 @@ export function ListPageToolbar<TData>({
   const showFiltersButton =
     Boolean(filtersPanel) || moreFilters.length > 0 || panelSelects.length > 0
   const actionsMenu = list.toolbar?.actionsMenu && exportEnabled
-  const isMobile = useIsMobile()
   // Desktop "⋯": `toolbar.actionsMenu`, or a row that still did not fit
   const desktopMenu = actionsMenu || actionsCollapsed
   const showRefresh = list.toolbar?.showRefresh !== false
@@ -300,6 +316,31 @@ export function ListPageToolbar<TData>({
     </div>
   )
 
+  const results = typeof counter.label === 'function' ? counter.label(total) : counter.label
+  /** Under the filters (`toolbar.filtersMenu`); `keys`: the toolbar filters above it */
+  const filtersFooter = (keys: string[], close: () => void) => (
+    <div className='flex shrink-0 gap-2 border-t p-3 max-md:px-6 max-md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-md:[&>button]:h-10'>
+      <Button
+        variant='outline'
+        size='sm'
+        data-testid='list-filters-clear'
+        onClick={() => {
+          onResetFilters?.(keys)
+          onClearFilters?.()
+        }}
+      >
+        {t('common.clear')}
+      </Button>
+      <Button size='sm' className='min-w-0 flex-1' data-testid='list-filters-show' onClick={close}>
+        <span aria-live='polite' className={cn('truncate tabular-nums', isFetching && 'opacity-60')}>
+          {t('list.showResults', {
+            results: counter.countIncluded ? results : `${format.number(total)} ${results}`,
+          })}
+        </span>
+      </Button>
+    </div>
+  )
+
   // `more` options of the button filters: the Filters panel (popover or sheet)
   const moreFiltersContent = moreFilters.map(({ f, more }) => {
     const current = valueOf(f)
@@ -308,7 +349,7 @@ export function ListPageToolbar<TData>({
         <div className='text-xs font-medium text-muted-foreground'>
           {text(f.label)}
         </div>
-        <div className='flex flex-wrap gap-1.5'>
+        <div role='group' aria-label={text(f.label)} className='flex flex-wrap gap-1.5'>
           {more.map(o => (
             <Button
               key={o.value}
@@ -317,7 +358,7 @@ export function ListPageToolbar<TData>({
               size='sm'
               aria-pressed={current === o.value}
               className={cn(
-                'h-7 gap-1.5',
+                foldStatus ? 'h-10 gap-1.5' : 'h-7 gap-1.5',
                 current === o.value &&
                   (o.activeClass || 'bg-muted font-semibold')
               )}
@@ -330,6 +371,9 @@ export function ListPageToolbar<TData>({
             >
               {o.dot && <span className={cn('h-2 w-2 rounded-full', o.dot)} />}
               {text(o.label)}
+              {foldStatus && o.count !== undefined && (
+                <span className='tabular-nums text-muted-foreground'>{o.count}</span>
+              )}
             </Button>
           ))}
         </div>
@@ -342,8 +386,22 @@ export function ListPageToolbar<TData>({
       f => f.displayMode === 'select'
     )
     const statusFilters = (list.toolbar?.filters ?? []).filter(
-      f => f.displayMode !== 'select'
+      f => !foldStatus && f.displayMode !== 'select'
     )
+    // The status buttons left their room: the counter takes it instead of a line of its own
+    const counterBeside = foldStatus && !toolbarContent
+    const mobileCounter = showCounter && !loading && (
+      <TabToolbar.Counter
+        count={total}
+        label={counter.label}
+        countIncluded={counter.countIncluded}
+        className={cn('ml-0', !counterBeside && '-mt-1 leading-none')}
+      />
+    )
+    const showSheet = (open: boolean) => {
+      if (!open && filtersMenu) commitTyping()
+      setFiltersSheetOpen(open)
+    }
     const hasSheet =
       showFiltersButton || Boolean(toolbarPrepend) || selectFilters.length > 0
     const activeCount =
@@ -382,7 +440,7 @@ export function ListPageToolbar<TData>({
               />
             )}
             {hasSheet && (
-              <Sheet open={filtersSheetOpen} onOpenChange={setFiltersSheetOpen}>
+              <Sheet open={filtersSheetOpen} onOpenChange={showSheet}>
                 <SheetTrigger asChild>
                   <Button
                     variant='outline'
@@ -407,15 +465,23 @@ export function ListPageToolbar<TData>({
                 <SheetContent
                   side='bottom'
                   className={cn(
-                    'max-h-[85dvh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]',
+                    'max-h-[85dvh]',
+                    filtersMenu
+                      ? 'flex flex-col gap-0 p-0'
+                      : 'overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)]',
                     SHEET_CLOSE_TARGET
                   )}
                   aria-describedby={undefined}
                 >
-                  <SheetHeader className='pr-8 text-left'>
+                  <SheetHeader className={cn('pr-8 text-left', filtersMenu && 'px-6 pb-3 pt-6')}>
                     <SheetTitle>{t('list.filters')}</SheetTitle>
                   </SheetHeader>
-                  <div className='mt-4 flex flex-col items-stretch gap-4'>
+                  <div
+                    className={cn(
+                      'flex flex-col items-stretch gap-4',
+                      filtersMenu ? 'min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-1' : 'mt-4'
+                    )}
+                  >
                     {toolbarPrepend}
                     {selectFilters.map(filter => (
                       <ToolbarFilterSelect
@@ -433,6 +499,11 @@ export function ListPageToolbar<TData>({
                     {moreFiltersContent}
                     {filtersPanel}
                   </div>
+                  {filtersMenu &&
+                    filtersFooter(
+                      (list.toolbar?.filters ?? []).map(f => f.key),
+                      () => showSheet(false)
+                    )}
                 </SheetContent>
               </Sheet>
             )}
@@ -458,6 +529,7 @@ export function ListPageToolbar<TData>({
                 />
               ))}
               {toolbarContent}
+              {counterBeside && mobileCounter}
             </div>
 
             {exportEnabled &&
@@ -527,20 +599,37 @@ export function ListPageToolbar<TData>({
             )}
           </div>
 
-          {list.toolbar?.showCounter !== false && !loading && (
-            <TabToolbar.Counter
-              count={total}
-              label={counter.label}
-              countIncluded={counter.countIncluded}
-              className='ml-0 -mt-1 leading-none'
-            />
-          )}
+          {!counterBeside && mobileCounter}
         </div>
         {activeChips}
       </>
     )
   }
 
+  const panel = (
+    <>
+      {panelSelects.map(filter => (
+        <div key={filter.key} className='space-y-1.5'>
+          <div className='text-xs font-medium text-muted-foreground'>
+            {text(filter.label)}
+          </div>
+          <ToolbarFilterSelect
+            filter={filter}
+            queryKey={queryKey}
+            value={valueOf(filter)}
+            onChange={value => onFilterChange(filter.key, value)}
+            className='w-full'
+          />
+        </div>
+      ))}
+      {moreFiltersContent}
+      {filtersPanel}
+    </>
+  )
+  const showFilters = (open: boolean) => {
+    if (!open && filtersMenu) commitTyping()
+    setFiltersOpen(open)
+  }
   const addAtEnd = list.toolbar?.addPosition === 'end'
   const searchWidth = list.toolbar?.search?.width ?? 'md'
   const showSearch = list.toolbar?.showSearch !== false
@@ -614,7 +703,7 @@ export function ListPageToolbar<TData>({
         {toolbarContent}
 
         {showFiltersButton && (
-          <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <Popover open={filtersOpen} onOpenChange={showFilters}>
             <PopoverTrigger asChild {...filtersTriggerProps}>
               <Button
                 variant='outline'
@@ -635,7 +724,10 @@ export function ListPageToolbar<TData>({
             <PopoverContent
               ref={filtersRef}
               align='start'
-              className='w-80 space-y-4 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto'
+              className={cn(
+                'w-80 max-h-[var(--radix-popover-content-available-height)]',
+                filtersMenu ? 'flex flex-col p-0' : 'space-y-4 overflow-y-auto'
+              )}
               {...filtersContentProps}
               // React events bubble through portals: these also see the panel's popups
               onFocus={e => {
@@ -657,22 +749,18 @@ export function ListPageToolbar<TData>({
                 filtersTouched.current = true
               }}
             >
-              {panelSelects.map(filter => (
-                <div key={filter.key} className='space-y-1.5'>
-                  <div className='text-xs font-medium text-muted-foreground'>
-                    {text(filter.label)}
-                  </div>
-                  <ToolbarFilterSelect
-                    filter={filter}
-                    queryKey={queryKey}
-                    value={valueOf(filter)}
-                    onChange={value => onFilterChange(filter.key, value)}
-                    className='w-full'
-                  />
-                </div>
-              ))}
-              {moreFiltersContent}
-              {filtersPanel}
+              {filtersMenu ? (
+                <>
+                  <div className='min-h-0 flex-1 space-y-4 overflow-y-auto p-4'>{panel}</div>
+                  {filtersFooter(
+                    // only what is in the panel: the status buttons are in the row
+                    [...moreChips.map(c => c.key), ...panelSelects.map(f => f.key)],
+                    () => showFilters(false)
+                  )}
+                </>
+              ) : (
+                panel
+              )}
             </PopoverContent>
           </Popover>
         )}

@@ -582,6 +582,10 @@ export function ListPage<TData>({
               filtersPanel={filtersPanel}
               activeFilters={activeFilters}
               onClearFilters={onClearFilters}
+              onResetFilters={keys => {
+                resetToolbarFilters(keys, {})
+                setStorePage(1)
+              }}
               localSearch={localSearch}
               onSearchChange={handleToolbarSearch}
               toolbarFilters={toolbarFilters}
