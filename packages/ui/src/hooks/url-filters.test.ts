@@ -7,6 +7,7 @@ import {
   filterParams,
   isDefaultValue,
   isoFromDate,
+  paramsOnArrival,
   paramsOnChange,
   paramsOnClear,
   paramsOnRemove,
@@ -162,6 +163,60 @@ describe('dateRange with a default period', () => {
   })
 })
 
+describe('dateRange: all time over a default, and a default only for who arrives unfiltered', () => {
+  const base: UrlFilterDef = { kind: 'dateRange', param: 'when', label: 'When', defaultValue: 'today' }
+  const withAll: UrlFilterDef = { ...base, presets: ['today', 'allTime'] }
+  const arriving: UrlFilterDef = { ...withAll, defaultOnlyUnfiltered: ['help'] }
+  const read = (def: UrlFilterDef, query: Record<string, string>) =>
+    readUrlFilters([def], p => query[p] ?? null, 'UTC', Object.keys(query))
+  const arrival = (query: Record<string, string>) =>
+    paramsOnArrival([arriving], p => query[p] ?? null, Object.keys(query))
+  const today = todayIn('UTC')
+  const TODAY = { whenFrom: today, whenTo: today }
+
+  it('a plain default ignores `param`, and nothing of it is written or cleared', () => {
+    expect(read(base, { when: 'allTime', view: '1' }).values).toEqual(TODAY)
+    expect(paramsOnClear([base])).toEqual({ whenFrom: null, whenTo: null })
+    expect(paramsOnArrival([base, withAll], () => null, [])).toBeNull()
+  })
+
+  it('all time chosen on purpose is in the URL; clearing goes back to the default', () => {
+    expect(paramsOnChange([withAll], withAll, null, null)).toEqual({ whenFrom: null, whenTo: null, when: 'allTime' })
+    const { values, active } = read(withAll, { when: 'allTime' })
+    expect(values).toEqual({})
+    expect(active).toEqual([{ def: withAll, value: '', to: '', allTime: true }])
+    expect(paramsOnRemove([withAll], active[0])).toEqual({ whenFrom: null, whenTo: null, when: null })
+    expect(paramsOnChange([withAll], withAll, '2026-01-01', '2026-01-02')).toEqual({
+      when: null, whenFrom: '2026-01-01', whenTo: '2026-01-02',
+    })
+  })
+
+  it.each([
+    ['nothing', {}, TODAY, { when: 'today' }],
+    ['the tab, the sort, the page', { tab: 'a', sortBy: 'x', sortOrder: 'asc', page: '2' }, TODAY, { when: 'today' }],
+    ['a neutral param of the app', { help: 'x' }, TODAY, { when: 'today' }],
+    ['a record', { view: '1' }, {}, { when: 'allTime' }],
+    ['a search', { search: 'ana' }, {}, { when: 'allTime' }],
+    ['a decided period and another filter', { when: 'today', status: 'X' }, TODAY, null],
+    ['dates and another filter', { whenFrom: '2026-01-01', status: 'X' }, { whenFrom: '2026-01-01' }, null],
+    ['a name that is not one', { when: 'xx' }, TODAY, { when: 'today' }],
+  ])('arriving with %s', (_, query, values, written) => {
+    expect(read(arriving, query as Record<string, string>).values).toEqual(values)
+    expect(arrival(query as Record<string, string>)).toEqual(written)
+  })
+
+  it('clearing asks for the default by name, so a search still there does not turn it off', () => {
+    expect(paramsOnClear([arriving])).toEqual({ whenFrom: null, whenTo: null, when: 'today' })
+  })
+
+  it('a period over maxDays in the URL is ignored, not cut', () => {
+    const week: UrlFilterDef = { kind: 'dateRange', param: 'when', label: 'When', maxDays: 7 }
+    expect(read(week, { whenFrom: '2026-01-01', whenTo: '2026-01-07' }).values).toEqual({ whenFrom: '2026-01-01', whenTo: '2026-01-07' })
+    expect(read(week, { whenFrom: '2026-01-01', whenTo: '2026-01-08' }).values).toEqual({})
+    expect(read(week, { whenFrom: '2026-01-01' }).values).toEqual({})
+  })
+})
+
 describe('chipText', () => {
   const deps = (over: Partial<ChipTextDeps> = {}): ChipTextDeps => ({
     label: 'L',
@@ -169,6 +224,7 @@ describe('chipText', () => {
     formatDate: iso => iso.split('-').reverse().join('/'),
     since: d => `since ${d}`,
     until: d => `until ${d}`,
+    allTime: 'all time',
     ...over,
   })
   const chip = (a: ActiveUrlFilter, over?: Partial<ChipTextDeps>) => chipText(a, deps(over))

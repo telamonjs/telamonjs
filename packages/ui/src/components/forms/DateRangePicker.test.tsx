@@ -87,6 +87,9 @@ describe('Interactions', () => {
     await user.click(day(first))
     expect(onChange).not.toHaveBeenCalled()
     expect(calendar()).toBeInTheDocument()
+    expect(day(first)).toHaveAccessibleName(/selecionado/)
+    expect(day(first).closest('td')).toHaveClass('[&>button]:bg-primary')
+    expect(day(second)).not.toHaveAccessibleName(/selecionado/)
     expect(screen.getByText('Agora escolha o último dia')).toHaveAttribute('aria-live', 'polite')
     await user.click(day(second))
     expect(onChange.mock.calls).toEqual([

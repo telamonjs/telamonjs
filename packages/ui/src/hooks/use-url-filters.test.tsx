@@ -6,11 +6,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { msg } from '../i18n/msg'
+import { DateRangePicker } from '../components/forms/DateRangePicker'
 import { useUrlFilters, type UrlFilterDef, type UseUrlFiltersOptions } from './use-url-filters'
 
 expect.extend(axeMatchers)
 
 // The panel needs the real popover/button/input: the global mocks never open or focus.
+vi.unmock('../ui/calendar')
 vi.unmock('../ui/popover')
 vi.unmock('../ui/button')
 vi.unmock('../ui/input')
@@ -378,13 +380,102 @@ describe('useUrlFilters (panel)', () => {
     const shown = today.split('-').reverse().join('/')
     const trigger = screen.getByTestId('date-range-picker-trigger')
     expect(trigger).toHaveTextContent(shown)
-    // the default itself, then a chosen period
-    for (const query of ['', 'periodFrom=2026-01-01&periodTo=2026-01-31']) {
-      act(() => setUrl(query))
-      await user.click(trigger.querySelector('svg:last-child')!)
-      expect(url()).toEqual({})
-      expect(trigger).toHaveTextContent(shown)
+    // nothing to clear while it is the default
+    expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
+    act(() => setUrl('periodFrom=2026-01-01&periodTo=2026-01-31'))
+    await user.click(screen.getByRole('button', { name: 'Limpar' }))
+    expect(url()).toEqual({})
+    expect(trigger).toHaveTextContent(shown)
+  })
+
+  it('a default period (1.81): every query has dates, a shortcut is written, "Clear filters" cleans the URL', async () => {
+    const user = userEvent.setup()
+    const def: UrlFilterDef = { ...PERIOD, defaultValue: 'last30Days', presets: ['today', 'last30Days'] }
+    const seen: Record<string, string>[] = []
+    const { result } = renderHook(
+      () => {
+        const filters = useUrlFilters([def])
+        seen.push(filters.values)
+        return filters
+      },
+      { wrapper }
+    )
+    renderPanel([def])
+    expect(replace).not.toHaveBeenCalled()
+    await user.click(screen.getByTestId('date-range-picker-trigger'))
+    await user.click(screen.getByRole('button', { name: 'Hoje' }))
+    expect(Object.keys(url())).toEqual(['periodFrom', 'periodTo'])
+    act(() => result.current.onClearFilters())
+    expect(url()).toEqual({})
+    expect(seen.every(v => v.periodFrom && v.periodTo)).toBe(true)
+  })
+
+  describe('defaultOnlyUnfiltered', () => {
+    const def: UrlFilterDef = {
+      ...PERIOD,
+      defaultValue: 'today',
+      defaultOnlyUnfiltered: true,
+      presets: ['today', 'last7Days', 'allTime'],
     }
+    const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    const DEFS = [STATUS, def]
+    const TODAY = { periodFrom: today(), periodTo: today() }
+
+    it('opens on the default and keeps it through another filter, reloading included', () => {
+      setUrl('tab=orders')
+      const first = hook(DEFS)
+      expect(first.result.current.values).toEqual(TODAY)
+      expect(url()).toEqual({ tab: 'orders', period: 'today' })
+      act(() => setUrl('tab=orders&period=today&aStatus=X'))
+      expect(first.result.current.values).toEqual({ ...TODAY, status: 'X' })
+      first.unmount()
+      expect(hook(DEFS).result.current.values).toEqual({ ...TODAY, status: 'X' })
+    })
+
+    it('a link to a record opens on all time, and closing the record does not bring the default', () => {
+      setUrl('view=7')
+      const { result } = hook(DEFS)
+      expect(result.current.values).toEqual({})
+      expect(result.current.activeFilters).toMatchObject([{ label: 'Período: Todo o período', isAll: true }])
+      expect(url()).toEqual({ view: '7', period: 'allTime' })
+      act(() => setUrl('period=allTime'))
+      expect(result.current.values).toEqual({})
+      act(() => result.current.onClearFilters())
+      expect(url()).toEqual({ period: 'today' })
+      expect(result.current.values).toEqual(TODAY)
+    })
+
+    it('all time chosen in the calendar stays in the URL', async () => {
+      const user = userEvent.setup()
+      renderPanel(DEFS)
+      await user.click(screen.getByTestId('date-range-picker-trigger'))
+      await user.click(screen.getByRole('button', { name: 'Todo o período' }))
+      expect(url()).toEqual({ period: 'allTime' })
+      expect(screen.getByTestId('date-range-picker-trigger')).toHaveTextContent('Todo o período')
+    })
+
+    it("does not write to another tab's URL while the list is still on screen", () => {
+      setUrl('tab=a')
+      hook(DEFS)
+      expect(url()).toEqual({ tab: 'a', period: 'today' })
+      act(() => setUrl('tab=b'))
+      expect(url()).toEqual({ tab: 'b' })
+      // a link to the same tab without the period decides again
+      act(() => setUrl('tab=a'))
+      expect(url()).toEqual({ tab: 'a', period: 'today' })
+    })
+  })
+
+  it('dateRangeProps: the same filter as a button of the toolbar', async () => {
+    const user = userEvent.setup()
+    const def: UrlFilterDef = { ...PERIOD, defaultValue: 'today', presets: ['today', 'last7Days'] }
+    const Toolbar = () => <DateRangePicker {...useUrlFilters([def]).dateRangeProps('period')} showPresetName />
+    render(<Toolbar />, { wrapper })
+    expect(screen.getByRole('button', { name: 'Período: Hoje' })).toBeInTheDocument()
+    await user.click(screen.getByTestId('date-range-picker-trigger'))
+    await user.click(screen.getByRole('button', { name: 'Últimos 7 dias' }))
+    expect(Object.keys(url())).toEqual(['periodFrom', 'periodTo'])
+    expect(screen.getByRole('button', { name: 'Período: Últimos 7 dias' })).toBeInTheDocument()
   })
 
   it('presets list the chosen shortcuts and write the URL days', async () => {

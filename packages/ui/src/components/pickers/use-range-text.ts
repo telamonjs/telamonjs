@@ -1,9 +1,37 @@
 'use client'
 
 /** Texts of a period picker: the period itself and the line that says what to do next. Internal. */
-import { useTelamonjsT } from '../../i18n/use-t'
+import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
-import { dayOf, rangeProblem, timeOf, type DayRange, type RangeDraft, type RangeLimits } from './day-range'
+import {
+  dayOf,
+  rangeProblem,
+  timeOf,
+  type DateRangePreset,
+  type DateRangePresetId,
+  type DayRange,
+  type RangeDraft,
+  type RangeLimits,
+} from './day-range'
+
+export const DEFAULT_PRESETS: readonly DateRangePresetId[] = ['last7Days', 'last30Days', 'thisMonth', 'lastMonth']
+
+const PRESET_LABEL = {
+  today: 'common.today',
+  yesterday: 'common.yesterday',
+  last7Days: 'pickers.last7Days',
+  last30Days: 'pickers.last30Days',
+  thisMonth: 'pickers.thisMonth',
+  lastMonth: 'pickers.lastMonth',
+  last3Months: 'pickers.last3Months',
+  allTime: 'pickers.allTime',
+} as const satisfies Record<DateRangePresetId, string>
+
+export function usePresetLabel(): (preset: DateRangePresetId | DateRangePreset) => string {
+  const t = useTelamonjsT()
+  const text = useText()
+  return preset => (typeof preset === 'string' ? t(PRESET_LABEL[preset]) : (text(preset.label) ?? ''))
+}
 
 /** Period text: "12/01/2026", "12/01/2026 - 12/05/2026", "since 12/01/2026". Empty without dates. */
 export function useRangeText(): (range: DayRange) => string {

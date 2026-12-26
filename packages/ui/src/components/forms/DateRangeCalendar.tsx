@@ -5,7 +5,7 @@ import { useTimeZone } from 'next-intl'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 import { todayIn } from '../../hooks/url-filters'
-import { useTelamonjsT, useText } from '../../i18n/use-t'
+import { useTelamonjsT } from '../../i18n/use-t'
 import {
   firstMonth,
   rangeProblem,
@@ -21,20 +21,7 @@ import {
   type RangeDraft,
 } from '../pickers/day-range'
 import { RangeCalendar, RangeTimes } from '../pickers/RangeCalendar'
-import { useRangeHint, useRangeText } from '../pickers/use-range-text'
-
-const PRESET_LABEL = {
-  today: 'common.today',
-  yesterday: 'common.yesterday',
-  last7Days: 'pickers.last7Days',
-  last30Days: 'pickers.last30Days',
-  thisMonth: 'pickers.thisMonth',
-  lastMonth: 'pickers.lastMonth',
-  last3Months: 'pickers.last3Months',
-  allTime: 'pickers.allTime',
-} as const satisfies Record<DateRangePresetId, string>
-
-const DEFAULT_PRESETS: readonly DateRangePresetId[] = ['last7Days', 'last30Days', 'thisMonth', 'lastMonth']
+import { DEFAULT_PRESETS, usePresetLabel, useRangeHint, useRangeText } from '../pickers/use-range-text'
 
 export interface DateRangeCalendarProps {
   /** The period: `Date`s (read with the browser's local getters) or `YYYY-MM-DD` strings. */
@@ -90,7 +77,7 @@ export function DateRangeCalendar({
   className,
 }: DateRangeCalendarProps) {
   const t = useTelamonjsT()
-  const text = useText()
+  const presetLabel = usePresetLabel()
   const rangeText = useRangeText()
   const hint = useRangeHint()
   const labelId = useId()
@@ -136,7 +123,7 @@ export function DateRangeCalendar({
             {t('pickers.periods')}
           </p>
           {presets.map(preset => {
-            const label = typeof preset === 'string' ? t(PRESET_LABEL[preset]) : (text(preset.label) ?? '')
+            const label = presetLabel(preset)
             const range = resolvePreset(preset, timeZone, withTime)
             const active = !shown.picking && sameRange(range, shown)
             return (
@@ -179,7 +166,7 @@ export function DateRangeCalendar({
             {status ?? rangeText(shown)}
           </p>
           {needsApply && (
-            <>
+            <div className='flex gap-2'>
               <Button
                 type='button'
                 variant='outline'
@@ -202,7 +189,7 @@ export function DateRangeCalendar({
               >
                 {t('common.apply')}
               </Button>
-            </>
+            </div>
           )}
         </div>
       </div>

@@ -1,12 +1,13 @@
 'use client'
 
-import { useId, useMemo, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useFormatter, useTimeZone } from 'next-intl'
 import { useUrlSync } from './useUrlSync'
 import { resolveLabel, useTelamonjsT, useText } from '../i18n/use-t'
 import type { RichSelectorItem } from '../components/selectors/RichSelector'
-import { DateRangeFilter, OptionsFilter, TextFilter } from './url-filters-panel'
+import { OptionsFilter, TextFilter } from './url-filters-panel'
+import { DateRangePicker, type DateRangePickerProps } from '../components/forms/DateRangePicker'
 import { LIB_QUERY_META } from '../utils/query-meta'
 import type { ActiveFilterChip } from '../pages/list-page/types'
 import {
@@ -14,12 +15,14 @@ import {
   filterApiKey,
   filterParams,
   isDefaultValue,
+  paramsOnArrival,
   paramsOnChange,
   paramsOnClear,
   paramsOnRemove,
   parentValue,
   readUrlFilters,
   type ActiveUrlFilter,
+  type UrlFilterDateRangeDef,
   type UrlFilterDef,
   type UrlFilterRemoteOptionsDef,
 } from './url-filters'
@@ -64,9 +67,20 @@ export interface UseUrlFiltersResult {
   activeFilters: ActiveFilterChip[]
   /** `ListPage` `onClearFilters`: one URL write with every param removed. */
   onClearFilters: () => void
+  /**
+   * Props of a `DateRangePicker` for the `dateRange` filter of this `param`, to show it in the toolbar
+   * (`toolbarContent`) instead of the panel: same URL, same limits and shortcuts. Give the hook only
+   * the filters of the panel in another call, or the filter shows twice.
+   */
+  dateRangeProps: (param: string) => UrlFilterPickerProps
   /** Every URL key of the panel, to clear them together with a param of your own. */
   params: string[]
 }
+
+export type UrlFilterPickerProps = Pick<
+  DateRangePickerProps,
+  'value' | 'onChange' | 'label' | 'placeholder' | 'presets' | 'minDate' | 'maxDate' | 'maxDays' | 'clearable'
+>
 
 type RemoteActive = ActiveUrlFilter & { def: UrlFilterRemoteOptionsDef }
 const isRemote = (a: ActiveUrlFilter): a is RemoteActive => a.def.kind === 'options' && !!a.def.load
@@ -84,7 +98,7 @@ export function useUrlFilters(
   all: readonly UrlFilterDef[],
   { omit = [], fixed, openOnHover = false, shallow }: UseUrlFiltersOptions = {}
 ): UseUrlFiltersResult {
-  const { getParam, setParams } = useUrlSync()
+  const { getParam, getAllParams, setParams } = useUrlSync()
   const t = useTelamonjsT()
   const text = useText()
   const formatter = useFormatter()
@@ -99,7 +113,22 @@ export function useUrlFilters(
   )
   const params = useMemo(() => defs.flatMap(filterParams), [defs])
 
-  const { values, active } = readUrlFilters(defs, getParam, timeZone)
+  const url = getAllParams()
+  const filled = Object.keys(url).filter(p => url[p])
+  const { values, active } = readUrlFilters(defs, getParam, timeZone, filled)
+
+  // `defaultOnlyUnfiltered`: what was decided on arrival goes to the URL. When the tab changes, the new
+  // URL can reach this list before it leaves the screen, and is not its own to write.
+  const arrival = paramsOnArrival(defs, getParam, filled)
+  const arrivalKey = arrival && JSON.stringify(arrival)
+  const tab = getParam('tab')
+  const settledTab = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (arrivalKey && settledTab.current !== undefined && settledTab.current !== tab) return
+    settledTab.current = tab
+    if (arrivalKey) setParams(JSON.parse(arrivalKey), { replace: true, shallow: true })
+  }, [arrivalKey, tab, setParams])
+
   const valuesKey = JSON.stringify(values)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `valuesKey` serializes `values` (feeds the config useMemo)
   const stableValues = useMemo(() => values, [valuesKey])
@@ -159,12 +188,29 @@ export function useUrlFilters(
       formatDate,
       since: date => t('list.filterSince', { date }),
       until: date => t('list.filterUntil', { date }),
+      allTime: t('pickers.allTime'),
     }),
     onRemove: () => write(paramsOnRemove(defs, a)),
     apiKey: filterApiKey(a.def),
     isDefault: isDefaultValue(a, timeZone),
-    isAll: a.def.kind === 'options' && a.value === a.def.noDefaultValue,
+    isAll: a.allTime || (a.def.kind === 'options' && a.value === a.def.noDefaultValue),
   }))
+
+  const pickerProps = (def: UrlFilterDateRangeDef): UrlFilterPickerProps => {
+    const current = active.find(a => a.def === def)
+    return {
+      label: def.label,
+      placeholder: current?.allTime ? t('pickers.allTime') : t('list.filterAnyDate'),
+      presets: def.presets,
+      minDate: def.minDate,
+      maxDate: def.maxDate,
+      maxDays: def.maxDays,
+      value: { from: current?.value, to: current?.to },
+      // With the default on there is nothing to clear; with "all time" there, that is how to have no dates
+      clearable: !def.defaultValue || (!def.presets?.includes('allTime') && !!current && !isDefaultValue(current, timeZone)),
+      onChange: (_, days) => change(def, days.from ?? null, days.to ?? null),
+    }
+  }
 
   // `minmax(0,1fr)` at both levels: a long value truncates inside its control
   // (full text in `title`) instead of widening the column past the popover.
@@ -202,14 +248,7 @@ export function useUrlFilters(
                 onChange={v => change(def, v)}
               />
             ) : def.kind === 'dateRange' ? (
-              <DateRangeFilter
-                from={current?.value ?? ''}
-                to={current?.to ?? ''}
-                presets={def.presets}
-                isDefault={current !== undefined && isDefaultValue(current, timeZone)}
-                timeZone={timeZone}
-                onChange={(from, to) => change(def, from, to)}
-              />
+              <DateRangePicker {...pickerProps(def)} label={undefined} className='w-full min-w-0' />
             ) : (
               <TextFilter
                 id={id}
@@ -229,6 +268,11 @@ export function useUrlFilters(
     filtersPanel,
     activeFilters,
     onClearFilters: () => write(paramsOnClear(defs)),
+    dateRangeProps: param => {
+      const def = defs.find(d => d.param === param)
+      if (def?.kind !== 'dateRange') throw new Error(`useUrlFilters: no dateRange filter "${param}"`)
+      return pickerProps(def)
+    },
     params,
   }
 }

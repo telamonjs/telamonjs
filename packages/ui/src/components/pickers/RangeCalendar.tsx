@@ -68,8 +68,9 @@ export function RangeCalendar({
   const t = useTelamonjsT()
   const locale = useDateFnsLocale()
   const start = draft.from ?? draft.to
-  const end = draft.picking ? undefined : (draft.to ?? draft.from)
-  const oneDay = !end || (start !== undefined && dayOf(start) === dayOf(end))
+  // Halfway, the first day alone: react-day-picker only marks the ends of a range that has both
+  const end = draft.picking ? start : (draft.to ?? draft.from)
+  const oneDay = start !== undefined && end !== undefined && dayOf(start) === dayOf(end)
   return (
     <Calendar
       mode='range'
@@ -81,7 +82,7 @@ export function RangeCalendar({
       month={month}
       onMonthChange={onMonthChange}
       today={dayToDate(today)}
-      selected={start ? { from: dayToDate(start), to: end ? dayToDate(end) : undefined } : undefined}
+      selected={start && end ? { from: dayToDate(start), to: dayToDate(end) } : undefined}
       // The range react-day-picker proposes is ignored: on the first click it already has both ends
       onSelect={(_, day) => onDraftChange(pickDay(draft, isoFromDate(day) as string, limits.withTime))}
       disabled={disabled || disabledDays(draft, limits)}

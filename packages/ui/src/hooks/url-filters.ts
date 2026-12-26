@@ -6,6 +6,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { I18nText } from '../i18n/msg'
 import type { RichSelectorItem } from '../components/selectors/RichSelector'
+import type { DateRangePreset, DateRangePresetId } from '../components/pickers/day-range'
 import { DEFAULT_TIME_ZONE } from '../i18n/locales'
 
 interface UrlFilterBase {
@@ -103,15 +104,31 @@ export interface UrlFilterDateRangeDef extends UrlFilterBase {
    * Shortcuts listed next to the calendar, in this order, computed in the user's
    * time zone ("today" is the user's today). Default: the picker's own list.
    * `last7Days`/`last30Days` end today; `last3Months` runs from the same day three
-   * months back to today.
+   * months back to today. `allTime` is no dates; a shortcut of your own is `{ label, value }`,
+   * where `value` may be a function of today.
    */
-  presets?: readonly UrlFilterDatePreset[]
+  presets?: readonly (DateRangePresetId | DateRangePreset)[]
   /**
    * The period when the URL has none: one of the shortcuts, computed when it is used. The list then
    * never asks for all time, on the first render included. As with the default of an `'options'`
-   * filter, it shows as a chip and the URL stays clean; clearing goes back to it.
+   * filter, it shows as a chip and the URL stays clean; clearing goes back to it. With `allTime` in
+   * `presets`, all time can be chosen: `param=allTime` in the URL.
    */
   defaultValue?: UrlFilterDatePreset
+  /**
+   * With `defaultValue`: it is only for who arrives with no other filter. A link with anything else
+   * in the URL (`view`, a search, a status) opens on all time, or the default would hide what the
+   * link is about. What was decided on arrival is written to the URL (`param=today`,
+   * `param=allTime`), so choosing another filter later, reloading or going Back does not change the
+   * period. The tab, sort and page do not count as filters; an array adds params of your own that do not.
+   */
+  defaultOnlyUnfiltered?: boolean | readonly string[]
+  /** First day of the calendar (`YYYY-MM-DD`). */
+  minDate?: string
+  /** Last day of the calendar (`YYYY-MM-DD`). */
+  maxDate?: string
+  /** Longest period, in days. Longer ones cannot be chosen, and one in the URL is ignored. */
+  maxDays?: number
   /** Default `${param}From`. */
   fromParam?: string
   /** Default `${param}To`. */
@@ -135,15 +152,74 @@ export interface ActiveUrlFilter {
   def: UrlFilterDef
   value: string
   to?: string
+  /** A `dateRange` with a default, on all time */
+  allTime?: boolean
 }
 
 export const filterApiKey = (def: UrlFilterDef): string => def.apiKey ?? def.param
 const fromParam = (def: UrlFilterDateRangeDef) => def.fromParam ?? `${def.param}From`
 const toParam = (def: UrlFilterDateRangeDef) => def.toParam ?? `${def.param}To`
 
-/** URL keys of a filter (a date range uses two). */
+/** Can all time be chosen over a default? */
+const canChooseAllTime = (def: UrlFilterDateRangeDef) => !!def.defaultValue && !!def.presets?.includes('allTime')
+/** Does the URL also hold the period by name (`param=allTime`)? */
+const hasNamedPeriod = (def: UrlFilterDateRangeDef) =>
+  canChooseAllTime(def) || (!!def.defaultValue && !!def.defaultOnlyUnfiltered)
+
+/** URL keys of a filter (a date range uses two, and `param` when it can hold a period by name). */
 export const filterParams = (def: UrlFilterDef): string[] =>
-  def.kind === 'dateRange' ? [fromParam(def), toParam(def)] : [def.param]
+  def.kind === 'dateRange'
+    ? [fromParam(def), toParam(def), ...(hasNamedPeriod(def) ? [def.param] : [])]
+    : [def.param]
+
+/** Params that say how the list is shown, not what is in it. */
+const NEUTRAL_PARAMS = ['tab', 'sortBy', 'sortOrder', 'page', 'pageSize']
+
+/** Does the URL have a filter besides this one? */
+const isFiltered = (def: UrlFilterDateRangeDef, filled: readonly string[]) => {
+  const own = Array.isArray(def.defaultOnlyUnfiltered) ? def.defaultOnlyUnfiltered : []
+  const ignored = [...NEUTRAL_PARAMS, ...own, ...filterParams(def)]
+  return filled.some(p => !ignored.includes(p))
+}
+
+/** The period by name: the one in the URL, else the one that applies on arrival. */
+function namedPeriod(
+  def: UrlFilterDateRangeDef,
+  getParam: (param: string) => string | null,
+  filled: readonly string[]
+): UrlFilterDatePreset | 'allTime' | undefined {
+  const name = hasNamedPeriod(def) ? getParam(def.param) : null
+  if (name === 'allTime' || (name && name === def.defaultValue)) return name as UrlFilterDatePreset | 'allTime'
+  return def.defaultOnlyUnfiltered && def.defaultValue && isFiltered(def, filled) ? 'allTime' : def.defaultValue
+}
+
+/** The two days of the URL; malformed ones and a period over `maxDays` are dropped. */
+function daysInUrl(def: UrlFilterDateRangeDef, getParam: (param: string) => string | null) {
+  const from = isoOrEmpty(getParam(fromParam(def)))
+  const to = isoOrEmpty(getParam(toParam(def)))
+  const fits =
+    def.maxDays === undefined ||
+    (from !== '' && to !== '' && (Date.parse(to) - Date.parse(from)) / 86_400_000 < def.maxDays)
+  return fits ? { from, to } : { from: '', to: '' }
+}
+
+/**
+ * What to write on arrival, so that a `defaultOnlyUnfiltered` period stays as it was decided
+ * (`null`: nothing, the URL already says it).
+ */
+export function paramsOnArrival(
+  defs: readonly UrlFilterDef[],
+  getParam: (param: string) => string | null,
+  filled: readonly string[]
+): Record<string, string> | null {
+  const missing = defs.flatMap(def => {
+    if (def.kind !== 'dateRange' || !def.defaultOnlyUnfiltered) return []
+    const { from, to } = daysInUrl(def, getParam)
+    const name = namedPeriod(def, getParam, filled)
+    return from || to || !name || getParam(def.param) === name ? [] : [[def.param, name] as const]
+  })
+  return missing.length > 0 ? Object.fromEntries(missing) : null
+}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const isoOrEmpty = (v: string | null) => (v && ISO_DATE.test(v) ? v : '')
@@ -157,15 +233,18 @@ export function readUrlFilters(
   defs: readonly UrlFilterDef[],
   getParam: (param: string) => string | null,
   /** Time zone of `apiValue: 'instant'` ranges. */
-  timeZone: string = DEFAULT_TIME_ZONE
+  timeZone: string = DEFAULT_TIME_ZONE,
+  /** Every param with a value, for `defaultOnlyUnfiltered`. */
+  filled: readonly string[] = []
 ): { values: Record<string, string>; active: ActiveUrlFilter[] } {
   const values: Record<string, string> = {}
   const active: ActiveUrlFilter[] = []
   for (const def of defs) {
     if (def.kind === 'dateRange') {
-      let from = isoOrEmpty(getParam(fromParam(def)))
-      let to = isoOrEmpty(getParam(toParam(def)))
-      if (!from && !to && def.defaultValue) ({ from, to } = presetRange(def.defaultValue, timeZone))
+      let { from, to } = daysInUrl(def, getParam)
+      const name = from || to ? undefined : namedPeriod(def, getParam, filled)
+      if (name === 'allTime') active.push({ def, value: '', to: '', allTime: true })
+      else if (name) ({ from, to } = presetRange(name, timeZone))
       const start = (d: string) =>
         def.apiValue === 'instant' ? zonedDayStart(d, timeZone) : def.apiValue === 'utcDay' ? `${d}T00:00:00.000Z` : d
       const end = (d: string) =>
@@ -193,6 +272,7 @@ export function readUrlFilters(
 export function isDefaultValue({ def, value, to }: ActiveUrlFilter, timeZone: string = DEFAULT_TIME_ZONE): boolean {
   if (def.kind === 'text' || !def.defaultValue) return false
   if (def.kind === 'options') return value === def.defaultValue
+  // `param=today` in the URL and today's days are the same period
   const range = presetRange(def.defaultValue, timeZone)
   return value === range.from && to === range.to
 }
@@ -217,9 +297,16 @@ export function paramsOnChange(
   to?: string | null,
   timeZone?: string
 ): Record<string, string | null> {
-  if (def.kind === 'dateRange' && value && to && isDefaultValue({ def, value, to }, timeZone)) return paramsOnClear([def])
-  if (def.kind === 'dateRange')
-    return { [fromParam(def)]: value || null, [toParam(def)]: to || null }
+  if (def.kind === 'dateRange') {
+    if (value && to && isDefaultValue({ def, value, to }, timeZone)) return paramsOnClear([def])
+    const cleared = { ...paramsOnClear([def]), ...(canChooseAllTime(def) ? { [def.param]: 'allTime' } : {}) }
+    if (!value && !to) return cleared
+    return {
+      ...(hasNamedPeriod(def) ? { [def.param]: null } : {}),
+      [fromParam(def)]: value || null,
+      [toParam(def)]: to || null,
+    }
+  }
   const clean = value?.trim() || null
   const own = def.kind === 'options' && clean === def.defaultValue ? null : clean
   const dependents = dependentsOf(defs, def.param).map(p => [p, null] as const)
@@ -237,12 +324,21 @@ export function paramsOnRemove(
       ...Object.fromEntries(dependentsOf(defs, def.param).map(p => [p, null])),
       [def.param]: def.noDefaultValue ?? null,
     }
-  return paramsOnChange(defs, def, null, null)
+  return def.kind === 'dateRange' ? paramsOnClear([def]) : paramsOnChange(defs, def, null, null)
 }
 
-/** "Clear filters": one write with every key (two writes in a row overwrite each other). */
-export function paramsOnClear(defs: readonly UrlFilterDef[]): Record<string, null> {
-  return Object.fromEntries(defs.flatMap(filterParams).map(p => [p, null]))
+/**
+ * "Clear filters": one write with every key (two writes in a row overwrite each other). A
+ * `defaultOnlyUnfiltered` period goes back to its default by name: clearing is asking for the list as
+ * it opens, even with a search still in the URL.
+ */
+export function paramsOnClear(defs: readonly UrlFilterDef[]): Record<string, string | null> {
+  return Object.fromEntries([
+    ...defs.flatMap(filterParams).map(p => [p, null]),
+    ...defs.flatMap(d =>
+      d.kind === 'dateRange' && d.defaultOnlyUnfiltered && d.defaultValue ? [[d.param, d.defaultValue]] : []
+    ),
+  ])
 }
 
 /**
@@ -285,6 +381,8 @@ export interface ChipTextDeps {
   formatDate: (iso: string) => string
   since: (date: string) => string
   until: (date: string) => string
+  /** "All time" */
+  allTime: string
 }
 
 /** Chip text: "Status: Open", "Customer: ACME", "Period: 02/01/2026 – 02/10/2026". */
@@ -298,6 +396,7 @@ export function chipText(active: ActiveUrlFilter, deps: ChipTextDeps): string {
       return `${label}: ${option ? deps.text(option.label) : value}`
     }
     case 'dateRange':
+      if (active.allTime) return `${label}: ${deps.allTime}`
       if (value && to) return `${label}: ${formatDate(value)} – ${formatDate(to)}`
       return value
         ? `${label}: ${deps.since(formatDate(value))}`

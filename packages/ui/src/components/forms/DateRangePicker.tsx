@@ -16,6 +16,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useTimeZone } from 'next-intl'
 import { CalendarIcon, X } from 'lucide-react'
 import { Button } from '../../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
@@ -23,8 +24,8 @@ import { cn } from '../../utils'
 import { useMediaQuery } from '../../hooks/use-mobile'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import type { I18nText } from '../../i18n/msg'
-import { toDays, type DateRange, type DayRange } from '../pickers/day-range'
-import { useRangeText } from '../pickers/use-range-text'
+import { resolvePreset, sameRange, toDays, type DateRange, type DayRange } from '../pickers/day-range'
+import { DEFAULT_PRESETS, usePresetLabel, useRangeText } from '../pickers/use-range-text'
 import { DateRangeCalendar, type DateRangeCalendarProps } from './DateRangeCalendar'
 
 export type { DateRange, DateRangePreset, DateRangePresetId, DayRange } from '../pickers/day-range'
@@ -34,6 +35,8 @@ export interface DateRangePickerProps extends Omit<DateRangeCalendarProps, 'onCa
   placeholder?: string
   /** Name shown before the period, for a toolbar: "Period: 03/02/2026 - 03/08/2026" */
   label?: I18nText
+  /** Show the name of the shortcut instead of its days while the period is one ("Today", "Last 7 days") */
+  showPresetName?: boolean
   /** Show the X that clears the period (default `true`). Turn it off where a period is mandatory. */
   clearable?: boolean
   /** Class name for the container */
@@ -55,6 +58,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
     onChange,
     placeholder,
     label,
+    showPresetName = false,
     clearable = true,
     disabled = false,
     numberOfMonths,
@@ -70,6 +74,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
   const t = useTelamonjsT()
   const text = useText()
   const rangeText = useRangeText()
+  const presetLabel = usePresetLabel()
   // Read here, not in the popover: it must be settled when the calendar picks its first month
   const roomForTwo = useMediaQuery('(min-width: 768px)')
   const [open, setOpen] = useState(false)
@@ -82,10 +87,16 @@ export function DateRangePicker(props: DateRangePickerProps) {
     onChange?.(range, days)
   }
 
-  const period = rangeText(toDays(current, calendar.withTime))
+  const timeZone = useTimeZone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const days = toDays(current, calendar.withTime)
+  const preset =
+    showPresetName &&
+    (calendar.presets ?? DEFAULT_PRESETS).find(p => sameRange(resolvePreset(p, timeZone, calendar.withTime), days))
+  const period = rangeText(days)
   const showClear = clearable && !disabled && period !== ''
   const name = text(label)
   const shown =
+    (preset && presetLabel(preset)) ||
     period || placeholder || (calendar.presets?.includes('allTime') ? t('pickers.allTime') : t('form.selectRange'))
 
   return (
@@ -110,9 +121,10 @@ export function DateRangePicker(props: DateRangePickerProps) {
                 triggerClassName
               )}
             >
-              <CalendarIcon className='mr-2 h-4 w-4 shrink-0' />
+              <CalendarIcon className='h-4 w-4 shrink-0' />
               <span className='truncate tabular-nums'>
-                {name && <span className='text-muted-foreground'>{name}: </span>}
+                {name && <span className='text-muted-foreground'>{name}:</span>}
+                {name && ' '}
                 {shown}
               </span>
             </Button>

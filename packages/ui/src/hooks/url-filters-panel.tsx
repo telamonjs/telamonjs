@@ -9,15 +9,8 @@ import {
   type RichSelectorItem,
   type RichSelectorLoadContext,
 } from '../components/selectors/RichSelector'
-import { DateRangePicker, type DateRangePreset } from '../components/forms/DateRangePicker'
 import { Input } from '../ui/input'
-import {
-  dateFromIso,
-  isoFromDate,
-  presetRange,
-  type UrlFilterDatePreset,
-  type UrlFilterOptionsDef,
-} from './url-filters'
+import type { UrlFilterOptionsDef } from './url-filters'
 
 export function OptionsFilter({
   def,
@@ -95,61 +88,6 @@ function valueWithTitle(items: RichSelectorItem<string>[]) {
       {i.description && <span className='ml-2 text-xs text-muted-foreground'>{i.description}</span>}
     </span>
   ))
-}
-
-const PRESET_LABEL = {
-  today: 'common.today',
-  yesterday: 'common.yesterday',
-  last7Days: 'pickers.last7Days',
-  last30Days: 'pickers.last30Days',
-  thisMonth: 'pickers.thisMonth',
-  lastMonth: 'pickers.lastMonth',
-  last3Months: 'pickers.last3Months',
-} as const satisfies Record<UrlFilterDatePreset, string>
-
-export function DateRangeFilter({
-  from,
-  to,
-  presets,
-  isDefault,
-  timeZone,
-  onChange,
-}: {
-  from: string
-  to: string
-  /** Shortcuts in the user's time zone; undefined keeps the picker's own list */
-  presets?: readonly UrlFilterDatePreset[]
-  /** The default period is on: clearing it changes nothing in the URL */
-  isDefault: boolean
-  timeZone: string
-  onChange: (from: string | null, to: string | null) => void
-}) {
-  const t = useTelamonjsT()
-  // Computed on each render (cheap): "today" follows the clock while the page stays open
-  const pickerPresets: DateRangePreset[] | undefined = presets?.map(p => {
-    const r = presetRange(p, timeZone)
-    return { label: t(PRESET_LABEL[p]), value: { from: dateFromIso(r.from), to: dateFromIso(r.to) } }
-  })
-  const [cleared, setCleared] = useState(0)
-  // Same object while the URL does not change: the picker resets its draft on a new `value`.
-  // Clearing the default is not a change there, so it asks for the reset itself (`cleared`).
-  const range = useMemo(
-    () => (from || to ? { from: dateFromIso(from), to: dateFromIso(to) } : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-    [from, to, cleared]
-  )
-  return (
-    <DateRangePicker
-      className='w-full min-w-0'
-      placeholder={t('list.filterAnyDate')}
-      presets={pickerPresets}
-      value={range}
-      onChange={r => {
-        if (isDefault && !r.from && !r.to) setCleared(n => n + 1)
-        onChange(isoFromDate(r.from), isoFromDate(r.to))
-      }}
-    />
-  )
 }
 
 /** Commits on Enter or blur: writing the URL on every key would refetch on every key. */
