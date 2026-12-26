@@ -1,5 +1,10 @@
 # Changelog
 
+## ui 1.81.1 (2026-12-26)
+
+- `@telamonjs/ui` **a form with a hidden field that the schema requires sends the other fields converted by the schema.** With `visibleWhen` hiding a required field (the parent of a record created inside its detail page, a form with modes), they went out as typed: a price kept in cents went out in its main unit, and a number or a date as text. Since the first version. If you made up for it in the app (a second `schema.parse` before the request, a multiplication), take that out, or the value is converted twice. Records saved through such a form are worth a look: a whole number passes the check of most APIs.
+- `@telamonjs/ui` a hidden field inside a group (`person.code`) no longer stops the form without a message.
+
 ## ui 1.81.0, cli 1.33.2 (2026-12-26)
 
 **Read before updating.** Four things change without a setting:
