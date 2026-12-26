@@ -256,6 +256,8 @@ export function ListPageDialogs<TData>({
       },
     })) as DialogSubmitAction<DialogData>[] | undefined
 
+  const createContent = dialogs?.create?.renderContent
+
   return (
     <DialogParamsContext.Provider value={dialogParams}>
       <Suspense fallback={null}>
@@ -307,6 +309,17 @@ export function ListPageDialogs<TData>({
             onOpenChange={setCreateDialogOpen}
             onSubmitValues={createSubmitValues}
             sections={formSections}
+            renderContent={
+              createContent &&
+              (api =>
+                createContent({
+                  ...api,
+                  created: async () => {
+                    await api.created()
+                    await dropFromUrl?.()
+                  },
+                }))
+            }
             validation={form?.validation}
             title={resolveDialogTitle(dialogs.create.title, text)}
             description={text(dialogs.create.description)}

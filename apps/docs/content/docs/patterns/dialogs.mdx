@@ -96,7 +96,7 @@ first open, so a list that never opens one never pays for the form code.
 | `confirmSave` | create, edit | A question before saving, for some values — see [A question before saving](#a-question-before-saving-confirmsave) |
 | `urlDefaults` | create | The fields a link may fill — see [A link that fills the form](#a-link-that-fills-the-form-urldefaults) |
 | `lockedFields` | edit | Fields shown read-only on edit (e.g. the record's parent); create keeps them editable |
-| `renderContent` | view | The dialog body |
+| `renderContent` | view, create | The dialog body. In `create`, in place of the form — see [A create of your own](#a-create-of-your-own-rendercontent) |
 | `portal` | view | Grid launcher + rail instead of `renderContent` — see [Portal view](#portal-view-6-sections) |
 | `navigation` | view | Previous/next buttons — see [Previous and next](#previous-and-next) |
 
@@ -505,6 +505,38 @@ pressed button shows the spinner.
 - `keepOpen` refreshes the list and starts a new form: the default values, the focus on the first
   field, and a message (the mutation's `message`, else "Item created").
 - `permission` hides the button, checked like the actions of the list.
+
+### A create of your own (`renderContent`)
+
+A create that is a small flow, such as "find the person, then fill": your content in the dialog of the
+library. No `form` and no `mutations.create` are needed; the "New" button, `permissions.create`, the title or
+`headerConfig`, `size`, `urlParam` and `maximizable` work as with a form.
+
+```tsx
+create: {
+  title: msg('members.new'),
+  urlParam: 'create',
+  size: 'lg',
+  renderContent: ({ close, created }) => <NewMember onCancel={close} onCreated={created} />,
+}
+```
+
+```tsx
+function NewMember({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => Promise<void> }) {
+  const [person, setPerson] = useState<Person>()
+  useDialogDirty(person !== undefined) // the dialog asks before it throws this away
+  const save = useMutation({ mutationFn: membersApi.create, onSuccess: () => onCreated() })
+  // ...
+}
+```
+
+- `created()` is for after your request: it closes the dialog without asking and refreshes the list. The
+  message is yours. To go to the record, wait for it: `await created(); router.push(...)`.
+- `close()` is Cancel: it asks first when `useDialogDirty` says there is something to lose.
+- There is no footer: the buttons are part of the content. The dialog gives it the padding and the scroll; a
+  `CreateForm` as one of the steps goes in without `flush`.
+- Every opening starts from zero. The options of the form (`submitText`, `submitActions`, `confirmSave`,
+  `defaultValues`, `urlDefaults`, `useTabs`) are not used.
 
 ### A question before saving (`confirmSave`)
 

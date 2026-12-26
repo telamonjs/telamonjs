@@ -40,7 +40,7 @@ function warnUnchecked<TData>(
  * Applies `config.permissions` (and the absence of `config.form`) once, where
  * every ListPage surface reads from:
  *
- * - no `form` drops `dialogs.create` / `dialogs.edit` (read-only list);
+ * - no `form` drops `dialogs.edit` and `dialogs.create`, unless it has `renderContent`;
  * - a denied create/edit/view drops `dialogs.<op>` — no "New" button, no row
  *   edit/view injection, no footer Edit, no `?create=1` / `?edit=` deep link;
  * - the row view/edit/delete (configured, or injected by a dialog) inherit
@@ -68,11 +68,11 @@ export function applyCrudPermissions<TData>(
   list: CrudConfigWithAnyForm<TData>['list']
 } {
   const { permissions, form, dialogs: allDialogs, list } = config
-  // No form = read-only list: no create/edit dialog to open
+  // No form: no create/edit dialog to open, but a create with content of the app
   const withForm =
     form || !allDialogs
       ? allDialogs
-      : { ...allDialogs, create: undefined, edit: undefined }
+      : { ...allDialogs, create: allDialogs.create?.renderContent && allDialogs.create, edit: undefined }
   if (!permissions) return { dialogs: withForm, actionsConfig, list }
 
   // Checked against the actionsConfig this list actually uses

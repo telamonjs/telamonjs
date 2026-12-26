@@ -460,6 +460,7 @@ Types:
 - `ContentTabsProps` (type)
 - `ContentTabsVariant` (type)
 - `CreateDialogConfig` (type)
+- `CreateDialogContentApi` (type)
 - `CreateDialogProps` (type)
 - `CreatePageProps` (type)
 - `CrudColumnDef` (type)

@@ -342,6 +342,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
 - **Segment tabs inside a page** (mine / queue / all, a period switch): `TabsList variant="pill"`
   (`size="sm"` in dense areas) with `count` on each `TabsTrigger`, `highlight` on the one that needs
   attention. Sections of a record stay `ContentTabs`/`AdminTabs`; list status filters stay the toolbar's buttons.
+- **A create that is a flow of its own** (find a person, then fill): `dialogs.create.renderContent: ({ close, created }) =>
+  <Flow />` with `useDialogDirty` inside, not `list.onAdd` with a dialog of yours. `await created()` before you navigate.
 - **A question before saving, for some values**: `dialogs.edit.confirmSave: (values, item) => ({ title, description }) | null`
   (`create`: the values alone), not a confirm inside the `mutationFn`.
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.

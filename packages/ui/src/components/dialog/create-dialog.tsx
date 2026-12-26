@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { CreateForm } from '../forms/CreateForm'
 import type { DialogSubmitAction, FormSection, FormActionResult } from '../forms/AdminForm'
+import type { CreateDialogContentApi } from '../../types/crud'
 import type { ConfirmSaveConfig } from '../../types/forms/admin-form'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
@@ -42,8 +43,10 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   onSubmitValues?: (
     values: Record<string, unknown>
   ) => Promise<FormActionResult<T> | void>
-  /** Form sections configuration */
-  sections: FormSection[] | readonly FormSection[]
+  /** Form sections configuration; none with `renderContent` */
+  sections?: FormSection[] | readonly FormSection[]
+  /** Content of the app in place of the form (see `dialogs.create.renderContent`) */
+  renderContent?: (api: CreateDialogContentApi) => React.ReactNode
   /** Zod validation schema */
   validation?: z.ZodType
   /** Dialog title. There is no record yet: a function gets `defaultValues` (`{}` without them) */
@@ -171,7 +174,8 @@ export function CreateDialog<T extends Record<string, unknown>>({
   onOpenChange,
   createAction,
   onSubmitValues,
-  sections,
+  sections = [],
+  renderContent,
   validation,
   title,
   description,
@@ -217,10 +221,10 @@ export function CreateDialog<T extends Record<string, unknown>>({
 
   // Filter sections that will actually be rendered (exclude editOnly)
   // This matches CreateForm's filtering logic
-  const visibleSections = sections.filter(section => !section.editOnly)
+  const visibleSections = renderContent ? [] : sections.filter(section => !section.editOnly)
 
   // Check if we have multiple visible sections (for tabs)
-  const effectiveUseTabs = resolveUseTabs(
+  const effectiveUseTabs = !renderContent && resolveUseTabs(
     useTabs,
     visibleSections as { fields: unknown[] | unknown[][] }[]
   )
@@ -303,6 +307,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
         sheetContentClassName={getSheetClassName(dialogClassName)}
         sheetTitleClassName='text-base'
+        sheetBodyClassName={renderContent && 'px-4 pt-4 pb-6'}
         dialogContentClassName={finalDialogClassName}
         dialogBodyClassName={cn(
           'flex-1 min-h-0 flex flex-col',
@@ -312,30 +317,36 @@ export function CreateDialog<T extends Record<string, unknown>>({
           // re-pads the content, so the AdminForm footer's full-bleed -mx-6 fits
           // the body's border-box instead of overflowing (which otherwise turned
           // overflow-y-auto into an x-scrollbar).
-          !hasCustomHeader && 'overflow-y-auto -mx-6 px-6 mt-4'
+          !hasCustomHeader && 'overflow-y-auto -mx-6 px-6 mt-4',
+          // The same room whatever the header: a form of the library (not `flush`) fits in it
+          renderContent && 'overflow-y-auto mt-0 px-6 pt-4 pb-6'
         )}
         wrapDesktopCustomHeader
       >
         <div ref={bodyRef} className='contents'>
-          <CreateForm
-            key={formKey}
-            sections={formSections}
-            action={createAction}
-            onSubmitValues={onSubmitValues}
-            validation={validation}
-            submitText={resolvedSubmitText}
-            confirmSave={confirmSave}
-            submitActions={submitActions}
-            onSuccess={handleSuccess}
-            defaultValues={defaultValues as Partial<T>}
-            cancelAction={handleCancel}
-            useTabs={effectiveUseTabs}
-            sectionTitles={sectionTitles}
-            buttonIcons={buttonIcons}
-            flush={hasCustomHeader}
-            onFieldChange={onFieldChange}
-            onDirtyChange={guard.setDirty}
-          />
+          {renderContent ? (
+            renderContent({ close: handleCancel, created: () => handleSuccess({ success: true }) })
+          ) : (
+            <CreateForm
+              key={formKey}
+              sections={formSections}
+              action={createAction}
+              onSubmitValues={onSubmitValues}
+              validation={validation}
+              submitText={resolvedSubmitText}
+              confirmSave={confirmSave}
+              submitActions={submitActions}
+              onSuccess={handleSuccess}
+              defaultValues={defaultValues as Partial<T>}
+              cancelAction={handleCancel}
+              useTabs={effectiveUseTabs}
+              sectionTitles={sectionTitles}
+              buttonIcons={buttonIcons}
+              flush={hasCustomHeader}
+              onFieldChange={onFieldChange}
+              onDirtyChange={guard.setDirty}
+            />
+          )}
         </div>
       </CrudDialogShell>
       {guard.dialog}

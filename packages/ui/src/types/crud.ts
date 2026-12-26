@@ -892,8 +892,28 @@ export interface EditDialogConfig<T> extends DialogConfig<T> {
   confirmSave?: (values: Record<string, unknown>, item: T) => ConfirmSaveConfig | null | undefined
 }
 
+/** What `dialogs.create.renderContent` gets. */
+export interface CreateDialogContentApi {
+  /** Closes the dialog, as Cancel does: asks first when `useDialogDirty` says something was typed */
+  close: () => void
+  /**
+   * The record was created: closes the dialog without asking and refreshes the list. No message:
+   * yours is the request, so yours is the toast. Wait for it before you navigate
+   * (`await created(); router.push(...)`), or the address the dialog clears may cancel it.
+   */
+  created: () => Promise<void>
+}
+
 /** The create dialog: every `DialogConfig` option and its own. */
-export interface CreateDialogConfig<T, TResult = T> extends DialogConfig<T> {
+export interface CreateDialogConfig<T, TResult = T> extends Omit<DialogConfig<T>, 'renderContent'> {
+  /**
+   * Content of the app in place of the form, for a create that is a small flow (find a person,
+   * then fill). The frame, the title, `urlParam`, `maximizable`, the permission and the question
+   * about unsaved changes (`useDialogDirty` inside) are the dialog's; there is no footer, and no
+   * `form` or `mutations.create` is needed. The options of the form are not used: `submitText`,
+   * `submitActions`, `confirmSave`, `defaultValues`, `urlDefaults`, `useTabs`.
+   */
+  renderContent?: (api: CreateDialogContentApi) => React.ReactNode
   /**
    * A question before saving, only when it answers one: called with the values about to be sent
    * (those of the pressed `submitActions` included), after the validation and before the request.
@@ -1034,7 +1054,7 @@ export interface CrudConfig<T = any, TFormData = T, TResult = T> {
   /**
    * Form configuration (shared by create/edit/dialogs). Optional: a read-only
    * list omits it, and then no create or edit dialog is offered even when
-   * `dialogs.create` / `dialogs.edit` are set.
+   * `dialogs.create` / `dialogs.edit` are set (a create with `renderContent` is).
    */
   form?: FormConfig
 
