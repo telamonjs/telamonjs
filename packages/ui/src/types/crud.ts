@@ -493,9 +493,10 @@ export interface ListConfig<T> {
    * App-side export, e.g. a file the server generates from the same query: the menu lists
    * `exportFormats` only and calls this with the list's current query. Wins over `exportAll`;
    * shows the export menu even without `enableExport`. Throw to show the export error toast;
-   * announcing success (or a queued job) is up to you.
+   * announcing success (or a queued job) is up to you. `visibleColumns`: the ids of the columns
+   * on the screen, in order, without the ones the user hid in the column chooser.
    */
-  onExport?: (state: ListQueryState, format: ExportFormat) => unknown
+  onExport?: (state: ListQueryState & { visibleColumns: string[] }, format: ExportFormat) => unknown
   /** Toolbar config for embedded mode */
   toolbar?: ToolbarConfig
   /**

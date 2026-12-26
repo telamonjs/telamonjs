@@ -246,7 +246,7 @@ export function DataTable<TData, TValue>({
   addLabel,
   enableRefresh = true,
   enableColumnVisibility = true,
-  enableSelection = false,
+  enableSelection: selectable = false,
   enablePagination = true,
   pageSize = 10,
   readOnly = false,
@@ -385,6 +385,9 @@ export function DataTable<TData, TValue>({
     ]
     return { ...actionsConfig, custom: [...(actionsConfig.custom ?? []), ...moves] }
   }, [canMove, actionsConfig, t, orderKey, moveBy])
+
+  // The checkboxes of `enableRowSelection` select, with or without `enableSelection`
+  const enableSelection = selectable || enableRowSelection
 
   // Inject special columns (checkbox, expand, actions)
   const columnsWithSpecialColumns = useSpecialColumns({

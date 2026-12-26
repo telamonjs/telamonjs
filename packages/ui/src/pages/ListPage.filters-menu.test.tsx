@@ -141,6 +141,15 @@ describe('toolbar.filtersMenu on a phone', () => {
     expect(await screen.findByText('1 result')).toBeInTheDocument()
   })
 
+  it.each([true, false])('without it too, closing keeps a field still being typed (phone: %s)', async isPhone => {
+    phone = isPhone
+    await show({})
+    await open()
+    await userEvent.type(screen.getByLabelText('Customer'), '2')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(params()).toMatchObject({ customer: '2' }))
+  })
+
   it('"Clear" empties every filter of the sheet and leaves it open', async () => {
     await show()
     await open()

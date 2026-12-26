@@ -174,6 +174,8 @@ vi.mock('../ui/select', () => ({
     ),
   SelectTrigger: ({ children }: any) =>
     React.createElement('div', { 'data-testid': 'select-trigger' }, children),
+  SelectGroup: ({ children }: any) => React.createElement('div', { role: 'group' }, children),
+  SelectLabel: ({ children }: any) => React.createElement('div', null, children),
   SelectValue: ({ placeholder }: any) =>
     React.createElement('div', { 'data-testid': 'select-value' }, placeholder),
   SelectContent: ({ children }: any) =>

@@ -44,6 +44,9 @@ import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { cn } from '../../utils'
 import { isMessageRef, type I18nText } from '../../i18n/msg'
+import { DESTRUCTIVE_ITEM } from '../../utils/destructive-item'
+
+const DESTRUCTIVE = new Set<ActionConfig['variant']>(['destructive', 'ghost-destructive'])
 
 // IResponse type - should be provided by the consuming application
 export interface IResponse {
@@ -765,6 +768,7 @@ export function DataTableActions<TData>({
                   <DropdownMenuItem
                     data-testid={TEST_IDS.ROW_ACTION.custom(id, entityId)}
                     disabled={!isEnabled && !whyOff}
+                    className={cn(DESTRUCTIVE.has(actionConfig.variant) && DESTRUCTIVE_ITEM)}
                     {...(whyOff && {
                       // not `disabled`: the arrow keys skip those, and the reason would never be read
                       'aria-disabled': true,

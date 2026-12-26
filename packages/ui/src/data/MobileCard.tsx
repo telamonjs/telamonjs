@@ -17,6 +17,7 @@ import { useTelamonjsT } from '../i18n/use-t'
 import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
+import { DESTRUCTIVE_ITEM } from '../utils/destructive-item'
 
 /**
  * MobileCardProps - Configuration for MobileCard component
@@ -396,9 +397,7 @@ export function MobileCardImpl<TData, TValue = unknown>({
                       e.stopPropagation()
                       action.onClick(data)
                     }}
-                    className={
-                      action.variant === 'destructive' ? 'text-red-700 dark:text-red-400' : ''
-                    }
+                    className={action.variant === 'destructive' ? DESTRUCTIVE_ITEM : ''}
                   >
                     {action.label}
                   </DropdownMenuItem>

@@ -42,6 +42,8 @@ export {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SelectGroup,
+  SelectLabel,
 } from '../ui/select'
 export { Calendar } from '../ui/calendar'
 export type { CalendarProps } from '../ui/calendar'

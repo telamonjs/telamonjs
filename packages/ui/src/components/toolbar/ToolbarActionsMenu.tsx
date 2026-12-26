@@ -24,6 +24,7 @@ import { cn } from '../../utils'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { Table } from '@tanstack/react-table'
 import { getColumnLabel } from '../../data/column-label'
+import { DESTRUCTIVE_ITEM } from '../../utils/destructive-item'
 
 type ViewMode = 'table' | 'cards'
 type Density = 'compact' | 'comfortable' | 'spacious'
@@ -153,8 +154,7 @@ export function ToolbarActionsMenu({
               disabled={action.loading}
               className={cn(
                 'lg:hidden',
-                action.variant === 'destructive' &&
-                  'text-red-700 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400'
+                action.variant === 'destructive' && DESTRUCTIVE_ITEM
               )}
             >
               {action.icon &&

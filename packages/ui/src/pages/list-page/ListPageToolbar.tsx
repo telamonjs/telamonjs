@@ -487,7 +487,7 @@ export function ListPageToolbar<TData>({
       />
     )
     const showSheet = (open: boolean) => {
-      if (!open && filtersMenu) commitTyping()
+      if (!open) commitTyping()
       setFiltersSheetOpen(open)
     }
     const hasSheet =
@@ -719,7 +719,7 @@ export function ListPageToolbar<TData>({
     </>
   )
   const showFilters = (open: boolean) => {
-    if (!open && filtersMenu) commitTyping()
+    if (!open) commitTyping()
     setFiltersOpen(open)
   }
   const addAtEnd = list.toolbar?.addPosition === 'end'

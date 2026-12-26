@@ -46,6 +46,7 @@ import {
 import { QueryBuilderControl } from './useQueryBuilderControl'
 import { SavedViewsControl } from './useSavedViewsControl'
 import { getColumnLabel } from '../column-label'
+import { columnIdOf } from './sort-field'
 
 export interface TableToolbarProps<TData, TValue> {
   tableId: string
@@ -185,7 +186,10 @@ export function TableToolbar<TData, TValue>({
     enableExport && !onExport
       ? {
           data: table.getFilteredRowModel().rows.map(row => row.original),
-          columns: columns as ColumnDef<TData>[],
+          // what the user hid in the column chooser stays out of the file
+          columns: (columns as ColumnDef<TData>[]).filter(
+            c => table.getState().columnVisibility[columnIdOf(c) ?? ''] !== false
+          ),
           selectedRows: table
             .getFilteredSelectedRowModel()
             .rows.map(row => row.original),

@@ -490,3 +490,15 @@ describe('DataTableActions overflow menu confirmation', () => {
     })
   })
 })
+
+it('an action that destroys something is red in the menu, the delete of the list too', async () => {
+  const { openMenu } = renderMenu({
+    display: { mode: 'dropdown' },
+    standard: { edit: true, delete: true },
+    custom: [{ id: 'void', label: 'Void', variant: 'destructive', onClick: () => {} }],
+  })
+  await openMenu()
+  expect(await screen.findByRole('menuitem', { name: 'Void' })).toHaveClass('text-red-700')
+  expect(screen.getByRole('menuitem', { name: 'Excluir' })).toHaveClass('text-red-700')
+  expect(screen.getByRole('menuitem', { name: 'Editar' })).not.toHaveClass('text-red-700')
+})

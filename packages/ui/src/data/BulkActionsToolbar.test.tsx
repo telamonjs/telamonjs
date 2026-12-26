@@ -432,3 +432,22 @@ describe('BulkActionsToolbar', () => {
     })
   })
 })
+
+describe('the look of the actions', () => {
+  const action = (id: string, extra: Partial<BulkAction<Invoice>> = {}): BulkAction<Invoice> => ({ id, label: id, handler: async () => {}, ...extra })
+
+  it('confirmDialog takes the icon, its color and a line under the title', async () => {
+    render(<BulkActionsToolbar selectedCount={2} selectedRows={open} actions={[action('void', { confirmDialog: { title: 'Void?', description: 'No way back', icon: 'Ban', iconColor: 'purple', subtitle: rows => `${rows.length} invoices` } })]} />)
+    await userEvent.click(screen.getByTestId('bulk-action-void'))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('2 invoices')).toBeInTheDocument()
+    expect(dialog.querySelector('[data-slot=confirm-header]')?.innerHTML).toContain('purple')
+  })
+
+  it('a destructive action of the menu is red', async () => {
+    render(<BulkActionsToolbar selectedCount={2} selectedRows={open} actions={[action('send'), action('void', { variant: 'destructive' })]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mais ações em lote' }))
+    expect(await screen.findByRole('menuitem', { name: 'void' })).toHaveClass('text-red-700')
+    expect(screen.getByRole('menuitem', { name: 'send' })).not.toHaveClass('text-red-700')
+  })
+})

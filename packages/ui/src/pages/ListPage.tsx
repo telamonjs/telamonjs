@@ -403,6 +403,7 @@ export function ListPage<TData>({
   const exportMenu = useListPageExport({
     // `list` with a denied `permissions.export` already off
     config: { ...config, list },
+    tableId,
     listQuery,
     total: effectiveTotal,
   })

@@ -238,7 +238,9 @@ Runtime:
 - `SectionProvider`
 - `Select`
 - `SelectContent`
+- `SelectGroup`
 - `SelectItem`
+- `SelectLabel`
 - `SelectTrigger`
 - `SelectValue`
 - `SemanticCard` — deprecated here, import from `@telamonjs/ui/detail`

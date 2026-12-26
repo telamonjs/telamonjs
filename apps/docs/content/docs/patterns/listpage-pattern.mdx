@@ -755,8 +755,8 @@ list: {
 list: {
   // 2. Hand the export to your backend: the menu lists the formats and calls you
   exportFormats: ['excel', 'csv'],
-  onExport: async ({ params }, format) => {
-    await ordersApi.export({ ...params, format }) // e.g. downloads a file or queues a job
+  onExport: async ({ params, visibleColumns }, format) => {
+    await ordersApi.export({ ...params, columns: visibleColumns, format }) // e.g. downloads a file or queues a job
   },
 },
 ```
@@ -764,7 +764,7 @@ list: {
 | | `exportAll` | `onExport` |
 | --- | --- | --- |
 | Who builds the file | the browser, with the list columns | your backend |
-| Query | current search, filters and sort, page by page through `query.queryFn` | `ListQueryState`, the same object `toolbarContent` gets |
+| Query | current search, filters and sort, page by page through `query.queryFn` | `ListQueryState`, the same object `toolbarContent` gets, and `visibleColumns`: the ids of the columns the user did not hide |
 | Size | up to `maxRows` (10 000); past it the file holds the first rows and a warning says so | whatever your backend handles |
 | UX | progress toast with Cancel; "Current page" still exports the loaded rows | formats only; the trigger shows a spinner until your promise settles |
 | Cost | one request per page, sequential, so the backend sees the same load as scrolling | one request |

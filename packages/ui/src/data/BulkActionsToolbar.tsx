@@ -19,6 +19,10 @@ import { getErrorMessage } from '../utils/error-message'
 import { wasToasted } from '../utils/toasted-error'
 import { actionGranted } from '../components/data/action-access'
 import { usePermissionChecker } from '../providers/PermissionsProvider'
+import { cn } from '../utils'
+import { DESTRUCTIVE_ITEM } from '../utils/destructive-item'
+import type { IconInput } from '../utils/icon'
+import type { ColorPreset } from '../types/dialog-header'
 
 const logger = withComponent('BulkActionsToolbar')
 
@@ -54,6 +58,15 @@ export interface BulkAction<TData = unknown> {
     description: I18nText | ((selectedRows: TData[]) => I18nText)
     confirmText?: I18nText
     cancelText?: I18nText
+    /**
+     * Icon of a tinted header, which it turns on: a component or a name (see `setIconResolver`).
+     * `null` keeps the plain look under `<DialogDefaultsProvider confirmHeader='tinted'>`.
+     */
+    icon?: IconInput | null
+    /** Color of the tinted header. Default: by `variant` of the action. Never the button's */
+    iconColor?: ColorPreset
+    /** Line under the title, e.g. how many records */
+    subtitle?: I18nText | ((selectedRows: TData[]) => I18nText)
   }
   /**
    * Runs the batch. `{ success: false }` (or a throw) is a failure; anything
@@ -286,6 +299,7 @@ export function BulkActionsToolbar<TData>({
                       {index > 0 && <DropdownMenuSeparator />}
                       <DropdownMenuItem
                         onClick={() => handleActionClick(action)}
+                        className={cn(action.variant === 'destructive' && DESTRUCTIVE_ITEM)}
                       >
                         {Icon && <Icon className='h-4 w-4 mr-2' />}
                         {text(action.label)}
@@ -377,6 +391,9 @@ export function BulkActionsToolbar<TData>({
         description={ofRows(confirm?.description) || t('list.bulkConfirmDescription')}
         confirmText={confirm?.confirmText}
         cancelText={confirm?.cancelText}
+        icon={confirm?.icon}
+        iconColor={confirm?.iconColor}
+        subtitle={ofRows(confirm?.subtitle)}
         onConfirm={() => {
           if (pendingAction) void executeAction(pendingAction)
         }}

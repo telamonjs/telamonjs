@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
+import { useDataTableStore } from '../../stores/datatable-store'
 import { useListPageExport } from './useListPageExport'
 import type { CrudConfig, ListQueryState } from '../../types/crud'
 import type { PaginationParams } from '../../types/pagination'
@@ -31,7 +32,7 @@ function config(list: Partial<CrudConfig<Row>['list']>, queryFn = vi.fn()): Crud
 }
 
 const run = (cfg: CrudConfig<Row>, total = 0) =>
-  renderHook(() => useListPageExport<Row>({ config: cfg, listQuery, total })).result.current
+  renderHook(() => useListPageExport<Row>({ config: cfg, tableId: 'rows', listQuery, total })).result.current
 
 describe('useListPageExport', () => {
   describe('State Management', () => {
@@ -87,12 +88,26 @@ describe('useListPageExport', () => {
       expect(queryFn.mock.calls.map(([p]) => p.pageSize)).toEqual([20, 20])
     })
 
+    it('onExport is told the columns on the screen: not the hidden ones, nor those only of the export', () => {
+      const onExport = vi.fn()
+      useDataTableStore.getState().setColumnVisibility('rows', { customer_name: false })
+      const columns = [
+        { accessorKey: 'code', header: 'Code' },
+        { accessorKey: 'customer.name', header: 'Customer' },
+        { id: 'total', header: 'Total' },
+        { accessorKey: 'notes', header: 'Notes', meta: { exportOnly: true } },
+      ]
+      void run(config({ onExport, columns }))?.onServerExport?.('csv')
+      expect(onExport).toHaveBeenCalledWith({ ...listQuery, visibleColumns: ['code', 'total'] }, 'csv')
+      useDataTableStore.getState().setColumnVisibility('rows', {})
+    })
+
     it('onExport wins over exportAll, needs no enableExport and receives the list query', async () => {
       const onExport = vi.fn()
       const out = run(config({ exportAll: true, onExport }))
       expect(out?.loadAll).toBeUndefined()
       await out!.onServerExport!('excel')
-      expect(onExport).toHaveBeenCalledWith(listQuery, 'excel')
+      expect(onExport).toHaveBeenCalledWith({ ...listQuery, visibleColumns: [] }, 'excel')
     })
   })
 })
