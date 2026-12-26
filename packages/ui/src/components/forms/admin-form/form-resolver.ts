@@ -5,7 +5,7 @@ import { dateLimitViolations } from '../../../field-system/date-limits'
 import type { useTelamonjsT } from '../../../i18n/use-t'
 import type { FormField } from '../../../types/forms/admin-form'
 import { withComponent } from '../../../utils/logger'
-import { getFieldError } from './helpers'
+import { errorPaths, getFieldError } from './helpers'
 import { allFields, collectHiddenFieldNames, stripHiddenErrors, visibleFields, type FormShape } from './visibility'
 
 const logger = withComponent('formResolver')
@@ -84,8 +84,11 @@ export function formResolver(
     const errors = result.errors as Record<string, unknown>
     const hadErrors = Object.keys(errors).length > 0
     const hidden = collectHiddenFieldNames(config, values)
+    const all = errorPaths(errors).length
     // Mutated in place: a fresh object from this same call, not RHF's committed state
     stripHiddenErrors(errors, hidden)
+    // A rule of no field may count on the hidden one that failed: below, it does not block
+    if (errorPaths(errors).length < all) delete errors['']
 
     for (const [name, v] of Object.entries(dateLimitViolations(dateLimitFields, values))) {
       if (hidden.has(name) || errors[name]) continue

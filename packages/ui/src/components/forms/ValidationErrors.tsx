@@ -107,6 +107,7 @@ export function ValidationErrors({
 
   return (
     <div
+      role='alert'
       className={`rounded-lg border border-red-200 bg-red-50 p-4 ${className}`}
     >
       <div className='flex items-start'>

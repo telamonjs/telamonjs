@@ -431,8 +431,10 @@ export function AdminForm<T extends Record<string, unknown>>({
     setCurrentSectionIndex(shownTabs[0])
   }
 
-  // onInvalid: navigate to the tab containing the first validation error
+  // onInvalid: say what no field says, and navigate to the tab containing the first validation error
   const handleInvalid = (errors: FieldErrors<FieldValues>) => {
+    // A rule between fields without a `path`: no field to show it under
+    setError((errors['']?.message as string | undefined) ?? null)
     if (!sections || !useTabs) return
     const errorFieldNames = errorPaths(errors).map(([path]) => path)
     if (errorFieldNames.length === 0) return
