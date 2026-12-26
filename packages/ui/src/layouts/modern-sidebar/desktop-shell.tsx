@@ -6,6 +6,7 @@ import { cn } from '../../utils'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { Button } from '../../ui/button'
 import { TooltipProvider } from '../../ui/tooltip'
+import { MenuScroll } from '../MenuScroll'
 import { SidebarHeader } from './header'
 import { SIDEBAR_PREFERENCE_SCRIPT } from '../../stores/sidebar-preference'
 import { SidebarDesktopFooter, type SidebarFooterSession } from './footer'
@@ -140,9 +141,9 @@ export function SidebarDesktopShell({
 
             {/* Navigation */}
             <div className='flex-1 overflow-hidden'>
-              <div className='h-full space-y-1 overflow-y-auto px-3 py-3'>
+              <MenuScroll className='h-full space-y-1 overflow-y-auto px-3 py-3'>
                 {renderMenuItems()}
-              </div>
+              </MenuScroll>
             </div>
 
             <SidebarDesktopFooter

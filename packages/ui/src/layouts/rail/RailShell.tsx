@@ -20,6 +20,7 @@ import { STATUS_TONE_BADGE } from '../../utils/color-presets'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { Button } from '../../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
+import { MenuScroll } from '../MenuScroll'
 import { ThemeToggle } from '../ThemeToggle'
 import { useMediaQuery } from '../../hooks/use-mobile'
 import type { IconComponent, MenuItem, SingleMenuItem } from '../../types/menu'
@@ -397,7 +398,8 @@ export function RailShell({
                   {shortcutTooltip(t('shell.rail.expandPanel'))}
                 </Tooltip>
               </div>
-              <nav
+              <MenuScroll
+                as='nav'
                 aria-label={text(shownArea.title)}
                 className='flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-3'
               >
@@ -405,7 +407,7 @@ export function RailShell({
                   items={configMode ? shownArea.configItems ?? [] : shownArea.items}
                   activeHref={activeHref}
                 />
-              </nav>
+              </MenuScroll>
             </div>
           </TooltipProvider>
         )}
@@ -704,9 +706,9 @@ function AreaPanel({
           {panelTop}
         </div>
       )}
-      <nav aria-label={text(area.title)} className='min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3'>
+      <MenuScroll as='nav' aria-label={text(area.title)} className='min-h-0 flex-1 space-y-0.5 overflow-y-auto p-3'>
         <PanelItems items={items} activeHref={activeHref} onNavigate={onNavigate} />
-      </nav>
+      </MenuScroll>
     </>
   )
 }

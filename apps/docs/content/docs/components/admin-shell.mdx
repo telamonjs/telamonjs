@@ -164,6 +164,8 @@ export function LayoutProviders({ children }: { children: React.ReactNode }) {
 - **Rail** (64px): one icon per area, with an instant tooltip (title, badge, `shortcut`) on hover
   and keyboard focus. The shown area gets a light background and a bar on its left. Alt+1…9 switch
   to the Nth area. The button at the foot collapses the panel (also Ctrl+B or Cmd+B).
+- **Long menus** (the sidebar too): the menu scrolls to the active item when it opens and when the page
+  changes. It stays where it is when the item is in sight, or is the one just clicked.
 - **Active area and item**: `activeAreaId` when given, else the area holding the longest `href`
   that matches the route. An `href` with a query (`/admin/hub?tab=a`) also needs those params in
   the URL, so sections of one page that differ only by `?tab` light up one at a time. With none of

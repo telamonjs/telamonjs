@@ -93,6 +93,7 @@ export const MenuItemComponent = memo(function MenuItemComponent({
       variant='ghost'
       size={isCompact ? 'icon' : 'sm'}
       data-testid={`menu-item-${item.id}`}
+      data-active={isActive ? 'item' : undefined}
       className={cn(
         'h-10 w-full justify-start gap-3 transition-all',
         isCompact ? 'px-2' : 'px-3',

@@ -8,6 +8,7 @@ import { cn } from '../../utils'
 import { Button } from '../../ui/button'
 import { TooltipProvider } from '../../ui/tooltip'
 import { useTelamonjsT } from '../../i18n/use-t'
+import { MenuScroll } from '../MenuScroll'
 import { mobileSidebarStyle } from './animations'
 import { SidebarMobileFooter, type SidebarFooterSession } from './footer'
 
@@ -172,9 +173,9 @@ export function SidebarMobileDrawer({
 
                   {/* Navigation */}
                   <div className='min-h-0 flex-1 overflow-hidden'>
-                    <div className='h-full space-y-1 overflow-y-auto px-3 py-4'>
+                    <MenuScroll className='h-full space-y-1 overflow-y-auto px-3 py-4'>
                       {renderMenuItems(false)}
-                    </div>
+                    </MenuScroll>
                   </div>
 
                   <SidebarMobileFooter
