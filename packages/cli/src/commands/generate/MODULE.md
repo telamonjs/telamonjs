@@ -176,7 +176,8 @@ the noun in `counter`, as written, for a title that is not the plural of the row
 A definition `events` with `title` (text), `startsAt` (datetime), `seats`
 (int, `min: 1, max: 500`), `price` (money, `min: 0`), `topics` (enum,
 `multiple: true`, optional) and `settings` (json, optional); `list.filters:
-['topics']`. The model:
+['topics']`. The model (PostgreSQL: on MySQL Prisma has no list column nor partial
+unique, so `multiple` and `unique.where` are refused, and a `datetime` has no `@db` type):
 
 ```prisma
 model Event {

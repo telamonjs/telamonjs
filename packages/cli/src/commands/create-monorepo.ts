@@ -135,7 +135,6 @@ export async function createMonorepoApp(
   for (const rel of ['prisma', 'src/lib/prisma.ts', 'src/lib/prisma-adapter.ts', 'src/lib/prisma-adapter.mysql.ts']) {
     await fs.copy(path.join(appTemplate, rel), path.join(sharedPath, rel))
   }
-  await applyDatabaseProvider(sharedPath, provider)
   // The RBAC catalog + loadAccess and the password hash serve apps/web
   // (sign-in), apps/api and the seed: `{{scope}}/shared/rbac`, `/password`. Same
   // relative path for the seed (`../src/rbac`) in both layouts.
@@ -151,6 +150,7 @@ export async function createMonorepoApp(
   // apps/api and apps/jobs — no equivalent in the single-package template.
   await fs.copy(path.join(monorepoTemplate, 'apps/api'), path.join(projectPath, 'apps/api'))
   await fs.copy(path.join(monorepoTemplate, 'apps/jobs'), path.join(projectPath, 'apps/jobs'))
+  await applyDatabaseProvider(sharedPath, provider, path.join(projectPath, 'apps/api'))
 
   // Root files (pnpm-workspace.yaml, root package.json, tsconfig.base.json,
   // .env.example, docker-compose.yml, traefik/, CLAUDE.md, README.md).

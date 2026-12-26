@@ -66,6 +66,11 @@ describe('createMonorepoApp', () => {
         'DATABASE_URL="mysql://root:password@localhost:3306/my_shop"'
       )
       expect(read('packages/shared/prisma/schema.prisma')).toContain('provider = "mysql"')
+      for (const name of ['usuarios', 'roles']) {
+        const service = read(`apps/api/src/modules/${name}/${name}.service.ts`)
+        expect(service, name).toContain('{ name: { contains: search } },')
+        expect(service, name).not.toContain('insensitive')
+      }
     })
   })
 

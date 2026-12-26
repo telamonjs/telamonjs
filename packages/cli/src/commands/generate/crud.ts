@@ -17,6 +17,8 @@ import {
 } from './utils/prisma-detector.js'
 import { updateMenuItems } from './utils/menu-updater.js'
 import { insertBeforeArrayClose } from '../_shared/insert.js'
+import { isMysql } from '../_shared/layout.js'
+import { withoutCaseMode } from '../../utils/database-provider.js'
 import { capitalize, singular } from './utils/formatters.js'
 import { hasI18n, writeModuleMessages } from './messages-writer.js'
 
@@ -288,6 +290,7 @@ export async function generateFiles(
   const i18n = hasI18n(cwd)
 
   if (hasPrismaClient(cwd)) assertRequirePermission(cwd, name)
+  const listHandler = generateRouteHandler({ name, modelName: model, fields })
   if (i18n) writeModuleMessages(cwd, name, moduleMessagesBlock(name, fields), { force })
 
   return [
@@ -315,7 +318,7 @@ export async function generateFiles(
       ? [
           {
             path: join(cwd, 'src', 'app', 'api', name, 'route.ts'),
-            content: generateRouteHandler({ name, modelName: model, fields }),
+            content: isMysql(join(cwd, 'prisma')) ? withoutCaseMode(listHandler) : listHandler,
           },
           {
             path: join(cwd, 'src', 'app', 'api', name, '[id]', 'route.ts'),

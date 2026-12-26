@@ -13,9 +13,10 @@ import { fileURLToPath } from 'node:url'
 import chalk from 'chalk'
 import { addMenuItem } from '../generate/utils/menu-updater.js'
 import { insertBeforeArrayClose } from '../_shared/insert.js'
-import { detectLayout as resolveLayout, missingTemplateParts, schemaFolder, schemaSources, type Layout } from '../_shared/layout.js'
+import { detectLayout as resolveLayout, isMysql, missingTemplateParts, schemaFolder, schemaSources, type Layout } from '../_shared/layout.js'
 import { Plan, readIfExists } from '../_shared/plan.js'
 import { LOCALES, isPerNamespace, mergeLocaleMessages } from '../generate/messages-writer.js'
+import { withoutCaseMode } from '../../utils/database-provider.js'
 
 const TEMPLATES = fileURLToPath(new URL('../../../templates', import.meta.url))
 
@@ -181,6 +182,12 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
   const render = (text: string) => renderTemplate(text, { tenant, subjects })
   const root = options.cwd ?? process.cwd()
   const layout = detectLayout(root)
+  const mysql = isMysql(layout.prismaDir)
+  if (mysql && name === 'invitations') {
+    throw new AdminKitError(
+      'add admin invitations needs PostgreSQL: the Invitation model keeps its roles in a String[] column, which Prisma does not have on MySQL. Nothing was written.'
+    )
+  }
   const plan = new Plan(root)
   const templates = join(TEMPLATES, 'admin', name)
 
@@ -209,7 +216,7 @@ export function addAdmin(module: string, options: AddAdminOptions = {}): AddAdmi
   const copy = (from: string, to: string) => {
     for (const file of walk(from)) {
       const text = messageImports(readFileSync(file, 'utf-8')).replace(/\{\{scope\}\}/g, scope)
-      plan.create(join(to, relative(from, file)), render(text))
+      plan.create(join(to, relative(from, file)), render(mysql ? withoutCaseMode(text) : text))
     }
   }
   copy(join(templates, 'web'), layout.web)

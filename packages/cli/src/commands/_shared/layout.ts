@@ -61,6 +61,9 @@ export function schemaFolder(prismaDir: string): string | undefined {
   return existsSync(folder) && statSync(folder).isDirectory() ? folder : undefined
 }
 
+/** Whether the app's schema is on MySQL. */
+export const isMysql = (prismaDir: string): boolean => /^\s*provider\s*=\s*"mysql"/m.test(schemaSources(prismaDir).join('\n'))
+
 /** The Prisma schema's sources: every file of the schema folder, or schema.prisma. */
 export function schemaSources(prismaDir: string): string[] {
   const folder = schemaFolder(prismaDir)

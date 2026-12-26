@@ -11,7 +11,7 @@ import { snakeTable } from './names.js'
 /** A multiple enum: a scalar list, which Prisma never makes optional. */
 const isList = (f: NormalizedField) => f.type === 'enum' && f.multiple === true
 
-function attrs(f: NormalizedField): string {
+function attrs(f: NormalizedField, mysql: boolean): string {
   const out: string[] = []
   if ('default' in f && f.default !== undefined) {
     const value =
@@ -25,7 +25,8 @@ function attrs(f: NormalizedField): string {
     out.push(`@default(${value})`)
   } else if (isList(f) && f.optional) out.push('@default([])')
   if (f.type === 'date') out.push('@db.Date')
-  if (f.type === 'datetime') out.push('@db.Timestamptz(3)')
+  // MySQL has no such type: its DateTime is already DATETIME(3), in UTC
+  if (f.type === 'datetime' && !mysql) out.push('@db.Timestamptz(3)')
   if (f.type === 'decimal') out.push(`@db.Decimal(${f.precision}, ${f.scale})`)
   if (f.type === 'coordinate') out.push('@db.Decimal(9, 6)')
   return out.join(' ')
@@ -45,10 +46,10 @@ const SCALAR: Record<string, string> = {
 }
 
 /** `[name, type, attributes]` rows of the model's fields, in definition order. */
-function fieldRows(mod: NormalizedModule, preset: ComposedPreset): string[][] {
+function fieldRows(mod: NormalizedModule, preset: ComposedPreset, mysql: boolean): string[][] {
   const opt = (f: NormalizedField) => (f.optional ? '?' : '')
   return mod.fields.flatMap((f): string[][] => {
-    if (f.type !== 'ref') return [[f.name, isList(f) ? 'String[]' : SCALAR[f.type] + opt(f), attrs(f)]]
+    if (f.type !== 'ref') return [[f.name, isList(f) ? 'String[]' : SCALAR[f.type] + opt(f), attrs(f, mysql)]]
     const name = f.ref.relationName ? `${JSON.stringify(f.ref.relationName)}, ` : ''
     const relation = preset.relation(f, mod) ?? `@relation(${name}fields: [${f.column}], references: [id], onDelete: Restrict)`
     return [
@@ -64,11 +65,11 @@ function align(rows: string[][]): string[] {
   return rows.map((r) => `  ${r.map((cell, i) => (i < r.length - 1 ? cell.padEnd(widths[i]) : cell)).join(' ')}`.trimEnd())
 }
 
-export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_PRESET): string {
+export function prismaModel(mod: NormalizedModule, preset: ComposedPreset = NO_PRESET, mysql = false): string {
   const fields = align([
     ['id', 'String', '@id @default(uuid())'],
     ...preset.modelFields(mod).map((f) => [f.name, f.type, f.attributes ?? '']),
-    ...fieldRows(mod, preset),
+    ...fieldRows(mod, preset, mysql),
     ...mod.server.fields.map((f) => [f.name, f.type, f.attributes ?? '']),
     ['createdAt', 'DateTime', '@default(now())'],
     ['updatedAt', 'DateTime', '@updatedAt'],

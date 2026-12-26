@@ -410,6 +410,20 @@ describe('addAdmin', () => {
       auditedAfter('    include,\n  })')
     })
 
+    it('MySQL: invitations is refused before any file is written; the searches of the others have no case mode', () => {
+      const schema = join(app, 'prisma/schema.prisma')
+      writeFileSync(schema, readFileSync(schema, 'utf-8').replace('provider = "postgresql"', 'provider = "mysql"'))
+      const before = snapshot(app)
+      expect(() => addAdmin('invitations', { cwd: app })).toThrow(/PostgreSQL[\s\S]*String\[\][\s\S]*Nothing was written/)
+      expect(snapshot(app)).toEqual(before)
+
+      for (const [name, file] of [['audit', 'src/lib/audit.ts'], ['parameters', 'src/app/api/parameters/route.ts']]) {
+        addAdmin(name, { cwd: app })
+        expect(read(app, file), file).toContain('{ contains: search }')
+        expect(read(app, file), file).not.toContain('insensitive')
+      }
+    })
+
     it('warns instead of patching a route handler that no longer matches the template', () => {
       const path = join(app, 'src/app/api/roles/route.ts')
       const edited = read(app, 'src/app/api/roles/route.ts').replace('return NextResponse.json(role, { status: 201 })', 'return Response.json(role)')

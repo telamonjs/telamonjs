@@ -231,6 +231,12 @@ describe('createApp — MySQL on a custom port', () => {
       expect(readFileSync(join(projectPath, 'prisma/schema.prisma'), 'utf-8')).toContain('provider = "mysql"')
       // and connects through the MariaDB driver adapter
       expect(readFileSync(join(projectPath, 'src/lib/prisma-adapter.ts'), 'utf-8')).toContain('new PrismaMariaDb(')
+      // the Prisma client of MySQL refuses `mode`, at run time only: the collation already ignores the case
+      for (const route of ['usuarios', 'roles']) {
+        const source = readFileSync(join(projectPath, `src/app/api/${route}/route.ts`), 'utf-8')
+        expect(source, route).toContain('{ name: { contains: search } },')
+        expect(source, route).not.toContain('insensitive')
+      }
       expect(existsSync(join(projectPath, 'src/lib/prisma-adapter.mysql.ts'))).toBe(false)
       const pkg = JSON.parse(readFileSync(join(projectPath, 'package.json'), 'utf-8'))
       expect(pkg.dependencies['@prisma/adapter-mariadb']).toBeDefined()

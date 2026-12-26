@@ -5,13 +5,13 @@
 import { execSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import chalk from 'chalk'
-import { detectLayout } from '../../_shared/layout.js'
+import { detectLayout, isMysql } from '../../_shared/layout.js'
 import { readIfExists } from '../../_shared/plan.js'
 import { planApi, planSpec, specsOf } from './api/index.js'
 import { planDomain, planDomainExport } from './domain.js'
 import { GenerationPlan, runPlan, type RunOptions, type RunResult } from './engine.js'
 import { createFormatter } from './format.js'
-import { loadModules } from './load.js'
+import { loadModules, type NormalizedModule } from './load.js'
 import { planWeb } from './web/index.js'
 
 export interface GenerateModuleOptions extends RunOptions {
@@ -41,6 +41,8 @@ export async function generateModule(names: string[], options: GenerateModuleOpt
   const format = await createFormatter(root)
   const { preset } = config
   const selected = modules.filter((m) => !names.length || names.includes(m.name))
+  const unsupported = isMysql(layout.prismaDir) ? selected.flatMap(notOnMysql) : []
+  if (unsupported.length) throw new GenerateModuleError(`Prisma does not have this on MySQL (nothing was written):\n${unsupported.map((u) => `  - ${u}`).join('\n')}`)
   planDomainExport(plan, root)
   for (const mod of selected) {
     await planDomain(plan, mod, { root, format, preset })
@@ -66,6 +68,15 @@ export async function generateModule(names: string[], options: GenerateModuleOpt
     }
   }
   return result
+}
+
+/** What a definition asks for that Prisma refuses in a MySQL schema. */
+function notOnMysql(mod: NormalizedModule): string[] {
+  return [
+    ...mod.fields.flatMap((f) => (f.type === 'enum' && f.multiple ? [`${mod.name}.${f.name}: multiple (a list column); use a json field or a child module`] : [])),
+    ...mod.server.fields.flatMap((f) => (f.type.includes('[]') ? [`${mod.name}.${f.name}: ${f.type} (a list column) in server.fields`] : [])),
+    ...(mod.unique.some((u) => u.where) ? [`${mod.name}: unique.where (a partial unique); check it in the owned service`] : []),
+  ]
 }
 
 /** The `name` of packages/shared/package.json: the apps import `<name>/domain/<module>`. */

@@ -406,7 +406,8 @@ The audit list takes the filters `entityType`, `entityId`, `userId`, `action`,
 needs no session and answers `{ key: value }` for the requested parameters marked
 `public`, typed; private and unknown keys are absent.
 
-Invitations have [a section of their own](#invitations-the-rules-and-when-to-write-your-own).
+Invitations have [a section of their own](#invitations-the-rules-and-when-to-write-your-own). They need
+PostgreSQL (the roles are a `String[]` column): on MySQL the command stops before writing anything.
 
 Shared edits, all idempotent:
 

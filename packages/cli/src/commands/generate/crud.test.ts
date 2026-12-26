@@ -148,6 +148,19 @@ export async function getCurrentUser() {
     expect(files.filter(f => f.path.includes(join('src', 'app', 'api')))).toHaveLength(2)
   })
 
+  it('MySQL: the search of the list has no case mode', async () => {
+    writeFileSync(join(cwd, 'src', 'lib', 'auth.ts'), 'export async function requirePermission() {}\n')
+    mkdirSync(join(cwd, 'prisma'))
+    const list = async (provider: string) => {
+      writeFileSync(join(cwd, 'prisma', 'schema.prisma'), `datasource db {\n  provider = "${provider}"\n}\n`)
+      const searchable = { ...modelSchema, fields: modelSchema.fields.map(f => ({ ...f, searchable: !f.isId })) }
+      const files = await generateFiles({ name: 'produtos', model: 'Produto', modelSchema: searchable, path: 'src/app/admin/produtos', force: true }, cwd)
+      return files.find(f => f.path.endsWith(join('api', 'produtos', 'route.ts')))?.content
+    }
+    expect(await list('postgresql')).toContain("{ nome: { contains: search, mode: 'insensitive' as const } },")
+    expect(await list('mysql')).toContain('{ nome: { contains: search } },')
+  })
+
   it('needs no requirePermission() where no Route Handlers are generated (no src/lib/prisma.ts)', async () => {
     rmSync(join(cwd, 'src', 'lib', 'prisma.ts'))
     writeFileSync(join(cwd, 'src', 'lib', 'auth.ts'), PRE_RBAC_AUTH)

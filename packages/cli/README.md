@@ -163,6 +163,10 @@ A `json` field or a `multiple` enum cannot be the `display`, part of a `unique`,
 an `index` or a `unique.where`,
 or the list's `sort`: neither has an order.
 
+On MySQL a `multiple` enum, a list column in `server.fields` and a `unique.where` are
+refused before anything is written, since Prisma does not have them there, and a
+`datetime` is a plain `DateTime`.
+
 A preset can add field kinds (a named type built on one of these, with an extra
 validator); a definition uses the kind's name as `type`.
 
@@ -647,7 +651,7 @@ either layout (single app or monorepo):
   `NUMBER`, `BOOLEAN`, `JSON`), `parameters.read`/`parameters.write`, a CRUD API,
   a typed getter, an unauthenticated `GET /parameters/public?keys=a,b` for the
   parameters marked public, and a `/admin/parametros` page.
-- **`invitations`**: an `Invitation` Prisma model (only the token's sha256 is
+- **`invitations`** (PostgreSQL only, refused on MySQL): an `Invitation` Prisma model (only the token's sha256 is
   stored; links expire after 7 days and work once; one open invitation per email,
   at most 5 resends), `invitations.read`/`invitations.write`, a
   `/admin/convites` page to invite an email with roles, resend (new link) and

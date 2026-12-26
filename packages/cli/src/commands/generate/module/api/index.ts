@@ -5,7 +5,8 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { schemaFolder } from '../../../_shared/layout.js'
+import { withoutCaseMode } from '../../../../utils/database-provider.js'
+import { isMysql, schemaFolder } from '../../../_shared/layout.js'
 import type { Layout } from '../../../_shared/layout.js'
 import { inverseRegion, withInverseRegion, type GenerationPlan } from '../engine.js'
 import type { Formatter } from '../format.js'
@@ -65,7 +66,13 @@ export async function planApi(plan: GenerationPlan, mod: NormalizedModule, ctx: 
   const generated: Array<[string, string]> = [
     [`generated/${mod.name}.dto.ts`, render('api.dto', () => dtoFile(mod, ctx.sharedPackage, preset))],
     [`generated/${mod.name}.controller.ts`, render('api.controller', () => controllerFile(mod, preset))],
-    [`generated/${mod.name}.service.base.ts`, render('api.service.base', () => serviceBaseFile(mod, ctx.sharedPackage, preset))],
+    [
+      `generated/${mod.name}.service.base.ts`,
+      render('api.service.base', () => {
+        const base = serviceBaseFile(mod, ctx.sharedPackage, preset)
+        return isMysql(layout.prismaDir) ? withoutCaseMode(base) : base
+      }),
+    ],
     ['generated/index.ts', render('api.index', () => indexFile(mod))],
   ]
   await planSpec(plan, mod, ctx)
@@ -183,7 +190,7 @@ function planPrisma(plan: GenerationPlan, mod: NormalizedModule, layout: Layout,
   const clash = others.find(([, text]) => new RegExp(`^model\\s+${mod.model}\\s*\\{`, 'm').test(text))
   if (clash) plan.refused.push({ path: relative(root, clash[0]), reason: 'foreign' })
 
-  const body = withInverseRegion(preset.render('prisma.model', mod, () => prismaModel(mod, preset)), inverseRegion(ownText))
+  const body = withInverseRegion(preset.render('prisma.model', mod, () => prismaModel(mod, preset, isMysql(layout.prismaDir))), inverseRegion(ownText))
   if (folder) plan.generated(ownPath, body, header)
   else if (existsSync(schemaPath) || own !== undefined) plan.generatedBlock(schemaPath, mod.name, body, header)
   else plan.warnings.push(`${relative(root, layout.prismaDir)} has no schema.prisma nor schema/ folder: model ${mod.model} was not written`)
