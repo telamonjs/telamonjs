@@ -287,36 +287,36 @@ describe('DataTable characterization', () => {
       expect(screen.getByText('1–10 de 50 resultados')).toBeInTheDocument()
 
       // Page numbers: [1] [2] ... [5]
-      expect(screen.getByRole('button', { name: 'Page 1' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Page 2' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Página 1 de/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Página 2 de/ })).toBeEnabled()
       expect(
-        screen.queryByRole('button', { name: 'Page 3' })
+        screen.queryByRole('button', { name: /^Página 3 de/ })
       ).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Page 5' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Página 5 de/ })).toBeEnabled()
       expect(screen.getByText('...')).toBeInTheDocument()
 
       // First/Previous disabled on page 1
-      expect(screen.getByRole('button', { name: 'First page' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Primeira página' })).toBeDisabled()
       expect(
-        screen.getByRole('button', { name: 'Previous page' })
+        screen.getByRole('button', { name: 'Página anterior' })
       ).toBeDisabled()
 
       // Navigate to page 2
-      await user.click(screen.getByRole('button', { name: 'Page 2' }))
+      await user.click(screen.getByRole('button', { name: /^Página 2 de/ }))
 
       expect(screen.getByText('User 11')).toBeInTheDocument()
       expect(screen.queryByText('User 1')).not.toBeInTheDocument()
       expect(screen.getByText('11–20 de 50 resultados')).toBeInTheDocument()
 
       // Range expands around current page: [1] [2] [3] ... [5]
-      expect(screen.getByRole('button', { name: 'Page 3' })).toBeEnabled()
-      expect(screen.getByRole('button', { name: 'Page 2' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Página 3 de/ })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Página 2 de/ })).toBeDisabled()
 
       // Navigate to last page via "Last page"
-      await user.click(screen.getByRole('button', { name: 'Last page' }))
+      await user.click(screen.getByRole('button', { name: 'Última página' }))
       expect(screen.getByText('41–50 de 50 resultados')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Last page' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Próxima página' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Última página' })).toBeDisabled()
     })
   })
 
@@ -340,7 +340,7 @@ describe('DataTable characterization', () => {
 
       expect(screen.getByText('1–10 de 50 resultados')).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Page 2' }))
+      await user.click(screen.getByRole('button', { name: /^Página 2 de/ }))
       expect(onPaginationChange).toHaveBeenCalledWith(2, 10)
     })
   })

@@ -212,7 +212,7 @@ export function TableToolbar<TData, TValue>({
               }
               className='pl-9 w-[140px] sm:w-[200px] lg:w-[300px]'
               data-testid='toolbar-search'
-              aria-label='Search table'
+              aria-label={searchPlaceholder}
             />
             {/* Loading indicator during search debounce */}
             {isSearching && manualPagination && (
@@ -228,7 +228,7 @@ export function TableToolbar<TData, TValue>({
                 className='absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0'
                 onClick={() => setGlobalFilter('')}
                 data-testid='toolbar-search-clear'
-                aria-label='Clear search'
+                aria-label={t('list.clearSearchAria')}
               >
                 <X className='h-3 w-3' />
               </Button>
@@ -290,7 +290,7 @@ export function TableToolbar<TData, TValue>({
               className='h-8'
               onClick={() => setShowFilters(!showFilters)}
               data-testid='toolbar-filters'
-              aria-label={showFilters ? 'Hide filters' : 'Show filters'}
+              aria-expanded={showFilters}
             >
               <Filter className='h-4 w-4' />
               <span className='ml-1.5'>{t('list.filters')}</span>
@@ -374,7 +374,6 @@ export function TableToolbar<TData, TValue>({
               className='h-8'
               onClick={onExport}
               data-testid='toolbar-export'
-              aria-label='Export data'
             >
               <Download className='h-4 w-4' />
               <span className='ml-1.5'>{t('data.export')}</span>
@@ -410,7 +409,7 @@ export function TableToolbar<TData, TValue>({
                   size='sm'
                   className='h-8'
                   data-testid='toolbar-columns'
-                  aria-label='Toggle column visibility'
+                  aria-label={t('list.toggleColumnsAria')}
                 >
                   <Eye className='h-4 w-4' />
                   <span className='ml-1.5'>{t('list.columns')}</span>
@@ -458,7 +457,7 @@ export function TableToolbar<TData, TValue>({
             loading={loading}
             title={t('list.refresh')}
             data-testid='toolbar-refresh'
-            aria-label='Refresh data'
+            aria-label={t('list.refresh')}
           >
             {!loading && <RefreshCw className='h-4 w-4' />}
           </Button>
@@ -472,7 +471,7 @@ export function TableToolbar<TData, TValue>({
             onClick={handleAdd}
             title={addLabel ?? t('list.add')}
             data-testid='toolbar-add'
-            aria-label={addLabel ?? 'Add new item'}
+            aria-label={addLabel ?? t('list.add')}
           >
             <Plus className='h-4 w-4' />
             <span className='hidden sm:inline ml-1.5'>{addLabel ?? t('list.add')}</span>

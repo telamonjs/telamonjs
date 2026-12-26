@@ -7,6 +7,7 @@ import useEmblaCarousel, {
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 import { cn } from '../utils'
+import { useTelamonjsT } from '../i18n/use-t'
 import { Button } from './button'
 
 type CarouselApi = UseEmblaCarouselType[1]
@@ -204,6 +205,7 @@ const CarouselPrevious = React.forwardRef<
   React.ComponentProps<typeof Button>
 >(({ className, variant = 'outline', size = 'icon', ...props }, ref) => {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel()
+  const t = useTelamonjsT()
 
   return (
     <Button
@@ -222,7 +224,7 @@ const CarouselPrevious = React.forwardRef<
       {...props}
     >
       <ArrowLeft className='h-4 w-4' />
-      <span className='sr-only'>Previous slide</span>
+      <span className='sr-only'>{t('common.previousSlide')}</span>
     </Button>
   )
 })
@@ -233,6 +235,7 @@ const CarouselNext = React.forwardRef<
   React.ComponentProps<typeof Button>
 >(({ className, variant = 'outline', size = 'icon', ...props }, ref) => {
   const { orientation, scrollNext, canScrollNext } = useCarousel()
+  const t = useTelamonjsT()
 
   return (
     <Button
@@ -251,7 +254,7 @@ const CarouselNext = React.forwardRef<
       {...props}
     >
       <ArrowRight className='h-4 w-4' />
-      <span className='sr-only'>Next slide</span>
+      <span className='sr-only'>{t('common.nextSlide')}</span>
     </Button>
   )
 })

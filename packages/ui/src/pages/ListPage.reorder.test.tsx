@@ -102,15 +102,15 @@ describe('ListPage reorder', () => {
     await handle('Books')
     expect(screen.getByRole('button', { name: /Active/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /All/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add new item' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adicionar' })).not.toBeInTheDocument()
   })
 
   it('the table brings no toolbar, sort arrows nor pagination of its own', async () => {
     renderList()
     await handle('Books')
-    expect(screen.queryByRole('button', { name: 'Toggle column visibility' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Alternar colunas visíveis' })).not.toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Name' })).not.toHaveClass('cursor-pointer')
-    expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Próxima página' })).not.toBeInTheDocument()
   })
 
   it('without `partial`, the default status filter turns dragging off', async () => {

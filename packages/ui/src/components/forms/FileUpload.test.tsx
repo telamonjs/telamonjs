@@ -57,13 +57,13 @@ describe('FileUpload', () => {
     it('*/* is any type, and the rejection names the readable types too', () => {
       const { rerender } = render(<FileUpload accept='*/*' />)
       expect(screen.getByText(/Qualquer tipo de arquivo/)).toBeInTheDocument()
-      fireEvent.change(screen.getByLabelText('File upload input'), {
+      fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
         target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] },
       })
       expect(screen.queryByText(/Tipo de arquivo não aceito/)).toBeNull()
 
       rerender(<FileUpload accept='application/pdf' />)
-      fireEvent.change(screen.getByLabelText('File upload input'), {
+      fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
         target: { files: [new File(['x'], 'b.txt', { type: 'text/plain' })] },
       })
       expect(screen.getByText('Tipo de arquivo não aceito. Extensões: PDF')).toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('FileUpload', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} />)
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -159,7 +159,7 @@ describe('FileUpload', () => {
 
       const file1 = new File(['content1'], 'test1.txt', { type: 'text/plain' })
       const file2 = new File(['content2'], 'test2.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, [file1, file2])
 
@@ -181,7 +181,7 @@ describe('FileUpload', () => {
       )
 
       const file = new File(['content'], 'test.jpg', { type: 'image/jpeg' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -206,7 +206,7 @@ describe('FileUpload', () => {
       const largeFile = new File(['a'.repeat(100)], 'large.txt', {
         type: 'text/plain',
       })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, largeFile)
 
@@ -221,7 +221,7 @@ describe('FileUpload', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} accept='.pdf' />)
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -238,7 +238,7 @@ describe('FileUpload', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} accept='image/*' />)
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -258,7 +258,7 @@ describe('FileUpload', () => {
 
       const file1 = new File(['content1'], 'test1.txt', { type: 'text/plain' })
       const file2 = new File(['content2'], 'test2.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, [file1, file2])
 
@@ -277,7 +277,7 @@ describe('FileUpload', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} showPreview />)
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -294,7 +294,7 @@ describe('FileUpload', () => {
       )
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -309,7 +309,7 @@ describe('FileUpload', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} showPreview />)
 
       const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
 
       await user.upload(input, file)
 
@@ -378,7 +378,7 @@ describe('FileUpload', () => {
 
       render(<FileUpload value={[]} onChange={mockOnChange} />)
 
-      const input = screen.getByLabelText('File upload input')
+      const input = screen.getByLabelText('Selecionar arquivo')
       await user.upload(input, [])
 
       expect(mockOnChange).not.toHaveBeenCalled()
@@ -389,7 +389,7 @@ describe('FileUpload', () => {
       try {
         render(<FileUpload onChange={mockOnChange} />)
         const file = new File(['content'], 'test.txt', { type: 'text/plain' })
-        fireEvent.change(screen.getByLabelText('File upload input'), { target: { files: [file] } })
+        fireEvent.change(screen.getByLabelText('Selecionar arquivo'), { target: { files: [file] } })
         act(() => void vi.advanceTimersByTime(5000))
         expect(screen.getByText('Selecionado, ainda não enviado')).toBeInTheDocument()
         expect(screen.queryByText('Enviado')).toBeNull()
@@ -405,7 +405,7 @@ describe('FileUpload', () => {
 
     it('a rejected file is not selected', () => {
       render(<FileUpload onChange={mockOnChange} maxSize={2} />)
-      fireEvent.change(screen.getByLabelText('File upload input'), {
+      fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
         target: { files: [new File(['content'], 'test.txt', { type: 'text/plain' })] },
       })
       expect(screen.getByText(/Arquivo muito grande/)).toBeInTheDocument()
@@ -417,7 +417,7 @@ describe('FileUpload', () => {
       let respond: (r: Response) => void = () => {}
       vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(resolve => (respond = resolve)))
       render(<FileUpload uploadEndpoint='/api/upload' />)
-      fireEvent.change(screen.getByLabelText('File upload input'), {
+      fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
         target: { files: [new File(['content'], 'test.txt', { type: 'text/plain' })] },
       })
       expect(screen.getByRole('progressbar')).toBeInTheDocument()
@@ -442,7 +442,7 @@ describe('FileUpload', () => {
         const onUploadComplete = vi.fn()
         const user = userEvent.setup({ delay: null })
         render(<FileUpload value={existing} maxFiles={1} uploadEndpoint='/api/upload' onUploadComplete={onUploadComplete} />)
-        await user.upload(screen.getByLabelText('File upload input'), new File(['ok'], 'new.txt', { type: 'text/plain' }))
+        await user.upload(screen.getByLabelText('Selecionar arquivo'), new File(['ok'], 'new.txt', { type: 'text/plain' }))
         await waitFor(() => expect(onUploadComplete).toHaveBeenCalledWith({ url: 'https://b.s3.amazonaws.com/docs/new.txt', key: 'docs/new.txt' }))
         expect(fetchSpy).toHaveBeenCalledTimes(1)
         expect(fetchSpy).toHaveBeenCalledWith('/api/upload', expect.objectContaining({ method: 'POST' }))
@@ -453,7 +453,7 @@ describe('FileUpload', () => {
         const user = userEvent.setup({ delay: null })
         render(<FileUpload value={existing} maxFiles={1} maxSize={10} uploadEndpoint='/api/upload' />)
         await user.upload(
-          screen.getByLabelText('File upload input'),
+          screen.getByLabelText('Selecionar arquivo'),
           new File(['a'.repeat(100)], 'large.txt', { type: 'text/plain' })
         )
         expect(await screen.findByText(/Arquivo muito grande/)).toBeInTheDocument()
@@ -501,7 +501,7 @@ describe('FileUpload direct-to-storage (presigned)', () => {
 
   const video = new File(['0123456789'], 'video.mp4', { type: 'video/mp4' })
   const pick = (file: File = video) =>
-    fireEvent.change(screen.getByLabelText('File upload input'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Selecionar arquivo'), { target: { files: [file] } })
 
   it('uploads through the adapter instead of the endpoint, and reports the result', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -580,7 +580,7 @@ describe('FileUpload direct-to-storage (presigned)', () => {
 
 it('FileUpload has no axe violations with a selected file', async () => {
   const { container } = render(<FileUpload accept='.pdf' />)
-  fireEvent.change(screen.getByLabelText('File upload input'), {
+  fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
     target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] },
   })
   expect(screen.getByText('Selecionado, ainda não enviado')).toBeInTheDocument()

@@ -15,6 +15,8 @@ export const common = {
   back: 'Volver',
   next: 'Siguiente',
   previous: 'Anterior',
+  previousSlide: 'Diapositiva anterior',
+  nextSlide: 'Diapositiva siguiente',
   search: 'Buscar...',
   loading: 'Cargando...',
   saving: 'Guardando...',

@@ -852,7 +852,7 @@ describe('DataTable', () => {
       )
 
       expect(
-        screen.getByRole('button', { name: 'Add new item' })
+        screen.getByRole('button', { name: 'Adicionar' })
       ).toBeInTheDocument()
     })
 
@@ -870,7 +870,7 @@ describe('DataTable', () => {
         />
       )
 
-      const addButton = screen.getByRole('button', { name: 'Add new item' })
+      const addButton = screen.getByRole('button', { name: 'Adicionar' })
       await user.click(addButton)
 
       expect(mockOnAdd).toHaveBeenCalled()
@@ -888,7 +888,7 @@ describe('DataTable', () => {
       )
 
       expect(
-        screen.getByRole('button', { name: 'Refresh data' })
+        screen.getByRole('button', { name: 'Atualizar' })
       ).toBeInTheDocument()
     })
 
@@ -906,7 +906,7 @@ describe('DataTable', () => {
         />
       )
 
-      const refreshButton = screen.getByRole('button', { name: 'Refresh data' })
+      const refreshButton = screen.getByRole('button', { name: 'Atualizar' })
       await user.click(refreshButton)
 
       expect(mockOnRefresh).toHaveBeenCalled()

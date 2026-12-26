@@ -89,7 +89,7 @@ export function TableFooter<TData>({
             <SelectTrigger
               className={cn('relative h-8 w-[70px]', TOUCH_AREA)}
               data-testid={TEST_IDS.PAGINATION.PAGE_SIZE}
-              aria-label='Rows per page'
+              aria-label={t('list.perPage')}
             >
               <SelectValue />
             </SelectTrigger>
@@ -183,7 +183,7 @@ export function TableFooter<TData>({
                   disabled={isFirstPage}
                   title={t('pagination.first')}
                   data-testid={TEST_IDS.PAGINATION.FIRST}
-                  aria-label='First page'
+                  aria-label={t('pagination.first')}
                 >
                   <span className='sr-only'>{t('pagination.firstShort')}</span>
                   <svg
@@ -212,7 +212,7 @@ export function TableFooter<TData>({
                   disabled={isFirstPage}
                   title={t('pagination.previous')}
                   data-testid={TEST_IDS.PAGINATION.PREVIOUS}
-                  aria-label='Previous page'
+                  aria-label={t('pagination.previous')}
                 >
                   <ChevronLeft className='h-4 w-4' />
                   <span className='hidden sm:inline ml-1'>{t('pagination.previousShort')}</span>
@@ -242,7 +242,7 @@ export function TableFooter<TData>({
                       onClick={e => handlePageChange(e, page)}
                       disabled={isActive}
                       data-testid={TEST_IDS.PAGINATION.PAGE(page)}
-                      aria-label={`Page ${page}`}
+                      aria-label={t('pagination.page', { page, pages: actualPageCount })}
                       aria-current={isActive ? 'page' : undefined}
                     >
                       {page}
@@ -260,7 +260,7 @@ export function TableFooter<TData>({
                   disabled={isLastPage}
                   title={t('pagination.next')}
                   data-testid={TEST_IDS.PAGINATION.NEXT}
-                  aria-label='Next page'
+                  aria-label={t('pagination.next')}
                 >
                   <span className='hidden sm:inline mr-1'>{t('pagination.nextShort')}</span>
                   <ChevronRight className='h-4 w-4' />
@@ -276,7 +276,7 @@ export function TableFooter<TData>({
                   disabled={isLastPage}
                   title={t('pagination.last')}
                   data-testid={TEST_IDS.PAGINATION.LAST}
-                  aria-label='Last page'
+                  aria-label={t('pagination.last')}
                 >
                   <span className='sr-only'>{t('pagination.lastShort')}</span>
                   <svg

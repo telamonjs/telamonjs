@@ -661,7 +661,7 @@ export function FileUpload({
             onChange={handleFileSelect}
             disabled={disabled}
             className='sr-only'
-            aria-label={ariaLabel ?? 'File upload input'}
+            aria-label={ariaLabel ?? t('form.selectFile')}
             aria-describedby={describedBy}
           />
         </div>
