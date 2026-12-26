@@ -20,6 +20,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { WizardForm, type WizardFormProps } from './WizardForm'
 import type { WizardStep } from './ReviewStep'
+import type { FormField } from '../../types/forms/admin-form'
 import { getInputByName } from './test-helpers'
 
 function buildSteps(overrides?: {
@@ -510,6 +511,29 @@ describe('WizardForm', () => {
   })
 
   describe('Accessibility', () => {
+    it('shows the description of a field, and its input points to it', async () => {
+      const fields: FormField[] = [
+        { name: 'code', label: 'Code', type: 'text', description: 'As printed' },
+        { name: 'active', label: 'Active', type: 'boolean', description: 'In the store' },
+        { name: 'note', label: 'Note', type: 'text', description: values => (values.code ? `Of ${String(values.code)}` : undefined) },
+      ]
+      renderWizard({ steps: [{ id: 'a', title: 'A', sections: [{ label: 'A', fields }] }] })
+      expect(screen.getByText('As printed')).toBeInTheDocument()
+      expect(screen.getByLabelText('Code')).toHaveAccessibleDescription('As printed')
+      // The switch writes its own
+      expect(screen.getAllByText('In the store')).toHaveLength(1)
+      await user.type(screen.getByLabelText('Code'), 'X')
+      expect(screen.getByLabelText('Note')).toHaveAccessibleDescription('Of X')
+    })
+
+    it('says the error of a nested field under it', async () => {
+      const validation = z.object({ person: z.object({ name: z.string().min(1, 'Type the name') }) })
+      const fields: FormField[] = [{ name: 'person.name', label: 'Name', type: 'text' }]
+      renderWizard({ steps: [{ id: 'a', title: 'A', validation, sections: [{ label: 'A', fields }] }], initialData: { person: { name: '' } } })
+      await user.click(screen.getByTestId('wizard-next-button'))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Type the name')
+    })
+
     it('marks required fields and surfaces validation errors as alerts', async () => {
       renderWizard({ steps: buildSteps() })
 

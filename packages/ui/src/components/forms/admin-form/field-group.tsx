@@ -17,7 +17,7 @@ export { renderField }
 // text), so the grid/row layouts below render it once as help text.
 const SELF_DESCRIBED_TYPES = new Set(['boolean', 'checkbox'])
 
-function renderFieldDescription(field: ResolvedFormField) {
+export function renderFieldDescription(field: ResolvedFormField) {
   if (!field.description || SELF_DESCRIBED_TYPES.has(field.type)) return null
   return (
     <p

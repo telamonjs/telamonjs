@@ -20,7 +20,9 @@ import {
   type AdminFormRendererProps,
 } from './AdminFormRenderer'
 import { ConditionalField, followValues } from './admin-form/conditional-field'
+import { renderFieldDescription } from './admin-form/field-group'
 import { formResolver } from './admin-form/form-resolver'
+import { getFieldError } from './admin-form/helpers'
 import { FieldLabel } from './FieldLabel'
 import { hasNoLabelAbove, resolveFormField } from './i18n-fields'
 import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
@@ -72,9 +74,7 @@ function WizardStepFields({
   return (
     <div className={cn('grid gap-4', gridColsClass(grid))} role='group'>
       {flatFields.map(field => {
-        const error = form.formState.errors[field.name] as
-          | { message?: string }
-          | undefined
+        const error = getFieldError(form.formState.errors, field.name)
 
         return followValues(form, field, field => (
           <div
@@ -100,6 +100,7 @@ function WizardStepFields({
                 form,
               } as unknown as AdminFormRendererProps)}
             />
+            {renderFieldDescription(field)}
             {error?.message && (
               <p className='text-sm text-red-500 mt-1' role='alert'>
                 {error.message}
