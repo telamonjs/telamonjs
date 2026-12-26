@@ -225,12 +225,12 @@ describe('Combobox opening', () => {
 })
 
 describe('Combobox trigger text', () => {
-  // An ellipsis needs a block of its own: in the flex button the loose text was cut without one
+  // `break-all` and not `truncate`: a text that does not wrap makes a column of `auto` width as wide as itself
   it('cuts the placeholder and the chosen label with an ellipsis', async () => {
     const { rerender } = render(<Combobox field={field} loadOptions={loadOptions} placeholder='Choose the customer' />)
-    expect(await screen.findByText('Choose the customer')).toHaveClass('min-w-0', 'flex-1', 'truncate', 'text-left')
+    expect(await screen.findByText('Choose the customer')).toHaveClass('line-clamp-1', 'break-all', 'whitespace-normal', 'min-w-0', 'flex-1')
     rerender(<Combobox field={{ ...field, value: '1' }} loadOptions={loadOptions} />)
-    expect(await screen.findByText('Opção 1')).toHaveClass('min-w-0', 'flex-1', 'truncate', 'text-left')
-    expect(screen.getByRole('combobox')).not.toHaveClass('truncate')
+    expect(await screen.findByText('Opção 1')).toHaveClass('line-clamp-1', 'break-all', 'whitespace-normal', 'min-w-0', 'flex-1')
+    expect(screen.getByRole('combobox')).toHaveClass('min-w-0')
   })
 })

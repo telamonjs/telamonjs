@@ -172,7 +172,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             }
             disabled={disabled}
             className={cn(
-              'w-full justify-between bg-card drop-shadow-md',
+              'w-full min-w-0 justify-between bg-card drop-shadow-md',
               className
             )}
             onKeyDown={e => {
@@ -199,7 +199,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
             {loading ? (
               <LoaderIcon className='animate-spin h-4 w-4' />
             ) : (
-              <span className='min-w-0 flex-1 truncate text-left'>
+              <span className='line-clamp-1 min-w-0 flex-1 whitespace-normal break-all text-left'>
                 {selectedOption?.label || resolvedPlaceholder}
               </span>
             )}
