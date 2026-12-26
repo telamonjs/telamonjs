@@ -369,6 +369,52 @@ describe('DataTableActions overflow menu confirmation', () => {
       expect(await axe(screen.getByRole('menu'))).toHaveNoViolations()
     })
 
+    it('an action that says why it is off is reached with the arrows and does nothing', async () => {
+      const onClick = vi.fn()
+      const why = { enabled: false, position: 'dropdown' as const, onClick }
+      const { user, openMenu } = renderMenu({
+        custom: [
+          { id: 'copy', label: 'Copy', position: 'dropdown', onClick },
+          { ...why, id: 'print', label: 'Print' },
+          { ...why, id: 'cancel', label: 'Cancel', tooltip: { content: 'Already invoiced', showWhenDisabled: true } },
+          { ...why, id: 'drop', label: 'Drop', confirmDialog: true, tooltip: { content: 'Already sent', showWhenDisabled: true } },
+        ],
+      })
+      await openMenu()
+      await user.keyboard('{ArrowDown}')
+      expect(screen.getByRole('menuitem', { name: 'Copy' })).toHaveFocus()
+      // the one that is off without a reason is skipped, as before
+      await user.keyboard('{ArrowDown}')
+      const cancel = screen.getByRole('menuitem', { name: 'Cancel' })
+      expect(cancel).toHaveFocus()
+      expect(cancel).toHaveAttribute('aria-disabled', 'true')
+      expect(cancel).toHaveAccessibleDescription('Already invoiced')
+      await user.keyboard('{Enter}')
+      await user.keyboard(' ')
+      await user.click(cancel)
+      await user.keyboard('{ArrowDown}{Enter}')
+      await user.click(screen.getByRole('menuitem', { name: 'Drop' }))
+      expect(onClick).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(await axe(screen.getByRole('menu'))).toHaveNoViolations()
+    })
+
+    it('the reason may be of the row: a function that returns a TooltipConfig, in the menu and on a button', async () => {
+      const action = {
+        label: 'Cancel',
+        enabled: false,
+        tooltip: (r: Item) => ({ content: `${r.name} is invoiced`, showWhenDisabled: true }),
+        onClick: vi.fn(),
+      }
+      const { openMenu } = renderMenu({
+        custom: [{ ...action, id: 'a' }, { ...action, id: 'b', position: 'dropdown' }],
+      })
+      expect(screen.getByTestId('row-action-a-1').closest('span')).toHaveAttribute('data-tooltip-text', 'Alpha is invoiced')
+      await openMenu()
+      expect(screen.getByRole('menuitem', { name: 'Cancel' })).toHaveAccessibleDescription('Alpha is invoiced')
+    })
+
     it('says nothing without showWhenDisabled, nor while the action is on', async () => {
       const { openMenu, unmount } = renderMenu(off({ content: 'Already invoiced' }))
       await openMenu()

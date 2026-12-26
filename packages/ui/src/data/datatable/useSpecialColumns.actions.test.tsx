@@ -96,6 +96,35 @@ describe('row actions while the config is rebuilt', () => {
     })
   })
 
+  it.each([
+    ['InfiniteList', () => <InfiniteList {...infinite(0).props} columns={columns()} enableSelection />],
+    ['DataTable', () => <DataTable tableId='orders-select' data={data} columns={columns()} enableRowSelection enableSelection />],
+  ])('%s: the selection checkbox in focus stays, and still selects', async (_, ui) => {
+    const { rerender, container } = render(ui())
+    const all = container.querySelector<HTMLElement>('thead [role=checkbox]')!
+    const one = container.querySelector<HTMLElement>('tbody [role=checkbox]')!
+    for (const box of [all, one]) {
+      box.focus()
+      rerender(ui())
+      expect(box).toHaveFocus()
+    }
+    await userEvent.click(one)
+    expect(one).toBeChecked()
+    expect(all).toBeChecked()
+  })
+
+  it('SubList: the sort button in focus stays, and still sorts', async () => {
+    const rows = [...data, { id: '2', code: 'ORD-0' }]
+    const list = () => <SubList data={rows} listFields={[{ accessorKey: 'code', header: 'Code' }]} />
+    const { rerender, container } = render(list())
+    const sort = screen.getByTestId('sub-list-sort-code')
+    sort.focus()
+    rerender(list())
+    expect(sort).toHaveFocus()
+    await userEvent.click(sort)
+    expect(container.querySelector('[data-view=desktop] tbody tr')).toHaveTextContent('ORD-0')
+  })
+
   it('SubList: the button in focus stays', () => {
     const list = () => (
       <SubList data={data} listFields={[{ accessorKey: 'code', header: 'Code' }]} loadFn={() => {}} deleteFn={() => {}} />

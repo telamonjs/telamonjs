@@ -149,7 +149,7 @@ export interface TooltipConfig {
   content: I18nText
   /**
    * Show it while the action is disabled too, as the reason: the tooltip of the button, and a line
-   * under the label in the "⋯" menu.
+   * under the label in the "⋯" menu, where the item can then be reached with the arrow keys.
    */
   showWhenDisabled?: boolean
 }
@@ -183,8 +183,8 @@ export interface ActionConfig<TData = any> {
   size?: 'xs' | 'sm' | 'default' | 'lg'
 
   // Tooltip and help
-  /** Tooltip: a text, a function of the row that returns one, or a `TooltipConfig` */
-  tooltip?: I18nText | TooltipConfig | ((row: TData) => I18nText)
+  /** Tooltip: a text or a `TooltipConfig`, or a function of the row that returns either */
+  tooltip?: I18nText | TooltipConfig | ((row: TData) => I18nText | TooltipConfig)
 
   /**
    * Renders `data-help-target` on the action in every row: a help step's "Show on screen" points at

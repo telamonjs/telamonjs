@@ -31,7 +31,7 @@ import type {
   FormSection,
   FormActionResult,
 } from '../../components/forms/AdminForm'
-import type { ActionConfig, DataTableActionsConfig } from '../../types/actions'
+import type { ActionConfig, DataTableActionsConfig, TooltipConfig } from '../../types/actions'
 import type {
   CrudConfigWithAnyForm,
   CrudPermissions,
@@ -181,10 +181,12 @@ export function ListPageDialogs<TData>({
       ? (item: DialogData) => text(v(item)) ?? ''
       : text(v)
   const tooltipCfg = deleteCfg?.tooltip
-  const deleteTooltip: I18nText | ((item: TData) => I18nText) | undefined =
-    tooltipCfg && typeof tooltipCfg === 'object' && 'content' in tooltipCfg
-      ? tooltipCfg.content
-      : (tooltipCfg as I18nText | ((item: TData) => I18nText) | undefined)
+  const tooltipText = (v: I18nText | TooltipConfig) =>
+    typeof v === 'object' && 'content' in v ? v.content : v
+  const deleteTooltip =
+    typeof tooltipCfg === 'function'
+      ? (item: TData) => tooltipText(tooltipCfg(item))
+      : tooltipCfg && tooltipText(tooltipCfg)
   const deleteViewProps = {
     deleteLabel: resolveItemText(deleteCfg?.label ?? deleteTooltip),
     deleteIcon: deleteCfg?.icon as

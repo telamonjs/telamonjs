@@ -2,10 +2,9 @@
 
 import { useMemo } from 'react'
 import { ColumnDef } from '@tanstack/react-table'
-import { Checkbox } from '../../ui/checkbox'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
-import { ActionsCell, ActionsHeader, ExpandHeader } from './actions-header'
+import { ActionsCell, ActionsHeader, ExpandHeader, SelectAllHeader, SelectCell } from './actions-header'
 import { ReorderCell } from './reorder-rows'
 import { ExpandCell } from '../row-expand-parts'
 
@@ -62,21 +61,8 @@ export function useSpecialColumns<TData, TValue>({
     if (enableRowSelection || (enableBulkActions && enableSelection)) {
       const checkboxColumn: ColumnDef<TData, TValue> = {
         id: 'select',
-        header: ({ table }) => (
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            onCheckedChange={value => table.toggleAllPageRowsSelected(!!value)}
-            aria-label={t('list.selectAll')}
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            onCheckedChange={value => row.toggleSelected(!!value)}
-            aria-label={t('list.selectRow')}
-            onClick={e => e.stopPropagation()} // Prevent row click
-          />
-        ),
+        header: SelectAllHeader,
+        cell: SelectCell,
         enableSorting: false,
         enableColumnFilter: false,
         enableHiding: false,

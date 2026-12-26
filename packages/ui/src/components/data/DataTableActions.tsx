@@ -757,17 +757,22 @@ export function DataTableActions<TData>({
                   )}
                   <DropdownMenuItem
                     data-testid={TEST_IDS.ROW_ACTION.custom(id, entityId)}
-                    disabled={!isEnabled}
+                    disabled={!isEnabled && !whyOff}
                     {...(whyOff && {
+                      // not `disabled`: the arrow keys skip those, and the reason would never be read
+                      'aria-disabled': true,
                       'aria-labelledby': labelId,
                       'aria-describedby': `${labelId}-off`,
                       // the item is dimmed, not the reason
-                      className: 'max-w-64 flex-wrap data-[disabled]:opacity-100 [&>:not([data-why-off])]:opacity-50',
+                      className: 'max-w-64 flex-wrap [&>:not([data-why-off])]:opacity-50',
                     })}
                     onClick={event => {
                       // Keep the row click handler from also firing
                       event.stopPropagation()
-                      if (actionConfig.confirmDialog) {
+                      if (whyOff) {
+                        // Radix then leaves the menu open
+                        event.preventDefault()
+                      } else if (actionConfig.confirmDialog) {
                         setPendingConfirm({ id, config: actionConfig })
                       } else {
                         void runMenuAction(id, actionConfig)

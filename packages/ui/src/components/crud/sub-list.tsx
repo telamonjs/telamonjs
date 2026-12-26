@@ -3,6 +3,7 @@
 import React from 'react'
 import {
   CellContext,
+  HeaderContext,
   ColumnDef,
   getCoreRowModel,
   getSortedRowModel,
@@ -13,7 +14,6 @@ import {
   VisibilityState,
   getPaginationRowModel,
   Row,
-  Column,
 } from '@tanstack/react-table'
 import { Edit, Trash2, ArrowUpDown } from 'lucide-react'
 import {
@@ -93,6 +93,36 @@ export interface SubListProps<TData = Record<string, unknown>> {
 // Stable defaults: a fresh `[]` per render would invalidate every memo below.
 const EMPTY_DATA: never[] = []
 const EMPTY_FIELDS: never[] = []
+
+type FieldMeta = NonNullable<SubListField['meta']> & { header: SubListHeader }
+
+/** The header of a field's column; stable for the same reason as `ActionsCell`. */
+function FieldHeader<TData>({ column }: HeaderContext<TData, unknown>) {
+  const { header, align } = column.columnDef.meta as FieldMeta
+  const label = (
+    <span className='text-xs font-medium text-muted-foreground uppercase tracking-wide'>
+      <SubListHeaderText header={header} />
+    </span>
+  )
+  if (!column.columnDef.enableSorting) return label
+  return (
+    <Button
+      variant='ghost'
+      size='sm'
+      data-testid={`sub-list-sort-${column.id}`}
+      className={cn(
+        '-ml-3 h-8 hover:bg-transparent',
+        // the text, not the padding of the button, lines up with the cells
+        align === 'center' && 'ml-0',
+        align === 'right' && '-mr-3 ml-0 flex-row-reverse'
+      )}
+      onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+    >
+      {label}
+      <ArrowUpDown className={cn('h-3.5 w-3.5 text-muted-foreground/50', align === 'right' ? 'mr-2' : 'ml-2')} />
+    </Button>
+  )
+}
 
 interface ActionsMeta<TData> {
   rowLabel: (row: TData) => string
@@ -354,39 +384,10 @@ const SubListComponent = <
     const cols: ColumnDef<TData>[] = listFields.map((field, index) => ({
       // Positional fallback: a random id remounted the column on every render.
       id: field.accessorKey || field.id || `col-${index}`,
-      header: ({ column }: { column: Column<TData> }) => {
-        if (!enableSorting) {
-          return (
-            <span className='text-xs font-medium text-muted-foreground uppercase tracking-wide'>
-              <SubListHeaderText header={field.header} />
-            </span>
-          )
-        }
-
-        const align = field.meta?.align
-        return (
-          <Button
-            variant='ghost'
-            size='sm'
-            data-testid={`sub-list-sort-${field.accessorKey || field.id || column.id}`}
-            className={cn(
-              '-ml-3 h-8 hover:bg-transparent',
-              // the text, not the padding of the button, lines up with the cells
-              align === 'center' && 'ml-0',
-              align === 'right' && '-mr-3 ml-0 flex-row-reverse'
-            )}
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            <span className='text-xs font-medium text-muted-foreground uppercase tracking-wide'>
-              <SubListHeaderText header={field.header} />
-            </span>
-            <ArrowUpDown className={cn('h-3.5 w-3.5 text-muted-foreground/50', align === 'right' ? 'mr-2' : 'ml-2')} />
-          </Button>
-        )
-      },
+      header: FieldHeader,
       accessorKey: field.accessorKey,
       accessorFn: field.accessorFn,
-      meta: field.meta,
+      meta: { ...field.meta, header: field.header } satisfies FieldMeta,
       cell: ({ row }: { row: Row<TData> }) => {
         // Priority: field.cell -> accessorFn -> accessorKey
         let value: unknown

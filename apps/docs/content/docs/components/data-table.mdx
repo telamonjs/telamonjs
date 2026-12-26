@@ -177,7 +177,8 @@ puts it in the "..." menu, where `display` can send the others too. In that menu
 `separatorBefore: true` on an action starts a group: the separator is never first, last or
 doubled when a row hides the actions around it. A disabled item says why with
 `tooltip: { content: 'Already invoiced', showWhenDisabled: true }`, a line under its label.
-`tooltip` may also be a function of the row, for a text that shows while the action is enabled.
+The arrow keys reach such an item, so a screen reader reads the reason, and it does nothing. A reason that
+depends on the row is a function: `tooltip: row => ({ content: row.offReason, showWhenDisabled: true })`.
 
 When the table is wider than its box, this column stays pinned to the right edge while the
 others scroll under it, unless it takes more than half of the width. Your own column with

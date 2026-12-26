@@ -356,6 +356,23 @@ describe('ListPage - view footer delete inherits standard.delete (#11)', () => {
     expect(props.deleteConfirmation.description).toBe('Perde acesso')
   })
 
+  it('names the button with the text of the tooltip, in any of its forms', async () => {
+    const forms = [
+      { content: 'Deactivate' },
+      () => 'Deactivate',
+      () => ({ content: 'Deactivate', showWhenDisabled: true }),
+    ]
+    for (const tooltip of forms) {
+      const config = makeConfig(viewDialogs)
+      config.actionsConfig = { standard: { delete: { tooltip } } }
+      const { unmount } = renderListPage(config)
+      await openDialogs(config.dialogs!)
+      const { deleteLabel } = viewDialogSpy.mock.calls.at(-1)![0]
+      expect(typeof deleteLabel === 'function' ? deleteLabel({ id: '1' }) : deleteLabel).toBe('Deactivate')
+      unmount()
+    }
+  })
+
   it('without config keeps the defaults (no label/icon override)', async () => {
     const config = makeConfig(viewDialogs)
     config.actionsConfig = { standard: { delete: true } }
