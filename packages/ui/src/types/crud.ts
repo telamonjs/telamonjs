@@ -717,6 +717,12 @@ export interface DialogConfig<T> {
    */
   dialogHeight?: DialogHeight
   /**
+   * A button beside the close button that makes the dialog fill the screen, and back. What was
+   * typed stays; every opening starts in the normal size; nothing on a phone.
+   * @default false
+   */
+  maximizable?: boolean
+  /**
    * Dialog size preset. When 'auto' (default), computes ideal size from form fields/sections.
    * @default 'auto'
    */

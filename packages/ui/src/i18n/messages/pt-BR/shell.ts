@@ -24,8 +24,8 @@ export const shell = {
   closeMenu: 'Fechar menu',
   breadcrumbHome: 'Início',
   fullscreen: 'Maximizar',
-  exitFullscreen: 'Sair do fullscreen',
-  exitFullscreenHint: 'Sair do fullscreen (Esc)',
+  exitFullscreen: 'Sair da tela cheia',
+  exitFullscreenHint: 'Sair da tela cheia (Esc)',
   locales: {
     'pt-BR': 'Português (Brasil)',
     en: 'English',

@@ -30,6 +30,7 @@ import {
 } from './mobile-fullscreen'
 import { withHeaderActions } from './header-parts'
 import { HeaderBoundary } from './RecordHeader'
+import { DialogMaximize, MAXIMIZED_DIALOG } from './DialogMaximize'
 import { DialogNavigation, type ViewDialogNavigation } from './DialogNavigation'
 import { QueryErrorState } from '../utilities/QueryErrorState'
 import {
@@ -121,6 +122,8 @@ export interface CrudDialogShellProps {
 
   /** Previous/next buttons beside the close button (ViewDialog) */
   navigation?: ViewDialogNavigation
+  /** A maximize button beside the close button; nothing on a phone. Default: off */
+  maximizable?: boolean
   /** The record on screen is the previous one and another is loading: body and footer are inert */
   busy?: boolean
 
@@ -179,12 +182,19 @@ export function CrudDialogShell({
   wrapDesktopCustomHeader = false,
   desktopStatus,
   navigation,
+  maximizable = false,
   busy = false,
   footer,
   children,
 }: CrudDialogShellProps) {
   const mobileFrame = useMobileFrame(open)
   const isMobile = mobileFrame && !forceDesktopMode
+
+  // Every opening starts in the normal size; while closing it stays as it is
+  const [size, setSize] = React.useState({ open, maximized: false })
+  if (open !== size.open) setSize({ open, maximized: !open && size.maximized })
+  const canMaximize = maximizable && !mobileFrame
+  const maximized = canMaximize && size.maximized
 
   const hasCustomHeader = customHeader !== undefined
   const richHeader = (
@@ -205,21 +215,33 @@ export function CrudDialogShell({
     )
 
   // Keyed: the same buttons whatever the header and the status card do around them, so the
-  // focus stays. `--dialog-nav` is the room a header leaves for them.
+  // focus stays. `--dialog-nav` is the room a header leaves for them and for the maximize button.
   const navButtons = navigation && (
     <DialogNavigation
       key='navigation'
       navigation={navigation}
       title={busy || (desktopStatus && !isMobile) || !actionsItem ? '' : title}
       mobile={isMobile}
+      besideMaximize={canMaximize}
     />
   )
+  const maximizeButton = canMaximize && (
+    <DialogMaximize
+      key='maximize'
+      maximized={maximized}
+      onToggle={() => setSize({ open, maximized: !maximized })}
+    />
+  )
+  const hasControls = Boolean(navigation) || canMaximize
+  // Under a default header the form ends where its fields end: maximized, it grows (see
+  // `[data-maximized-form]` in AdminForm) and its buttons go to the bottom of the screen
+  const growForm = maximized && !hasCustomHeader && (actionsMode === 'create' || actionsMode === 'edit')
   const onKeyDown = navigation ? handleNavigationKey : undefined
   // An attribute, not the prop: React 18 does not know `inert`
   const inertWhileBusy = (el: HTMLElement | null) => {
     el?.toggleAttribute('inert', busy)
   }
-  const bodyClass = navigation && cn('[--dialog-nav:0px]', busy && 'opacity-60 transition-opacity delay-200')
+  const bodyClass = hasControls && cn('[--dialog-nav:0px]', busy && 'opacity-60 transition-opacity delay-200')
 
   const inFrame = (dialog: React.ReactNode) => (
     <MobileFrameContext.Provider value={mobileFrame}>{dialog}</MobileFrameContext.Provider>
@@ -291,7 +313,8 @@ export function CrudDialogShell({
         <DialogContent
           className={cn(
             'flex flex-col items-center justify-center',
-            desktopStatus.sizeClass
+            desktopStatus.sizeClass,
+            maximized && MAXIMIZED_DIALOG
           )}
           onKeyDown={onKeyDown}
         >
@@ -306,6 +329,7 @@ export function CrudDialogShell({
             </div>
           )}
           {navButtons}
+          {maximizeButton}
         </DialogContent>
       </Dialog>
     )
@@ -315,7 +339,13 @@ export function CrudDialogShell({
   return inFrame(
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn(dialogContentClassName, navigation && '[--dialog-nav:4.5rem]')}
+        className={cn(
+          dialogContentClassName,
+          navigation && '[--dialog-nav:4.5rem]',
+          canMaximize && (navigation ? '[--dialog-nav:6.25rem]' : '[--dialog-nav:2.75rem]'),
+          maximized && MAXIMIZED_DIALOG
+        )}
+        data-maximized-form={growForm || undefined}
         onKeyDown={onKeyDown}
       >
         {hasCustomHeader ? (
@@ -334,7 +364,7 @@ export function CrudDialogShell({
           </>
         ) : (
           <DialogHeader
-            className={cn(dialogHeaderClassName, navigation && 'pr-[calc(1.5rem+var(--dialog-nav))]')}
+            className={cn(dialogHeaderClassName, hasControls && 'pr-[calc(1.5rem+var(--dialog-nav))]')}
           >
             {withActions(<DialogTitle>{title}</DialogTitle>)}
             {description && (
@@ -344,7 +374,7 @@ export function CrudDialogShell({
             )}
           </DialogHeader>
         )}
-        <div ref={inertWhileBusy} className={cn(dialogBodyClassName, bodyClass)}>
+        <div ref={inertWhileBusy} className={cn(dialogBodyClassName, bodyClass, growForm && 'flex flex-col')}>
           {children}
         </div>
         {navigation && footer ? (
@@ -355,6 +385,7 @@ export function CrudDialogShell({
           footer
         )}
         {navButtons}
+        {maximizeButton}
       </DialogContent>
     </Dialog>
   )

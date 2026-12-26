@@ -97,6 +97,12 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   /** Dialog height: 'auto' (default, capped at 90vh) or 'full' (`h-[min(800px,85vh)]`, body scrolls). */
   dialogHeight?: DialogHeight
   /**
+   * A button beside the close button that makes the dialog fill the screen, and back. What was
+   * typed stays; every opening starts in the normal size; nothing on a phone.
+   * @default false
+   */
+  maximizable?: boolean
+  /**
    * Dialog size preset.
    * - 'sm': max-w-md
    * - 'md': max-w-2xl
@@ -173,6 +179,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   submitActions,
   dialogClassName,
   dialogHeight,
+  maximizable,
   size = 'auto',
   useTabs,
   sectionTitles,
@@ -286,6 +293,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
         title={resolvedTitle}
         description={description}
         actionsMode='create'
+        maximizable={maximizable}
         helpKey={helpKeyProp ?? headerConfig?.helpKey}
         customHeader={renderHeader ? <>{renderHeader()}</> : undefined}
         sheetContentClassName={getSheetClassName(dialogClassName)}

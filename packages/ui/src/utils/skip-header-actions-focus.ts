@@ -12,6 +12,7 @@ export function skipHeaderActionsFocus(event: Event) {
   const skipped = [
     content.querySelector('[data-slot="dialog-header-actions"]'),
     content.querySelector('[data-slot="dialog-navigation"]'),
+    content.querySelector('[data-slot="dialog-maximize"]'),
     content.querySelector('[data-slot^="dialog-header-stats"]'),
   ]
   if (!skipped.some(Boolean)) return

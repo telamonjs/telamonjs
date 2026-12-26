@@ -734,7 +734,7 @@ export function AdminForm<T extends Record<string, unknown>>({
           onSubmit={submit}
           className={cn(
             'w-full bg-card flex flex-col',
-            !flush && 'rounded-2xl shadow-lg border border-border',
+            !flush && 'rounded-2xl shadow-lg border border-border [[data-maximized-form]_&]:grow',
             flush && 'h-full min-h-0 flex-1'
           )}
           noValidate
@@ -1029,12 +1029,19 @@ export function AdminForm<T extends Record<string, unknown>>({
   // When flush=true, use flex layout with sticky footer
   return (
     <div
-      className={cn('w-full', flush && 'h-full min-h-0 flex-1 flex flex-col')}
+      className={cn(
+        'w-full',
+        flush ? 'h-full min-h-0 flex-1 flex flex-col' : '[[data-maximized-form]_&]:flex [[data-maximized-form]_&]:grow [[data-maximized-form]_&]:flex-col'
+      )}
     >
       <FormProvider {...form}>
         <form
           onSubmit={submit}
-          className={cn(flush ? 'flex-1 flex flex-col min-h-0' : 'space-y-6')}
+          className={cn(
+            flush
+              ? 'flex-1 flex flex-col min-h-0'
+              : 'space-y-6 [[data-maximized-form]_&]:flex [[data-maximized-form]_&]:grow [[data-maximized-form]_&]:flex-col'
+          )}
           noValidate
         >
           {/* Scrollable content area */}
@@ -1045,7 +1052,7 @@ export function AdminForm<T extends Record<string, unknown>>({
             <div
               className={cn(
                 'space-y-6',
-                flush && 'px-6 pt-4 pb-4',
+                flush ? 'px-6 pt-4 pb-4' : '[[data-maximized-form]_&]:grow',
                 flush && contentClassName
               )}
             >

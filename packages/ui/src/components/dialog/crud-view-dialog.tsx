@@ -105,6 +105,7 @@ export function CrudViewDialog<TData>({
     helpKey: view.helpKey,
     dialogClassName: view.dialogClassName,
     dialogHeight: view.dialogHeight,
+    maximizable: view.maximizable,
     size: view.size || 'full',
     navigation,
   } as const

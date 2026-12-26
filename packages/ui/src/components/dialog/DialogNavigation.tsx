@@ -26,11 +26,14 @@ export function DialogNavigation({
   navigation: { onPrevious, onNext, loading = false },
   title,
   mobile,
+  besideMaximize = false,
 }: {
   navigation: ViewDialogNavigation
   /** The record's title, `''` while it loads: announced once the buttons were used */
   title: string
   mobile: boolean
+  /** The maximize button is between them and the close button */
+  besideMaximize?: boolean
 }) {
   const t = useTelamonjsT()
   const [used, setUsed] = useState(false)
@@ -70,7 +73,8 @@ export function DialogNavigation({
       className={cn(
         'absolute z-10 flex',
         // Centered on the close button's line, at its left
-        mobile ? 'right-12 top-[calc(env(safe-area-inset-top)+0.375rem)]' : 'right-10 top-2.5'
+        mobile ? 'right-12 top-[calc(env(safe-area-inset-top)+0.375rem)]' : 'top-2.5',
+        !mobile && (besideMaximize ? 'right-[4.25rem]' : 'right-10')
       )}
     >
       {button(t('dialog.previousRecord'), 'Up', onPrevious)}

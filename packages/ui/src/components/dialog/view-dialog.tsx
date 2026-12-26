@@ -93,6 +93,12 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   /** Dialog height: 'auto' (default, capped at 90vh) or 'full' (`h-[min(800px,85vh)]`, body scrolls). */
   dialogHeight?: DialogHeight
   /**
+   * A button beside the close button that makes the dialog fill the screen, and back. What was
+   * typed stays; every opening starts in the normal size; nothing on a phone.
+   * @default false
+   */
+  maximizable?: boolean
+  /**
    * Dialog size preset.
    * - 'sm': max-w-md
    * - 'md': max-w-2xl
@@ -138,7 +144,7 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
    * Previous/next buttons beside the close button (Alt+Up / Alt+Down), for a dialog opened from
    * a list: change `id` in the callbacks. The record on screen stays until the next one loads.
    * Omit it for a record without neighbours. A `ListPage` fills it with `dialogs.view.navigation`.
-   * A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right for them.
+   * A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right for them (and for `maximizable`).
    */
   navigation?: ViewDialogNavigation
   /**
@@ -217,6 +223,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   helpKey: helpKeyProp,
   dialogClassName,
   dialogHeight,
+  maximizable,
   size = 'full',
   forceDesktopMode = false,
   onEdit,
@@ -489,6 +496,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
       dialogHeaderClassName='px-6 pt-6'
       desktopStatus={desktopStatus}
       navigation={navigation}
+      maximizable={maximizable}
       busy={busy}
       footer={renderFooter()}
     >

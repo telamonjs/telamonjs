@@ -3778,6 +3778,7 @@ first open, so a list that never opens one never pays for the form code.
 | `renderHeader` | all | Custom header JSX; wins over `headerConfig` |
 | `size` | all | `'sm' \| 'md' \| 'lg' \| 'xl' \| 'full' \| 'auto'` |
 | `dialogHeight` | all | `'auto'` (default) or `'full'` |
+| `maximizable` | all | `true`: a button beside the close button that makes the dialog fill the screen, and back |
 | `dialogClassName` | all | Extra classes, merged **over** the `size` preset |
 | `urlParam` | all | Deep link query param — see [Deep links](#deep-links) |
 | `useTabs` | create, edit | Force tabs on or off (default: automatic) |
@@ -3813,6 +3814,8 @@ dialogs: {
 }
 ```
 
+- `maximizable` is for a dialog with a wide table or a long form. What was typed stays, every opening starts in
+  the normal size, and there is no button on a phone, where the dialog already fills the screen.
 - `dialogHeight: 'auto'` sizes to the content, capped at 90vh. Use `'full'` instead of
   hand-written `h-[90vh]`-style classes when the height must stay fixed.
 - `dialogClassName` also reaches the mobile full-screen dialog, minus width/height utilities.
@@ -4083,8 +4086,8 @@ renderHeader: customer => (
 ),
 ```
 
-`title` stays required as the fallback. With `navigation`, leave the room of the two buttons free at the
-right: `paddingRight: 'var(--dialog-nav, 0px)'`.
+`title` stays required as the fallback. With `navigation` or `maximizable`, leave the room of their buttons
+free at the right: `paddingRight: 'var(--dialog-nav, 0px)'`.
 
 ### Gradient convention
 
@@ -4454,7 +4457,7 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 `FormActionResult` is `{ success, message?, data? }`. On edit, `values` holds the form's fields
 only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
 second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
-`headerConfig`, `renderHeader`, `size`, `dialogHeight`, `dialogClassName`, `useTabs`,
+`headerConfig`, `renderHeader`, `size`, `dialogHeight`, `maximizable`, `dialogClassName`, `useTabs`,
 `sectionTitles`, `buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
 `ViewPortalDialog` take `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).

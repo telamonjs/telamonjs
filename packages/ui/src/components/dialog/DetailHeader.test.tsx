@@ -112,7 +112,7 @@ describe('DetailHeader', () => {
       const { container } = inShell(<DetailHeader config={config} item={owner} />)
       await user.click(screen.getByRole('button', { name: 'Maximizar' }))
       expect(container.firstElementChild).toHaveClass('fixed')
-      expect(screen.getByRole('button', { name: 'Sair do fullscreen' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Sair da tela cheia' })).toBeInTheDocument()
     })
 
     it('maximizable={false} leaves the button out', () => {
