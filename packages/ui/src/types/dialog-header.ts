@@ -122,8 +122,13 @@ export interface HeaderBadgeConfig<T = any> {
 export interface HeaderStatsConfig<T = any> {
   /** Stat items to display */
   items: StatItem<T>[]
-  /** Number of columns (2, 3, or 4) - defaults to items.length */
+  /** Columns of the stats below the title (2, 3 or 4) - defaults to items.length. Beside it they keep their size. */
   columns?: 2 | 3 | 4
+  /**
+   * `'beside'` the title, going to a line below only when they do not fit, or always `'below'`, in
+   * equal columns. Default: the app's (`DialogDefaultsProvider`), else `'beside'`. On a phone they are below.
+   */
+  position?: 'beside' | 'below'
 }
 
 /**
@@ -141,6 +146,8 @@ export interface DialogHeaderConfig<T = any> {
    * status). Without an item (create dialog) the function form falls back to `'gray'`.
    */
   iconColor: ColorPreset | ((item: T) => ColorPreset)
+  /** `'plain'`: the icon alone, in its color, without the filled circle. Default: the app's (`DialogDefaultsProvider`), else `'circle'` */
+  iconStyle?: 'circle' | 'plain'
   /**
    * Title (I18nText or function that receives item; the function may return a MessageRef).
    * Without an item (create dialog) the function form gives way to the title of the dialog.

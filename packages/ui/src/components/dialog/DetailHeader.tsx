@@ -11,7 +11,7 @@ export interface DetailHeaderProps<T> {
   /**
    * A dialog header config, usually the view dialog's `headerConfig`: `icon`,
    * `title`, `subtitle`, `badge` (the status, in its tone), `badges`, `stats` (inline
-   * badges) and `actions`. `iconColor`, `gradient` and `stats.columns` belong
+   * badges) and `actions`. `iconColor`, `iconStyle`, `gradient` and the layout of `stats` belong
    * to the dialog and are not used here.
    */
   config: DialogHeaderConfig<T>

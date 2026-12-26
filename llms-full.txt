@@ -4154,7 +4154,9 @@ then the default. `actions: null` still hides everything, and own actions that r
 for a record leave the default alone.
 
 The title, its badge and the subtitle come first: stats that do not fit beside them in the dialog go to a
-line of their own below.
+line of their own below. `stats: { position: 'below', ... }` always puts them there, in `columns` equal columns.
+`iconStyle: 'plain'` shows the icon in its color, without the filled circle.
+`<DialogDefaultsProvider headerStatsPosition='below' headerIconStyle='plain'>` does both in every rich header of the app.
 
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
@@ -10679,7 +10681,7 @@ Any other node cannot become a menu row, so it stays and wraps onto a second lin
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
+| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `iconStyle`, `gradient` and the layout of `stats` belong to the dialog and are not used |
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row, the subtitle on the title's line ([compact density](/docs/components/admin-header#compact-density)) |

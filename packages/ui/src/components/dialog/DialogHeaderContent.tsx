@@ -9,10 +9,10 @@ import {
   getColorClasses,
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
-import { StatsRow, StatsStrip } from './StatsGrid'
+import { StatsGrid, StatsRow, StatsStrip } from './StatsGrid'
 import { MOBILE_DIALOG_TITLE, useMobileLayout } from './mobile-fullscreen'
 import { HEADER_ACTIONS, HEADER_ACTIONS_BELOW, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
-import { useHeaderActionsResolver } from '../../providers/DialogDefaultsProvider'
+import { useHeaderActionsResolver, useHeaderLook } from '../../providers/DialogDefaultsProvider'
 import type { DialogHeaderProps, DialogHeaderConfig } from '../../types/dialog-header'
 
 /**
@@ -73,20 +73,25 @@ export function DialogHeaderContent<T>({
   const subtitle = resolveSubtitle(item, config.subtitle, text)
   // config.actions, else the DialogDefaultsProvider default
   const actions = resolveActions(config.actions, { mode, title, item, helpKey: config.helpKey })
-  const hasStats = Boolean(config.stats && item)
+  const look = useHeaderLook()
+  const circle = (config.iconStyle ?? look.iconStyle) === 'circle'
+  // `icon` is the color over the filled circle (white); alone, it is the preset's own color
+  const iconClass = cn('h-5 w-5', circle ? iconColors.icon : [iconColors.text, 'dark:brightness-150'])
+  const below = (config.stats?.position ?? look.statsPosition) === 'below'
+  const statsBeside = Boolean(config.stats && item && !below)
   const isMobile = useMobileLayout()
   const rowRef = React.useRef<HTMLDivElement>(null)
   const [statsBelow, setStatsBelow] = React.useState(false)
   React.useLayoutEffect(() => {
     const row = rowRef.current
-    if (!row || !hasStats) return
+    if (!row || !statsBeside) return
     const measure = () => {
       const [first, stats] = row.children as unknown as HTMLElement[]
       setStatsBelow(Boolean(first && stats && stats.offsetTop > first.offsetTop))
     }
     measure()
     return observeFit(row, measure)
-  }, [hasStats, isMobile])
+  }, [statsBeside, isMobile])
   const badges = headerBadges(item, config.badges, text)
   const badgesLine = badges.length > 0 && (
     <div data-slot='dialog-header-badges' className='mt-1 flex flex-wrap items-center gap-1.5'>
@@ -111,8 +116,8 @@ export function DialogHeaderContent<T>({
       >
         {/* clears the dialog's close button and, with `navigation`, the two beside it */}
         <div className='flex items-center gap-3 pr-[calc(2.5rem+var(--dialog-nav,0px))]'>
-          <div className={cn('rounded-full p-2 flex-shrink-0', iconColors.bg)}>
-            {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
+          <div className={cn('flex-shrink-0', circle && ['rounded-full p-2', iconColors.bg])}>
+            {renderIcon(config.icon, iconClass)}
           </div>
           <div className='min-w-0 flex-1'>
             <div className='flex min-w-0 items-center gap-2'>
@@ -164,13 +169,14 @@ export function DialogHeaderContent<T>({
         <div
           className={cn(
             'flex min-w-0 flex-auto items-start justify-between gap-4',
-            hasStats ? 'pr-[calc(1.5rem+var(--dialog-nav,0px))]' : 'pr-[calc(1rem+var(--dialog-nav,0px))]'
+            statsBeside ? 'pr-[calc(1.5rem+var(--dialog-nav,0px))]' : 'pr-[calc(1rem+var(--dialog-nav,0px))]'
           )}
         >
           {/* Left: Icon + Title + Subtitle + Badge */}
           <div className='flex min-w-0 flex-auto items-start gap-3'>
-            <div className={cn('rounded-full p-2.5 flex-shrink-0', iconColors.bg)}>
-              {renderIcon(config.icon, cn('h-5 w-5', iconColors.icon))}
+            {/* plain: on the title's line, 28 px high */}
+            <div className={cn('flex-shrink-0', circle ? ['rounded-full p-2.5', iconColors.bg] : 'pt-1')}>
+              {renderIcon(config.icon, iconClass)}
             </div>
             <div className='min-w-0'>
               <div className='flex items-center gap-1'>
@@ -194,7 +200,7 @@ export function DialogHeaderContent<T>({
           )}
         </div>
 
-        {config.stats && item && (
+        {config.stats && item && !below && (
           <StatsRow
             item={item}
             stats={config.stats}
@@ -204,6 +210,7 @@ export function DialogHeaderContent<T>({
           />
         )}
       </div>
+      {config.stats && item && below && <StatsGrid item={item} stats={config.stats} />}
     </div>
   )
 }

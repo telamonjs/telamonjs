@@ -325,6 +325,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   record's name as title, a second field as subtitle, the status as a badge in the same tone as the
   list's column and buttons (`badge.tones`, section 4's map), and stat cards in the view. The edit form drops the stats by itself;
   create spreads it with a static title (`msg('orders.new')`; an item-less header ignores the badge).
+  `iconStyle: 'plain'` and `stats.position: 'below'` change the look, or `headerIconStyle`/`headerStatsPosition` of
+  `DialogDefaultsProvider` for the whole app: no CSS for it.
 - **A view body that repeats nothing**: the fields the header does not show, label above value, empty ones
   left out: `<DetailCard layout='vertical' hideEmpty fieldLayout='2-col' fields={...} />`.
 - **A form in titled sections**: past a handful of fields, group `form.sections` by topic (identification,

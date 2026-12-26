@@ -56,7 +56,24 @@ export interface DialogDefaultsProviderProps {
    * @default false
    */
   boxedSwitches?: boolean
+  /**
+   * `'plain'`: the icon of every rich dialog header without its filled circle. A header's own
+   * `iconStyle` wins; a nested provider without it keeps the outer one's.
+   * @default 'circle'
+   */
+  headerIconStyle?: 'circle' | 'plain'
+  /**
+   * `'below'`: the stats of every rich dialog header on a line under the title. A header's own
+   * `stats.position` wins; a nested provider without it keeps the outer one's.
+   * @default 'beside'
+   */
+  headerStatsPosition?: 'beside' | 'below'
   children: ReactNode
+}
+
+interface HeaderLook {
+  iconStyle: 'circle' | 'plain'
+  statsPosition: 'beside' | 'below'
 }
 
 interface DialogDefaults {
@@ -65,6 +82,7 @@ interface DialogDefaults {
   buttonIcons: boolean
   confirmHeader: 'plain' | 'tinted'
   boxedSwitches: boolean
+  headerLook: HeaderLook
 }
 
 const DialogDefaultsContext = createContext<DialogDefaults>({
@@ -72,6 +90,7 @@ const DialogDefaultsContext = createContext<DialogDefaults>({
   buttonIcons: true,
   confirmHeader: 'plain',
   boxedSwitches: false,
+  headerLook: { iconStyle: 'circle', statsPosition: 'beside' },
 })
 
 /**
@@ -93,6 +112,8 @@ export function DialogDefaultsProvider({
   buttonIcons,
   confirmHeader,
   boxedSwitches,
+  headerIconStyle,
+  headerStatsPosition,
   children,
 }: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
@@ -100,9 +121,18 @@ export function DialogDefaultsProvider({
   const icons = buttonIcons ?? outer.buttonIcons
   const confirm = confirmHeader ?? outer.confirmHeader
   const boxed = boxedSwitches ?? outer.boxedSwitches
+  const iconStyle = headerIconStyle ?? outer.headerLook.iconStyle
+  const statsPosition = headerStatsPosition ?? outer.headerLook.statsPosition
   const value = useMemo(
-    () => ({ headerActions, mode, buttonIcons: icons, confirmHeader: confirm, boxedSwitches: boxed }),
-    [headerActions, mode, icons, confirm, boxed]
+    () => ({
+      headerActions,
+      mode,
+      buttonIcons: icons,
+      confirmHeader: confirm,
+      boxedSwitches: boxed,
+      headerLook: { iconStyle, statsPosition },
+    }),
+    [headerActions, mode, icons, confirm, boxed, iconStyle, statsPosition]
   )
   return (
     <DialogDefaultsContext.Provider value={value}>
@@ -140,6 +170,16 @@ export function useTintedConfirm(): boolean {
 // eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
 export function useBoxedSwitches(): boolean {
   return useContext(DialogDefaultsContext).boxedSwitches
+}
+
+/**
+ * How the app shows the rich dialog headers.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useHeaderLook(): HeaderLook {
+  return useContext(DialogDefaultsContext).headerLook
 }
 
 /** A dialog's own header actions, same shape as `DialogHeaderConfig.actions`. */

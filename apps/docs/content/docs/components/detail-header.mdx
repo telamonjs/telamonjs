@@ -64,7 +64,7 @@ Any other node cannot become a menu row, so it stays and wraps onto a second lin
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `gradient` and `stats.columns` belong to the dialog and are not used |
+| `config` | `DialogHeaderConfig<T>` | - | `icon`, `title`, `subtitle`, `badge`, `stats` and `actions`; `iconColor`, `iconStyle`, `gradient` and the layout of `stats` belong to the dialog and are not used |
 | `item` | `T \| null` | - | The record; `null` while it loads (the title reads "Loading", no badges) |
 | `actions` | `ReactNode` | - | Controls after `config.actions` and before maximize ([many of them](#many-actions)) |
 | `density` | `'default' \| 'compact'` | `'default'` | `'compact'`: one slim row, the subtitle on the title's line ([compact density](/docs/components/admin-header#compact-density)) |

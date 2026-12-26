@@ -428,7 +428,7 @@ export type IconType = LucideIcon | ReactNode | string | null | undefined
  *
  * Handles:
  * - Lucide icon components
- * - String icon names (resolves from lucide-react)
+ * - String icon names (the app's `setIconResolver` first, then lucide-react)
  * - React nodes
  * - null/undefined
  *
@@ -471,7 +471,7 @@ export function renderIcon(
   // String icon name (resolve from lucide-react)
   if (typeof icon === 'string') {
     const ResolvedIcon =
-      allIcons[icon] || allIcons[fallback] || LucideIcons.Circle
+      externalResolver?.(icon) || allIcons[icon] || allIcons[fallback] || LucideIcons.Circle
     return <ResolvedIcon className={className} />
   }
 
