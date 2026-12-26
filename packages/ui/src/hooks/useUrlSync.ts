@@ -3,6 +3,7 @@
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { useCallback, useLayoutEffect } from 'react'
 import { nextFollowsHistory, trackLeaving, writeAddress } from './address'
+import { leave } from './leave-guard'
 
 export interface UrlWriteOptions {
   /** No history entry of its own (Back does not undo it). Default: `false`. */
@@ -107,29 +108,34 @@ export function useUrlSync() {
         return
       const query = params.toString()
       if (query === currentQuery(searchParams)) return
-      // Next drops a navigation in flight when the address changes, by the router
-      // or not: this write already carries its params, so it goes the same way.
-      const shallow = options?.shallow && nextFollowsHistory() && !inFlight.some(w => w.router)
-      // If that one was a push (a tab), this one has to add its history entry, or Back skips it.
-      const push = !options?.replace || inFlight.some(w => w.push)
-      // Back to the committed URL: nothing will land, only what was in flight is off
-      inFlight =
-        query === (landed?.query ?? searchParams.toString())
-          ? []
-          : [...inFlight, { query, push: push && !shallow, router: !shallow }]
-      if (shallow) {
-        const url = new URL(window.location.href)
-        url.search = query
-        writeAddress(url, { push })
-        if (landed) landed.locationSearch = window.location.search
-        return
-      }
-      const newUrl = query ? `${pathname}?${query}` : pathname
-      if (!push) {
-        router.replace(newUrl, { scroll: false })
-      } else {
-        router.push(newUrl, { scroll: false })
-      }
+      const url = new URL(window.location.href)
+      url.search = query
+      leave(url, () => {
+        // Next drops a navigation in flight when the address changes, by the router
+        // or not: this write already carries its params, so it goes the same way.
+        const shallow =
+          options?.shallow &&
+          nextFollowsHistory() &&
+          !inFlight.some(w => w.router)
+        // If that one was a push (a tab), this one has to add its history entry, or Back skips it.
+        const push = !options?.replace || inFlight.some(w => w.push)
+        // Back to the committed URL: nothing will land, only what was in flight is off
+        inFlight =
+          query === (landed?.query ?? searchParams.toString())
+            ? []
+            : [...inFlight, { query, push: push && !shallow, router: !shallow }]
+        if (shallow) {
+          writeAddress(url, { push })
+          if (landed) landed.locationSearch = window.location.search
+          return
+        }
+        const newUrl = query ? `${pathname}?${query}` : pathname
+        if (!push) {
+          router.replace(newUrl, { scroll: false })
+        } else {
+          router.push(newUrl, { scroll: false })
+        }
+      })
     },
     [searchParams, pathname, router]
   )

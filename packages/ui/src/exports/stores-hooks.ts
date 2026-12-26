@@ -59,6 +59,7 @@ export { useDebounce } from '../hooks/use-debounce'
 
 // Unsaved-changes guard
 export { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard'
+export type { UseUnsavedChangesGuardOptions } from '../hooks/useUnsavedChangesGuard'
 
 /**
  * Reloads the record behind the nearest dialog that provides one (e.g.

@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useContext, type ComponentProps, type ReactNode } from 'react'
+import {
+  useContext,
+  useEffect,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
-import { renderHook } from '@testing-library/react'
+import { render, renderHook } from '@testing-library/react'
 import { LeavingRouter } from './LeavingRouter'
 import { setLeaving, writeAddress } from '../hooks/address'
 
@@ -37,6 +42,22 @@ afterEach(() => {
 })
 
 describe('LeavingRouter', () => {
+  // Chromium calls them in the order they were added, capture or not
+  it('listens to Back before Next does, on the first load', () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    const nextListener = vi.fn()
+    function NextRouter() {
+      useEffect(() => window.addEventListener('popstate', nextListener), [])
+      return <LeavingRouter>{null}</LeavingRouter>
+    }
+    render(<NextRouter />)
+    const calls = add.mock.calls.filter(([type]) => type === 'popstate')
+    expect(calls).toHaveLength(2)
+    expect(calls[1][1]).toBe(nextListener)
+    window.removeEventListener('popstate', nextListener)
+    add.mockRestore()
+  })
+
   it('passes every call and property on, and stays the same object', () => {
     const { router: used, rerender } = mount()
     const first = used()

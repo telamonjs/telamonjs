@@ -4,6 +4,7 @@ import type { SyntheticEvent } from 'react'
 import { hasDirtyField } from './dirty-fields'
 import { ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, useTransition, useRef } from 'react'
+import { whileSaving } from '../../hooks/leave-guard'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { MobileDialogContext, useInMobileDialog } from '../dialog/mobile-fullscreen'
 import { useScrollableNav } from '../../hooks/use-scrollable-nav'
@@ -360,6 +361,12 @@ export function AdminForm<T extends Record<string, unknown>>({
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
+  // A form that left the screen has nothing to lose any more
+  const onDirtyChangeRef = useRef(onDirtyChange)
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange
+  })
+  useEffect(() => () => onDirtyChangeRef.current?.(false), [])
 
   // onFieldChange: watch all fields and call callback when a field changes
   useEffect(() => {
@@ -635,6 +642,9 @@ export function AdminForm<T extends Record<string, unknown>>({
           'success' in result &&
           result.success
         ) {
+          // Saved: `onSuccess` may leave the page, and nothing may ask then
+          onDirtyChange?.(false)
+
           // Success toast is shown by useCrudMutations hook (Sonner, discrete)
           // No need to show another toast here to avoid duplication
 
@@ -647,6 +657,8 @@ export function AdminForm<T extends Record<string, unknown>>({
             // Only navigate back if no custom callback
             window.history.back()
           }
+          // Still on screen: what was saved is what the next changes compare with
+          form.reset(form.getValues())
         } else if (
           result &&
           typeof result === 'object' &&
@@ -675,7 +687,7 @@ export function AdminForm<T extends Record<string, unknown>>({
 
     startTransition(async () => {
       try {
-        await handleFormSubmission()
+        await whileSaving(handleFormSubmission)
       } finally {
         submittingRef.current = null
       }

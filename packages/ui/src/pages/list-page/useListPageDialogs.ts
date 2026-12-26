@@ -303,6 +303,7 @@ export function useListPageDialogs<TData>({
     createFromUrl,
     setCreateDialogOpen,
     dropFromUrl,
+    urlParams,
     // Openers (consumed by useListPageActions)
     openEditForRow,
     openViewForRow,

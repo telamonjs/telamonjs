@@ -1,25 +1,32 @@
 'use client'
 
-import { useContext, useMemo, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { appUrl, setLeaving } from '../hooks/address'
+import { leave, watchBack } from '../hooks/leave-guard'
 
 /**
- * The `useRouter()` of everything below also tells the library when it goes to another page: a late
- * write of the address must not cancel that navigation. The context, not the router itself: Next 16
- * copies the methods into each `useRouter()`, so a patched one would be missed. Outside the App
- * Router (tests, Storybook) it does nothing.
+ * The `useRouter()` of everything below also tells the library when it goes to another page: a form
+ * with unsaved changes may ask first (`leave`), and a late write of the address must not cancel that
+ * navigation. The context, not the router itself: Next 16 copies the methods into each
+ * `useRouter()`, so a patched one would be missed. Outside the App Router (tests, Storybook) it does
+ * nothing.
  * @internal
  */
 export function LeavingRouter({ children }: { children: ReactNode }) {
   const router = useContext(AppRouterContext)
+  // From the first load, so that it comes before Next's own listener
+  useEffect(watchBack, [])
   const value = useMemo(() => {
     if (!router) return null
     const go =
       (method: 'push' | 'replace'): typeof router.push =>
       (href, options) => {
-        setLeaving(appUrl(href).pathname)
-        router[method](href, options)
+        const to = appUrl(href)
+        leave(to, () => {
+          setLeaving(to.pathname)
+          router[method](href, options)
+        })
       }
     return { ...router, push: go('push'), replace: go('replace') }
   }, [router])

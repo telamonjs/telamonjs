@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  useMemo,
+  useContext,
   Suspense,
   lazy,
   useState,
@@ -15,6 +17,8 @@ import {
   actionGranted,
   actionVisible,
 } from '../../components/data/action-access'
+import { DialogParamsContext } from '../../hooks/leave-guard'
+import type { DialogUrlParams } from './useDialogUrlSync'
 import { useUrlDefaults } from './url-defaults'
 import { resolveDialogTitle } from '../../components/dialog/resolve-dialog-title'
 import { withComponent } from '../../utils/logger'
@@ -94,6 +98,8 @@ interface ListPageDialogsProps<TData> {
   setCreateDialogOpen: (open: boolean) => void
   /** Before the `onSuccess` of a submit action, which may navigate */
   dropFromUrl?: () => Promise<void>
+  /** The params that open the dialogs: Back takes one away, and the dialog with it */
+  urlParams?: DialogUrlParams
   createSubmitValues: (
     values: Record<string, unknown>
   ) => Promise<FormActionResult<TData & Record<string, unknown>>>
@@ -133,11 +139,23 @@ export function ListPageDialogs<TData>({
   createFromUrl,
   setCreateDialogOpen,
   dropFromUrl,
+  urlParams,
   createSubmitValues,
   handleRefresh,
 }: ListPageDialogsProps<TData>) {
   const t = useTelamonjsT()
   const text = useText()
+  // Over those of the dialog this list is in, if any
+  const outerParams = useContext(DialogParamsContext)
+  const dialogParams = useMemo(
+    () => [
+      ...outerParams,
+      ...[urlParams?.view, urlParams?.edit, urlParams?.create].filter(
+        name => name !== undefined
+      ),
+    ],
+    [outerParams, urlParams]
+  )
   const editMounted = useEverOpened(editDialogOpen)
   const viewMounted = useEverOpened(viewDialogOpen)
   const createMounted = useEverOpened(createDialogOpen)
@@ -237,84 +255,88 @@ export function ListPageDialogs<TData>({
     })) as DialogSubmitAction<DialogData>[] | undefined
 
   return (
-    <Suspense fallback={null}>
-      {/* Integrated EditDialog */}
-      {dialogs?.edit && mutations && editMounted && (
-        <>
-          {logger.debug('[ListPage] Rendering EditDialog', {
-            id: selectedEntityId,
-            open: editDialogOpen,
-            title: dialogs.edit.title,
-          })}
-          <CrudEditDialog<TData>
-            config={{ dialogs, mutations, form }}
-            id={selectedEntityId}
-            open={editDialogOpen}
-            onOpenChange={setEditDialogOpen}
-            fetchAction={fetchActionWrapper}
-            onSubmitValues={updateSubmitValues}
-            headerRow={selectedEditRow}
-            onSuccess={handleEditDialogSuccess}
+    <DialogParamsContext.Provider value={dialogParams}>
+      <Suspense fallback={null}>
+        {/* Integrated EditDialog */}
+        {dialogs?.edit && mutations && editMounted && (
+          <>
+            {logger.debug('[ListPage] Rendering EditDialog', {
+              id: selectedEntityId,
+              open: editDialogOpen,
+              title: dialogs.edit.title,
+            })}
+            <CrudEditDialog<TData>
+              config={{ dialogs, mutations, form }}
+              id={selectedEntityId}
+              open={editDialogOpen}
+              onOpenChange={setEditDialogOpen}
+              fetchAction={fetchActionWrapper}
+              onSubmitValues={updateSubmitValues}
+              headerRow={selectedEditRow}
+              onSuccess={handleEditDialogSuccess}
+            />
+          </>
+        )}
+
+        {/* ViewDialog / ViewPortalDialog (integrated modal for view action) */}
+        {dialogs?.view && mutations && viewMounted && (
+          <CrudViewDialog<TData>
+            config={{ dialogs, mutations, form, permissions, actionsConfig }}
+            id={selectedViewEntityId}
+            open={viewDialogOpen}
+            onOpenChange={setViewDialogOpen}
+            navigation={viewNavigation}
+            footer={{
+              onEdit: footerEdit.offered ? handleViewDialogEdit : undefined,
+              canEdit: footerEdit.can,
+              onDelete: footerDelete.offered
+                ? handleViewDialogDelete
+                : undefined,
+              canDelete: footerDelete.can,
+              ...deleteViewProps,
+            }}
           />
-        </>
-      )}
+        )}
 
-      {/* ViewDialog / ViewPortalDialog (integrated modal for view action) */}
-      {dialogs?.view && mutations && viewMounted && (
-        <CrudViewDialog<TData>
-          config={{ dialogs, mutations, form, permissions, actionsConfig }}
-          id={selectedViewEntityId}
-          open={viewDialogOpen}
-          onOpenChange={setViewDialogOpen}
-          navigation={viewNavigation}
-          footer={{
-            onEdit: footerEdit.offered ? handleViewDialogEdit : undefined,
-            canEdit: footerEdit.can,
-            onDelete: footerDelete.offered ? handleViewDialogDelete : undefined,
-            canDelete: footerDelete.can,
-            ...deleteViewProps,
-          }}
-        />
-      )}
-
-      {/* CreateDialog (integrated modal for create action) */}
-      {dialogs?.create && mutations && createMounted && (
-        <CreateDialog<DialogData>
-          open={createDialogOpen && createDefaults.ready}
-          onOpenChange={setCreateDialogOpen}
-          onSubmitValues={createSubmitValues}
-          sections={formSections}
-          validation={form?.validation}
-          title={resolveDialogTitle(dialogs.create.title, text)}
-          description={text(dialogs.create.description)}
-          submitText={text(dialogs.create.submitText)}
-          submitActions={submitActions}
-          renderHeader={
-            // CreateDialog headers render without item data
-            dialogs.create.renderHeader as (() => ReactNode) | undefined
-          }
-          headerConfig={dialogs.create.headerConfig}
-          helpKey={dialogs.create.helpKey}
-          size={dialogs.create.size ?? 'auto'}
-          dialogClassName={dialogs.create.dialogClassName}
-          dialogHeight={dialogs.create.dialogHeight}
-          maximizable={dialogs.create.maximizable}
-          useTabs={dialogs.create.useTabs ?? form?.useTabs}
-          sectionTitles={form?.sectionTitles}
-          buttonIcons={dialogs.create.buttonIcons}
-          defaultValues={createDefaults.values}
-          onFieldChange={form?.onFieldChange}
-          onSuccess={() => {
-            // The dialog closes without waiting: the refresh runs in the background and
-            // its failure is only logged (the record was already created).
-            handleRefresh().catch(err =>
-              logger.error('[ListPage] refresh after create failed', {
-                error: err instanceof Error ? err : String(err),
-              })
-            )
-          }}
-        />
-      )}
-    </Suspense>
+        {/* CreateDialog (integrated modal for create action) */}
+        {dialogs?.create && mutations && createMounted && (
+          <CreateDialog<DialogData>
+            open={createDialogOpen && createDefaults.ready}
+            onOpenChange={setCreateDialogOpen}
+            onSubmitValues={createSubmitValues}
+            sections={formSections}
+            validation={form?.validation}
+            title={resolveDialogTitle(dialogs.create.title, text)}
+            description={text(dialogs.create.description)}
+            submitText={text(dialogs.create.submitText)}
+            submitActions={submitActions}
+            renderHeader={
+              // CreateDialog headers render without item data
+              dialogs.create.renderHeader as (() => ReactNode) | undefined
+            }
+            headerConfig={dialogs.create.headerConfig}
+            helpKey={dialogs.create.helpKey}
+            size={dialogs.create.size ?? 'auto'}
+            dialogClassName={dialogs.create.dialogClassName}
+            dialogHeight={dialogs.create.dialogHeight}
+            maximizable={dialogs.create.maximizable}
+            useTabs={dialogs.create.useTabs ?? form?.useTabs}
+            sectionTitles={form?.sectionTitles}
+            buttonIcons={dialogs.create.buttonIcons}
+            defaultValues={createDefaults.values}
+            onFieldChange={form?.onFieldChange}
+            onSuccess={() => {
+              // The dialog closes without waiting: the refresh runs in the background and
+              // its failure is only logged (the record was already created).
+              handleRefresh().catch(err =>
+                logger.error('[ListPage] refresh after create failed', {
+                  error: err instanceof Error ? err : String(err),
+                })
+              )
+            }}
+          />
+        )}
+      </Suspense>
+    </DialogParamsContext.Provider>
   )
 }

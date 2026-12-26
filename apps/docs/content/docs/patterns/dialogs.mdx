@@ -198,9 +198,29 @@ A long form in a wide dialog can use two columns instead of tabs:
 
 ### Unsaved changes
 
-Closing a create or edit dialog with a dirty form — Cancel, ESC, click outside, the X — asks
-"discard changes?" first. A successful save never triggers it. The same guard is exported as
-`useUnsavedChangesGuard` (wired to `AdminForm`'s `onDirtyChange`) for custom screens.
+Closing a create or edit dialog with a dirty form (Cancel, ESC, click outside, the X) asks
+"discard changes?" first, and so does leaving the page under it: a link or a `router.push`, the
+browser's Back and Forward, a change of the tab the dialog is in (`useTabUrlSync`), and closing or
+reloading the browser tab (there the browser asks, in its own words). "Stay" leaves the address, the
+dialog and what was typed as they were. A successful save never triggers it, a `router.push` in
+`mutations.*.onSuccess` included.
+
+For a form that is the page, `useUnsavedChangesGuard` does the same with `page: true`:
+
+```tsx
+const guard = useUnsavedChangesGuard({ page: true })
+
+<AdminForm onDirtyChange={guard.setDirty} onSuccess={() => router.push('/admin/orders')} {...form} />
+{guard.dialog}
+```
+
+- Without `page` (the default) it only answers for what you pass to `guard.guard(action)`.
+- Changes of the page's own query params never ask, except the ones that take the form off the screen:
+  name those in `params` (`{ page: true, params: ['tab'] }`).
+- `ZustandForm` has no `onDirtyChange`: call `guard.setDirty(form.isDirty)` in an effect.
+- Links and `router.push` in `<AppProviders>` are covered. Keep it in the root layout: in a layout
+  the user only reaches by a link, Next hears of Back before the guard does and the question comes too late.
+- `router.back()` is the browser's Back; `window.location` asks as closing the tab does.
 
 ### Deep links
 

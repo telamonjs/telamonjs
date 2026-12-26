@@ -9,7 +9,7 @@ import { CreateForm } from '../forms/CreateForm'
 import type { DialogSubmitAction, FormSection, FormActionResult } from '../forms/AdminForm'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
-import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
+import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import {
   DialogSize,
   DialogHeight,
@@ -205,7 +205,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
 
   // Same discard confirmation as EditDialog: ESC/X/click-outside/Cancel on a
   // dirty form asks before throwing away what was typed.
-  const guard = useUnsavedChangesGuard()
+  const guard = useDialogGuard()
 
   // Check if custom header is being used
   const hasCustomHeader = Boolean(renderHeader)

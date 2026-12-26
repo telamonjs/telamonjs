@@ -9,7 +9,7 @@ import { EditForm } from '../forms/EditForm'
 import type { FormSection, FormActionResult } from '../forms/AdminForm'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { useDialogData } from '../../hooks/useDialogData'
-import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
+import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import { logger } from '../../utils/logger'
 import {
   DialogSize,
@@ -269,7 +269,7 @@ export function EditDialog<T extends Record<string, unknown>>({
       ? createHeaderRenderer(formHeaderConfig(headerConfig, helpKeyProp), 'edit')
       : undefined)
   const router = useRouter()
-  const guard = useUnsavedChangesGuard()
+  const guard = useDialogGuard()
 
   // Use the extracted hook for data fetching
   // refetchSilent: a nested CrudField calls this after creating/editing/deleting

@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { holdTabParam } from './leave-guard'
 import { useUrlSync } from './useUrlSync'
 
 /** The URL value of the no-tab stage when `allowNone` and `defaultTab` are both set. */
@@ -112,6 +113,7 @@ export function useTabUrlSync({
   allowNone?: boolean
 }): UseTabUrlSyncResult | UseTabUrlSyncNoneResult {
   const { getParam, setParam } = useUrlSync()
+  useEffect(() => holdTabParam(paramKey), [paramKey])
 
   // allowNone + defaultTab: the no-tab stage needs its own URL value, since a
   // missing param now means the default tab

@@ -428,6 +428,7 @@ export function ListPage<TData>({
     createFromUrl,
     setCreateDialogOpen,
     dropFromUrl,
+    urlParams: dialogUrlParams,
     openEditForRow,
     openViewForRow,
     viewAnother,
@@ -653,6 +654,7 @@ export function ListPage<TData>({
         createFromUrl={createFromUrl}
         setCreateDialogOpen={setCreateDialogOpen}
         dropFromUrl={dropFromUrl}
+        urlParams={dialogUrlParams}
         createSubmitValues={createSubmitValues}
         handleRefresh={handleRefresh}
       />

@@ -315,6 +315,32 @@ describe('AdminForm', () => {
   })
 
   describe('onDirtyChange', () => {
+    it('is false before `onSuccess` runs, and the next change counts from what was saved', async () => {
+      const user = userEvent.setup()
+      const calls: string[] = []
+      const { unmount } = renderWithProviders(
+        <AdminForm
+          fields={[createMockField({ name: 'name', label: 'Name' })]}
+          data={{ name: 'Original' }}
+          onSubmitValues={async () => ({ success: true })}
+          onSuccess={() => void calls.push('success')}
+          onDirtyChange={dirty => void calls.push(String(dirty))}
+        />
+      )
+      const input = screen.getByTestId('field-name')
+      await user.type(input, '!')
+      await waitFor(() => expect(calls.at(-1)).toBe('true'))
+      await user.click(screen.getByTestId('form-submit-button'))
+      await waitFor(() => expect(calls).toContain('success'))
+      expect(calls[calls.indexOf('success') - 1]).toBe('false')
+      expect(input).toHaveValue('Original!')
+
+      await user.type(input, '?')
+      await waitFor(() => expect(calls.at(-1)).toBe('true'))
+      unmount()
+      expect(calls.at(-1)).toBe('false')
+    })
+
     it('fires with true after a field is edited, then false after reverting it', async () => {
       const user = userEvent.setup()
       const onDirtyChange = vi.fn()

@@ -14,7 +14,7 @@ import { EditForm } from '../forms/EditForm'
 import type { FormField, FormActionResult } from '../forms/AdminForm'
 import { pickSectionValidation } from '../../utils/form-validation'
 import {
-  useUnsavedChangesGuard,
+  useDialogGuard,
   type UseUnsavedChangesGuardReturn,
 } from '../../hooks/useUnsavedChangesGuard'
 import { useRecordRefresh } from '../../contexts/RecordRefreshContext'
@@ -343,7 +343,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   navigation,
   ...viewDialogProps
 }: ViewPortalDialogProps<T>) {
-  const guard = useUnsavedChangesGuard()
+  const guard = useDialogGuard()
   const [editingSection, setEditingSection] = useState<string | null>(null)
   const can = usePermissionChecker()
   const resolveActions = useHeaderActionsResolver()

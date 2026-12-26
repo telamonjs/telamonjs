@@ -130,7 +130,7 @@ same list. Two mechanisms, and they must not share a param:
    ]
 
    export function OrdersList() {
-     const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)
+     const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS, { shallow: true })
      const config = useMemo(
        () => ({
          ...ordersConfig,
@@ -157,6 +157,11 @@ same list. Two mechanisms, and they must not share a param:
    ```
 
    In a real app the labels are `msg()` keys, like every other text slot.
+
+   `shallow: true` writes the filters without asking the server for the page again. Leave it out
+   when a Server Component of the page reads them from `searchParams`. The params of `urlSync` and
+   `dialogs.*.urlParam` are always written that way: read them in a Client Component, or the server
+   sees a change only on the next load.
 
 **Content above the list** (a totals bar, a status panel) goes in the `header` prop, not in a
 sibling element: a sibling breaks the list's height and pushes the footer off screen. An alert about the
@@ -379,6 +384,9 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   dialog a deep link. A link to a record outside the loaded page has no list row: there the edit's `title` and header
   functions get only what `getForEdit` answers, so return the joined fields too or read them with `?.`. A window built directly on Radix (not on
   `DialogFrame`) returns the focus with `useReturnFocus()`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
+- **Unsaved changes**: the create and edit dialogs ask before the page is left too (link, `router.push`, Back,
+  closing the tab); write nothing for it. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
+  with `onDirtyChange={guard.setDirty}` and `{guard.dialog}`; never a `beforeunload` or `popstate` listener of your own.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +
   `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}
   config={header} actions={editButton} />`: icon, title and subtitle, the status and the stats as badges;

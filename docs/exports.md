@@ -703,6 +703,7 @@ Types:
 - `UseInfiniteListQueryReturn` (type)
 - `UseTabUrlSyncOptions` (type)
 - `UseTabUrlSyncResult` (type)
+- `UseUnsavedChangesGuardOptions` (type)
 - `UseUrlFiltersOptions` (type)
 - `UseUrlFiltersResult` (type)
 - `UseUrlStateOptions` (type)
