@@ -512,7 +512,7 @@ function RichSelectorView<V extends RichSelectorValue>(props: ViewProps<V>) {
                 onSearchChange(event.target.value)
               }}
               onKeyDown={handleListKeyDown}
-              className='h-8 rounded-none border-0 pl-8 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0'
+              className='h-8 rounded-none border-0 pl-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0'
             />
             {loading && (
               <Loader2 className='absolute right-2.5 top-2.5 h-3.5 w-3.5 animate-spin text-muted-foreground' />

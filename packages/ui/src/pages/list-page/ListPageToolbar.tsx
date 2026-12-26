@@ -27,6 +27,7 @@ import {
 } from '../../ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { cn } from '../../utils'
+import { TOUCH_AREA } from '../../utils/touch-area'
 import { useHoverPopover } from '../../hooks/use-hover-popover'
 import { useIsMobile } from '../../hooks/use-mobile'
 import {
@@ -171,6 +172,14 @@ function ListTitle({ title, toolbar, embedded }: { title: string; toolbar: Toolb
     </div>
   )
 }
+
+/**
+ * The X of a filter chip on a phone: 44px high and wide, over the end of its own label. The bar gives
+ * the lines of chips the same 44px (`CHIPS_ROOM`), so two of them do not overlap.
+ */
+const CHIP_TOUCH =
+  "relative max-md:after:absolute max-md:after:-inset-y-3.5 max-md:after:-left-6 max-md:after:-right-1 max-md:after:content-['']"
+const CHIPS_ROOM = 'max-md:gap-y-[22px] max-md:py-[11px]'
 
 /** Closing on Esc or outside takes the field away without a blur, which is when a text filter says its value */
 const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur()
@@ -360,7 +369,7 @@ export function ListPageToolbar<TData>({
   const activeChips = chips.length > 0 && (
     <div
       data-slot='page-toolbar'
-      className={cn('flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b bg-background', PAGE_CHROME)}
+      className={cn('flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b bg-background', CHIPS_ROOM, PAGE_CHROME)}
       data-testid='list-active-filters'
     >
       {chips.map(c => (
@@ -374,7 +383,7 @@ export function ListPageToolbar<TData>({
             type='button'
             onClick={c.onRemove}
             aria-label={`${t('list.clearFilters')}: ${c.label}`}
-            className='rounded-sm p-0.5 hover:bg-muted-foreground/20'
+            className={cn('rounded-sm p-0.5 hover:bg-muted-foreground/20', CHIP_TOUCH)}
           >
             <X className='h-3 w-3' />
           </button>
@@ -384,7 +393,7 @@ export function ListPageToolbar<TData>({
         data-testid='list-clear-filters'
         variant='link'
         size='sm'
-        className='h-6 px-1 text-xs'
+        className={cn('relative h-6 px-1 text-xs', TOUCH_AREA)}
         onClick={() => {
           moreChips.forEach(c => c.onRemove())
           onClearFilters?.()
@@ -398,7 +407,7 @@ export function ListPageToolbar<TData>({
   const results = typeof counter.label === 'function' ? counter.label(total) : counter.label
   /** Under the filters (`toolbar.filtersMenu`); `keys`: the toolbar filters above it */
   const filtersFooter = (keys: string[], close: () => void) => (
-    <div className='flex shrink-0 gap-2 border-t p-3 max-md:px-6 max-md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-md:[&>button]:h-10'>
+    <div className='flex shrink-0 gap-2 border-t p-3 max-md:px-6 max-md:pb-[calc(env(safe-area-inset-bottom)+0.75rem)] max-md:[&>button]:h-11'>
       <Button
         variant='outline'
         size='sm'

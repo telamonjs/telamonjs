@@ -169,7 +169,7 @@ function useArticles(
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
 const iconButton =
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'inline-flex h-8 w-8 max-md:h-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function IconTile({ icon, className }: { icon?: ReactNode; className?: string }) {
   return (
@@ -535,7 +535,7 @@ function DrawerView({
             )}
             <SheetDescription className='sr-only'>{t('business.help.description')}</SheetDescription>
           </div>
-          <div className='-mr-1.5 flex shrink-0 items-center'>
+          <div className='-mr-1.5 flex shrink-0 items-center max-md:-my-1.5'>
             {searchable && !extraTab?.search && (
               <button type='button' className={iconButton} aria-label={t('business.help.searchHelp')} onClick={onSearch}>
                 <Search aria-hidden='true' className='h-4 w-4' />
@@ -562,7 +562,7 @@ function DrawerView({
                 <Maximize2 aria-hidden='true' className='h-4 w-4' />
               </Link>
             )}
-            <SheetClose className={iconButton} aria-label={t('common.close')}>
+            <SheetClose className={cn(iconButton, 'max-md:w-11')} aria-label={t('common.close')}>
               <X aria-hidden='true' className='h-4 w-4' />
             </SheetClose>
           </div>
@@ -582,7 +582,7 @@ function DrawerView({
                 value={copy.url}
                 aria-label={t('business.help.link')}
                 onFocus={e => e.currentTarget.select()}
-                className='h-8 text-xs'
+                className='h-8'
               />
             )}
           </div>

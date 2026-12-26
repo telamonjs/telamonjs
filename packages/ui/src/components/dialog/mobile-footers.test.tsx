@@ -68,10 +68,10 @@ describe('ViewDialog footer', () => {
     const del = screen.getByTestId('view-dialog-delete-button')
     expect(del).toHaveAttribute('aria-label', 'Delete vehicle')
     expect(del).not.toHaveTextContent('Delete vehicle')
-    expect(del).toHaveClass('h-10', 'w-10')
+    expect(del).toHaveClass('h-11', 'w-11')
     expect(screen.queryByTestId('view-dialog-close-button')).not.toBeInTheDocument()
     const edit = screen.getByTestId('view-dialog-edit-button')
-    expect(edit).toHaveClass('flex-1', 'h-10')
+    expect(edit).toHaveClass('flex-1', 'h-11')
     expect(edit).toHaveTextContent(/edit|editar/i)
   })
 

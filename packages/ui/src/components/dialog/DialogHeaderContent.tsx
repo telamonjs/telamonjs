@@ -135,7 +135,7 @@ export function DialogHeaderContent<T>({
           </div>
           {hasActions && !actionsBelow && (
             // on the close button's line, not centered on a two-line subtitle
-            <div data-slot='dialog-header-actions' className={cn(HEADER_ACTIONS, '-mr-2 mt-2')}>
+            <div data-slot='dialog-header-actions' className={cn(HEADER_ACTIONS, 'mt-2')}>
               {actions}
             </div>
           )}

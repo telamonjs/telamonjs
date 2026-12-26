@@ -119,7 +119,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
           variant='outline'
           onClick={handleCancel}
           disabled={isPending}
-          className='h-10 px-6 gap-2'
+          className='h-10 max-md:h-11 px-6 gap-2'
           data-testid={TEST_IDS.FORM.CANCEL}
         >
           {icons && <X className='h-4 w-4' />}
@@ -136,7 +136,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
           onClick={e => onExtraSubmit?.(e, i)}
           disabled={isPending}
           loading={isPending && pressed === i}
-          className='h-10 px-6 gap-2'
+          className='h-10 max-md:h-11 px-6 gap-2'
           data-testid={`form-submit-action-${i}`}
         >
           {label}
@@ -147,7 +147,7 @@ export const AdminFormButtons = memo(function AdminFormButtons({
         type='submit'
         disabled={isPending}
         loading={mainPending}
-        className={fullWidth ? 'h-10 flex-1 gap-2' : 'h-10 px-6 gap-2'}
+        className={fullWidth ? 'h-10 max-md:h-11 flex-1 gap-2' : 'h-10 max-md:h-11 px-6 gap-2'}
         data-testid={TEST_IDS.FORM.SUBMIT}
         aria-busy={mainPending}
       >

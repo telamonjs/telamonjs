@@ -164,7 +164,7 @@ export function FullscreenModal({
                 type='date'
                 value={startDate}
                 onChange={e => onStartDateChange(e.target.value)}
-                className='px-2 py-1 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
+                className='px-2 py-1 text-base md:text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
                 placeholder={t('queue.history.dateStart')}
               />
               <span className='text-muted-foreground'>{t('queue.history.dateTo')}</span>
@@ -172,7 +172,7 @@ export function FullscreenModal({
                 type='date'
                 value={endDate}
                 onChange={e => onEndDateChange(e.target.value)}
-                className='px-2 py-1 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
+                className='px-2 py-1 text-base md:text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
                 placeholder={t('queue.history.dateEnd')}
               />
               {(startDate || endDate) && (
@@ -240,7 +240,7 @@ export function FullscreenModal({
                 placeholder={t('queue.history.searchPlaceholder')}
                 value={search}
                 onChange={e => onSearchChange(e.target.value)}
-                className='w-full pl-10 pr-4 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
+                className='w-full pl-10 pr-4 py-2 text-base md:text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
               />
             </div>
 

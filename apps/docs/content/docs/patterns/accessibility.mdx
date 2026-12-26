@@ -74,6 +74,19 @@ and disables the button. When the button is idle both attributes are **absent** 
 
 ---
 
+### 5. On a phone, 44 px to touch
+
+Below `md` (768px) the footer buttons of forms, wizards and dialogs are 44 px high. Smaller controls keep
+their drawing and get a 44 px touch area around it: the X of a dialog, a sheet or a filter chip, a switch,
+the "⋯" and the arrow of a card, and the buttons and links you put in a dialog header's `actions`. The page
+buttons of a paginated table are 44 px high and 36 px wide: a whole row of them has no room for more.
+
+`Button` keeps its sizes, so the height of your own buttons is yours: `className='max-md:h-11'`.
+
+Fields where people type have 16 px text there, because iOS zooms the page into a smaller one. `Input`
+and `Textarea` do it with `text-base md:text-sm`: a `text-sm` or `text-xs` in your `className` undoes it,
+so write `md:text-xs`.
+
 ## Test IDs and aria attributes the components emit
 
 The built-in components generate their `data-testid` and aria attributes internally — there is no

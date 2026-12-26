@@ -396,7 +396,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
                 data-testid='view-dialog-delete-button'
                 {...(isMobile && {
                   'aria-label': deleteText,
-                  className: 'h-10 w-10 shrink-0 p-0',
+                  className: 'h-11 w-11 shrink-0 p-0',
                 })}
               >
                 {isMobile ? (
@@ -456,7 +456,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
             <Button
               onClick={handleEdit}
               data-testid='view-dialog-edit-button'
-              className={cn(isMobile && 'h-10 flex-1')}
+              className={cn(isMobile && 'h-11 flex-1')}
             >
               <Pencil className='mr-2 h-4 w-4' />
               {t('common.edit')}

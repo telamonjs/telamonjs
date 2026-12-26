@@ -519,7 +519,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
         onClick={handleCancel}
         disabled={isSubmitting}
         data-testid='zustand-form-cancel-button'
-        className='h-10 px-6 gap-2'
+        className='h-10 max-md:h-11 px-6 gap-2'
       >
         {icons && <X className='h-4 w-4' />}
         {t('common.cancel')}
@@ -528,7 +528,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
         type='submit'
         disabled={isSubmitting}
         data-testid='zustand-form-submit-button'
-        className='h-10 px-6 gap-2'
+        className='h-10 max-md:h-11 px-6 gap-2'
       >
         {isSubmitting ? (
           <>
@@ -617,7 +617,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
                 variant='outline'
                 data-testid='zustand-form-prev-section-button'
                 className={cn(
-                  'h-10 px-4 gap-2',
+                  'h-10 max-md:h-11 px-4 gap-2',
                   currentSectionIndex === 0
                     ? 'cursor-not-allowed opacity-50'
                     : 'hover:bg-muted/50'
@@ -634,7 +634,7 @@ const ZustandFormComponent: React.FC<ZustandFormProps> = ({
                 variant='outline'
                 data-testid='zustand-form-next-section-button'
                 className={cn(
-                  'h-10 px-4 gap-2',
+                  'h-10 max-md:h-11 px-4 gap-2',
                   currentSectionIndex === sections.length - 1
                     ? 'cursor-not-allowed opacity-50'
                     : 'hover:bg-muted/50'

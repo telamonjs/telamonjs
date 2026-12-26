@@ -244,7 +244,7 @@ export function CrudDialogShell({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side='bottom'
-          className={cn(MOBILE_FULLSCREEN_SHEET, navigation && '[--dialog-nav:5.5rem]', sheetContentClassName)}
+          className={cn(MOBILE_FULLSCREEN_SHEET, navigation && '[--dialog-nav:5.625rem]', sheetContentClassName)}
           onKeyDown={onKeyDown}
         >
           <MobileDialogContext.Provider value>

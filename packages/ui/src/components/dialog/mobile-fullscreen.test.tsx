@@ -103,8 +103,8 @@ describe('CRUD dialogs on mobile: full screen', () => {
     await screen.findByRole('textbox')
     const sheet = expectFullScreen()
     parts(sheet)
-    expect(sheet.className).toContain('[&>[data-slot=sheet-close]]:h-10')
-    expect(sheet.className).toContain('[&>[data-slot=sheet-close]]:w-10')
+    expect(sheet.className).toContain('[&>[data-slot=sheet-close]]:h-11')
+    expect(sheet.className).toContain('[&>[data-slot=sheet-close]]:w-11')
     expect(screen.getByRole('button', { name: /close|fechar/i })).toHaveAttribute(
       'data-slot',
       'sheet-close'

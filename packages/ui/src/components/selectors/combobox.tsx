@@ -228,7 +228,7 @@ export const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
               <input
                 ref={searchRef}
                 aria-label={t('business.selector.searchAria')}
-                className='flex h-11 w-full select-none rounded-md border-none bg-transparent py-3 text-sm shadow-none outline-none ring-offset-0 placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50'
+                className='flex h-11 w-full select-none rounded-md border-none bg-transparent py-3 text-base md:text-sm shadow-none outline-none ring-offset-0 placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50'
                 value={search}
                 onChange={e => searchFor(e.target.value)}
                 placeholder={t('business.selector.searchPlaceholder')}

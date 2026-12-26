@@ -182,7 +182,7 @@ function ConfirmHeader({
         onClick={onClose}
         disabled={closeDisabled}
         aria-label={t('common.close')}
-        className='-mr-3 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40'
+        className='-mr-3 inline-flex h-10 w-10 max-md:h-11 max-md:w-11 shrink-0 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40'
       >
         <X className='h-4 w-4' aria-hidden='true' />
       </button>
@@ -601,21 +601,22 @@ export function ConfirmActionDialog({
               {node(shown.footerNote)}
             </div>
           )}
-          <AlertDialogCancel data-testid='modal-cancel' disabled={pending}>
+          <AlertDialogCancel data-testid='modal-cancel' disabled={pending} className='max-md:h-11'>
             {text(shown.cancelText) || t('common.cancel')}
           </AlertDialogCancel>
           <AlertDialogAction
             data-testid={shown.library?.confirmTestId ?? 'modal-confirm'}
             disabled={pending || confirmDisabled || (disableUntilValid && invalid)}
             aria-busy={pending || undefined}
-            className={
+            className={cn(
+              'max-md:h-11',
               plainConfirm?.className ??
-              (variant === 'destructive'
-                ? 'bg-red-500 text-white hover:bg-red-600'
-                : variant === 'success'
-                  ? 'bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600'
-                  : '')
-            }
+                (variant === 'destructive'
+                  ? 'bg-red-500 text-white hover:bg-red-600'
+                  : variant === 'success'
+                    ? 'bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600'
+                    : '')
+            )}
             onClick={handleConfirm}
           >
             {pending && (

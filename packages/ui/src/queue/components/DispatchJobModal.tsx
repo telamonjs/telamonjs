@@ -315,7 +315,7 @@ export default function DispatchJobModal({
                       validateJson(e.target.value)
                     }}
                     className={cn(
-                      'w-full h-32 px-3 py-2 text-sm font-mono bg-muted rounded-lg border resize-none',
+                      'w-full h-32 px-3 py-2 text-base md:text-sm font-mono bg-muted rounded-lg border resize-none',
                       jsonError && 'border-red-500'
                     )}
                     placeholder='{"rotaId": "..."}'
@@ -355,7 +355,7 @@ export default function DispatchJobModal({
                             [field.name]: e.target.value
                           }))
                         }
-                        className="w-full px-3 py-2 text-sm bg-muted rounded-lg border"
+                        className="w-full px-3 py-2 text-base md:text-sm bg-muted rounded-lg border"
                         placeholder={
                           field.type === 'array'
                             ? '["id1", "id2"]'

@@ -11,8 +11,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../ui/select'
+import { cn } from '../../utils'
+import { TOUCH_AREA } from '../../utils/touch-area'
 import { TEST_IDS } from '../../utils/test-ids'
 import { useTelamonjsT } from '../../i18n/use-t'
+
+/**
+ * Touch area of a page button on a phone: 44px high and as wide as the button and its gap (36px). Seven
+ * of them and two ellipses take the whole line: there is no room for 44px each.
+ */
+const PAGE_TOUCH =
+  "relative max-md:after:absolute max-md:after:-inset-x-[3px] max-md:after:-inset-y-[7px] max-md:after:content-['']"
 
 export interface TableFooterProps<TData> {
   table: Table<TData>
@@ -78,7 +87,7 @@ export function TableFooter<TData>({
             }}
           >
             <SelectTrigger
-              className='h-8 w-[70px]'
+              className={cn('relative h-8 w-[70px]', TOUCH_AREA)}
               data-testid={TEST_IDS.PAGINATION.PAGE_SIZE}
               aria-label='Rows per page'
             >
@@ -198,7 +207,7 @@ export function TableFooter<TData>({
                   type='button'
                   variant='outline'
                   size='icon'
-                  className='h-8 w-8 sm:w-auto sm:px-3'
+                  className={cn('h-8 w-8 sm:w-auto sm:px-3', PAGE_TOUCH)}
                   onClick={e => handlePageChange(e, actualCurrentPage - 1)}
                   disabled={isFirstPage}
                   title={t('pagination.previous')}
@@ -229,7 +238,7 @@ export function TableFooter<TData>({
                       key={page}
                       variant={isActive ? 'default' : 'outline'}
                       size='icon'
-                      className='h-8 w-8'
+                      className={cn('h-8 w-8', PAGE_TOUCH)}
                       onClick={e => handlePageChange(e, page)}
                       disabled={isActive}
                       data-testid={TEST_IDS.PAGINATION.PAGE(page)}
@@ -246,7 +255,7 @@ export function TableFooter<TData>({
                   type='button'
                   variant='outline'
                   size='icon'
-                  className='h-8 w-8 sm:w-auto sm:px-3'
+                  className={cn('h-8 w-8 sm:w-auto sm:px-3', PAGE_TOUCH)}
                   onClick={e => handlePageChange(e, actualCurrentPage + 1)}
                   disabled={isLastPage}
                   title={t('pagination.next')}

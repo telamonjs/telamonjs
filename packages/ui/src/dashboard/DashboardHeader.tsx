@@ -146,7 +146,7 @@ export const DashboardHeader = memo(function DashboardHeader({
               placeholder={text(searchPlaceholder) || t('common.search')}
               value={searchValue || ''}
               onChange={handleSearchChange}
-              className='h-7 w-40 rounded-md border bg-background pl-8 pr-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring sm:w-48'
+              className='h-7 w-40 rounded-md border bg-background pl-8 pr-2 text-base md:text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring sm:w-48'
             />
           </div>
         )}

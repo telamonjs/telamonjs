@@ -616,7 +616,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorHandle, RichTextEdi
 
       <EditorContent
         editor={editor}
-        className={cn('prose prose-sm max-w-none p-4 focus:outline-none dark:prose-invert', PLACEHOLDER)}
+        className={cn('prose prose-sm max-md:prose-base max-w-none p-4 focus:outline-none dark:prose-invert', PLACEHOLDER)}
         style={{ minHeight }}
       />
       {onUploadImage && (

@@ -422,7 +422,7 @@ export function WizardForm<T extends Record<string, unknown>>({
           onClick={handleBack}
           disabled={isFirstStep || isPending}
           data-testid='wizard-back-button'
-          className={cn('gap-2', isFirstStep && 'invisible')}
+          className={cn('gap-2 max-md:h-11', isFirstStep && 'invisible')}
         >
           <ChevronLeft className='w-4 h-4' />
           {t('common.previous')}
@@ -436,7 +436,7 @@ export function WizardForm<T extends Record<string, unknown>>({
               onClick={clearDraft}
               disabled={isPending}
               data-testid='wizard-discard-draft-button'
-              className='text-muted-foreground hover:text-foreground'
+              className='text-muted-foreground hover:text-foreground max-md:h-11'
             >
               {t('form.discardDraft')}
             </Button>
@@ -448,7 +448,7 @@ export function WizardForm<T extends Record<string, unknown>>({
               onClick={handleSubmit}
               disabled={isPending}
               data-testid='wizard-submit-button'
-              className='gap-2'
+              className='gap-2 max-md:h-11'
             >
               {isPending ? (
                 <>
@@ -468,7 +468,7 @@ export function WizardForm<T extends Record<string, unknown>>({
               onClick={handleNext}
               disabled={isPending}
               data-testid='wizard-next-button'
-              className='gap-2'
+              className='gap-2 max-md:h-11'
             >
               {isLastStep && !showReview ? (
                 <>

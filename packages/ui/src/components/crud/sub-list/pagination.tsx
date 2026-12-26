@@ -21,6 +21,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../../ui/tooltip'
+import { cn } from '../../../utils'
+import { TOUCH_AREA } from '../../../utils/touch-area'
 import { TEST_IDS } from '../../../utils/test-ids'
 import type { Table } from '@tanstack/react-table'
 
@@ -58,7 +60,7 @@ function SubListPaginationComponent<TData extends Record<string, unknown>>({
             onValueChange={value => table.setPageSize(Number(value))}
           >
             <SelectTrigger
-              className='h-8 w-[70px] border-border/50'
+              className={cn('relative h-8 w-[70px] border-border/50', TOUCH_AREA)}
               data-testid={TEST_IDS.PAGINATION.PAGE_SIZE}
             >
               <SelectValue />
@@ -80,7 +82,7 @@ function SubListPaginationComponent<TData extends Record<string, unknown>>({
           / {table.getPageCount()}
         </span>
 
-        <div className='flex items-center gap-1'>
+        <div className='flex items-center gap-1 max-md:gap-3'>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -112,7 +114,7 @@ function SubListPaginationComponent<TData extends Record<string, unknown>>({
                   size='icon'
                   aria-label={t('list.previousPage')}
                   data-testid={TEST_IDS.PAGINATION.PREVIOUS}
-                  className='h-8 w-8 border-border/50'
+                  className={cn('relative h-8 w-8 border-border/50', TOUCH_AREA)}
                   onClick={e => {
                     e.preventDefault()
                     e.stopPropagation()
@@ -134,7 +136,7 @@ function SubListPaginationComponent<TData extends Record<string, unknown>>({
                   size='icon'
                   aria-label={t('list.nextPage')}
                   data-testid={TEST_IDS.PAGINATION.NEXT}
-                  className='h-8 w-8 border-border/50'
+                  className={cn('relative h-8 w-8 border-border/50', TOUCH_AREA)}
                   onClick={e => {
                     e.preventDefault()
                     e.stopPropagation()

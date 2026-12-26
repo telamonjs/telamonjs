@@ -106,18 +106,25 @@ export function HeaderBadge<T>({
 }
 
 /**
+ * The actions on a phone: each button's touch area is 44px high and takes half the gap at each side, so
+ * the area of a 32px icon button is 44x44 and two neighbours meet without overlapping.
+ */
+const ACTIONS_TOUCH =
+  "max-md:gap-3 max-md:[&>:is(button,a)]:relative max-md:[&>:is(button,a)]:after:absolute max-md:[&>:is(button,a)]:after:-inset-x-1.5 max-md:[&>:is(button,a)]:after:top-1/2 max-md:[&>:is(button,a)]:after:h-11 max-md:[&>:is(button,a)]:after:-translate-y-1/2 max-md:[&>:is(button,a)]:after:content-['']"
+
+/**
  * The box of a dialog header's actions: as tall as the close button's icon and centered on it,
  * whatever the height of the controls inside. The close button does not follow the header's
  * padding (its center is 24px from the top, 28px in a full-screen sheet), so each header
  * offsets the box to that line.
  */
-export const HEADER_ACTIONS = 'flex h-4 flex-shrink-0 items-center gap-1 self-start'
+export const HEADER_ACTIONS = `flex h-4 flex-shrink-0 items-center gap-1 self-start ${ACTIONS_TOUCH}`
 
 /** On a phone, beside the previous/next buttons there is no room for the title: a line of their own. */
-export const HEADER_ACTIONS_BELOW = 'mt-2 flex flex-wrap items-center gap-1'
+export const HEADER_ACTIONS_BELOW = `mt-2 flex flex-wrap items-center gap-1 ${ACTIONS_TOUCH}`
 
 /** Header under the dialog's own `p-6`, header with `py-4`, and full-screen sheet with `pt-4 pr-12`. */
-const ACTIONS_OFFSET = { dialog: '-mt-2 mr-4', bar: 'mr-4', sheet: 'mt-1' } as const
+const ACTIONS_OFFSET = { dialog: '-mt-2 mr-4', bar: 'mr-4', sheet: 'mr-2 mt-1' } as const
 
 /**
  * A default dialog header's title with its actions at the right (`null`,

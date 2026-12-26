@@ -870,7 +870,7 @@ export function AdminForm<T extends Record<string, unknown>>({
                     variant='outline'
                     aria-label={t('common.previous')}
                     className={cn(
-                      'h-10 px-4 gap-2',
+                      'h-10 max-md:h-11 px-4 gap-2',
                       position <= 0
                         ? 'cursor-not-allowed opacity-50'
                         : 'hover:bg-muted/50'
@@ -887,7 +887,7 @@ export function AdminForm<T extends Record<string, unknown>>({
                     variant='outline'
                     aria-label={t('common.next')}
                     className={cn(
-                      'h-10 px-4 gap-2',
+                      'h-10 max-md:h-11 px-4 gap-2',
                       position === shownTabs.length - 1
                         ? 'cursor-not-allowed opacity-50'
                         : 'hover:bg-muted/50'

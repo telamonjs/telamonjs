@@ -15,6 +15,13 @@ type MobileRole = 'title' | 'subtitle' | 'detail' | 'badge' | false
 const roleOf = <TData,>(cell: Cell<TData, unknown>): MobileRole | undefined =>
   (cell.column.columnDef.meta as { mobile?: MobileRole } | undefined)?.mobile
 
+/**
+ * The "..." menu of a card on a phone, 44x44 around the same 32px button: it grows up, down and to the
+ * right, as the arrow at its left grows to the left.
+ */
+const MENU_TOUCH =
+  "max-md:[&_[aria-haspopup=menu]]:relative max-md:[&_[aria-haspopup=menu]]:after:absolute max-md:[&_[aria-haspopup=menu]]:after:-inset-y-1.5 max-md:[&_[aria-haspopup=menu]]:after:left-0 max-md:[&_[aria-haspopup=menu]]:after:-right-3 max-md:[&_[aria-haspopup=menu]]:after:content-['']"
+
 const SPECIAL = new Set(['select', 'expand', 'actions'])
 
 /**
@@ -81,6 +88,7 @@ export function InfiniteListCard<TData>({
       data-slot='card-actions'
       className={cn(
         'flex justify-end',
+        MENU_TOUCH,
         // the menu keeps its size; a disabled button with a tooltip sits in a span
         actionsFullWidth &&
           '[&>div>*:not([aria-haspopup=menu])]:flex-1 [&>div>span>button]:w-full [&>div]:w-full'
@@ -98,7 +106,7 @@ export function InfiniteListCard<TData>({
           <CustomCard data={row.original} onClick={onRowClick} />
         </div>
         {expand && <div className='pt-3'><RowExpandArrow row={row} inCard /></div>}
-        {actions && !actionsBelow && <div className='pt-2'>{renderCell(actions)}</div>}
+        {actions && !actionsBelow && <div className={cn('pt-2', MENU_TOUCH)}>{renderCell(actions)}</div>}
       </div>
     )
     if (!expand && !actionsLine) return card
@@ -167,7 +175,7 @@ export function InfiniteListCard<TData>({
           </div>
         )}
         {expand && <div className='shrink-0 pt-0.5'><RowExpandArrow row={row} inCard /></div>}
-        {actions && !actionsBelow && <div className='-my-1 -mr-1 shrink-0'>{renderCell(actions)}</div>}
+        {actions && !actionsBelow && <div className={cn('-my-1 -mr-1 shrink-0', MENU_TOUCH)}>{renderCell(actions)}</div>}
       </div>
       {details.length > 0 && (
         <dl className='space-y-0.5'>

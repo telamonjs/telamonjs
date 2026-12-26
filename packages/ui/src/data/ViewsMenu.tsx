@@ -568,7 +568,7 @@ export function ViewsMenu({
             <Label htmlFor='import-json'>{t('list.importJsonLabel')}</Label>
             <textarea
               id='import-json'
-              className='w-full h-40 p-2 border rounded-md font-mono text-xs'
+              className='w-full h-40 p-2 border rounded-md font-mono text-base md:text-xs'
               placeholder={t('list.importJsonPlaceholder')}
               value={importJSON}
               onChange={e => setImportJSON(e.target.value)}

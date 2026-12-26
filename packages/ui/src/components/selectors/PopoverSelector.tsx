@@ -159,7 +159,7 @@ const SingleSelector = memo(function SingleSelector({
             placeholder={labels.search}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className='h-8 pl-8 text-xs border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none'
+            className='h-8 pl-8 border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none'
           />
         </div>
 
@@ -462,7 +462,7 @@ const MultiSelector = memo(function MultiSelector({
             placeholder={labels.search}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className='h-8 pl-8 text-xs border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none'
+            className='h-8 pl-8 border-0 rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none'
           />
         </div>
 

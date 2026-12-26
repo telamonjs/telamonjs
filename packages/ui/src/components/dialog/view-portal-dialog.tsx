@@ -380,7 +380,7 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
         data-slot='portal-footer'
         // Phone: equal buttons that share the row while their labels fit, and go to another line when
         // they do not (a disabled one with a tooltip sits in a span)
-        className='flex shrink-0 flex-wrap justify-end gap-2 border-t bg-muted/50 px-4 py-3 max-md:[&>*]:max-w-full max-md:[&>*]:flex-1 max-md:[&_button>span]:truncate max-md:[&_button]:h-10 max-md:[&_button]:w-full md:px-6'
+        className='flex shrink-0 flex-wrap justify-end gap-2 border-t bg-muted/50 px-4 py-3 max-md:[&>*]:max-w-full max-md:[&>*]:flex-1 max-md:[&_button>span]:truncate max-md:[&_button]:h-11 max-md:[&_button]:w-full md:px-6'
       >
         {shown.map(action => (
           // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- ActionButton names its own Button (see DataTableActions)

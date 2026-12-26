@@ -60,7 +60,7 @@ function SubListToolbarComponent<TData extends Record<string, unknown>>({
             placeholder={t('list.filterPlaceholder')}
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
-            className='h-8 pl-8 pr-8 text-sm'
+            className='h-8 pl-8 pr-8'
           />
           {isFiltered && (
             <button

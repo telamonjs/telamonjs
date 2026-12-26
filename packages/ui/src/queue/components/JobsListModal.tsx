@@ -318,7 +318,7 @@ export default function JobsListModal({
               placeholder={t('queue.jobsListModal.searchPlaceholder')}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className='w-full pl-10 pr-4 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
+              className='w-full pl-10 pr-4 py-2 text-base md:text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/20'
             />
           </div>
         </div>

@@ -6,21 +6,21 @@ import { useIsMobile } from '../../hooks/use-mobile'
 /**
  * SheetContent of a dialog on a phone (< 768px): the whole screen (dynamic
  * viewport height, so iOS Safari's toolbars never hide the header), no
- * rounded sheet. The built-in close button becomes a 40px target below the
+ * rounded sheet. The built-in close button becomes a 44px target below the
  * notch.
  *
  * @internal
  */
 export const MOBILE_FULLSCREEN_SHEET =
   'inset-0 h-dvh w-full max-w-none rounded-none border-0 p-0 gap-0 flex flex-col ' +
-  '[&>[data-slot=sheet-close]]:top-[calc(env(safe-area-inset-top)+0.5rem)] [&>[data-slot=sheet-close]]:right-2 ' +
-  '[&>[data-slot=sheet-close]]:h-10 [&>[data-slot=sheet-close]]:w-10 ' +
+  '[&>[data-slot=sheet-close]]:top-[calc(env(safe-area-inset-top)+0.375rem)] [&>[data-slot=sheet-close]]:right-1.5 ' +
+  '[&>[data-slot=sheet-close]]:h-11 [&>[data-slot=sheet-close]]:w-11 ' +
   '[&>[data-slot=sheet-close]]:inline-flex [&>[data-slot=sheet-close]]:items-center [&>[data-slot=sheet-close]]:justify-center'
 
-/** Any other Sheet on a phone: its close button as a 40px target. @internal */
+/** Any other Sheet on a phone: its close button as a 44px target. @internal */
 export const SHEET_CLOSE_TARGET =
-  '[&>[data-slot=sheet-close]]:top-2 [&>[data-slot=sheet-close]]:right-2 ' +
-  '[&>[data-slot=sheet-close]]:h-10 [&>[data-slot=sheet-close]]:w-10 ' +
+  '[&>[data-slot=sheet-close]]:top-1.5 [&>[data-slot=sheet-close]]:right-1.5 ' +
+  '[&>[data-slot=sheet-close]]:h-11 [&>[data-slot=sheet-close]]:w-11 ' +
   '[&>[data-slot=sheet-close]]:inline-flex [&>[data-slot=sheet-close]]:items-center [&>[data-slot=sheet-close]]:justify-center'
 
 /** Header slot: never scrolls, below the iOS status bar/notch. @internal */

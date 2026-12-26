@@ -14,6 +14,7 @@ import {
 import { ColumnDef, flexRender } from '@tanstack/react-table'
 import type { CellContext, Row } from '@tanstack/react-table'
 import { useTelamonjsT } from '../i18n/use-t'
+import { cn } from '../utils'
 import { getColumnLabel } from './column-label'
 import { isOwnRowClick, ROW_FOCUS_CLASS, rowKeyboardProps } from './row-click'
 
@@ -61,6 +62,13 @@ interface MobileCardProps<TData, TValue = unknown> {
   /** What the open row shows, at the foot of the card. @internal */
   openContent?: ReactNode
 }
+
+/**
+ * The "..." menu of a card on a phone, 44x44 around the same 32px button: it grows up, down and to the
+ * right, as the arrow at its left grows to the left.
+ */
+const MENU_TOUCH =
+  "relative max-md:after:absolute max-md:after:-inset-y-1.5 max-md:after:left-0 max-md:after:-right-3 max-md:after:content-['']"
 
 /** Columns DataTable adds for itself, or a list adds by the same name: they have no place on a card */
 const TABLE_ONLY = ['select', 'expand', 'reorder']
@@ -373,7 +381,7 @@ export function MobileCardImpl<TData, TValue = unknown>({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant='ghost'
-                  className='h-8 w-8 p-0'
+                  className={cn('h-8 w-8 p-0', MENU_TOUCH)}
                   onClick={e => e.stopPropagation()}
                   aria-label={t('data.openRowActions')}
                 >

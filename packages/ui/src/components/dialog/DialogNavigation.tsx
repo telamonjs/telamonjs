@@ -73,7 +73,7 @@ export function DialogNavigation({
       className={cn(
         'absolute z-10 flex',
         // Centered on the close button's line, at its left
-        mobile ? 'right-12 top-[calc(env(safe-area-inset-top)+0.375rem)]' : 'top-2.5',
+        mobile ? 'right-[3.125rem] top-[calc(env(safe-area-inset-top)+0.375rem)]' : 'top-2.5',
         !mobile && (besideMaximize ? 'right-[4.25rem]' : 'right-10')
       )}
     >
