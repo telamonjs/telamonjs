@@ -212,7 +212,7 @@ export default defineModule({
   one slice (`{ active: { label: 'In progress', values: ['draft', 'sent'] } }`; the id is neither a value
   nor `all`), `default` for the slice the list opens on (the one that needs action; must be a button, not a
   `more` value), `more` for rare values (moved to the Filters panel), `tones` for the color (`neutral`,
-  `info`, `success`, `warning`, `danger`; a value takes its group's). The tones become one map in
+  `info`, `success`, `warning`, `danger`, `purple`; a value takes its group's). The tones become one map in
   `config.tsx` (`statusTones`) that colors the buttons' dots, the status column (a `StatusBadge`) and the
   dialog header badge; an untoned value is neutral. Do not hand-write a second color map. The API gets
   `GET /<name>/<field>-counts`; do not write a counts endpoint or count loaded rows by hand. A `boolean`

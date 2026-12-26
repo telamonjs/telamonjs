@@ -437,7 +437,7 @@ describe('validateModule', () => {
         d.list = { filters: ['state'], status: { field: 'state', ...over } }
       }
       it('accepts groups, a default, more and tones', () => {
-        expect(issuesOf(status({ groups: { open: { label: 'Open', values: ['a', 'b'] } }, default: 'open', more: ['c'], tones: { open: 'info', c: 'neutral' } }))).toEqual([])
+        expect(issuesOf(status({ groups: { open: { label: 'Open', values: ['a', 'b'] } }, default: 'open', more: ['c'], tones: { open: 'purple', c: 'neutral' } }))).toEqual([])
       })
       it('allLabel names the button of every row', () => {
         expect(issuesOf(status({ allLabel: 'Every state' }))).toEqual([])

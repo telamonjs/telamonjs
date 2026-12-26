@@ -56,9 +56,10 @@ export type ColorPreset =
 /**
  * Tone of a status value: the color of its `StatusBadge` (`tone`), of the
  * header badge (`HeaderBadgeConfig.tones`) and of its filter button's dot
- * (`STATUS_TONE_DOT`).
+ * (`STATUS_TONE_DOT`). `purple` says nothing by itself: a state beside the others, such as
+ * "in review", when `info` is taken.
  */
-export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'
 
 /**
  * Configuration for a single stat item in the header

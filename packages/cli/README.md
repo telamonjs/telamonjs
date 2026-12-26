@@ -321,7 +321,7 @@ list: {
 The buttons are the groups, then the values in no group and not in `more`, then
 "All" last. The list opens on `default` (a group id or a value; none: "All"). A
 `more` value is listed in the Filters panel and shown as a removable chip while
-active. `tones` (`neutral`, `info`, `success`, `warning`, `danger`; a value
+active. `tones` (`neutral`, `info`, `success`, `warning`, `danger`, `purple`; a value
 takes its group's) becomes one tone map in `config.tsx` (`statusTones`), read
 in three places: the buttons' dots, the status column (a `StatusBadge` of the
 value's tone) and the dialog header badge. A value without a tone is neutral in

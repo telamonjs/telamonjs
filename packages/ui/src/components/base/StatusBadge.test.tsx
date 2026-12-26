@@ -115,7 +115,7 @@ describe('StatusBadge', () => {
     })
 
     it('has a color per tone, neutral included, never the primary variant', () => {
-      const tones = ['neutral', 'info', 'success', 'warning', 'danger'] as const
+      const tones = ['neutral', 'info', 'success', 'warning', 'danger', 'purple'] as const
       for (const tone of tones) {
         const { unmount } = render(<StatusBadge label={tone} tone={tone} />)
         expect(screen.getByText(tone)).not.toHaveClass('bg-primary')

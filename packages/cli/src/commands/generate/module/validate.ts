@@ -568,7 +568,7 @@ function validateReorder(reorder: unknown, d: Obj, filters: unknown[], fields: R
   else if (!filters.includes(within)) add('list.reorder.within', `add "${String(within)}" to list.filters: the list is reordered filtered by it`)
 }
 
-const TONES = ['neutral', 'info', 'success', 'warning', 'danger']
+const TONES = ['neutral', 'info', 'success', 'warning', 'danger', 'purple']
 
 /** Query parameters of the list and URL parameters of its page (the dialogs): an extra filter cannot take one. */
 const LIST_PARAMS = ['page', 'pageSize', 'search', 'sortBy', 'sortOrder', 'create', 'view', 'edit']

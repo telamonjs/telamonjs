@@ -206,7 +206,7 @@ export interface ModuleUnique<K extends string = string> {
 }
 
 /** Color of the dot next to a status button, matching the badge of the same tone. */
-export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'
 
 /**
  * A status-like `enum` (or `boolean`) filter drawn as buttons with a row count

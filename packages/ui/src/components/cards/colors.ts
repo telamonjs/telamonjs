@@ -172,6 +172,7 @@ export const STATUS_TONE_CARD_COLOR: Record<StatusTone, CardColor> = {
   success: 'green',
   warning: 'yellow',
   danger: 'red',
+  purple: 'purple',
 }
 
 export const cardColors = { tinted, outlined, accent } as const

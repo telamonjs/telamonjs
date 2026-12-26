@@ -226,6 +226,7 @@ export const STATUS_TONE_DOT: Record<StatusTone, string> = {
   success: 'bg-green-500',
   warning: 'bg-amber-500',
   danger: 'bg-red-500',
+  purple: 'bg-purple-500',
 }
 
 /** Badge classes per status tone (`StatusBadge` `tone`, the header badge's `tones`). */
@@ -235,4 +236,5 @@ export const STATUS_TONE_BADGE: Record<StatusTone, string> = {
   success: 'border-green-200 bg-green-100 text-green-800 dark:border-green-800 dark:bg-green-900 dark:text-green-100',
   warning: 'border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-900 dark:text-amber-100',
   danger: 'border-red-200 bg-red-100 text-red-800 dark:border-red-800 dark:bg-red-900 dark:text-red-100',
+  purple: 'border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-900 dark:text-purple-100',
 }

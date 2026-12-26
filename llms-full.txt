@@ -11546,7 +11546,7 @@ list: {
 },
 ```
 
-`tone` takes the status tones (`neutral`, `info` by default, `success`, `warning`, `danger`), with the
+`tone` takes the status tones (`neutral`, `info` by default, `success`, `warning`, `danger`, `purple`), with the
 colors of `StatusBadge`; `danger` is announced as an alert, the others politely. On a phone the `action`
 goes under a text that does not fit beside it. A standalone paginated list (`infiniteScroll: false`)
 draws its title and toolbar with the table, so there the notice sits above them.
@@ -19775,7 +19775,7 @@ export function RevenueCard() {
     },
     tone: {
       description: 'Colors the card by status tone, the hue its StatusBadge has. Wins over `color`',
-      type: "'neutral' | 'info' | 'success' | 'warning' | 'danger'",
+      type: "'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'",
     },
     variant: { description: 'Visual style', type: "'outlined' | 'tinted' | 'accent'", default: "'outlined'" },
     size: {
@@ -20109,7 +20109,7 @@ import { KPICard } from '@telamonjs/ui/charts'
 built-in `badge` prop; render a `Badge`/`StatusBadge` inside `footer` (or next
 to `title`) if you need one.
 
-`Progress` takes a `tone` (`'neutral' | 'info' | 'success' | 'warning' | 'danger'`) for a bar colored
+`Progress` takes a `tone` (`'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'`) for a bar colored
 by range, and `indicatorClassName` for any other bar style (`className` is the track):
 
 ```tsx
@@ -22404,7 +22404,7 @@ follow the theme, light and dark.
 | `HelpSubheading` | A small uppercase muted `h3`. |
 | `HelpSteps` `{ steps: { title?, body?, chips?, target? }[] }` | A vertical timeline: numbered accent circles joined by a line, the title, the body and muted chips. `target` adds "Show on screen". |
 | `HelpFieldCards` `{ fields: { name, description, caution?, required? }[] }` | One card per field ("required" pill, `caution` in an amber strip). A Cards / Table toggle shows the same fields as a 3-column table; the choice is kept in `localStorage`. |
-| `HelpStatusList` `{ items: { label, tone, description }[] }` | A fixed-width pill in the status tone colors (`neutral`, `info`, `success`, `warning`, `danger`), then the description. |
+| `HelpStatusList` `{ items: { label, tone, description }[] }` | A fixed-width pill in the status tone colors (`neutral`, `info`, `success`, `warning`, `danger`, `purple`), then the description. |
 | `HelpExample` `{ title?, items: { label, value, emphasis? }[] }` | A muted card of label/value rows; `emphasis` values in the accent color. |
 | `HelpCallout` `{ tone?: 'info' \| 'warning' \| 'tip' }` | A tinted note with an icon. |
 | `HelpFaq` `{ items: { question, answer }[] }` | An accordion, 44 px rows, the first open, one at a time (`aria-expanded`). |
@@ -22595,7 +22595,7 @@ text has `suppressHydrationWarning`, since the browser may be a tick ahead when 
 />
 
 `ElapsedTimeThreshold` is `{ afterMinutes: number; tone: StatusTone }`, where `StatusTone` is
-`'neutral' | 'info' | 'success' | 'warning' | 'danger'`.
+`'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'`.
 
 ## Countdown
 
@@ -25450,7 +25450,7 @@ interface StatusBadgeProps {
   value?: number // Percentage value, only used when type='trend'
   icon?: React.ReactNode // Icon element, already rendered (e.g. <Check className="h-3 w-3" />)
   size?: 'sm' | 'md' | 'lg' // Badge size (default: 'sm')
-  tone?: StatusTone // 'neutral' | 'info' | 'success' | 'warning' | 'danger'; wins over variant
+  tone?: StatusTone // 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'; wins over variant
   className?: string // Additional classes
 }
 ```
