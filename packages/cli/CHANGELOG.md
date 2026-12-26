@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.33.1
+
+### Patch Changes
+
+- 70997a4: A cleared number in a module of `telamonjs generate crud` is no longer saved as 0, nor a cleared date as 1970. The generated schemas used `z.coerce.number()` and `z.coerce.date()`, which read `null` (what the field emits when it is cleared) as zero, in the form and in the route handlers (create and PATCH). Now a required column refuses it and the form asks for the value, an optional one saves `null` (an empty text too), and a number, a `Date` or their text are accepted as before. The same fix is in the `NUMBER` value of `telamonjs add admin parameters`.
+
+  A module already generated keeps its schemas. In its `config.tsx` and in its two route handlers (`route.ts` and `[id]/route.ts`), change:
+
+  - `z.coerce.number()` to `z.preprocess((v) => (typeof v === 'string' ? (v.trim() ? Number(v) : null) : v), z.number())`
+  - `z.coerce.date()` to `z.preprocess((v) => (typeof v === 'string' ? (v.trim() ? new Date(v) : null) : v), z.date())`
+
+  A `.nullish()` or `.optional()` after it goes inside, after `z.number()` or `z.date()`. Leave the `z.coerce.number()` of `page` and `pageSize`. Rows saved before with 0 or 1970-01-01 by a cleared field are not corrected. The number and date columns of `generate module` were already right.
+
+- a8e02ae: **A list with `list.reorder` now looks like every other list by default**: the compact header (`uppercaseHeaders` honoured), rows as high as the others', zebra, no frame, a narrow column for the handle, and the header still while the rows scroll. It has the status bar, with the count, `footerContent` and, for who can reorder, "Drag the rows to reorder them", or the reason when dragging is off (a filter, a search, `disabled: '...'`).
+
+  - **On phones it is a table with handles**, not cards without them. `list.mobile: 'cards'` brings the cards back.
+  - **`list.frame: true`** (or `<ListDefaultsProvider frame>`) keeps the previous look: the frame, the taller rows, cards on phones and no status bar.
+  - **Its bulk actions work**: they appear over the rows when some are selected. Before, the list had the checkboxes and nowhere to run the actions.
+  - Loading, empty and failed states are those of an infinite list. When a refetch fails, the rows stay on screen.
+  - Lists without `reorder` do not change.
+
+  `generate module` accepts `list.footer` together with `list.reorder`, now that the list has a status bar.
+
 ## 1.33.0
 
 ### Minor Changes

@@ -1,5 +1,23 @@
 # Changelog
 
+## ui 1.80.0, cli 1.33.1 (2026-12-25)
+
+**Read before updating.** Four things change without a setting:
+
+- **An empty `currency` field emits `null`, no longer a zero.** An optional schema, and the API behind it, must accept `null` (`.nullish()`). A required one now refuses the empty field: write it as `z.string().pipe(z.coerce.number())`, because `z.coerce.number()` alone still reads `null` as 0. A form that submits `FormData` leaves the empty field out.
+- **A `relationship` field (`Combobox`) no longer opens by receiving the focus.** A click, Enter, Space, the down arrow or a typed character opens it. A test that only focused the field has to click or press a key.
+- **A list with `list.reorder` looks like every other list**, with a status bar, and is a table with handles on phones. `list.frame: true` keeps the previous look, `list.mobile: 'cards'` the cards.
+- **The form buttons are named by their text**: "Salvar" and "Cancelar", no longer "Salvar formulário" and "Cancelar formulário" (the same in English and Spanish).
+
+A module that `telamonjs generate crud` already wrote keeps its schemas: change `z.coerce.number()` and `z.coerce.date()` of the required columns by hand, as the cli changelog shows. They save a cleared field as 0 or as 1970.
+
+- `@telamonjs/ui` dialogs: closing the edit dialog, or a header function that throws, no longer takes the list down; turning the phone keeps the dialog and what was typed; `maximizable` adds a full screen button; header stats use the whole line and scroll by keyboard.
+- `@telamonjs/ui` confirmations: `icon`, `iconColor` and `subtitle` give `ConfirmActionDialog` and `confirmDialog` a tinted header; `<DialogDefaultsProvider confirmHeader='tinted'>` turns it on for the whole app, the library's own confirmations included.
+- `@telamonjs/ui` forms: `buttonIcons` takes the icons off the buttons, `form.sectionTitles: 'always'` shows the title of a single section, and a `relationship` field follows `focus` and `disabled`.
+- `@telamonjs/ui` menus: a long menu opens on the active item, in every layout of `AdminShell`.
+- `@telamonjs/ui` `useReturnFocus` is public, and in Safari the focus returns to the clicked button.
+- `@telamonjs/cli` `generate crud`: a cleared number or date is refused or cleared, never saved as 0 or 1970. `generate module` accepts `list.footer` with `list.reorder`.
+
 ## ui 1.79.1, cli 1.33.0 (2026-12-24)
 
 **Read before updating.** Nothing changes in an app until you run a command of the cli. In a new app the users module asks for at least 8 characters in a password (it was 5), and a new `Invitation` model has one more column, `pendingEmail`. `telamonjs add admin invitations` never rewrites a file that exists: an app that already has the module copies what it wants by hand, and the resend is worth it (see below).

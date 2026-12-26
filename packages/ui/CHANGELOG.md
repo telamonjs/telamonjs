@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.80.0
+
+### Minor Changes
+
+- dfd1ede: `buttonIcons: false` takes the icons off Cancel and the submit button of a form: per dialog (`dialogs.create`, `dialogs.edit`, and `dialogs.view` for the section forms of the portal), as a prop of `CreateDialog`, `EditDialog`, `ViewPortalDialog`, `AdminForm`, `CreateForm` and `EditForm`, or for the whole app with `<DialogDefaultsProvider buttonIcons={false}>`, where a dialog of its own can still turn them on. The default is unchanged: the buttons have their icons.
+- 59f32df: **Change of behaviour: a `relationship` field (`Combobox`) no longer opens by receiving the focus.** Not by Tab, not as the first field of a dialog, and on a phone a tap no longer opens and closes it at once. A click, Enter, Space and the down arrow open it, and typing a character on the closed field opens it with the search started by that character. An end-to-end test that only focused the field to see the options must press a key or click. Enter picks the first result of a search, where it used to need the down arrow first, and keeps the current option when pressed right after opening. The button also keeps the name of the chosen option while a search leaves it out of the list.
+- d84ab6a: A confirmation can have the header of the other dialogs: a tinted band with an icon, the title, a subtitle and a close button, and a grey footer.
+
+  - `ConfirmActionDialog` and the `confirmDialog` of an action take `icon` (turns it on), `iconColor` and `subtitle`. The color comes from `variant` (red, green or blue); `iconColor` changes the header and never the button. The delete of the view dialog follows the one of the row (`ViewDialog`: `deleteConfirmation`).
+  - `<DialogDefaultsProvider confirmHeader='tinted'>` turns it on for the whole app, the library's own confirmations included, with an icon by `variant` and a trash can for deletions. There, a row delete without a `variant` of its own (`confirmDialog: true`) is red, button included. `icon: null` leaves one plain.
+
+  Without them nothing changes on the screen. The confirmations of the view dialog, unsaved changes, sub-lists, bulk actions and the jobs screen now are a `ConfirmActionDialog`: their buttons gained the test ids `modal-cancel` and `modal-confirm`, and a test that mocks `alert-dialog` may need the real one. `description` renders in a `<div>` instead of a `<p>`, so it takes block elements.
+
+- b2b3abd: **Change of behaviour: a `currency` field without a value is empty and emits `null`, no longer a zero.** An optional schema with plain `z.string()` or `z.number()` must accept `null` (`.nullish()` or `.nullable()`), and so must the API behind it. A required field left empty now fails the validation instead of saving `0.00`; `z.coerce.number()` still turns the `null` into 0, so put `z.string()` before it (`z.string().pipe(z.coerce.number())`).
+
+  - Empty shows the zero of the locale ("0,00") as the placeholder; a `placeholder` of your own wins.
+  - Clearing the text, or deleting when the value is already zero, emits `null`. Typing 0 keeps 0, and a stored zero shows as "0,00".
+  - In a form that submits `FormData` (`createAction`, `updateAction`), an empty `currency` is left out, as `number` and `float` already were, instead of arriving as `0.00`.
+  - `disabled` reaches the input, as in the other number fields.
+
+- 9e6e7f7: `maximizable: true` in `dialogs.view`, `dialogs.edit` and `dialogs.create` puts a button beside the close button that makes the dialog fill the screen, and back. Also a prop of `ViewDialog`, `EditDialog`, `CreateDialog` and `ViewPortalDialog`. What was typed stays, every opening starts in the normal size, and a phone has no button. Off by default.
+
+  In pt-BR, the button that leaves the full screen now reads "Sair da tela cheia", also in the page header (`AdminHeader`, `DetailHeader`), where it was "Sair do fullscreen": a test that finds it by that name needs the new one.
+
+  A `renderHeader` leaves `var(--dialog-nav, 0px)` free at its right for it, as it does for `navigation`.
+
+- 50cafdb: A long menu opens on the active item, in both layouts of `AdminShell` (sidebar, area panel, compact column) and in their phone drawers. It scrolls again only when another page, area or level comes on screen, and never when the item is in sight, is the one the person just clicked, or while they scroll the menu. Only the menu scrolls, never the page.
+
+  In the sidebar, the active entry now has `data-active` (`item` or `section`): a test with a snapshot of the shell's HTML needs an update.
+
+- a8e02ae: **A list with `list.reorder` now looks like every other list by default**: the compact header (`uppercaseHeaders` honoured), rows as high as the others', zebra, no frame, a narrow column for the handle, and the header still while the rows scroll. It has the status bar, with the count, `footerContent` and, for who can reorder, "Drag the rows to reorder them", or the reason when dragging is off (a filter, a search, `disabled: '...'`).
+
+  - **On phones it is a table with handles**, not cards without them. `list.mobile: 'cards'` brings the cards back.
+  - **`list.frame: true`** (or `<ListDefaultsProvider frame>`) keeps the previous look: the frame, the taller rows, cards on phones and no status bar.
+  - **Its bulk actions work**: they appear over the rows when some are selected. Before, the list had the checkboxes and nowhere to run the actions.
+  - Loading, empty and failed states are those of an infinite list. When a refetch fails, the rows stay on screen.
+  - Lists without `reorder` do not change.
+
+  `generate module` accepts `list.footer` together with `list.reorder`, now that the list has a status bar.
+
+- 80e2d05: `form.sectionTitles: 'always'` shows the title of the section, with its icon, in a form that has only one. It is also a prop of `AdminForm`, `CreateForm`, `EditForm`, `CreateDialog` and `EditDialog`. The default, `'auto'`, is what forms already did: titles from two sections on.
+- 4a730a2: `useReturnFocus` is public: a window that an app builds directly on Radix returns the focus to what opened it, as `Dialog`, `Sheet` and `AlertDialog` do. Pass its `onCloseAutoFocus` to the Radix `Content` and render its `openerMarker` inside. In Safari, where a click does not focus a button, all of them now return the focus to the clicked button.
+
+### Patch Changes
+
+- 134bb68: A long value in a `relationship` field (`Combobox`) no longer widens its column. In a layout of the app whose columns take their width from the content (`grid` without columns, `auto`, a `flex` row), the button grew to the whole text and left the card. Now it shrinks and cuts the text with an ellipsis. The grids of the library's own forms already held it.
+- 973a25f: Closing the edit dialog of a list no longer replaces the page with the error screen when a `title` or `headerConfig` function reads a field that only the list row has: the dialog keeps the row until it is gone from the screen, and also when a refetch leaves the row out of the loaded page (the view dialog, its footer and its delete handler included). A header function that throws (a link to a record outside the page, where only the `getForEdit` values exist) costs only the rich header: the dialog shows a plain title and the form works. The content of both dialogs also stays while they close, instead of collapsing to the header.
+- f41994f: Turning a phone sideways with a dialog open no longer loses what was typed. Create, edit and view dialogs, `DialogFrame` and `SplitDialogFrame` decide between full screen and centered when they open, and keep it until the next opening. A dialog that opened centered stays usable on the narrow screen: `SplitDialogFrame` stacks its panels and the footer of the view wraps. On a phone, a map that fills its box (`absolute inset-0`) stays in the box of `SplitDialogFrame` instead of covering the header, the fields and the footer.
+- 4600caf: The buttons of a form are announced by the text they show: "Salvar" and "Cancelar", no longer "Salvar formulário" and "Cancelar formulário" (the same in English and Spanish, and "Salvando..." while it saves). An end-to-end test that looked for the longer name with an exact match must use the visible text. The messages `telamonjs.form.saveForm`, `cancelForm` and `savingForm` are gone.
+- 932ff45: The stats of a dialog header can be scrolled by keyboard when they do not fit: the line takes the focus and has a name ("Resumo", "Summary", "Resumen"), only while it really scrolls, on a phone and on a desktop. It never takes the initial focus of the dialog.
+- 0c0ac38: The stats of a dialog header that go to a line of their own use its full width: only the first line leaves room for the close button.
+- e969587: Names that a screen reader read in English follow the language of the app: the tab bars of `ContentTabs` and `ZustandForm` ("Abas", "Pestañas") and the region of the toasts (`Sonner`, "Notificações", "Notificaciones"). A `containerAriaLabel` of your own on the toaster still wins.
+- ad3aea8: A `relationship` field follows the form like the other fields: `focus: true` puts the focus on it (without opening the list), a submit that its validation blocks brings the focus to it, and `disabled` disables it, as `readOnly` already did.
+- 2cfb648: A long value in `RichSelector` and `RichSelectorField` no longer widens its column, the same fix as in `Combobox`: in a layout whose columns take their width from the content, the button now shrinks and cuts the text with an ellipsis.
+
 ## 1.79.1
 
 ### Patch Changes
