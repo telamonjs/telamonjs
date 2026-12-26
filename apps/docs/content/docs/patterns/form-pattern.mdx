@@ -185,7 +185,7 @@ const sections: FormSection[] = [
 - **Rendering:** only fields with `visibleWhen` subscribe to form changes; typing in one field
   never re-renders the others.
 - **Validation:** a hidden field never blocks the submit, even when the Zod schema requires it.
-  There is no need to mark it `.optional()`.
+  There is no need to mark it `.optional()`. The other fields still reach you converted by the schema.
 - **Submit:** a hidden field's value (typed before it was hidden, or a default) is left out of what
   `onSubmitValues`/`action` receive.
 - **The `wizard` field type:** the same rules, over the values of every step. A step whose sections are all

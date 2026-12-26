@@ -678,6 +678,26 @@ describe('AdminForm', () => {
       expect(submitted).not.toHaveProperty('secret')
     })
 
+    it('a hidden field the schema requires does not take the conversion of the others away', async () => {
+      const onSubmitValues = vi.fn(async () => ({ success: true as const }))
+      renderWithProviders(
+        <AdminForm
+          fields={[
+            createMockField({ name: 'parentId', label: 'Parent', visibleWhen: () => false }),
+            createMockField({ name: 'price', label: 'Price' }),
+          ]}
+          data={{ price: '1.50' }}
+          validation={z.object({
+            parentId: z.string(),
+            price: z.coerce.number().transform(v => Math.round(v * 100)),
+          })}
+          onSubmitValues={onSubmitValues}
+        />
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(onSubmitValues).toHaveBeenCalledWith({ price: 150 }))
+    })
+
     it('visibleWhen sees the whole record, not just the section schema output (portal onSaveSection, 7.3.1)', async () => {
       const user = userEvent.setup()
       const onSubmitValues = vi.fn().mockResolvedValue({ success: true })

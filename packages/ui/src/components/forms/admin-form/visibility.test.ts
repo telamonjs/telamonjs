@@ -116,12 +116,12 @@ describe('stripHiddenErrors', () => {
     expect(errors).toEqual({ name: { message: 'Required' } })
   })
 
-  it('removes a nested dotted-path error entry', () => {
+  it('removes a nested dotted-path error entry, and the group it leaves empty', () => {
     const errors: Record<string, unknown> = {
       pessoa: { cpf: { message: 'Invalid' } },
     }
     stripHiddenErrors(errors, new Set(['pessoa.cpf']))
-    expect(errors).toEqual({ pessoa: {} })
+    expect(errors).toEqual({})
   })
 })
 

@@ -4,7 +4,61 @@ import type { z } from 'zod'
 import { dateLimitViolations } from '../../../field-system/date-limits'
 import type { useTelamonjsT } from '../../../i18n/use-t'
 import type { FormField, FormSection } from '../../../types/forms/admin-form'
+import { withComponent } from '../../../utils/logger'
 import { collectHiddenFieldNames, stripHiddenErrors } from './visibility'
+
+const logger = withComponent('formResolver')
+
+type AnyDef = Record<string, unknown> & { typeName?: string }
+
+/**
+ * The same schema, in which a hidden field never fails: one that does keeps what it had.
+ * Rules between fields are left out: they already spoke, or zod skipped them.
+ */
+function withoutHidden(schema: z.ZodTypeAny, hidden: readonly string[]): z.ZodTypeAny {
+  const def = schema._def as AnyDef
+  const relax = (inner: unknown) => withoutHidden(inner as z.ZodTypeAny, hidden)
+  const rebuild = (over: Record<string, unknown>) =>
+    new (schema.constructor as new (def: unknown) => z.ZodTypeAny)({ ...def, ...over })
+
+  switch (def.typeName) {
+    case 'ZodObject': {
+      const shape = { ...(def.shape as () => z.ZodRawShape)() }
+      for (const key of Object.keys(shape)) {
+        const inside = hidden.filter(name => name.startsWith(`${key}.`)).map(name => name.slice(key.length + 1))
+        if (hidden.includes(key)) shape[key] = shape[key].catch((ctx: { input: unknown }) => ctx.input)
+        else if (inside.length > 0) shape[key] = withoutHidden(shape[key], inside)
+      }
+      return rebuild({ shape: () => shape })
+    }
+    case 'ZodEffects': {
+      const inner = relax(def.schema)
+      return (def.effect as { type: string }).type === 'refinement' ? inner : rebuild({ schema: inner })
+    }
+    case 'ZodOptional':
+    case 'ZodNullable':
+    case 'ZodDefault':
+    case 'ZodReadonly':
+      return rebuild({ innerType: relax(def.innerType) })
+    case 'ZodBranded':
+      return relax(def.type)
+    case 'ZodIntersection':
+      return rebuild({ left: relax(def.left), right: relax(def.right) })
+    case 'ZodPipeline':
+      return rebuild({ in: relax(def.in), out: relax(def.out) })
+    case 'ZodDiscriminatedUnion':
+      return rebuild({
+        optionsMap: new Map([...(def.optionsMap as Map<unknown, unknown>)].map(([k, v]) => [k, relax(v)])),
+      })
+    default:
+      return schema
+  }
+}
+
+// zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
+// zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
+const resolverOf = (schema: z.ZodTypeAny) =>
+  zodResolver(schema as z.ZodType & { _def: { typeName: string } }) as Resolver<FieldValues>
 
 /**
  * What validates a form, `AdminForm`'s or a `WizardForm` step's: the consumer's
@@ -17,13 +71,8 @@ export function formResolver(
   config: { fields?: readonly FormField[]; sections?: readonly FormSection[] },
   t: ReturnType<typeof useTelamonjsT>
 ): Resolver<FieldValues> | undefined {
-  // zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
-  // zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
-  const resolver = validation
-    ? (zodResolver(
-        validation as z.ZodType & { _def: { typeName: string } }
-      ) as Resolver<FieldValues>)
-    : undefined
+  const schema = validation as z.ZodTypeAny | undefined
+  const resolver = schema && resolverOf(schema)
   const dateLimitFields = (
     config.sections
       ? config.sections.flatMap(s => (s.fields as (FormField | FormField[])[]).flat())
@@ -53,9 +102,19 @@ export function formResolver(
     }
 
     if (Object.keys(errors).length > 0) return { values: {}, errors: errors as never }
-    // Clean success keeps zod's transformed values. When every error belonged to a
-    // hidden field zod left `values: {}`: hand back the raw ones (hidden fields are
-    // stripped later, before they reach the consumer).
-    return hadErrors ? { values, errors: {} } : result
+    if (!hadErrors || !schema) return result
+    // Every error was of a hidden field, and zod converts nothing when something fails: once more
+    // without them, or a price in cents would leave as it was typed. The hidden fields themselves
+    // are stripped later, before they reach the consumer.
+    try {
+      const again = await resolverOf(withoutHidden(schema, [...hidden]))(values, context, options)
+      if (Object.keys(again.errors).length === 0) return again
+      const left = stripHiddenErrors(again.errors as Record<string, unknown>, hidden)
+      if (Object.keys(left).length > 0) return { values: {}, errors: left as never }
+    } catch {
+      // A transform of the whole object that counts on the hidden field
+    }
+    logger.warn('A hidden field fails the schema, and the values leave unconverted', { hidden: [...hidden] })
+    return { values, errors: {} }
   }
 }

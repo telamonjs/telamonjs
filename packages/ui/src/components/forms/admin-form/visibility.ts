@@ -1,4 +1,4 @@
-import { set } from 'react-hook-form'
+import { get, set } from 'react-hook-form'
 import type { FormField, FormSection } from '../../../types/forms/admin-form'
 
 /** Flatten a section's fields (flat array or row-of-arrays) into FormField[]. */
@@ -112,6 +112,15 @@ export function stripHiddenErrors<E extends Record<string, unknown>>(
   hidden: Set<string>
 ): E {
   if (hidden.size === 0) return errors
-  for (const name of hidden) deleteAtPath(errors, name)
+  for (const name of hidden) {
+    deleteAtPath(errors, name)
+    // `{ person: {} }` is still an error to react-hook-form: the empty groups go too
+    const path = name.split('.')
+    while (path.pop() && path.length > 0) {
+      const group: unknown = get(errors, path.join('.'))
+      if (!group || Object.keys(group).length > 0) break
+      deleteAtPath(errors, path.join('.'))
+    }
+  }
   return errors
 }
