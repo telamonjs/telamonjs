@@ -134,7 +134,7 @@ const FieldRenderer: React.FC<{
           field: {
             ...field,
             label: text(field.label),
-            description: text(field.description),
+            description: text(typeof field.description === 'function' ? field.description(form.data) : field.description),
             boxed,
             id: field.name,
             name: field.name,

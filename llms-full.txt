@@ -4793,6 +4793,18 @@ Fields use `label` and `description` (not `title` or `helperText`). `description
 text under the field and is wired to the field's `aria-describedby`; `boolean` and `checkbox`
 fields show it inline next to the control instead.
 
+A `description` that depends on the record is a function of the form's values, in any type of field. Only
+that field renders again when a value changes:
+
+```tsx
+{
+  name: 'dueDays',
+  label: 'Days to pay',
+  type: 'number',
+  description: values => (values.type === 'monthly' ? msg('orders.dueMonthly') : undefined),
+}
+```
+
 `boxed: true` on a `boolean` field shows a bordered row instead: label and description at the left, the
 switch at the right, and a click anywhere on it toggles. `<DialogDefaultsProvider boxedSwitches>` does it
 for every form of the app, and `boxed: false` keeps one field as it was.

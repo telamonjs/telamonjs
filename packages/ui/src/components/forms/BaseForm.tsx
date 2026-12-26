@@ -27,6 +27,7 @@ import { ValidationErrors } from './ValidationErrors'
 import { ChevronLeft, ChevronRight, Loader2, Save, X } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
+import { followValues } from './admin-form/conditional-field'
 import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import {
   resolveFormSections,
@@ -493,7 +494,10 @@ export function BaseForm<T extends Record<string, unknown>>({
   const renderField = useCallback(
     (field: ResolvedFormField) => {
       return (
-        <FieldRenderer key={field.name} field={field} form={form} id={id} />
+        // `visibleWhen` is not of this form
+        followValues(form, { ...field, visibleWhen: undefined }, f => (
+          <FieldRenderer key={f.name} field={f} form={form} id={id} />
+        ))
       )
     },
     [form, id]

@@ -333,6 +333,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   `form.sectionTitles: 'always'` shows the one of a single section too.
   A long form reads better in two columns than in tabs: `column: 1` on the sections of the left, then `column: 2` on
   those of the right (one column on a phone).
+- **Help text that depends on the record**: `description: values => msg(...)` on the field (`undefined` for none), not a
+  `component` field. `boxed: true` on a `boolean` field shows label, help and switch in one bordered row. Recent: check the `.d.ts`.
 - **Placeholders that show the format**: set `placeholder` (a `msg()`) where the format is not obvious
   (`'00000-000'`, `'name@example.com'`); the default "Enter {label}" adds nothing.
 - **Segment tabs inside a page** (mine / queue / all, a period switch): `TabsList variant="pill"`

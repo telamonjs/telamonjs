@@ -20,7 +20,7 @@ import {
   AdminFormRenderer,
   type AdminFormRendererProps,
 } from './AdminFormRenderer'
-import { ConditionalField } from './admin-form/conditional-field'
+import { ConditionalField, followValues } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
 import { hasNoLabelAbove, resolveFormField } from './i18n-fields'
 import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
@@ -76,7 +76,7 @@ function WizardStepFields({
           | { message?: string }
           | undefined
 
-        const element = (
+        return followValues(form, field, field => (
           <div
             key={field.name}
             className={cn('space-y-2', field.span && colSpanClass(field.span))}
@@ -106,14 +106,7 @@ function WizardStepFields({
               </p>
             )}
           </div>
-        )
-        return field.visibleWhen ? (
-          <ConditionalField key={field.name} form={form} visibleWhen={field.visibleWhen}>
-            {() => element}
-          </ConditionalField>
-        ) : (
-          element
-        )
+        ))
       })}
     </div>
   )

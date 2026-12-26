@@ -112,7 +112,11 @@ export interface FormField<TValue = unknown> {
   label: I18nText
   type: FieldType
   required?: boolean
-  description?: I18nText
+  /**
+   * Help text: a text, or a function of the form's current values that returns one (`undefined`
+   * for none). Only this field renders again when a value changes.
+   */
+  description?: I18nText | ((values: Record<string, unknown>) => I18nText | undefined)
   placeholder?: I18nText
   /**
    * `boolean` fields: `true` shows a bordered row, the label and the description at the left and

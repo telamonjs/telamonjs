@@ -7,7 +7,10 @@ type Text = ReturnType<typeof useText>
 export type ResolvedFormField = Omit<FormField, 'label' | 'placeholder' | 'description'> & {
   label: string
   placeholder?: string
+  /** `undefined` while it depends on the values: see `describe` */
   description?: string
+  /** `description` as a function of the form's values */
+  describe?: (values: Record<string, unknown>) => string | undefined
 }
 
 /** `FormSection` with `label`/`description` (and its fields') already resolved to plain strings. */
@@ -23,11 +26,14 @@ export type ResolvedFormSection = Omit<FormSection, 'label' | 'description' | 'f
  * the admin-form field-group layout keep receiving strings, unchanged.
  */
 export function resolveFormField(field: FormField, text: Text, boxedSwitches = false): ResolvedFormField {
+  const { description } = field
   return {
     ...field,
     label: text(field.label) ?? '',
     placeholder: text(field.placeholder),
-    description: text(field.description),
+    ...(typeof description === 'function'
+      ? { description: undefined, describe: values => text(description(values)) }
+      : { description: text(description) }),
     boxed: field.type === 'boolean' && (field.boxed ?? boxedSwitches),
   }
 }

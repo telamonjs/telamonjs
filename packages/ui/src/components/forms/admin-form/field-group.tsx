@@ -7,7 +7,7 @@ import { TEST_IDS } from '../../../utils/test-ids'
 import { hasNoLabelAbove, type ResolvedFormField, type ResolvedFormSection } from '../i18n-fields'
 import { hasCrudFields, getFieldError as lookupFieldError } from './helpers'
 import { renderField, type AdminFormRenderContext } from './field-renderer'
-import { ConditionalField } from './conditional-field'
+import { followValues } from './conditional-field'
 
 export { renderField }
 
@@ -45,22 +45,6 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
   // data.id (edit), else the form's own `id` — e.g. CrudField's create sub-form has no
   // data but carries the parent id, which `component` fields need
   const entityId = (ctx.data?.id as string | undefined) ?? ctx.id
-
-  // Gate a field's rendered markup behind `field.visibleWhen`, when present.
-  // Fields without it skip ConditionalField entirely (no useWatch, no
-  // per-keystroke re-render) — see conditional-field.tsx.
-  const gate = (field: ResolvedFormField, element: React.ReactElement) =>
-    field.visibleWhen ? (
-      <ConditionalField
-        key={field.name}
-        form={ctx.form}
-        visibleWhen={field.visibleWhen}
-      >
-        {() => element}
-      </ConditionalField>
-    ) : (
-      element
-    )
 
   // Check if section should be hidden due to editOnly or if it contains CRUD fields
   const shouldHideSection =
@@ -126,8 +110,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                       ? 'flex-1 min-w-0'
                       : ''
 
-                return gate(
-                  field,
+                return followValues(ctx.form, field, field => (
                   <div key={field.name} className={cn('space-y-1', spanClass)}>
                     {!hasNoLabelAbove(field) && (
                       <Label htmlFor={field.name}>
@@ -164,7 +147,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                       </>
                     )}
                   </div>
-                )
+                ))
               })}
             </div>
           )
@@ -193,8 +176,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
       >
         {fields.map(field => {
           const hasError = !!getFieldError(field.name)
-          return gate(
-            field,
+          return followValues(ctx.form, field, field => (
             <div key={field.name} className='flex-1 flex flex-col min-h-0'>
               {/* aria-invalid/aria-required live on the input itself
                   (field renderer); not allowed on a plain div */}
@@ -219,7 +201,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
                 </>
               )}
             </div>
-          )
+          ))
         })}
       </div>
     )
@@ -246,8 +228,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
             ? spanOf(gridValue)
             : ''
 
-        return gate(
-          field,
+        return followValues(ctx.form, field, field => (
           <div key={field.name} className={cn('space-y-2', spanClass)}>
             {!hasNoLabelAbove(field) && (
               <Label htmlFor={field.name}>
@@ -275,7 +256,7 @@ export function renderFieldGroup<T extends Record<string, unknown>>(
               </>
             )}
           </div>
-        )
+        ))
       })}
     </div>
   )
