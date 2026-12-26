@@ -698,6 +698,28 @@ describe('AdminForm', () => {
       await waitFor(() => expect(onSubmitValues).toHaveBeenCalledWith({ price: 150 }))
     })
 
+    it('a rule between fields speaks even when a hidden field fails the schema', async () => {
+      const onSubmitValues = vi.fn()
+      renderWithProviders(
+        <AdminForm
+          fields={[
+            createMockField({ name: 'parentId', label: 'Parent', visibleWhen: () => false }),
+            createMockField({ name: 'start', label: 'Start' }),
+            createMockField({ name: 'end', label: 'End' }),
+          ]}
+          data={{ start: '2026-02-01', end: '2026-01-01' }}
+          validation={z
+            .object({ parentId: z.string(), start: z.string(), end: z.string() })
+            .refine(v => v.end >= v.start, { path: ['end'], message: 'The end is before the start' })}
+          onSubmitValues={onSubmitValues}
+        />
+      )
+      fireEvent.submit(screen.getByTestId('field-end').closest('form')!)
+
+      expect((await screen.findAllByText('The end is before the start')).length).toBeGreaterThan(0)
+      expect(onSubmitValues).not.toHaveBeenCalled()
+    })
+
     it('visibleWhen sees the whole record, not just the section schema output (portal onSaveSection, 7.3.1)', async () => {
       const user = userEvent.setup()
       const onSubmitValues = vi.fn().mockResolvedValue({ success: true })

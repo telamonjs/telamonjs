@@ -54,6 +54,61 @@ describe('formResolver: a hidden field that fails the schema', () => {
     expect(result.values).toEqual({ person: { fee: 200 } })
   })
 
+  describe('a rule between fields runs all the same', () => {
+    const dates = z.object({ parentId: z.string(), price: cents, start: z.string(), end: z.string() })
+    const form = [hidden('parentId'), shown('price'), shown('start'), shown('end')]
+    const typed = { price: '1.50', start: '2026-02-01', end: '2026-01-01' }
+    const late = { code: 'custom' as const, path: ['end'], message: 'The end is before the start' }
+
+    it.each<[string, z.ZodTypeAny]>([
+      ['refine', dates.refine(v => v.end >= v.start, late)],
+      ['superRefine', dates.superRefine((v, ctx) => void (v.end >= v.start || ctx.addIssue(late)))],
+      ['an async rule', dates.refine(async v => v.end >= v.start, late)],
+      ['before a transform', dates.refine(v => v.end >= v.start, late).transform(v => v)],
+    ])('%s: it blocks, and says it on the visible field', async (_, schema) => {
+      const blocked = await run(schema, form, typed)
+      expect(blocked.errors).toMatchObject({ end: { message: 'The end is before the start' } })
+      expect(blocked.values).toEqual({})
+      const sent = await run(schema, form, { ...typed, end: '2026-03-01' })
+      expect(sent.errors).toEqual({})
+      expect(sent.values).toMatchObject({ price: 150, end: '2026-03-01' })
+    })
+
+    it.each<[string, z.ZodTypeAny]>([
+      ['of the whole form, with no field', dates.refine(() => false, 'no')],
+      ['of a field that is not in the form', dates.refine(() => false, { path: ['total'], message: 'no' })],
+      ['without a message', dates.superRefine((_, ctx) => ctx.addIssue({ code: 'custom', path: ['end'], message: '' }))],
+      ['that throws on the hidden field', dates.refine(v => v.parentId.length > 0, { path: ['end'], message: 'no' })],
+    ])('a complaint %s never blocks: nobody would see it', async (_, schema) => {
+      const result = await run(schema, form, typed)
+      expect(result.errors).toEqual({})
+      expect(result.values).toMatchObject({ price: 150 })
+    })
+
+    it('nor does one of a field that only the edit form has', async () => {
+      const schema = dates.refine(() => false, { path: ['end'], message: 'no' })
+      const result = await run(schema, [...form.slice(0, 3), { ...shown('end'), editOnly: true }], typed)
+      expect(result.errors).toEqual({})
+    })
+
+    it('only what can be read is said', async () => {
+      const schema = dates.superRefine((_, ctx) => {
+        ctx.addIssue(late)
+        ctx.addIssue({ code: 'custom', path: [], message: 'no' })
+        ctx.addIssue({ code: 'custom', path: ['parentId'], message: 'no' })
+      })
+      expect(Object.keys((await run(schema, form, typed)).errors)).toEqual(['end'])
+    })
+
+    it('on a nested field', async () => {
+      const schema = z
+        .object({ parentId: z.string(), stay: z.object({ start: z.string(), end: z.string() }) })
+        .refine(v => v.stay.end >= v.stay.start, { ...late, path: ['stay', 'end'] })
+      const result = await run(schema, [hidden('parentId'), shown('stay.start'), shown('stay.end')], { stay: typed })
+      expect(result.errors).toMatchObject({ stay: { end: { message: 'The end is before the start' } } })
+    })
+  })
+
   it('a visible field that fails too still blocks', async () => {
     const result = await run(object, fields, { price: 'abc' })
     expect(Object.keys(result.errors)).toEqual(['price'])
