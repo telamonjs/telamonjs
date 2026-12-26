@@ -1,8 +1,9 @@
 'use client'
 
-import { useContext, useEffect, useMemo, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
-import { appUrl, setLeaving } from '../hooks/address'
+import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
+import { appUrl, setLeaving, trackLeaving } from '../hooks/address'
 import { leave, watchBack } from '../hooks/leave-guard'
 
 /**
@@ -17,6 +18,10 @@ export function LeavingRouter({ children }: { children: ReactNode }) {
   const router = useContext(AppRouterContext)
   // From the first load, so that it comes before Next's own listener
   useEffect(watchBack, [])
+  useEffect(trackLeaving, [])
+  // The page arrived. The context and not `usePathname`, which may suspend the whole app on the server
+  const pathname = useContext(PathnameContext)
+  useLayoutEffect(() => setLeaving(), [pathname])
   const value = useMemo(() => {
     if (!router) return null
     const go =

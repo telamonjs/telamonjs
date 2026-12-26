@@ -6,7 +6,8 @@ import {
   type ReactNode,
 } from 'react'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
-import { render, renderHook } from '@testing-library/react'
+import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
+import { fireEvent, render, renderHook } from '@testing-library/react'
 import { LeavingRouter } from './LeavingRouter'
 import { setLeaving, writeAddress } from '../hooks/address'
 
@@ -77,6 +78,26 @@ describe('LeavingRouter', () => {
 
   it('a push that stays on the page leaves the next write as it was', () => {
     mount().router().push('/orders?tab=b')
+    expect(lateWrite()).toBeNull()
+  })
+
+  it('the wait ends when the page arrives: coming back to the same page is not leaving it', () => {
+    const at = (pathname: string) => (
+      <PathnameContext.Provider value={pathname}>
+        <LeavingRouter>
+          <a href='/invoices' onClick={e => e.preventDefault()}>
+            Invoices
+          </a>
+        </LeavingRouter>
+      </PathnameContext.Provider>
+    )
+    const { rerender, getByText } = render(at('/orders'))
+    fireEvent.click(getByText('Invoices'))
+    expect(lateWrite()).toEqual({ __NA: true })
+    for (const pathname of ['/invoices', '/orders']) {
+      window.history.replaceState({ __NA: true }, '', pathname)
+      rerender(at(pathname))
+    }
     expect(lateWrite()).toBeNull()
   })
 

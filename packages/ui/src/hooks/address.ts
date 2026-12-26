@@ -13,6 +13,9 @@ export const appUrl = (href: string) =>
 /** The page a navigation to another one started from, while that one loads */
 let leavingFrom: string | null = null
 
+/** The user is on the way to another page: only a push (a newer choice) may cancel that */
+export const isLeaving = () => leavingFrom === window.location.pathname
+
 /** A link or `router.push` to `pathname` started (or, without one, the wait is over) */
 export function setLeaving(pathname?: string) {
   const from = window.location.pathname
@@ -29,14 +32,20 @@ export function clickedLink(e: MouseEvent): HTMLAnchorElement | null {
 
 const onClick = (e: MouseEvent) => setLeaving(clickedLink(e)?.pathname)
 
+let watchers = 0
 /**
- * Watches the links while a hook that writes the address is mounted. In the capture phase: the
- * same click may also close the dialog the link is in.
+ * Watches the links while `LeavingRouter` is mounted (from the first load: the user may click before
+ * the list that writes the address is there) or, in an app without it, a hook that writes the
+ * address. In the capture phase: the same click may also close the dialog the link is in.
  */
 export function trackLeaving(): () => void {
-  leavingFrom = null
-  window.addEventListener('click', onClick, true)
-  return () => window.removeEventListener('click', onClick, true)
+  if (watchers++ === 0) {
+    leavingFrom = null
+    window.addEventListener('click', onClick, true)
+  }
+  return () => {
+    if (--watchers === 0) window.removeEventListener('click', onClick, true)
+  }
 }
 
 /** Next patches the history in an effect: the effects of the page's first load run before it */
@@ -45,7 +54,7 @@ export const nextFollowsHistory = () => Object.hasOwn(window.history, 'pushState
 export function writeAddress(url: URL, { push = false }: { push?: boolean } = {}) {
   // A late write (a debounced search, a dialog closing) must not cancel the link the user clicked:
   // it goes to the entry they are leaving, unseen by Next. A push is the user's newer choice.
-  const leaving = !push && leavingFrom === window.location.pathname
+  const leaving = !push && isLeaving()
   if (push) leavingFrom = null
   // Before the patch, Next's state has to stay in the entry, or Back does nothing there
   const state: unknown = leaving || !nextFollowsHistory() ? window.history.state : null

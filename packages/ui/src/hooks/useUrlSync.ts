@@ -2,7 +2,7 @@
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { useCallback, useLayoutEffect } from 'react'
-import { nextFollowsHistory, trackLeaving, writeAddress } from './address'
+import { isLeaving, nextFollowsHistory, trackLeaving, writeAddress } from './address'
 import { leave } from './leave-guard'
 
 export interface UrlWriteOptions {
@@ -111,14 +111,18 @@ export function useUrlSync() {
       const url = new URL(window.location.href)
       url.search = query
       leave(url, () => {
+        // On the way to another page the router would cancel that: only the address is written, and
+        // what was in flight is off already
+        const quiet = !!options?.replace && isLeaving()
         // Next drops a navigation in flight when the address changes, by the router
         // or not: this write already carries its params, so it goes the same way.
         const shallow =
-          options?.shallow &&
-          nextFollowsHistory() &&
-          !inFlight.some(w => w.router)
+          quiet ||
+          (options?.shallow &&
+            nextFollowsHistory() &&
+            !inFlight.some(w => w.router))
         // If that one was a push (a tab), this one has to add its history entry, or Back skips it.
-        const push = !options?.replace || inFlight.some(w => w.push)
+        const push = !options?.replace || (!quiet && inFlight.some(w => w.push))
         // Back to the committed URL: nothing will land, only what was in flight is off
         inFlight =
           query === (landed?.query ?? searchParams.toString())

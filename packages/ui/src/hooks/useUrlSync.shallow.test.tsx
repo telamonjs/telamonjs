@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { LeavingRouter } from '../providers/LeavingRouter'
 import { useUrlSync } from './useUrlSync'
 
 const next = vi.hoisted(() => {
@@ -268,6 +269,54 @@ describe('useUrlSync: shallow writes', () => {
       expect(address()).toBe('/invoices')
       await back()
       expect(address()).toBe('/orders?tab=a&search=acme')
+    })
+
+    it.each([
+      ['the list (shallow)', SHALLOW],
+      ['a filter (router)', { replace: true }],
+    ])('%s mounts after the click, and what it writes does not cancel the link', async (_, options) => {
+      // As in an app: the provider is there from the first load, the list comes with its data
+      render(
+        <LeavingRouter>
+          <Link />
+        </LeavingRouter>
+      )
+      fireEvent.click(screen.getByText('Invoices'))
+      const { list } = setup()
+      act(() => list.current.setParam('sortBy', 'code', options))
+      await settle()
+      expect(next.pending?.href).toBe('/invoices')
+      expect(address()).toBe('/orders?tab=a&sortBy=code')
+      land()
+      await back()
+      expect(list.current.getParam('sortBy')).toBe('code')
+    })
+
+    it('a late filter does not cancel the link clicked while a tab was loading', async () => {
+      render(<Link />)
+      const { tabs, list } = setup()
+      act(() => tabs.current.setParam('tab', 'b'))
+      fireEvent.click(screen.getByText('Invoices'))
+      act(() => list.current.setParam('kind', 'x', { replace: true }))
+      await settle()
+      expect(next.pending?.href).toBe('/invoices')
+    })
+
+    it('a link the app cancelled: the next click ends the wait, and the writes are followed', async () => {
+      render(
+        <LeavingRouter>
+          <a href='/invoices' onClick={e => e.preventDefault()}>
+            Preview
+          </a>
+          <button>Sort</button>
+        </LeavingRouter>
+      )
+      fireEvent.click(screen.getByText('Preview'))
+      const { list } = setup()
+      fireEvent.click(screen.getByText('Sort'))
+      act(() => list.current.setParam('sortBy', 'code', SHALLOW))
+      await settle()
+      expect(list.current.getParam('sortBy')).toBe('code')
     })
 
     it('the dialog the link is in closes with the same click: the link still arrives', async () => {
