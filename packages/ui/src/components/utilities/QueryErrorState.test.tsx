@@ -39,7 +39,7 @@ describe('QueryErrorState', () => {
     it('says when the last try was, only with `errorAt`', () => {
       const { rerender } = render(<QueryErrorState error='x' errorAt={0} />)
       expect(screen.queryByText(/Última tentativa/)).not.toBeInTheDocument()
-      rerender(<QueryErrorState error='x' errorAt={new Date(2026, 2, 1, 14, 32, 5)} />)
+      rerender(<QueryErrorState error='x' errorAt={new Date('2026-03-01T14:32:05-03:00')} />)
       expect(screen.getByText('Última tentativa às 14:32:05')).toBeInTheDocument()
     })
 
