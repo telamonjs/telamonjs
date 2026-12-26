@@ -14,7 +14,7 @@
   "dependencies": {
     "@hookform/resolvers": "4.1.3",
     "{{scope}}/shared": "workspace:*",
-    "@telamonjs/auth": "^1.13.0",
+    "@telamonjs/auth": "^1.13.1",
     "@telamonjs/permissions": "^1.7.1",
     "@telamonjs/ui": "{{uiVersion}}",
     "@tanstack/react-query": "^5.90.2",

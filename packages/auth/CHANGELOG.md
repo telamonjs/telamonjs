@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.1
+
+### Patch Changes
+
+- 7c344da: An empty `AUTH_SECRET` no longer hides `NEXTAUTH_SECRET` when a session token is encoded or decoded (`encodeSessionToken`, `decodeSessionToken`, `resolveTokenConfig`): the next one that has a value is used, as the guard already did.
+
 ## 1.13.0
 
 ### Minor Changes

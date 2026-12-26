@@ -1,5 +1,185 @@
 # Changelog
 
+## 1.82.0
+
+### Minor Changes
+
+- a989738: `<ListDefaultsProvider actionsHeader>` shows "Actions" over the actions column of every list, infinite and paginated, in the user's language. Without it nothing changes: only screen readers get the name of that column.
+- 209e6ba: `boxed: true` on a `boolean` field shows a bordered row: label and description at the left, switch at the right, and a click anywhere on it toggles. `<DialogDefaultsProvider boxedSwitches>` does it in every form of the app; a field's own `boxed` wins. Without either nothing changes.
+
+  Fixed on the way: the description of a `boolean` field is read by a screen reader and toggles the switch when clicked, and a `msg()` in it works in `WizardForm` and `ZustandForm`.
+
+- ff811d1: Columns and phone cards:
+
+  - `meta.align: 'left' | 'center' | 'right'` on a column aligns its header and its cells in `ListPage`, `DataTable`, `InfiniteList`, `VirtualDataTable` and `SubList` (`listFields`). `'right'` also gives the figures one width, and puts the sort arrow before the text.
+  - `actionsConfig.display.mobileFullWidth` makes the action that `maxInlineMobile` keeps on the card as wide as the card. It can be set for the whole app in `ListDefaultsProvider`.
+
+  **The default changes**: a value too long for a phone card (infinite list, `DataTable`, `SubList`) goes to more lines instead of being cut with an ellipsis. Cards with long texts are taller; to keep a text on one line, return `<div className='truncate'>` from the column's `cell`.
+
+- e82bc1b: A question before saving, only for some values: `dialogs.edit.confirmSave: (values, item) => ({ title, description, confirmText }) | null` and `dialogs.create.confirmSave: values => ...`.
+
+  It runs after the validation and before the request, with every submit button (`submitActions` too). Confirming saves; Cancel sends nothing and leaves the form as it was, with the focus back on the button. The question is a `ConfirmActionDialog`, so it follows the app's `confirmHeader`. `EditDialog` and `CreateDialog` have the same prop, and `AdminForm`, `EditForm` and `CreateForm` take `confirmSave: values => ...`. New types: `ConfirmSaveConfig` and `EditDialogConfig`.
+
+- d53a5d1: **The default changes**: texts that were under 4.5:1 are now over it, in light and dark.
+
+  - Grey text on an open, selected or hovered row, in a neutral `StatusBadge`, in the selection bar and on the idle side of Work / Configure is darker (`text-foreground/70`).
+  - Error messages, the `*` of a required field and destructive menu items are `text-red-700 dark:text-red-400`, no longer `text-destructive`, which is a background color and could not be read on a dark one.
+  - The confirm button is `bg-red-600` or `bg-green-700`, one step darker. A destructive `Button` gets darker under the pointer, not lighter.
+
+  **What an app has to copy.** The color of a filled button is the app's own token. In your `globals.css`, light mode (`:root`):
+
+  ```css
+  --destructive: 0 72.2% 50.6%; /* was 0 84.2% 60.2%: "Delete" had 3.6:1 */
+  --muted-foreground: 215.4 16.3% 44%; /* was 46.9%: 4.34:1 on --muted */
+  ```
+
+  With a light `--primary` (white text under 5:1), the button gets too light under the pointer: set the new `--primary-hover` to a darker one, in the same format. Without it the hover is as before.
+
+  `@telamonjs/ui/styles` and new apps have the two values already.
+
+- 3b792c0: `dialogs.create.renderContent: ({ close, created }) => <Flow />` puts content of the app in the create dialog, in place of the form: for a create that is a small flow of its own (find a person, then fill).
+
+  The frame, the title or rich header, `urlParam`, `maximizable`, `permissions.create` and the question about unsaved changes (with `useDialogDirty` inside) are the library's. There is no footer, and neither `form` nor `mutations.create` is needed, so a `ReadOnlyCrudConfig` takes it too. `await created()` closes the dialog and refreshes the list, without a message; `close()` is Cancel. `CreateDialog` has the same prop. New type: `CreateDialogContentApi`.
+
+  In types only: `dialogs.create.renderContent` had the signature of the view dialog, `(item) => ...`, and was never called.
+
+- b304f93: The exported CSV can separate its fields with `;`, which opens in columns in an Excel whose decimal mark is the comma: `list.exportDelimiter: ';'` in one list, `<ListDefaultsProvider exportDelimiter=';'>` for every export menu, `delimiter` in `ExportMenu` and `exportToCSV`. The default is still `,`. Numbers are written with a point as before: give a column a `meta.exportFormat` for another text. New type `CsvDelimiter`.
+- b80c0b2: `DetailHeader` takes `error`, the one of the query: when the record failed to load, the title says so instead of "Loading...". Pass it beside `item`: `<DetailHeader item={data ?? null} error={error} … />`. The dialogs with a function `title` do this already.
+- 8868acb: `useDialogDirty(dirty)`: a form of your own inside a library dialog (a section of `ViewPortalDialog`, `renderContent` of `ViewDialog`, a field of the create and edit dialogs) says that it holds unsaved changes, and the dialog asks "discard changes?" before they are lost: X, Esc, a click outside, "Close", "Edit", another section, previous and next, a link, Back, closing the tab.
+
+  - The dialog asks while any of the components that call it is dirty. One that says `false`, or leaves the screen, clears only its own mark.
+  - Pass `false` once saved. A `router.push` right after it does not ask.
+  - `ViewDialog` has the same guard as the other dialogs now. Without `useDialogDirty` in its content nothing changes.
+  - Outside a dialog it does nothing: there it is `useUnsavedChangesGuard({ page: true })`.
+
+- d6e7c96: Two options for the look of a rich dialog header, which needed CSS of the app before:
+
+  - `headerConfig.stats.position: 'below'` puts the stats on a line under the title, in `stats.columns` equal columns. Default: `'beside'`, as before.
+  - `headerConfig.iconStyle: 'plain'` shows the icon in its color without the filled circle. Default: `'circle'`, as before.
+
+  `<DialogDefaultsProvider headerStatsPosition='below' headerIconStyle='plain'>` sets them for the app.
+
+  **The default changes** in one point: an icon given by name to a dialog header, a stat, a form section, an empty list, a `ListNotice` or a card is looked up in the app's `setIconResolver` first, as in the menus. Before, only Lucide's own names were found there, so the app's icons showed as a circle; a name in both is now the app's.
+
+- be9f990: The `description` of a form field can be a function of the form's values: `description: values => (values.type === 'monthly' ? msg('orders.dueMonthly') : undefined)`. It follows what is typed, only that field renders again, and a screen reader reads the text of the moment. In `AdminForm` and every form over it, `WizardForm`, `BaseForm` and `ZustandForm`.
+
+  Code of yours that reads `field.description` as a text now has to deal with the function.
+
+- b8d1eec: The Save button of a form that is the page can sit in the page header: `formId='order-form' hideButtons` on `AdminForm`, `EditForm` or `CreateForm`, and `<Button type='submit' form='order-form' loading={save.isPending}>` in the `actions` of `AdminHeader` or `DetailHeader`. The recipe is in the form pattern of the docs.
+
+  **The default changes**: `hideButtons` also hides Cancel and the submit button of a form with tabs, where it did nothing (`EditForm` has tabs by default). Previous and Next stay, and on a phone the bar goes away.
+
+- 4526b9b: - **The default changes:** with `useTabs`, a form section hidden by `visibleWhen` takes its tab away, and so does one with no field to show (all hidden, or `editOnly` in a create form). Before, the tab stayed and opened a hidden or empty section. When the open tab goes, the first one opens; the steps, the dots, "Next" and the jump to the tab with an error count only the tabs on screen.
+  - `badgeTone` on a `TabItem` (`ContentTabs`, `AdminTabs`, `ContentPortal`) colors the count of the tab: `'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'`.
+- 0c7441c: - **The default changes:** a `ListPage` that failed to load says when it last tried ("Last try at 14:32:05"), so that a click on "Try again" that fails again is seen to have tried. `QueryErrorState`, `DataTable` and `InfiniteList` show the same with `errorAt` (the query's `errorUpdatedAt`); without it they are as before.
+  - `EmptyState` takes `actionIcon`, the icon of its button: "+" as before when left out, `null` for none.
+
+  For the tests of an app: an empty `ListPage` shows two create buttons with the same name, the one of the toolbar and the one of the empty state (the second came in 1.75). Find the first by its test id, `toolbar-add-button`.
+
+- 1560f14: `toolbar.showColumns`: a "Columns" button on infinite, embedded and reorderable lists, where the user hides columns, as the paginated table already had. A hidden column leaves the table, the cards of a phone and the exported file. In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ showColumns: true }}>`).
+
+  - The choice is kept per table (`tableId`) while the app is open, in the same place as the paginated table's.
+  - `enableHiding: false` keeps a column out of the chooser. The selection and the actions always show; `meta.exportOnly` columns are always exported.
+
+- 70dada3: `ListPage` needs less around the create button and for lists that only read:
+
+  - `list.onAdd` is what the create button does (toolbar and empty state) instead of opening `dialogs.create`: go to a page, open your own dialog. The button shows without `dialogs.create`; `permissions.create` still hides it.
+  - `list.emptyAction` replaces the create button of a list with no rows (`null` for nothing there). With a search or filter active, "Clear search and filters" stays.
+  - `ReadOnlyCrudConfig<T>` is the config of a list that only reads, without `form` and `mutations`. `ListPage` and `withScope` take it. `CrudConfig` still promises `mutations`, so code that reads `config.mutations.getForView` keeps compiling.
+  - `ListPageProps` is exported.
+
+- 04590d7: `list.statusBar` chooses what the bar under an infinite (or reorderable) list shows: `count: false` hides "100 of 129 items", `allLoaded: false` hides "All items loaded", and `separator: true` puts a line between the count and `footerContent` that goes away when `footerContent` wraps to a line of its own. For every list: `<ListDefaultsProvider statusBar={{ allLoaded: false, separator: true }}>`, field by field under the list's own. `InfiniteList` takes the same `statusBar`.
+- c1741e2: Lists, small ones:
+
+  - `list.onExport` also gets `visibleColumns`, the ids of the columns on the screen, in order: `onExport: ({ params, visibleColumns }, format) => …`.
+  - `confirmDialog` of a bulk action takes `icon`, `iconColor` and `subtitle`, as the one of a row action does.
+  - `SelectGroup` and `SelectLabel` are exported by the root.
+  - **The default changes**: the export of `DataTable` leaves out the columns hidden in its column chooser, as the one of `ListPage` does.
+  - **The default changes**: a text typed in the "Filters" panel is applied when the panel is closed with Esc or a click outside. Without `toolbar.filtersMenu` it was lost.
+  - **The default changes**: `DataTable enableRowSelection` selects. Without `enableSelection`, its checkboxes did nothing.
+  - **The default changes**: a destructive action is red in the "⋯" menu of a row and of the bulk bar, the delete of the list included.
+
+- 3067c2f: **The default changes**, on a phone only (below 768px): controls have 44 px to touch, and fields have text that iOS does not zoom into.
+
+  - The footer buttons of forms, wizards, confirmations, the view and portal dialogs and the Filters sheet are 44 px high (40 before).
+  - The X of a dialog, a sheet and a filter chip, a switch, the "⋯" of a card, "Clear filters" and the buttons in a dialog header's `actions` keep their drawing and get a 44 px touch area. Areas do not overlap: the header's actions and the lines of filter chips are further apart for that.
+  - The page buttons of a paginated table are 44 px high and 36 px wide to touch.
+  - The search of the selectors, `Command`, `HelpDrawer`, sub-lists, the dashboard header and the queue screens, and the text of `RichTextEditor`, have 16 px on a phone. On a desktop, the search of `PopoverSelector` and `HelpDrawer` keeps the 14 px it was already drawn with.
+
+  `Button` keeps its sizes.
+
+- 4cad962: A sixth status tone, `'purple'`, wherever a `StatusTone` goes: badges, dots, notices, counts of the menu, tabs and toolbar buttons, `Progress` and cards, and the `tones` of a module definition. For a state that is none of the others, such as "in review".
+
+  `STATUS_TONE_BADGE`, `STATUS_TONE_DOT` and `STATUS_TONE_CARD_COLOR` have it already. A map of your own over **every** tone needs one more line to compile. In a `Record<StatusTone, string>` of classes:
+
+  ```ts
+  purple: 'border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-900 dark:text-purple-100',
+  ```
+
+  (or `purple: STATUS_TONE_BADGE.purple`, `purple: STATUS_TONE_DOT.purple`). A map from your own values to a tone, such as `Record<OrderStatus, StatusTone>`, compiles as it is.
+
+- 4d7f0bd: `AdminShell`, rail layout, below `lg`: `navigation.drawer: 'list'` turns the drawer into one list, each area a heading that opens in place with its `items` and then its `configItems`, the area of the page open. `navigation.drawerFooter` puts content (the user and their menu) at the bottom of the drawer, in either form. Without them the drawer is as before.
+- 1ed4889: `AdminShell`, rail layout:
+
+  - `navigation.logoText` writes a name beside the logo in the top bar and in the drawer. The image is then decorative, so the name is read once. It starts at the left of its block, ends in "…" when it does not fit, and goes away while the panel is collapsed.
+  - `navigation.collapsed` and `navigation.onCollapsedChange` collapse the panel from the app, for a page that wants the width. With `collapsed: undefined` the panel is as the person left it.
+
+- f2be2b2: The rich text editor uploads images: with `onUploadImage: (file) => Promise<string>` (on `RichTextEditor`, `RichTextEditorLazy` and the `richtext` field) the toolbar button opens the files, and images can be pasted and dropped, several at once. The text stays free meanwhile, and a failure is told in a toast. `accept` and `maxSize` are the ones of `FileUpload`. A `blob:` address of an image passes the sanitizer.
+
+  Its `ref` has `insertText` and `insertHtml`, for what the app inserts at the cursor.
+
+  **The default changes**: the placeholder shows (it never did), in the language of the app when there is none; and the address of a link or image is asked in a small box, in the three languages, instead of `window.prompt`. The box also removes a link, completes `acme.com` to `https://acme.com` and refuses `javascript:`. With nothing selected the address becomes the text of the link.
+
+- b2fd728: The row "⋯" menu can be read better:
+
+  - `separatorBefore: true` on an action starts a group. The separator is never first, last or doubled when a row hides the actions around it.
+  - `tooltip: { content, showWhenDisabled: true }` on a disabled action now shows its text under the label in the menu, and screen readers announce it: the arrow keys reach the item, which does nothing and leaves the menu open. A standard action without a `label` keeps its name ("Edit") above the reason. Before, the menu did not show it at all.
+  - `tooltip` as a function of the row may return a message (`msg()`) or a `{ content, showWhenDisabled }`, not only a string: the reason can be the row's own.
+
+  **The default changes**: the text of a row action no longer grows when the pointer is over it.
+
+- a0fd9a9: New entry point `@telamonjs/ui/testing`, for the tests of an app: `submittedValues(config.form, typed)` answers what the form hands to `onSubmitValues` (`{ values }`), or the message of each field when it does not send (`{ errors }`). It runs the code of `AdminForm`'s own submit (conversions of the schema, fields hidden by `visibleWhen`, untouched switches, date limits) without a DOM and without Next.js.
+- e315c88: `toolbar.filtersMenu`: on a phone, one "Filters" button holds every filter of a `ListPage`, the status buttons too, in a sheet that ends with "Clear" and "Show 42 results". In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ filtersMenu: true }}>`).
+
+  - A choice applies at once, with one request: the number is the total of the list and follows it while the sheet is open. Closing the sheet without the button keeps what was chosen, the text still being typed in a filter included.
+  - The active status, no longer in sight, shows as a chip under the bar and counts on the button.
+  - On a desktop the status buttons stay in the row and the "Filters" panel gets the same two buttons.
+  - A test that clicked `filter-button-<value>` on a phone opens the sheet first (`list-filters-trigger`); the option there is `list-filter-option-<key>-<value>`.
+
+- a1bc8c0: `toolbar.search.width` sets how wide the search of a `ListPage` toolbar is on a desktop: `'md'` (as today), `'lg'`, or `'fill'` for all the free space of the row. In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ search: { width: 'lg' } }}>`). The search gives the extra width back before any button of the row moves into a menu.
+- 3865422: The title of a page that is only a list can sit in the list's own row, with no `AdminHeader` above it: `list.toolbar.title`, with `icon` and `titleAddon` (the app's own `titleAddon` of `AdminHeaderDefaultsProvider` applies too). It is the `h1`, or an `h2` in an `embedded` list, and does not show in a section, where the tab names the list. A long title ends in an ellipsis before any other control collapses, and below `lg` it has a line of its own.
+
+  `toolbarEnd` on `ListPage` puts a control of the app at the end of the row, after refresh, the "⋯" menu and the create button.
+
+- 8f361f8: `ZustandForm` follows the other forms: `onDirtyChange` for the guard of a page (`useUnsavedChangesGuard({ page: true })`), and `buttonIcons`, by default the app's (`DialogDefaultsProvider`).
+
+  **The default changes**: a dialog of the library with a `ZustandForm` in it asks before what was typed and not saved is lost, and the form drops the icons of Cancel and submit in an app with `buttonIcons={false}`.
+
+### Patch Changes
+
+- 63a8d7c: An `AlertDialog` or a `ConfirmActionDialog` that is open when the page loads no longer causes a hydration error, after which React drew the whole page again.
+- 4abf387: Classic menu (`ModernSidebar`): the item of the current page has `aria-current="page"` and the section that holds it `aria-current="true"`. A section is no longer lit by an address that only starts the same (`/orders-old` lit the section of `/orders`).
+- a693907: A `CreateForm` (or `AdminForm`) returned by `dialogs.create.renderContent` sits in the dialog as the library's own form does: its footer is the bottom of the dialog, with no strip under it, and on a phone the form that is the whole content fills the screen with one padding, not two.
+- 6eeaf05: In an `AdminForm`, the error of a field is read with its control: `aria-describedby` pointed at an id nobody had. The help text (`description`) of `relationship`, `multiselect`, `time`, `fileupload` and `richtext` is linked to the control too, and `Combobox`, `MultiSelect`, `TimePicker`, `FileUpload` and `RichTextEditor` take `aria-describedby`.
+- 6cfc113: A click on the label above a field goes to the field, in every field type of `AdminForm`, `WizardForm` and `ZustandForm`: before, only `file` and an app's own field with the name as its `id` got it. It focuses and nothing more (a switch does not turn, a list does not open), and stays in its own form when the page has another one with the same field. The `time` and `fileupload` fields say their label to a screen reader (`TimePicker` and `FileUpload` take `aria-label`).
+- 6c9681d: Names that only a screen reader reads were always in English. They now follow the language of the app: the search, clear, columns, refresh and add buttons and the pages of `DataTable`, the input of `FileUpload`, the `Breadcrumb` primitive and the buttons of `Carousel`.
+
+  **The default changes**: a test that finds one of them by its English name in an app in another language needs the new name. In English a few change too: "Page 2" is "Page 2 of 5", "Refresh data" is "Refresh", "Add new item" is "Add", "Search table" is the placeholder of the search. "Show filters" is the visible text "Filters", with `aria-expanded`.
+
+- a577bb2: `AdminForm`: a rule between fields without a `path` (`schema.refine(check, 'The end is before the start')`) shows its message above the footer, where a failed submit shows its own, in tabs too. The form did not submit and said nothing. The alert is announced by a screen reader, and that of the previous submit goes away when a field blocks the next one.
+- b40257b: A list that mounts right after the user clicks a link no longer cancels that navigation. The list writes its defaults (sort, filters) in the address when it mounts, and a mount between the click and the arrival of the new page replaced the navigation in flight: the click seemed to do nothing. While a navigation is under way, `useUrlSync` writes made with `replace` now go to the address only, without asking the router.
+- b9c28a2: An open "⋯" menu no longer closes by itself. The row menu of `ListPage`, `DataTable`, `InfiniteList` and `SubList`, and the confirmation opened from it, stay open when the config is rebuilt (a query that arrives, a count that refreshes). The selection checkboxes and the sort buttons of `SubList` keep the focus too. In `DetailHeader`, the open menu of a `HeaderAction` stays when late stats or badges make the row too narrow: the action moves to "More actions" after the menu closes.
+- 47e76e5: `RichTextEditor`: the toolbar follows the cursor. Bold, headings, lists, links and undo light up as the cursor moves and as a format is turned on, not only after something is typed, and screen readers hear them as pressed.
+- 4af45c3: A rule between fields (`refine`/`superRefine`, "the end is after the start") runs in the browser also when a field hidden by `visibleWhen` fails the schema: zod skipped it, and the form was sent with the wrong dates. A complaint with no message under a field on screen (no `path`, or the `path` of a field that is not in the form) does not block, and neither does a rule that throws on the empty hidden field.
+- db414e5: Four small fixes in lists:
+
+  - The box of the column chooser is as wide as its texts ask (200 to 320 px), so its title no longer wraps in tight lines.
+  - The native checkboxes of the column choosers and of "save view" are dark in the dark theme.
+  - **The default changes**: the default phone card of `DataTable` leaves out a column hidden in "Columns", and the next one takes its place. It drew the first four whatever was hidden. Your own `cardComponent` is not touched.
+  - An inline Edit, View or Delete button that is off, has no label and has a tooltip with `showWhenDisabled` keeps its own accessible name ("Delete Acme"), with the reason as its description. It was named by the reason, as if "Already invoiced" were an action.
+
+- 1c2e6a1: The steps of a `wizard` field show the `description` of every field, as the rest of the form does: only the switches did, and the others pointed a screen reader to a text that was not there. The error of a nested field (`person.name`) shows under it too, instead of only blocking "Next".
+
 ## 1.81.1
 
 ### Patch Changes

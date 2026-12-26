@@ -1,5 +1,54 @@
 # Changelog
 
+## ui 1.82.0, cli 1.34.0, auth 1.13.1 (2026-12-26)
+
+**Read before updating.** What an app may have to do:
+
+- **Copy two colors.** In your `globals.css`, light mode: `--destructive: 0 72.2% 50.6%` and `--muted-foreground: 215.4 16.3% 44%`, if you still have the values of the template (`0 84.2% 60.2%` and `46.9%`). White on the old red and grey on grey were under the 4.5:1 of the accessibility guidelines. With a light `--primary`, set the new `--primary-hover` to a darker one.
+- **A type error on a map over every `StatusTone`**: there is a sixth tone, `purple`. Add `purple: STATUS_TONE_BADGE.purple` (or the class of your map).
+- **`field.description` can be a function**: code of yours that reads it as a text has to deal with it.
+- **Update the ui before you run `telamonjs generate module` again**: the detail page it writes passes `error` to `DetailHeader`.
+
+What changes without a setting:
+
+- **Forms that refuse more.** A rule between fields (`refine`, `superRefine`) also runs when a hidden field fails the schema, and one without a `path` shows its message above the footer. Before, the form was sent with the wrong values, or did not submit and said nothing.
+- **Forms with tabs.** A section that is hidden or has no field loses its tab. `hideButtons` hides Cancel and the submit button there too.
+- **A dialog with a `ZustandForm` asks before unsaved changes are lost.**
+- **The rich text editor** shows its placeholder, and asks the address of a link or image in a box of its own, no longer in `window.prompt`.
+- **Phones.** The main controls have 44 px to touch and the search fields 16 px of text, so iOS does not zoom. A long value on a card wraps instead of being cut.
+- **Colors.** Error texts, the `*` of a required field and destructive items of the "⋯" menus are `red-700` (`red-400` on dark). Grey text on a tinted row is darker, and so are the confirm buttons.
+- **Icons by name** in dialog headers, stats, form sections and cards come from the app's `setIconResolver` first.
+- **`DataTable`**: the export and the default phone card leave out hidden columns, and `enableRowSelection` alone selects.
+- **A text typed in the "Filters" panel** is applied when the panel is closed with Esc or a click outside.
+- **Tests.** Accessible names of `DataTable`, `FileUpload`, `Breadcrumb` and `Carousel` follow the language of the app ("Page 2" is "Page 2 of 5"). An empty list has two create buttons with the same name: use the test id `toolbar-add-button`.
+
+Lists:
+
+- `@telamonjs/ui` toolbar: `toolbar.title`, `icon` and `titleAddon` put the page title in the row of the list, `toolbarEnd` a control at its end, `search.width` sets the search, `showColumns` adds the column chooser to infinite lists, `filtersMenu` puts every filter in one sheet on a phone.
+- `@telamonjs/ui` `list.onAdd`, `list.emptyAction`, `list.statusBar`, `list.exportDelimiter`, `ReadOnlyCrudConfig`, `meta.align`, `visibleColumns` in `onExport`, `<ListDefaultsProvider actionsHeader>`.
+- `@telamonjs/ui` row menu: `separatorBefore`, and the reason of a disabled action (`tooltip` with `showWhenDisabled`, also as a function of the row) is read under its label. An open menu no longer closes when the config is rebuilt.
+- `@telamonjs/ui` a list that mounts right after a click on a link no longer cancels that navigation. A failed list says when it last tried.
+
+Forms and dialogs:
+
+- `@telamonjs/ui` `useDialogDirty(dirty)`: a form of your own inside a library dialog gets the question about unsaved changes.
+- `@telamonjs/ui` `confirmSave` asks before saving only for some values; `dialogs.create.renderContent` puts a flow of your own in the create dialog; `formId` lets the Save button sit in the page header.
+- `@telamonjs/ui` `boxed` switches, `description` as a function of the values, `headerConfig.stats.position` and `iconStyle`, `badgeTone` on tabs.
+- `@telamonjs/ui` `RichTextEditor` uploads images (`onUploadImage`), and its `ref` inserts text at the cursor. The toolbar follows the cursor.
+- `@telamonjs/ui` errors and help texts are read by a screen reader with their field, and a click on a label goes to its field.
+- `@telamonjs/ui` new entry point `@telamonjs/ui/testing`: `submittedValues(config.form, typed)` tests what a form sends, without a DOM.
+
+Shell:
+
+- `@telamonjs/ui` rail layout: `navigation.drawer: 'list'`, `drawerFooter`, `logoText`, `collapsed` and `onCollapsedChange`.
+- `@telamonjs/ui` `DetailHeader` takes `error` and says that the record failed to load. The classic menu has `aria-current`.
+
+CLI and auth:
+
+- `@telamonjs/cli` `spec.remove` in a definition says how the generated specs delete a row; `generate module` names what a deleted definition left behind; an error at the end of a generated spec is seen. `int-harness.ts` is yours: the cli changelog has the two lines to change by hand.
+- `@telamonjs/cli` new apps: one account per email whatever its capitals, a 409 when two requests take the same email, and MySQL (search, and a clear refusal of what Prisma does not have there). To adopt the new sign-in, put the stored emails in lower case first: the SQL is in the cli changelog.
+- `@telamonjs/auth` an empty `AUTH_SECRET` no longer hides `NEXTAUTH_SECRET` in the session token.
+
 ## ui 1.81.1 (2026-12-26)
 
 - `@telamonjs/ui` **a form with a hidden field that the schema requires sends the other fields converted by the schema.** With `visibleWhen` hiding a required field (the parent of a record created inside its detail page, a form with modes), they went out as typed: a price kept in cents went out in its main unit, and a number or a date as text. Since the first version. If you made up for it in the app (a second `schema.parse` before the request, a multiplication), take that out, or the value is converted twice. Records saved through such a form are worth a look: a whole number passes the check of most APIs.

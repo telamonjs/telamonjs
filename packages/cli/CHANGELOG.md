@@ -1,5 +1,161 @@
 # Changelog
 
+## 1.34.0
+
+### Minor Changes
+
+- bf5b37b: `generate module` and `--check` name what a deleted definition left in the app, by file: its generated files, its Prisma model and the other side of its relations, and its lines in `app.module.ts`, the permission catalog, the menu and the parents' `tabs.ts`. A permission is named only when no other definition nor file of the API uses it.
+
+  Nothing is removed and the exit code does not change. If you kept the generated files of a definition you deleted on purpose, take their two header lines out and they are no longer named.
+
+- 4cad962: A sixth status tone, `'purple'`, wherever a `StatusTone` goes: badges, dots, notices, counts of the menu, tabs and toolbar buttons, `Progress` and cards, and the `tones` of a module definition. For a state that is none of the others, such as "in review".
+
+  `STATUS_TONE_BADGE`, `STATUS_TONE_DOT` and `STATUS_TONE_CARD_COLOR` have it already. A map of your own over **every** tone needs one more line to compile. In a `Record<StatusTone, string>` of classes:
+
+  ```ts
+  purple: 'border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-900 dark:text-purple-100',
+  ```
+
+  (or `purple: STATUS_TONE_BADGE.purple`, `purple: STATUS_TONE_DOT.purple`). A map from your own values to a tone, such as `Record<OrderStatus, StatusTone>`, compiles as it is.
+
+- d5cd3f4: `generate module`: `spec.remove` in a definition says how a row of the module is deleted after the generated specs, in every spec that creates one (its own, its parents' and its children's), instead of a `removers` entry written module by module in a preset. It is one expression with `api`, `id` and `tokens` in scope: `spec: { remove: 'api.prisma.invoice.deleteMany({ where: { id } })' }`.
+
+  With it, the module's own spec no longer calls DELETE as the writer: the service decides what DELETE answers, so that case and "refuses to delete a row that has ..." become one `it.todo` for the owned `<name>.spec.ts`. Use it when your service refuses DELETE. An entry set in the `spec.setup` slot of a preset still works and wins over `spec.remove`. Definitions without it generate the same files.
+
+### Patch Changes
+
+- a989738: `<ListDefaultsProvider actionsHeader>` shows "Actions" over the actions column of every list, infinite and paginated, in the user's language. Without it nothing changes: only screen readers get the name of that column.
+- 209e6ba: `boxed: true` on a `boolean` field shows a bordered row: label and description at the left, switch at the right, and a click anywhere on it toggles. `<DialogDefaultsProvider boxedSwitches>` does it in every form of the app; a field's own `boxed` wins. Without either nothing changes.
+
+  Fixed on the way: the description of a `boolean` field is read by a screen reader and toggles the switch when clicked, and a `msg()` in it works in `WizardForm` and `ZustandForm`.
+
+- ff811d1: Columns and phone cards:
+
+  - `meta.align: 'left' | 'center' | 'right'` on a column aligns its header and its cells in `ListPage`, `DataTable`, `InfiniteList`, `VirtualDataTable` and `SubList` (`listFields`). `'right'` also gives the figures one width, and puts the sort arrow before the text.
+  - `actionsConfig.display.mobileFullWidth` makes the action that `maxInlineMobile` keeps on the card as wide as the card. It can be set for the whole app in `ListDefaultsProvider`.
+
+  **The default changes**: a value too long for a phone card (infinite list, `DataTable`, `SubList`) goes to more lines instead of being cut with an ellipsis. Cards with long texts are taller; to keep a text on one line, return `<div className='truncate'>` from the column's `cell`.
+
+- e82bc1b: A question before saving, only for some values: `dialogs.edit.confirmSave: (values, item) => ({ title, description, confirmText }) | null` and `dialogs.create.confirmSave: values => ...`.
+
+  It runs after the validation and before the request, with every submit button (`submitActions` too). Confirming saves; Cancel sends nothing and leaves the form as it was, with the focus back on the button. The question is a `ConfirmActionDialog`, so it follows the app's `confirmHeader`. `EditDialog` and `CreateDialog` have the same prop, and `AdminForm`, `EditForm` and `CreateForm` take `confirmSave: values => ...`. New types: `ConfirmSaveConfig` and `EditDialogConfig`.
+
+- d53a5d1: **The default changes**: texts that were under 4.5:1 are now over it, in light and dark.
+
+  - Grey text on an open, selected or hovered row, in a neutral `StatusBadge`, in the selection bar and on the idle side of Work / Configure is darker (`text-foreground/70`).
+  - Error messages, the `*` of a required field and destructive menu items are `text-red-700 dark:text-red-400`, no longer `text-destructive`, which is a background color and could not be read on a dark one.
+  - The confirm button is `bg-red-600` or `bg-green-700`, one step darker. A destructive `Button` gets darker under the pointer, not lighter.
+
+  **What an app has to copy.** The color of a filled button is the app's own token. In your `globals.css`, light mode (`:root`):
+
+  ```css
+  --destructive: 0 72.2% 50.6%; /* was 0 84.2% 60.2%: "Delete" had 3.6:1 */
+  --muted-foreground: 215.4 16.3% 44%; /* was 46.9%: 4.34:1 on --muted */
+  ```
+
+  With a light `--primary` (white text under 5:1), the button gets too light under the pointer: set the new `--primary-hover` to a darker one, in the same format. Without it the hover is as before.
+
+  `@telamonjs/ui/styles` and new apps have the two values already.
+
+- 3b792c0: `dialogs.create.renderContent: ({ close, created }) => <Flow />` puts content of the app in the create dialog, in place of the form: for a create that is a small flow of its own (find a person, then fill).
+
+  The frame, the title or rich header, `urlParam`, `maximizable`, `permissions.create` and the question about unsaved changes (with `useDialogDirty` inside) are the library's. There is no footer, and neither `form` nor `mutations.create` is needed, so a `ReadOnlyCrudConfig` takes it too. `await created()` closes the dialog and refreshes the list, without a message; `close()` is Cancel. `CreateDialog` has the same prop. New type: `CreateDialogContentApi`.
+
+  In types only: `dialogs.create.renderContent` had the signature of the view dialog, `(item) => ...`, and was never called.
+
+- b304f93: The exported CSV can separate its fields with `;`, which opens in columns in an Excel whose decimal mark is the comma: `list.exportDelimiter: ';'` in one list, `<ListDefaultsProvider exportDelimiter=';'>` for every export menu, `delimiter` in `ExportMenu` and `exportToCSV`. The default is still `,`. Numbers are written with a point as before: give a column a `meta.exportFormat` for another text. New type `CsvDelimiter`.
+- 8868acb: `useDialogDirty(dirty)`: a form of your own inside a library dialog (a section of `ViewPortalDialog`, `renderContent` of `ViewDialog`, a field of the create and edit dialogs) says that it holds unsaved changes, and the dialog asks "discard changes?" before they are lost: X, Esc, a click outside, "Close", "Edit", another section, previous and next, a link, Back, closing the tab.
+
+  - The dialog asks while any of the components that call it is dirty. One that says `false`, or leaves the screen, clears only its own mark.
+  - Pass `false` once saved. A `router.push` right after it does not ask.
+  - `ViewDialog` has the same guard as the other dialogs now. Without `useDialogDirty` in its content nothing changes.
+  - Outside a dialog it does nothing: there it is `useUnsavedChangesGuard({ page: true })`.
+
+- d6e7c96: Two options for the look of a rich dialog header, which needed CSS of the app before:
+
+  - `headerConfig.stats.position: 'below'` puts the stats on a line under the title, in `stats.columns` equal columns. Default: `'beside'`, as before.
+  - `headerConfig.iconStyle: 'plain'` shows the icon in its color without the filled circle. Default: `'circle'`, as before.
+
+  `<DialogDefaultsProvider headerStatsPosition='below' headerIconStyle='plain'>` sets them for the app.
+
+  **The default changes** in one point: an icon given by name to a dialog header, a stat, a form section, an empty list, a `ListNotice` or a card is looked up in the app's `setIconResolver` first, as in the menus. Before, only Lucide's own names were found there, so the app's icons showed as a circle; a name in both is now the app's.
+
+- be9f990: The `description` of a form field can be a function of the form's values: `description: values => (values.type === 'monthly' ? msg('orders.dueMonthly') : undefined)`. It follows what is typed, only that field renders again, and a screen reader reads the text of the moment. In `AdminForm` and every form over it, `WizardForm`, `BaseForm` and `ZustandForm`.
+
+  Code of yours that reads `field.description` as a text now has to deal with the function.
+
+- b8d1eec: The Save button of a form that is the page can sit in the page header: `formId='order-form' hideButtons` on `AdminForm`, `EditForm` or `CreateForm`, and `<Button type='submit' form='order-form' loading={save.isPending}>` in the `actions` of `AdminHeader` or `DetailHeader`. The recipe is in the form pattern of the docs.
+
+  **The default changes**: `hideButtons` also hides Cancel and the submit button of a form with tabs, where it did nothing (`EditForm` has tabs by default). Previous and Next stay, and on a phone the bar goes away.
+
+- cf23122: `generate module`: the detail page passes the error of its query to `DetailHeader`, so a record that failed to load says so instead of "Loading...". The generated page needs `@telamonjs/ui` >= 1.82.0: update the ui before you generate again.
+- 684eb50: `generate module`: an error at the end of a generated spec is no longer hidden. When the test users of the suite cannot be deleted (a row your code wrote points at them), `close()` of `int-harness.ts` says so, after closing the app and the Prisma client, and the suite fails naming it beside the rows that stayed. Before, the users were left in the database in silence.
+
+  `apps/api/test/int-harness.ts` is yours after the first run, so an app you already have keeps its `close()`: to get this, replace its body with the one of a new app. The specs change on the next `generate module`.
+
+- 26cd720: `generate module`: the generated specs run with the `.env` copied from `.env.example`, whose `NEXTAUTH_SECRET` is empty. Before, every case failed with "AUTH_SECRET or NEXTAUTH_SECRET must be defined". In an app you already have, `apps/api/test/int-harness.ts` is yours: change `process.env.NEXTAUTH_SECRET ??=` to `||=`.
+- 1560f14: `toolbar.showColumns`: a "Columns" button on infinite, embedded and reorderable lists, where the user hides columns, as the paginated table already had. A hidden column leaves the table, the cards of a phone and the exported file. In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ showColumns: true }}>`).
+
+  - The choice is kept per table (`tableId`) while the app is open, in the same place as the paginated table's.
+  - `enableHiding: false` keeps a column out of the chooser. The selection and the actions always show; `meta.exportOnly` columns are always exported.
+
+- 70dada3: `ListPage` needs less around the create button and for lists that only read:
+
+  - `list.onAdd` is what the create button does (toolbar and empty state) instead of opening `dialogs.create`: go to a page, open your own dialog. The button shows without `dialogs.create`; `permissions.create` still hides it.
+  - `list.emptyAction` replaces the create button of a list with no rows (`null` for nothing there). With a search or filter active, "Clear search and filters" stays.
+  - `ReadOnlyCrudConfig<T>` is the config of a list that only reads, without `form` and `mutations`. `ListPage` and `withScope` take it. `CrudConfig` still promises `mutations`, so code that reads `config.mutations.getForView` keeps compiling.
+  - `ListPageProps` is exported.
+
+- 04590d7: `list.statusBar` chooses what the bar under an infinite (or reorderable) list shows: `count: false` hides "100 of 129 items", `allLoaded: false` hides "All items loaded", and `separator: true` puts a line between the count and `footerContent` that goes away when `footerContent` wraps to a line of its own. For every list: `<ListDefaultsProvider statusBar={{ allLoaded: false, separator: true }}>`, field by field under the list's own. `InfiniteList` takes the same `statusBar`.
+- eef34f7: Apps on MySQL:
+
+  - The search of the users and roles lists works in new apps, and so does the one of `add admin audit`, `add admin parameters`, `generate crud` and `generate module`. The queries asked for `mode: 'insensitive'`, which the Prisma client of MySQL refuses at run time (`Unknown argument mode`) even when the types pass. They no longer do; the default collation of MySQL already ignores the case. **In an app on MySQL you already have**, remove `mode: 'insensitive'` from the `where` of `api/usuarios` and `api/roles` (or `modules/usuarios` and `modules/roles`), and run `generate module` again.
+  - `add admin invitations` stops before writing any file: its model keeps the roles in a `String[]` column, which Prisma does not have on MySQL.
+  - `generate module` stops the same way, naming the fields, for an enum with `multiple`, a list column in `server.fields` and a `unique.where`. A `datetime` is a plain `DateTime` there, without `@db.Timestamptz(3)`.
+
+  On PostgreSQL nothing changes.
+
+- f2be2b2: The rich text editor uploads images: with `onUploadImage: (file) => Promise<string>` (on `RichTextEditor`, `RichTextEditorLazy` and the `richtext` field) the toolbar button opens the files, and images can be pasted and dropped, several at once. The text stays free meanwhile, and a failure is told in a toast. `accept` and `maxSize` are the ones of `FileUpload`. A `blob:` address of an image passes the sanitizer.
+
+  Its `ref` has `insertText` and `insertHtml`, for what the app inserts at the cursor.
+
+  **The default changes**: the placeholder shows (it never did), in the language of the app when there is none; and the address of a link or image is asked in a small box, in the three languages, instead of `window.prompt`. The box also removes a link, completes `acme.com` to `https://acme.com` and refuses `javascript:`. With nothing selected the address becomes the text of the link.
+
+- b2fd728: The row "⋯" menu can be read better:
+
+  - `separatorBefore: true` on an action starts a group. The separator is never first, last or doubled when a row hides the actions around it.
+  - `tooltip: { content, showWhenDisabled: true }` on a disabled action now shows its text under the label in the menu, and screen readers announce it: the arrow keys reach the item, which does nothing and leaves the menu open. A standard action without a `label` keeps its name ("Edit") above the reason. Before, the menu did not show it at all.
+  - `tooltip` as a function of the row may return a message (`msg()`) or a `{ content, showWhenDisabled }`, not only a string: the reason can be the row's own.
+
+  **The default changes**: the text of a row action no longer grows when the pointer is over it.
+
+- a0fd9a9: New entry point `@telamonjs/ui/testing`, for the tests of an app: `submittedValues(config.form, typed)` answers what the form hands to `onSubmitValues` (`{ values }`), or the message of each field when it does not send (`{ errors }`). It runs the code of `AdminForm`'s own submit (conversions of the schema, fields hidden by `visibleWhen`, untouched switches, date limits) without a DOM and without Next.js.
+- e315c88: `toolbar.filtersMenu`: on a phone, one "Filters" button holds every filter of a `ListPage`, the status buttons too, in a sheet that ends with "Clear" and "Show 42 results". In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ filtersMenu: true }}>`).
+
+  - A choice applies at once, with one request: the number is the total of the list and follows it while the sheet is open. Closing the sheet without the button keeps what was chosen, the text still being typed in a filter included.
+  - The active status, no longer in sight, shows as a chip under the bar and counts on the button.
+  - On a desktop the status buttons stay in the row and the "Filters" panel gets the same two buttons.
+  - A test that clicked `filter-button-<value>` on a phone opens the sheet first (`list-filters-trigger`); the option there is `list-filter-option-<key>-<value>`.
+
+- a1bc8c0: `toolbar.search.width` sets how wide the search of a `ListPage` toolbar is on a desktop: `'md'` (as today), `'lg'`, or `'fill'` for all the free space of the row. In one list (`list.toolbar`) or in every one (`<ListDefaultsProvider toolbar={{ search: { width: 'lg' } }}>`). The search gives the extra width back before any button of the row moves into a menu.
+- 3865422: The title of a page that is only a list can sit in the list's own row, with no `AdminHeader` above it: `list.toolbar.title`, with `icon` and `titleAddon` (the app's own `titleAddon` of `AdminHeaderDefaultsProvider` applies too). It is the `h1`, or an `h2` in an `embedded` list, and does not show in a section, where the tab names the list. A long title ends in an ellipsis before any other control collapses, and below `lg` it has a line of its own.
+
+  `toolbarEnd` on `ListPage` puts a control of the app at the end of the row, after refresh, the "⋯" menu and the create button.
+
+- 1ff331b: New apps, single and monorepo: the users API and the sign-in treat an email the same way.
+
+  - The email is trimmed and put in lower case when a user is created or edited, and when someone signs in: `A@x.com` and `a@x.com` are one account.
+  - Two requests that take the same email at the same time answer 409 with the message of the check, instead of a 500 in the single app and of the generic "Duplicate record" in the monorepo.
+
+  Nothing changes in an app you already have: this code is yours. To adopt it, copy the new `api/usuarios` routes (or `modules/usuarios`) and the `authorize()` of `src/auth.ts` from a new app, and first put the stored emails in lower case, or whoever has capitals in theirs can no longer sign in. List the accounts that would collide, settle them by hand, then update the rest:
+
+  ```sql
+  SELECT lower(trim(email)), count(*) FROM users GROUP BY 1 HAVING count(*) > 1;
+  UPDATE users SET email = lower(trim(email)) WHERE email <> lower(trim(email));
+  ```
+
+  On MySQL, whose default collation ignores capitals, compare with `BINARY email <> lower(trim(email))`.
+
 ## 1.33.2
 
 ### Patch Changes
