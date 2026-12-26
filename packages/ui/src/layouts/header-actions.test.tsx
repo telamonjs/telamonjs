@@ -8,6 +8,7 @@ import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { HelpCircle } from 'lucide-react'
 import { HeaderAction, HeaderActionsBar } from './header-actions'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { withAppMessages } from '../test/intl'
 
 expect.extend(axeMatchers)
@@ -118,6 +119,32 @@ describe('HeaderAction', () => {
   })
 
   describe('Edge Cases', () => {
+    it('a menu open in the bar stays when the row stops fitting (a stat that came late); its action leaves once it closes', async () => {
+      box.scroll = 900
+      box.scrollCollapsed = 800
+      box.client = 1000
+      const ui = () => (
+        <div data-testid='row'>
+          <HeaderActionsBar>
+            <HeaderAction label='Print' priority='low'>
+              <Popover>
+                <PopoverTrigger>Print</PopoverTrigger>
+                <PopoverContent>Labels</PopoverContent>
+              </Popover>
+            </HeaderAction>
+          </HeaderActionsBar>
+        </div>
+      )
+      const { rerender } = render(ui(), { wrapper })
+      await userEvent.click(screen.getByRole('button', { name: 'Print' }))
+      box.scroll = 1200
+      rerender(ui())
+      expect(screen.getByText('Labels')).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      expect(await screen.findByTestId('header-actions-more')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Print' })).not.toBeInTheDocument()
+    })
+
     it('without low-priority actions there is no "⋯" button, even when the row overflows', () => {
       box.scroll = 420
       box.client = 360

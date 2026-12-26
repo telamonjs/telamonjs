@@ -2,6 +2,7 @@
 
 import React from 'react'
 import {
+  CellContext,
   ColumnDef,
   getCoreRowModel,
   getSortedRowModel,
@@ -89,6 +90,100 @@ export interface SubListProps<TData = Record<string, unknown>> {
 // Stable defaults: a fresh `[]` per render would invalidate every memo below.
 const EMPTY_DATA: never[] = []
 const EMPTY_FIELDS: never[] = []
+
+interface ActionsMeta<TData> {
+  rowLabel: (row: TData) => string
+  onEdit: (rowId: string) => Promise<void>
+  onDelete: (rowId: string) => void
+  hasLoadFn: boolean
+  hasDeleteFn: boolean
+}
+
+/** The cell of the actions column; what it needs comes in the column's `meta`. */
+function ActionsCell<TData>({ row, column }: CellContext<TData, unknown>) {
+  const t = useTelamonjsT()
+  const { rowLabel, onEdit, onDelete, hasLoadFn, hasDeleteFn } = column.columnDef.meta as ActionsMeta<TData>
+  const rowId = (row.original as Record<string, unknown>).id as string
+  return (
+    <div
+      className='flex items-center justify-end gap-0.5'
+      onClick={e => e.stopPropagation()}
+    >
+      <TooltipProvider>
+        {hasLoadFn && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                aria-label={t('list.editRecordNamedAria', {
+                  name: rowLabel(row.original),
+                })}
+                data-testid={TEST_IDS.ROW_ACTION.edit(rowId)}
+                onClick={async e => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  await onEdit(rowId)
+                }}
+                className={cn(
+                  'h-8 w-8 text-muted-foreground',
+                  // always visible: there was no `group` on any
+                  // ancestor, so group-hover never matched and the
+                  // action stayed invisible — and touch has no hover
+                  'transition-colors duration-150',
+                  'hover:bg-blue-50 hover:text-blue-600',
+                  'dark:hover:bg-blue-950 dark:hover:text-blue-400'
+                )}
+              >
+                <Edit className='h-4 w-4' />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side='top' className='text-xs'>
+              {t('common.edit')}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {hasDeleteFn && (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  aria-label={t('list.deleteRecordNamedAria', {
+                    name: rowLabel(row.original),
+                  })}
+                  data-testid={TEST_IDS.ROW_ACTION.delete(rowId)}
+                  onClick={e => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onDelete(rowId)
+                  }}
+                  className={cn(
+                    'h-8 w-8 text-muted-foreground',
+                    // always visible: there was no `group` on any
+                    // ancestor, so group-hover never matched and the
+                    // action stayed invisible — and touch has no hover
+                    'transition-colors duration-150',
+                    'hover:bg-red-50 hover:text-red-600',
+                    'dark:hover:bg-red-950 dark:hover:text-red-400'
+                  )}
+                >
+                  <Trash2 className='h-4 w-4' />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side='top' className='text-xs'>
+                {t('common.delete')}
+              </TooltipContent>
+            </Tooltip>
+          </>
+        )}
+      </TooltipProvider>
+    </div>
+  )
+}
 
 const SubListComponent = <
   TData extends Record<string, unknown> = Record<string, unknown>,
@@ -351,88 +446,16 @@ const SubListComponent = <
             {t('common.actions')}
           </span>
         ),
-        cell: ({ row }: { row: Row<TData> }) => {
-          const rowId = (row.original as Record<string, unknown>).id as string
-          return (
-            <div
-              className='flex items-center justify-end gap-0.5'
-              onClick={e => e.stopPropagation()}
-            >
-              <TooltipProvider>
-                {hasLoadFn && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon'
-                        aria-label={t('list.editRecordNamedAria', {
-                          name: handlersRef.current.rowLabel(row.original),
-                        })}
-                        data-testid={TEST_IDS.ROW_ACTION.edit(rowId)}
-                        onClick={async e => {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          await handlersRef.current.handleLoadFn(rowId)
-                        }}
-                        className={cn(
-                          'h-8 w-8 text-muted-foreground',
-                          // always visible: there was no `group` on any
-                          // ancestor, so group-hover never matched and the
-                          // action stayed invisible — and touch has no hover
-                          'transition-colors duration-150',
-                          'hover:bg-blue-50 hover:text-blue-600',
-                          'dark:hover:bg-blue-950 dark:hover:text-blue-400'
-                        )}
-                      >
-                        <Edit className='h-4 w-4' />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='top' className='text-xs'>
-                      {t('common.edit')}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-                {hasDeleteFn && (
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          aria-label={t('list.deleteRecordNamedAria', {
-                            name: handlersRef.current.rowLabel(row.original),
-                          })}
-                          data-testid={TEST_IDS.ROW_ACTION.delete(rowId)}
-                          onClick={e => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setDeleteRowId(rowId)
-                          }}
-                          className={cn(
-                            'h-8 w-8 text-muted-foreground',
-                            // always visible: there was no `group` on any
-                            // ancestor, so group-hover never matched and the
-                            // action stayed invisible — and touch has no hover
-                            'transition-colors duration-150',
-                            'hover:bg-red-50 hover:text-red-600',
-                            'dark:hover:bg-red-950 dark:hover:text-red-400'
-                          )}
-                        >
-                          <Trash2 className='h-4 w-4' />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side='top' className='text-xs'>
-                        {t('common.delete')}
-                      </TooltipContent>
-                    </Tooltip>
-                  </>
-                )}
-              </TooltipProvider>
-            </div>
-          )
-        },
+        // a stable component: flexRender mounts a cell function as a component, so an inline
+        // one would remount the buttons (and drop their focus) each time the columns rebuild
+        cell: ActionsCell,
+        meta: {
+          rowLabel: row => handlersRef.current.rowLabel(row),
+          onEdit: rowId => handlersRef.current.handleLoadFn(rowId),
+          onDelete: setDeleteRowId,
+          hasLoadFn,
+          hasDeleteFn,
+        } satisfies ActionsMeta<TData>,
         enableSorting: false,
         enableGlobalFilter: false,
       })

@@ -1,5 +1,8 @@
 'use client'
 
+import type { CellContext, Row } from '@tanstack/react-table'
+import { DataTableActions } from '../../components/data/DataTableActions'
+import type { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
 
 /**
@@ -17,4 +20,15 @@ export function ActionsHeader() {
 export function ExpandHeader() {
   const t = useTelamonjsT()
   return <span className='sr-only'>{t('list.rowDetails')}</span>
+}
+
+/** The cell of the actions column; the config comes in the column's `meta`. */
+export function ActionsCell<TData, TValue>({ row, column }: CellContext<TData, TValue>) {
+  const { actionsConfig } = column.columnDef.meta as { actionsConfig: DataTableActionsConfig<TData> }
+  return (
+    <DataTableActions
+      row={row as Row<TData> & { original: TData & { id: string | number | BigInt } }}
+      config={actionsConfig}
+    />
+  )
 }

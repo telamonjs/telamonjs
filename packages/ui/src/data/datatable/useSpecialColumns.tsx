@@ -1,12 +1,11 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ColumnDef, Row } from '@tanstack/react-table'
+import { ColumnDef } from '@tanstack/react-table'
 import { Checkbox } from '../../ui/checkbox'
-import { DataTableActions } from '../../components/data/DataTableActions'
 import { DataTableActionsConfig } from '../../types/actions'
 import { useTelamonjsT } from '../../i18n/use-t'
-import { ActionsHeader, ExpandHeader } from './actions-header'
+import { ActionsCell, ActionsHeader, ExpandHeader } from './actions-header'
 import { ReorderCell } from './reorder-rows'
 import { ExpandCell } from '../row-expand-parts'
 
@@ -99,16 +98,10 @@ export function useSpecialColumns<TData, TValue>({
         id: 'actions',
         // Export ignores this column by id
         header: ActionsHeader,
-        cell: ({ row }) => (
-          <DataTableActions
-            row={
-              row as Row<TData> & {
-                original: TData & { id: string | number | BigInt }
-              }
-            }
-            config={actionsConfig}
-          />
-        ),
+        // a stable component, as the drag handle's below: an inline one would close the open
+        // menu, and what was opened from it, each time the config is rebuilt
+        cell: ActionsCell,
+        meta: { actionsConfig },
       }
       finalColumns = [...finalColumns, actionsColumn]
     }

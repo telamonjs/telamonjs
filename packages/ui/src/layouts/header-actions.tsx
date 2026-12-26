@@ -216,7 +216,8 @@ function useRowOverflow(ref: React.RefObject<HTMLElement | null>): boolean {
   useLayoutEffect(() => {
     measure.current = () => {
       const row = ref.current?.parentElement
-      if (!row) return
+      // Moving an action takes away the menu that is open on it: wait until it closes
+      if (!row || ref.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) return
       const missing = current.current ? 0 : missingWidth(row)
       if (missing > 1) {
         needed.current = row.clientWidth + missing
