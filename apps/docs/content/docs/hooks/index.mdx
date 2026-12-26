@@ -50,6 +50,7 @@ only when you build a custom screen on top of the same config.
 | --- | --- |
 | `useForm`, `useForms`, `useFormStore` | Zustand form store used by `ZustandForm` |
 | `useFormDraft` | Persist an unsaved draft and restore it |
+| `useDialogDirty` | Your own form inside a library dialog holds unsaved changes: closing the dialog asks first |
 | `useUnsavedChangesGuard` | Confirm before discarding a dirty form (`setDirty`, `guard`, `reset`, `dialog`); with `{ page: true }`, before leaving the page too |
 | `useWatch`, `useFormContext` | Re-exported from the same `react-hook-form` copy the forms use |
 

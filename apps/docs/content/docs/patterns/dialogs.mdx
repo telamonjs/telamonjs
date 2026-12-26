@@ -208,6 +208,32 @@ reloading the browser tab (there the browser asks, in its own words). "Stay" lea
 dialog and what was typed as they were. A successful save never triggers it, a `router.push` in
 `mutations.*.onSuccess` included.
 
+A form of your own inside a dialog (a section of the portal, `renderContent` of the view, a field of
+the create and edit dialogs) gets the same with one line, `useDialogDirty`:
+
+```tsx title="OrderNotes.tsx"
+function OrderNotes({ order }: { order: Order }) {
+  const [text, setText] = useState(order.notes)
+  const [saved, setSaved] = useState(order.notes)
+  useDialogDirty(text !== saved)
+
+  const save = async () => {
+    await ordersApi.saveNotes(order.id, text)
+    setSaved(text)
+  }
+  return (/* a textarea and a Save button */)
+}
+```
+
+- It marks the nearest dialog. In the view dialogs the question also comes before "Edit", another
+  section and previous/next; deleting the record never asks.
+- Several components may call it: the dialog asks while any of them, or its own form, is dirty.
+- `true` means unsaved. Pass `false` once saved, even when the save goes to another page right after
+  (`setSaved(text); router.push('/admin/orders')` does not ask). Without the `false`, it asks.
+- An `AdminForm` there: `const [dirty, setDirty] = useState(false)`, `useDialogDirty(dirty)` and
+  `onDirtyChange={setDirty}`.
+- Outside a dialog it does nothing. There it is the page's guard, below.
+
 For a form that is the page, `useUnsavedChangesGuard` does the same with `page: true`:
 
 ```tsx

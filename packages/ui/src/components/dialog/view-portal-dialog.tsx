@@ -13,10 +13,7 @@ import type { ContentPortalProps, PortalItem } from '../../layouts/content-porta
 import { EditForm } from '../forms/EditForm'
 import type { FormField, FormActionResult } from '../forms/AdminForm'
 import { pickSectionValidation } from '../../utils/form-validation'
-import {
-  useDialogGuard,
-  type UseUnsavedChangesGuardReturn,
-} from '../../hooks/useUnsavedChangesGuard'
+import type { UseUnsavedChangesGuardReturn } from '../../hooks/useUnsavedChangesGuard'
 import { useRecordRefresh } from '../../contexts/RecordRefreshContext'
 import { Button } from '../../ui/button'
 import { ActionButton } from '../data/DataTableActions'
@@ -146,14 +143,10 @@ function PortalSectionPanel<T extends Record<string, unknown>>({
         if (name in values) filtered[name] = values[name]
       }
 
-      const result = await onSaveSection(filtered, section, {
+      return onSaveSection(filtered, section, {
         id: recordId,
         item: data,
-      })
-      if (result.success) {
-        onSaved()
-      }
-      return result as FormActionResult<T>
+      }) as Promise<FormActionResult<T>>
     }
 
     return (
@@ -175,6 +168,7 @@ function PortalSectionPanel<T extends Record<string, unknown>>({
           submitText={t('dialog.saveSection')}
           cancelAction={onCancelEdit}
           onSubmitValues={handleSubmitValues}
+          onSuccess={onSaved}
           onDirtyChange={guard.setDirty}
         />
       </div>
@@ -267,17 +261,10 @@ function PortalBody<T extends Record<string, unknown>>({
         monolithicValidation={monolithicValidation}
         onSaveSection={onSaveSection}
         buttonIcons={buttonIcons}
-        onStartEdit={() => setEditingSection(section.value)}
+        onStartEdit={() => guard.guard(() => setEditingSection(section.value))}
         onCancelEdit={() => guard.guard(() => setEditingSection(null))}
         onSaved={() => {
           refreshRecord?.()
-          // Clears the dirty flag BEFORE AdminForm's own post-submit success
-          // cascade runs: with no onSuccess prop, EditForm's `cancelAction`
-          // (onCancelEdit → guard.guard(...)) fires right after this
-          // callback returns. Without the reset, the guard still sees the
-          // pre-save dirty state and pops a spurious "Descartar alterações?"
-          // immediately after a successful save.
-          guard.reset()
           setEditingSection(null)
         }}
       />
@@ -343,7 +330,6 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   navigation,
   ...viewDialogProps
 }: ViewPortalDialogProps<T>) {
-  const guard = useDialogGuard()
   const [editingSection, setEditingSection] = useState<string | null>(null)
   const can = usePermissionChecker()
   const resolveActions = useHeaderActionsResolver()
@@ -374,28 +360,14 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
     deleteConfirmation?: unknown
   }
 
-  // Guards ESC / click-outside / the shell's X — anything that would close
-  // the ViewDialog while a section's edit form is dirty.
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
-      if (nextOpen) {
-        onOpenChange(nextOpen)
-      } else {
-        guard.guard(() => onOpenChange(false))
-      }
-    },
-    [guard, onOpenChange]
-  )
-
   // The body stays mounted from one record to the next (it keeps the open section):
-  // the edit ends here
+  // the edit ends here (ViewDialog has asked about the unsaved changes)
   const leave = (go: (() => void) | undefined) =>
     go &&
-    (() =>
-      guard.guard(() => {
-        setEditingSection(null)
-        go()
-      }))
+    (() => {
+      setEditingSection(null)
+      go()
+    })
 
   const renderFooter = (item: T, refresh: () => void) => {
     const shown = (footerActions ?? []).filter(
@@ -425,43 +397,40 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
   }
 
   return (
-    <>
-      <ViewDialog<T>
-        {...safeViewDialogProps}
-        headerConfig={
-          headerConfig?.actions === undefined
-            ? headerConfig
-            : { ...headerConfig, actions: portalActions(headerConfig.actions) }
+    <ViewDialog<T>
+      {...safeViewDialogProps}
+      headerConfig={
+        headerConfig?.actions === undefined
+          ? headerConfig
+          : { ...headerConfig, actions: portalActions(headerConfig.actions) }
+      }
+      actions={portalActions(actions)}
+      onOpenChange={onOpenChange}
+      renderFooter={renderFooter}
+      navigation={
+        navigation && {
+          ...navigation,
+          onPrevious: leave(navigation.onPrevious),
+          onNext: leave(navigation.onNext),
         }
-        actions={portalActions(actions)}
-        onOpenChange={handleOpenChange}
-        renderFooter={renderFooter}
-        navigation={
-          navigation && {
-            ...navigation,
-            onPrevious: leave(navigation.onPrevious),
-            onNext: leave(navigation.onNext),
-          }
-        }
-        renderContent={() => null}
-        renderBody={(data, recordId) => (
-          <PortalBody<T>
-            data={data}
-            sections={sections(data)}
-            recordId={recordId}
-            defaultSection={defaultSection}
-            variant={variant}
-            columns={columns}
-            monolithicValidation={validation}
-            onSaveSection={onSaveSection}
-            buttonIcons={buttonIcons}
-            guard={guard}
-            editingSection={editingSection}
-            setEditingSection={setEditingSection}
-          />
-        )}
-      />
-      {guard.dialog}
-    </>
+      }
+      renderContent={() => null}
+      renderBody={(data, recordId, guard) => (
+        <PortalBody<T>
+          data={data}
+          sections={sections(data)}
+          recordId={recordId}
+          defaultSection={defaultSection}
+          variant={variant}
+          columns={columns}
+          monolithicValidation={validation}
+          onSaveSection={onSaveSection}
+          buttonIcons={buttonIcons}
+          guard={guard}
+          editingSection={editingSection}
+          setEditingSection={setEditingSection}
+        />
+      )}
+    />
   )
 }

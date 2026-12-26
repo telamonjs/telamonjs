@@ -954,8 +954,9 @@ describe('ViewDialog (characterization)', () => {
 
     await screen.findByTestId('view-content')
 
-    // AlertDialog is mocked (always renders its content); confirm directly
-    await user.click(screen.getByTestId('alert-dialog-action'))
+    // AlertDialog is mocked (always renders its content); confirm directly. The second one is the
+    // question about unsaved changes.
+    await user.click(screen.getAllByTestId('alert-dialog-action')[0]!)
 
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalled()

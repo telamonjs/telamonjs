@@ -21,6 +21,11 @@ export interface HeldForm {
 /** The params that keep the surrounding dialog open (`dialogs.*.urlParam`) */
 export const DialogParamsContext = createContext<readonly string[]>([])
 
+/** Marks the guard of the nearest dialog, each component under its own `id` (`useDialogDirty`) */
+export const DialogDirtyContext = createContext<
+  ((id: string, dirty: boolean) => void) | null
+>(null)
+
 const held = new Set<HeldForm>()
 let saving = 0
 const tabs: string[] = []

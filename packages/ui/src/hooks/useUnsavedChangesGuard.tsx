@@ -40,7 +40,15 @@ export interface UseUnsavedChangesGuardReturn {
   dialog: ReactNode
 }
 
+/** @internal */
+export interface DialogGuard extends UseUnsavedChangesGuardReturn {
+  /** For `DialogDirtyContext`: the dialog is dirty while any of the marks is on */
+  mark: (id: string, dirty: boolean) => void
+}
+
 const NO_PARAMS: readonly string[] = []
+/** The mark of `setDirty` */
+const OWN = 'own'
 
 /**
  * useUnsavedChangesGuard - Confirms discarding unsaved changes before an
@@ -82,17 +90,15 @@ export function useUnsavedChangesGuard({
  * (its `urlParam`) or changes the tab under it.
  * @internal
  */
-export function useDialogGuard(): UseUnsavedChangesGuardReturn {
+export function useDialogGuard(): DialogGuard {
   const dialogParams = useContext(DialogParamsContext)
   return useGuard(() => [...dialogParams, ...tabParams()])
 }
 
 /** `params`: null to leave the exits of the page alone */
-function useGuard(
-  params: (() => readonly string[]) | null
-): UseUnsavedChangesGuardReturn {
+function useGuard(params: (() => readonly string[]) | null): DialogGuard {
   const t = useTelamonjsT()
-  const dirtyRef = useRef(false)
+  const marks = useRef(new Set<string>())
   const letGo = useRef<(() => void) | null>(null)
   const paramsRef = useRef(params)
   useEffect(() => {
@@ -107,16 +113,26 @@ function useGuard(
   }, [])
 
   const reset = useCallback(() => {
-    dirtyRef.current = false
+    marks.current.clear()
     letGo.current?.()
     letGo.current = null
   }, [])
   useEffect(() => reset, [reset])
 
-  const setDirty = useCallback(
-    (dirty: boolean) => {
-      if (!dirty) return reset()
-      dirtyRef.current = true
+  const mark = useCallback(
+    (id: string, dirty: boolean) => {
+      if (!dirty) {
+        marks.current.delete(id)
+        if (marks.current.size > 0) return
+        reset()
+        const pending = pendingActionRef.current
+        if (id === OWN || !pending) return
+        // An app form that saves and navigates in one go: the question came before its `false`
+        pendingActionRef.current = null
+        setOpen(false)
+        return pending()
+      }
+      marks.current.add(id)
       if (paramsRef.current && !letGo.current) {
         letGo.current = hold({
           from: new URL(window.location.href),
@@ -128,10 +144,11 @@ function useGuard(
     },
     [ask, reset]
   )
+  const setDirty = useCallback((dirty: boolean) => mark(OWN, dirty), [mark])
 
   const guard = useCallback(
     (action: () => void) => {
-      if (dirtyRef.current) ask(action)
+      if (marks.current.size > 0) ask(action)
       else action()
     },
     [ask]
@@ -165,5 +182,5 @@ function useGuard(
     />
   )
 
-  return { setDirty, guard, reset, dialog }
+  return { setDirty, guard, reset, dialog, mark }
 }

@@ -68,3 +68,6 @@ export type { UseUnsavedChangesGuardOptions } from '../hooks/useUnsavedChangesGu
  * changes a counter shown in the parent dialog's header.
  */
 export { useRecordRefresh } from '../contexts/RecordRefreshContext'
+
+/** Says to the nearest dialog that a form of your own inside it holds unsaved changes. */
+export { useDialogDirty } from '../hooks/useDialogDirty'

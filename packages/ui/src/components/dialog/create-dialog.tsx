@@ -9,6 +9,7 @@ import { CreateForm } from '../forms/CreateForm'
 import type { DialogSubmitAction, FormSection, FormActionResult } from '../forms/AdminForm'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
+import { DialogDirtyContext } from '../../hooks/leave-guard'
 import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import {
   DialogSize,
@@ -286,7 +287,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   })
 
   return (
-    <>
+    <DialogDirtyContext.Provider value={guard.mark}>
       <CrudDialogShell
         open={open}
         onOpenChange={handleShellOpenChange}
@@ -333,6 +334,6 @@ export function CreateDialog<T extends Record<string, unknown>>({
         </div>
       </CrudDialogShell>
       {guard.dialog}
-    </>
+    </DialogDirtyContext.Provider>
   )
 }

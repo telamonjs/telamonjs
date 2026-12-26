@@ -356,6 +356,7 @@ Runtime:
 - `useCrudMutations`
 - `useDateFnsLocale` — deprecated here, import from `@telamonjs/ui/i18n`
 - `useDebounce`
+- `useDialogDirty`
 - `useForm`
 - `useFormContext`
 - `useFormDraft`

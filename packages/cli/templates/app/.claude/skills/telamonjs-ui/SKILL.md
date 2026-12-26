@@ -394,7 +394,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   functions get only what `getForEdit` answers, so return the joined fields too or read them with `?.`. A window built directly on Radix (not on
   `DialogFrame`) returns the focus with `useReturnFocus()`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
 - **Unsaved changes**: the create and edit dialogs ask before the page is left too (link, `router.push`, Back,
-  closing the tab); write nothing for it. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
+  closing the tab); write nothing for it. A form of your own inside a dialog (a portal section, `renderContent`, a field)
+  calls `useDialogDirty(dirty)`, and `false` once saved. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
   with `onDirtyChange={guard.setDirty}` and `{guard.dialog}`; never a `beforeunload` or `popstate` listener of your own.
 - **Detail hub**: `[id]/page.tsx` is allowed only as a read-only hub (`AdminTabs` or `AdminPortal` +
   `useTabUrlSync`, no form; `telamonjs lint` checks it). Its header is one compact line from the dialogs' header (`<DetailHeader item={data ?? null}

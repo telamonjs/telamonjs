@@ -9,6 +9,7 @@ import { EditForm } from '../forms/EditForm'
 import type { FormSection, FormActionResult } from '../forms/AdminForm'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { useDialogData } from '../../hooks/useDialogData'
+import { DialogDirtyContext } from '../../hooks/leave-guard'
 import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import { logger } from '../../utils/logger'
 import {
@@ -425,7 +426,7 @@ export function EditDialog<T extends Record<string, unknown>>({
       : undefined
 
   return (
-    <>
+    <DialogDirtyContext.Provider value={guard.mark}>
       <CrudDialogShell
         open={open}
         onOpenChange={handleShellOpenChange}
@@ -458,6 +459,6 @@ export function EditDialog<T extends Record<string, unknown>>({
         {renderFormContent()}
       </CrudDialogShell>
       {guard.dialog}
-    </>
+    </DialogDirtyContext.Provider>
   )
 }

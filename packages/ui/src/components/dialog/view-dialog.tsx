@@ -6,6 +6,11 @@ import type { LucideIcon } from 'lucide-react'
 
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useDialogData } from '../../hooks/useDialogData'
+import { DialogDirtyContext, whileSaving } from '../../hooks/leave-guard'
+import {
+  useDialogGuard,
+  type UseUnsavedChangesGuardReturn,
+} from '../../hooks/useUnsavedChangesGuard'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { cn } from '../../utils'
 import { Button } from '../../ui/button'
@@ -149,10 +154,14 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   navigation?: ViewDialogNavigation
   /**
    * Instead of `renderContent`: stays mounted when `navigation` goes to another record.
-   * `id` is the one of the record on screen. Used by `ViewPortalDialog`.
+   * `id` is the one of the record on screen, `guard` asks about unsaved changes. Used by `ViewPortalDialog`.
    * @internal
    */
-  renderBody?: (item: T, id: string) => React.ReactNode
+  renderBody?: (
+    item: T,
+    id: string,
+    guard: UseUnsavedChangesGuardReturn
+  ) => React.ReactNode
   /**
    * Footer instead of the Close/Edit/Delete one, once the record is loaded (`null`: none).
    * `refresh` reads the record again. Used by `ViewPortalDialog` (`footerActions`).
@@ -238,6 +247,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   renderFooter: customFooter,
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
+  const guard = useDialogGuard()
   // Same rule as CrudDialogShell: full screen on a phone unless forced
   const isMobile = useMobileFrame(open) && !forceDesktopMode
   const helpKey = helpKeyProp ?? headerConfigProp?.helpKey
@@ -282,8 +292,10 @@ export function ViewDialog<T extends Record<string, unknown>>({
   // Action handlers
   const handleEdit = () => {
     if (onEdit) {
-      onOpenChange(false) // Close ViewDialog
-      onEdit() // Open EditDialog
+      guard.guard(() => {
+        onOpenChange(false) // Close ViewDialog
+        onEdit() // Open EditDialog
+      })
     }
   }
 
@@ -298,7 +310,9 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
     setIsDeleting(true)
     try {
-      await onDelete()
+      // Nothing asks about the changes of a deleted record, wherever `onDelete` goes
+      await whileSaving(async () => onDelete())
+      guard.reset()
       setConfirmDialogOpen(false)
       onOpenChange(false) // Close dialog after successful delete
     } catch (err) {
@@ -310,9 +324,11 @@ export function ViewDialog<T extends Record<string, unknown>>({
     }
   }
 
-  const handleClose = () => {
-    onOpenChange(false)
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) onOpenChange(true)
+    else guard.guard(() => onOpenChange(false))
   }
+  const guarded = (go: (() => void) | undefined) => go && (() => guard.guard(go))
 
   // Render content (shared between Dialog and Sheet)
   const content = () => {
@@ -333,7 +349,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
     return (
       <RecordRefreshProvider refresh={refetchSilent}>
         {renderBody ? (
-          renderBody(data, recordId)
+          renderBody(data, recordId, guard)
         ) : (
           // Another record is another content: no state left from the previous one
           <React.Fragment key={dataId}>{renderContent(data)}</React.Fragment>
@@ -429,7 +445,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
           {!isMobile && (
             <Button
               variant='outline'
-              onClick={handleClose}
+              onClick={() => handleOpenChange(false)}
               data-testid='view-dialog-close-button'
             >
               <X className='mr-2 h-4 w-4' />
@@ -467,40 +483,49 @@ export function ViewDialog<T extends Record<string, unknown>>({
   const hasCustomHeader = Boolean(renderHeader && data)
 
   return (
-    <CrudDialogShell
-      open={open}
-      onOpenChange={onOpenChange}
-      title={resolvedTitle}
-      description={description}
-      actionsMode='view'
-      actionsItem={data ?? null}
-      actions={actions as HeaderActionsOverride<unknown> | undefined}
-      helpKey={helpKey}
-      customHeader={
-        renderHeader && data ? <RecordHeader render={renderHeader} item={data} /> : undefined
-      }
-      forceDesktopMode={forceDesktopMode}
-      sheetContentClassName={getSheetClassName(dialogClassName)}
-      // Same as desktop: a custom header's content brings its own padding
-      sheetBodyClassName={hasCustomHeader ? undefined : 'px-4 pt-4 pb-6'}
-      dialogContentClassName={cn(
-        // Always remove padding to allow full-width header/footer
-        'flex flex-col !p-0 !gap-0 overflow-hidden',
-        heightClass,
-        sizeClass
-      )}
-      dialogBodyClassName={cn(
-        'flex-1 min-h-0 overflow-y-auto md:flex md:flex-col',
-        hasCustomHeader ? 'pt-0 pb-0' : 'px-6 pt-4 pb-6'
-      )}
-      dialogHeaderClassName='px-6 pt-6'
-      desktopStatus={desktopStatus}
-      navigation={navigation}
-      maximizable={maximizable}
-      busy={busy}
-      footer={renderFooter()}
-    >
-      {content()}
-    </CrudDialogShell>
+    <DialogDirtyContext.Provider value={guard.mark}>
+      <CrudDialogShell
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={resolvedTitle}
+        description={description}
+        actionsMode='view'
+        actionsItem={data ?? null}
+        actions={actions as HeaderActionsOverride<unknown> | undefined}
+        helpKey={helpKey}
+        customHeader={
+          renderHeader && data ? <RecordHeader render={renderHeader} item={data} /> : undefined
+        }
+        forceDesktopMode={forceDesktopMode}
+        sheetContentClassName={getSheetClassName(dialogClassName)}
+        // Same as desktop: a custom header's content brings its own padding
+        sheetBodyClassName={hasCustomHeader ? undefined : 'px-4 pt-4 pb-6'}
+        dialogContentClassName={cn(
+          // Always remove padding to allow full-width header/footer
+          'flex flex-col !p-0 !gap-0 overflow-hidden',
+          heightClass,
+          sizeClass
+        )}
+        dialogBodyClassName={cn(
+          'flex-1 min-h-0 overflow-y-auto md:flex md:flex-col',
+          hasCustomHeader ? 'pt-0 pb-0' : 'px-6 pt-4 pb-6'
+        )}
+        dialogHeaderClassName='px-6 pt-6'
+        desktopStatus={desktopStatus}
+        navigation={
+          navigation && {
+            ...navigation,
+            onPrevious: guarded(navigation.onPrevious),
+            onNext: guarded(navigation.onNext),
+          }
+        }
+        maximizable={maximizable}
+        busy={busy}
+        footer={renderFooter()}
+      >
+        {content()}
+      </CrudDialogShell>
+      {guard.dialog}
+    </DialogDirtyContext.Provider>
   )
 }
