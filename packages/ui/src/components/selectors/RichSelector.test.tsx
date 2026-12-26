@@ -32,6 +32,15 @@ describe('RichSelector with items', () => {
     expect(screen.getByRole('combobox').textContent).toContain('11.222.333')
   })
 
+  // `break-all` and not `truncate`: a text that does not wrap makes a column of `auto` width as wide as itself
+  it('a long value is cut and does not widen the column', () => {
+    render(<RichSelector items={ITEMS} value={2} onChange={vi.fn()} />)
+    const trigger = screen.getByRole('combobox')
+    expect(trigger).toHaveClass('min-w-0')
+    expect(trigger.querySelector('.line-clamp-1')).toHaveClass('min-w-0', 'flex-1', 'whitespace-normal', 'break-all')
+    expect(trigger.querySelector('.line-clamp-1')).toHaveTextContent('Beta Ltda')
+  })
+
   it('search ignores accents and matches detail and searchText', async () => {
     const user = userEvent.setup()
     render(<RichSelector items={ITEMS} value={null} onChange={vi.fn()} />)

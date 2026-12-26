@@ -460,13 +460,13 @@ function RichSelectorView<V extends RichSelectorValue>(props: ViewProps<V>) {
             }
           }}
           className={cn(
-            'w-full justify-between gap-2 bg-card font-normal drop-shadow-md',
+            'w-full min-w-0 justify-between gap-2 bg-card font-normal drop-shadow-md',
             selected.length === 0 && 'text-muted-foreground',
             className
           )}
         >
           {Icon && <Icon className='h-4 w-4 shrink-0 text-primary' />}
-          <span className='min-w-0 flex-1 truncate text-left'>
+          <span className='line-clamp-1 min-w-0 flex-1 whitespace-normal break-all text-left'>
             {triggerText()}
           </span>
           <ChevronsUpDown className='h-4 w-4 shrink-0 opacity-50' />
