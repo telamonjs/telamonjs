@@ -223,17 +223,12 @@ export function ModernSidebar({
     [pathname, bestMatchHref]
   )
 
-  // Check if section is active
+  // A section is active at or under its own href, or when it holds the active item
   const isActiveSection = useCallback(
-    (section: GroupMenuItem) => {
-      if (section.href && pathname.startsWith(section.href)) {
-        return true
-      }
-      return section.children.some(
-        child => child.type === 'single' && pathname.startsWith(child.href)
-      )
-    },
-    [pathname]
+    (section: GroupMenuItem) =>
+      (section.href !== undefined && (pathname === section.href || pathname.startsWith(section.href + '/'))) ||
+      section.children.some(child => isItemActive(child.href)),
+    [pathname, isItemActive]
   )
 
   const currentMenu = useMemo(() => {

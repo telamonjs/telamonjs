@@ -52,6 +52,7 @@ export const MenuSectionComponent = memo(function MenuSectionComponent({
       size={isCompact ? 'icon' : 'sm'}
       data-testid={`menu-section-${item.id}`}
       data-active={isActive ? 'section' : undefined}
+      aria-current={isActive ? 'true' : undefined}
       className={cn(
         'h-10 w-full gap-3 transition-all',
         isCompact ? 'px-2' : 'justify-between px-3',
