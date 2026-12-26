@@ -41,7 +41,7 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `filterKey?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
-| `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?` |
+| `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?`. Hours included; see [choosing a period](/docs/components/date-range#with-hours-in-a-toolbar) |
 
 `TabToolbar.FilterSelect`, and the dropdown that `FilterButtons` becomes in a collapsed row, is a button
 that opens a `listbox`: arrows, Home and End walk the options, typing jumps to one, Enter picks, Escape

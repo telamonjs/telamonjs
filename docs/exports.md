@@ -110,6 +110,7 @@ Runtime:
 - `DashboardShell`
 - `DataBoundary`
 - `DataTable`
+- `DateRangeCalendar`
 - `DateRangePicker`
 - `DateRangePickerDialog` — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateSegment`
@@ -490,12 +491,15 @@ Types:
 - `DataTableProps` (type)
 - `DataTableReorder` (type)
 - `DateRange` (type)
+- `DateRangeCalendarProps` (type)
 - `DateRangeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateRangePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateRangePickerProps` (type)
 - `DateRangePreset` (type)
+- `DateRangePresetId` (type)
 - `DateTimeLabels` (type) — deprecated here, import from `@telamonjs/ui/pickers`
 - `DateTimePickerDialogProps` (type) — deprecated here, import from `@telamonjs/ui/pickers`
+- `DayRange` (type)
 - `DefineStatusOptions` (type)
 - `Density` (type)
 - `DetailActionsProps` (type) — deprecated here, import from `@telamonjs/ui/detail`
@@ -708,6 +712,7 @@ Types:
 - `UrlFilterLocalOptionsDef` (type)
 - `UrlFilterOption` (type)
 - `UrlFilterOptionsDef` (type)
+- `UrlFilterPickerProps` (type)
 - `UrlFilterRemoteOptionsDef` (type)
 - `UrlFilterTextDef` (type)
 - `UrlWriteOptions` (type)

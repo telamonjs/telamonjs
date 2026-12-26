@@ -36,6 +36,7 @@
     "form",
     "create-form",
     "rich-selector",
+    "date-range",
     "edit-form",
     "zustand-form",
     "---Detail---",

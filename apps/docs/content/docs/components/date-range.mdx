@@ -1,0 +1,120 @@
+---
+title: Choosing a period
+description: DateRangePicker (a button with a popover) and DateRangeCalendar (the same calendar, embedded in a panel)
+---
+
+<DateRangePreview />
+
+Three uses, one calendar:
+
+| Where | Use |
+| --- | --- |
+| A report, a form, a toolbar | `DateRangePicker` |
+| Inside a panel or a popover of your own | `DateRangeCalendar` |
+| A filter of a `ListPage`, kept in the URL | [`useUrlFilters`](/docs/hooks/use-url-filters#daterange--a-calendar-range), `kind: 'dateRange'` |
+
+## How it works
+
+- The first click starts the period, the second closes it, in any order. The same day twice is one day.
+- Nothing is applied halfway: a line under the calendar (read by screen readers) asks for the last day,
+  and closing there discards the choice.
+- The second click applies and closes. With `confirm`, only the "Apply" button does.
+- It opens on the month of the period, with its end on the right when there are two months.
+- One month on a phone, with the shortcuts on top; two from 768 px, with the shortcuts at the side.
+
+## DateRangePicker
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { DateRangePicker, type DayRange } from '@telamonjs/ui'
+
+export function ReportPeriod() {
+  const [period, setPeriod] = useState<DayRange>({ from: '2026-03-01', to: '2026-03-10' })
+  return (
+    <DateRangePicker
+      label='Period'
+      value={period}
+      onChange={(_dates, days) => setPeriod(days)}
+      presets={[
+        'today',
+        'yesterday',
+        { label: 'This month so far', value: today => ({ from: `${today.slice(0, 8)}01`, to: today }) },
+        'lastMonth',
+      ]}
+      maxDays={366}
+      clearable={false}
+      confirm
+    />
+  )
+}
+```
+
+`value` takes `Date`s or `YYYY-MM-DD` strings. `onChange` receives both: `Date`s at local midnight
+first, the days as strings second. Prefer the strings: `date.toISOString().slice(0, 10)` is another day
+in part of the world.
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `value` | — | `{ from, to }`, `Date`s or `YYYY-MM-DD`. Without the prop, the picker keeps the period itself |
+| `onChange` | — | `(range, days) => void`. "All time" and the X give a range without ends |
+| `presets` | 7 days, 30 days, this month, last month | `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'`, `'allTime'`, or your own `{ label, value }`. `[]` hides them. The one in effect is marked |
+| `minDate`, `maxDate` | — | First and last day that can be chosen (`Date` or `YYYY-MM-DD`) |
+| `maxDays` | — | Longest period, both ends counted |
+| `confirm` | `false` | "Apply" and "Cancel" buttons |
+| `withTime` | `false` | Hours too, in steps of 30 minutes. Implies `confirm`; the strings become `YYYY-MM-DDTHH:mm` |
+| `numberOfMonths` | 1 or 2, by screen width | Fixes the number of months |
+| `label` | — | Name before the period: "Period: 03/01/2026 - 03/10/2026" |
+| `showPresetName` | `false` | "Today" instead of the date, while the period is that of a shortcut |
+| `clearable` | `true` | The X. Turn it off where a period is mandatory |
+| `placeholder`, `error`, `disabled`, `className`, `triggerClassName` | — | Texts and looks |
+| `id`, `aria-label`, `aria-describedby`, `aria-invalid` | — | For the button. With `aria-label` it is announced as "name: period" |
+
+### Limits
+
+Nothing is cut in silence. Days out of `minDate` and `maxDate` are disabled; after the first click, so
+are the ones farther than `maxDays`, and the hint says how many days fit. A shortcut that does not fit
+is disabled too: with `maxDate` today, use a shortcut of your own that ends today instead of
+`'thisMonth'`, which runs to the end of the month.
+
+### Time zone
+
+"Today" is today in the provider's `timeZone` (next-intl), not the browser's, and is computed again on
+each use: a page open since yesterday gives the right day. The function of a shortcut of your own
+receives that day.
+
+## DateRangeCalendar
+
+The same calendar without the button, for a panel of yours. It takes the calendar props above
+(`value`, `onChange`, `presets`, limits, `confirm`, `withTime`, `numberOfMonths`, default 1) and
+`onCancel`:
+
+```tsx
+import { DateRangeCalendar, Popover, PopoverContent, PopoverTrigger } from '@telamonjs/ui'
+
+<PopoverContent className='w-80 p-0'>
+  <DateRangeCalendar
+    value={period}
+    presets={['today', 'last7Days', 'allTime']}
+    onChange={(_dates, days) => {
+      setPeriod(days)
+      setOpen(false)
+    }}
+  />
+  <OtherFilters />
+</PopoverContent>
+```
+
+## With hours, in a toolbar
+
+`TabToolbar.DateRange` and `DateRangePickerDialog` (`@telamonjs/ui/pickers`) are for windows of hours
+(6h, 24h, 7d). They use the same calendar. Their value is `{ start, end }`, instants in the browser's
+local time, and they apply when they close, as long as something changed. A period over `maxDays`
+(default 7) is not applied, and the footer says why.
+
+## Keyboard
+
+- `Tab` goes through the shortcuts, the month buttons, the calendar and the buttons.
+- Arrow keys move by day and week, `PageUp` and `PageDown` by month, `Home` and `End` to the ends of the week.
+- `Enter` or `Space` chooses a day, `Esc` closes and discards.

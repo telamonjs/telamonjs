@@ -98,6 +98,7 @@ interface UseUrlFiltersResult {
   activeFilters: ActiveFilterChip[]
   onClearFilters: () => void // one URL write with every param removed
   params: string[] // every URL key of the panel
+  dateRangeProps: (param: string) => UrlFilterPickerProps // the date range as a toolbar button
 }
 ```
 
@@ -137,8 +138,10 @@ server search:
 | `fromParam`, `toParam` | `${param}From`, `${param}To` | URL keys. Set them to keep links that already exist |
 | `apiFrom`, `apiTo` | `${apiKey}From`, `${apiKey}To` | Keys in `values` |
 | `apiValue` | `'date'` | `'instant'`: `values` holds ISO instants, the start of the first day and the end of the last day (`23:59:59.999`) in the user's time zone. `'utcDay'`: the same days in UTC (`…T00:00:00.000Z` to `…T23:59:59.999Z`), for date-only values stored at midnight UTC |
+| `defaultOnlyUnfiltered` | — | With `defaultValue`: only for who arrives with no other filter in the URL. `true`, or an array with more params that do not count as filters. See below |
+| `minDate`, `maxDate`, `maxDays` | — | Limits of the calendar (`YYYY-MM-DD`, days). A longer period in the URL is ignored, not cut |
 | `defaultValue` | — | The period when the URL has none: one of the `presets` ids, computed when it is used ("last 7 days" is always the last seven). See below |
-| `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'` |
+| `presets` | the picker's list | Shortcuts next to the calendar, in this order: `'today'`, `'yesterday'`, `'last7Days'`, `'last30Days'`, `'thisMonth'`, `'lastMonth'`, `'last3Months'`, `'allTime'` (no dates), or your own `{ label, value }`, where `value` may be a function of today (`'YYYY-MM-DD'`) |
 
 Dates travel in the URL as `YYYY-MM-DD`; anything else is ignored. Either end may be missing:
 the chip then reads "since …" or "until …". With no dates the control shows "Any date".
@@ -175,8 +178,56 @@ with dates wins, one end included:
 // URL without params: values = { dueFrom: '2026-03-02', dueTo: '2026-03-31' }
 ```
 
+With `'allTime'` in `presets`, all time can be chosen over the default. It goes to the URL as
+`due=allTime` (the filter's own `param`), so it survives a reload; "Clear filters" goes back to the
+default.
+
+#### A default only for who arrives unfiltered
+
+A list that opens on "today" would hide the record a link is about. `defaultOnlyUnfiltered` applies
+the default only when the URL has no other filter:
+
+```ts
+{ kind: 'dateRange', param: 'when', label: msg('entries.when'), apiValue: 'instant',
+  presets: ['today', 'yesterday', 'last7Days', 'allTime'],
+  defaultValue: 'today', defaultOnlyUnfiltered: true }
+```
+
+| Arriving at | The list opens on | The URL becomes |
+| --- | --- | --- |
+| `/entries` | today | `?when=today` |
+| `/entries?tab=x&sortBy=name` | today | `…&when=today` |
+| `/entries?view=42`, `?search=ana`, `?status=OPEN` | all time | `…&when=allTime` |
+| `/entries?whenFrom=2026-03-01&whenTo=2026-03-31` | those days | unchanged |
+
+- What was decided on arrival is written to the URL, with no history entry. Choosing a status later,
+  reloading or going Back therefore keeps the period: only the person changes it.
+- `when=today` is a name: opened tomorrow, the link shows tomorrow's today. Days chosen in the
+  calendar, or with another shortcut, are written as days.
+- "Clear filters", the chip's X and choosing the default again all go back to the default
+  (`when=today`), even with a search still in the URL. All time is one click away, in the shortcuts.
+- `tab`, `sortBy`, `sortOrder`, `page` and `pageSize` are not filters. Pass an array to add yours:
+  `defaultOnlyUnfiltered: ['help']`. Every other param with a value counts.
+
 `last7Days` and `last30Days` end today; `last3Months` runs from the same day three months back
 to today.
+
+#### In the toolbar instead of the panel
+
+`dateRangeProps(param)` returns the props of a [`DateRangePicker`](/docs/components/date-range) wired
+to the same URL, limits and shortcuts:
+
+```tsx
+const period = useUrlFilters(PERIOD) // [{ kind: 'dateRange', param: 'when', ... }]
+const panel = useUrlFilters(FILTERS) // the others
+
+<ListPage
+  toolbarContent={<DateRangePicker {...period.dateRangeProps('when')} showPresetName />}
+  filtersPanel={panel.filtersPanel}
+  // values of both in the query, as above
+/>
+// "When: Today"
+```
 
 ### `'text'` — free text
 
@@ -222,4 +273,5 @@ onClearFilters={() => setParams(Object.fromEntries([...params, 'community'].map(
 
 - [ListPage pattern — filters in the URL](/docs/patterns/listpage-pattern#filters-in-the-url)
 - [useUrlSync](/docs/hooks/use-url-sync) — the underlying URL param hook
+- [DateRangePicker](/docs/components/date-range) — the calendar of `'dateRange'` filters
 - [RichSelector](/docs/components/rich-selector) — the selector of `'options'` filters
