@@ -38,6 +38,10 @@ export const usuariosApi = {
     if (params.search) query.set('search', params.search)
     if (typeof params.sortBy === 'string' && params.sortBy) query.set('sortBy', params.sortBy)
     if (params.sortOrder) query.set('sortOrder', params.sortOrder)
+    for (const key of ['createdAtFrom', 'createdAtTo']) {
+      const instant = params.filters?.[key]
+      if (typeof instant === 'string') query.set(key, instant)
+    }
 
     return fetch(`${BASE_URL}?${query}`, { credentials: 'include' }).then((res) =>
       parse(res, 'Failed to load users')

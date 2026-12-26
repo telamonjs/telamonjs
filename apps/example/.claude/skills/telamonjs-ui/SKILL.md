@@ -160,6 +160,13 @@ same list. Two mechanisms, and they must not share a param:
 
    `defaultValue` of a `dateRange` is a period by name, for a table too large to list whole: it applies from
    the first query, and clearing goes back to it. Leave it out when "all time" is a fair answer.
+   `defaultOnlyUnfiltered: true` keeps it from hiding what a link is about: with `view`, a search or any
+   other filter in the URL, the list opens on all time.
+
+   To show the period in the toolbar, `<DateRangePicker {...dateRangeProps('due')} showPresetName />` in
+   `toolbarContent`. A period outside a list (a report, a form) is the same `DateRangePicker`, or
+   `DateRangeCalendar` inside a panel: use the second argument of `onChange`, the days as `YYYY-MM-DD`,
+   and never `toISOString()` on its `Date`s.
 
    `shallow: true` writes the filters without asking the server for the page again. Leave it out
    when a Server Component of the page reads them from `searchParams`. The params of `urlSync` and

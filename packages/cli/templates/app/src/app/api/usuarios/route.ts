@@ -28,6 +28,9 @@ function serialize({
   return { ...rest, roles: roles.map(({ role }) => role) }
 }
 
+/** ISO instant of a query param; anything else is ignored */
+const instant = (value: string | null) => z.string().datetime().safeParse(value).data
+
 export async function GET(request: NextRequest) {
   const currentUser = await requirePermission('users.read')
   if (currentUser instanceof NextResponse) return currentUser
@@ -40,14 +43,15 @@ export async function GET(request: NextRequest) {
   const sortBy = sortByParam && SORTABLE_FIELDS.has(sortByParam) ? sortByParam : 'createdAt'
   const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc'
 
-  const where = search
-    ? {
-        OR: [
-          { name: { contains: search, mode: 'insensitive' as const } },
-          { email: { contains: search, mode: 'insensitive' as const } },
-        ],
-      }
-    : undefined
+  const where: Prisma.UserWhereInput = {
+    createdAt: { gte: instant(searchParams.get('createdAtFrom')), lte: instant(searchParams.get('createdAtTo')) },
+    ...(search && {
+      OR: [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ],
+    }),
+  }
 
   const [data, total] = await Promise.all([
     prisma.user.findMany({
