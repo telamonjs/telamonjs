@@ -37,7 +37,7 @@ const config = (toolbar?: ToolbarConfig): CrudConfig<Order, Order> => ({
 
 async function renderList(toolbar: ToolbarConfig | undefined, wrap: (list: ReactNode) => ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const view = render(
     <QueryClientProvider client={client}>
       <NextIntlClientProvider locale='en' messages={telamonjsMessages.en}>
         {wrap(<ListPage<Order> config={config(toolbar)} />)}
@@ -45,6 +45,7 @@ async function renderList(toolbar: ToolbarConfig | undefined, wrap: (list: React
     </QueryClientProvider>
   )
   await screen.findByRole('region', { name: 'Records list' })
+  return view
 }
 
 const add = () => screen.getByTestId('toolbar-add-button')
@@ -94,5 +95,29 @@ describe('ListDefaultsProvider toolbar', () => {
   it('without a provider the create button stays before refresh', async () => {
     await renderList(undefined, list => list)
     expect(comesAfter(screen.getByRole('button', { name: 'Refresh' }), add())).toBe(true)
+  })
+
+  it('search.width: the default stays, the app sets one for every list and a list goes back', async () => {
+    const box = () => screen.getByPlaceholderText('Search...').parentElement!
+    const { unmount } = await renderList(undefined, list => list)
+    expect(box()).toHaveClass('lg:w-64')
+    unmount()
+    const wide = await renderList(undefined, list => (
+      <ListDefaultsProvider toolbar={{ search: { width: 'lg' } }}>{list}</ListDefaultsProvider>
+    ))
+    // gives its extra width back before anything else in the row collapses
+    expect(box()).toHaveClass('lg:w-96', 'lg:!min-w-64', 'lg:!shrink')
+    wide.unmount()
+    await renderList({ search: { width: 'md' } }, list => (
+      <ListDefaultsProvider toolbar={{ search: { width: 'fill' } }}>{list}</ListDefaultsProvider>
+    ))
+    expect(box()).toHaveClass('lg:w-64')
+    expect(box()).not.toHaveClass('lg:grow')
+  })
+
+  it("search.width 'fill' takes the free space of the row, without the spacer", async () => {
+    await renderList({ search: { width: 'fill' } }, list => list)
+    expect(screen.getByPlaceholderText('Search...').parentElement).toHaveClass('lg:grow')
+    expect(document.querySelector('[data-slot=page-toolbar] .flex-1')).toBeNull()
   })
 })

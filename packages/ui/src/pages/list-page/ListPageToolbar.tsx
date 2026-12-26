@@ -84,6 +84,13 @@ function useCounterLabel(counterLabel: ToolbarConfig['counterLabel']): {
   return { label: text(counterLabel) ?? '', countIncluded: false }
 }
 
+/** Over the row's own `shrink-0` and `min-w-0`: the search gives its extra width back before the row collapses */
+const SEARCH_WIDTH = {
+  md: 'lg:flex-none lg:shrink-0 lg:w-64',
+  lg: 'lg:!shrink lg:w-96 lg:!min-w-64',
+  fill: 'lg:grow lg:w-64 lg:!min-w-64',
+}
+
 const EDITABLE = 'input, textarea, select, [contenteditable="true"]'
 
 interface ListPageToolbarProps<TData> {
@@ -535,6 +542,8 @@ export function ListPageToolbar<TData>({
   }
 
   const addAtEnd = list.toolbar?.addPosition === 'end'
+  const searchWidth = list.toolbar?.search?.width ?? 'md'
+  const showSearch = list.toolbar?.showSearch !== false
   const addButton = showAddButton && list.toolbar?.showAdd !== false && (
     // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
     <TabToolbar.AddButton
@@ -553,13 +562,13 @@ export function ListPageToolbar<TData>({
       >
         {toolbarPrepend}
 
-        {list.toolbar?.showSearch !== false && (
+        {showSearch && (
           <TabToolbar.Search
             placeholder={text(list.searchPlaceholder) || t('list.search')}
             value={localSearch}
             onChange={onSearchChange}
             helpTarget={helpTargets?.search}
-            className='ml-0 col-span-2 lg:col-span-1 lg:flex-none lg:shrink-0 lg:w-64'
+            className={cn('ml-0 col-span-2 lg:col-span-1', SEARCH_WIDTH[searchWidth])}
           />
         )}
 
@@ -671,7 +680,7 @@ export function ListPageToolbar<TData>({
         {/* Trailing controls: one flex row spanning the mobile grid, transparent on desktop.
           Without this wrapper Refresh/Add become stretched grid cells below `lg`. */}
         <div className='flex items-center gap-2 col-span-2 lg:contents'>
-          <TabToolbar.Spacer />
+          {!(showSearch && searchWidth === 'fill') && <TabToolbar.Spacer />}
 
           {showCounter && !actionsCollapsed && (
             <TabToolbar.Counter

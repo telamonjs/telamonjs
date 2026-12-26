@@ -222,6 +222,7 @@ The same provider takes `toolbar`, how every `ListPage` toolbar looks:
 | `actionsMenu` | Export and Refresh in one "⋯" menu |
 | `addPosition` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 | `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
+| `search: { width }` | Width of the search on a desktop: `'md'` (default), `'lg'`, or `'fill'` for the free space of the row. It gives the extra width back before any button collapses |
 | `collapse` | `false` lets a row that does not fit scroll instead of collapsing |
 
 A list's own `list.toolbar` wins field by field, `false` included; what is about one list (`filters`,

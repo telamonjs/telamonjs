@@ -306,8 +306,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   exists; `list.createLabel: msg('orders.new')` names it. A button of your own (in `AdminHeader` `actions`) is `<TabToolbar.AddButton onClick={...} />`
   (plus icon, "New"), with `list.toolbar.showAdd: false` so there is only one. To go to a page or open your own dialog from the
   list's button, `list.onAdd: () => ...` (no `dialogs.create` needed, `permissions.create` still applies). Recent: check the `.d.ts`.
-- **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh` and
-  `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
+- **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh`,
+  `search: { width: 'lg' | 'fill' }` and `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the look of the tables: `frame={false}` (paginated tables without border and card background) and
   `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written).
   A list with `list.reorder` looks like the infinite ones, status bar included; `list.frame: true` gives it the paginated table's look.

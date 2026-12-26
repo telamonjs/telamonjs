@@ -7,7 +7,7 @@ import type { ToolbarConfig } from '../types/crud'
 /** Only how the toolbar looks: `filters`, `helpTargets` and the like are about one list. */
 type ToolbarDefaults = Pick<
   ToolbarConfig,
-  'actionsMenu' | 'addPosition' | 'showCounter' | 'showRefresh' | 'collapse'
+  'actionsMenu' | 'addPosition' | 'showCounter' | 'showRefresh' | 'collapse' | 'search'
 >
 
 export interface ListDefaultsProviderProps {

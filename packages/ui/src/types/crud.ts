@@ -252,6 +252,14 @@ export interface ToolbarConfig {
    * `toolbarPrepend` or `filters` replace it.
    */
   showSearch?: boolean
+  search?: {
+    /**
+     * Width of the search field on a desktop: `'md'` (default), `'lg'` (half as wide again, giving
+     * the difference back before any other control has to collapse) or `'fill'` (all the free space
+     * of the row, never less than `'md'`). A phone gives it the whole line.
+     */
+    width?: 'md' | 'lg' | 'fill'
+  }
   /** Show counter (default: true) */
   showCounter?: boolean
   /**
