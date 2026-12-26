@@ -5,7 +5,7 @@
  * Refresh/Add button placed directly in that grid becomes a stretched grid
  * cell (half the toolbar wide, see consumer audit at 900px). The trailing
  * controls (Spacer, Counter, Add, Refresh) must therefore live in a single
- * `col-span-2 lg:contents` flex group, same pattern as the filters row.
+ * `col-span-2 md:contents` flex group, same pattern as the filters row.
  */
 import { act, fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -60,7 +60,7 @@ describe('ListPageToolbar (search)', () => {
 })
 
 describe('ListPageToolbar (trailing controls group)', () => {
-  it('groups counter, add and refresh in one col-span-2 lg:contents flex row', () => {
+  it('groups counter, add and refresh in one col-span-2 md:contents flex row', () => {
     renderToolbar()
 
     const refresh = screen.getByRole('button', { name: 'Atualizar' })
@@ -69,7 +69,7 @@ describe('ListPageToolbar (trailing controls group)', () => {
 
     const group = refresh.parentElement!
     expect(group.className).toContain('col-span-2')
-    expect(group.className).toContain('lg:contents')
+    expect(group.className).toContain('md:contents')
     expect(group.className).toContain('flex')
     expect(add.parentElement).toBe(group)
     expect(counter.parentElement).toBe(group)
@@ -80,7 +80,7 @@ describe('ListPageToolbar (trailing controls group)', () => {
   it('keeps the group when add button is hidden', () => {
     renderToolbar(false)
     const refresh = screen.getByRole('button', { name: 'Atualizar' })
-    expect(refresh.parentElement!.className).toContain('lg:contents')
+    expect(refresh.parentElement!.className).toContain('md:contents')
   })
 })
 
@@ -438,7 +438,61 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
     renderSelect()
     const row = screen.getByPlaceholderText('Buscar').closest('[data-collapsed]')!
     expect(row).toHaveAttribute('data-collapsed', 'wrap')
-    expect(row.className).toContain('lg:flex-wrap')
+    expect(row.className).toContain('md:flex-wrap')
+  })
+
+  it('is whole again after a phone width in between (a tablet that turns)', () => {
+    let phone = false
+    const told = new Set<(e: { matches: boolean }) => void>()
+    vi.stubGlobal('matchMedia', () => ({
+      matches: phone,
+      addEventListener: (_: string, cb: (e: { matches: boolean }) => void) => told.add(cb),
+      removeEventListener: (_: string, cb: (e: { matches: boolean }) => void) => told.delete(cb),
+    }))
+    const turn = (to: boolean) =>
+      act(() => {
+        phone = to
+        told.forEach(cb => cb({ matches: to }))
+      })
+    overflow({ none: 1600, filters: 1300, actions: 1000 }, 1100)
+    renderSelect()
+    expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+    turn(true)
+    expect(screen.getByRole('button', { name: 'Filtros' })).toBeInTheDocument()
+    overflow({ none: 1000 }, 1100)
+    turn(false)
+    expect(screen.queryByTestId('list-actions-menu')).toBeNull()
+    expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Atualizar' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
+  describe('with a title in the row', () => {
+    const titled = { ...selectList, toolbar: { ...selectList.toolbar, title: 'Pedidos' } } as ListConfig<unknown>
+
+    it('gives the title its whole width first: the counter leaves before it is cut, the select stays', () => {
+      overflow({ none: 1200, actions: 1000 }, 1100)
+      renderSelect(titled)
+      expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+      expect(screen.getByText('3 resultados').closest('[data-testid="dropdown-label"]')).not.toBeNull()
+      expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Pedidos' }).className).toContain('md:basis-28')
+    })
+
+    it('counts the whole title while nothing left the row', () => {
+      overflow({ none: 800 }, 1100)
+      renderSelect(titled)
+      expect(screen.getByRole('heading', { name: 'Pedidos' }).className).not.toContain('basis-28')
+      expect(screen.queryByTestId('list-actions-menu')).toBeNull()
+    })
+
+    it('then the select filters move, the actions still in the menu', () => {
+      overflow({ none: 1600, actions: 1300, filters: 1000 }, 1100)
+      renderSelect(titled)
+      expect(screen.getByTestId('list-filters-trigger')).toHaveTextContent('1')
+      expect(screen.getByTestId('list-actions-menu')).toBeInTheDocument()
+      expect(screen.getByTestId('filter-button-open')).toBeInTheDocument()
+    })
   })
 
   it('measures the row after the actions left it: stops at "actions" when that fits, and comes back', () => {

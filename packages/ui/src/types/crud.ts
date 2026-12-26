@@ -249,9 +249,9 @@ export interface ToolbarFilterConfig {
 export interface ToolbarConfig {
   /**
    * The page's title in the toolbar's own row, for a page without an `AdminHeader`: an `h1`, or an
-   * `h2` in an `embedded` list. It gives its width back first, ending in an ellipsis, so no other
-   * control collapses because of a long one; below `lg` it has a line of its own above the
-   * search. In a section (`AdminTabs`, `AdminPortal`) the tab names the list and no title shows.
+   * `h2` in an `embedded` list. When the row does not fit, the counter, Export and Refresh move into
+   * the "⋯" menu before it is cut; after that it ends in an ellipsis, so no filter collapses
+   * because of a long one. On a phone it has a line of its own above the search. In a section (`AdminTabs`, `AdminPortal`) the tab names the list and no title shows.
    */
   title?: I18nText
   /** Icon before `title`: a `getIcon()` name or a component. */
@@ -328,8 +328,8 @@ export interface ToolbarConfig {
    * When the desktop row does not fit (default: true), it collapses in stages
    * while it still does not fit: the `select` filters move into the Filters
    * panel, then the counter, Export and Refresh into the "⋯" menu, then the
-   * status buttons become a dropdown, then the row wraps. Controls never shrink
-   * below their content. `false` keeps the old behavior (the row scrolls sideways).
+   * status buttons become a dropdown, then the row wraps. With a `title`, the "⋯"
+   * menu comes first. Controls never shrink below their content. `false` keeps the old behavior (the row scrolls sideways).
    */
   collapse?: boolean
 }

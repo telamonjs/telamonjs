@@ -96,9 +96,9 @@ function useCounterLabel(counterLabel: ToolbarConfig['counterLabel']): {
 
 /** Over the row's own `shrink-0` and `min-w-0`: the search gives its extra width back before the row collapses */
 const SEARCH_WIDTH = {
-  md: 'lg:flex-none lg:shrink-0 lg:w-64',
-  lg: 'lg:!shrink lg:w-96 lg:!min-w-64',
-  fill: 'lg:grow lg:w-64 lg:!min-w-64',
+  md: 'md:flex-none md:shrink-0 md:w-64',
+  lg: 'md:!shrink md:w-96 md:!min-w-64',
+  fill: 'md:grow md:w-64 md:!min-w-64',
 }
 
 const EDITABLE = 'input, textarea, select, [contenteditable="true"]'
@@ -148,22 +148,34 @@ interface ListPageToolbarProps<TData> {
   onResetFilters?: (keys: string[]) => void
 }
 
-/** `toolbar.title`: cells of the desktop row, a line of its own below `lg` */
-function ListTitle({ title, toolbar, embedded }: { title: string; toolbar: ToolbarConfig; embedded: boolean }) {
+/** `toolbar.title`: cells of the desktop row, a line of its own on a phone */
+function ListTitle({
+  title,
+  toolbar,
+  embedded,
+  whole,
+}: {
+  title: string
+  toolbar: ToolbarConfig
+  embedded: boolean
+  /** Nothing left the row yet: all of the title counts when it measures if it fits */
+  whole: boolean
+}) {
   const addon = useTitleAddon(toolbar.titleAddon, { title, density: 'compact', nested: embedded })
   const Heading = embedded ? 'h2' : 'h1'
   return (
-    <div className='col-span-2 flex min-w-0 items-center gap-2 lg:contents'>
+    <div className='col-span-2 flex min-w-0 items-center gap-2 md:contents'>
       {headerIcon(toolbar.icon, true)}
       <Heading
         title={title}
         className={cn(
           'min-w-0 truncate text-base font-semibold leading-tight',
-          // The row counts at most 7rem of it (some 12 letters) when it measures if it fits; a longer
-          // title takes what is left over, before the spacer and a search that fills the row
-          'lg:max-w-max lg:shrink-0 lg:grow-[999] lg:basis-28',
+          // With the counter and the actions in the "⋯" menu the row counts at most 7rem of it (some 12
+          // letters); a longer title takes what is left over, before the spacer and a search that fills the row
+          'md:max-w-max md:shrink-0 md:grow-[999]',
+          !whole && 'md:basis-28',
           // and gives more than that before the row breaks in two
-          'lg:[[data-collapsed=status]_&]:min-w-16 lg:[[data-collapsed=status]_&]:shrink'
+          'md:[[data-collapsed=status]_&]:min-w-16 md:[[data-collapsed=status]_&]:shrink'
         )}
       >
         {title}
@@ -228,9 +240,7 @@ export function ListPageToolbar<TData>({
   const title = text(list.toolbar?.title)
   // In a section the tab or rail label already names the list, as in AdminHeader
   const inSection = useInSection()
-  const titleNode = title && !inSection && list.toolbar && (
-    <ListTitle title={title} toolbar={list.toolbar} embedded={embedded} />
-  )
+  const hasTitle = Boolean(title) && !inSection
   // "Filtros" opens on hover like the other toolbar dropdowns. It stays open
   // while the person works in it: typing in a field, or focus in a popup the
   // panel opened (selector list, calendar — portals, outside the panel's DOM).
@@ -342,11 +352,17 @@ export function ListPageToolbar<TData>({
   }, [ignoredLoad])
   // Desktop row too narrow (`TabToolbar collapse='auto'`), in stages: the select
   // filters move into the Filters panel ('filters'), then the counter, Export and
-  // Refresh into the "⋯" menu ('actions'); TabToolbar does the status buttons and the wrap
+  // Refresh into the "⋯" menu ('actions'); TabToolbar does the status buttons and the wrap.
+  // With a title it is 'actions' first: the counter leaves before the title is cut
   const [stage, setStage] = useState<TabToolbarCollapseStage | null>(null)
-  const collapsed = stage !== null
-  const actionsCollapsed = collapsed && stage !== 'filters'
+  // The phone's layout takes the measured row away: the next one starts whole
+  if (isMobile && stage !== null) setStage(null)
+  const collapsed = stage !== null && !(hasTitle && stage === 'actions')
+  const actionsCollapsed = stage !== null && (hasTitle || stage !== 'filters')
   const collapseOn = list.toolbar?.collapse !== false
+  const titleNode = title && hasTitle && list.toolbar && (
+    <ListTitle title={title} toolbar={list.toolbar} embedded={embedded} whole={collapseOn && stage === null} />
+  )
   const panelSelects = collapsed
     ? (list.toolbar?.filters ?? []).filter(f => f.displayMode === 'select')
     : []
@@ -739,7 +755,14 @@ export function ListPageToolbar<TData>({
   return (
     <>
       <TabToolbar
+        // One row from `md`, where the phone's layout ends; a TabToolbar alone is a grid up to `lg`
+        className={cn(
+          'md:flex md:flex-nowrap md:items-center md:overflow-x-auto',
+          collapseOn && 'md:[&>*]:shrink-0',
+          stage === 'wrap' && 'md:flex-wrap md:overflow-x-visible'
+        )}
         collapse={collapseOn ? 'auto' : undefined}
+        actionsFirst={hasTitle}
         onCollapsedChange={(_, at) => setStage(at)}
       >
         {titleNode}
@@ -751,18 +774,18 @@ export function ListPageToolbar<TData>({
             value={localSearch}
             onChange={onSearchChange}
             helpTarget={helpTargets?.search}
-            className={cn('ml-0 col-span-2 lg:col-span-1', SEARCH_WIDTH[searchWidth])}
+            className={cn('ml-0 col-span-2 md:col-span-1', SEARCH_WIDTH[searchWidth])}
           />
         )}
 
         {/* Filters row (col-span-2 on mobile grid, transparent on desktop) */}
         {list.toolbar?.filters && list.toolbar.filters.length > 0 && (
-          <div className='flex items-center gap-2 col-span-2 lg:contents'>
+          <div className='flex items-center gap-2 col-span-2 md:contents'>
             {list.toolbar.filters.filter(f => !panelSelects.includes(f)).map((filter, index) => {
               return (
                 <Fragment key={filter.key}>
                   {index > 0 && (
-                    <div className='w-px h-5 bg-border self-center hidden lg:block' />
+                    <div className='w-px h-5 bg-border self-center hidden md:block' />
                   )}
                   {filter.displayMode === 'select' ? (
                     <ToolbarFilterSelect
@@ -861,8 +884,8 @@ export function ListPageToolbar<TData>({
         )}
 
         {/* Trailing controls: one flex row spanning the mobile grid, transparent on desktop.
-          Without this wrapper Refresh/Add become stretched grid cells below `lg`. */}
-        <div className='flex items-center gap-2 col-span-2 lg:contents'>
+          Without this wrapper Refresh/Add become stretched grid cells while the server's HTML is on a phone. */}
+        <div className='flex items-center gap-2 col-span-2 md:contents'>
           {!(showSearch && searchWidth === 'fill') && <TabToolbar.Spacer />}
 
           {showCounter && !actionsCollapsed && (

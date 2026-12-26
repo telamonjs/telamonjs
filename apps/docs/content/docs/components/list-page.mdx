@@ -418,8 +418,9 @@ list: {
 ```
 
 - `toolbar.title` is the `h1` of the page (an `h2` with `embedded`), with the look of a compact
-  `AdminHeader`. A long title takes the space the row has left and ends in an ellipsis: no filter
-  collapses and no second row appears because of it. Below `lg` it has a line of its own above the search.
+  `AdminHeader`. When the row does not fit, the counter, Export and Refresh move into the "⋯" menu before
+  the title is cut. After that it takes the space the row has left and ends in an ellipsis: no filter
+  collapses and no second row appears because of it. On a phone it has a line of its own above the search.
 - `toolbar.titleAddon` goes right after it. Without one, the page's title gets the addon of
   [`AdminHeaderDefaultsProvider`](/docs/components/admin-header#a-control-on-every-page-header), as a page header does.
 - `toolbarEnd` is a control of your own, the last of the row at every width.

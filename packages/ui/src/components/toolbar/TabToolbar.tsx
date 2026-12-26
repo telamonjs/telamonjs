@@ -75,9 +75,11 @@ export interface StatPill {
  * dropdown, and `'wrap'` lets the row break onto a second line.
  */
 const COLLAPSE_STAGES = ['filters', 'actions', 'status', 'wrap'] as const
+/** `actionsFirst` */
+const ACTIONS_FIRST = ['actions', 'filters', 'status', 'wrap'] as const satisfies readonly TabToolbarCollapseStage[]
 export type TabToolbarCollapseStage = (typeof COLLAPSE_STAGES)[number]
 
-/** How far the row collapsed: 0 none, else 1 + the index in `COLLAPSE_STAGES` */
+/** How far the row collapsed: 0 none, else 1 + the index in its stages (`status` has the same one in both orders) */
 const CollapseLevel = React.createContext(0)
 const STATUS_LEVEL = COLLAPSE_STAGES.indexOf('status') + 1
 
@@ -85,6 +87,7 @@ function TabToolbarRoot({
   children,
   className,
   collapse,
+  actionsFirst = false,
   onCollapsedChange,
 }: {
   children: React.ReactNode
@@ -97,19 +100,25 @@ function TabToolbarRoot({
    */
   collapse?: 'auto'
   /**
+   * `'actions'` before `'filters'`: the page's own actions leave the row before the
+   * `Secondary` controls do. Default: `false`.
+   */
+  actionsFirst?: boolean
+  /**
    * Told when `collapse='auto'` changes stage (to move controls of your own):
    * `stage` is the deepest one applied, `null` when the row is whole again.
    */
   onCollapsedChange?: (collapsed: boolean, stage: TabToolbarCollapseStage | null) => void
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
+  const stages: readonly TabToolbarCollapseStage[] = actionsFirst ? ACTIONS_FIRST : COLLAPSE_STAGES
   // Told in the same layout pass as the level change, so a parent that moves its
   // own controls at a stage (ListPage's actions) re-renders before the next measure
   const level = useCollapse(ref, collapse === 'auto', next =>
-    onCollapsedChange?.(next > 0, next > 0 ? COLLAPSE_STAGES[next - 1] : null)
+    onCollapsedChange?.(next > 0, next > 0 ? stages[next - 1] : null)
   )
-  const collapsed = level > 0
-  const stage = collapsed ? COLLAPSE_STAGES[level - 1] : null
+  const stage = level > 0 ? stages[level - 1] : null
+  const collapsed = level > stages.indexOf('filters')
   const items = collapsed ? flattenFragments(children) : []
   const secondary = items.filter(isSecondary)
   const content =
@@ -297,7 +306,8 @@ function TabToolbarPeriodSelector({
   value: string
   onChange: (value: string) => void
   loading?: boolean
-  icon?: React.ComponentType<{ className?: string }>
+  /** Before the buttons (default: a calendar); `null` shows none */
+  icon?: React.ComponentType<{ className?: string }> | null
   className?: string
   /** Renders `data-help-target` on the group: a help step's "Show on screen" can point here. */
   helpTarget?: string
@@ -311,7 +321,7 @@ function TabToolbarPeriodSelector({
       data-help-target={helpTarget}
       className={cn('flex items-center gap-1 ml-auto', className)}
     >
-      <Icon className='h-4 w-4 text-muted-foreground mr-1' />
+      {Icon && <Icon className='h-4 w-4 text-muted-foreground mr-1' />}
       {loading ? (
         <>
           {options.map(opt => (

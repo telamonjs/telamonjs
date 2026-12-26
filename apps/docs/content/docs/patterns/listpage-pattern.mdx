@@ -653,6 +653,9 @@ row still does not fit:
 3. The status buttons become one dropdown ("Status: Open"), dots and counts kept.
 4. The row wraps onto a second line.
 
+With a `toolbar.title`, step 2 comes before step 1, so the counter leaves before the title is cut.
+All this starts at 768 px; a narrower screen has the phone's toolbar.
+
 Search, the active filter and the Add button stay in the row throughout. The row measures itself,
 so this works at any width, and again when its content grows (counts that load). `toolbar.collapse:
 false` turns it off (the row scrolls sideways, as before). Controls of your own in

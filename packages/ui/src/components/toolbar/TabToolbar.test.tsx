@@ -218,6 +218,15 @@ it('PeriodSelector takes a helpTarget, on the group', () => {
 })
 
 describe('TabToolbar.PeriodSelector', () => {
+  it('has a calendar before the buttons, or no icon with null', () => {
+    const show = (icon?: null) =>
+      render(
+        <TabToolbar.PeriodSelector icon={icon} options={[{ value: '7d', label: '7 dias' }]} value='7d' onChange={vi.fn()} />
+      ).container.querySelector('svg')
+    expect(show()).toBeInTheDocument()
+    expect(show(null)).toBeNull()
+  })
+
   it('names the group with aria-label and marks the chosen period', () => {
     const options = [
       { value: '7d', label: '7 dias' },
