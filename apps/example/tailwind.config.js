@@ -1,7 +1,10 @@
+import telamonPreset from '@telamonjs/ui/tailwind-preset'
 import tailwindcssAnimate from 'tailwindcss-animate'
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // The tokens the framework reads and this file does not repeat (sidebar, charts, animations)
+  presets: [telamonPreset],
   darkMode: ['class'],
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',

@@ -122,7 +122,8 @@ export function SidebarMobileDrawer({
             className='fixed left-0 top-0 z-50 h-full shadow-2xl md:hidden data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left duration-300 ease-in-out motion-reduce:animate-none'
             style={mobileSidebarStyle}
           >
-            <div className='relative h-full border-r border-sidebar-border bg-sidebar'>
+            {/* `bg-background` shows in an app whose Tailwind has no `sidebar` colour; `bg-sidebar` comes after it in the CSS */}
+            <div className='relative h-full border-r border-sidebar-border bg-background bg-sidebar'>
               <TooltipProvider delayDuration={0}>
                 <div className='flex h-full flex-col'>
                   {/* Header mobile */}
