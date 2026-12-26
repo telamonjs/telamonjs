@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -44,6 +45,12 @@ export interface UseUnsavedChangesGuardReturn {
 export interface DialogGuard extends UseUnsavedChangesGuardReturn {
   /** For `DialogDirtyContext`: the dialog is dirty while any of the marks is on */
   mark: (id: string, dirty: boolean) => void
+}
+
+/** @internal */
+export interface OpenDialogGuard extends DialogGuard {
+  /** For `DialogParamsContext`: the params that keep this dialog, and those around it, open */
+  params: readonly string[]
 }
 
 const NO_PARAMS: readonly string[] = []
@@ -87,12 +94,13 @@ export function useUnsavedChangesGuard({
 
 /**
  * The guard of the library's dialogs: leaving the page asks, and so does what closes the dialog
- * (its `urlParam`) or changes the tab under it.
+ * (its `urlParam`) or changes the tab under it. Render the dialog in a `DialogGuardScope`.
  * @internal
  */
-export function useDialogGuard(): DialogGuard {
-  const dialogParams = useContext(DialogParamsContext)
-  return useGuard(() => [...dialogParams, ...tabParams()])
+export function useDialogGuard(urlParam?: string): OpenDialogGuard {
+  const outer = useContext(DialogParamsContext)
+  const params = useMemo(() => (urlParam ? [...outer, urlParam] : outer), [outer, urlParam])
+  return { ...useGuard(() => [...params, ...tabParams()]), params }
 }
 
 /** `params`: null to leave the exits of the page alone */

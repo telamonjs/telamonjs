@@ -27,6 +27,8 @@ export interface CrudEditDialogProps<TData> {
   id: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The query param that opens it, when the page opens it by the address. See `EditDialogProps.urlParam` */
+  urlParam?: string
   /** After a successful save (refetch the record, invalidate a list) */
   onSuccess?: () => void | Promise<void>
   /** Row already in memory, merged under the fetched record for the header (EditDialog.headerRow) */
@@ -50,6 +52,7 @@ export function CrudEditDialog<TData>({
   id,
   open,
   onOpenChange,
+  urlParam,
   onSuccess,
   headerRow,
   fetchAction,
@@ -87,6 +90,7 @@ export function CrudEditDialog<TData>({
         id={id}
         open={open}
         onOpenChange={onOpenChange}
+        urlParam={urlParam}
         fetchAction={fetchAction ?? getForEdit}
         onSubmitValues={onSubmitValues ?? update}
         sections={[form?.sections ?? []].flat() as FormSection[]}

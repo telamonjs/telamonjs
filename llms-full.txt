@@ -4005,7 +4005,7 @@ const guard = useUnsavedChangesGuard({ page: true })
 - Without `page` (the default) it only answers for what you pass to `guard.guard(action)`.
 - Changes of the page's own query params never ask, except the ones that take the form off the screen:
   name those in `params` (`{ page: true, params: ['tab'] }`).
-- `ZustandForm` has no `onDirtyChange`: call `guard.setDirty(form.isDirty)` in an effect.
+- `ZustandForm` has the same `onDirtyChange`.
 - Links and `router.push` in `<AppProviders>` are covered. Keep it in the root layout: in a layout
   the user only reaches by a link, Next hears of Back before the guard does and the question comes too late.
 - `router.back()` is the browser's Back; `window.location` asks as closing the tab does.
@@ -4614,6 +4614,17 @@ import { CrudEditDialog } from '@telamonjs/ui'
   onOpenChange={setEditing}
   onSuccess={() => queryClient.invalidateQueries({ queryKey: ['products'] })}
 />
+```
+
+When your page opens one of these dialogs by the address, say which param with `urlParam`, so that the
+browser's Back asks before it closes a dialog with unsaved changes. It only names the param: reading
+and writing the address is still yours. `ViewDialog`, `ViewPortalDialog`, `EditDialog` and
+`CreateDialog` take it too.
+
+```tsx
+const id = useSearchParams().get('view')
+
+<CrudViewDialog config={productsConfig} id={id} open={id !== null} onOpenChange={closeView} urlParam='view' />
 ```
 
 It renders nothing when the config has no `dialogs.edit`.

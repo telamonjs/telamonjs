@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react'
 
 import { useTelamonjsT } from '../../i18n/use-t'
 import { useDialogData } from '../../hooks/useDialogData'
-import { DialogDirtyContext, whileSaving } from '../../hooks/leave-guard'
+import { whileSaving } from '../../hooks/leave-guard'
 import {
   useDialogGuard,
   type UseUnsavedChangesGuardReturn,
@@ -27,6 +27,7 @@ import type { ColorPreset, DialogHeaderConfig } from '../../types/dialog-header'
 import { ConfirmActionDialog, type ConfirmActionDialogProps } from './confirm-action-dialog'
 import { createHeaderRenderer } from './DialogHeaderContent'
 import { useRecordTitle } from './resolve-dialog-title'
+import { DialogGuardScope } from './DialogGuardScope'
 import { CrudDialogShell } from './CrudDialogShell'
 import { RecordHeader } from './RecordHeader'
 import type { ViewDialogNavigation } from './DialogNavigation'
@@ -40,6 +41,12 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   open: boolean
   /** Callback to control dialog open state */
   onOpenChange: (open: boolean) => void
+  /**
+   * The query param that opens this dialog, when the page opens it by the address (`?view=<id>`):
+   * with unsaved changes, a Back that takes the param away asks first. It neither reads nor writes
+   * the address. Inside a `ListPage`, `dialogs.*.urlParam` says it already.
+   */
+  urlParam?: string
   /** Server Action to fetch entity data by ID */
   fetchAction: (id: string) => Promise<T>
   /** Dialog title (string or function that receives item) */
@@ -222,6 +229,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   id,
   open,
   onOpenChange,
+  urlParam,
   fetchAction,
   title,
   description,
@@ -247,7 +255,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   renderFooter: customFooter,
 }: ViewDialogProps<T>) {
   const t = useTelamonjsT()
-  const guard = useDialogGuard()
+  const guard = useDialogGuard(urlParam)
   // Same rule as CrudDialogShell: full screen on a phone unless forced
   const isMobile = useMobileFrame(open) && !forceDesktopMode
   const helpKey = helpKeyProp ?? headerConfigProp?.helpKey
@@ -483,7 +491,7 @@ export function ViewDialog<T extends Record<string, unknown>>({
   const hasCustomHeader = Boolean(renderHeader && data)
 
   return (
-    <DialogDirtyContext.Provider value={guard.mark}>
+    <DialogGuardScope guard={guard}>
       <CrudDialogShell
         open={open}
         onOpenChange={handleOpenChange}
@@ -525,7 +533,6 @@ export function ViewDialog<T extends Record<string, unknown>>({
       >
         {content()}
       </CrudDialogShell>
-      {guard.dialog}
-    </DialogDirtyContext.Provider>
+    </DialogGuardScope>
   )
 }

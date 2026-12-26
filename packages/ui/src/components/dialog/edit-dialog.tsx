@@ -10,7 +10,6 @@ import type { FormSection, FormActionResult } from '../forms/AdminForm'
 import type { ConfirmSaveConfig } from '../../types/forms/admin-form'
 import { RecordRefreshProvider } from '../../contexts/RecordRefreshContext'
 import { useDialogData } from '../../hooks/useDialogData'
-import { DialogDirtyContext } from '../../hooks/leave-guard'
 import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import { logger } from '../../utils/logger'
 import {
@@ -29,6 +28,7 @@ import { createHeaderRenderer } from './DialogHeaderContent'
 import { formHeaderConfig } from './form-header-config'
 import { useRecordTitle } from './resolve-dialog-title'
 import { lockSectionFields } from './lock-section-fields'
+import { DialogGuardScope } from './DialogGuardScope'
 import { CrudDialogShell } from './CrudDialogShell'
 import { RecordHeader } from './RecordHeader'
 
@@ -39,6 +39,12 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
   open: boolean
   /** Callback to control dialog open state */
   onOpenChange: (open: boolean) => void
+  /**
+   * The query param that opens this dialog, when the page opens it by the address (`?view=<id>`):
+   * with unsaved changes, a Back that takes the param away asks first. It neither reads nor writes
+   * the address. Inside a `ListPage`, `dialogs.*.urlParam` says it already.
+   */
+  urlParam?: string
   /** Server Action to fetch entity data by ID */
   fetchAction: (id: string) => Promise<T>
   /** Server Action to update entity (FormData mode) */
@@ -243,6 +249,7 @@ export function EditDialog<T extends Record<string, unknown>>({
   id,
   open,
   onOpenChange,
+  urlParam,
   fetchAction,
   updateAction,
   onSubmitValues,
@@ -277,7 +284,7 @@ export function EditDialog<T extends Record<string, unknown>>({
       ? createHeaderRenderer(formHeaderConfig(headerConfig, helpKeyProp), 'edit')
       : undefined)
   const router = useRouter()
-  const guard = useDialogGuard()
+  const guard = useDialogGuard(urlParam)
 
   // Use the extracted hook for data fetching
   // refetchSilent: a nested CrudField calls this after creating/editing/deleting
@@ -434,7 +441,7 @@ export function EditDialog<T extends Record<string, unknown>>({
       : undefined
 
   return (
-    <DialogDirtyContext.Provider value={guard.mark}>
+    <DialogGuardScope guard={guard}>
       <CrudDialogShell
         open={open}
         onOpenChange={handleShellOpenChange}
@@ -466,7 +473,6 @@ export function EditDialog<T extends Record<string, unknown>>({
       >
         {renderFormContent()}
       </CrudDialogShell>
-      {guard.dialog}
-    </DialogDirtyContext.Provider>
+    </DialogGuardScope>
   )
 }

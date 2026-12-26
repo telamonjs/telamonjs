@@ -11,7 +11,6 @@ import type { CreateDialogContentApi } from '../../types/crud'
 import type { ConfirmSaveConfig } from '../../types/forms/admin-form'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
-import { DialogDirtyContext } from '../../hooks/leave-guard'
 import { useDialogGuard } from '../../hooks/useUnsavedChangesGuard'
 import {
   DialogSize,
@@ -26,6 +25,7 @@ import type { DialogHeaderConfig } from '../../types/dialog-header'
 import { createCreateHeaderRenderer } from './DialogHeaderContent'
 import { formHeaderConfig } from './form-header-config'
 import { createTitle } from './resolve-dialog-title'
+import { DialogGuardScope } from './DialogGuardScope'
 import { CrudDialogShell } from './CrudDialogShell'
 
 const FIRST_FIELD = ['input', 'textarea', 'select', '[role=combobox]', '[role=switch]', '[role=checkbox]', '[role=radio]', '[contenteditable=true]']
@@ -37,6 +37,12 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
   open: boolean
   /** Callback to control dialog open state */
   onOpenChange: (open: boolean) => void
+  /**
+   * The query param that opens this dialog, when the page opens it by the address (`?view=<id>`):
+   * with unsaved changes, a Back that takes the param away asks first. It neither reads nor writes
+   * the address. Inside a `ListPage`, `dialogs.*.urlParam` says it already.
+   */
+  urlParam?: string
   /** Server Action to create entity (FormData mode) */
   createAction?: (formData: FormData) => Promise<FormActionResult<T>>
   /** Submit handler with typed values (JSON mode) */
@@ -172,6 +178,7 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
 export function CreateDialog<T extends Record<string, unknown>>({
   open,
   onOpenChange,
+  urlParam,
   createAction,
   onSubmitValues,
   sections = [],
@@ -214,7 +221,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
 
   // Same discard confirmation as EditDialog: ESC/X/click-outside/Cancel on a
   // dirty form asks before throwing away what was typed.
-  const guard = useDialogGuard()
+  const guard = useDialogGuard(urlParam)
 
   // Check if custom header is being used
   const hasCustomHeader = Boolean(renderHeader)
@@ -295,7 +302,7 @@ export function CreateDialog<T extends Record<string, unknown>>({
   })
 
   return (
-    <DialogDirtyContext.Provider value={guard.mark}>
+    <DialogGuardScope guard={guard}>
       <CrudDialogShell
         open={open}
         onOpenChange={handleShellOpenChange}
@@ -351,7 +358,6 @@ export function CreateDialog<T extends Record<string, unknown>>({
           )}
         </div>
       </CrudDialogShell>
-      {guard.dialog}
-    </DialogDirtyContext.Provider>
+    </DialogGuardScope>
   )
 }

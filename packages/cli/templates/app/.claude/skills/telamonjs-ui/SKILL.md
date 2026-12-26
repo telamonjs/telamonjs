@@ -415,7 +415,8 @@ monorepo all of this is generated from the definition (`menu.icon`, `color`, `di
   `DialogFrame`) returns the focus with `useReturnFocus()`. Never add `adicionar/`, `new/` or `[id]/editar/` routes.
 - **Unsaved changes**: the create and edit dialogs ask before the page is left too (link, `router.push`, Back,
   closing the tab); write nothing for it. A form of your own inside a dialog (a portal section, `renderContent`, a field)
-  calls `useDialogDirty(dirty)`, and `false` once saved. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
+  calls `useDialogDirty(dirty)`, and `false` once saved. A dialog your own page opens by the address takes
+  `urlParam='view'`, or Back closes it without asking. A form that is the page (a settings page) uses `useUnsavedChangesGuard({ page: true })`
   with `onDirtyChange={guard.setDirty}` and `{guard.dialog}`; never a `beforeunload` or `popstate` listener of your own.
   Its Save button goes in the page header with `formId='x' hideButtons` on the form and `<Button type='submit' form='x'>` in `actions`.
 - **Rich text**: images are uploaded with `onUploadImage: file => Promise<url>` on the `richtext` field (button, paste and drop);

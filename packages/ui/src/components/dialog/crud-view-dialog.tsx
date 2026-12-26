@@ -38,6 +38,8 @@ export interface CrudViewDialogProps<TData> {
   id: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The query param that opens it, when the page opens it by the address. See `ViewDialogProps.urlParam` */
+  urlParam?: string
   /** Previous/next buttons — see `ViewDialogProps.navigation` (a `ListPage` fills it) */
   navigation?: ViewDialogProps<DialogData<TData>>['navigation']
   /** Footer actions of the classic ViewDialog (the portal variant takes `portal.footerActions`) */
@@ -68,6 +70,7 @@ export function CrudViewDialog<TData>({
   id,
   open,
   onOpenChange,
+  urlParam,
   navigation,
   footer,
 }: CrudViewDialogProps<TData>) {
@@ -97,6 +100,7 @@ export function CrudViewDialog<TData>({
     id,
     open,
     onOpenChange,
+    urlParam,
     fetchAction,
     title: resolveDialogTitle(view.title, text),
     description: text(view.description),
