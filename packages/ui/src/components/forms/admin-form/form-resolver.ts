@@ -10,27 +10,37 @@ import { allFields, collectHiddenFieldNames, stripHiddenErrors, visibleFields, t
 
 const logger = withComponent('formResolver')
 
-type AnyDef = Record<string, unknown> & { typeName?: string }
-
 /**
  * The same schema, in which a hidden field never fails: one that does keeps what it had.
  * `rules`: also the rules between fields, which zod skips when a field failed.
+ *
+ * Reads the schema by its shape, zod 3's or zod 4's, and never by `instanceof`: it comes from the app's zod.
  */
 function withoutHidden(schema: z.ZodTypeAny, hidden: readonly string[], rules: boolean): z.ZodTypeAny {
-  const def = schema._def as AnyDef
+  const def = schema._def as unknown as Record<string, unknown>
   const relax = (inner: unknown) => withoutHidden(inner as z.ZodTypeAny, hidden, rules)
-  const rebuild = (over: Record<string, unknown>) =>
-    new (schema.constructor as new (def: unknown) => z.ZodTypeAny)({ ...def, ...over })
+  const isZod4 = !def.typeName
+  const rebuild = (over: Record<string, unknown>): z.ZodTypeAny => {
+    const next: Record<string, unknown> = { ...def, ...over }
+    if (!isZod4) return new (schema.constructor as new (def: unknown) => z.ZodTypeAny)(next)
+    // Zod 4 keeps the rules on the schema itself, along with what converts it (`overwrite`)
+    if (!rules)
+      next.checks = (def.checks as { _zod: { def: { check: string } } }[] | undefined)?.filter(
+        check => check._zod.def.check !== 'custom'
+      )
+    return (schema as unknown as { clone: (def: unknown) => z.ZodTypeAny }).clone(next)
+  }
 
-  switch (def.typeName) {
-    case 'ZodObject': {
-      const shape = { ...(def.shape as () => z.ZodRawShape)() }
+  switch (def.typeName ?? def.type) {
+    case 'ZodObject':
+    case 'object': {
+      const shape = { ...(schema as unknown as { shape: Record<string, z.ZodTypeAny> }).shape }
       for (const key of Object.keys(shape)) {
         const inside = hidden.filter(name => name.startsWith(`${key}.`)).map(name => name.slice(key.length + 1))
         if (hidden.includes(key)) shape[key] = shape[key].catch((ctx: { input: unknown }) => ctx.input)
         else if (inside.length > 0) shape[key] = withoutHidden(shape[key], inside, rules)
       }
-      return rebuild({ shape: () => shape })
+      return rebuild({ shape: isZod4 ? shape : () => shape })
     }
     case 'ZodEffects': {
       const inner = relax(def.schema)
@@ -40,26 +50,46 @@ function withoutHidden(schema: z.ZodTypeAny, hidden: readonly string[], rules: b
     case 'ZodNullable':
     case 'ZodDefault':
     case 'ZodReadonly':
+    case 'optional':
+    case 'nullable':
+    case 'default':
+    case 'prefault':
+    case 'readonly':
       return rebuild({ innerType: relax(def.innerType) })
     case 'ZodBranded':
       return relax(def.type)
     case 'ZodIntersection':
+    case 'intersection':
       return rebuild({ left: relax(def.left), right: relax(def.right) })
     case 'ZodPipeline':
+    case 'pipe':
       return rebuild({ in: relax(def.in), out: relax(def.out) })
     case 'ZodDiscriminatedUnion':
       return rebuild({
         optionsMap: new Map([...(def.optionsMap as Map<unknown, unknown>)].map(([k, v]) => [k, relax(v)])),
+      })
+    case 'union':
+      // The field that tells the shape stays as it is, hidden or not: without its value no option is found,
+      // and relaxed it is the same `undefined` in all of them, which zod 4.5 refuses
+      if (!def.discriminator) return schema
+      return rebuild({
+        options: (def.options as z.ZodTypeAny[]).map(option =>
+          withoutHidden(option, hidden.filter(name => name !== def.discriminator), rules)
+        ),
       })
     default:
       return schema
   }
 }
 
-// zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
-// zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
-const resolverOf = (schema: z.ZodTypeAny) =>
-  zodResolver(schema as z.ZodType & { _def: { typeName: string } }) as Resolver<FieldValues>
+/**
+ * `zodResolver` of a schema of zod 3 or 4: it tells them apart by itself. The cast is its
+ * `Zod3Type`, the one shape that `z.ZodType` can be given in both.
+ */
+export const resolverOf = (schema: z.ZodTypeAny) =>
+  zodResolver(
+    schema as unknown as { _output: FieldValues; _input: FieldValues; _def: { typeName: string } }
+  ) as Resolver<FieldValues>
 
 /**
  * What validates a form, `AdminForm`'s or a `WizardForm` step's: the consumer's

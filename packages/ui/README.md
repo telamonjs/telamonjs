@@ -30,7 +30,7 @@ pnpm add @telamonjs/ui next next-auth react react-dom react-hook-form sonner zod
 | `react-dom` | `^18.0.0 \|\| ^19.0.0` |
 | `react-hook-form` | `^7.0.0` |
 | `sonner` | `^1.7.1 \|\| ^2.0.7` |
-| `zod` | `^3.0.0` |
+| `zod` | `^3.0.0 \|\| ^4.0.0` |
 | `next-intl` | `^4.14.0` |
 | `@tanstack/react-query` | `^5.90.2` |
 | `jspdf` (optional) | `^4.2.1` |

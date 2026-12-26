@@ -1,6 +1,5 @@
 'use client'
 
-import { zodResolver } from '@hookform/resolvers/zod'
 import {
   memo,
   useCallback,
@@ -28,6 +27,7 @@ import { ChevronLeft, ChevronRight, Loader2, Save, X } from 'lucide-react'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useDateFnsLocale } from '../../i18n/use-date-fns-locale'
 import { followValues } from './admin-form/conditional-field'
+import { resolverOf } from './admin-form/form-resolver'
 import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
 import {
   resolveFormSections,
@@ -400,14 +400,8 @@ export function BaseForm<T extends Record<string, unknown>>({
   const [isPending] = useTransition()
 
   // Setup React Hook Form
-  // Note: zodResolver v5 expects `_def.typeName` (Zod3Type), which every concrete
-  // zod 3 schema carries at runtime but the base `z.ZodType` type does not declare.
   const form = useForm<FieldValues>({
-    resolver: validation
-      ? zodResolver(
-          validation as typeof validation & { _def: { typeName: string } }
-        )
-      : undefined,
+    resolver: validation ? resolverOf(validation) : undefined,
     // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
     defaultValues: civilDefaults(
       (sections ?? [{ fields: fields ?? [] }]).flatMap(s => (s.fields as (FormField | FormField[])[]).flat()),

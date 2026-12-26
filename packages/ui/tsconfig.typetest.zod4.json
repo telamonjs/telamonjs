@@ -1,0 +1,6 @@
+{
+  // The same as an app on zod 4 sees: `zod` is the zod 4 alias, in the test, in src and in the types of the resolver.
+  "extends": "./tsconfig.typetest.json",
+  "compilerOptions": { "baseUrl": ".", "paths": { "zod": ["./node_modules/zod4"], "zod/*": ["./node_modules/zod4/*"] } },
+  "include": ["src/types/zod.types.test.tsx"]
+}

@@ -63,12 +63,25 @@ describe('pickSectionValidation', () => {
       expect(pickSectionValidation(undefined, [field('nome')])).toBeUndefined()
     })
 
-    it('returns undefined for ZodEffects (refine/superRefine) schemas', () => {
-      const schema = z
-        .object({ password: z.string(), confirm: z.string() })
-        .refine(data => data.password === data.confirm)
+    it('returns undefined for an object with rules between fields (refine/superRefine)', () => {
+      const object = z.object({ password: z.string(), confirm: z.string() })
 
-      expect(pickSectionValidation(schema, [field('password')])).toBeUndefined()
+      expect(
+        pickSectionValidation(object.refine(data => data.password === data.confirm), [field('password')])
+      ).toBeUndefined()
+      expect(pickSectionValidation(object.superRefine(() => {}), [field('password')])).toBeUndefined()
+      expect(pickSectionValidation(object.transform(data => data), [field('password')])).toBeUndefined()
+    })
+
+    it('keeps what each field converts and requires', () => {
+      const schema = z
+        .object({ price: z.coerce.number().transform(v => Math.round(v * 100)), note: z.string().min(1), code: z.string() })
+        .strict()
+      const result = pickSectionValidation(schema, [field('price'), field('note')])!
+
+      expect(result.safeParse({ price: '1.50', note: 'x' })).toMatchObject({ data: { price: 150, note: 'x' } })
+      expect(result.safeParse({ price: '1.50', note: '' }).success).toBe(false)
+      expect(result.safeParse({ price: '1.50', note: 'x', code: 'c' }).success).toBe(false)
     })
 
     it('returns undefined when none of the section field names exist in the shape', () => {

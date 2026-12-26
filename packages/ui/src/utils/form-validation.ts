@@ -9,15 +9,16 @@ import { FormField } from '../types/forms/admin-form'
  * only submits the names in its own `fields`, so validating against the
  * full entity schema would fail on fields the section never renders.
  *
- * Only `z.ZodObject` schemas can be picked from. Any other schema shape
- * (e.g. `z.ZodEffects` from `.refine()`/`.superRefine()`, or no schema at
- * all) returns `undefined` — the caller falls back to no validation for
- * that section rather than guessing at a cross-field refinement.
+ * Only a plain `z.ZodObject` can be picked from. Any other schema shape, one
+ * with `.refine()`/`.superRefine()` (a `z.ZodEffects` in zod 3, an object with
+ * `checks` in zod 4, whose `.pick()` throws) or no schema at all, returns
+ * `undefined` — the caller falls back to no validation for that section
+ * rather than guessing at a cross-field refinement.
  *
  * Field names that don't exist in the schema's shape (e.g. `space`/
  * `component` layout-only fields) are silently skipped, not an error.
  *
- * Detects a ZodObject by duck-typing (`_def.typeName` + a `.pick` method)
+ * Detects a ZodObject by duck-typing (its `_def` + a `.pick` method)
  * instead of `instanceof z.ZodObject` — in link mode the consumer app and
  * the lib can each resolve their own copy of the `zod` module, so a schema
  * built with the consumer's `z` fails `instanceof` against the lib's `z`
@@ -31,9 +32,9 @@ import { FormField } from '../types/forms/admin-form'
 function isZodObject(
   validation: z.ZodType
 ): validation is z.ZodObject<z.ZodRawShape> {
-  const def = (validation as { _def?: { typeName?: string } })._def
+  const def = (validation as { _def?: { typeName?: string; type?: unknown; checks?: unknown[] } })._def
   return (
-    def?.typeName === 'ZodObject' &&
+    (def?.typeName === 'ZodObject' || (def?.type === 'object' && !def.checks?.length)) &&
     typeof (validation as { pick?: unknown }).pick === 'function'
   )
 }

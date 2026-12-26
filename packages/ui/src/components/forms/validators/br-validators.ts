@@ -154,13 +154,19 @@ export function validateRENAVAM(renavam: string): boolean {
 // ============================================================================
 
 /**
+ * What `z.string().refine()` gives in the zod of the app: the inferred type would
+ * publish `ZodEffects`, which zod 4 does not have.
+ */
+export type RefinedString = ReturnType<z.ZodString['refine']>
+
+/**
  * Zod validator for CPF
  *
  * With no `message`, the issue carries `params: { i18n: 'invalidCpf' }` —
  * translated by the error map installed via `setupZodLocale()`
  * (`telamonjs.validation.invalidCpf`). Pass `message` to override.
  */
-export const cpf = (message?: string) =>
+export const cpf = (message?: string): RefinedString =>
   z
     .string()
     .refine(
@@ -171,7 +177,7 @@ export const cpf = (message?: string) =>
 /**
  * Zod validator for CNPJ — see {@link cpf} for the i18n mechanism.
  */
-export const cnpj = (message?: string) =>
+export const cnpj = (message?: string): RefinedString =>
   z
     .string()
     .refine(
@@ -182,7 +188,7 @@ export const cnpj = (message?: string) =>
 /**
  * Zod validator for CEP — see {@link cpf} for the i18n mechanism.
  */
-export const cep = (message?: string) =>
+export const cep = (message?: string): RefinedString =>
   z
     .string()
     .refine(
@@ -193,7 +199,7 @@ export const cep = (message?: string) =>
 /**
  * Zod validator for phone number — see {@link cpf} for the i18n mechanism.
  */
-export const telefone = (message?: string) =>
+export const telefone = (message?: string): RefinedString =>
   z
     .string()
     .refine(
@@ -204,7 +210,7 @@ export const telefone = (message?: string) =>
 /**
  * Zod validator for a vehicle license plate — see {@link cpf} for the i18n mechanism.
  */
-export const placa = (message?: string) =>
+export const placa = (message?: string): RefinedString =>
   z
     .string()
     .refine(
@@ -215,7 +221,7 @@ export const placa = (message?: string) =>
 /**
  * Zod validator for RENAVAM — see {@link cpf} for the i18n mechanism.
  */
-export const renavam = (message?: string) =>
+export const renavam = (message?: string): RefinedString =>
   z
     .string()
     .refine(

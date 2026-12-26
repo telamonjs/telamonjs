@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { RefinedString } from './br-validators'
 
 /**
  * Type for an async check function
@@ -23,7 +24,7 @@ export type AsyncCheckFn<T = string> = (value: T) => Promise<boolean>
  * })
  * ```
  */
-export const uniqueCPF = (checkFn: AsyncCheckFn<string>, message?: string) =>
+export const uniqueCPF = (checkFn: AsyncCheckFn<string>, message?: string): RefinedString =>
   z.string().refine(
     async cpf => {
       const cleaned = cpf.replace(/\D/g, '')
@@ -50,7 +51,7 @@ export const uniqueCPF = (checkFn: AsyncCheckFn<string>, message?: string) =>
  * })
  * ```
  */
-export const uniqueCNPJ = (checkFn: AsyncCheckFn<string>, message?: string) =>
+export const uniqueCNPJ = (checkFn: AsyncCheckFn<string>, message?: string): RefinedString =>
   z.string().refine(
     async cnpj => {
       const cleaned = cnpj.replace(/\D/g, '')

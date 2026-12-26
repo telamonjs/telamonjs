@@ -19,7 +19,7 @@ import {
 // These validators no longer carry a hard-coded `message` — with none given
 // they issue `params: { i18n: '<key>' }`, translated by the zod error map
 // installed via `setupZodLocale()`. Install the pt-BR map once for the
-// suite so `error.errors[0].message` assertions keep working.
+// suite so `error.issues[0].message` assertions keep working.
 beforeAll(() => setupZodLocale('pt-BR'))
 
 describe('Brazilian Validators', () => {
@@ -83,7 +83,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ cpf: '00000000000' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('CPF inválido')
+            expect(error.issues[0].message).toBe('CPF inválido')
           }
         }
       })
@@ -145,7 +145,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ cnpj: '00000000000000' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('CNPJ inválido')
+            expect(error.issues[0].message).toBe('CNPJ inválido')
           }
         }
       })
@@ -204,7 +204,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ cep: '12345' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('CEP inválido')
+            expect(error.issues[0].message).toBe('CEP inválido')
           }
         }
       })
@@ -276,7 +276,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ telefone: '123' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('Telefone inválido')
+            expect(error.issues[0].message).toBe('Telefone inválido')
           }
         }
       })
@@ -340,7 +340,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ placa: '12345' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('Placa inválida')
+            expect(error.issues[0].message).toBe('Placa inválida')
           }
         }
       })
@@ -395,7 +395,7 @@ describe('Brazilian Validators', () => {
           schema.parse({ renavam: '123' })
         } catch (error) {
           if (error instanceof z.ZodError) {
-            expect(error.errors[0].message).toBe('RENAVAM inválido')
+            expect(error.issues[0].message).toBe('RENAVAM inválido')
           }
         }
       })
@@ -436,9 +436,9 @@ describe('Brazilian Validators', () => {
         schema.parse(invalidData)
       } catch (error) {
         if (error instanceof z.ZodError) {
-          expect(error.errors).toHaveLength(2)
-          expect(error.errors[0].message).toBe('CPF inválido')
-          expect(error.errors[1].message).toBe('CNPJ inválido')
+          expect(error.issues).toHaveLength(2)
+          expect(error.issues[0].message).toBe('CPF inválido')
+          expect(error.issues[1].message).toBe('CNPJ inválido')
         }
       }
     })

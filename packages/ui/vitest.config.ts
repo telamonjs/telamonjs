@@ -1,6 +1,13 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { globSync, readFileSync } from 'node:fs'
 import path from 'path'
+
+// The suites that build a schema, or render a form of the library's own
+const zodSuites = globSync('src/**/*.test.{ts,tsx}', { cwd: __dirname }).filter(
+  file =>
+    file.startsWith('src/components/auth/') || /from 'zod'/.test(readFileSync(path.resolve(__dirname, file), 'utf8'))
+)
 
 export default defineConfig({
   plugins: [react()],
@@ -8,8 +15,12 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.tsx'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['node_modules', 'dist', '.storybook'],
+    // An app has zod 3 or zod 4: what depends on it runs on both
+    projects: [
+      { extends: true, test: { name: 'zod3', include: ['src/**/*.{test,spec}.{ts,tsx}'] } },
+      { extends: true, resolve: { alias: { zod: 'zod4' } }, test: { name: 'zod4', include: zodSuites } },
+    ],
     testTimeout: 10000, // Increase from default 5000ms for dialog/async tests
     maxConcurrency: 4, // Limit concurrent test workers to prevent high CPU load
     poolOptions: {
