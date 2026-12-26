@@ -46,3 +46,16 @@ export const getFieldError = (
     | { message?: string }
     | undefined
 }
+
+/**
+ * The leaves of RHF's error object, as dotted paths with their messages: an error on `person.taxId`
+ * lives in `{ person: { taxId: {...} } }`, and `Object.keys` would return only `person`, which
+ * never matches the name of the field.
+ */
+export const errorPaths = (errors: object, prefix = ''): [path: string, message: string][] =>
+  Object.entries(errors).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    return value && typeof value === 'object' && !('message' in value)
+      ? errorPaths(value, path)
+      : [[path, String((value as { message?: unknown } | undefined)?.message ?? '')] as [string, string]]
+  })

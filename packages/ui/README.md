@@ -95,6 +95,7 @@ async `loadField`), `'multiselect'`, `'radio'`, `'richtext'` and more; there is 
 | Dashboards and charts | `DashboardGrid`, `DashboardShell`, `StatCard`, `ChartWidget`, `LineChart`, `BarChart`, `PieChart`, `AreaChart`, `KPICard` |
 | Queue UI | `@telamonjs/ui/queue`: `QueueTabbedDashboard`, `QueueApiProvider`, `createNestJSAdapter`, a frontend for `@telamonjs/queue` |
 | Server | `@telamonjs/ui/server`: `createPaginationContext`, `buildPrismaOrderBy` (both `list.sortParam` wire forms, `_count.<relation>`), `createPaginatedResponse`, `revalidatePathAction` |
+| Testing | `@telamonjs/ui/testing`: `submittedValues`, what a form sends, for the tests of your app |
 | i18n | `@telamonjs/ui/i18n`: `msg`, `useText`, `LocaleSwitcher`; UI copy ships in pt-BR (default), en and es |
 
 Menu icons are strings resolved through `setIconResolver()`: the icon registry
@@ -116,6 +117,7 @@ belongs to your app.
 - `@telamonjs/ui/filters`
 - `@telamonjs/ui/menu`
 - `@telamonjs/ui/i18n`
+- `@telamonjs/ui/testing`
 
 Every name each entry point exports, runtime and types: [Public API index](https://github.com/telamonjs/telamonjs/blob/main/docs/exports.md).
 <!-- /generated:entries -->

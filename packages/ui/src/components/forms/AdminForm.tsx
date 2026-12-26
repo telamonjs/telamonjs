@@ -38,7 +38,6 @@ import { resolveFormSections, resolveFormFieldsList, type ResolvedFormSection } 
 
 // Import and re-export extracted types
 import type {
-  FormField,
   FormActionResult,
   AdminFormProps,
   ConfirmSaveConfig,
@@ -64,15 +63,15 @@ export type {
 
 // Import extracted components
 import { AdminFormButtons } from './AdminFormButtons'
-import { hasCrudFields } from './admin-form/helpers'
+import { errorPaths, hasCrudFields } from './admin-form/helpers'
 import { renderFieldGroup } from './admin-form/field-group'
 import type { AdminFormRenderContext } from './admin-form/field-renderer'
 import { ConditionalField } from './admin-form/conditional-field'
 import { formResolver } from './admin-form/form-resolver'
+import { initialValues, sentValues } from './admin-form/form-values'
 import { useShownTabs } from './admin-form/use-shown-tabs'
 import {
-  collectHiddenFieldNames,
-  omitHiddenFields,
+  allFields,
   visibleFields,
   withValues,
 } from './admin-form/visibility'
@@ -323,30 +322,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   const inMobileDialog = useInMobileDialog()
   const flush = flushProp || inMobileDialog
 
-  const allFormFields = useMemo(
-    () =>
-      sections
-        ? sections.flatMap(s => {
-            const first = s.fields[0]
-            return Array.isArray(first)
-              ? (s.fields as FormField[][]).flat()
-              : (s.fields as FormField[])
-          })
-        : fields || [],
-    [sections, fields]
-  )
-  // Compute boolean defaults: boolean fields should default to false if not provided
-  const booleanDefaults = useMemo(() => {
-    const defaults: Record<string, boolean> = {}
-    for (const field of allFormFields) {
-      if (field.type === 'boolean') {
-        // respect the field's `default`; without one, keep false
-        defaults[field.name] =
-          typeof field.default === 'boolean' ? field.default : false
-      }
-    }
-    return defaults
-  }, [allFormFields])
+  const allFormFields = useMemo(() => allFields({ fields, sections }), [sections, fields])
 
   const baseResolver = formResolver(validation, { fields, sections }, t)
   const resolver: typeof baseResolver =
@@ -355,8 +331,7 @@ export function AdminForm<T extends Record<string, unknown>>({
       baseResolver(withValues(values, submittingRef.current?.action?.values), ...rest))
 
   const form = useForm<FieldValues>({
-    // `civil` date fields start as `YYYY-MM-DD`, what they emit (schema + untouched submit)
-    defaultValues: civilDefaults(allFormFields, { ...booleanDefaults, ...(data || {}) }),
+    defaultValues: initialValues(allFormFields, data),
     ...(resolver && { resolver }),
   })
 
@@ -463,31 +438,10 @@ export function AdminForm<T extends Record<string, unknown>>({
     setCurrentSectionIndex(shownTabs[0])
   }
 
-  // Dotted paths of the leaves of RHF's error object: an error on
-  // `pessoa.cpf` lives in { pessoa: { cpf: {...} } }, and `Object.keys` would
-  // return only 'pessoa' — which never matches the section's field name.
-  const collectErrorPaths = (
-    errors: FieldErrors<FieldValues>,
-    prefix = ''
-  ): string[] => {
-    const paths: string[] = []
-    for (const [key, value] of Object.entries(errors || {})) {
-      const path = prefix ? `${prefix}.${key}` : key
-      if (value && typeof value === 'object' && !('message' in value)) {
-        paths.push(
-          ...collectErrorPaths(value as FieldErrors<FieldValues>, path)
-        )
-      } else {
-        paths.push(path)
-      }
-    }
-    return paths
-  }
-
   // onInvalid: navigate to the tab containing the first validation error
   const handleInvalid = (errors: FieldErrors<FieldValues>) => {
     if (!sections || !useTabs) return
-    const errorFieldNames = collectErrorPaths(errors)
+    const errorFieldNames = errorPaths(errors).map(([path]) => path)
     if (errorFieldNames.length === 0) return
 
     // matches `pessoa.cpf` against an error on `pessoa.cpf` and also against an
@@ -517,24 +471,9 @@ export function AdminForm<T extends Record<string, unknown>>({
     // With a resolver they went through it already, and may have been transformed
     const rawValues = resolver ? formValues : withValues(formValues, submitAction?.values)
 
-    // A field/section hidden by `visibleWhen` never reaches the consumer —
-    // its stale value (typed before the field was hidden, or a leftover
-    // default) is omitted from both the JSON and FormData submit paths.
-    // Evaluate against the whole form state (record seeded via `data` + edits),
-    // like ConditionalField's useWatch does at render. `rawValues` alone is the
-    // zod OUTPUT — a section schema strips keys of other sections, so a
-    // `visibleWhen` reading one of them (portal onSaveSection) saw `undefined`
-    // and the visible, edited field was dropped from the submit.
-    const hiddenFieldNames = collectHiddenFieldNames(
-      { fields, sections },
-      { ...form.getValues(), ...(rawValues as Record<string, unknown>) }
-    )
     // What the pressed button sets is not something the person left behind
-    for (const name of Object.keys(submitAction?.values ?? {})) hiddenFieldNames.delete(name)
-    const values = omitHiddenFields(
-      rawValues as Record<string, unknown>,
-      hiddenFieldNames
-    ) as FieldValues
+    const kept = Object.keys(submitAction?.values ?? {})
+    const values = sentValues({ fields, sections }, form.getValues(), rawValues, kept)
 
     const question = confirmSave?.(values)
     if (question && !(await ask(question))) {

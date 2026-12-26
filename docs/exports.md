@@ -1061,6 +1061,17 @@ Types:
 - `TelamonjsLocale` (type)
 - `TelamonjsMessages` (type)
 
+### `@telamonjs/ui/testing`
+
+Runtime:
+
+- `submittedValues`
+
+Types:
+
+- `SubmittedForm` (type)
+- `SubmittedValues` (type)
+
 ## @telamonjs/data
 
 ### `@telamonjs/data`

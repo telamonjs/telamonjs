@@ -3,10 +3,10 @@ import { get, set, type FieldValues, type Resolver } from 'react-hook-form'
 import type { z } from 'zod'
 import { dateLimitViolations } from '../../../field-system/date-limits'
 import type { useTelamonjsT } from '../../../i18n/use-t'
-import type { FormField, FormSection } from '../../../types/forms/admin-form'
+import type { FormField } from '../../../types/forms/admin-form'
 import { withComponent } from '../../../utils/logger'
 import { getFieldError } from './helpers'
-import { collectHiddenFieldNames, stripHiddenErrors, visibleFields } from './visibility'
+import { allFields, collectHiddenFieldNames, stripHiddenErrors, visibleFields, type FormShape } from './visibility'
 
 const logger = withComponent('formResolver')
 
@@ -69,16 +69,12 @@ const resolverOf = (schema: z.ZodTypeAny) =>
  */
 export function formResolver(
   validation: unknown,
-  config: { fields?: readonly FormField[]; sections?: readonly FormSection[] },
+  config: FormShape,
   t: ReturnType<typeof useTelamonjsT>
 ): Resolver<FieldValues> | undefined {
   const schema = validation as z.ZodTypeAny | undefined
   const resolver = schema && resolverOf(schema)
-  const dateLimitFields = (
-    config.sections
-      ? config.sections.flatMap(s => (s.fields as (FormField | FormField[])[]).flat())
-      : (config.fields ?? [])
-  ).filter(f => f.minDate || f.maxDate)
+  const dateLimitFields = allFields(config).filter(f => f.minDate || f.maxDate)
   if (!resolver && dateLimitFields.length === 0) return undefined
 
   return async (values, context, options) => {

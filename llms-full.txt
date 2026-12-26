@@ -4921,8 +4921,8 @@ const sections: FormSection[] = [
   never re-renders the others.
 - **Validation:** a hidden field never blocks the submit, even when the Zod schema requires it.
   There is no need to mark it `.optional()`. The other fields still reach you converted by the schema.
-- **Rules between fields** (`refine`/`superRefine`) run all the same, with the hidden field as it is. One
-  that complains blocks only when its `path` is a field on screen, where the message shows.
+- **Rules between fields** (`refine`/`superRefine`) run even when a hidden field fails the schema, and get
+  its value as it is. They then block only with a `path` of a field on screen, where the message shows.
 - **Submit:** a hidden field's value (typed before it was hidden, or a default) is left out of what
   `onSubmitValues`/`action` receive.
 - **The `wizard` field type:** the same rules, over the values of every step. A step whose sections are all
@@ -5020,6 +5020,28 @@ function Total() {
   return <span>{quantity}</span>
 }
 ```
+
+### Testing what a form sends
+
+`submittedValues` answers what a form hands to `onSubmitValues` when some values are on it, without rendering
+anything: hidden fields out, untouched switches in, the rest converted by the schema. It runs the code of
+`AdminForm`'s own submit, and needs no DOM and no Next.js.
+
+```ts
+import { submittedValues } from '@telamonjs/ui/testing'
+import { orderSections, orderSchema } from './form'
+
+it('a pickup order sends no carrier', async () => {
+  const form = { sections: orderSections, validation: orderSchema }
+  const { values, errors } = await submittedValues(form, { kind: 'pickup', price: '1.50', carrier: 'Acme' })
+  expect(errors).toBeUndefined()
+  expect(values).toEqual({ kind: 'pickup', price: 150 })
+})
+```
+
+- The first argument is the `form` of a `CrudConfig` as it is, or the `fields`/`sections` and `validation` of a form.
+- When the form would not send, `values` is undefined and `errors` has the message of each field by its name
+  (`{ 'person.name': 'Required' }`), and under `''` that of a rule with no `path`.
 
 ---
 

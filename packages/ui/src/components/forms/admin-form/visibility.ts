@@ -1,6 +1,16 @@
 import { get, set } from 'react-hook-form'
 import type { FormField, FormSection } from '../../../types/forms/admin-form'
 
+/** The fields of a form: loose, or in sections (which win). */
+export interface FormShape {
+  fields?: readonly FormField[]
+  sections?: readonly FormSection[]
+}
+
+/** Every field of a form, on screen or not. */
+export const allFields = ({ fields, sections }: FormShape): readonly FormField[] =>
+  sections ? sections.flatMap(section => flattenSectionFields(section.fields)) : (fields ?? [])
+
 /** Flatten a section's fields (flat array or row-of-arrays) into FormField[]. */
 function flattenSectionFields(fields: FormSection['fields']): FormField[] {
   const first = fields[0]
@@ -32,10 +42,7 @@ export function visibleFields(
  * that a visible field also has (two variants of one field) is not hidden.
  */
 export function collectHiddenFieldNames(
-  config: {
-    fields?: readonly FormField[]
-    sections?: readonly FormSection[]
-  },
+  config: FormShape,
   values: Record<string, unknown>
 ): Set<string> {
   const hidden = new Set<string>()
