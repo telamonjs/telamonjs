@@ -67,6 +67,7 @@ import type {
   QueryKey,
 } from '@tanstack/react-query'
 import type { ComponentType, ReactNode } from 'react'
+import type { UrlWriteOptions } from '../hooks/useUrlSync'
 import type { ActionConfig, DataTableActionsConfig } from './actions'
 import type { ListQueryParams, PaginatedResponse, SortField } from './pagination'
 import type { ExportFormat } from '../data/ExportMenu'
@@ -368,7 +369,7 @@ export interface ListConfig<T> {
   onRowClick?: (
     row: T,
     helpers: {
-      setParams: (updates: Record<string, string | number | null | undefined>, options?: { replace?: boolean }) => void
+      setParams: (updates: Record<string, string | number | null | undefined>, options?: UrlWriteOptions) => void
     }
   ) => void
   /**
@@ -735,8 +736,10 @@ export interface DialogConfig<T> {
    * When set, ListPage keeps the dialog and the URL in **bidirectional** sync:
    * the dialog opens on load/deep-link, on client-side navigation and on browser
    * back/forward whenever the param is present. **Opening a dialog pushes a
-   * history entry (`router.push`), so the browser Back button closes it** and
-   * returns to the list; closing (X/ESC) uses `router.replace` (no history spam).
+   * history entry, so the browser Back button closes it** and returns to the
+   * list; closing (X/ESC) replaces it (no history spam). Neither is a navigation:
+   * the address changes at once, and a Server Component that reads the param from
+   * `searchParams` sees it on load only.
    * Other params (`?tab`, `?page`, `?sort`, filters) are preserved — never
    * clobbered.
    *

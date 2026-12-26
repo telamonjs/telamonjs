@@ -130,7 +130,7 @@ same list. Two mechanisms, and they must not share a param:
    ]
 
    export function OrdersList() {
-     const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)
+     const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS, { shallow: true })
      const config = useMemo(
        () => ({
          ...ordersConfig,
@@ -157,6 +157,11 @@ same list. Two mechanisms, and they must not share a param:
    ```
 
    In a real app the labels are `msg()` keys, like every other text slot.
+
+   `shallow: true` writes the filters without asking the server for the page again. Leave it out
+   when a Server Component of the page reads them from `searchParams`. The params of `urlSync` and
+   `dialogs.*.urlParam` are always written that way: read them in a Client Component, or the server
+   sees a change only on the next load.
 
 **Content above the list** (a totals bar, a status panel) goes in the `header` prop, not in a
 sibling element: a sibling breaks the list's height and pushes the footer off screen. An alert about the

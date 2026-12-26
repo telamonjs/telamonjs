@@ -43,6 +43,7 @@ import { Input } from '../ui/input'
 import { Label } from '../ui/label'
 import { Badge } from '../ui/badge'
 import { toast } from 'sonner'
+import { writeAddress } from '../hooks/address'
 import { useTelamonjsT } from '../i18n/use-t'
 import {
   SavedView,
@@ -165,7 +166,7 @@ export function ViewsMenu({
     const encoded = url.searchParams.get(SHARED_VIEW_PARAM)
     if (!encoded) return
     url.searchParams.delete(SHARED_VIEW_PARAM)
-    window.history.replaceState(window.history.state, '', url.toString())
+    writeAddress(url)
     const config = decodeViewConfig(encoded)
     if (!config) {
       toast.error(t('list.sharedViewInvalid'))

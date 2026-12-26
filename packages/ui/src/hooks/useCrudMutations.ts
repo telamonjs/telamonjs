@@ -192,8 +192,8 @@ export function useCrudMutations<T, TFormData = T, TResult = T>({
         ? invalidateQueries(mutations.update.invalidates, variables.id)
         : undefined
 
-      // Call custom onSuccess
-      if (result?.success && mutations.update?.onSuccess) await beforeOnSuccess?.current()
+      // Call custom onSuccess. Without one too: EditDialog refreshes the route after a save
+      if (result?.success) await beforeOnSuccess?.current()
       mutations.update?.onSuccess?.(result, variables)
 
       // Show success toast

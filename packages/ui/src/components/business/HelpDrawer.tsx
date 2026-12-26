@@ -690,7 +690,7 @@ export function HelpDrawer({
     : undefined
 
   return (
-    <Sheet open={!!key} onOpenChange={open => !open && setParam(param, null, { replace: true })}>
+    <Sheet open={!!key} onOpenChange={open => !open && setParam(param, null, { replace: true, shallow: true })}>
       <SheetContent
         side='right'
         showClose={false}

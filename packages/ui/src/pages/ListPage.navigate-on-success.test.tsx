@@ -9,7 +9,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
-import { DIALOG_CLOSE_URL_DELAY_MS } from './list-page/useDialogUrlSync'
 import type { CrudConfig } from '../types/crud'
 
 vi.unmock('../ui/dialog')
@@ -46,10 +45,10 @@ const next = vi.hoisted(() => {
     },
   }
   const native = window.history.replaceState
-  return { router, native }
+  return { router, native, refresh: vi.fn() }
 })
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: next.router.go, replace: next.router.go, refresh: vi.fn() }),
+  useRouter: () => ({ push: next.router.go, replace: next.router.go, refresh: next.refresh }),
   usePathname: () => '/orders',
   useSearchParams: () => {
     const search = useSyncExternalStore(next.router.subscribe, () => next.router.search)
@@ -64,7 +63,7 @@ interface Order {
 }
 const order: Order = { id: '1', code: 'ORD-1' }
 
-function open(search: string, onSuccess: () => void, submitActions?: { label: string; keepOpen: boolean }[]) {
+function open(search: string, onSuccess?: () => void, submitActions?: { label: string; keepOpen: boolean }[]) {
   next.native.call(window.history, null, '', '/orders' + search)
   next.router.search = search
   const done = { mutationFn: async () => ({ success: true, data: order }), onSuccess }
@@ -118,6 +117,17 @@ describe('ListPage: the app navigates when a mutation succeeds', () => {
     expect(window.location.pathname).toBe('/invoices')
   })
 
+  // Next 15 forgets a `router.refresh()` in flight when the address changes
+  it('edit without an onSuccess: the param is off the address before the route is refreshed', async () => {
+    next.refresh.mockImplementation(() => void seen.push(window.location.search))
+    const seen: string[] = []
+    const user = open('?tab=2&edit=1')
+    await user.type(await screen.findByRole('textbox', { name: 'Code' }, { timeout: 10_000 }), 'x')
+    await user.click(screen.getByTestId('form-submit-button'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(seen).toEqual(['?tab=2'])
+  })
+
   it('delete from the view dialog: arrives at a slow screen', async () => {
     const user = open('?view=1', () => next.router.go('/invoices'))
     await user.click(await screen.findByTestId('view-dialog-delete-button', {}, { timeout: 10_000 }))
@@ -132,11 +142,11 @@ describe('ListPage: the app navigates when a mutation succeeds', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Code' }, { timeout: 10_000 }), 'x')
     await user.click(screen.getByRole('button', { name: 'Save and new' }))
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue(''))
-    await wait(DIALOG_CLOSE_URL_DELAY_MS + 100)
+    await wait(50)
     expect(screen.getByRole('dialog', { name: 'New' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await wait(DIALOG_CLOSE_URL_DELAY_MS + 100)
+    await wait(50)
     expect(window.location.search).toBe('')
   })
 })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type RefObject } from 'react'
+import { writeAddress } from '../../hooks/address'
 import { useUrlSync } from '../../hooks/useUrlSync'
 import type { DialogAction, DialogState } from './dialog-state'
 
@@ -18,15 +19,6 @@ export interface DialogUrlParams {
 
 /** Sentinel written for the id-less create dialog (`?create=1`). */
 const CREATE_SENTINEL = '1'
-
-/**
- * Delay before the URL param is cleared on CLOSE. Covers the Radix exit
- * animation (`duration-200`) + margin: the navigation triggered by
- * `router.replace` must not re-render/unmount the dialog while its
- * DismissableLayer is still animating out — that left `body` with
- * `pointer-events: none` and a `[data-state=closed]` dialog mounted (consumer QA).
- */
-export const DIALOG_CLOSE_URL_DELAY_MS = 300
 
 /** Structural equality for the discriminated dialog state. */
 function dialogStateEquals(a: DialogState, b: DialogState): boolean {
@@ -89,7 +81,7 @@ interface UseDialogUrlSyncParams {
  *   browser back/forward, or a sibling writer (`?tab`) changing the URL dispatch
  *   `syncFromUrl` so the dialog opens/closes to match the address bar.
  * - **state → URL** (user action wins): opening/closing a dialog writes the param
- *   via `router.replace` (no history spam), merging into existing params so
+ *   without a navigation (`shallow`), merging into existing params so
  *   `?tab`/`?page`/`?sort`/filters are never clobbered.
  *
  * Arbitration compares what the URL *asks for* (the dialog state derived from
@@ -127,13 +119,6 @@ export function useDialogUrlSync({
 
   // `dropFromUrl` took the open dialog off the address: that is not a request to close it
   const dropped = useRef(false)
-
-  // The deferred close write must use the CURRENT params (a sibling `?tab`/`?page`
-  // may have changed during the delay), not the snapshot of the closing render.
-  const setParamsRef = useRef(setParams)
-  useEffect(() => {
-    setParamsRef.current = setParams
-  })
 
   useEffect(() => {
     if (!hasAnyParam) return undefined
@@ -213,41 +198,28 @@ export function useDialogUrlSync({
       // click, handoff, close), never on mount, so StrictMode's mount-only double-
       // invoke can't double-push.
       const willHaveParam = state.type !== null && Boolean(params[state.type])
-      if (state.type !== null) {
-        const another = state.type === 'view' && state.replace
-        setParams(updates, { replace: another || !willHaveParam })
-        return undefined
-      }
-      // Closing: clear the param only after the exit animation. If the state
-      // moves again (reopen, another row) before that, the cleanup cancels it
-      // and the next run writes the new state instead. A navigation to another
-      // route inside the delay wins: replacing now would send the user back.
-      const fromPath = window.location.pathname
-      const timer = setTimeout(() => {
-        if (window.location.pathname !== fromPath) return
-        setParamsRef.current(updates, { replace: true })
-      }, DIALOG_CLOSE_URL_DELAY_MS)
-      return () => clearTimeout(timer)
+      const another = state.type === 'view' && state.replace
+      setParams(updates, { replace: another || !willHaveParam, shallow: true })
+      return undefined
     }
     // getParam/setParams come from useUrlSync, whose identity changes on every
     // searchParams update; depending on them would re-run this effect after each
     // write. We intentionally key on what the URL asks for (`desiredFromUrl.type`/`.id`)
-    // + `state` instead: a param-set change that asks for the same dialog does not
-    // re-run the effect, so it can't cancel a pending deferred close either.
+    // + `state` instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desiredFromUrl.type, desiredFromUrl.id, state, hasAnyParam])
 
-  // The dialog is done and the app may navigate now (`mutations.*.onSuccess`, `submitActions`): off
-  // the address first, without a navigation. The deferred write above would cancel theirs in Next,
-  // whose address changes only when the new screen arrives. Wait for it: Next takes a moment to
-  // follow, and a `push` and a `refresh` before that leave its router stuck.
+  // The dialog is done and the app may navigate now (`mutations.*.onSuccess`, `submitActions`), or
+  // the form refresh the route: off the address first, since the write above would cancel either in
+  // Next. Wait for it: Next 15 takes a moment to follow, and a `refresh` before that gets lost and
+  // takes a `push` with it.
   const dropFromUrl = async () => {
     const url = new URL(window.location.href)
     const present = [params.view, params.edit, params.create].filter(name => name && url.searchParams.has(name))
     if (!present.length) return
     dropped.current = true
     for (const name of [...present, ...linked.current]) url.searchParams.delete(name!)
-    window.history.replaceState(null, '', url)
+    writeAddress(url)
     await new Promise(resolve => setTimeout(resolve))
   }
   return { dropFromUrl }

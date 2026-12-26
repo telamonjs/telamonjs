@@ -12,7 +12,6 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ListPage } from './ListPage'
 import type { CrudConfig } from '../types/crud'
-import { DIALOG_CLOSE_URL_DELAY_MS } from './list-page/useDialogUrlSync'
 
 // Avoid loading @telamonjs/logger (published dist breaks Node ESM resolution)
 vi.mock('../utils/logger', () => {
@@ -567,118 +566,62 @@ describe('ListPage - dialog URL sync (v4.28.0)', () => {
     expect(routerPushSpy).not.toHaveBeenCalled()
   })
 
-  it('closes the dialog state first and clears the URL only after the exit animation', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      currentSearch = 'view=42'
-      renderFull(
-        makeFullConfig({
-          view: {
-            title: 'Detalhes',
-            urlParam: 'view',
-            renderContent: () => null,
-          },
-        })
-      )
-      await waitFor(() => expect(viewProps().open).toBe(true))
-      routerReplaceSpy.mockClear()
+  it('closing clears the URL at once: a link clicked right after finds nothing left to write', async () => {
+    currentSearch = 'view=42'
+    renderFull(
+      makeFullConfig({
+        view: { title: 'Detalhes', urlParam: 'view', renderContent: () => null },
+      })
+    )
+    await waitFor(() => expect(viewProps().open).toBe(true))
+    routerReplaceSpy.mockClear()
 
-      act(() => viewProps().onOpenChange(false))
-      // State closes synchronously (Radix runs its exit animation)...
-      expect(viewProps().open).toBe(false)
-      // ...but the navigation that clears ?view waits for the animation to end,
-      // so it can't re-render/unmount the dialog mid-exit (body stuck with pointer-events:none).
-      act(() => {
-        vi.advanceTimersByTime(DIALOG_CLOSE_URL_DELAY_MS - 50)
-      })
-      expect(routerReplaceSpy).not.toHaveBeenCalled()
-      act(() => {
-        vi.advanceTimersByTime(100)
-      })
-      expect(routerReplaceSpy).toHaveBeenCalledWith('/admin/users', {
-        scroll: false,
-      })
-    } finally {
-      vi.useRealTimers()
-    }
+    act(() => viewProps().onOpenChange(false))
+    expect(viewProps().open).toBe(false)
+    expect(routerReplaceSpy).toHaveBeenCalledExactlyOnceWith('/admin/users', { scroll: false })
   })
 
-  it('a navigation to another route during the close delay is not undone by the deferred replace', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const startPath = window.location.pathname
-    try {
-      currentSearch = 'view=42'
-      renderFull(
-        makeFullConfig({
-          view: { title: 'Detalhes', urlParam: 'view', renderContent: () => null },
-        })
-      )
-      await waitFor(() => expect(viewProps().open).toBe(true))
-      routerReplaceSpy.mockClear()
-
-      act(() => viewProps().onOpenChange(false))
-      // The app navigates elsewhere before the exit animation ends.
-      window.history.pushState(null, '', '/admin/other')
-      act(() => {
-        vi.advanceTimersByTime(DIALOG_CLOSE_URL_DELAY_MS + 50)
-      })
-      expect(routerReplaceSpy).not.toHaveBeenCalled()
-    } finally {
-      window.history.replaceState(null, '', startPath)
-      vi.useRealTimers()
-    }
-  })
-
-  // Regression (consumer QA, ~3/40 runs): the session arrives while the close
-  // is pending. `permissions` gate edit/create until the role is known, so the
+  // Regression (consumer QA, ~3/40 runs): the session arrives before the URL of
+  // the close does. `permissions` gate edit/create until the role is known, so the
   // set of configured dialog params grows from {view} to {view, edit, create}
   // mid-close. No navigation happened — the URL still asks for the same dialog —
   // so that must not be read as "the URL changed" and reopen the view.
   it('a dialog param that becomes configured mid-close does not reopen the dialog', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      currentSearch = 'view=42'
-      const withRole = (role: string | undefined) => ({
-        ...makeFullConfig({
-          view: { title: 'Detalhes', urlParam: 'view', renderContent: () => null },
-          edit: { title: 'Editar', urlParam: 'edit' },
-          create: { title: 'Novo', urlParam: 'create' },
-        }),
-        permissions: {
-          can: () => role === 'ADMIN',
-          create: 'users.create',
-          edit: 'users.update',
-        },
-      })
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      })
-      const element = (config: CrudConfig<MockUser, Partial<MockUser>>) => (
-        <QueryClientProvider client={queryClient}>
-          <ListPage<MockUser> config={config} />
-        </QueryClientProvider>
-      )
-      // Session still loading: only `view` is a configured dialog param.
-      const { rerender } = render(element(withRole(undefined)))
-      await waitFor(() => expect(viewProps().open).toBe(true))
+    currentSearch = 'view=42'
+    const withRole = (role: string | undefined) => ({
+      ...makeFullConfig({
+        view: { title: 'Detalhes', urlParam: 'view', renderContent: () => null },
+        edit: { title: 'Editar', urlParam: 'edit' },
+        create: { title: 'Novo', urlParam: 'create' },
+      }),
+      permissions: {
+        can: () => role === 'ADMIN',
+        create: 'users.create',
+        edit: 'users.update',
+      },
+    })
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const element = (config: CrudConfig<MockUser, Partial<MockUser>>) => (
+      <QueryClientProvider client={queryClient}>
+        <ListPage<MockUser> config={config} />
+      </QueryClientProvider>
+    )
+    // Session still loading: only `view` is a configured dialog param.
+    const { rerender } = render(element(withRole(undefined)))
+    await waitFor(() => expect(viewProps().open).toBe(true))
 
-      act(() => viewProps().onOpenChange(false))
-      expect(viewProps().open).toBe(false)
+    act(() => viewProps().onOpenChange(false))
+    expect(viewProps().open).toBe(false)
 
-      // The role arrives inside the close delay → edit/create become configured.
-      rerender(element(withRole('ADMIN')))
-      expect(viewProps().open).toBe(false)
+    // The role arrives with the old URL still there → edit/create become configured.
+    rerender(element(withRole('ADMIN')))
+    expect(viewProps().open).toBe(false)
 
-      act(() => {
-        vi.advanceTimersByTime(DIALOG_CLOSE_URL_DELAY_MS + 50)
-      })
-      expect(viewProps().open).toBe(false)
-      expect(routerReplaceSpy).toHaveBeenCalledWith('/admin/users', {
-        scroll: false,
-      })
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(routerReplaceSpy).toHaveBeenCalledWith('/admin/users', {
+      scroll: false,
+    })
   })
 
   it('deep-link on mount neither pushes nor replaces (URL is already the entry)', async () => {

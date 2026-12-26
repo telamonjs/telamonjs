@@ -34,10 +34,12 @@ setParam('status', null) // removes the param
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `setParam` | `(key, value, options?: { replace?: boolean }) => void` | Set one param (`null`/`undefined`/`''` deletes it) |
-| `setParams` | `(updates: Record<string, value>, options?: { replace?: boolean }) => void` | Atomic multi-param update in a single navigation |
-| `clearParam` | `(key: string) => void` | Remove one param |
-| `clearAllParams` | `() => void` | Remove all params |
+| `setParam` | `(key, value, options?: UrlWriteOptions) => void` | Set one param (`null`/`undefined`/`''` deletes it) |
+| `setParams` | `(updates: Record<string, value>, options?: UrlWriteOptions) => void` | Atomic multi-param update in a single write |
+| `clearParam` | `(key: string, options?: UrlWriteOptions) => void` | Remove one param |
+| `clearAllParams` | `(options?: UrlWriteOptions) => void` | Remove all params |
+
+`UrlWriteOptions` is `{ replace?: boolean; shallow?: boolean }`, both `false` by default.
 
 All writes use `router.push(..., { scroll: false })` by default. A write changes only its own
 params, over the URL as it is at that moment. Writes from any component build on each other, also
@@ -52,7 +54,7 @@ loading, so change the params of the same page, tabs included, with one of these
 
 ## The `replace` Option
 
-`setParam` and `setParams` accept `{ replace: true }` to use `router.replace` instead of `push` — no browser history entry is created. This is the base of dialog deep-linking (`dialogs.*.urlParam` in [CrudConfig](/docs/getting-started/crud-config)).
+`{ replace: true }` creates no browser history entry.
 
 ```tsx
 // No history entry — good for transient dialog state
@@ -62,6 +64,40 @@ setParam('view', item.id, { replace: true })
 // avoiding stale intermediate snapshots
 setParams({ view: null, edit: item.id }, { replace: true })
 ```
+
+---
+
+## The `shallow` Option
+
+By default a write is a navigation of the Next router: it asks the server for the page, and the
+address changes when the answer arrives. `{ shallow: true }` writes the address with the History API:
+it changes at once, with no request, and `useSearchParams` follows. Use it for a param that only
+Client Components read.
+
+```tsx
+setParam('layer', 'satellite', { replace: true, shallow: true })
+```
+
+A Server Component that reads `searchParams` gets the new value on the next load of the page, not on
+each shallow write. If the server chooses what to render from the param, leave `shallow` out.
+
+A shallow write waits for nobody and cancels nothing the user asked for: while a tab of yours is
+loading it goes with it, through the router, and a late one (a debounced search) does not cancel the
+link the user has just clicked.
+
+Who writes how in the library:
+
+| Param | How |
+| --- | --- |
+| `dialogs.*.urlParam`, and page, page size, sort, search and `urlFilters` of a `ListPage` with `urlSync` | Shallow |
+| The tab of `QueueTabbedDashboard`, closing the `HelpDrawer` | Shallow |
+| `useTabUrlSync` | Router: the content of a tab may come from the server |
+| `useUrlFilters` | Router, or shallow with its `shallow` option |
+| `useUrlState`, `TabToolbar.Search` with `urlParam`, `useUrlSync` | Router |
+
+A page that depends on the server rendering again for a param of the first row has two ways out: read
+it in a Client Component (`useSearchParams`, or the `queryFn` of the list), or call `router.refresh()`
+in an effect that depends on it.
 
 ---
 

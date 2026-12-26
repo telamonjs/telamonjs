@@ -46,6 +46,12 @@ export interface UseUrlFiltersOptions {
    * `openOnHover` wins.
    */
   openOnHover?: boolean
+  /**
+   * Write the filters without a navigation (see `useUrlSync`): at once, and with no request for the
+   * page. For a page whose Server Components do not read them from `searchParams` on each change.
+   * Default: `false`.
+   */
+  shallow?: boolean
 }
 
 export interface UseUrlFiltersResult {
@@ -75,7 +81,7 @@ const isRemote = (a: ActiveUrlFilter): a is RemoteActive => a.def.kind === 'opti
  */
 export function useUrlFilters(
   all: readonly UrlFilterDef[],
-  { omit = [], fixed, openOnHover = false }: UseUrlFiltersOptions = {}
+  { omit = [], fixed, openOnHover = false, shallow }: UseUrlFiltersOptions = {}
 ): UseUrlFiltersResult {
   const { getParam, setParams } = useUrlSync()
   const t = useTelamonjsT()
@@ -134,7 +140,7 @@ export function useUrlFilters(
     })
   }
 
-  const write = (updates: Record<string, string | null>) => setParams(updates, { replace: true })
+  const write = (updates: Record<string, string | null>) => setParams(updates, { replace: true, shallow })
   const change = (def: UrlFilterDef, value: string | null, to?: string | null) =>
     // Clearing a filter with a default is removing its chip: back to `noDefaultValue`
     write(

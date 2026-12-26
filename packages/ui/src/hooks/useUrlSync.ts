@@ -2,14 +2,26 @@
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { useCallback, useLayoutEffect } from 'react'
+import { nextFollowsHistory, trackLeaving, writeAddress } from './address'
+
+export interface UrlWriteOptions {
+  /** No history entry of its own (Back does not undo it). Default: `false`. */
+  replace?: boolean
+  /**
+   * Writes the address without a navigation: at once, with no request, and `useSearchParams` follows.
+   * A Server Component that reads the param from `searchParams` renders again only on the next load,
+   * so leave it out for a param the server reads. Default: `false` (the router).
+   */
+  shallow?: boolean
+}
 
 /**
- * Navigations asked for whose `searchParams` have not arrived yet, oldest
- * first. The next write (from any component) builds on the last one instead of
+ * Writes whose `searchParams` have not arrived yet, oldest first (`router`: a
+ * navigation, so the address has not changed either). The next write (from any component) builds on the last one instead of
  * on the stale snapshot, so two writes, or a write and a tab change, do not
  * undo each other. Module-level: every hook instance reads the same URL.
  */
-let inFlight: { query: string; push: boolean }[] = []
+let inFlight: { query: string; push: boolean; router: boolean }[] = []
 
 /** The last committed snapshot, and the address bar at that moment */
 let landed: {
@@ -21,6 +33,7 @@ let landed: {
 
 /** Mounted hooks: with none left, a navigation that never landed is forgotten */
 let instances = 0
+let stopTracking = () => {}
 
 /** Compared by content: Next hands each component its own `searchParams` object */
 function land(query: string, pathname: string) {
@@ -43,7 +56,8 @@ function currentQuery(searchParams: URLSearchParams): string {
   // snapshot, and Next drops the navigation that was in flight
   if (landed && landed.locationSearch !== window.location.search) {
     landed.locationSearch = window.location.search
-    inFlight = [{ query: new URLSearchParams(window.location.search).toString(), push: false }]
+    const query = new URLSearchParams(window.location.search).toString()
+    inFlight = [{ query, push: false, router: false }]
   }
   return inFlight.at(-1)?.query ?? landed?.query ?? searchParams.toString()
 }
@@ -59,9 +73,14 @@ export function useUrlSync() {
 
   // Layout effects: they run before any effect of the page that writes the URL
   useLayoutEffect(() => {
-    if (instances++ === 0) landed = null
+    if (instances++ === 0) {
+      landed = null
+      stopTracking = trackLeaving()
+    }
     return () => {
-      if (--instances === 0) inFlight = []
+      if (--instances > 0) return
+      inFlight = []
+      stopTracking()
     }
   }, [])
   useLayoutEffect(() => land(searchParams.toString(), pathname), [searchParams, pathname])
@@ -80,7 +99,7 @@ export function useUrlSync() {
    * left does nothing: it would bring them back.
    */
   const navigate = useCallback(
-    (params: URLSearchParams, options?: { replace?: boolean }) => {
+    (params: URLSearchParams, options?: UrlWriteOptions) => {
       if (
         landed &&
         (landed.pathname !== pathname || landed.locationPathname !== window.location.pathname)
@@ -88,12 +107,23 @@ export function useUrlSync() {
         return
       const query = params.toString()
       if (query === currentQuery(searchParams)) return
-      // Next drops a navigation in flight when another starts. If that one was
-      // a push (a tab), this one has to add its history entry, or Back skips it.
+      // Next drops a navigation in flight when the address changes, by the router
+      // or not: this write already carries its params, so it goes the same way.
+      const shallow = options?.shallow && nextFollowsHistory() && !inFlight.some(w => w.router)
+      // If that one was a push (a tab), this one has to add its history entry, or Back skips it.
       const push = !options?.replace || inFlight.some(w => w.push)
       // Back to the committed URL: nothing will land, only what was in flight is off
       inFlight =
-        query === (landed?.query ?? searchParams.toString()) ? [] : [...inFlight, { query, push }]
+        query === (landed?.query ?? searchParams.toString())
+          ? []
+          : [...inFlight, { query, push: push && !shallow, router: !shallow }]
+      if (shallow) {
+        const url = new URL(window.location.href)
+        url.search = query
+        writeAddress(url, { push })
+        if (landed) landed.locationSearch = window.location.search
+        return
+      }
       const newUrl = query ? `${pathname}?${query}` : pathname
       if (!push) {
         router.replace(newUrl, { scroll: false })
@@ -140,14 +170,14 @@ export function useUrlSync() {
   /**
    * Update a single query param
    *
-   * @param options.replace - uses router.replace instead of push (does not
-   * create a history entry — useful for dialog state).
+   * @param options.replace - no history entry (useful for dialog state).
+   * @param options.shallow - no navigation, see {@link UrlWriteOptions}.
    */
   const setParam = useCallback(
     (
       key: string,
       value: string | number | null | undefined,
-      options?: { replace?: boolean }
+      options?: UrlWriteOptions
     ) => {
       const params = base()
 
@@ -165,15 +195,16 @@ export function useUrlSync() {
   /**
    * Update multiple query params at once (atomic mutation).
    *
-   * @param options.replace - uses router.replace instead of push (does not
-   * create a history entry). Useful for writing several keys in a single
-   * navigation — e.g. the view→edit handoff that removes `?view` and sets
-   * `?edit` in one go, with no stale intermediate snapshots.
+   * Useful for writing several keys in one go — e.g. the view→edit handoff that
+   * removes `?view` and sets `?edit`, with no stale intermediate snapshots.
+   *
+   * @param options.replace - no history entry.
+   * @param options.shallow - no navigation, see {@link UrlWriteOptions}.
    */
   const setParams = useCallback(
     (
       updates: Record<string, string | number | null | undefined>,
-      options?: { replace?: boolean }
+      options?: UrlWriteOptions
     ) => {
       const params = base()
 
@@ -194,10 +225,10 @@ export function useUrlSync() {
    * Remove a query param
    */
   const clearParam = useCallback(
-    (key: string) => {
+    (key: string, options?: UrlWriteOptions) => {
       const params = base()
       params.delete(key)
-      navigate(params)
+      navigate(params, options)
     },
     [base, navigate]
   )
@@ -205,9 +236,11 @@ export function useUrlSync() {
   /**
    * Remove all query params
    */
-  const clearAllParams = useCallback(() => {
-    navigate(new URLSearchParams())
-  }, [navigate])
+  // The first signature keeps `onClick={clearAllParams}` valid
+  const clearAllParams: { (): void; (options?: UrlWriteOptions): void } = useCallback(
+    (options?: UrlWriteOptions) => navigate(new URLSearchParams(), options),
+    [navigate]
+  )
 
   /**
    * Get all query params as an object

@@ -89,6 +89,7 @@ interface UseUrlFiltersOptions {
   omit?: readonly string[] // apiKeys a scope already fixes: those filters leave the panel
   fixed?: Readonly<Record<string, unknown>> // parent values when the parent is not in the URL, keyed by param
   openOnHover?: boolean // panel selectors open on hover instead of click (default false)
+  shallow?: boolean // write without a navigation (default false)
 }
 
 interface UseUrlFiltersResult {
@@ -102,6 +103,11 @@ interface UseUrlFiltersResult {
 
 It needs the `QueryClient` that `AppProviders` provides (remote labels are queries), and
 writes with `router.replace`: changing a filter adds no history entry.
+
+Pass `shallow: true` when no Server Component of the page reads these params from `searchParams`:
+the address and the list then change at once, with no request for the page
+([the `shallow` option](/docs/hooks/use-url-sync#the-shallow-option)). Without it, the page is
+rendered on the server again on each change, which a page that reads the filters there needs.
 
 ## Filter definitions
 

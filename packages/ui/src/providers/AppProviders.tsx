@@ -24,6 +24,7 @@ import { loadTelamonjsMessages } from '../i18n/load-messages'
 import { installZodErrorMap } from '../i18n/zod-error-map'
 import { AuthProvider } from './AuthProvider'
 import { QueryProvider } from './QueryProvider'
+import { LeavingRouter } from './LeavingRouter'
 import { MapsProvider } from './MapsProvider'
 import { CacheContextProvider } from '../contexts/CacheContext'
 import { InstantTooltip } from '../components/utilities/InstantTooltip'
@@ -211,6 +212,8 @@ export function AppProviders({ children, config = {} }: AppProvidersProps) {
     )
   }
 
+  const tree = <LeavingRouter>{children}</LeavingRouter>
+
   return (
     <NextIntlClientProvider
       locale={locale}
@@ -240,7 +243,7 @@ export function AppProviders({ children, config = {} }: AppProvidersProps) {
               {appQueryClient ? (
                 <QueryClientProvider client={appQueryClient}>
                   <MapsProvider apiKey={googleMapsApiKey} language={locale}>
-                    {children}
+                    {tree}
                   </MapsProvider>
                 </QueryClientProvider>
               ) : (
@@ -250,7 +253,7 @@ export function AppProviders({ children, config = {} }: AppProvidersProps) {
                   gcTime={queryClientConfig.cacheTime}
                 >
                   <MapsProvider apiKey={googleMapsApiKey} language={locale}>
-                    {children}
+                    {tree}
                   </MapsProvider>
                 </QueryProvider>
               )}

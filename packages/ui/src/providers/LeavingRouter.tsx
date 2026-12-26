@@ -1,0 +1,27 @@
+'use client'
+
+import { useContext, useMemo, type ReactNode } from 'react'
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { appUrl, setLeaving } from '../hooks/address'
+
+/**
+ * The `useRouter()` of everything below also tells the library when it goes to another page: a late
+ * write of the address must not cancel that navigation. The context, not the router itself: Next 16
+ * copies the methods into each `useRouter()`, so a patched one would be missed. Outside the App
+ * Router (tests, Storybook) it does nothing.
+ * @internal
+ */
+export function LeavingRouter({ children }: { children: ReactNode }) {
+  const router = useContext(AppRouterContext)
+  const value = useMemo(() => {
+    if (!router) return null
+    const go =
+      (method: 'push' | 'replace'): typeof router.push =>
+      (href, options) => {
+        setLeaving(appUrl(href).pathname)
+        router[method](href, options)
+      }
+    return { ...router, push: go('push'), replace: go('replace') }
+  }, [router])
+  return <AppRouterContext.Provider value={value}>{children}</AppRouterContext.Provider>
+}

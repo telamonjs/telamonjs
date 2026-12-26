@@ -159,7 +159,8 @@ export function useListPageUrlSync({
   // `urlFilters` prop changes its memo deps each time).
   const liveFiltersKey = JSON.stringify(liveFilters ?? null)
 
-  // Sync URL when state changes (when urlSync=true). `replace`: pagination,
+  // Sync URL when state changes (when urlSync=true). `shallow`: the list fetches
+  // its own data, so no request for the page. `replace`: pagination,
   // search and filters are view state, not navigation — a push per change
   // made the Back button walk through every page/filter the user touched
   // (and one extra entry right after mount).
@@ -182,11 +183,11 @@ export function useListPageUrlSync({
           : urlSyncHook.getParam(key)
       )
       if (written !== urlKey) inFlight.current.push(written)
-      urlSyncHook.setParams(updates, { replace: true })
+      urlSyncHook.setParams(updates, { replace: true, shallow: true })
     }
     // urlSyncHook is intentionally omitted: its identity changes on every
     // searchParams update, so including it would re-run this effect after each
-    // URL push performed here (feedback loop of redundant router.push calls).
+    // URL push performed here (feedback loop of redundant writes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, search, sorting, customFilters, liveFiltersKey, urlSync, pagination])
 

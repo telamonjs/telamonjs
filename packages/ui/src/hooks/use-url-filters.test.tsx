@@ -267,6 +267,35 @@ function Panel({ defs, options }: { defs: readonly UrlFilterDef[]; options?: Use
 const renderPanel = (defs: readonly UrlFilterDef[], options?: UseUrlFiltersOptions) =>
   render(<Panel defs={defs} options={options} />, { wrapper })
 
+describe('useUrlFilters (shallow)', () => {
+  // As in Next, whose patched history is followed by `useSearchParams`
+  const native = window.history.replaceState.bind(window.history)
+  beforeEach(() => {
+    window.history.pushState = window.history.pushState.bind(window.history)
+    window.history.replaceState = (state, unused, url) => {
+      native(state, unused, url)
+      setUrl(window.location.search)
+    }
+  })
+  afterEach(() => {
+    delete (window.history as Partial<History>).pushState
+    delete (window.history as Partial<History>).replaceState
+    native(null, '', '/')
+  })
+
+  it.each([
+    [undefined, 1],
+    [true, 0],
+  ])('shallow: %s asks the router %i time(s)', (shallow, times) => {
+    native(null, '', '/orders?aQuota=PCD')
+    setUrl('?aQuota=PCD')
+    const { result } = hook([QUOTA], { shallow })
+    act(() => result.current.onClearFilters())
+    expect(replace).toHaveBeenCalledTimes(times)
+    expect(result.current.activeFilters).toEqual([])
+  })
+})
+
 describe('useUrlFilters (panel)', () => {
   it('lays out a one-column grid that never grows past the popover', () => {
     renderPanel([STATUS, NUMBER])

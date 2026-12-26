@@ -12,13 +12,13 @@
  */
 
 import { useState, useMemo, lazy, Suspense, useCallback, type ReactNode } from 'react'
-import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { getSession } from 'next-auth/react'
 import { Radio, Settings, Database, History } from 'lucide-react'
 import { ShellPage } from '../../layouts/shell/ShellPage'
 import { AdminHeader } from '../../layouts/shell/AdminHeader'
 import { AdminTabs } from '../../layouts/shell/AdminTabs'
 import { PageSkeleton } from '../../components/skeletons'
+import { useUrlSync } from '../../hooks/useUrlSync'
 import { useTelamonjsT } from '../../i18n/use-t'
 import { QueueApiProvider, useQueueApiOptional } from '../api/provider'
 import { createNestJSAdapter } from '../api/adapters/nestjs-adapter'
@@ -216,21 +216,17 @@ function QueueTabbedDashboardCore({
  * Must be used within a Suspense boundary (due to useSearchParams)
  */
 function QueueTabbedDashboardWithUrlSync(props: CoreProps) {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
+  const { getParam, setParam } = useUrlSync()
 
-  const tabFromUrl = searchParams.get('tab') as TabId | null
+  const tabFromUrl = getParam('tab') as TabId | null
   const { onTabChange } = props
 
   const handleTabChange = useCallback(
     (value: string) => {
-      const params = new URLSearchParams(searchParams.toString())
-      params.set('tab', value)
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+      setParam('tab', value, { replace: true, shallow: true })
       onTabChange?.(value)
     },
-    [router, pathname, searchParams, onTabChange]
+    [setParam, onTabChange]
   )
 
   return (

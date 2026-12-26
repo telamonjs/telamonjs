@@ -699,6 +699,7 @@ Types:
 - `UrlFilterOptionsDef` (type)
 - `UrlFilterRemoteOptionsDef` (type)
 - `UrlFilterTextDef` (type)
+- `UrlWriteOptions` (type)
 - `UseInfiniteListQueryReturn` (type)
 - `UseTabUrlSyncOptions` (type)
 - `UseTabUrlSyncResult` (type)

@@ -801,7 +801,7 @@ describe('ListPage behaviors (characterization)', () => {
       await waitFor(() => {
         expect(setParamsSpy).toHaveBeenCalledWith(
           expect.objectContaining({ page: 1, pageSize: 10 }),
-          { replace: true }
+          { replace: true, shallow: true }
         )
       })
     })
@@ -821,7 +821,7 @@ describe('ListPage behaviors (characterization)', () => {
             sortOrder: 'desc',
             search: 'ana',
           }),
-          { replace: true }
+          { replace: true, shallow: true }
         )
       })
     })
@@ -841,7 +841,7 @@ describe('ListPage behaviors (characterization)', () => {
             sortBy: 'name',
             sortOrder: 'desc',
           }),
-          { replace: true }
+          { replace: true, shallow: true }
         )
       })
       expect(queryFn).not.toHaveBeenCalledWith(expect.objectContaining({ pageSize: 20 }))
@@ -856,7 +856,7 @@ describe('ListPage behaviors (characterization)', () => {
       await waitFor(() => {
         expect(setParamsSpy).toHaveBeenLastCalledWith(
           expect.objectContaining({ page: 1, pageSize: 10, sortBy: undefined }),
-          { replace: true }
+          { replace: true, shallow: true }
         )
       })
     })
@@ -888,7 +888,7 @@ describe('ListPage behaviors (characterization)', () => {
       await waitFor(() => {
         expect(setParamsSpy).toHaveBeenCalledWith(
           expect.objectContaining({ status: 'ativo', categoria: 3 }),
-          { replace: true }
+          { replace: true, shallow: true }
         )
       })
     })
