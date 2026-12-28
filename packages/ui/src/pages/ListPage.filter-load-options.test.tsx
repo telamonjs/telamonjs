@@ -30,7 +30,7 @@ const many = Array.from({ length: 11 }, (_, i) => ({ value: `c${i}`, label: `Cli
 const queryFn = vi.fn()
 
 function renderList(filter: Partial<ToolbarFilterConfig>) {
-  const config: CrudConfig<Order> = {
+  const configOf = (queryKey: string[]): CrudConfig<Order> => ({
     module: { name: 'orders', title: 'Orders', description: '', route: '/admin/orders-load-options' },
     list: {
       title: 'Orders',
@@ -38,15 +38,18 @@ function renderList(filter: Partial<ToolbarFilterConfig>) {
       columns: [{ accessorKey: 'code', header: 'Code' }],
       toolbar: { filters: [{ key: 'client', label: 'Client', displayMode: 'select', options: [], ...filter }] },
     },
-    query: { queryKey: ['orders-load-options'], queryFn, staleTime: 0 },
+    query: { queryKey, queryFn, staleTime: 0 },
     mutations: {},
-  }
+  })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const list = (...panel: string[]) => (
     <QueryClientProvider client={queryClient}>
-      <ListPage<Order> config={config} urlSync urlFilters={{ client: 'string' }} />
+      <ListPage<Order> config={configOf(['orders-load-options', ...panel])} urlSync urlFilters={{ client: 'string' }} />
     </QueryClientProvider>
   )
+  const { rerender } = render(list())
+  /** Another filter of the page, which its `query.queryKey` carries */
+  return { filterBy: (panel: string) => rerender(list(panel)) }
 }
 
 const trigger = () => screen.getByTestId('filter-select-trigger-client')
@@ -113,6 +116,16 @@ describe('ListPage - toolbar filter with loadOptions', () => {
       expect(screen.getByRole('button', { name: 'Client: Acme' })).not.toHaveAttribute('aria-busy')
       expect(queryFn.mock.calls.every(([params]) => params.filters.client === '7')).toBe(true)
       expect(replace.mock.calls.every(([url]) => String(url).includes('client=7'))).toBe(true)
+    })
+
+    it('keeps its label while the options load again under a new key of the list', async () => {
+      currentSearch = 'client=7'
+      const loadOptions = vi.fn().mockResolvedValueOnce(CLIENTS).mockReturnValue(new Promise(() => {}))
+      const { filterBy } = renderList({ loadOptions })
+      await waitFor(() => expect(trigger()).toHaveTextContent('Acme'))
+      filterBy('due')
+      await waitFor(() => expect(loadOptions).toHaveBeenCalledTimes(2))
+      expect(trigger()).toHaveTextContent('Acme')
     })
 
     it('says that it failed, and tries again', async () => {
