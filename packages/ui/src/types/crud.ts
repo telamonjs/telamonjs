@@ -329,7 +329,7 @@ export interface ToolbarConfig {
    * while it still does not fit: the `select` filters move into the Filters
    * panel, then the counter, Export and Refresh into the "⋯" menu, then the
    * status buttons become a dropdown, then the row wraps. With a `title`, the "⋯"
-   * menu comes first. Controls never shrink below their content. `false` keeps the old behavior (the row scrolls sideways).
+   * menu comes first. Controls never shrink below their content. `false`: nothing collapses, the row wraps on a tablet and scrolls sideways from 1024 px on.
    */
   collapse?: boolean
 }

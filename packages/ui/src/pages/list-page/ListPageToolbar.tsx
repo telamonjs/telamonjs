@@ -758,7 +758,8 @@ export function ListPageToolbar<TData>({
         // One row from `md`, where the phone's layout ends; a TabToolbar alone is a grid up to `lg`
         className={cn(
           'md:flex md:flex-nowrap md:items-center md:overflow-x-auto',
-          collapseOn && 'md:[&>*]:shrink-0',
+          // Never collapses: a tablet, where it was a grid, has no room to scroll it all sideways
+          collapseOn ? 'md:[&>*]:shrink-0' : 'md:max-lg:flex-wrap md:max-lg:overflow-x-visible',
           stage === 'wrap' && 'md:flex-wrap md:overflow-x-visible'
         )}
         collapse={collapseOn ? 'auto' : undefined}

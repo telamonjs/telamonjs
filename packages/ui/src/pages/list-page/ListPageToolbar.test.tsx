@@ -406,6 +406,16 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
     expect(screen.queryByTestId('list-filters-trigger')).toBeNull()
   })
 
+  it('without `collapse` the row wraps on a tablet, and scrolls sideways only from lg', () => {
+    renderSelect({ ...selectList, toolbar: { ...selectList.toolbar, collapse: false } } as ListConfig<unknown>)
+    expect(document.querySelector('[data-slot=page-toolbar]')).toHaveClass(
+      'md:max-lg:flex-wrap', 'md:max-lg:overflow-x-visible', 'md:flex-nowrap', 'md:overflow-x-auto'
+    )
+    cleanup()
+    renderSelect(selectList)
+    expect(document.querySelector('[data-slot=page-toolbar]')).not.toHaveClass('md:max-lg:flex-wrap')
+  })
+
   it('then moves the counter, Export and Refresh into the "⋯" menu; status buttons and Add stay', async () => {
     overflow({ none: 1600, filters: 1300, actions: 1000 }, 1100)
     renderSelect({ ...selectList, columns: [], enableExport: true } as unknown as ListConfig<unknown>)
