@@ -402,8 +402,10 @@ for a record leave the default alone.
 
 The title, its badge and the subtitle come first: stats that do not fit beside them in the dialog go to a
 line of their own below. `stats: { position: 'below', ... }` always puts them there, in `columns` equal columns.
+`position: 'chips'` shows them as small badges under the subtitle ("Orders: 3"), wrapping, on a phone too: for numbers that
+should not take a line of cards.
 `iconStyle: 'plain'` shows the icon in its color, without the filled circle.
-`<DialogDefaultsProvider headerStatsPosition='below' headerIconStyle='plain'>` does both in every rich header of the app.
+`<DialogDefaultsProvider headerStatsPosition='chips' headerIconStyle='plain'>` does both in every rich header of the app.
 
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`

@@ -9,7 +9,7 @@ import {
   getColorClasses,
   DEFAULT_HEADER_GRADIENT,
 } from '../../utils/color-presets'
-import { StatsGrid, StatsRow, StatsStrip } from './StatsGrid'
+import { StatBadges, StatsGrid, StatsRow, StatsStrip } from './StatsGrid'
 import { MOBILE_DIALOG_TITLE, useMobileLayout } from './mobile-fullscreen'
 import { HEADER_ACTIONS, HEADER_ACTIONS_BELOW, HeaderBadge, headerBadges, resolveString, resolveSubtitle } from './header-parts'
 import { useHeaderActionsResolver, useHeaderLook } from '../../providers/DialogDefaultsProvider'
@@ -77,8 +77,8 @@ export function DialogHeaderContent<T>({
   const circle = (config.iconStyle ?? look.iconStyle) === 'circle'
   // `icon` is the color over the filled circle (white); alone, it is the preset's own color
   const iconClass = cn('h-5 w-5', circle ? iconColors.icon : [iconColors.text, 'dark:brightness-150'])
-  const below = (config.stats?.position ?? look.statsPosition) === 'below'
-  const statsBeside = Boolean(config.stats && item && !below)
+  const position = config.stats?.position ?? look.statsPosition
+  const statsBeside = Boolean(config.stats && item && position === 'beside')
   const isMobile = useMobileLayout()
   const rowRef = React.useRef<HTMLDivElement>(null)
   const [statsBelow, setStatsBelow] = React.useState(false)
@@ -96,6 +96,11 @@ export function DialogHeaderContent<T>({
   const badgesLine = badges.length > 0 && (
     <div data-slot='dialog-header-badges' className='mt-1 flex flex-wrap items-center gap-1.5'>
       {badges}
+    </div>
+  )
+  const chips = config.stats && item && position === 'chips' && (
+    <div data-slot='dialog-header-chips' className='mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden [&_svg]:shrink-0'>
+      <StatBadges item={item} stats={config.stats} />
     </div>
   )
   const heading =
@@ -132,6 +137,7 @@ export function DialogHeaderContent<T>({
               <div className='truncate text-xs text-muted-foreground'>{subtitle}</div>
             )}
             {badgesLine}
+            {chips}
           </div>
           {hasActions && !actionsBelow && (
             // on the close button's line, not centered on a two-line subtitle
@@ -145,7 +151,7 @@ export function DialogHeaderContent<T>({
             {actions}
           </div>
         )}
-        {config.stats && item && <StatsStrip item={item} stats={config.stats} />}
+        {config.stats && item && !chips && <StatsStrip item={item} stats={config.stats} />}
       </div>
     )
   }
@@ -190,6 +196,7 @@ export function DialogHeaderContent<T>({
                 <div className='text-sm text-muted-foreground truncate mt-0.5'>{subtitle}</div>
               )}
               {badgesLine}
+              {chips}
             </div>
           </div>
 
@@ -200,7 +207,7 @@ export function DialogHeaderContent<T>({
           )}
         </div>
 
-        {config.stats && item && !below && (
+        {config.stats && item && statsBeside && (
           <StatsRow
             item={item}
             stats={config.stats}
@@ -210,7 +217,7 @@ export function DialogHeaderContent<T>({
           />
         )}
       </div>
-      {config.stats && item && below && <StatsGrid item={item} stats={config.stats} />}
+      {config.stats && item && position === 'below' && <StatsGrid item={item} stats={config.stats} />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import type { HeaderStatsConfig } from '../types/dialog-header'
 
 /** What a dialog header knows when it asks for the default header actions. */
 export interface DialogHeaderActionsContext {
@@ -63,17 +64,18 @@ export interface DialogDefaultsProviderProps {
    */
   headerIconStyle?: 'circle' | 'plain'
   /**
-   * `'below'`: the stats of every rich dialog header on a line under the title. A header's own
-   * `stats.position` wins; a nested provider without it keeps the outer one's.
+   * `'below'`: the stats of every rich dialog header on a line under the title; `'chips'`: small
+   * badges under the subtitle. A header's own `stats.position` wins; a nested provider without it
+   * keeps the outer one's.
    * @default 'beside'
    */
-  headerStatsPosition?: 'beside' | 'below'
+  headerStatsPosition?: NonNullable<HeaderStatsConfig['position']>
   children: ReactNode
 }
 
 interface HeaderLook {
   iconStyle: 'circle' | 'plain'
-  statsPosition: 'beside' | 'below'
+  statsPosition: NonNullable<HeaderStatsConfig['position']>
 }
 
 interface DialogDefaults {

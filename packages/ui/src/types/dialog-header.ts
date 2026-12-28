@@ -123,13 +123,15 @@ export interface HeaderBadgeConfig<T = any> {
 export interface HeaderStatsConfig<T = any> {
   /** Stat items to display */
   items: StatItem<T>[]
-  /** Columns of the stats below the title (2, 3 or 4) - defaults to items.length. Beside it they keep their size. */
+  /** Columns of the stats below the title (2, 3 or 4) - defaults to items.length. Only `'below'` reads it. */
   columns?: 2 | 3 | 4
   /**
    * `'beside'` the title, going to a line below only when they do not fit, or always `'below'`, in
-   * equal columns. Default: the app's (`DialogDefaultsProvider`), else `'beside'`. On a phone they are below.
+   * equal columns. On a phone both are a strip below. `'chips'`: small badges ("Orders: 3") under the
+   * subtitle, going to another line when they do not fit, on a phone too; a `DetailHeader` always shows
+   * them so. Default: the app's (`DialogDefaultsProvider`), else `'beside'`.
    */
-  position?: 'beside' | 'below'
+  position?: 'beside' | 'below' | 'chips'
 }
 
 /**

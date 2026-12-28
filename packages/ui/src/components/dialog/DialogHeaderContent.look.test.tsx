@@ -10,6 +10,7 @@ import { DialogHeaderContent } from './DialogHeaderContent'
 
 let phone = false
 vi.mock('../../hooks/use-mobile', () => ({ useIsMobile: () => phone }))
+vi.unmock('../../ui/badge')
 afterEach(() => {
   phone = false
   setIconResolver(null)
@@ -51,6 +52,30 @@ describe('the look of a dialog header', () => {
     expect(firstLine()).not.toContainElement(screen.getByText('Total'))
     expect(screen.getByText('Total').closest('.grid')).toHaveClass('grid-cols-2')
     expect((await axe(container)).violations).toEqual([])
+  })
+
+  it.each([false, true])("stats.position: 'chips' puts them as badges under the subtitle (phone: %s)", async isPhone => {
+    phone = isPhone
+    const { container } = show({ subtitle: 'Acme', stats: { ...config.stats!, position: 'chips' } })
+    expect(beside()).toBeNull()
+    expect(document.querySelector('[data-slot=dialog-header-stats]')).toBeNull()
+    const chips = document.querySelector('[data-slot=dialog-header-chips]')!
+    expect(chips).toHaveClass('flex-wrap')
+    expect([...chips.querySelectorAll('[data-slot=detail-stat]')].map(c => c.textContent)).toEqual(['Total: 10', 'Items: 3'])
+    expect(screen.getByText('Acme').compareDocumentPosition(chips)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getAllByText('10')).toHaveLength(1)
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it("the app may choose 'chips'; `position: 'beside'` of a dialog wins", () => {
+    const app = (node: ReactNode) => <DialogDefaultsProvider headerStatsPosition='chips'>{node}</DialogDefaultsProvider>
+    const chips = () => document.querySelector('[data-slot=dialog-header-chips]')
+    const { unmount } = show({}, app)
+    expect(chips()).not.toBeNull()
+    unmount()
+    show({ stats: { ...config.stats!, position: 'beside' } }, app)
+    expect(chips()).toBeNull()
+    expect(beside()).not.toBeNull()
   })
 
   it('the app may set both; the config of a dialog wins', () => {
