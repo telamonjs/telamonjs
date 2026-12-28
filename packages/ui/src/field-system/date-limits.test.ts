@@ -81,3 +81,29 @@ describe('civil days', () => {
     expect(civilDefaults([{ name: 'due', civil: true }], { due: '2026-03-05' })).toEqual({ due: '2026-03-05' })
   })
 })
+
+describe('dotted names', () => {
+  const day = (n: number) => new Date(2026, 9, n, 12).toISOString()
+  const fields = [
+    { name: 'period.end', minDate: { field: 'period.start' }, maxDate: '2026-10-20T12:00:00.000Z' },
+    { name: 'period.until', type: 'month', minDate: { field: 'period.month' } },
+  ]
+
+  it('a nested value is checked, against a nested field too', () => {
+    const period = { start: day(10), end: day(9), month: '2026-10', until: '2026-09' }
+    expect(dateLimitViolations(fields, { period }, now)).toEqual({
+      'period.end': { kind: 'min', limit: new Date(2026, 9, 10) },
+      'period.until': { kind: 'min', limit: '10/2026' },
+    })
+    expect(dateLimitViolations(fields, { period: { ...period, end: day(21), until: '' } }, now)).toEqual({
+      'period.end': { kind: 'max', limit: new Date(2026, 9, 20) },
+    })
+    expect(dateLimitViolations(fields, { period: { end: day(9) } }, now)).toEqual({})
+  })
+
+  it('a flat key that contains the dot still counts', () => {
+    expect(dateLimitViolations(fields, { 'period.start': day(10), 'period.end': day(9) }, now)).toEqual({
+      'period.end': { kind: 'min', limit: new Date(2026, 9, 10) },
+    })
+  })
+})

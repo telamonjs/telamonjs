@@ -47,6 +47,11 @@ describe('submittedValues', () => {
     const fields: FormField[] = [{ name: 'end', label: 'End', type: 'date', minDate: '2026-02-01' }]
     const { errors } = await submittedValues({ fields }, { end: '2026-01-01' })
     expect(errors?.end).toMatch(/^Date must be on or after/)
+    const nested: FormField[] = [{ name: 'period.end', label: 'End', type: 'date', minDate: { field: 'period.start' } }]
+    const period = { start: '2026-02-01', end: '2026-01-01' }
+    expect((await submittedValues({ fields: nested }, { period })).errors).toEqual({
+      'period.end': expect.stringMatching(/^Date must be on or after/),
+    })
   })
 
   it('takes the form of a CrudConfig as it is', async () => {

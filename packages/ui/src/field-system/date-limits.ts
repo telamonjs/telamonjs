@@ -118,7 +118,7 @@ export function resolveDateLimit(
   if (limit === 'today') return toCalendarDay(now)
   const field = dateLimitField(limit)
   if (field !== undefined) {
-    const day = toCalendarDay(values[field])
+    const day = toCalendarDay(get(values, field))
     const offset = (limit as DateFieldLimit).offsetDays ?? 0
     // Local-midnight day + n days: setDate stays on midnight across DST
     if (day) day.setDate(day.getDate() + offset)
@@ -160,7 +160,7 @@ export function dateLimitViolations(
       continue
     }
     if (!f.minDate && !f.maxDate) continue
-    const day = toCalendarDay(values[f.name])
+    const day = toCalendarDay(get(values, f.name))
     if (!day) continue
     const min = resolveDateLimit(f.minDate, values, now)
     const max = resolveDateLimit(f.maxDate, values, now)
