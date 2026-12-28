@@ -46,6 +46,12 @@ export interface BulkAction<TData = unknown> {
   icon?: React.ComponentType<{ className?: string }>
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost'
   /**
+   * `'button'`: always a button of its own; `'menu'`: always in the "⋯" menu. Buttons that do not
+   * fit go to another line. Default: `delete`, `export` and a single other action are buttons;
+   * two or more others go in the menu.
+   */
+  display?: 'button' | 'menu'
+  /**
    * Required permission (any of them). Hidden when denied by the list's
    * checker — `actionsConfig.can` / `permissions.can` / `userPermissions`, else
    * the `PermissionsProvider` — the same rule as the row actions.
@@ -219,16 +225,18 @@ export function BulkActionsToolbar<TData>({
   const visibleActions = actions.filter(a =>
     actionGranted(a.permission, undefined, undefined, providerCan)
   )
-  // Standard actions (shown as buttons)
-  const standard = visibleActions.filter(a =>
-    ['delete', 'export'].includes(a.id)
-  )
-  const custom = visibleActions.filter(
-    a => !['delete', 'export'].includes(a.id)
-  )
-  // A single custom action is a button too; two or more go in the "⋯" menu
-  const standardActions = custom.length === 1 ? [...custom, ...standard] : standard
-  const customActions = custom.length === 1 ? [] : custom
+  const isStandard = (a: BulkAction<TData>) => ['delete', 'export'].includes(a.id)
+  const custom = visibleActions.filter(a => !isStandard(a))
+  const ordered = [...custom, ...visibleActions.filter(isStandard)]
+  // Without `display`: a single custom action is a button too; two or more go in the "⋯" menu
+  const inMenu = (a: BulkAction<TData>) =>
+    a.display ? a.display === 'menu' : !isStandard(a) && custom.length > 1
+  const buttonActions = ordered.filter(a => !inMenu(a))
+  const menuActions = ordered.filter(inMenu)
+  // Only an app that chose its buttons can have more than the ones that always fitted
+  const wraps = visibleActions.some(a => a.display === 'button')
+  const iconOf = (a: BulkAction<TData>) =>
+    a.icon || (a.id === 'delete' ? Trash2 : a.id === 'export' ? Download : null)
 
   const blocked = preview?.result.blocked ?? []
   const blockedRows = new Set(blocked.map(b => b.row))
@@ -252,17 +260,14 @@ export function BulkActionsToolbar<TData>({
 
   return (
     <>
-      <div className='flex items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50'>
+      <div className={cn('flex items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50', wraps && 'min-w-0 flex-wrap')}>
         <span className='text-sm font-medium text-foreground/70'>
           {t('list.itemsSelected', { count: selectedCount })}
         </span>
 
-        <div className='flex items-center gap-1 ml-2'>
-          {/* Standard actions as buttons */}
-          {standardActions.map(action => {
-            const Icon =
-              action.icon ||
-              (action.id === 'delete' ? Trash2 : action.id === 'export' ? Download : null)
+        <div className={cn('flex items-center gap-1 ml-2', wraps && 'min-w-0 flex-wrap max-md:ml-0 max-md:gap-2')}>
+          {buttonActions.map(action => {
+            const Icon = iconOf(action)
             return (
               <Button
                 key={action.id}
@@ -271,15 +276,15 @@ export function BulkActionsToolbar<TData>({
                 onClick={() => handleActionClick(action)}
                 disabled={busy}
                 data-testid={`bulk-action-${action.id}`}
+                className={cn(wraps && 'max-w-full')}
               >
                 {Icon && <Icon className='h-4 w-4 mr-1.5' />}
-                {text(action.label)}
+                {wraps ? <span className='truncate'>{text(action.label)}</span> : text(action.label)}
               </Button>
             )
           })}
 
-          {/* Custom actions in dropdown */}
-          {customActions.length > 0 && (
+          {menuActions.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -292,8 +297,8 @@ export function BulkActionsToolbar<TData>({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
-                {customActions.map((action, index) => {
-                  const Icon = action.icon
+                {menuActions.map((action, index) => {
+                  const Icon = iconOf(action)
                   return (
                     <React.Fragment key={action.id}>
                       {index > 0 && <DropdownMenuSeparator />}

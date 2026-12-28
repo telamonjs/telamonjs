@@ -356,7 +356,9 @@ const bulkActions: BulkAction<Order>[] = [
   fetched are never part of the selection, and the status bar says "N selected of M loaded".
 - Selection is kept by row `id`; it is cleared after a successful action, and the list refetches.
 - The ids `delete` and `export` render as direct buttons, and so does a single other action;
-  two or more other actions go into a "more" menu.
+  two or more other actions go into a "more" menu. `display: 'button'` or `'menu'` on an action
+  decides for it, whatever the others do: `display: 'button'` on the one everybody uses keeps it in
+  sight. Buttons that do not fit go to another line.
 - `handler` resolves nothing, `{ success, message? }` or `{ message?, batchId? }`: only
   `success: false` (or a throw) counts as a failure.
 

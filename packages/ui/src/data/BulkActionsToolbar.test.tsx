@@ -117,6 +117,29 @@ describe('BulkActionsToolbar', () => {
       expect(screen.queryByTestId('bulk-action-pay')).not.toBeInTheDocument()
     })
 
+    it('`display` chooses the button or the menu, for each action', async () => {
+      const { user } = renderToolbar([
+        { id: 'delete', label: 'Delete', display: 'menu', handler: vi.fn() },
+        { id: 'export', label: 'Export', handler: vi.fn() },
+        { id: 'pay', label: 'Mark as paid', display: 'button', handler: vi.fn() },
+        { id: 'remind', label: 'Send reminder', handler: vi.fn() },
+        { id: 'accept', label: 'Accept', display: 'button', handler: vi.fn() },
+      ])
+      expect(screen.getAllByTestId(/^bulk-action-/).map(b => b.textContent)).toEqual([
+        'Mark as paid',
+        'Accept',
+        'Export',
+      ])
+      await user.click(screen.getByRole('button', { name: 'Mais ações em lote' }))
+      expect((await screen.findAllByRole('menuitem')).map(i => i.textContent)).toEqual(['Send reminder', 'Delete'])
+    })
+
+    it("a single action with `display: 'menu'` goes in the menu", () => {
+      renderToolbar([{ id: 'pay', label: 'Mark as paid', display: 'menu', handler: vi.fn() }])
+      expect(screen.getByRole('button', { name: 'Mais ações em lote' })).toBeInTheDocument()
+      expect(screen.queryByTestId('bulk-action-pay')).not.toBeInTheDocument()
+    })
+
     it('shows a loading state while the preview resolves', async () => {
       let resolve!: (v: Awaited<ReturnType<typeof blockCancelled>>) => void
       const preview = vi.fn(() => new Promise<Awaited<ReturnType<typeof blockCancelled>>>(r => (resolve = r)))
