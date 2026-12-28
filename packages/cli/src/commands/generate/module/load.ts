@@ -219,6 +219,7 @@ function normalize(defs: Array<{ file: string; definition: ModuleDefinition }>):
         search: list.search ?? fields.filter(f => f.type === 'text').map(f => f.name),
         sort: list.sort ?? (reorder ? { by: reorder.field, order: 'asc' } : { by: 'createdAt', order: 'desc' }),
         filters: (list.filters ?? []).filter(name => !dateFilter(name, d.fields)),
+        ...(list.toolbarFilters ? { toolbarFilters: list.toolbarFilters } : {}),
         ...(list.filters?.some(name => dateFilter(name, d.fields)) ? { dateFilters: list.filters.flatMap(name => dateFilter(name, d.fields) ?? []) } : {}),
         ...(list.extraFilters && Object.keys(list.extraFilters).length
           ? {

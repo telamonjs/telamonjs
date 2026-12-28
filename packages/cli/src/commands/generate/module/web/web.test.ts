@@ -960,6 +960,104 @@ export default defineModule({
   })
 })
 
+describe('planWeb — list.toolbarFilters', () => {
+  let root: string
+  const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')
+  /** The keys of the toolbar's filters and the params of the panel's, in order. */
+  const toolbar = (name: string) => [...page(name).matchAll(/\bkey: '(\w+)'/g)].map(m => m[1])
+  const panel = (name: string) => [...page(name).matchAll(/\bparam: '(\w+)'/g)].map(m => m[1])
+  const definition = (name: string, model: string, list: string) => `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: '${name}',
+  model: '${model}',
+  label: { one: '${model}', other: '${model}s' },
+  fields: {
+    number: { type: 'text', label: 'Number' },
+    status: { type: 'enum', label: 'Status', values: { open: 'Open', paid: 'Paid', void: 'Void' } },
+    community: { type: 'ref', module: 'communities', label: 'Community' },
+    channel: { type: 'enum', label: 'Channel', values: { web: 'Web', shop: 'Shop' } },
+    urgent: { type: 'boolean', label: 'Urgent' },
+    kind: { type: 'enum', label: 'Kind', values: { a: 'A', b: 'B' } },
+    dueOn: { type: 'date', label: 'Due on' },
+    position: { type: 'int', label: 'Position' },
+  },
+  list: { ${list} },
+})
+`
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, list: string) => writeFileSync(join(root, `telamonjs/modules/${name}.ts`), definition(name, model, list))
+    put('invoices', 'Invoice', "filters: ['status', 'community', 'channel', 'urgent', 'kind', 'dueOn'], status: { field: 'status' }, toolbarFilters: ['channel', 'urgent', 'community']")
+    // no panel is left, only a chip of the status
+    put('receipts', 'Receipt', "filters: ['status', 'channel'], status: { field: 'status', more: ['void'] }, toolbarFilters: ['channel']")
+    // the rows of a community are dragged once the select in sight names it
+    put('refunds', 'Refund', "filters: ['status', 'community'], status: { field: 'status' }, toolbarFilters: ['community'], reorder: { field: 'position', within: 'community' }")
+    // without list.status the others go to the panel
+    put('quotes', 'Quote', "filters: ['status', 'channel', 'urgent', 'community'], toolbarFilters: ['community']")
+    put('bids', 'Bid', "filters: ['channel', 'urgent'], toolbarFilters: ['channel']")
+    // a boolean without the option
+    put('offers', 'Offer', "filters: ['urgent']")
+    put('tenders', 'Tender', "filters: ['status', 'urgent'], status: { field: 'status' }")
+    ;(await plan(root)).apply()
+  })
+
+  it('draws them as selects after the status buttons, in the order named; the others stay in the panel, none is in both', () => {
+    expect(toolbar('invoices')).toEqual(['status', 'channel', 'urgent', 'communityId'])
+    expect(panel('invoices')).toEqual(['kind', 'dueOn'])
+    expect(page('invoices')).toContain("const URL_FILTERS = { status: 'string', channel: 'string', urgent: 'string', communityId: 'string', } as const")
+    const source = page('invoices')
+    expect(source).toMatch(/key: 'channel', label: msg\('invoices\.fields\.channel'\), displayMode: 'select', allValue: 'all', options: \[ \{ value: 'all', label: msg\('telamonjs\.common\.all'\) \}, \.\.\.INVOICE_CHANNEL\.map/)
+    expect(source).toMatch(
+      /key: 'urgent',[^[]*options: \[ \{ value: 'all', label: msg\('telamonjs\.common\.all'\) \}, \{ value: 'true', label: msg\('telamonjs\.common\.yes'\) \}, \{ value: 'false', label: msg\('telamonjs\.common\.no'\) \}, \]/
+    )
+  })
+
+  it('a ref loads its options when it opens, with the one of the URL past the first page', () => {
+    const source = page('invoices')
+    expect(source).toMatch(/key: 'communityId',[^[]*options: \[\{ value: 'all', label: msg\('telamonjs\.common\.all'\) \}\], loadOptions: \(\) => communitiesOptions\(undefined, inSight\.communityId \?\? undefined\)/)
+    expect(source).not.toContain("queryKey: ['communities', 'options']")
+  })
+
+  it('the counts of the status buttons follow the selects in sight too', () => {
+    const source = page('invoices')
+    expect(source).toContain("const inSight = { channel: getParam('channel'), urgent: getParam('urgent'), communityId: getParam('communityId'), }")
+    expect(source).toContain("queryKey: ['invoices', 'status-counts', values, inSight], queryFn: () => invoicesApi.statusCounts({ ...values, ...inSight })")
+    expect(page('receipts')).toContain("queryKey: ['receipts', 'status-counts', inSight], queryFn: () => receiptsApi.statusCounts(inSight)")
+  })
+
+  it('"Clear" empties them with the chips, as when they were in the panel', () => {
+    expect(page('invoices')).toMatch(/onClearFilters\(\) setParams\( \{ channel: null, urgent: null, communityId: null \}, \{ replace: true \} \)/)
+    expect(page('invoices')).toContain('onClearFilters={clearFilters}')
+    expect(page('receipts')).toMatch(/const clearFilters = \(\) => setParams\(\{ channel: null \}, \{ replace: true \}\)/)
+    expect(page('receipts')).toContain('onClearFilters={clearFilters}')
+    // nothing there draws a chip: the list's own reset is enough
+    expect(page('refunds')).not.toContain('clearFilters')
+  })
+
+  it('list.reorder: dragging waits for the parent of the select in sight', () => {
+    expect(page('refunds')).toContain('disabled: !inSight.communityId ?')
+  })
+
+  it('without list.status only the ones named are in sight, the others go to the panel', () => {
+    expect([toolbar('quotes'), panel('quotes')]).toEqual([['communityId'], ['status', 'channel', 'urgent']])
+    expect([toolbar('bids'), panel('bids')]).toEqual([['channel'], ['urgent']])
+    expect(page('bids')).not.toContain('inSight')
+  })
+
+  it('without the option a boolean is where the other filters are: a select, or in the panel next to status buttons', () => {
+    expect([toolbar('offers'), panel('offers')]).toEqual([['urgent'], []])
+    expect([toolbar('tenders'), panel('tenders')]).toEqual([['status'], ['urgent']])
+    expect(page('tenders')).toMatch(/param: 'urgent', label: msg\('tenders\.fields\.urgent'\), options: \[ \{ value: 'true', label: msg\('telamonjs\.common\.yes'\) \}, \{ value: 'false'/)
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
 describe('planWeb — list.status.allLabel', () => {
   let root: string
   const page = (name: string) => readFileSync(join(root, `apps/web/src/app/admin/${name}/page.tsx`), 'utf-8').replace(/\s+/g, ' ')

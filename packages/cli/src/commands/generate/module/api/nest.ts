@@ -399,16 +399,12 @@ ${mod.list.search.map((name) => mod.fields.find((f) => f.name === name)!.column)
       ]
     }`
     : undefined
-  // a boolean status: ?active=true|false
-  const flag = filters.find((f) => f.type === 'boolean')
-  const flagLine = flag
-    ? [
-        `    if (query.${flag.column}) {
-      if (query.${flag.column} !== 'true' && query.${flag.column} !== 'false') throw new BadRequestException('${flag.column} must be one of: true, false')
-      where.${flag.column} = query.${flag.column} === 'true'
-    }`,
-      ]
-    : []
+  // ?active=true|false
+  const flags = filters.filter((f) => f.type === 'boolean')
+  const flagLine = (f: NormalizedField) => `    if (query.${f.column}) {
+      if (query.${f.column} !== 'true' && query.${f.column} !== 'false') throw new BadRequestException('${f.column} must be one of: true, false')
+      where.${f.column} = query.${f.column} === 'true'
+    }`
   const ranges = dateFilters(mod)
   const rangeLines = ranges.map(({ param, column, type }) => {
     const end = (name: string, op: 'gte' | 'lte') => `        ...(query.${name} && { ${op}: dateParam('${name}', query.${name}, ${type === 'date' ? 'DAY' : 'INSTANT'}) }),`
@@ -419,9 +415,10 @@ ${end(`${param}To`, 'lte')}
       }
     }`
   })
-  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...flagLine, ...rangeLines, ...(searchLine ? [searchLine] : [])]
-  // the counts of the status buttons: the list's conditions but its own status filter (a boolean filter is always the status)
-  const countWhere = [...refFilters.map(refLine), ...enumFilters.filter((f) => f.name !== status?.field).map(enumLine), ...rangeLines, ...(searchLine ? [searchLine] : [])]
+  const listWhere = [...refFilters.map(refLine), ...enumFilters.map(enumLine), ...flags.map(flagLine), ...rangeLines, ...(searchLine ? [searchLine] : [])]
+  // the counts of the status buttons: the list's conditions but its own status filter
+  const others = (f: NormalizedField) => f.name !== status?.field
+  const countWhere = [...refFilters.map(refLine), ...enumFilters.filter(others).map(enumLine), ...flags.filter(others).map(flagLine), ...rangeLines, ...(searchLine ? [searchLine] : [])]
 
   // dates travel as 'YYYY-MM-DD' strings, date-times as ISO strings, decimals as numbers
   const toDate = [
@@ -517,7 +514,7 @@ ${refs.map((f) => `      ${f.name}: () => this.prisma.client.${delegate(f.ref.mo
 
   const enumImports = [...closedEnums(filters).map((f) => enumConst(M, f.name)), ...(groupsConst ? [groupsConst] : [])]
   const nestImports = mod.readOnly
-    ? ['Injectable', 'NotFoundException', ...(refFilters.length || closedEnums(filters).length || flag || ranges.length || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
+    ? ['Injectable', 'NotFoundException', ...(refFilters.length || closedEnums(filters).length || flags.length || ranges.length || extras.length ? ['BadRequestException'] : []), ...(extras.length ? ['NotImplementedException'] : [])].sort()
     : ['BadRequestException', 'ConflictException', 'Injectable', 'NotFoundException', ...(extras.length ? ['NotImplementedException'] : [])]
   const [sortBy, sortOrder] = [mod.list.sort.by, mod.list.sort.order]
   const extraData = slot(preset, 'service.createData', mod, '      ')
@@ -648,7 +645,7 @@ ${
     const where: Prisma.${M}WhereInput = { AND: [this.scope(), await ${appWhere}] }
 ${countWhere.join('\n')}
 ${slot(preset, 'service.listWhere', mod, '    ')}    const rows = await this.prisma.client.${n.delegate}.groupBy({ by: [${q(status.column)}], where, _count: { _all: true } })
-    return Object.fromEntries(rows.map((row) => [${flag ? `String(row.${status.column})` : `row.${status.column}`}, row._count._all]))
+    return Object.fromEntries(rows.map((row) => [${status.labels ? `String(row.${status.column})` : `row.${status.column}`}, row._count._all]))
   }
 `
     : ''

@@ -178,7 +178,7 @@ validator); a definition uses the kind's name as `type`.
 | `unique` | `{ fields, message, where? }[]`: fields or `server` columns, a `ref` expands to its column; a violation answers 409 with `message`. `where` (`{ status: 'active' }`, `null` for IS NULL) makes it a partial unique, which needs `previewFeatures = ["partialIndexes"]` in the schema's generator block (the run warns without it) |
 | `index` | `[['status', 'createdAt']]`: non-unique `@@index`es of fields (a `ref` is its column), `server` columns, `createdAt` or `updatedAt` |
 | `description` | text under the title in the header of the list page (source language, like labels). The header also has the title, the menu icon and, with create permission, the "New" button |
-| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`; `date`/`datetime` fields and `createdAt`: a [date range](#date-ranges)), `extraFilters` (filters that are not a field, see [below](#filters-that-are-not-a-field)), `rowHref` (`true`: a row links to the detail page, see [The dialogs](#the-dialogs)), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
+| `list` | `columns` (default: every field but `json` ones), `search` (text fields; default all), `sort` (default `createdAt desc`), `filters` (`ref`/`enum`/`boolean` fields: a query parameter and a control each, kept in the URL: a toolbar select, or see `status`; `date`/`datetime` fields and `createdAt`: a [date range](#date-ranges)), `toolbarFilters` (the ones of `filters` in sight, see [below](#filters-in-sight)), `extraFilters` (filters that are not a field, see [below](#filters-that-are-not-a-field)), `rowHref` (`true`: a row links to the detail page, see [The dialogs](#the-dialogs)), `status` (see [Status buttons](#status-buttons)), `empty` (`{ title, description?, icon? }`: the empty state; `title` and `description` are source-language text like labels, `icon` defaults to the module's icon, which the empty state shows even without `empty`) |
 | `detail` | `{ tabs: [{ id, label, order }], layout?, defaultTab? }`: the hub; the tab with id `data` shows the fields, any other id gets an owned stub. `layout`: `'tabs'` (default: horizontal tabs, each with its icon) or `'rail'` (the sections on a vertical rail with icons, `AdminPortal`, opening on an "All sections" launcher). `defaultTab` (rail only): the section a URL without `?tab` opens instead, `'data'`, a declared tab or a sub-resource's; the launcher stays on the rail at `?tab=all` (`all` is reserved). Needs the `@telamonjs/ui` that accepts `defaultTab` with `allowNone` |
 | `parent` | `{ field, tab?, standalone? }`, or an array of them (a join module listed in a tab of each parent): a sub-resource; `field` is a `ref` also in `list.filters`; `tab` adds it to the parent's hub (which needs `detail`); `standalone: false` (on any entry) drops its own page and menu entry |
 | `permissions` | `{ read?, write?, extra? }`, default `<name>.read` / `<name>.write`. A code set here (for example the parent's, `orders.read`) replaces the default everywhere the module names it: controller, config, menu entry, parent tab, spec and catalog, where an overridden action adds no `<name>.*` line and a code already listed is not repeated. Changed after a run, the regeneration updates the existing catalog, tab and menu lines. `extra`, `[{ code, description }]`, lists codes the module's hand-written code uses (a custom endpoint, the writes of a `readOnly` module): each gets a catalog line and is never dropped as a stale default |
@@ -357,7 +357,8 @@ in three places: the buttons' dots, the status column (a `StatusBadge` of the
 value's tone) and the dialog header badge. A value without a tone is neutral in
 the column and the header, and its button has no dot. `allLabel: 'All orders'`
 replaces the "All" text of the last button (message `<name>.statusGroups.all`). The other `list.filters` go in the Filters panel (`useUrlFilters`):
-each active one is a removable chip. Without `status` each filter stays a toolbar
+each active one is a removable chip, but for the ones named in
+[`toolbarFilters`](#filters-in-sight). Without `status` each filter stays a toolbar
 select. Either way the page sets `urlSync` and the filters are query parameters,
 so a reload or a pasted link keeps them.
 
@@ -471,6 +472,28 @@ name that is a field, a ref's column, a server column, a reserved name or a para
 of the list (`page`, `pageSize`, `search`, `sortBy`, `sortOrder`, `create`, `view`,
 `edit`) is refused when the definition loads. A sub-resource's tab has no Filters panel,
 so it does not show them.
+
+### Filters in sight
+
+`list.toolbarFilters` names the filters used all the time: a select each in the toolbar, after
+the status buttons, instead of a control inside the Filters panel. The others go in the panel:
+
+```ts
+list: {
+  filters: ['status', 'unit', 'channel', 'urgent', 'dueOn'],
+  toolbarFilters: ['unit', 'urgent'], // channel and dueOn stay in the panel
+  status: { field: 'status' },
+},
+```
+
+It takes `ref`, `enum` and `boolean` (Yes and No) fields of `filters`, in the order the toolbar shows
+them; a date range stays in the panel and `status.field` has its buttons. Moving a filter in or
+out of the option changes nothing in its URL: same parameter, same links. The select shows its own
+value, so it has no chip; "Clear filters" empties it with the chips, and the counts of the status buttons
+follow it. When the window is too narrow the selects move into the panel. Works without `status` too: the
+filters it leaves out go to the panel. A `ref` in sight loads its first 100 options when it opens and
+searches among them; one with more rows than that is better in the panel, which searches on the
+server. Needs `@telamonjs/ui` >= 1.77.0.
 
 ### Reordering rows
 

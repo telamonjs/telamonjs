@@ -384,8 +384,15 @@ button (`TabToolbar.AddButton`, as the library's own lists), with the text of
 `list.createLabel`: `msg('<name>.new')` when the definition has `label.new` (needs
 `@telamonjs/ui` >= 1.75.0), else the library's "New".
 
-The field may also be a `boolean` (an `active` flag) of `list.filters`, the only
-place a boolean filter is accepted: `labels: { true, false }` names its two
+`list.toolbarFilters: ['unit', 'urgent']` names the filters drawn as toolbar selects after
+the buttons (`ref`, `enum` or `boolean` of `list.filters`; not a date nor `status.field`); the
+others go in the panel, with `status` or without it. The page declares them in the toolbar and
+in `URL_FILTERS` (same parameter as in the panel, no chip), reads them back from the URL
+(`inSight`) for the status counts, empties them in "Clear filters", and loads the options of a
+`ref` when its select opens (`loadOptions`, `@telamonjs/ui` >= 1.77.0). Without the option the
+page is the one of the paragraph above.
+
+The field may also be a `boolean` (an `active` flag) of `list.filters`: `labels: { true, false }` names its two
 buttons, in the order written (and the badge, as `<name>.options.<field>.true|false`), it takes no
 `groups` nor `more`, and `default`/`tones` use `'true'` and `'false'`.
 

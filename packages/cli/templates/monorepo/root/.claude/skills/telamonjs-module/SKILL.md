@@ -5,7 +5,7 @@ description: >-
   `pnpm telamonjs generate module` and the definitions in telamonjs/modules/*.ts, right the first time: the
   workflow (definition, generate, versioned Prisma migration, --check, integration spec), what goes in
   generated vs owned files, presets, and when to use each option (field types, ref and parent, readOnly vs
-  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.extraFilters, list.status buttons with counts, list.reorder by dragging, list.empty, list.footer,
+  insertOnly, server.fields, unique, index, list columns/search/sort/filters, list.toolbarFilters, list.extraFilters, list.status buttons with counts, list.reorder by dragging, list.empty, list.footer,
   description, detail tabs, menu, color and view stats of the dialogs, form sections and placeholders, spec values, own). Use it for any new entity, table, CRUD, sub-resource,
   status filter, field, column or unique constraint in this repo, even when the user only says "add a model",
   "add a status to invoices", "the spec fails", "a log the server writes" or "regenerate". When the
@@ -37,7 +37,7 @@ grep -n "readOnly\|interface ModuleListStatus" -A12 node_modules/@telamonjs/cli/
 - A worked run with its output (`MODULE.md`) and the guide describe `main`, which may be ahead of your
   install: https://github.com/telamonjs/telamonjs/blob/main/packages/cli/src/commands/generate/MODULE.md
   and https://telamonjs.com/docs/guides/generate-module.
-- `readOnly`, `list.status`, `list.extraFilters`, `list.rowHref`, `list.reorder`, `list.empty`, date ranges in `list.filters`, `open` enums, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
+- `readOnly`, `list.status`, `list.toolbarFilters`, `list.extraFilters`, `list.rowHref`, `list.reorder`, `list.empty`, date ranges in `list.filters`, `open` enums, `description`, `color`, `view`, `form` and `placeholder` are recent. If the `.d.ts` lacks one, upgrade
   `@telamonjs/cli` (root `devDependencies`) instead of imitating it by hand.
 
 ## 2. The workflow
@@ -205,8 +205,8 @@ export default defineModule({
   Every `ref` column is already indexed; add the composite ones your real queries need.
 - **`list.columns`** (default every field but `json`), **`search`** (text fields only), **`sort`** (one
   field, or `createdAt` / `updatedAt`; default `createdAt desc`), **`filters`** (`date` and `datetime` fields and
-  `createdAt`: a date range with shortcuts, never a hand-written one; `ref` and `enum` fields,
-  and a `boolean` that is `list.status.field`; each becomes a URL parameter and a control).
+  `createdAt`: a date range with shortcuts, never a hand-written one; `ref`, `enum` and
+  `boolean` fields; each becomes a URL parameter and a control).
 - **`list.status`**: a short single enum the user switches between (open / paid / cancelled). Buttons with
   a row count each, then "All" last (`allLabel: 'All invoices'` renames that button); the field must be in `list.filters`. `groups` when several values make
   one slice (`{ active: { label: 'In progress', values: ['draft', 'sent'] } }`; the id is neither a value
@@ -219,6 +219,11 @@ export default defineModule({
   (an `active` flag) works too: `labels: { true: 'Active', false: 'Inactive' }` names its two buttons, in the
   order written, and the badge, `default`/`tones` use `'true'`/`'false'`, no `groups` nor `more`. Do not migrate a boolean to
   an enum just to get the buttons.
+- **`list.toolbarFilters`**: the filters in sight, by name (`['unit', 'urgent']`): a toolbar select each, after
+  the status buttons; the others go in the Filters panel. For the one or two the user changes all day, not for
+  every filter. `ref`, `enum` or `boolean` of `list.filters`, not a date nor the status field. Same URL
+  parameter as in the panel, no chip. A `ref` offers its first 100 rows there: leave a big parent in the
+  panel, which searches on the server. Do not own `page.tsx` just to move a filter to the toolbar.
 - **`list.extraFilters`**: a filter that is no column's value: `{ expiring: { label: 'Expiring', type:
   'boolean' } }` or `{ answeredDays: { label: 'Answered', options: { '7': 'Last 7 days' } } }`. The key is
   the query parameter. It comes with the Filters panel, the chip and the URL; you write the rule in

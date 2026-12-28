@@ -258,16 +258,24 @@ export interface ModuleList<K extends string = string> {
   /** Default: `createdAt desc`. */
   sort?: { by: K | 'createdAt' | 'updatedAt'; order: 'asc' | 'desc' }
   /**
-   * `ref` or `enum` fields: a query parameter and a control each, kept in the
+   * `ref`, `enum` or `boolean` fields: a query parameter and a control each, kept in the
    * URL (reload and pasted links keep the list state). Without `status` each is
    * a toolbar select; with it, `status.field` becomes buttons and the others
-   * go in the Filters panel as removable chips.
+   * go in the Filters panel as removable chips. `toolbarFilters` chooses instead.
    *
    * Also `date` and `datetime` fields and `createdAt`: a date range of the
    * Filters panel (needs `@telamonjs/ui` >= 1.62.0), `?<field>From=` and
    * `?<field>To=` (`createdFrom`, `createdTo`), both ends inclusive.
    */
   filters?: Array<K | 'createdAt'>
+  /**
+   * The names of `filters` in sight: a select each in the toolbar, in this order, after the
+   * `status` buttons; the others go in the Filters panel. Same URL parameter either way, and a
+   * select has no chip: it shows its own value. In a narrow window the selects move into the
+   * panel. Not `status.field` nor a date. A `ref` here offers its first 100 options (the panel
+   * searches on the server). Needs `@telamonjs/ui` >= 1.77.0. Default: see `filters`.
+   */
+  toolbarFilters?: K[]
   /**
    * Filters that are not a field, by query parameter name: `{ expiring: { label:
    * 'Expiring', type: 'boolean' } }`. Each is in the Filters panel, in the URL
@@ -568,6 +576,8 @@ export interface NormalizedModule {
     sort: { by: string; order: 'asc' | 'desc' }
     /** The `ref`, `enum` and `boolean` ones; the date ranges are in `dateFilters`. */
     filters: string[]
+    /** `list.toolbarFilters`, when set: the names of `filters` drawn as selects in the toolbar. */
+    toolbarFilters?: string[]
     /** The date ranges of `list.filters`, when there is any: `<param>From` and `<param>To` over `column`. */
     dateFilters?: Array<{ param: string; column: string; type: 'date' | 'datetime' }>
     /** `list.extraFilters`, when there is any; `options` is unset for a boolean, whose `values` are `'true'` and `'false'`. */

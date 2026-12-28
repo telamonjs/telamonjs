@@ -309,6 +309,38 @@ describe('generated service base — list hook, server columns, self refs', () =
     expect(await territories.activeCounts({ active: 'true' })).toEqual({ true: 3, false: 1 })
   })
 
+  it('a boolean filter next to the status: it cuts the list and the counts; the counts leave out the status only', async () => {
+    makeMonorepo(root)
+    writeFileSync(
+      join(root, 'telamonjs/modules/orders.ts'),
+      `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'orders',
+  model: 'Order',
+  label: { one: 'Order', other: 'Orders' },
+  fields: {
+    number: { type: 'text', label: 'Number' },
+    paid: { type: 'boolean', label: 'Paid' },
+    urgent: { type: 'boolean', label: 'Urgent' },
+    gift: { type: 'boolean', label: 'Gift', optional: true },
+  },
+  list: { filters: ['urgent', 'paid', 'gift'], status: { field: 'paid', labels: { false: 'To pay', true: 'Paid' } } },
+})
+`
+    )
+    expect((await generateModule(['orders'], { cwd: root })).exitCode).toBe(0)
+    const { calls, delegate } = recorder({ id: 'o1' })
+    const wheres: unknown[] = []
+    const groupBy = async (args: { where: unknown }) => (wheres.push(args.where), [{ paid: true, _count: { _all: 2 } }])
+    const orders = service('orders', { order: { ...delegate, groupBy } })
+    await orders.list({ urgent: 'true', paid: 'false', gift: 'false' })
+    expect((calls.findMany[0] as { where: unknown }).where).toMatchObject({ urgent: true, paid: false, gift: false })
+    await expect(orders.list({ urgent: 'yes' })).rejects.toMatchObject({ status: 400, message: 'urgent must be one of: true, false' })
+    expect(await orders.paidCounts({ urgent: 'true', paid: 'false' })).toEqual({ true: 2 })
+    expect(wheres).toEqual([{ AND: [{}, {}], urgent: true }])
+  })
+
   it('server columns: every read and write omits them, so toOutput never sees them', async () => {
     makeMonorepo(root)
     cpSync(OPTIONS, join(root, 'telamonjs/modules'), { recursive: true })

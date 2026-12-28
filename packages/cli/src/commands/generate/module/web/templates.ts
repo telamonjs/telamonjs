@@ -95,6 +95,8 @@ const refs = (fields: NormalizedField[]) => fields.filter((f): f is RefNormalize
 /** One entry per parent client, in first-use order. */
 const parents = (fields: NormalizedField[]) => [...new Map(refs(fields).map(f => [f.ref.client, f.ref])).values()]
 const field = (mod: NormalizedModule, name: string) => mod.fields.find(f => f.name === name) as NormalizedField
+/** The select options of a filter over a boolean. */
+const FLAG_OPTIONS = ['true', 'false'].map(v => `{ value: ${q(v)}, label: msg(${q(`telamonjs.common.${v === 'true' ? 'yes' : 'no'}`)}) },`)
 /** The select options of an enum: the domain file's list, each value with its message. */
 const enumOptions = (mod: NormalizedModule, f: NormalizedField) =>
   `${enumConst(mod.model, f.name)}.map((value) => ({ value, label: msg(\`${mod.name}.options.${f.name}.\${value}\`) }))`
@@ -1030,15 +1032,19 @@ export function renderPage(mod: NormalizedModule, sharedPackage: string, preset:
   const filters = mod.list.filters.map(name => field(mod, name))
   const status = mod.list.status
   const canCreate = !mod.readOnly
-  // with status buttons the other filters live in the Filters panel (URL-backed chips); without, each is a toolbar select
-  const panel = status ? filters.filter(f => f.name !== status.field) : []
-  const selects = status ? [] : filters
+  // with status buttons the other filters live in the Filters panel (URL-backed chips); without, each is a toolbar select.
+  // `list.toolbarFilters` names the selects instead, and the panel has the others
+  const chosen = mod.list.toolbarFilters
+  const fieldFilters = filters.filter(f => f.name !== status?.field)
+  const selects = chosen ? chosen.map(name => field(mod, name)) : status ? [] : fieldFilters
+  const panel = fieldFilters.filter(f => !selects.includes(f))
   const parentRefs = parents(filters)
+  const loaderOf = (f: NormalizedField) => (f.type === 'ref' ? optionsVar(f.ref) : isOpen(f) ? filterLoader(f) : undefined)
   const queryVar = (ref: RefNormalizedField['ref']) => optionsVar(ref).replace(/Options$/, '')
   const groupsConst = status && status.groups.length ? enumConst(mod.model, `${status.field}Groups`) : undefined
 
   // ── module-level pieces ────────────────────────────────────────────────────
-  const urlKeys = status ? [status.column] : selects.map(f => f.column)
+  const urlKeys = [...(status ? [status.column] : []), ...selects.map(f => f.column)]
   const urlFilters = urlKeys.length ? `// The toolbar filters follow the URL: a reload or a pasted link keeps the list state.\nconst URL_FILTERS = { ${urlKeys.map(k => `${k}: 'string'`).join(', ')} } as const\n` : ''
 
   // a toned button's dot reads the module's tone map (config.tsx), as the column and the dialog header
@@ -1120,7 +1126,7 @@ ${f.values.map(v => `      { value: ${q(v)}, label: msg(${q(optionLabel(v))}) },
     kind: 'options',
     param: ${q(f.column)},
     label: ${fieldMsg(mod, f)},
-    options: ${enumOptions(mod, f)},
+    options: ${f.type === 'boolean' ? `[\n${FLAG_OPTIONS.map(o => `      ${o}`).join('\n')}\n    ]` : enumOptions(mod, f)},
   },`
   ), ...ranges, ...extras]
   const hasPanel = panelDefs.length > 0
@@ -1167,12 +1173,24 @@ ${headerProps.map(p => `      ${p}`).join('\n')}
   // ── the config the page renders ────────────────────────────────────────────
   const showAdd = canCreate ? 'showAdd: false, ' : ''
   const selectConfig = (f: NormalizedField) => {
-    const options = f.type === 'ref' ? `...(${queryVar(f.ref)}.data ?? [])` : isOpen(f) ? `...(${f.name}Query.data ?? [])` : `...${enumOptions(mod, f)}`
-    return `        {
+    const head = `        {
           key: ${q(f.column)},
           label: ${fieldMsg(mod, f)},
           displayMode: 'select',
-          allValue: 'all',
+          allValue: 'all',`
+    // loaded when it opens; the chosen one is asked for by its value, for a link to one past the first page
+    if (chosen && loaderOf(f)) return `${head}
+          options: [{ value: 'all', label: msg('telamonjs.common.all') }],
+          loadOptions: () => ${loaderOf(f)}(undefined, inSight.${f.column} ?? undefined),
+        },`
+    if (f.type === 'boolean') return `${head}
+          options: [
+            { value: 'all', label: msg('telamonjs.common.all') },
+${FLAG_OPTIONS.map(o => `            ${o}`).join('\n')}
+          ],
+        },`
+    const options = f.type === 'ref' ? `...(${queryVar(f.ref)}.data ?? [])` : isOpen(f) ? `...(${f.name}Query.data ?? [])` : `...${enumOptions(mod, f)}`
+    return `${head}
           options: [
             { value: 'all', label: msg('telamonjs.common.all') },
             ${options},
@@ -1193,7 +1211,7 @@ ${headerProps.map(p => `      ${p}`).join('\n')}
           ],
         },`
     : ''
-  const toolbarFilters = status ? statusFilter : selects.map(selectConfig).join('\n')
+  const toolbarFilters = [...(status ? [statusFilter] : []), ...selects.map(selectConfig)].join('\n')
   const toolbar = toolbarFilters
     ? `toolbar: {
       ...${config}.list.toolbar,
@@ -1202,15 +1220,16 @@ ${toolbarFilters}
       ],
     },`
     : `toolbar: { ...${config}.list.toolbar, showAdd: false },`
+  const within = mod.list.reorder?.within
+  // the selects whose value the page reads: for the counts, the loaded options and the drag
+  const sight = chosen ? selects.filter(f => status || loaderOf(f) || f.name === within?.field) : []
   // list.reorder is partial (the API keeps the rows a filter hides in place), so filters leave
   // dragging on; the page adds the one thing only it knows: whether the URL names the parent
   // the order lives inside
-  const reorder = mod.list.reorder
-  const within = reorder?.within
   const offs: Array<[string, string]> = []
   if (within) {
     offs.push([
-      status ? `!values.${within.column}` : `!${within.column} || ${within.column} === 'all'`,
+      sight.some(f => f.name === within.field) ? `!inSight.${within.column}` : status || panel.some(f => f.name === within.field) ? `!values.${within.column}` : `!${within.column} || ${within.column} === 'all'`,
       `msg('telamonjs.data.reorderOffWithin', { label: text(${fieldMsg(mod, field(mod, within.field))}) ?? '' })`,
     ])
   }
@@ -1220,7 +1239,7 @@ ${toolbarFilters}
     reorder: ${config}.list.reorder && { ...${config}.list.reorder, disabled: ${reorderOff} },`
     : ''
   // the parent of the order, from the URL the toolbar select writes
-  const withinParam = within && !status
+  const withinParam = within && !status && !chosen
   const rewrites = status || selects.length || canCreate
   const pageConfig = (indent: string, withQuery: boolean) =>
     `({
@@ -1240,32 +1259,44 @@ ${toolbarFilters}
   },
 })`.replace(/\n/g, `\n${indent}`)
 
+  // ── the selects of list.toolbarFilters ─────────────────────────────────────
+  const clears = !!chosen && selects.length > 0 && (hasPanel || !!status?.more.length)
+  const clearSelects = `setParams({ ${selects.map(f => `${f.column}: null`).join(', ')} }, { replace: true })`
+  const urlNames = [...(sight.length ? ['getParam'] : []), ...(clears ? ['setParams'] : [])]
+
   // ── component body ─────────────────────────────────────────────────────────
   const queries = [
-    ...(status ? [] : parentRefs.map(ref => `  const ${queryVar(ref)} = useQuery({
+    ...(status || chosen ? [] : parentRefs.map(ref => `  const ${queryVar(ref)} = useQuery({
     queryKey: [${q(ref.module)}, 'options'],
     queryFn: () => ${optionsVar(ref)}(),
     staleTime: 60_000,
   })`)),
-    ...selects.filter(isOpen).map(f => `  const ${f.name}Query = useQuery({
+    ...(chosen ? [] : selects.filter(isOpen)).map(f => `  const ${f.name}Query = useQuery({
     queryKey: [${q(mod.name)}, 'options', ${q(f.name)}],
     queryFn: () => ${filterLoader(f)}(),
     staleTime: 60_000,
   })`),
     ...(status
       ? [`  const counts = useQuery({
-    queryKey: [${q(mod.name)}, 'status-counts'${hasPanel ? ', values' : ''}],
-    queryFn: () => ${api}.${status.column}Counts(${hasPanel ? 'values' : ''}),
+    queryKey: [${q(mod.name)}, 'status-counts'${hasPanel ? ', values' : ''}${sight.length ? ', inSight' : ''}],
+    queryFn: () => ${api}.${status.column}Counts(${hasPanel && sight.length ? '{ ...values, ...inSight }' : hasPanel ? 'values' : sight.length ? 'inSight' : ''}),
     staleTime: 30_000,
   })`]
       : []),
   ]
   const panelHook = `${hasPanel ? '  const { values, filtersPanel, activeFilters, onClearFilters } = useUrlFilters(FILTERS)\n' : ''}${
+    urlNames.length ? `  const { ${urlNames.join(', ')} } = useUrlSync()\n` : ''
+  }${
+    sight.length ? `  // the selects in sight, as the URL has them\n  const inSight = { ${sight.map(f => `${f.column}: getParam(${q(f.column)})`).join(', ')} }\n` : ''
+  }${
+    clears ? `  // "Clear" empties the selects in sight too, not only the chips\n  const clearFilters = () => ${hasPanel ? `{\n    onClearFilters()\n    ${clearSelects}\n  }` : clearSelects}\n` : ''
+  }${
     withinParam ? `  const { getParam } = useUrlSync()\n  const ${within.column} = getParam(${q(within.column)})\n` : ''
   }${within ? '  const text = useText()\n' : ''}`
   const deps = [
-    ...(status ? ['counts.data'] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
-    ...selects.filter(isOpen).map(f => `${f.name}Query.data`),
+    ...(status ? ['counts.data'] : chosen ? [] : parentRefs.map(ref => `${queryVar(ref)}.data`)),
+    ...(chosen ? [] : selects.filter(isOpen)).map(f => `${f.name}Query.data`),
+    ...sight.filter(f => loaderOf(f) || f.name === within?.field).map(f => `inSight.${f.column}`),
     ...(hasPanel ? ['values'] : []),
     ...(withinParam ? [within.column] : []),
     ...(within ? ['text'] : []),
@@ -1279,7 +1310,7 @@ ${toolbarFilters}
     ...(urlKeys.length ? ['urlSync urlFilters={URL_FILTERS}'] : []),
     `header={${headerJsx}}`,
     ...(mod.list.footer ? [footerProp(mod)] : []),
-    ...(hasPanel ? ['filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={onClearFilters}'] : []),
+    ...(hasPanel ? [`filtersPanel={filtersPanel} activeFilters={activeFilters} onClearFilters={${clears ? 'clearFilters' : 'onClearFilters'}}`] : clears ? ['onClearFilters={clearFilters}'] : []),
   ]
   const needsMemo = status || selects.length > 0 || hasPanel
   const reactImports = needsMemo ? `import { useMemo } from 'react'\n` : ''
@@ -1290,7 +1321,7 @@ ${toolbarFilters}
     ...(dots ? ['STATUS_TONE_DOT'] : []),
     ...(canCreate ? ['TabToolbar'] : []),
     ...(hasPanel ? ['useUrlFilters', 'type UrlFilterDef'] : []),
-    ...(canCreate || withinParam ? ['useUrlSync'] : []),
+    ...(canCreate || withinParam || urlNames.length ? ['useUrlSync'] : []),
   ].sort((a, b) => a.replace('type ', '').localeCompare(b.replace('type ', ''), 'en', { sensitivity: 'base' }))
   const i18nNames = [...(status ? ['type I18nText'] : []), ...(mod.list.footer ? ['Msg'] : []), 'msg', ...(within || createLabel ? ['useText'] : [])]
   const configNames = [config, ...parentRefs.map(optionsVar), ...filters.filter(isOpen).map(filterLoader), ...(dots ? ['statusTones'] : [])]
@@ -1300,7 +1331,7 @@ ${toolbarFilters}
     ...(canCreate ? ["import { can } from '@/lib/permissions'"] : []),
   ]
   const domainNames = [
-    ...closedEnums(status ? panel : filters).map(f => enumConst(mod.model, f.name)),
+    ...closedEnums(fieldFilters).map(f => enumConst(mod.model, f.name)),
     ...(groupsConst ? [groupsConst] : []),
   ]
   const domain = domainNames.length ? `import { ${domainNames.join(', ')} } from ${q(domainImport(sharedPackage, mod))}\n` : ''
@@ -1316,10 +1347,12 @@ ${appImports.map(l => `${l}\n`).join('')}${domain}${imports}import { ${configNam
   // what the panel holds in a list without status buttons
   const inPanel = [...(ranges.length ? ['date ranges'] : []), ...(extras.length ? ['filters that are not a field'] : [])].join(' and the ')
   const note = status
-    ? '// Status buttons with counts, the other filters in the Filters panel; all of it in the URL.'
-    : selects.length
-      ? `// One toolbar select per list filter, kept in the URL.${hasPanel ? ` The ${inPanel} are in the Filters panel.` : ''}`
-      : hasPanel ? `// The ${inPanel} are in the Filters panel, kept in the URL.` : ''
+    ? `// Status buttons with counts, ${selects.length ? `the filters in sight as selects${hasPanel ? ', the others in the Filters panel' : ''}` : 'the other filters in the Filters panel'}; all of it in the URL.`
+    : chosen
+      ? '// The filters in sight as toolbar selects, the others in the Filters panel; all of it in the URL.'
+      : selects.length
+        ? `// One toolbar select per list filter, kept in the URL.${hasPanel ? ` The ${inPanel} are in the Filters panel.` : ''}`
+        : hasPanel ? `// The ${inPanel} are in the Filters panel, kept in the URL.` : ''
 
   const body = needsMemo
     ? `export default function ${Page}() {

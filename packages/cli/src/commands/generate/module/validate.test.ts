@@ -271,8 +271,34 @@ describe('validateModule', () => {
       expectIssue(d => (d.list.search = ['kind']), 'list.search', /"kind" is a enum field; search accepts text fields only/)
     })
 
-    it('filters accept ref and enum fields (and the boolean of list.status)', () => {
-      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref, enum, date or datetime fields, createdAt, and a boolean only as list.status.field/)
+    it('filters accept ref, enum and boolean fields', () => {
+      expectIssue(d => (d.list.filters = ['name']), 'list.filters', /"name" is a text field; filters accept ref, enum, boolean, date or datetime fields and createdAt$/)
+      expect(issuesOf(d => ((d.fields.active = { type: 'boolean', label: 'Active' }), d.list.filters.push('active')))).toEqual([])
+    })
+
+    describe('list.toolbarFilters', () => {
+      const list = (over: Record<string, unknown>) => (d: Record<string, any>) => {
+        d.fields.active = { type: 'boolean', label: 'Active' }
+        d.fields.state = { type: 'enum', label: 'State', values: { open: 'Open', closed: 'Closed' } }
+        d.list = { filters: ['state', 'territory', 'kind', 'active', 'foundedOn', 'createdAt'], status: { field: 'state' }, ...over }
+      }
+
+      it('accepts ref, enum and boolean fields of list.filters, with list.status or without it', () => {
+        expect(issuesOf(list({ toolbarFilters: ['territory', 'kind', 'active'] }))).toEqual([])
+        expect(issuesOf(list({ status: undefined, toolbarFilters: ['state'] }))).toEqual([])
+        expect(issuesOf(list({ toolbarFilters: [] }))).toEqual([])
+      })
+
+      it('refuses a name that is not in list.filters, a date, the status field, a repeated one', () => {
+        expectIssue(list({ toolbarFilters: ['name'] }), 'list.toolbarFilters', /"name" is not in list\.filters \(state, territory, kind, active, foundedOn, createdAt\)/)
+        expectIssue(list({ filters: ['state'], toolbarFilters: ['kind'] }), 'list.toolbarFilters', /"kind" is not in list\.filters/)
+        for (const date of ['foundedOn', 'createdAt']) {
+          expectIssue(list({ toolbarFilters: [date] }), 'list.toolbarFilters', new RegExp(`"${date}" is a date range: it stays in the Filters panel`))
+        }
+        expectIssue(list({ toolbarFilters: ['state'] }), 'list.toolbarFilters', /"state" is list\.status\.field: its buttons are in the toolbar already/)
+        expectIssue(list({ toolbarFilters: ['kind', 'kind'] }), 'list.toolbarFilters', /repeats "kind"/)
+        expectIssue(list({ toolbarFilters: 'kind' }), 'list.toolbarFilters', /array of names of list\.filters/)
+      })
     })
 
     it('an open enum: the app checks and lists the values', () => {
@@ -482,11 +508,13 @@ describe('validateModule', () => {
           expectIssue(flag({ default: 'yes' }), 'list.status.default', /group id or a value/)
           expectIssue(flag({ tones: { yes: 'success' } }), 'list.status.tones', /neither a group id nor a value/)
         })
-        it('a boolean filter is the status field only', () => {
-          expectIssue((d) => {
-            flag()(d)
-            d.list = { filters: ['active'] }
-          }, 'list.filters', /a boolean only as list.status.field/)
+        it('without list.status it is a filter as any other', () => {
+          expect(
+            issuesOf((d) => {
+              flag()(d)
+              d.list = { filters: ['active'] }
+            })
+          ).toEqual([])
         })
       })
     })
@@ -553,7 +581,7 @@ describe('validateModule', () => {
         expectIssue((d) => {
           reorder()(d)
           ;(d.list as Obj).filters = ['territory', 'position']
-        }, 'list.filters', /filters accept ref, enum/)
+        }, 'list.filters', /filters accept ref, enum, boolean/)
       })
     })
 

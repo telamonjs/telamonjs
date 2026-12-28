@@ -225,10 +225,10 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
     if (isObj(f) && isObj(f.open) && f.open.filterOptions !== undefined && !filters.includes(n)) add(`fields.${n}.open.filterOptions`, `"${n}" is not in list.filters`)
   }
   if (d.list !== undefined) {
-    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, extraFilters, status, empty, footer }')
+    if (!isObj(d.list)) add('list', 'must be an object { columns, search, sort, filters, toolbarFilters, extraFilters, status, empty, footer }')
     else {
       const l = d.list
-      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'extraFilters', 'status', 'empty', 'footer', 'reorder', 'rowHref'].includes(key)) add('list', `unknown key "${key}"`)
+      for (const key of Object.keys(l)) if (!['columns', 'search', 'sort', 'filters', 'toolbarFilters', 'extraFilters', 'status', 'empty', 'footer', 'reorder', 'rowHref'].includes(key)) add('list', `unknown key "${key}"`)
       if (l.reorder !== undefined) validateReorder(l.reorder, d, filters, fields, add)
       if (l.footer !== undefined && !isText(l.footer)) add('list.footer', 'must be a non-empty string')
       if (l.empty !== undefined) {
@@ -242,18 +242,18 @@ export function validateModule(input: unknown, options: ValidateModuleOptions = 
       if (l.columns !== undefined) fieldList('list.columns', l.columns)
       if (l.search !== undefined) fieldList('list.search', l.search, (n, t) => (t === 'text' ? undefined : `"${n}" is a ${t} field; search accepts text fields only`))
       if (l.filters !== undefined) {
-        const statusField = isObj(l.status) ? l.status.field : undefined
         fieldList(
           'list.filters',
           l.filters,
           (n, t) =>
-            t === 'ref' || t === 'enum' || t === 'date' || t === 'datetime' || (t === 'boolean' && n === statusField)
+            t === 'ref' || t === 'enum' || t === 'boolean' || t === 'date' || t === 'datetime'
               ? undefined
-              : `"${n}" is a ${t} field; filters accept ref, enum, date or datetime fields, createdAt, and a boolean only as list.status.field`,
+              : `"${n}" is a ${t} field; filters accept ref, enum, boolean, date or datetime fields and createdAt`,
           ['createdAt']
         )
         validateDateFilters(filters, isObj(l.extraFilters) ? Object.keys(l.extraFilters) : [], typeOf, add)
       }
+      if (l.toolbarFilters !== undefined) validateToolbarFilters(l.toolbarFilters, filters, isObj(l.status) ? l.status.field : undefined, typeOf, add)
       if (l.status !== undefined) validateStatus(l.status, filters, fields, add)
       if (l.rowHref !== undefined && typeof l.rowHref !== 'boolean') add('list.rowHref', 'must be a boolean: the row links to the detail page')
       else if (l.rowHref && d.detail === undefined) add('list.rowHref', "needs detail: { tabs: [{ id: 'data', label: '…', order: 10 }] }, the page the row opens")
@@ -601,6 +601,25 @@ function validateExtraFilters(extra: unknown, fields: Record<string, Obj>, serve
         if (!isText(label)) add(`${at}.options.${value}`, 'the label must be a non-empty string')
       }
   }
+}
+
+/** `list.toolbarFilters`: names of `list.filters` a select can draw, but the status, whose buttons are there already. */
+function validateToolbarFilters(names: unknown, filters: unknown[], statusField: unknown, typeOf: (name: string) => ModuleFieldType | undefined, add: (key: string, message: string) => void): void {
+  if (!Array.isArray(names)) return add('list.toolbarFilters', 'must be an array of names of list.filters')
+  names.forEach((name: unknown, i) => {
+    const type = name === 'createdAt' ? 'datetime' : typeOf(String(name))
+    const refusal =
+      names.indexOf(name) !== i
+        ? `repeats ${JSON.stringify(name)}`
+        : !filters.includes(name)
+          ? `${JSON.stringify(name)} is not in list.filters (${filters.join(', ')})`
+          : name === statusField
+            ? `"${String(name)}" is list.status.field: its buttons are in the toolbar already`
+            : type === 'date' || type === 'datetime'
+              ? `"${String(name)}" is a date range: it stays in the Filters panel`
+              : undefined
+    if (refusal) add('list.toolbarFilters', refusal)
+  })
 }
 
 /** A date range sends `<param>From` and `<param>To`, and `<param>` keys its chip: no other filter may use one of them. */
