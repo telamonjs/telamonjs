@@ -352,8 +352,8 @@ function resolveRef(f: RefField, byName: Map<string, Displayed>): ResolvedRef {
   return { module: f.module, model: f.model as string, client: f.client as string, display: f.display as string, generated: false }
 }
 
-/** The values of the status buttons: a boolean's `'true'`/`'false'` with its labels, else the enum's. */
+/** The values of the status buttons, in their order: a boolean's `'true'`/`'false'` as its labels name them, else the enum's. */
 function statusValues(status: ModuleListStatus, f: ModuleField | undefined): { values: string[]; labels?: { true: string; false: string } } {
-  if (f?.type === 'boolean' && status.labels) return { values: ['true', 'false'], labels: status.labels }
+  if (f?.type === 'boolean' && status.labels) return { values: Object.keys(status.labels), labels: status.labels }
   return { values: f?.type === 'enum' ? Object.keys(f.values) : [] }
 }

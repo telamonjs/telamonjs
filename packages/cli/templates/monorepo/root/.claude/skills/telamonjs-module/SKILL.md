@@ -216,8 +216,8 @@ export default defineModule({
   `config.tsx` (`statusTones`) that colors the buttons' dots, the status column (a `StatusBadge`) and the
   dialog header badge; an untoned value is neutral. Do not hand-write a second color map. The API gets
   `GET /<name>/<field>-counts`; do not write a counts endpoint or count loaded rows by hand. A `boolean`
-  (an `active` flag) works too: `labels: { true: 'Active', false: 'Inactive' }` names its two buttons and
-  the badge, `default`/`tones` use `'true'`/`'false'`, no `groups` nor `more`. Do not migrate a boolean to
+  (an `active` flag) works too: `labels: { true: 'Active', false: 'Inactive' }` names its two buttons, in the
+  order written, and the badge, `default`/`tones` use `'true'`/`'false'`, no `groups` nor `more`. Do not migrate a boolean to
   an enum just to get the buttons.
 - **`list.extraFilters`**: a filter that is no column's value: `{ expiring: { label: 'Expiring', type:
   'boolean' } }` or `{ answeredDays: { label: 'Answered', options: { '7': 'Last 7 days' } } }`. The key is

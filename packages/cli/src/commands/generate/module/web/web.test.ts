@@ -1004,6 +1004,43 @@ export default defineModule({
   })
 })
 
+describe('planWeb — a boolean list.status whose labels name `false` first', () => {
+  let root: string
+
+  beforeAll(async () => {
+    root = copyFixture()
+    writeFileSync(
+      join(root, 'telamonjs/modules/invoices.ts'),
+      `import { defineModule } from '@telamonjs/cli/module'
+
+export default defineModule({
+  name: 'invoices',
+  model: 'Invoice',
+  label: { one: 'Invoice', other: 'Invoices' },
+  fields: {
+    number: { type: 'text', label: 'Number' },
+    paid: { type: 'boolean', label: 'Paid' },
+  },
+  list: {
+    filters: ['paid'],
+    status: { field: 'paid', labels: { false: 'To pay', true: 'Paid' }, default: 'true', tones: { true: 'success' } },
+  },
+})
+`
+    )
+    ;(await plan(root)).apply()
+  })
+
+  it('draws the buttons in the order of the labels, each with its own text and count; the default is still the one named', () => {
+    const page = readFileSync(join(root, 'apps/web/src/app/admin/invoices/page.tsx'), 'utf-8').replace(/\s+/g, ' ')
+    expect(page).toContain(
+      "= [ { value: 'false', label: msg('invoices.options.paid.false'), values: ['false'], }, { value: 'true', label: msg('invoices.options.paid.true'), values: ['true'], dot: toneDot('true'), }, ]"
+    )
+    expect(page).toContain('count: count(vs)')
+    expect(page).toContain("defaultValue: 'true'")
+  })
+})
+
 describe('planWeb — list.footer', () => {
   let root: string
   const read = (path: string) => readFileSync(join(root, 'apps/web/src/app/admin', path), 'utf-8')

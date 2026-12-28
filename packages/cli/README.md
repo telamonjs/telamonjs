@@ -362,7 +362,7 @@ select. Either way the page sets `urlSync` and the filters are query parameters,
 so a reload or a pasted link keeps them.
 
 A `boolean` works too (an `active` flag): its buttons are its two values, named
-by `labels`, with no `groups` nor `more`; `default` and `tones` take `'true'` and
+by `labels` and in the order it lists them, with no `groups` nor `more`; `default` and `tones` take `'true'` and
 `'false'`:
 
 ```ts

@@ -386,7 +386,7 @@ button (`TabToolbar.AddButton`, as the library's own lists), with the text of
 
 The field may also be a `boolean` (an `active` flag) of `list.filters`, the only
 place a boolean filter is accepted: `labels: { true, false }` names its two
-buttons (and the badge, as `<name>.options.<field>.true|false`), it takes no
+buttons, in the order written (and the badge, as `<name>.options.<field>.true|false`), it takes no
 `groups` nor `more`, and `default`/`tones` use `'true'` and `'false'`.
 
 A `date` or `datetime` field of `list.filters`, or `createdAt`, is a `dateRange` of the

@@ -223,7 +223,7 @@ export type ModuleStatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'dan
 export interface ModuleListStatus<K extends string = string> {
   /** A single (not `multiple`) `enum` field or a `boolean`, also listed in `list.filters`. */
   field: K
-  /** A boolean only (required there): the label of each value, e.g. `{ true: 'Active', false: 'Inactive' }`. */
+  /** A boolean only (required there): the label of each value, in button order, e.g. `{ true: 'Active', false: 'Inactive' }`. */
   labels?: { true: string; false: string }
   /**
    * Named slices of values, one button each: group id → label and values, e.g.
@@ -577,7 +577,7 @@ export interface NormalizedModule {
       field: string
       /** The enum (or boolean) column. */
       column: string
-      /** The values, in button order: the enum's, or `'true'` and `'false'`. */
+      /** The values, in button order: the enum's, or `'true'` and `'false'` as `labels` orders them. */
       values: string[]
       /** A boolean's value labels (`list.status.labels`); undefined for an enum, whose labels are its values'. */
       labels?: { true: string; false: string }
