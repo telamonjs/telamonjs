@@ -670,7 +670,8 @@ ${[...openLoaders].map(([name, { loader }]) => `export const ${name} = savedAsLi
     )
   }
   const openImports = [...new Set([...openLoaders.values()].map(o => o.import))]
-  const textLabels = openLoaders.size > 0 || parents(loaderFields).some(isTranslated)
+  // the labels of the options, and the parent's name a tab passes to its factory
+  const textLabels = openLoaders.size > 0 || parents(loaderFields).some(isTranslated) || (!ro && mod.parents.length > 0)
 
   const defaults = formFields.flatMap(f => {
     const value = 'default' in f && f.default !== undefined ? f.default : f.type === 'boolean' ? false : undefined
@@ -974,8 +975,8 @@ export const ${view.factory} = (${id}: string): typeof ${config} => ({
   return `
 const ${hide} = <F extends { name: string }>(f: F) => (f.name === ${q(id)} ? { ...f, visibleWhen: () => false } : f)
 
-/** This list inside a ${parent.name} detail tab: its rows only; the dialogs hide the ${parent.name} and create under it. */
-export const ${view.factory} = (${id}: string): typeof ${config} => ({
+/** This list inside a ${parent.name} detail tab: its rows only; the dialogs hide the ${parent.name} and create under it. \`name\`: of that ${parent.name}, the subtitle of the create dialog. */
+export const ${view.factory} = (${id}: string, name?: I18nText): typeof ${config} => ({
   ...${config},
   query: {
     ...${config}.query,
@@ -988,6 +989,13 @@ export const ${view.factory} = (${id}: string): typeof ${config} => ({
       ...section,
       fields: section.fields.map((f) => (Array.isArray(f) ? f.map(${hide}) : ${hide}(f))) as FormSection['fields'],
     })),
+  },
+  dialogs: {
+    ...${config}.dialogs,
+    create: ${config}.dialogs?.create && {
+      ...${config}.dialogs.create,
+      headerConfig: ${config}.dialogs.create.headerConfig && { ...${config}.dialogs.create.headerConfig, ...(name && { subtitle: name }) },
+    },
   },
   mutations: {
     ...${config}.mutations,
@@ -1716,15 +1724,24 @@ export function ${tabComponent(tab.id)}(_props: { id: string }) {
 `
 }
 
-/** \`_components/<Name>Tab.tsx\` of a sub-resource: its list, embedded in the tab of the parent of \`fieldName\`. */
-export function renderChildTab(mod: NormalizedModule, fieldName?: string): string {
+/** \`_components/<Name>Tab.tsx\` of a sub-resource: its list, embedded in the tab of the parent of \`fieldName\`; \`owner\`: that parent's module, when it is generated. */
+export function renderChildTab(mod: NormalizedModule, fieldName?: string, owner?: NormalizedModule): string {
   const view = parentView(mod, fieldName)
   const parent = field(mod, view.parent.field)
+  // the create dialog names the parent, from the record its detail page has loaded
+  const named = mod.readOnly ? undefined : owner
+  const text = named && /\bfmtText\b|\bmsg\(/.exec(displayValue(named, 'record', 'undefined'))?.[0].replace('(', '')
+  const i18n = [...(text ? [text] : []), ...(mod.list.footer ? ['Msg'] : [])]
+  const self = named?.name === mod.name
   return `'use client'
 
 import { useMemo } from 'react'
-import { ListPage } from '@telamonjs/ui'
-${mod.list.footer ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { ${view.factory} } from '../config'
+${named ? "import { useQuery } from '@tanstack/react-query'\n" : ''}import { ListPage } from '@telamonjs/ui'
+${i18n.length ? `import { ${i18n.join(', ')} } from '@telamonjs/ui/i18n'\n` : ''}${
+    named
+      ? `import { ${apiVar(named)} } from '@/lib/api/${clientFile(apiVar(named))}'\n${self ? '' : `import { ${configVar(named)} } from '@/app/admin/${named.name}/config'\n`}`
+      : ''
+  }import { ${self ? `${configVar(mod)}, ` : ''}${view.factory} } from '../config'
 
 /**
  * The ${mod.name} of one ${parent.name}, in a tab of its detail page
@@ -1736,7 +1753,13 @@ ${mod.list.footer ? "import { Msg } from '@telamonjs/ui/i18n'\n" : ''}import { $
  * active one; text and test-id queries see them all).
  */
 export function ${view.component}({ id }: { id: string }) {
-  const config = useMemo(() => ${view.factory}(id), [id])
+${
+    named
+      ? `  // the record its page loads, read from the cache (\`enabled: false\`: never a request from here); no name until it arrives
+  const { data: record } = useQuery(${detailQuery(named).replace(/ }$/, ', enabled: false }')})
+  const config = useMemo(() => ${view.factory}(id, record ? (${displayValue(named, 'record', 'undefined')}) : undefined), [id, record])`
+      : `  const config = useMemo(() => ${view.factory}(id), [id])`
+  }
   return <ListPage config={config} embedded dialogUrlSync={false}${mod.list.footer ? ` ${footerProp(mod)}` : ''} />
 }
 `

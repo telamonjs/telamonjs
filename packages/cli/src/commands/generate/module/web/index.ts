@@ -140,12 +140,12 @@ async function planDetail(plan: GenerationPlan, mod: NormalizedModule, ctx: WebC
  */
 async function planChildTab(plan: GenerationPlan, mod: NormalizedModule, field: string, ctx: WebContext, emit: Emit): Promise<void> {
   const { parent, component } = parentView(mod, field)
+  const generatedParent = ctx.modules.find(m => m.name === parent.module)
   await emit(
     join(ctx.layout.web, 'src/app/admin', mod.name, '_components', `${component}.tsx`),
-    ctx.config.preset.render('web.tab.child', mod, () => renderChildTab(mod, field))
+    ctx.config.preset.render('web.tab.child', mod, () => renderChildTab(mod, field, generatedParent))
   )
   const path = tabsFile(ctx, parent.module)
-  const generatedParent = ctx.modules.some(m => m.name === parent.module)
   if (generatedParent && plan.read(path) === undefined) return
   const line = childTabLine(mod, field)
   insertTab(plan, path, line, `add \`${line.import}\` and \`${line.entry}\` to the ${parent.module} detail tabs by hand`)

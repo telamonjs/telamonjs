@@ -111,7 +111,7 @@ a worked example with its output:
 | Shared lines | `<name>.read` / `<name>.write` in `PERMISSIONS` (`rbac.ts`), the module in `AppModule`; each inserted at its sorted place |
 | Web | `src/lib/api/<name>-client.ts`, `config.tsx` + owned `config.custom.tsx`, `page.tsx` (list with a toolbar select per filter, CRUD in dialogs), the menu entry, the messages |
 | Detail hub | with `detail.tabs`: `[id]/page.tsx` (the view dialog's header and fetch, with Edit for writers, from the final config; below it the tabs, or with `detail.layout: 'rail'` a rail with icons), owned `[id]/tabs.ts` (each generated line with its `icon`), `_components/DataTab.tsx`, an owned stub per other tab, an "Open record" row action |
-| Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId)` factory in `config.tsx`, `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
+| Sub-resource | with `parent.tab`: a `<name>ConfigFor(parentId, name?)` factory in `config.tsx` (`name`: the parent's, the subtitle of the create dialog), `_components/<Name>Tab.tsx`, one line in the parent's `tabs.ts`; with several parents, one of each per parent, named after the field (`<name>ConfigFor<Field>`, `<Name>For<Field>Tab`) |
 | Tests | once per app, owned: `apps/api/test/int-harness.ts` |
 
 ### The definition
@@ -563,7 +563,7 @@ goes away and the view dialog stays in the "..." menu.
 The view, edit and create dialogs share one exported `header`: the menu icon (or
 the first parent's, else `FileText`) in the definition's `color`, the `display`
 field as the title (create: `label.new`, else `<name>.one`), the first text or
-`ref` column after it as the subtitle (create: the `description`, else none), the
+`ref` column after it as the subtitle (create: the `description`, else none; in the tab of a generated parent, that parent's name), the
 `list.status` value as a badge in its tone (`badge.tones: statusTones`, the colors
 of its button and column), and `view.stats` as stat cards in the view. With
 `detail`, the view's header also offers "Open record". The view's body

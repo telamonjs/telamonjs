@@ -427,8 +427,9 @@ other locales only receive new keys, as copies that `telamonjs lint` reports wit
 ## 5. Add a sub-resource tab later
 
 Any definition with `parent: { field, tab }` adds itself to the parent's hub: a
-`_components/<Name>Tab.tsx` that embeds the child's list through its `<name>ConfigFor(parentId)`
-factory (only that parent's rows, the parent field hidden in the dialogs and sent on create), and
+`_components/<Name>Tab.tsx` that embeds the child's list through its `<name>ConfigFor(parentId, name?)`
+factory (only that parent's rows, the parent field hidden in the dialogs and sent on create, the parent's
+name under the title of the create dialog, from the record the page has already loaded), and
 one sorted import plus one line in the parent's `[id]/tabs.ts`, gated by the child's read
 permission. Say each project also has milestones:
 

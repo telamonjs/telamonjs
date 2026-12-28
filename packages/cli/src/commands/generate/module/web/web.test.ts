@@ -735,8 +735,8 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
     expect(created).not.toContain('apps/web/src/app/admin/project-tasks/page.tsx')
     expect(generated.warnings).toEqual([])
     const config = web('app/admin/project-tasks/config.tsx')
-    expect(config).toMatch(/export const projectTasksConfigForProject = \(\s*projectId: string\s*\)/)
-    expect(config).toMatch(/export const projectTasksConfigForTask = \(\s*taskId: string\s*\)/)
+    expect(config).toMatch(/export const projectTasksConfigForProject = \(\s*projectId: string,\s*name\?: I18nText\s*\)/)
+    expect(config).toMatch(/export const projectTasksConfigForTask = \(\s*taskId: string,\s*name\?: I18nText\s*\)/)
     expect(web('app/admin/projects/[id]/tabs.ts')).toContain(
       "{ id: 'project-tasks', label: msg('project-tasks.tabFor.project'), order: 20, icon: 'FileText', permission: 'project-tasks.read', component: ProjectTasksForProjectTab },"
     )
@@ -767,7 +767,7 @@ describe('planWeb — self refs, a join module with two parents, a ref display',
     expect(config).not.toContain('disabled')
     // no default sort: the server lists by position, and a column sort would turn dragging off
     expect(config).not.toContain('defaultSortBy')
-    expect(web('app/admin/milestones/_components/MilestonesTab.tsx')).toContain('milestonesConfigFor(id)')
+    expect(web('app/admin/milestones/_components/MilestonesTab.tsx')).toMatch(/milestonesConfigFor\(\s*id,/)
   })
 
   it('a self ref: its options come from the module itself, imported once', () => {
@@ -1308,6 +1308,77 @@ describe('planWeb — an enum display shows its label, never the code', () => {
     expect(web('app/admin/shift-slots/config.tsx')).toContain("item.shift.period ? msg(`shifts.options.period.${item.shift.period}`) : ''")
     expect(web('app/admin/slot-notes/config.tsx')).toContain("label: row.shift.period ? msg(`shifts.options.period.${row.shift.period}`) : '',")
     expect(web('app/admin/slot-notes/page.tsx')).toContain('load: (search) => shiftSlotsOptions(search),')
+  })
+
+  it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {
+    typeCheckWeb(join(root, 'apps/web'))
+    expect(lintProject(join(root, 'apps/web/src/app/admin')).findings.filter(f => f.rule !== 'i18n-untranslated')).toEqual([])
+  })
+})
+
+describe('planWeb — the create dialog of a child tab names the parent', () => {
+  let root: string
+  const web = (rel: string) => readFileSync(join(root, 'apps/web/src/app/admin', rel), 'utf-8').replace(/\s+/g, ' ')
+
+  beforeAll(async () => {
+    root = copyFixture()
+    const put = (name: string, model: string, body: string) =>
+      writeFileSync(
+        join(root, `telamonjs/modules/${name}.ts`),
+        `import { defineModule } from '@telamonjs/cli/module'\n\nexport default defineModule({ name: '${name}', model: '${model}', label: { one: '${model}', other: '${model}s' }, ${body} })\n`
+      )
+    const detail = "detail: { tabs: [{ id: 'data', label: 'Data', order: 10 }] }"
+    const text = (name: string, extra = '') => `${name}: { type: 'text', label: '${name}'${extra} }`
+    const child = (name: string, model: string, parent: string, extra = '') =>
+      put(name, model, `parent: { field: 'owner', tab: { label: 'Notes', order: 20 } }, fields: { owner: { type: 'ref', module: '${parent}', label: 'Owner' }, ${text('note')} }, list: { filters: ['owner'] }${extra}`)
+    put('units', 'Unit', `display: 'name', fields: { ${text('name')} }, ${detail}`)
+    put('shifts', 'Shift', `display: 'period', fields: { period: { type: 'enum', label: 'Period', values: { morning: 'Morning', night: 'Night' } } }, ${detail}`)
+    put('shift-slots', 'ShiftSlot', `display: 'shift', fields: { shift: { type: 'ref', module: 'shifts', label: 'Shift' } }, ${detail}`)
+    put('drafts', 'Draft', `display: 'title', fields: { ${text('title', ', optional: true')} }, ${detail}`)
+    child('unit-notes', 'UnitNote', 'units', ", description: 'Notes of the units'")
+    child('shift-notes', 'ShiftNote', 'shifts')
+    child('slot-notes', 'SlotNote', 'shift-slots')
+    child('draft-notes', 'DraftNote', 'drafts')
+    child('unit-logs', 'UnitLog', 'units', ', readOnly: true')
+    // a module that is its own parent
+    put('folders', 'Folder', `parent: { field: 'inside', tab: { label: 'Folders', order: 20 } }, display: 'name', fields: { ${text('name')}, inside: { type: 'ref', module: 'folders', label: 'Inside', optional: true } }, list: { filters: ['inside'] }, ${detail}`)
+    // a hand-written parent: its page and its queries are not known
+    put('visits', 'Visit', "parent: { field: 'by', tab: { label: 'Visits', order: 20 } }, fields: { by: { type: 'ref', module: 'users', model: 'User', client: 'usuariosApi', display: 'name', label: 'By' }, " + text('note') + " }, list: { filters: ['by'] }")
+    ;(await plan(root)).apply()
+  })
+
+  it('the factory takes the name as the subtitle of the create dialog only; without it, as the module has it', () => {
+    const config = web('unit-notes/config.tsx')
+    expect(config).toMatch(/export const unitNotesConfigFor = \( ownerId: string, name\?: I18nText,? \): typeof unitNotesConfig/)
+    expect(config).toMatch(/headerConfig: unitNotesConfig\.dialogs\.create\.headerConfig && \{ \.\.\.unitNotesConfig\.dialogs\.create\.headerConfig, \.\.\.\(name && \{ subtitle: name \}\), \}/)
+    // the module's own dialog
+    expect(config).toContain("subtitle: msg('unit-notes.description')")
+  })
+
+  it('the tab reads the record its page loaded, with no request of its own', () => {
+    const tab = web('unit-notes/_components/UnitNotesTab.tsx')
+    expect(tab).toContain("import { unitsConfig } from '@/app/admin/units/config'")
+    // the page's own query
+    const query = "queryKey: ['units', 'detail', id], queryFn: () => (unitsConfig.mutations.getForView ?? unitsApi.getById)(id)"
+    expect(web('units/[id]/page.tsx')).toContain(query)
+    expect(tab).toContain(`useQuery({ ${query}, enabled: false, })`)
+    expect(tab).toContain('unitNotesConfigFor(id, record ? String(record.name) : undefined), [id, record]')
+  })
+
+  it('a parent named by an enum, by a ref, or by an optional text without a value', () => {
+    expect(web('shift-notes/_components/ShiftNotesTab.tsx')).toContain('record ? msg(`shifts.options.period.${record.period}`) : undefined')
+    expect(web('slot-notes/_components/SlotNotesTab.tsx')).toMatch(/record \? record\.shift\.period \? msg\(`shifts\.options\.period\.\$\{record\.shift\.period\}`\) : undefined : undefined/)
+    expect(web('draft-notes/_components/DraftNotesTab.tsx')).toMatch(/record \? record\.title === null \? undefined : String\(record\.title\) : undefined/)
+  })
+
+  it('a module that is its own parent imports its config once', () => {
+    const tab = web('folders/_components/FoldersTab.tsx')
+    expect(tab).toContain("import { foldersConfig, foldersConfigFor } from '../config'")
+    expect(tab).not.toContain('@/app/admin/folders/config')
+  })
+
+  it('nothing to name in a read-only tab, nor under a hand-written parent', () => {
+    for (const tab of ['unit-logs/_components/UnitLogsTab.tsx', 'visits/_components/VisitsTab.tsx']) expect(web(tab)).not.toContain('useQuery')
   })
 
   it('compiles against @telamonjs/ui (tsc --noEmit) and passes telamonjs lint', () => {

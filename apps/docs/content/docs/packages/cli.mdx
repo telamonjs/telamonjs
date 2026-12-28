@@ -319,9 +319,9 @@ header shows (any other id gets an owned stub to fill). The list gets an "Open
 record" row action to the hub, its only inline one: view, edit and delete go to
 the row's "..." menu (without `detail`, every row action does). A sub-resource (`parent: { field, tab }`)
 is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
-`<name>ConfigFor(parentId)` factory (the parent's rows only, the parent field
-hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds
-that list; one line in the parent's `tabs.ts` registers it, gated by the child's
+`<name>ConfigFor(parentId, name?)` factory (the parent's rows only, the parent field
+hidden in the dialogs and sent on create, the parent's `name` under the title of the create
+dialog), and `_components/<Name>Tab.tsx` embeds that list; one line in the parent's `tabs.ts` registers it, gated by the child's
 read permission. `tabs.ts` is created once and only receives inserted lines, so a
 hand-written tab added the same way survives, and so does a line of a generated
 tab pointed at your own component. `parent.standalone: false` drops

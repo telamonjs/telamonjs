@@ -779,7 +779,8 @@ cannot be combined with `insertOnly`), `description` (text under the title of th
 list page header), `list.status` (an enum or boolean filter drawn as buttons with row
 counts, default group, "All" last, the other filters in the Filters panel; every
 filter kept in the URL; its `tones` color the buttons, the status column and the
-dialog header badge alike), a `date` or `datetime` field or `createdAt` in `list.filters` (a date range with shortcuts,
+dialog header badge alike), `list.toolbarFilters` (the `ref`, `enum` and `boolean` filters in sight, a toolbar select each; the others
+in the panel), a `date` or `datetime` field or `createdAt` in `list.filters` (a date range with shortcuts,
 `?<field>From=` and `?<field>To=`, both inclusive), `list.extraFilters` (filters that are not a field, by
 query parameter: `{ label, type: 'boolean' }` or `{ label, options }`; in the Filters
 panel and the URL, the rule in the owned service's `listWhere`), `list.rowHref`
@@ -827,9 +828,9 @@ header shows (any other id gets an owned stub to fill). The list gets an "Open
 record" row action to the hub, its only inline one: view, edit and delete go to
 the row's "..." menu (without `detail`, every row action does). A sub-resource (`parent: { field, tab }`)
 is listed through the flat API filter `?<parent>Id=`: its `config.tsx` exports a
-`<name>ConfigFor(parentId)` factory (the parent's rows only, the parent field
-hidden in the dialogs and sent on create), and `_components/<Name>Tab.tsx` embeds
-that list; one line in the parent's `tabs.ts` registers it, gated by the child's
+`<name>ConfigFor(parentId, name?)` factory (the parent's rows only, the parent field
+hidden in the dialogs and sent on create, the parent's `name` under the title of the create
+dialog), and `_components/<Name>Tab.tsx` embeds that list; one line in the parent's `tabs.ts` registers it, gated by the child's
 read permission. `tabs.ts` is created once and only receives inserted lines, so a
 hand-written tab added the same way survives, and so does a line of a generated
 tab pointed at your own component. `parent.standalone: false` drops
@@ -6888,8 +6889,25 @@ takes its group's tone, an untoned one is neutral) that colors the buttons' dots
 definition's `description`, the icon and the create button, the same `TabToolbar.AddButton` as the
 library's own lists, with the text of `label.new` (`list.createLabel` of the ListPage: update `@telamonjs/ui` before
 regenerating an older app) or "New". The field may be a `boolean` too: `labels: { true: 'Active', false: 'Inactive' }`
-names its two buttons and the badge, `default` and `tones` use `'true'` and `'false'`, and there are no
+names its two buttons, in the order written, and the badge; `default` and `tones` use `'true'` and `'false'`, and there are no
 `groups` nor `more`.
+
+**Filters in sight.** `list.toolbarFilters` names the filters your users change all the time: each is a
+select in the toolbar, after the status buttons, and the others go in the Filters panel.
+
+```ts
+list: {
+  filters: ['status', 'unit', 'channel', 'urgent', 'dueOn'],
+  toolbarFilters: ['unit', 'urgent'], // channel and dueOn stay in the panel
+  status: { field: 'status' },
+},
+```
+
+It takes `ref`, `enum` and `boolean` fields of `filters`, not a date nor the status field. The URL parameter
+is the same in the toolbar and in the panel, so existing links keep working. A select shows its own value
+and has no chip, "Clear filters" empties it too, and in a narrow window it moves into the panel. A `ref`
+loads its first 100 options when it opens; leave one with more rows in the panel, which searches on the
+server. Update `@telamonjs/ui` before regenerating an older app: the select needs `loadOptions`.
 
 **Open enums.** An `enum` whose values the app also creates at runtime declares `open`: who checks a
 value in the API, and who lists them in the form and in the list filter.
@@ -7055,8 +7073,9 @@ other locales only receive new keys, as copies that `telamonjs lint` reports wit
 ## 5. Add a sub-resource tab later
 
 Any definition with `parent: { field, tab }` adds itself to the parent's hub: a
-`_components/<Name>Tab.tsx` that embeds the child's list through its `<name>ConfigFor(parentId)`
-factory (only that parent's rows, the parent field hidden in the dialogs and sent on create), and
+`_components/<Name>Tab.tsx` that embeds the child's list through its `<name>ConfigFor(parentId, name?)`
+factory (only that parent's rows, the parent field hidden in the dialogs and sent on create, the parent's
+name under the title of the create dialog, from the record the page has already loaded), and
 one sorted import plus one line in the parent's `[id]/tabs.ts`, gated by the child's read
 permission. Say each project also has milestones:
 
