@@ -466,7 +466,7 @@ always applies, and `'all'`/`'todos'` are ordinary values:
 
 On `displayMode: 'buttons'`, an option may carry `count` (a number after the label, `0`
 included; leave it out while it loads) and the filter `showAll: true` draws the `allValue` option
-as the LAST button, with its own `count`. A `more: true` option goes to the Filters panel as a
+as the LAST button, with its own `count` (`showAll: 'start'` as the first). A `more: true` option goes to the Filters panel as a
 removable chip. `toolbar.showAdd: false` hides the toolbar's "New" button when the page has its own
 primary action, e.g. a header button that opens the create dialog through `?create=1`.
 
@@ -635,6 +635,7 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `toolbar.addPosition` | `list.toolbar` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 | `toolbar.showColumns` | `list.toolbar` | A "Columns" button where the user hides columns (see below) |
 | `toolbar.filtersMenu` | `list.toolbar` | On a phone, one "Filters" button for every filter (see below) |
+| `toolbar.filterSeparators`, `toolbar.filterIcon` | `list.toolbar` | `false`: no thin line between the filters, no funnel on the `select` ones |
 | `toolbar.search.width` | `list.toolbar` | On desktop, a narrower or wider search: `'sm'` (13rem), `'lg'`, or `'fill'` for the free space of the row (default `'md'`) |
 
 With `showColumns: true` the user chooses the columns of an infinite list, as in a paginated table. A

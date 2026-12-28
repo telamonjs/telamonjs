@@ -238,9 +238,9 @@ export interface ToolbarFilterConfig {
   /**
    * Buttons only: show the "no filter" option (`allValue`, else the first
    * option) as the LAST button, with its label and `count`, instead of hiding
-   * it. Default `false`: the reset is the active button toggled off.
+   * it; `'start'` puts it first. Default `false`: the reset is the active button toggled off.
    */
-  showAll?: boolean
+  showAll?: boolean | 'start'
 }
 
 /**
@@ -317,6 +317,10 @@ export interface ToolbarConfig {
    * toolbar). A row that does not fit does this on its own (see `collapse`).
    */
   actionsMenu?: boolean
+  /** A thin line between the `filters` of the desktop row (default: true) */
+  filterSeparators?: boolean
+  /** The funnel icon on the `select` filters, before their label (default: true) */
+  filterIcon?: boolean
   /**
    * Phone: one "Filters" button holds every filter, the status buttons too (they leave the bar, and
    * the active one shows as a chip), with "Clear" and "Show 42 results" at the bottom of the

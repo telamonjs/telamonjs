@@ -99,6 +99,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `emptyValue` | `I18nText`, what `null` and `''` read as | `null` as it is, nothing for `''` |
 | `unredactKeys` | `string[]`, exact keys the built-in list masks and that should show | — |
 | `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |

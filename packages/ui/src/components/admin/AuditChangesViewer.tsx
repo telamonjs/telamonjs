@@ -35,6 +35,11 @@ export interface AuditChangesViewerProps {
    * renamed field keeps its raw key as the row header's `title`.
    */
   fieldLabels?: Record<string, I18nText> | ((key: string) => I18nText | undefined)
+  /**
+   * What an empty value (`null` or `''`) reads as, e.g. `msg('audit.empty')`. Default: `null` as it is and
+   * nothing for `''`. A field that the entry did not have stays a dash.
+   */
+  emptyValue?: I18nText
   className?: string
 }
 
@@ -112,6 +117,7 @@ export function AuditChangesViewer({
   redactKeys = [],
   unredactKeys = [],
   fieldLabels,
+  emptyValue,
   className,
 }: AuditChangesViewerProps) {
   const t = useTelamonjsT()
@@ -129,7 +135,8 @@ export function AuditChangesViewer({
   const renderValue = (key: string, v: unknown): ReactNode => {
     if (secret(key) || v === SERVER_MASK) return <span className='italic text-muted-foreground'>{redacted}</span>
     if (v === undefined) return <span className='text-muted-foreground'>—</span>
-    if (v === null) return <span className='italic text-muted-foreground'>null</span>
+    if (v === null || (v === '' && emptyValue))
+      return <span className='italic text-muted-foreground'>{text(emptyValue) ?? 'null'}</span>
     if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no')
     if (typeof v !== 'object') return String(v)
     return (

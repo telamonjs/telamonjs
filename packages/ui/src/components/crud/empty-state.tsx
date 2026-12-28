@@ -63,7 +63,7 @@ export function EmptyState({
         <Heading className='text-sm font-semibold text-foreground'>
           {resolvedTitle}
         </Heading>
-        <p className='text-sm text-muted-foreground max-w-[200px]'>
+        <p className='text-sm text-muted-foreground max-w-sm'>
           {resolvedDescription}
         </p>
       </div>

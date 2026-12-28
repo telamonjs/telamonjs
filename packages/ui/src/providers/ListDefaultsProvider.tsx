@@ -16,6 +16,8 @@ type ToolbarDefaults = Pick<
   | 'collapse'
   | 'search'
   | 'filtersMenu'
+  | 'filterSeparators'
+  | 'filterIcon'
 >
 
 export interface ListDefaultsProviderProps {

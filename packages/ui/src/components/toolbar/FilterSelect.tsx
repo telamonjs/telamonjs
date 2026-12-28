@@ -43,6 +43,7 @@ export function TabToolbarFilterSelect({
   helpTarget,
   filterKey,
   note,
+  filterIcon = true,
   searchable = false,
   loading = false,
   error = false,
@@ -60,6 +61,8 @@ export function TabToolbarFilterSelect({
   filterKey?: string
   /** A short text after the value, on the trigger */
   note?: I18nText
+  /** `false`: no funnel before the `label` (without a label it stays, to say what the button is) */
+  filterIcon?: boolean
   /** A search field over the options once there are more than 10 (accents and case ignored) */
   searchable?: boolean
   /** The rest of `options` is on its way: said in the menu and on the trigger */
@@ -184,7 +187,7 @@ export function TabToolbarFilterSelect({
             {loading ? (
               <LoaderIcon className='h-3 w-3 animate-spin text-muted-foreground' />
             ) : (
-              <Filter className='h-3 w-3 text-muted-foreground' />
+              (filterIcon || !name) && <Filter className='h-3 w-3 text-muted-foreground' />
             )}
             {name && <span className='text-muted-foreground'>{name}:</span>}
             {selectedOption?.dot && (

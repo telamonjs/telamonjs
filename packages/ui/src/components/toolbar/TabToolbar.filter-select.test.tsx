@@ -52,6 +52,18 @@ const option = (name: RegExp | string) => screen.getByRole('option', { name })
 
 describe('TabToolbar.FilterSelect as a list', () => {
   describe('Rendering', () => {
+    it('`filterIcon={false}` leaves the funnel out when there is a label, the loading icon stays', () => {
+      const icons = () => [...trigger().querySelectorAll('svg')].map(svg => svg.getAttribute('data-icon'))
+      const { update } = setup()
+      expect(icons()).toEqual(['Filter', 'ChevronDown'])
+      update({ filterIcon: false })
+      expect(icons()).toEqual(['ChevronDown'])
+      update({ filterIcon: false, loading: true })
+      expect(icons()).toHaveLength(2)
+      update({ filterIcon: false, label: undefined })
+      expect(icons()).toEqual(['Filter', 'ChevronDown'])
+    })
+
     it('names the trigger with the label and the value, and the list with the label', async () => {
       const { user } = setup({ value: 'open' })
       expect(screen.getByRole('button', { name: 'Status: Open' })).toBe(trigger())

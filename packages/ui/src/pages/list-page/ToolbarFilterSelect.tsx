@@ -14,11 +14,13 @@ interface ToolbarFilterSelectProps {
   value: string
   onChange: (value: string) => void
   className?: string
+  /** `toolbar.filterIcon` */
+  filterIcon?: boolean
 }
 
 /** A declarative filter with `displayMode: 'select'`. @internal */
 export function ToolbarFilterSelect(props: ToolbarFilterSelectProps) {
-  const { filter, value, onChange, className } = props
+  const { filter, value, onChange, className, filterIcon } = props
   if (filter.loadOptions) return <LoadedFilterSelect {...props} loadOptions={filter.loadOptions} />
   return (
     <TabToolbar.FilterSelect
@@ -27,6 +29,7 @@ export function ToolbarFilterSelect(props: ToolbarFilterSelectProps) {
       onChange={onChange}
       helpTarget={filter.helpTarget}
       filterKey={filter.key}
+      filterIcon={filterIcon}
       label={filter.label}
       className={className}
     />
@@ -39,6 +42,7 @@ function LoadedFilterSelect({
   value,
   onChange,
   className,
+  filterIcon,
   loadOptions,
 }: ToolbarFilterSelectProps & Required<Pick<ToolbarFilterConfig, 'loadOptions'>>) {
   const t = useTelamonjsT()
@@ -61,6 +65,7 @@ function LoadedFilterSelect({
       onChange={onChange}
       helpTarget={filter.helpTarget}
       filterKey={filter.key}
+      filterIcon={filterIcon}
       label={filter.label}
       className={className}
       searchable

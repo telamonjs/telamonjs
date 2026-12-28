@@ -717,6 +717,7 @@ function TabToolbarFilterButtons({
   label,
   helpTarget,
   filterKey,
+  filterIcon,
   collapsedNote,
 }: {
   options: FilterButtonOption[]
@@ -732,6 +733,8 @@ function TabToolbarFilterButtons({
   helpTarget?: string
   /** Which filter it is, for the test id of the dropdown it becomes (`filter-select-trigger-<key>`) */
   filterKey?: string
+  /** `false`: no funnel on the dropdown the buttons become (`TabToolbar.FilterSelect`) */
+  filterIcon?: boolean
   /** A short text that stays on the dropdown the buttons become (its counts are inside the menu): "3 need attention" */
   collapsedNote?: I18nText
   /**
@@ -740,10 +743,10 @@ function TabToolbarFilterButtons({
    */
   allValue?: string
   /**
-   * Render the "all" option as the last button (its label and count) instead of
-   * hiding it. Clicking it selects it; the other buttons still toggle back to it.
+   * Render the "all" option as the last button (its label and count), or as the
+   * first with `'start'`, instead of hiding it. Clicking it selects it; the other buttons still toggle back to it.
    */
-  showAll?: boolean
+  showAll?: boolean | 'start'
 }) {
   // The "all" reset value (the first option unless `allValue`) is not a toggle button
   const resetValue = allValue ?? options[0]?.value ?? ''
@@ -752,7 +755,8 @@ function TabToolbarFilterButtons({
     allValue === undefined
       ? options.slice(1)
       : options.filter(o => o.value !== allValue)
-  const toggleOptions = showAll && resetOption ? [...rest, resetOption] : rest
+  const all = showAll && resetOption ? [resetOption] : []
+  const toggleOptions = showAll === 'start' ? [...all, ...rest] : [...rest, ...all]
   const t = useTelamonjsT()
   const text = useText()
   const compact = React.useContext(CollapseLevel) >= STATUS_LEVEL
@@ -769,6 +773,7 @@ function TabToolbarFilterButtons({
         className={className}
         helpTarget={helpTarget}
         filterKey={filterKey}
+        filterIcon={filterIcon}
         note={collapsedNote}
       />
     )

@@ -72,7 +72,7 @@ filters, sorts and pages in memory.
 (a Tailwind background class) and `more: true` moves a rare option into the Filters panel. With
 `allValue` set, the "all" option is an ordinary button and its value is dropped from the query;
 `showAll: true` draws it as the LAST button (the list should open on the slice that needs action, set with
-`defaultValue`, and "All" comes last).
+`defaultValue`, and "All" comes last); `showAll: 'start'` draws it first.
 
 ```tsx
 toolbar: {
@@ -325,7 +325,7 @@ A list is not done with a plain title on a white dialog. Every module gets:
   `DropdownMenuItem`, `DropdownMenuLabel` and `DropdownMenuSeparator`; never a second "⋯" beside the list's. Never both a title there and an `AdminHeader`: that is two `h1`.
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh`,
   `search: { width: 'sm' | 'lg' | 'fill' }`, `filtersMenu` (phone: one "Filters" button holds the status buttons too, with
-  "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay) and
+  "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay), `filterSeparators: false`, `filterIcon: false` and
   `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the status bar (`statusBar={{ count, allLoaded, separator }}`, or `list.statusBar`) and the look of the tables: `frame={false}` (paginated tables without border and card background) and
   `uppercaseHeaders={false}` (headers of infinite and reorderable lists as written), `actionsHeader` ("Actions" shown over the actions column). `exportDelimiter=';'` there (or

@@ -125,6 +125,16 @@ describe('TabToolbar.FilterButtons', () => {
       expect(screen.getByTestId('filter-count-all')).toHaveTextContent('4')
     })
 
+    it("showAll='start' renders it as the FIRST button, and the others still toggle back to it", () => {
+      const onChange = vi.fn()
+      render(<TabToolbar.FilterButtons options={counted} value='open' onChange={onChange} allValue='all' showAll='start' />)
+      const buttons = screen.getAllByRole('button')
+      expect(buttons[0]).toHaveAttribute('data-testid', 'filter-button-all')
+      expect(buttons[0]).toHaveClass('rounded-l-md')
+      fireEvent.click(screen.getByTestId('filter-button-open'))
+      expect(onChange).toHaveBeenCalledWith('all')
+    })
+
     it('without showAll the all option stays hidden', () => {
       render(<TabToolbar.FilterButtons options={counted} value='open' onChange={vi.fn()} allValue='all' />)
       expect(screen.queryByTestId('filter-button-all')).not.toBeInTheDocument()

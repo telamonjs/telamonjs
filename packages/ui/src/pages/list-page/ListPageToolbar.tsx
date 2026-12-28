@@ -601,6 +601,7 @@ export function ListPageToolbar<TData>({
                         key={filter.key}
                         filter={filter}
                         queryKey={queryKey}
+                        filterIcon={list.toolbar?.filterIcon}
                         value={valueOf(filter)}
                         onChange={value => onFilterChange(filter.key, value)}
                         className={cn(
@@ -636,6 +637,7 @@ export function ListPageToolbar<TData>({
                   onChange={value => onFilterChange(filter.key, value)}
                   helpTarget={filter.helpTarget}
                   filterKey={filter.key}
+                  filterIcon={list.toolbar?.filterIcon}
                   className={cn('h-10 [&>button]:h-10', filter.className)}
                   allValue={filter.allValue}
                   showAll={filter.showAll}
@@ -734,6 +736,7 @@ export function ListPageToolbar<TData>({
           <ToolbarFilterSelect
             filter={filter}
             queryKey={queryKey}
+            filterIcon={list.toolbar?.filterIcon}
             value={valueOf(filter)}
             onChange={value => onFilterChange(filter.key, value)}
             className='w-full'
@@ -795,13 +798,14 @@ export function ListPageToolbar<TData>({
             {list.toolbar.filters.filter(f => !panelSelects.includes(f)).map((filter, index) => {
               return (
                 <Fragment key={filter.key}>
-                  {index > 0 && (
+                  {index > 0 && list.toolbar?.filterSeparators !== false && (
                     <div className='w-px h-5 bg-border self-center hidden md:block' />
                   )}
                   {filter.displayMode === 'select' ? (
                     <ToolbarFilterSelect
                       filter={filter}
                       queryKey={queryKey}
+                      filterIcon={list.toolbar?.filterIcon}
                       value={valueOf(filter)}
                       onChange={value => onFilterChange(filter.key, value)}
                       className={filter.className}
@@ -816,6 +820,7 @@ export function ListPageToolbar<TData>({
                       onChange={value => onFilterChange(filter.key, value)}
                       helpTarget={filter.helpTarget}
                       filterKey={filter.key}
+                      filterIcon={list.toolbar?.filterIcon}
                       className={filter.className}
                       allValue={filter.allValue}
                       showAll={filter.showAll}

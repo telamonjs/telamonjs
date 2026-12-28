@@ -115,6 +115,24 @@ describe('ListDefaultsProvider toolbar', () => {
     expect(box()).not.toHaveClass('md:grow')
   })
 
+  it('filterSeparators and filterIcon: off for the app, back for a list', async () => {
+    const filter = (key: string) => ({ key, label: key, displayMode: 'select' as const, options: [{ value: '', label: 'All' }, { value: 'a', label: 'A' }] })
+    const filters = [filter('client'), filter('unit')]
+    const lines = () => document.querySelectorAll('[data-slot=page-toolbar] .w-px').length
+    const funnels = () => document.querySelectorAll('[data-slot=page-toolbar] [data-icon=Filter]').length
+    const plain = (list: ReactNode) => (
+      <ListDefaultsProvider toolbar={{ filterSeparators: false, filterIcon: false }}>{list}</ListDefaultsProvider>
+    )
+    const { unmount } = await renderList({ filters }, list => list)
+    expect([lines(), funnels()]).toEqual([1, 2])
+    unmount()
+    const off = await renderList({ filters }, plain)
+    expect([lines(), funnels()]).toEqual([0, 0])
+    off.unmount()
+    await renderList({ filters, filterSeparators: true, filterIcon: true }, plain)
+    expect([lines(), funnels()]).toEqual([1, 2])
+  })
+
   it("search.width 'sm', and `search` merges field by field", async () => {
     const box = () => screen.getByPlaceholderText('Search...').parentElement!
     const small = (list: ReactNode) => <ListDefaultsProvider toolbar={{ search: { width: 'sm' } }}>{list}</ListDefaultsProvider>

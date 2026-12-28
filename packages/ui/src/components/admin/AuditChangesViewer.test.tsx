@@ -234,4 +234,13 @@ describe('AuditChangesViewer', () => {
       expect(await axe(container)).toHaveNoViolations()
     })
   })
+
+  it('`emptyValue` says null and an empty text; a field that was not there stays a dash', () => {
+    const changes = { note: { old: null, new: '' }, code: { old: undefined, new: 0 } }
+    const cells = () => screen.getAllByRole('cell').map(cell => cell.textContent)
+    const { rerender } = render(<AuditChangesViewer changes={changes} />)
+    expect(cells()).toEqual(['null', '', '—', '0'])
+    rerender(<AuditChangesViewer changes={changes} emptyValue='Empty' />)
+    expect(cells()).toEqual(['Empty', 'Empty', '—', '0'])
+  })
 })
