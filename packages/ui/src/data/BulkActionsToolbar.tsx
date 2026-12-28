@@ -57,13 +57,19 @@ export interface BulkAction<TData = unknown> {
    * the `PermissionsProvider` — the same rule as the row actions.
    */
   permission?: string | readonly string[]
-  /** Ignored when `preview` is set: the preview dialog is the confirmation. */
+  /**
+   * The question before the batch runs. With `preview` it dresses the preview dialog, whose
+   * `summary` takes the place of `description`; the functions then get only the rows that will
+   * run (not the blocked ones), and are not called when every row is blocked.
+   */
   confirmDialog?: {
     /** The function form may return a MessageRef (e.g. ICU plural on `selectedRows.length`). */
     title: I18nText | ((selectedRows: TData[]) => I18nText)
-    description: I18nText | ((selectedRows: TData[]) => I18nText)
-    confirmText?: I18nText
-    cancelText?: I18nText
+    /** Not used with `preview` */
+    description?: I18nText | ((selectedRows: TData[]) => I18nText)
+    /** e.g. "Accept 2 proposals" */
+    confirmText?: I18nText | ((selectedRows: TData[]) => I18nText)
+    cancelText?: I18nText | ((selectedRows: TData[]) => I18nText)
     /**
      * Icon of a tinted header, which it turns on: a component or a name (see `setIconResolver`).
      * `null` keeps the plain look under `<DialogDefaultsProvider confirmHeader='tinted'>`.
@@ -86,7 +92,8 @@ export interface BulkAction<TData = unknown> {
   /**
    * Called on click, before anything runs: its `summary` and `blocked` rows
    * open a Confirm / Cancel dialog, and only the rows not blocked reach
-   * `handler`. Takes precedence over `confirmDialog`.
+   * `handler`. `confirmDialog` gives that dialog its title, its icon and its
+   * buttons; without it, the title is the `label`.
    */
   preview?: (selectedRows: TData[]) => Promise<BulkActionPreview<TData>>
   /** Names a blocked row in the preview dialog. Default: "Row N" (its position in the selection). */
@@ -254,9 +261,22 @@ export function BulkActionsToolbar<TData>({
       },
     }
   }
-  const confirm = pendingAction?.confirmDialog
-  const ofRows = (value: I18nText | ((rows: TData[]) => I18nText) | undefined) =>
-    typeof value === 'function' ? value(selectedRows) : value
+  /** What both dialogs take from `confirmDialog`; `rows` are the ones that will run */
+  const confirmTexts = ({ confirmDialog }: BulkAction<TData>, rows: TData[]) => {
+    const ofRows = (value: I18nText | ((rows: TData[]) => I18nText) | undefined) =>
+      typeof value === 'function' ? (rows.length > 0 ? value(rows) : undefined) : value
+    return {
+      title: ofRows(confirmDialog?.title),
+      description: ofRows(confirmDialog?.description),
+      subtitle: ofRows(confirmDialog?.subtitle),
+      confirmText: ofRows(confirmDialog?.confirmText),
+      cancelText: ofRows(confirmDialog?.cancelText),
+      icon: confirmDialog?.icon,
+      iconColor: confirmDialog?.iconColor,
+    }
+  }
+  const previewTexts = preview && confirmTexts(preview.action, runnable)
+  const pendingTexts = pendingAction && confirmTexts(pendingAction, selectedRows)
 
   return (
     <>
@@ -350,7 +370,8 @@ export function BulkActionsToolbar<TData>({
           onOpenChange={open => {
             if (!open) setPreview(null)
           }}
-          title={preview.action.label}
+          {...previewTexts}
+          title={previewTexts?.title || preview.action.label}
           description={preview.result.summary}
           body={
             (blocked.length > 0 || runnable.length === 0) && (
@@ -392,13 +413,9 @@ export function BulkActionsToolbar<TData>({
       <ConfirmActionDialog
         open={!!pendingAction}
         onOpenChange={() => setPendingAction(null)}
-        title={ofRows(confirm?.title) || t('list.bulkConfirmTitle')}
-        description={ofRows(confirm?.description) || t('list.bulkConfirmDescription')}
-        confirmText={confirm?.confirmText}
-        cancelText={confirm?.cancelText}
-        icon={confirm?.icon}
-        iconColor={confirm?.iconColor}
-        subtitle={ofRows(confirm?.subtitle)}
+        {...pendingTexts}
+        title={pendingTexts?.title || t('list.bulkConfirmTitle')}
+        description={pendingTexts?.description || t('list.bulkConfirmDescription')}
         onConfirm={() => {
           if (pendingAction) void executeAction(pendingAction)
         }}

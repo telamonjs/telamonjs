@@ -229,7 +229,7 @@ of the item/row may return `msg()`.
 | --- | --- |
 | `headerConfig.stats.items[].label/value` | `value: v => msg('assets.total', { count: v.n })` |
 | `headerConfig.title/subtitle(item)` | |
-| `confirmDialog.title/description` | static or `row => msg(...)`; `BulkAction` likewise with `rows` |
+| `confirmDialog.title/description` | static or `row => msg(...)`; `BulkAction` likewise with `rows`, `confirmText` and `cancelText` too |
 | `ActionConfig.successMessage/errorMessage` | |
 | `list.toolbar.counterLabel` | a message using `{count}` receives it and drops the numeric prefix: `'{count, plural, one {# order} other {# orders}}'` |
 | `IOption.label`, `StatusOption.label` | resolved when the options load |

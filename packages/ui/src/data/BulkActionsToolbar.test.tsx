@@ -251,12 +251,21 @@ describe('BulkActionsToolbar', () => {
       expect(onClearSelection).not.toHaveBeenCalled()
     })
 
-    it('preview takes precedence over confirmDialog', async () => {
+    it('preview takes its texts and its icon from confirmDialog, with the rows that will run', async () => {
+      const n = vi.fn((rows: Invoice[]) => rows.map(r => r.number).join(' + '))
       const { pick } = renderToolbar([
         {
           id: 'pay',
           label: 'Mark as paid',
-          confirmDialog: { title: 'Legacy title', description: 'Legacy description' },
+          confirmDialog: {
+            title: rows => `Pay ${n(rows)}?`,
+            description: 'Not shown',
+            subtitle: rows => `${rows.length} invoices`,
+            icon: 'Wallet',
+            iconColor: 'green',
+            confirmText: rows => `Pay ${rows.length} invoices`,
+            cancelText: () => 'Not now',
+          },
           preview: blockCancelled,
           handler: vi.fn(),
         },
@@ -264,9 +273,50 @@ describe('BulkActionsToolbar', () => {
 
       await pick('Mark as paid')
 
-      const dialog = await screen.findByRole('alertdialog')
+      const dialog = await screen.findByRole('alertdialog', { name: /^Pay INV-001 \+ INV-003\?/ })
+      expect(dialog).toHaveTextContent('2 invoices')
       expect(dialog).toHaveTextContent('Mark 3 invoices as paid')
-      expect(dialog).not.toHaveTextContent('Legacy title')
+      expect(dialog).not.toHaveTextContent('Not shown')
+      expect(within(dialog).getByRole('button', { name: 'Pay 2 invoices' })).toBeEnabled()
+      expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeInTheDocument()
+      expect(dialog.querySelector('svg')).toBeInTheDocument()
+    })
+
+    it('preview with every row blocked: the functions of confirmDialog are not called', async () => {
+      const first = vi.fn((rows: Invoice[]) => rows[0].number)
+      const { pick } = renderToolbar(
+        [
+          {
+            id: 'pay',
+            label: 'Mark as paid',
+            confirmDialog: { title: first, confirmText: first, cancelText: 'Close' },
+            preview: blockCancelled,
+            handler: vi.fn(),
+          },
+        ],
+        { rows: [invoices[1]] }
+      )
+
+      await pick('Mark as paid')
+
+      const dialog = await screen.findByRole('alertdialog', { name: 'Mark as paid' })
+      expect(within(dialog).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeEnabled()
+      expect(first).not.toHaveBeenCalled()
+    })
+
+    it('confirmText and cancelText may be functions of the rows without a preview too', async () => {
+      const { user } = renderToolbar([
+        {
+          id: 'delete',
+          label: 'Delete',
+          confirmDialog: { title: 'Delete?', confirmText: rows => `Delete ${rows.length}`, cancelText: () => 'Keep' },
+          handler: vi.fn(),
+        },
+      ])
+      await user.click(screen.getByTestId('bulk-action-delete'))
+      expect(await screen.findByRole('button', { name: 'Delete 3' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Keep' })).toBeInTheDocument()
     })
 
     it('Undo calls undo(batchId, rows actually run) and toasts the outcome', async () => {

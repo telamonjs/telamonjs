@@ -395,8 +395,12 @@ const markPaid: BulkAction<Invoice> = {
   becomes an error toast and nothing runs). It opens a dialog with `summary` and the `blocked` rows
   with their reasons (named by `rowLabel`, or "Row N" by their position in the selection). Confirm
   runs `handler` with the selection **minus the blocked rows**; when every row is blocked, Confirm
-  is disabled and the dialog says why. `preview` takes precedence over `confirmDialog`: with both,
-  only the preview dialog shows.
+  is disabled and the dialog says why.
+- **`confirmDialog` with `preview`** dresses that same dialog: `title`, `subtitle`, `icon`, `iconColor`,
+  `confirmText` and `cancelText`, while `summary` takes the place of `description`. Texts may be functions of
+  the rows, `confirmText: rows => msg('proposals.accept', { count: rows.length })` for "Accept 2 proposals":
+  with a preview they get only the rows that will run, and are not called when every row is blocked.
+  Without `confirmDialog` the title is the action's `label`.
 - **`undo`** turns the success toast into "Done on N items" with an **Undo** button for a few
   seconds. Undo calls `undo(batchId, rows)` with the `batchId` the handler returned and the rows
   that actually ran, toasts the outcome, and refetches the list again. Without `undo`, the success
