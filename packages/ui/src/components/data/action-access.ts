@@ -1,4 +1,5 @@
-import type { ActionConfig } from '../../types/actions'
+import type { ActionConfig, TooltipConfig } from '../../types/actions'
+import type { I18nText } from '../../i18n/msg'
 import type { CrudConfig, CrudPermissions } from '../../types/crud'
 
 /**
@@ -26,6 +27,15 @@ export function actionGranted(
   const granted =
     userPermissions instanceof Set ? userPermissions : new Set(userPermissions)
   return required.some(perm => granted.has(perm))
+}
+
+/** The text of a `tooltip`, in any of its forms: what names an action without `label`. */
+export function tooltipLabel<TData>(
+  tooltip: ActionConfig<TData>['tooltip']
+): ActionConfig<TData>['label'] {
+  const textOf = (v: I18nText | TooltipConfig) =>
+    typeof v === 'object' && 'content' in v ? v.content : v
+  return typeof tooltip === 'function' ? row => textOf(tooltip(row)) : tooltip && textOf(tooltip)
 }
 
 const denyAll = (): boolean => false

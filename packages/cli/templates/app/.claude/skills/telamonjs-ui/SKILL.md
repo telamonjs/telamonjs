@@ -363,7 +363,9 @@ A list is not done with a plain title on a white dialog. Every module gets:
 - **A question before saving, for some values**: `dialogs.edit.confirmSave: (values, item) => ({ title, description }) | null`
   (`create`: the values alone), not a confirm inside the `mutationFn`.
 - **A row click opens `dialogs.view`** (a quick look): `ListPage` wires it whenever `dialogs.view` exists.
-  Edit and delete appear in the view's footer when the row allows them; do not add your own buttons.
+  Edit and delete appear in the view's footer when the row allows them; do not add your own buttons. A custom
+  row action goes there with `footer: 'start' | 'end'` ("Approve", "Print"), and `footerClose: 'desktop'` (or on
+  `DialogDefaultsProvider`) keeps "Close" when there is nothing to edit. Recent: check the `.d.ts`.
   `dialogs.create.submitActions` adds submit buttons ("Publish" with `values`, "Save and open" with `onSuccess`,
   "Save and new" with `keepOpen`): no second form and no `renderHeader` button for it.
   A link to a filled form is `?create=1&type=visit` with `dialogs.create.urlDefaults: ['type']`: name only fields the

@@ -10,7 +10,8 @@ import type {
 } from './view-dialog'
 import type { ViewPortalDialog as ViewPortalDialogType } from './view-portal-dialog'
 import { resolveDialogTitle } from './resolve-dialog-title'
-import { actionGranted, crudChecker, crudGranted } from '../data/action-access'
+import { actionGranted, crudChecker, crudGranted, tooltipLabel } from '../data/action-access'
+import type { PortalFooterAction } from './FooterActions'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 
 const logger = withComponent('CrudViewDialog')
@@ -42,6 +43,11 @@ export interface CrudViewDialogProps<TData> {
   urlParam?: string
   /** Previous/next buttons — see `ViewDialogProps.navigation` (a `ListPage` fills it) */
   navigation?: ViewDialogProps<DialogData<TData>>['navigation']
+  /**
+   * Row already in memory, under the fetched record for the functions of the row actions with
+   * `footer` (`actionsConfig.custom`)
+   */
+  row?: TData
   /** Footer actions of the classic ViewDialog (the portal variant takes `portal.footerActions`) */
   footer?: Pick<
     ViewDialogProps<DialogData<TData>>,
@@ -72,6 +78,7 @@ export function CrudViewDialog<TData>({
   onOpenChange,
   urlParam,
   navigation,
+  row,
   footer,
 }: CrudViewDialogProps<TData>) {
   const text = useText()
@@ -96,6 +103,31 @@ export function CrudViewDialog<TData>({
       'dialogs.view.portal and dialogs.view.renderContent are mutually exclusive — portal takes precedence'
     )
 
+  const actionsConfig = config.actionsConfig || undefined
+  // checked here, with the config's own checker
+  const granted = (actions: PortalFooterAction<DialogData<TData>>[] = []) =>
+    actions
+      .filter(action =>
+        actionGranted(
+          action.permission,
+          actionsConfig?.userPermissions,
+          crudChecker(config, providerCan)
+        )
+      )
+      .map(action => ({ ...action, permission: undefined }))
+  // `size` is the one of the row; the variant of the row too, when there is none
+  const rowActions = granted(
+    actionsConfig?.custom
+      ?.filter(action => action.footer)
+      .map(action => ({
+        ...action,
+        label: action.label ?? tooltipLabel(action.tooltip),
+        variant: action.variant ?? 'outline',
+        size: 'default',
+      }))
+  )
+  const onAfterAction = actionsConfig?.onAfterAction
+
   const common = {
     id,
     open,
@@ -111,6 +143,14 @@ export function CrudViewDialog<TData>({
     dialogHeight: view.dialogHeight,
     maximizable: view.maximizable,
     size: view.size || 'full',
+    footerClose: view.footerClose,
+    ...(rowActions.length > 0 && {
+      footerRow: row as DialogData<TData> | undefined,
+      onFooterAction: (actionId: string, record: DialogData<TData>, result?: unknown) =>
+        rowActions.some(action => action.id === actionId)
+          ? onAfterAction?.(actionId, record, result)
+          : undefined,
+    }),
     navigation,
   } as const
 
@@ -130,21 +170,13 @@ export function CrudViewDialog<TData>({
               ? view.portal.onSaveSection
               : undefined
           }
-          footerActions={view.portal.footerActions
-            ?.filter(action =>
-              actionGranted(
-                action.permission,
-                (config.actionsConfig || undefined)?.userPermissions,
-                crudChecker(config, providerCan)
-              )
-            )
-            // checked here, with the config's own checker
-            .map(action => ({ ...action, permission: undefined }))}
+          footerActions={[...granted(view.portal.footerActions), ...rowActions]}
         />
       ) : (
         <ViewDialog<DialogData<TData>>
           {...common}
           renderContent={view.renderContent!}
+          footerActions={rowActions}
           {...footer}
         />
       )}

@@ -16,6 +16,7 @@ import {
   actionEnabled,
   actionGranted,
   actionVisible,
+  tooltipLabel,
 } from '../../components/data/action-access'
 import { DialogParamsContext } from '../../hooks/leave-guard'
 import type { DialogUrlParams } from './useDialogUrlSync'
@@ -31,7 +32,7 @@ import type {
   FormSection,
   FormActionResult,
 } from '../../components/forms/AdminForm'
-import type { ActionConfig, DataTableActionsConfig, TooltipConfig } from '../../types/actions'
+import type { ActionConfig, DataTableActionsConfig } from '../../types/actions'
 import type {
   CrudConfigWithAnyForm,
   CrudPermissions,
@@ -69,6 +70,8 @@ interface ListPageDialogsProps<TData> {
   formSections: FormSection[]
   /** Normalized actionsConfig (false already mapped to undefined) */
   actionsConfig: DataTableActionsConfig<TData> | undefined
+  /** What runs after an action of a row: the app's callback and the refresh of the list */
+  onAfterAction?: DataTableActionsConfig<TData>['onAfterAction']
   // EditDialog
   editDialogOpen: boolean
   setEditDialogOpen: (open: boolean) => void
@@ -121,6 +124,7 @@ export function ListPageDialogs<TData>({
   permissions,
   formSections,
   actionsConfig,
+  onAfterAction,
   editDialogOpen,
   setEditDialogOpen,
   selectedEntityId,
@@ -180,15 +184,8 @@ export function ListPageDialogs<TData>({
     typeof v === 'function'
       ? (item: DialogData) => text(v(item)) ?? ''
       : text(v)
-  const tooltipCfg = deleteCfg?.tooltip
-  const tooltipText = (v: I18nText | TooltipConfig) =>
-    typeof v === 'object' && 'content' in v ? v.content : v
-  const deleteTooltip =
-    typeof tooltipCfg === 'function'
-      ? (item: TData) => tooltipText(tooltipCfg(item))
-      : tooltipCfg && tooltipText(tooltipCfg)
   const deleteViewProps = {
-    deleteLabel: resolveItemText(deleteCfg?.label ?? deleteTooltip),
+    deleteLabel: resolveItemText(deleteCfg?.label ?? tooltipLabel(deleteCfg?.tooltip)),
     deleteIcon: deleteCfg?.icon as
       | ComponentType<{ className?: string }>
       | undefined,
@@ -285,7 +282,14 @@ export function ListPageDialogs<TData>({
         {/* ViewDialog / ViewPortalDialog (integrated modal for view action) */}
         {dialogs?.view && mutations && viewMounted && (
           <CrudViewDialog<TData>
-            config={{ dialogs, mutations, form, permissions, actionsConfig }}
+            config={{
+              dialogs,
+              mutations,
+              form,
+              permissions,
+              actionsConfig: actionsConfig && { ...actionsConfig, onAfterAction },
+            }}
+            row={selectedViewRow}
             id={selectedViewEntityId}
             open={viewDialogOpen}
             onOpenChange={setViewDialogOpen}

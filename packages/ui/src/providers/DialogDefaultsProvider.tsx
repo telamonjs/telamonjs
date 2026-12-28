@@ -70,6 +70,14 @@ export interface DialogDefaultsProviderProps {
    * @default 'beside'
    */
   headerStatsPosition?: NonNullable<HeaderStatsConfig['position']>
+  /**
+   * "Close" in the footer of every view dialog (`ViewDialog`, `ViewPortalDialog`). `true`: always,
+   * even with nothing to edit or delete, on a phone too; `'desktop'`: the same, but on a phone only
+   * the close button of the header; `false`: on a desktop, beside Edit and Delete, and no footer
+   * without them. A dialog's own `footerClose` wins; a nested provider without it keeps the outer one's.
+   * @default false
+   */
+  footerClose?: boolean | 'desktop'
   children: ReactNode
 }
 
@@ -85,6 +93,7 @@ interface DialogDefaults {
   confirmHeader: 'plain' | 'tinted'
   boxedSwitches: boolean
   headerLook: HeaderLook
+  footerClose: boolean | 'desktop'
 }
 
 const DialogDefaultsContext = createContext<DialogDefaults>({
@@ -93,6 +102,7 @@ const DialogDefaultsContext = createContext<DialogDefaults>({
   confirmHeader: 'plain',
   boxedSwitches: false,
   headerLook: { iconStyle: 'circle', statsPosition: 'beside' },
+  footerClose: false,
 })
 
 /**
@@ -116,6 +126,7 @@ export function DialogDefaultsProvider({
   boxedSwitches,
   headerIconStyle,
   headerStatsPosition,
+  footerClose,
   children,
 }: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
@@ -125,6 +136,7 @@ export function DialogDefaultsProvider({
   const boxed = boxedSwitches ?? outer.boxedSwitches
   const iconStyle = headerIconStyle ?? outer.headerLook.iconStyle
   const statsPosition = headerStatsPosition ?? outer.headerLook.statsPosition
+  const close = footerClose ?? outer.footerClose
   const value = useMemo(
     () => ({
       headerActions,
@@ -133,8 +145,9 @@ export function DialogDefaultsProvider({
       confirmHeader: confirm,
       boxedSwitches: boxed,
       headerLook: { iconStyle, statsPosition },
+      footerClose: close,
     }),
-    [headerActions, mode, icons, confirm, boxed, iconStyle, statsPosition]
+    [headerActions, mode, icons, confirm, boxed, iconStyle, statsPosition, close]
   )
   return (
     <DialogDefaultsContext.Provider value={value}>
@@ -172,6 +185,17 @@ export function useTintedConfirm(): boolean {
 // eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
 export function useBoxedSwitches(): boolean {
   return useContext(DialogDefaultsContext).boxedSwitches
+}
+
+/**
+ * Whether the footer of a view dialog always has "Close": its own `footerClose`, else the app's.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useFooterClose(own: boolean | 'desktop' | undefined): boolean | 'desktop' {
+  const { footerClose } = useContext(DialogDefaultsContext)
+  return own ?? footerClose
 }
 
 /**

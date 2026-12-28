@@ -286,6 +286,14 @@ export interface CustomAction<TData = any> extends ActionConfig<TData> {
    * on the cards of `list.mobile: 'cards'`.
    */
   position?: 'before' | 'after' | 'dropdown'
+  /**
+   * Also a button in the footer of the view dialog (`dialogs.view`, with `portal` too): at the left,
+   * after Delete (`'start'`), or at the right, before Edit (`'end'`). It follows the same `permission`,
+   * `visible`, `enabled`, `tooltip` and `confirmDialog`, and refreshes the list and the record. The
+   * functions get the record of the dialog over the row of the list. Without a `label`, the text is
+   * the `tooltip`. Default: not in the dialog.
+   */
+  footer?: 'start' | 'end'
 }
 
 /**

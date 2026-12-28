@@ -773,6 +773,13 @@ export interface DialogConfig<T> {
    * @default false
    */
   navigation?: boolean
+  /**
+   * View only: "Close" in the footer. `true`: always, even with nothing to edit or delete, on a
+   * phone too; `'desktop'`: the same, but on a phone only the close button of the header; `false`:
+   * on a desktop, beside the other buttons, and no footer without them. Default: the app's
+   * (`DialogDefaultsProvider`), else `false`.
+   */
+  footerClose?: boolean | 'desktop'
   /** Custom render function for dialog content */
   renderContent?: (item: T) => React.ReactNode
   /** Label of the submit button, create and edit only. Default: localized "Create" / "Save" */
@@ -886,7 +893,7 @@ export interface DialogConfig<T> {
     ) => Promise<FormActionResult>
     /**
      * The record's main actions, in a fixed footer: row actions (`visible`, `permission`,
-     * `confirmDialog`…) — see `ViewPortalDialogProps.footerActions`.
+     * `confirmDialog`…), after which come those of `actionsConfig.custom` with `footer` — see `ViewPortalDialogProps.footerActions`.
      */
     footerActions?: PortalFooterAction<T>[]
   }

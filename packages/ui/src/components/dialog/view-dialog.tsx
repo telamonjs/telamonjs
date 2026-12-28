@@ -32,7 +32,16 @@ import { CrudDialogShell } from './CrudDialogShell'
 import { RecordHeader } from './RecordHeader'
 import type { ViewDialogNavigation } from './DialogNavigation'
 import { useMobileFrame } from './mobile-fullscreen'
-import type { HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
+import { useFooterClose, type HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
+import { usePermissionChecker } from '../../providers/PermissionsProvider'
+import type { DataTableActionsConfig } from '../../types/actions'
+import {
+  PHONE_FOOTER_ROW,
+  footerActionsOf,
+  footerButtons,
+  type PortalFooterAction,
+} from './FooterActions'
+import { mergeUnder } from './merge-under'
 
 export interface ViewDialogProps<T extends Record<string, unknown>> {
   /** Entity ID to view (null when dialog is closed) */
@@ -160,6 +169,29 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
    */
   navigation?: ViewDialogNavigation
   /**
+   * "Close" in the footer. `true`: always, even with nothing to edit or delete, on a phone too;
+   * `'desktop'`: the same, but on a phone only the close button of the header; `false`: on a desktop,
+   * beside the other buttons, and no footer without them. Default: the app's
+   * (`DialogDefaultsProvider`), else `false`.
+   */
+  footerClose?: boolean | 'desktop'
+  /**
+   * Actions of the record in the footer: the actions of a row (`visible`, `enabled`, `permission`,
+   * `confirmDialog`…), at the right, or at the left with `footer: 'start'`. The record is read again
+   * after one succeeds. A `ListPage` fills it with the `actionsConfig.custom` that have `footer`.
+   */
+  footerActions?: PortalFooterAction<T>[]
+  /**
+   * The row of the list, under the record for the functions of `footerActions`.
+   * @internal
+   */
+  footerRow?: T
+  /**
+   * After one of `footerActions` succeeds.
+   * @internal
+   */
+  onFooterAction?: DataTableActionsConfig<T>['onAfterAction']
+  /**
    * Instead of `renderContent`: stays mounted when `navigation` goes to another record.
    * `id` is the one of the record on screen, `guard` asks about unsaved changes. Used by `ViewPortalDialog`.
    * @internal
@@ -171,10 +203,14 @@ export interface ViewDialogProps<T extends Record<string, unknown>> {
   ) => React.ReactNode
   /**
    * Footer instead of the Close/Edit/Delete one, once the record is loaded (`null`: none).
-   * `refresh` reads the record again. Used by `ViewPortalDialog` (`footerActions`).
+   * `close` is the "Close" button when `footerClose` asks for it. Used by `ViewPortalDialog`.
    * @internal
    */
-  renderFooter?: (item: T, refresh: () => void) => React.ReactNode
+  renderFooter?: (footer: {
+    item: T
+    close: React.ReactNode
+    onDone: DataTableActionsConfig<T>['onAfterAction']
+  }) => React.ReactNode
 }
 
 /**
@@ -252,8 +288,14 @@ export function ViewDialog<T extends Record<string, unknown>>({
   deleteIcon: DeleteIcon = Trash2,
   navigation,
   renderBody,
+  footerClose,
+  footerActions,
+  footerRow,
+  onFooterAction,
   renderFooter: customFooter,
 }: ViewDialogProps<T>) {
+  const can = usePermissionChecker()
+  const closeInFooter = useFooterClose(footerClose)
   const t = useTelamonjsT()
   const guard = useDialogGuard(urlParam)
   // Same rule as CrudDialogShell: full screen on a phone unless forced
@@ -368,10 +410,29 @@ export function ViewDialog<T extends Record<string, unknown>>({
 
   // Render footer with actions
   const renderFooter = () => {
+    const alwaysClose = isMobile ? closeInFooter === true : closeInFooter !== false
+    const closeButton = (
+      <Button
+        variant='outline'
+        onClick={() => handleOpenChange(false)}
+        data-testid='view-dialog-close-button'
+        className={cn(isMobile && 'h-11 flex-1')}
+      >
+        <X className='mr-2 h-4 w-4' />
+        {t('common.close')}
+      </Button>
+    )
+    const onDone: DataTableActionsConfig<T>['onAfterAction'] = (...args) => {
+      refetchSilent()
+      return onFooterAction?.(...args)
+    }
+    const record = data && !error ? (mergeUnder(footerRow, data) ?? data) : null
     if (customFooter)
-      return data && !error ? customFooter(data, refetchSilent) : null
-    // Only render if at least one action is provided
-    if (!showDelete && !showEdit) {
+      return record && customFooter({ item: record, close: alwaysClose && closeButton, onDone })
+    const { start, end } = footerActionsOf(footerActions, record, can)
+    const buttons = (actions: typeof start) => record && footerButtons(actions, record, onDone)
+    const hasActions = start.length + end.length > 0
+    if (!showDelete && !showEdit && !hasActions && !alwaysClose) {
       return null
     }
 
@@ -393,8 +454,14 @@ export function ViewDialog<T extends Record<string, unknown>>({
           isMobile ? 'gap-2 px-4 py-3' : 'flex-wrap justify-between gap-2 px-6 py-4'
         )}
       >
-        {/* Delete button (left) */}
-        <div className={cn(isMobile && !showDelete && 'hidden')}>
+        {/* Delete button (left) and, on a desktop, the actions with `footer: 'start'` */}
+        <div
+          className={cn(
+            isMobile && !showDelete && 'hidden',
+            isMobile && hasActions && 'self-start',
+            !isMobile && start.length > 0 && 'flex flex-wrap gap-2'
+          )}
+        >
           {showDelete ? (
             <>
               <Button
@@ -445,21 +512,21 @@ export function ViewDialog<T extends Record<string, unknown>>({
           ) : (
             <div />
           )}
+          {!isMobile && buttons(start)}
         </div>
 
-        {/* Close and Edit buttons (right). No Close on a phone: the header's
-            close button and Esc/back do it. */}
-        <div className={cn('flex gap-2', isMobile && 'flex-1')}>
-          {!isMobile && (
-            <Button
-              variant='outline'
-              onClick={() => handleOpenChange(false)}
-              data-testid='view-dialog-close-button'
-            >
-              <X className='mr-2 h-4 w-4' />
-              {t('common.close')}
-            </Button>
+        {/* Close, the actions and Edit (right). No Close on a phone, unless `footerClose`
+            says so: the header's close button and Esc/back do it. */}
+        <div
+          className={cn(
+            'flex gap-2',
+            isMobile && 'flex-1',
+            hasActions && ['min-w-0 flex-wrap', isMobile ? PHONE_FOOTER_ROW : 'ml-auto justify-end']
           )}
+        >
+          {isMobile && buttons(start)}
+          {(!isMobile || alwaysClose) && closeButton}
+          {buttons(end)}
           {showEdit && (
             <Button
               onClick={handleEdit}

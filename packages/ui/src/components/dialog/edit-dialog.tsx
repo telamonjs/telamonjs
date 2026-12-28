@@ -29,6 +29,7 @@ import { formHeaderConfig } from './form-header-config'
 import { useRecordTitle } from './resolve-dialog-title'
 import { lockSectionFields } from './lock-section-fields'
 import { DialogGuardScope } from './DialogGuardScope'
+import { mergeUnder } from './merge-under'
 import { CrudDialogShell } from './CrudDialogShell'
 import { RecordHeader } from './RecordHeader'
 
@@ -189,19 +190,6 @@ export interface EditDialogProps<T extends Record<string, unknown>> {
     values: Record<string, unknown>
     setValue: (name: string, value: unknown) => void
   }) => void | Promise<void>
-}
-
-/** `top` over `base`, skipping keys `top` leaves `undefined`. */
-function mergeUnder<T extends Record<string, unknown>>(
-  base: T | undefined,
-  top: T | undefined
-): T | undefined {
-  if (!base || !top) return top ?? base
-  const merged: Record<string, unknown> = { ...base }
-  for (const [key, value] of Object.entries(top)) {
-    if (value !== undefined) merged[key] = value
-  }
-  return merged as T
 }
 
 /**

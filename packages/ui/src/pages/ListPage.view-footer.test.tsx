@@ -87,6 +87,9 @@ type Footer = {
   canEdit?: (item: User) => boolean
   onDelete?: () => Promise<void>
   canDelete?: (item: User) => boolean
+  footerActions?: { id: string }[]
+  footerRow?: User
+  onFooterAction?: (id: string, record: User, result?: unknown) => Promise<void>
 }
 const viewProps = (): Footer =>
   viewDialogSpy.mock.calls.at(-1)?.[0] ?? { open: false }
@@ -212,6 +215,32 @@ describe('ListPage - view dialog footer follows the row actions', () => {
     expect(canEdit(FETCHED)).toBe(true)
     expect(canEdit({ id: '42', name: 'Bloqueada' })).toBe(false)
     expect(viewProps().canDelete?.(FETCHED)).toBe(false)
+  })
+
+  it('a custom action with `footer` goes with the row, and refreshes the list as from the row', async () => {
+    const rows = [{ id: '42', name: 'Bob' }]
+    const onAfterAction = vi.fn()
+    const config = makeConfig(
+      {
+        custom: [
+          { id: 'invite', label: 'Invite', footer: 'end' },
+          { id: 'reset', label: 'Reset' },
+        ],
+        onAfterAction,
+      },
+      rows
+    )
+    await openView(config)
+    await waitFor(() => expect(viewProps().footerRow).toEqual(rows[0]))
+    expect(viewProps().footerActions?.map(a => a.id)).toEqual(['invite'])
+
+    const queryFn = vi.mocked(config.query.queryFn)
+    const before = queryFn.mock.calls.length
+    await act(() => viewProps().onFooterAction!('invite', FETCHED, { success: false }))
+    expect(queryFn).toHaveBeenCalledTimes(before)
+    await act(() => viewProps().onFooterAction!('invite', FETCHED))
+    expect(queryFn.mock.calls.length).toBeGreaterThan(before)
+    expect(onAfterAction).toHaveBeenLastCalledWith('invite', FETCHED, undefined)
   })
 
   it('footer Edit still hands over to the edit dialog', async () => {

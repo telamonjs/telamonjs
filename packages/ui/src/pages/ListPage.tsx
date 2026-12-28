@@ -656,6 +656,7 @@ export function ListPage<TData>({
         permissions={config.permissions}
         formSections={formSections}
         actionsConfig={actionsConfig}
+        onAfterAction={finalActionsConfig?.onAfterAction}
         editDialogOpen={editDialogOpen}
         setEditDialogOpen={setEditDialogOpen}
         selectedEntityId={selectedEntityId}

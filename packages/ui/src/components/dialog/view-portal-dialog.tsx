@@ -16,10 +16,14 @@ import { pickSectionValidation } from '../../utils/form-validation'
 import type { UseUnsavedChangesGuardReturn } from '../../hooks/useUnsavedChangesGuard'
 import { useRecordRefresh } from '../../contexts/RecordRefreshContext'
 import { Button } from '../../ui/button'
-import { ActionButton } from '../data/DataTableActions'
-import { actionGranted, actionVisible } from '../data/action-access'
+import { cn } from '../../utils'
+import {
+  PHONE_FOOTER_ROW,
+  footerActionsOf,
+  footerButtons,
+  type PortalFooterAction,
+} from './FooterActions'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
-import type { CustomAction } from '../../types/actions'
 import { resolvedHeaderActions, useHeaderActionsResolver, type HeaderActionsOverride } from '../../providers/DialogDefaultsProvider'
 
 /** Config that turns a `ViewPortalSection` editable inline. */
@@ -73,15 +77,15 @@ export interface ViewPortalDialogProps<T extends Record<string, unknown>>
   buttonIcons?: boolean
   /**
    * The main actions of the record, in a fixed footer at the right: the actions of a row
-   * (`visible`, `enabled`, `permission`, `confirmDialog`…). The record is read again after one
-   * succeeds. No footer without an action to show, nor while a section is being edited.
+   * (`visible`, `enabled`, `permission`, `confirmDialog`…), or at the left with `footer: 'start'`.
+   * The record is read again after one succeeds. No footer without an action to
+   * show (nor `footerClose`), nor while a section is being edited.
    * Secondary and destructive ones belong in the header (`headerConfig.actions`).
    */
   footerActions?: PortalFooterAction<T>[]
 }
 
-/** An action of the footer of a `ViewPortalDialog`: a row action, without `position`. */
-export type PortalFooterAction<T> = Omit<CustomAction<T>, 'position'>
+export type { PortalFooterAction }
 
 function flattenFields(fields: FormField[] | FormField[][]): FormField[] {
   return Array.isArray(fields[0])
@@ -369,29 +373,21 @@ export function ViewPortalDialog<T extends Record<string, unknown>>({
       go()
     })
 
-  const renderFooter = (item: T, refresh: () => void) => {
-    const shown = (footerActions ?? []).filter(
-      action =>
-        actionGranted(action.permission, undefined, undefined, can) && actionVisible(action, item)
-    )
-    if (editingSection || shown.length === 0) return null
+  const renderFooter: ViewDialogProps<T>['renderFooter'] = ({ item, close, onDone }) => {
+    const { start, end } = footerActionsOf(footerActions, item, can)
+    if (editingSection || (start.length + end.length === 0 && !close)) return null
     return (
       <div
         data-slot='portal-footer'
-        // Phone: equal buttons that share the row while their labels fit, and go to another line when
-        // they do not (a disabled one with a tooltip sits in a span)
-        className='flex shrink-0 flex-wrap justify-end gap-2 border-t bg-muted/50 px-4 py-3 max-md:[&>*]:max-w-full max-md:[&>*]:flex-1 max-md:[&_button>span]:truncate max-md:[&_button]:h-11 max-md:[&_button]:w-full md:px-6'
+        className={cn(
+          'flex shrink-0 flex-wrap justify-end gap-2 border-t bg-muted/50 px-4 py-3 md:px-6',
+          PHONE_FOOTER_ROW
+        )}
       >
-        {shown.map(action => (
-          // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- ActionButton names its own Button (see DataTableActions)
-          <ActionButton
-            key={action.id}
-            action={{ variant: 'default', size: 'default', ...action }}
-            row={item as T & { id: string }}
-            actionId={action.id}
-            onActionComplete={refresh}
-          />
-        ))}
+        {footerButtons(start, item, onDone)}
+        {start.length > 0 && <div aria-hidden='true' className='flex-1 max-md:hidden' />}
+        {close}
+        {footerButtons(end, item, onDone)}
       </div>
     )
   }
