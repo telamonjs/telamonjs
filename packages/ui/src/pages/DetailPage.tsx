@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -116,7 +116,14 @@ export function DetailPage({
   const t = useTelamonjsT()
   const text = useText()
   const format = useFormat()
-  const [copiedField, setCopiedField] = useState<string | null>(null)
+  // An object: copying the same field again starts the 2 s again
+  const [copied, setCopied] = useState<{ field: string } | null>(null)
+  const copiedField = copied?.field
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(null), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
   const [showSensitive, setShowSensitive] = useState(false)
 
   const handleBack = () => {
@@ -130,8 +137,7 @@ export function DetailPage({
   const copyToClipboard = async (value: string, fieldLabel: string) => {
     try {
       await navigator.clipboard.writeText(value)
-      setCopiedField(fieldLabel)
-      setTimeout(() => setCopiedField(null), 2000)
+      setCopied({ field: fieldLabel })
     } catch (err) {
       logger.error('Failed to copy text to clipboard', {
         error: err instanceof Error ? err.message : String(err),

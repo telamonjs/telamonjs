@@ -103,6 +103,8 @@ export const MultiSelect = forwardRef<ControllerRenderProps, MultiSelectProps>(
     const [data, setData] = useState<ResolvedOption[]>([])
     const [error, setError] = useState<string | null>(null)
     const [announceMessage, setAnnounceMessage] = useState('')
+    // An object: the same message twice is announced twice
+    const [toAnnounce, setToAnnounce] = useState<{ message: string } | null>(null)
     const [isCreating, setIsCreating] = useState(false)
     // `data` is the result of loadOptions(search) — it goes away when the user
     // types in the search box. The trigger needs the labels of what is selected,
@@ -128,8 +130,13 @@ export const MultiSelect = forwardRef<ControllerRenderProps, MultiSelectProps>(
 
     const announce = (message: string) => {
       setAnnounceMessage('')
-      setTimeout(() => setAnnounceMessage(message), 100)
+      setToAnnounce({ message })
     }
+    useEffect(() => {
+      if (!toAnnounce) return
+      const timer = setTimeout(() => setAnnounceMessage(toAnnounce.message), 100)
+      return () => clearTimeout(timer)
+    }, [toAnnounce])
 
     // O(1) per option instead of scanning the selection for each one.
     const selectedSet = new Set(selectedValues)

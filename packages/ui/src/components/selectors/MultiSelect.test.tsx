@@ -10,7 +10,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '../../test/test-utils'
 // test-utils shadows RTL's waitFor with a sleep(ms) helper (its callback never
 // runs) — the cascade tests below need the real one.
-import { waitFor as waitForReal, within } from '@testing-library/react'
+import { fireEvent, waitFor as waitForReal, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useForm, FieldValues, FormProvider } from 'react-hook-form'
 import { MultiSelect } from './MultiSelect'
@@ -235,6 +235,21 @@ describe('MultiSelect (async search)', () => {
         { timeout: 2000 }
       )
     })
+  })
+
+  it('leaves no timer behind when it unmounts before the announcement', () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(<Harness loadOptions={async () => OPTIONS} />)
+      const trigger = screen.getByRole('combobox')
+      const before = vi.getTimerCount()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      expect(vi.getTimerCount()).toBeGreaterThan(before)
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // The 'search filters and the selected item's label disappears' case is not testable here:
