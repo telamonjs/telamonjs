@@ -29,7 +29,7 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react'
-import { Button } from '../../ui/button'
+import { Button, buttonVariants } from '../../ui/button'
 import { Progress } from '../../ui/progress'
 import { cn } from '../../utils'
 import { logger } from '../../utils/logger'
@@ -55,8 +55,13 @@ export interface FileUploadProps {
   disabled?: boolean
   /** Allow multiple files */
   multiple?: boolean
-  /** Show preview */
+  /** Show preview (the full look only: the compact one has the names, and no pictures) */
   showPreview?: boolean
+  /**
+   * One line, for a form with little room: a button, the file's name, its progress and the X that removes it.
+   * A file can still be dropped on it, and the rules and errors are the same
+   */
+  compact?: boolean
   /**
    * Replaces the helper text of the drop zone (accepted types, size limit, file
    * count); `false` hides it. Default: that text, from the props above
@@ -305,6 +310,50 @@ function FilePreview({
   )
 }
 
+/** A file of the compact look: one line, and one more only for its error */
+function FileLine({ file, onRemove, disabled }: { file: FileItem; onRemove: () => void; disabled?: boolean }) {
+  const t = useTelamonjsT()
+  const existing = 'isExisting' in file
+  const { progress, error, uploaded } = existing ? ({} as FileWithPreview) : file
+  const sending = progress !== undefined && progress < 100 && !error
+  const [Icon, color, status] = error
+    ? [AlertCircle, 'text-red-600 dark:text-red-300']
+    : existing
+      ? [Check, 'text-blue-600 dark:text-blue-300', t('form.fileOnServer')]
+      : uploaded
+        ? [Check, 'text-green-600 dark:text-green-300', t('form.uploaded')]
+        : [FileIcon, 'text-muted-foreground', progress === undefined ? t('form.fileSelected') : undefined]
+
+  return (
+    <div className='flex min-h-10 min-w-0 flex-1 items-center gap-2 pl-3'>
+      <span title={status} className={cn('shrink-0', color)}>
+        <Icon className='h-4 w-4' />
+        {status && <span className='sr-only'>{status}</span>}
+      </span>
+      <div className='min-w-0 flex-1 py-1'>
+        <p className='truncate text-sm' title={file.name}>
+          {file.name}
+        </p>
+        {sending && <Progress value={progress} aria-label={file.name} className='mt-0.5 h-1' />}
+        {error && <p className='break-words text-xs text-red-600 dark:text-red-300'>{error}</p>}
+      </div>
+      <span className='shrink-0 text-xs tabular-nums text-muted-foreground'>
+        {sending ? `${progress}%` : file.size !== undefined && formatFileSize(file.size)}
+      </span>
+      <Button
+        type='button'
+        variant='ghost'
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={`${t('form.removeFile')}: ${file.name}`}
+        className='h-10 w-10 shrink-0 p-0 text-muted-foreground'
+      >
+        <X className='h-4 w-4' />
+      </Button>
+    </div>
+  )
+}
+
 // Module-level default: a fresh `[]` per render defeated the prevValue check
 // below (adjust-state-during-render) and could loop.
 const EMPTY_VALUE: string[] = []
@@ -318,6 +367,7 @@ export function FileUpload({
   disabled = false,
   multiple = true,
   showPreview = true,
+  compact = false,
   hint,
   className,
   error,
@@ -385,7 +435,7 @@ export function FileUpload({
         const fileWithPreview = file as FileWithPreview
 
         // Create preview for images
-        if (file.type.startsWith('image/') && showPreview) {
+        if (file.type.startsWith('image/') && showPreview && !compact) {
           fileWithPreview.preview = URL.createObjectURL(file)
         }
 
@@ -504,6 +554,7 @@ export function FileUpload({
       files,
       maxFiles,
       showPreview,
+      compact,
       onChange,
       uploadEndpoint,
       uploadParams,
@@ -594,23 +645,94 @@ export function FileUpload({
     }
   }
 
+  const dropTarget = { onDrop: handleDrop, onDragOver: handleDragOver, onDragLeave: handleDragLeave }
+  const typesAndLimit =
+    (accepted ? t('form.acceptedExtensions', { accept: accepted }) : t('form.anyFileType')) +
+    (maxSize > 0 && maxSize < NO_LIMIT ? ` • ${t('form.uploadLimit', { size: formatFileSize(maxSize) })}` : '')
+  const count = multiple ? t('form.maxFiles', { count: maxFiles }) : t('form.singleFileOnly')
+  const ownHint = isMessageRef(hint) ? text(hint) : hint
+
+  const errorLine = (validationError || error) && (
+    <div className='flex items-center gap-2 text-sm text-red-600 dark:text-red-300'>
+      <AlertCircle className='h-4 w-4' />
+      {validationError || error}
+    </div>
+  )
+  const fileInput = (name: string) => (
+    <input
+      ref={fileInputRef}
+      type='file'
+      accept={accept}
+      multiple={multiple}
+      onChange={handleFileSelect}
+      disabled={disabled}
+      className='sr-only'
+      aria-label={name}
+      aria-describedby={describedBy}
+    />
+  )
+
+  if (compact) {
+    const lines = files.map((file, index) => (
+      <FileLine key={`${index}-${file.name}`} file={file} onRemove={() => handleRemoveFile(index)} disabled={disabled} />
+    ))
+    const dragging = isDragging && !disabled
+    const only = lines.length === 1 && !dragging
+    const choose = t('form.selectFile')
+    const rules = multiple ? `${typesAndLimit} • ${count}` : typesAndLimit
+    return (
+      <div className={cn('space-y-2', className)}>
+        {errorLine}
+        <div
+          {...dropTarget}
+          data-testid='file-upload-compact'
+          className={cn(
+            'divide-y rounded-md border border-input bg-background transition-colors',
+            dragging && 'border-primary bg-primary/5',
+            (validationError || error) && 'border-red-500'
+          )}
+        >
+          <div className='flex min-w-0'>
+            {/* The label of the input is the button: one tab stop, and the browser opens the files */}
+            <label
+              title={only ? choose : undefined}
+              className={cn(
+                buttonVariants({ variant: 'ghost' }),
+                'relative h-auto min-h-10 shrink-0 cursor-pointer gap-2 rounded-r-none border-r px-3',
+                'focus-within:ring-2 focus-within:ring-ring',
+                disabled && 'pointer-events-none opacity-50'
+              )}
+            >
+              <Upload className='h-4 w-4' />
+              {/* The file takes the room of the text */}
+              {!only && choose}
+              {fileInput(ariaLabel ? `${ariaLabel}: ${choose}` : choose)}
+            </label>
+            {only ? (
+              lines
+            ) : (
+              <div className='flex min-w-0 flex-1 items-center px-3 text-xs text-muted-foreground'>
+                <div className='line-clamp-2 break-words' title={hint === undefined ? rules : undefined}>
+                  {dragging ? t('form.dropHere') : hint === undefined ? rules : ownHint}
+                </div>
+              </div>
+            )}
+          </div>
+          {!only && lines}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={cn('space-y-2', className)}>
-      {/* Error Message (top, full width) */}
-      {(validationError || error) && (
-        <div className='flex items-center gap-2 text-sm text-red-600 dark:text-red-300'>
-          <AlertCircle className='h-4 w-4' />
-          {validationError || error}
-        </div>
-      )}
+      {errorLine}
 
       {/* Drop zone and files side by side, or one above the other where each would get less than 14rem */}
       <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4'>
         {/* Left Column: Drop Zone */}
         <div
-          onDrop={handleDrop}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
+          {...dropTarget}
           onClick={handleClick}
           className={cn(
             'relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors',
@@ -629,41 +751,20 @@ export function FileUpload({
             </p>
             {hint === undefined ? (
               <>
-                <p className='mt-1 break-words text-xs text-muted-foreground'>
-                  {accepted
-                    ? t('form.acceptedExtensions', { accept: accepted })
-                    : t('form.anyFileType')}
-                  {maxSize > 0 &&
-                    maxSize < NO_LIMIT &&
-                    ` • ${t('form.uploadLimit', { size: formatFileSize(maxSize) })}`}
-                </p>
-                <p className='text-xs text-muted-foreground'>
-                  {multiple
-                    ? t('form.maxFiles', { count: maxFiles })
-                    : t('form.singleFileOnly')}
-                </p>
+                <p className='mt-1 break-words text-xs text-muted-foreground'>{typesAndLimit}</p>
+                <p className='text-xs text-muted-foreground'>{count}</p>
               </>
             ) : (
               hint !== false &&
               hint !== null && (
                 <div className='mt-1 break-words text-xs text-muted-foreground'>
-                  {isMessageRef(hint) ? text(hint) : hint}
+                  {ownHint}
                 </div>
               )
             )}
           </div>
 
-          <input
-            ref={fileInputRef}
-            type='file'
-            accept={accept}
-            multiple={multiple}
-            onChange={handleFileSelect}
-            disabled={disabled}
-            className='sr-only'
-            aria-label={ariaLabel ?? t('form.selectFile')}
-            aria-describedby={describedBy}
-          />
+          {fileInput(ariaLabel ?? t('form.selectFile'))}
         </div>
 
         {/* Right Column: File List/Preview */}

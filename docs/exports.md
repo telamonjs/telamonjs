@@ -198,6 +198,7 @@ Runtime:
 - `LocaleSwitcher` — deprecated here, import from `@telamonjs/ui/i18n`
 - `MobileCard`
 - `ModernSidebar`
+- `MonthInput`
 - `Msg` — deprecated here, import from `@telamonjs/ui/i18n`
 - `MultiSelect`
 - `PageContent`
@@ -590,6 +591,7 @@ Types:
 - `MessageRef` (type) — deprecated here, import from `@telamonjs/ui/i18n`
 - `ModernSidebarProps` (type)
 - `ModuleMetadata` (type)
+- `MonthInputProps` (type)
 - `MutationConfig` (type)
 - `MutationsConfig` (type)
 - `NavigationArea` (type)

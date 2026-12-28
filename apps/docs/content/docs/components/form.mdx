@@ -162,6 +162,18 @@ The text under the drop zone comes from `accept` (MIME types are written as exte
 <FileUpload value={files} onChange={setFiles} accept='application/pdf' hint='One PDF, signed' />
 ```
 
+#### In one line (`compact`)
+
+`compact` changes the drop zone for one line as high as an input: a button, the name of the file, its progress and
+the X that removes it. The rules, the errors and the other props are the same, and a file can still be dropped on it.
+With `multiple`, each file has its line under the button. There are no pictures: `showPreview` is for the full look.
+
+```tsx
+<FileUpload compact value={files} onChange={setFiles} accept='.pdf' maxFiles={1} multiple={false} />
+// in a form
+{ name: 'contract', label: 'Contract', type: 'fileupload', compact: true, accept: '.pdf' }
+```
+
 #### Direct-to-storage uploads (`FileUpload`)
 
 For large files, the `FileUpload` component can send each file straight to an S3-compatible bucket (AWS S3, MinIO, R2) as a multipart upload, without passing the bytes through your server. Pass a `presigned` adapter (it takes precedence over `uploadEndpoint`); your server only creates, signs, completes and aborts the multipart upload:

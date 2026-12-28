@@ -154,6 +154,8 @@ export interface FormField<TValue = unknown> {
   accept?: string
   /** `fileupload` fields, and `richtext` with `onUploadImage`: the largest file, in bytes. Default: 10 MB */
   maxSize?: number
+  /** `fileupload` fields: one line (a button, the name, the progress, the X) instead of the drop zone */
+  compact?: boolean
   /**
    * `file` fields: turns the stored value (e.g. a storage key) into the URL
    * the download button opens — sync or async (signed URL). Default: opens

@@ -2974,6 +2974,7 @@ export default function UsersPage() {
 | `enableBulkActions` / `bulkActions` | `boolean` / `BulkAction<T>[]` | Checkbox column and toolbar for selected rows |
 | `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra buttons in the toolbar of a standalone paginated table |
 | `toolbarPrepend` / `toolbarContent` / `toolbarEnd` | `ReactNode` | Custom toolbar content before search / after filters / after every other control |
+| `toolbarMenu` | `ReactNode` | Items of your own in the "⋯" menu, after the list's: see [ListPage](/docs/components/list-page#items-of-your-own-in-the--menu) |
 | `filtersPanel`, `activeFilters`, `onClearFilters`, `footerContent` | | Second toolbar level (see below) |
 | `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view: the paginated table, and an infinite list with `list.mobile: 'cards'` |
 | `embedded` | `boolean` | Render inside a container that owns the toolbar (e.g. a tab) |
@@ -3272,7 +3273,7 @@ always applies, and `'all'`/`'todos'` are ordinary values:
 
 On `displayMode: 'buttons'`, an option may carry `count` (a number after the label, `0`
 included; leave it out while it loads) and the filter `showAll: true` draws the `allValue` option
-as the LAST button, with its own `count`. A `more: true` option goes to the Filters panel as a
+as the LAST button, with its own `count` (`showAll: 'start'` as the first). A `more: true` option goes to the Filters panel as a
 removable chip. `toolbar.showAdd: false` hides the toolbar's "New" button when the page has its own
 primary action, e.g. a header button that opens the create dialog through `?create=1`.
 
@@ -3441,7 +3442,8 @@ A crowded toolbar can move secondary controls into a second level. All of these 
 | `toolbar.addPosition` | `list.toolbar` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 | `toolbar.showColumns` | `list.toolbar` | A "Columns" button where the user hides columns (see below) |
 | `toolbar.filtersMenu` | `list.toolbar` | On a phone, one "Filters" button for every filter (see below) |
-| `toolbar.search.width` | `list.toolbar` | On desktop, a wider search: `'lg'`, or `'fill'` for the free space of the row (default `'md'`) |
+| `toolbar.filterSeparators`, `toolbar.filterIcon` | `list.toolbar` | `false`: no thin line between the filters, no funnel on the `select` ones |
+| `toolbar.search.width` | `list.toolbar` | On desktop, a narrower or wider search: `'sm'` (13rem), `'lg'`, or `'fill'` for the free space of the row (default `'md'`) |
 
 With `showColumns: true` the user chooses the columns of an infinite list, as in a paginated table. A
 hidden column leaves the table, the cards of a phone and the exported file; one with `meta.exportOnly`
@@ -3471,7 +3473,7 @@ All this starts at 768 px; a narrower screen has the phone's toolbar.
 
 Search, the active filter and the Add button stay in the row throughout. The row measures itself,
 so this works at any width, and again when its content grows (counts that load). `toolbar.collapse:
-false` turns it off (the row scrolls sideways, as before). Controls of your own in
+false` turns it off (the row wraps on a tablet, and scrolls sideways from 1024 px on). Controls of your own in
 `toolbarPrepend`/`toolbarContent` can join with
 [`TabToolbar.Secondary`](/docs/components/tab-toolbar#when-the-row-does-not-fit).
 
@@ -5032,6 +5034,21 @@ moves the day.
 Without `civil` the value stays an instant (local noon of the picked day). Show a civil day
 elsewhere with `useFormat().civilDate` or `fmtText.civilDate`.
 
+### Months
+
+`type: 'month'` is a month and a year, typed or chosen in a panel ([`MonthInput`](/docs/components/month-input)). The
+value is the string `'YYYY-MM'`, and a record that brings a `YYYY-MM-DD` or a `Date` gives its month.
+
+```tsx
+{ name: 'reference', label: 'Reference', type: 'month', required: true, maxDate: 'today' }
+{ name: 'until', label: 'Until', type: 'month', minDate: { field: 'reference' } }
+// schema: z.string().regex(/^\d{4}-\d{2}$/)
+```
+
+`minDate` and `maxDate` are those of a `date` field, read by the month: `'2026-03'`, `'today'` (this month) or
+`{ field }`. `AdminForm` refuses a typed month outside them, and a text that is not a month, with or without a schema
+rule; in `BaseForm` and `ZustandForm` the schema does it. Show the value elsewhere with `useFormat().month`.
+
 ### The Save button in the page header
 
 A form that is the page may have its button in `AdminHeader` or `DetailHeader`. HTML does it: `formId` names the
@@ -6489,6 +6506,7 @@ const fmt = useFormat()
 fmt.date(value)                        // 'short' (default), 'medium' or 'long'
 fmt.date(value, 'long')
 fmt.civilDate(value)                   // a date-only day (Prisma @db.Date): no time zone applied
+fmt.month('2026-03')                  // 03/2026; 'long' gives March 2026: no time zone applied
 fmt.dateTime(value, { seconds: true })
 fmt.time(value)
 fmt.currency(1234.5)          // the provider's currency, not the language's
@@ -11153,8 +11171,8 @@ first child of a tab's content too, the header's shadow disappears behind it. Se
 | `TabToolbar.Fullscreen` | Fullscreen toggle | `isFullscreen`, `onToggle` |
 | `TabToolbar.Spacer` | Flex spacer (pushes items right) | - |
 | `TabToolbar.LiveIndicator` | SSE/WebSocket status pill | `connected`, `onlineLabel?`, `offlineLabel?` |
-| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?`, `label?` (names the group and prefixes the dropdown it becomes in a collapsed row), `collapsedNote?` (a short text that stays on that dropdown, e.g. "3 need attention": its counts are inside the menu) |
-| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `filterKey?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
+| `TabToolbar.FilterButtons` | Button-group filter; the "all" value (the first option, or `allValue`) is not rendered, and an active button toggles back to it | `options: TabToolbarFilterButtonOption[]`, `value`, `onChange`, `allValue?`, `showAll?` (`true`: that value as the last button; `'start'`: as the first), `label?` (names the group and prefixes the dropdown it becomes in a collapsed row), `collapsedNote?` (a short text that stays on that dropdown, e.g. "3 need attention": its counts are inside the menu) |
+| `TabToolbar.FilterSelect` | Dropdown filter with optional dot and count per option; the first option is the "no filter" one | `options`, `value`, `onChange`, `label?`, `filterIcon?` (`false`: no funnel before the label), `filterKey?`, `searchable?` (a search field past 10 options), `loading?`, `error?`, `onRetry?`, `onOpenChange?` (for options you load yourself; a `ListPage` filter takes [`loadOptions`](/docs/patterns/listpage-pattern#options-that-come-from-the-server-loadoptions)) |
 | `TabToolbar.AddButton` | Primary "create" button | `onClick`, `label?`, `onPrefetch?` |
 | `TabToolbar.Secondary` | Wraps controls that may leave the row (see below) | `children`, `active?` (how many are in use) |
 | `TabToolbar.DateRange` | Date range picker (lazy-loaded) | `value: DateRange`, `onChange`, `maxDays?` (default `7`), `labels?`. Hours included; see [choosing a period](/docs/components/date-range#with-hours-in-a-toolbar) |
@@ -11405,6 +11423,7 @@ interface ListPageProps<TData> {
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
   toolbarEnd?: ReactNode
+  toolbarMenu?: ReactNode
   filtersPanel?: ReactNode
   activeFilters?: Array<{ key: string; label: string; onRemove: () => void; apiKey?: string; isDefault?: boolean; isAll?: boolean }>
   onClearFilters?: () => void
@@ -11508,8 +11527,10 @@ The same provider takes `toolbar`, how every `ListPage` toolbar looks:
 | `addPosition` | On desktop, `'end'` puts the create button last, after refresh and the "⋯" menu; `'start'` (default) before them |
 | `showColumns` | `true` adds a "Columns" button where the user hides columns |
 | `filtersMenu` | On a phone, one "Filters" button for every filter, with "Clear" and "Show 42 results" under them |
+| `filterSeparators` | `false`: no thin line between the filters of a desktop row |
+| `filterIcon` | `false`: no funnel icon on the `select` filters, whose label already says what they are |
 | `showCounter`, `showRefresh` | `false` hides the counter or the refresh button |
-| `search: { width }` | Width of the search on a desktop: `'md'` (default), `'lg'`, or `'fill'` for the free space of the row. It gives the extra width back before any button collapses |
+| `search: { width }` | Width of the search on a desktop: `'sm'` (13rem), `'md'` (16rem, default), `'lg'`, or `'fill'` for the free space of the row. It gives the extra width back before any button collapses |
 | `collapse` | `false` lets a row that does not fit scroll instead of collapsing |
 
 A list's own `list.toolbar` wins field by field, `false` included; what is about one list (`filters`,
@@ -11708,8 +11729,29 @@ list: {
 - `toolbar.titleAddon` goes right after it. Without one, the page's title gets the addon of
   [`AdminHeaderDefaultsProvider`](/docs/components/admin-header#a-control-on-every-page-header), as a page header does.
 - `toolbarEnd` is a control of your own, the last of the row at every width.
+- `toolbarMenu` puts items of your own in the "⋯" menu, after the list's: see below.
 - In a section (`AdminTabs`, `AdminPortal`) the title does not show: the tab names the list.
 - The toolbar of a standalone paginated table (`infiniteScroll: false`) has none of this: keep the `AdminHeader`.
+
+### Items of your own in the "⋯" menu
+
+```tsx
+<ListPage
+  config={ordersConfig}
+  toolbarMenu={
+    <>
+      <DropdownMenuLabel>{t('reports')}</DropdownMenuLabel>
+      <DropdownMenuItem onSelect={openDailyReport}>{t('dailyReport')}</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={openImport}>{t('import')}</DropdownMenuItem>
+    </>
+  }
+/>
+```
+
+With it the menu always shows, on a phone too, and there is only one: the counter (when the row collapsed), Refresh and
+Export are in it first, whatever `enableExport` and `toolbar.actionsMenu` say, and your items after them. Pass nothing
+(`undefined`, `null` or `false`) when the person has no item to see: a component that renders nothing still counts.
 
 ---
 
@@ -15303,7 +15345,7 @@ The `type` of each field picks its renderer:
 - `'masked-datetime'` - Masked date + time input
 - `'time'` - Time picker
 - `'daterange'` - Date range picker
-- `'month'` - Month/year picker
+- `'month'` - Month and year, typed or chosen (`YYYY-MM`)
 - `'week'` - Week picker
 
 ### Select & Relationship
@@ -15326,6 +15368,18 @@ The text under the drop zone comes from `accept` (MIME types are written as exte
 
 ```tsx
 <FileUpload value={files} onChange={setFiles} accept='application/pdf' hint='One PDF, signed' />
+```
+
+#### In one line (`compact`)
+
+`compact` changes the drop zone for one line as high as an input: a button, the name of the file, its progress and
+the X that removes it. The rules, the errors and the other props are the same, and a file can still be dropped on it.
+With `multiple`, each file has its line under the button. There are no pictures: `showPreview` is for the full look.
+
+```tsx
+<FileUpload compact value={files} onChange={setFiles} accept='.pdf' maxFiles={1} multiple={false} />
+// in a form
+{ name: 'contract', label: 'Contract', type: 'fileupload', compact: true, accept: '.pdf' }
 ```
 
 #### Direct-to-storage uploads (`FileUpload`)
@@ -16031,6 +16085,66 @@ local time, and they apply when they close, as long as something changed. A peri
 - `Tab` goes through the shortcuts, the month buttons, the calendar and the buttons.
 - Arrow keys move by day and week, `PageUp` and `PageDown` by month, `Home` and `End` to the ends of the week.
 - `Enter` or `Space` chooses a day, `Esc` closes and discards.
+
+---
+
+# MonthInput
+
+> A month and a year, typed or chosen in a panel, as the string YYYY-MM
+
+Source: apps/docs/content/docs/components/month-input.mdx
+
+For a reference month, a competence, the expiry of a card. The value is the string `YYYY-MM`: no `Date`, so no
+time zone moves it.
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { MonthInput } from '@telamonjs/ui'
+
+export function ReferenceMonth() {
+  const [month, setMonth] = useState('2026-03')
+  return <MonthInput aria-label='Reference' value={month} onChange={setMonth} min='2025-01' max='2026-12' />
+}
+```
+
+In a form, use the field type [`'month'`](/docs/patterns/form-pattern#months).
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `value` | — | `YYYY-MM`; `''`, `null` or `undefined` for none |
+| `onChange` | — | `(month, typed?) => void`. `month` is `''` when there is none |
+| `min`, `max` | — | First and last month that can be chosen, `YYYY-MM` |
+| `clearable` | `true` | The X. Turn it off where a month is mandatory |
+| `placeholder` | `MM/YYYY` | In the language of the provider |
+
+It also takes the props of an `<input>` (`id`, `name`, `disabled`, `required`, `aria-*`, `onBlur`), and a `ref` to it.
+
+## Typing
+
+- `032026`, `3/2026` and a pasted `2026-03` are the same month, shown as `03/2026`.
+- A text that is not a month, or a month outside `min` and `max`, stays on screen marked as invalid, and the value is
+  `''`. `onChange` gives the text as its second argument then, for a message of your own.
+- Half a month is marked only when the person leaves the field.
+
+## Panel
+
+The button opens the twelve months of a year, on the month of the value, or on the nearest one to today that can be
+chosen. Months outside `min` and `max` are disabled.
+
+| Key | |
+| --- | --- |
+| Arrows | One month to the sides, one row up and down |
+| `Home`, `End` | January, December |
+| `PageUp`, `PageDown` | The same month of another year |
+| `Enter`, `Space` | Chooses and closes |
+| `Esc` | Closes |
+
+## Showing a month
+
+`useFormat().month('2026-03')` gives `03/2026`, and with `'long'`, `March 2026`. See
+[internationalization](/docs/patterns/i18n).
 
 ---
 
@@ -19483,6 +19597,7 @@ Redaction only hides values on screen. Keep secrets out of the audit trail on th
 | `before` | `unknown`, snapshot before the change (takes precedence over `changes`) | — |
 | `after` | `unknown`, snapshot after the change | — |
 | `redactKeys` | `string[]`, added to the built-in list | — |
+| `emptyValue` | `I18nText`, what `null` and `''` read as | `null` as it is, nothing for `''` |
 | `unredactKeys` | `string[]`, exact keys the built-in list masks and that should show | — |
 | `fieldLabels` | `Record<string, I18nText>` or `(key: string) => I18nText \| undefined` | — (raw key) |
 | `className` | `string` | — |
@@ -30194,9 +30309,9 @@ Every field also accepts `name`, `label`, `type`, `required`, `description`, `pl
 | `'masked-date'` | Date/Time | Masked date (same renderer as `'date'`) |
 | `'time'` | Date/Time | Time only (HH:mm) |
 | `'daterange'` | Date/Time | Date interval (start/end) |
-| `'month'` | Date/Time | Month picker (HTML5 `month` input) |
+| `'month'` | Date/Time | A month and a year, `YYYY-MM`: `minDate`, `maxDate` (see [Months](/docs/patterns/form-pattern#months)) |
 | `'week'` | Date/Time | Week picker (HTML5 `week` input) |
-| `'fileupload'` | File | Upload with advanced UI (progress/drag-drop) |
+| `'fileupload'` | File | Upload with advanced UI (progress/drag-drop); `compact: true` for one line |
 | `'url'` | HTML5 | Validated URL (`url` input) |
 | `'tel'` | HTML5 | Phone (`tel` input) |
 | `'color'` | HTML5 | Color picker (`color` input) |
