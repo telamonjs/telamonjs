@@ -5,6 +5,7 @@ import type { FormField, FormSection } from '../../types/forms/admin-form'
 import { getNestedValue } from '../../components/forms/admin-form/helpers'
 import { withValues } from '../../components/forms/admin-form/visibility'
 import { ymdOf } from '../../field-system/date-limits'
+import { isMonth } from '../../components/pickers/month'
 
 /** A `YYYY-MM-DD` that exists, as the local noon the date field works with */
 function day(raw: string): Date | undefined {
@@ -37,6 +38,8 @@ function convert(field: FormField, raw: string): unknown {
       const date = new Date(raw)
       return day(raw.slice(0, 10)) && !isNaN(date.getTime()) ? date.toISOString() : undefined
     }
+    case 'month':
+      return isMonth(raw) ? raw : undefined
     case 'time':
       return /^([01]\d|2[0-3]):[0-5]\d$/.test(raw) ? raw : undefined
     case 'text':

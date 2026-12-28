@@ -23,7 +23,7 @@ export interface InputRendererOptions {
   /**
    * How to handle the onChange event:
    * - 'value': extracts e.target.value and passes it to field.onChange (e.g., TextRenderer)
-   * - 'event': passes the raw event to field.onChange (e.g., URLRenderer, MonthRenderer)
+   * - 'event': passes the raw event to field.onChange (e.g., URLRenderer, WeekRenderer)
    *
    * @default 'event'
    */

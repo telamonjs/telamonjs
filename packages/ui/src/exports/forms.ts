@@ -44,6 +44,8 @@ export type {
   PresignedUploadPart,
   PresignedUploadSession,
 } from '../components/forms/FileUpload'
+export { MonthInput } from '../components/forms/MonthInput'
+export type { MonthInputProps } from '../components/forms/MonthInput'
 export { DateRangePicker } from '../components/forms/DateRangePicker'
 export type {
   DateRangePickerProps,

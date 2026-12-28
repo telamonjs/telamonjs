@@ -29,10 +29,6 @@ export const TelRenderer: FieldRenderer = createInputRenderer('tel', {
   onChangeTransform: 'event',
 })
 
-export const MonthRenderer: FieldRenderer = createInputRenderer('month', {
-  onChangeTransform: 'event',
-})
-
 export const WeekRenderer: FieldRenderer = createInputRenderer('week', {
   onChangeTransform: 'event',
 })

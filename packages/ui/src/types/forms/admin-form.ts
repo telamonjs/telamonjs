@@ -186,7 +186,7 @@ export interface FormField<TValue = unknown> {
   focus?: boolean
   readOnly?: boolean
   /**
-   * `date` fields: first/last valid day — a Date/ISO string, `'today'`,
+   * `date` and `month` fields: first/last valid day, or its month — a Date/ISO string (`'2026-03'` too), `'today'`,
    * another field's day (`{ field: 'start', offsetDays: 1 }`) or a function
    * of the form values (`v => v.emissao`). The
    * calendar disables the days outside and the form rejects a typed value

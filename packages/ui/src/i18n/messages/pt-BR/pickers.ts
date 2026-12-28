@@ -6,6 +6,8 @@ export const pickers = {
   last3Months: 'Últimos 3 meses',
   prevMonth: 'Mês anterior',
   nextMonth: 'Próximo mês',
+  prevYear: 'Ano anterior',
+  nextYear: 'Próximo ano',
   selectTitle: 'Selecionar',
   timeLabel: 'Horário',
   start: 'Início',

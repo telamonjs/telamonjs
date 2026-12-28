@@ -74,4 +74,13 @@ describe('useFormat', () => {
       expect(fmt.civilDate(new Date(NaN))).toBe('')
     })
   })
+
+  it('month: YYYY-MM, or the month of a day, in no time zone', () => {
+    const pt = hook('pt-BR')
+    expect(pt.month('2026-03')).toBe('03/2026')
+    expect(pt.month('2026-03', 'long')).toBe('março de 2026')
+    expect(pt.month(new Date('2026-03-01T00:00:00Z'))).toBe('03/2026')
+    expect(hook('en').month('2026-03', 'medium')).toBe('Mar 2026')
+    expect([pt.month(null), pt.month(''), pt.month('13/2026')]).toEqual(['', '', ''])
+  })
 })

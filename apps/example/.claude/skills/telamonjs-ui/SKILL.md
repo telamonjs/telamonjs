@@ -275,6 +275,7 @@ zone. Never `toLocaleDateString('pt-BR')` or a hardcoded date-fns locale in new 
 | --- | --- | --- |
 | an instant (created, paid, sent at) | `2026-03-08T14:05:00Z` | `fmt.date(v)`, `fmt.dateTime(v)`, `fmt.relative(v)` |
 | a calendar day (due, birth, start date) | Prisma `@db.Date`, `2026-03-08` | `fmt.civilDate(v)` |
+| a month (reference, competence) | `2026-03`, field `type: 'month'`, or `MonthInput` out of a form | `fmt.month(v)` |
 
 A calendar day is stored as midnight UTC. `fmt.date` converts it to the user's time zone, so anyone west of
 UTC sees the previous day. `civilDate` formats it with no time zone applied (it takes a `Date`, a

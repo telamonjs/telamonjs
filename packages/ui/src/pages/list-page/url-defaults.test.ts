@@ -21,6 +21,7 @@ describe('urlDefaultValues', () => {
     expect(new Date((await one('date', '2026-03-04')) as string).getDate()).toBe(4)
     expect(await one('datetime', '2026-03-04T10:00:00Z')).toBe('2026-03-04T10:00:00.000Z')
     expect(await one('time', '09:30')).toBe('09:30')
+    expect(await one('month', '2026-03')).toBe('2026-03')
   })
 
   it.each([
@@ -32,6 +33,7 @@ describe('urlDefaultValues', () => {
     ['date', '04/03/2026'],
     ['datetime', 'soon'],
     ['time', '25:00'],
+    ['month', '2026-13'],
     ['text', ''],
     // what the person cannot see, or that is more than text
     ['hidden', '1'],

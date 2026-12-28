@@ -12,7 +12,6 @@ export {
   PasswordRenderer,
   URLRenderer,
   TelRenderer,
-  MonthRenderer,
   WeekRenderer,
   SearchRenderer,
 } from './text-renderers'
@@ -33,6 +32,8 @@ export {
   MaskedDateTimeRenderer,
   MaskedDateRenderer,
 } from './date-renderers'
+
+export { MonthRenderer } from './month-renderer'
 
 // Select renderers
 export {

@@ -16,6 +16,9 @@ export const validation = {
   tooBigArray: '{max, plural, one {Selecione no máximo # item} other {Selecione no máximo # itens}}',
   tooSmallDate: 'A data deve ser a partir de {min, date, short}',
   tooBigDate: 'A data deve ser até {max, date, short}',
+  invalidMonth: 'Mês inválido',
+  tooSmallMonth: 'O mês deve ser a partir de {min}',
+  tooBigMonth: 'O mês deve ser até {max}',
 
   // Custom zod refinements — see `issue.params.i18n` in src/i18n/zod-locale.ts
   invalidCpf: 'CPF inválido',

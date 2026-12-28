@@ -3,6 +3,8 @@
  * calendar (disabled days) and the form resolver (typed values), so both read
  * dates and compare days the same way.
  */
+import { get } from 'react-hook-form'
+import { isMonth, monthText } from '../components/pickers/month'
 
 /** Another field's day, shifted by `offsetDays` (`{ field: 'start', offsetDays: 1 }` = strictly after it). */
 export interface DateFieldLimit {
@@ -68,6 +70,9 @@ export const toCivilDay = (value: unknown): string | undefined => {
   return day ? ymdOf(day) : undefined
 }
 
+/** The month `YYYY-MM` of a field value, read as `toCivilDay` does; undefined when empty or invalid. */
+export const toCivilMonth = (value: unknown): string | undefined => toCivilDay(value)?.slice(0, 7)
+
 /** Field shape `civilDefaults` reads. */
 export interface CivilDateField {
   name: string
@@ -76,8 +81,8 @@ export interface CivilDateField {
 }
 
 /**
- * Initial form values with every `civil` date field turned into `YYYY-MM-DD`,
- * so the schema and an untouched submit see the same string the field emits.
+ * Initial form values with every `civil` date field turned into `YYYY-MM-DD`, and
+ * every `month` field into `YYYY-MM`, so the schema and an untouched submit see the same string the field emits.
  * Dotted names (`person.birthDate`) are followed; nothing else is copied.
  */
 export function civilDefaults<V extends Record<string, unknown>>(
@@ -86,11 +91,12 @@ export function civilDefaults<V extends Record<string, unknown>>(
 ): V {
   let out = values
   for (const f of fields) {
-    if (!f.civil) continue
+    const isMonthField = f.type === 'month'
+    if (!f.civil && !isMonthField) continue
     const path = f.name.split('.')
     let cur: unknown = out
     for (const key of path) cur = (cur as Record<string, unknown> | undefined)?.[key]
-    const civil = toCivilDay(cur)
+    const civil = isMonthField ? toCivilMonth(cur) : toCivilDay(cur)
     if (civil === undefined || civil === cur) continue
     // copy-on-write along the path
     const set = (obj: Record<string, unknown>, i: number): Record<string, unknown> => ({
@@ -122,6 +128,9 @@ export function resolveDateLimit(
   return raw ? toCalendarDay(raw) : undefined
 }
 
+/** `limit`: the day of a `date` field, the month (`MM/YYYY`) of a `month` one */
+export type DateLimitViolation = { kind: 'min' | 'max'; limit: Date | string } | { kind: 'month' }
+
 export interface DateLimitField {
   name: string
   type?: string
@@ -129,14 +138,27 @@ export interface DateLimitField {
   maxDate?: DateLimit
 }
 
-/** Fields whose value breaks their own limit → `{ name: { kind, limit } }` (empty values pass: `required` is another rule). */
+/**
+ * Fields whose value breaks their own limit → `{ name: { kind, limit } }` (empty values pass: `required` is
+ * another rule). A `month` field compares months, and its value may not be one: `kind: 'month'`.
+ */
 export function dateLimitViolations(
   fields: readonly DateLimitField[],
   values: Record<string, unknown>,
   now: Date = new Date()
-): Record<string, { kind: 'min' | 'max'; limit: Date }> {
-  const out: Record<string, { kind: 'min' | 'max'; limit: Date }> = {}
+): Record<string, DateLimitViolation> {
+  const out: Record<string, DateLimitViolation> = {}
   for (const f of fields) {
+    if (f.type === 'month') {
+      const month: unknown = get(values, f.name)
+      if (month == null || month === '') continue
+      const min = toCivilMonth(resolveDateLimit(f.minDate, values, now))
+      const max = toCivilMonth(resolveDateLimit(f.maxDate, values, now))
+      if (!isMonth(month)) out[f.name] = { kind: 'month' }
+      else if (min && month < min) out[f.name] = { kind: 'min', limit: monthText(min) }
+      else if (max && month > max) out[f.name] = { kind: 'max', limit: monthText(max) }
+      continue
+    }
     if (!f.minDate && !f.maxDate) continue
     const day = toCalendarDay(values[f.name])
     if (!day) continue

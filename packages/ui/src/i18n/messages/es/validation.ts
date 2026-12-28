@@ -19,6 +19,9 @@ export const validation = {
   tooBigArray: '{max, plural, one {Seleccione como máximo # elemento} other {Seleccione como máximo # elementos}}',
   tooSmallDate: 'La fecha debe ser a partir de {min, date, short}',
   tooBigDate: 'La fecha debe ser hasta {max, date, short}',
+  invalidMonth: 'Mes inválido',
+  tooSmallMonth: 'El mes debe ser a partir de {min}',
+  tooBigMonth: 'El mes debe ser hasta {max}',
 
   invalidCpf: 'CPF inválido',
   invalidCnpj: 'CNPJ inválido',

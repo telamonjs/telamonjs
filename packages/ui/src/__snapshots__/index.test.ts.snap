@@ -187,6 +187,7 @@ exports[`index.ts (public barrel) > Export surface > pins the full sorted list o
   "LocaleSwitcher",
   "MobileCard",
   "ModernSidebar",
+  "MonthInput",
   "Msg",
   "MultiSelect",
   "PageContent",

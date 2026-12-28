@@ -9,11 +9,12 @@
  * Structure:
  * - renderers/types.ts          - FieldRenderer, FieldRendererProps interfaces
  * - renderers/input-factory.ts  - createInputRenderer factory for simple Input-based renderers
- * - renderers/text-renderers.ts - Text, Email, Password, URL, Tel, Month, Week, Search, String
+ * - renderers/text-renderers.ts - Text, Email, Password, URL, Tel, Week, Search, String
  * - renderers/number-renderers.ts    - Number, Float
  * - renderers/textarea-renderers.tsx - Textarea, SVG
  * - renderers/boolean-renderers.tsx  - Boolean (Switch), Checkbox
  * - renderers/date-renderers.tsx     - Date, DateTime, MaskedDateTime
+ * - renderers/month-renderer.tsx     - Month
  * - renderers/select-renderers.tsx   - Relationship (Combobox), MultiSelect, Radio
  * - renderers/file-renderers.tsx     - Image, File, FileUpload
  * - renderers/advanced-renderers.tsx - RichText, DateRange, Time, Wizard, Color, Range, Masked

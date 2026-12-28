@@ -41,6 +41,12 @@ export function useFormat() {
         const d = toDate(v)
         return isValid(d) ? f.dateTime(d, { ...DATE_STYLES[style], timeZone: 'UTC' }) : ''
       },
+      /** The month of a civil day or of a `YYYY-MM` (a `month` field), with NO time zone applied: `03/2026`. */
+      month: (v: DateInput | null | undefined, style: keyof typeof DATE_STYLES = 'short') => {
+        if (v == null || v === '') return ''
+        const d = toDate(v)
+        return isValid(d) ? f.dateTime(d, { ...DATE_STYLES[style], day: undefined, timeZone: 'UTC' }) : ''
+      },
       dateTime: (v: DateInput, o?: TimeFormatOptions) => f.dateTime(toDate(v), { ...DATE_STYLES.short, ...timeParts(o) }),
       time: (v: DateInput, o?: TimeFormatOptions) => f.dateTime(toDate(v), timeParts(o)),
       number: (v: number, opts?: Intl.NumberFormatOptions) => f.number(v, opts),

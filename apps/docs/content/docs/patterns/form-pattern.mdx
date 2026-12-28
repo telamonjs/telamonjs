@@ -250,6 +250,21 @@ moves the day.
 Without `civil` the value stays an instant (local noon of the picked day). Show a civil day
 elsewhere with `useFormat().civilDate` or `fmtText.civilDate`.
 
+### Months
+
+`type: 'month'` is a month and a year, typed or chosen in a panel ([`MonthInput`](/docs/components/month-input)). The
+value is the string `'YYYY-MM'`, and a record that brings a `YYYY-MM-DD` or a `Date` gives its month.
+
+```tsx
+{ name: 'reference', label: 'Reference', type: 'month', required: true, maxDate: 'today' }
+{ name: 'until', label: 'Until', type: 'month', minDate: { field: 'reference' } }
+// schema: z.string().regex(/^\d{4}-\d{2}$/)
+```
+
+`minDate` and `maxDate` are those of a `date` field, read by the month: `'2026-03'`, `'today'` (this month) or
+`{ field }`. `AdminForm` refuses a typed month outside them, and a text that is not a month, with or without a schema
+rule; in `BaseForm` and `ZustandForm` the schema does it. Show the value elsewhere with `useFormat().month`.
+
 ### The Save button in the page header
 
 A form that is the page may have its button in `AdminHeader` or `DetailHeader`. HTML does it: `formId` names the

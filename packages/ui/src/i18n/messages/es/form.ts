@@ -55,6 +55,8 @@ export const form = {
   openCalendar: 'Abrir calendario',
   datePlaceholder: 'DD/MM/AAAA',
   dateTimePlaceholder: 'DD/MM/AAAA HH:mm',
+  openMonths: 'Elegir el mes',
+  monthPlaceholder: 'MM/AAAA',
   maskPlaceholder: 'Escriba siguiendo el patrón: {mask}',
   enterText: 'Ingrese {label}',
   selectLabel: 'Seleccione {label}',

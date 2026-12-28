@@ -1001,22 +1001,14 @@ describe('Field Renderers', () => {
     })
 
     describe('MonthRenderer', () => {
-      it('renders month input', () => {
-        const TestComponent = () =>
-          MonthRenderer.render({ t, dateFnsLocale, field: mockField, value: '' })
-        const { container } = renderWithProviders(<TestComponent />)
-
-        const input = container.querySelector('input[type="month"]')
-        expect(input).toBeInTheDocument()
-      })
-
-      it('handles error styling', () => {
+      it('shows a YYYY-MM as it is typed, with the error styling', () => {
         mockField.hasError = true
         const TestComponent = () =>
-          MonthRenderer.render({ t, dateFnsLocale, field: mockField, value: '' })
+          MonthRenderer.render({ t, dateFnsLocale, field: { ...mockField, value: '2026-03' }, value: '2026-03' })
         const { container } = renderWithProviders(<TestComponent />)
 
-        const input = container.querySelector('input[type="month"]')
+        const input = container.querySelector('input')
+        expect(input).toHaveValue('03/2026')
         expect(input).toHaveClass('border-red-500')
       })
     })

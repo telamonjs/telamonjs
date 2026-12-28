@@ -1,0 +1,56 @@
+---
+title: MonthInput
+description: A month and a year, typed or chosen in a panel, as the string YYYY-MM
+---
+
+For a reference month, a competence, the expiry of a card. The value is the string `YYYY-MM`: no `Date`, so no
+time zone moves it.
+
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { MonthInput } from '@telamonjs/ui'
+
+export function ReferenceMonth() {
+  const [month, setMonth] = useState('2026-03')
+  return <MonthInput aria-label='Reference' value={month} onChange={setMonth} min='2025-01' max='2026-12' />
+}
+```
+
+In a form, use the field type [`'month'`](/docs/patterns/form-pattern#months).
+
+| Prop | Default | Description |
+| --- | --- | --- |
+| `value` | — | `YYYY-MM`; `''`, `null` or `undefined` for none |
+| `onChange` | — | `(month, typed?) => void`. `month` is `''` when there is none |
+| `min`, `max` | — | First and last month that can be chosen, `YYYY-MM` |
+| `clearable` | `true` | The X. Turn it off where a month is mandatory |
+| `placeholder` | `MM/YYYY` | In the language of the provider |
+
+It also takes the props of an `<input>` (`id`, `name`, `disabled`, `required`, `aria-*`, `onBlur`), and a `ref` to it.
+
+## Typing
+
+- `032026`, `3/2026` and a pasted `2026-03` are the same month, shown as `03/2026`.
+- A text that is not a month, or a month outside `min` and `max`, stays on screen marked as invalid, and the value is
+  `''`. `onChange` gives the text as its second argument then, for a message of your own.
+- Half a month is marked only when the person leaves the field.
+
+## Panel
+
+The button opens the twelve months of a year, on the month of the value, or on the nearest one to today that can be
+chosen. Months outside `min` and `max` are disabled.
+
+| Key | |
+| --- | --- |
+| Arrows | One month to the sides, one row up and down |
+| `Home`, `End` | January, December |
+| `PageUp`, `PageDown` | The same month of another year |
+| `Enter`, `Space` | Chooses and closes |
+| `Esc` | Closes |
+
+## Showing a month
+
+`useFormat().month('2026-03')` gives `03/2026`, and with `'long'`, `March 2026`. See
+[internationalization](/docs/patterns/i18n).

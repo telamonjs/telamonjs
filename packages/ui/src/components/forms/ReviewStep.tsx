@@ -7,6 +7,7 @@ import type { FormField, FormSection } from '../../types/forms/admin-form'
 import type { I18nText } from '../../i18n/msg'
 import { useTelamonjsT, useText } from '../../i18n/use-t'
 import { useFormat } from '../../i18n/use-format'
+import { isMonth } from '../pickers/month'
 
 export interface WizardStep {
   id: string
@@ -82,7 +83,7 @@ const defaultFormatValue = (
 export function ReviewStep({ data, steps, onEdit, formatValue }: ReviewStepProps) {
   const t = useTelamonjsT()
   const text = useText()
-  const { date: formatDate } = useFormat()
+  const { date: formatDate, month: formatMonth } = useFormat()
 
   return (
     <div className='space-y-6'>
@@ -171,7 +172,9 @@ export function ReviewStep({ data, steps, onEdit, formatValue }: ReviewStepProps
                   const value = data[fieldName]
                   const displayValue =
                     formatValue?.(fieldName, value) ??
-                    defaultFormatValue(value, t, formatDate)
+                    ('type' in field && field.type === 'month' && isMonth(value)
+                      ? formatMonth(value)
+                      : defaultFormatValue(value, t, formatDate))
 
                   return (
                     <div key={fieldName} className='space-y-1'>

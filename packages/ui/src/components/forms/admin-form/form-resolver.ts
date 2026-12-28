@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { get, set, type FieldValues, type Resolver } from 'react-hook-form'
 import type { z } from 'zod'
-import { dateLimitViolations } from '../../../field-system/date-limits'
+import { dateLimitViolations, type DateLimitViolation } from '../../../field-system/date-limits'
 import type { useTelamonjsT } from '../../../i18n/use-t'
 import type { FormField } from '../../../types/forms/admin-form'
 import { withComponent } from '../../../utils/logger'
@@ -91,6 +91,14 @@ export const resolverOf = (schema: z.ZodTypeAny) =>
     schema as unknown as { _output: FieldValues; _input: FieldValues; _def: { typeName: string } }
   ) as Resolver<FieldValues>
 
+function limitMessage(v: DateLimitViolation, t: ReturnType<typeof useTelamonjsT>): string {
+  if (v.kind === 'month') return t('validation.invalidMonth')
+  const { kind, limit } = v
+  if (typeof limit === 'string')
+    return kind === 'max' ? t('validation.tooBigMonth', { max: limit }) : t('validation.tooSmallMonth', { min: limit })
+  return kind === 'max' ? t('validation.tooBigDate', { max: limit }) : t('validation.tooSmallDate', { min: limit })
+}
+
 /**
  * What validates a form, `AdminForm`'s or a `WizardForm` step's: the consumer's
  * zod schema and the `minDate`/`maxDate` of its date fields (the calendar alone
@@ -104,7 +112,7 @@ export function formResolver(
 ): Resolver<FieldValues> | undefined {
   const schema = validation as z.ZodTypeAny | undefined
   const resolver = schema && resolverOf(schema)
-  const dateLimitFields = allFields(config).filter(f => f.minDate || f.maxDate)
+  const dateLimitFields = allFields(config).filter(f => f.minDate || f.maxDate || f.type === 'month')
   if (!resolver && dateLimitFields.length === 0) return undefined
 
   return async (values, context, options) => {
@@ -121,14 +129,8 @@ export function formResolver(
     if (errorPaths(errors).length < all) delete errors['']
 
     for (const [name, v] of Object.entries(dateLimitViolations(dateLimitFields, values))) {
-      if (hidden.has(name) || errors[name]) continue
-      errors[name] = {
-        type: 'dateLimit',
-        message:
-          v.kind === 'max'
-            ? t('validation.tooBigDate', { max: v.limit })
-            : t('validation.tooSmallDate', { min: v.limit }),
-      }
+      if (hidden.has(name) || get(errors, name)) continue
+      set(errors, name, { type: 'dateLimit', message: limitMessage(v, t) })
     }
 
     if (Object.keys(errors).length > 0) return { values: {}, errors: errors as never }
