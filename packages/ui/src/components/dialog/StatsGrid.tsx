@@ -178,20 +178,22 @@ export function StatBadges<T>({ item, stats }: StatsGridProps<T>) {
     .filter(stat => !isHidden(item, stat.hidden))
     .map((stat, i) => {
       const label = text(stat.label)
+      const value = resolveValue(item, stat.value, text)
       return (
-        <StatLink key={i} item={item} stat={stat} className='rounded-md'>
-          <Badge variant='secondary' data-slot='detail-stat' className='gap-1 font-normal'>
-            {renderIcon(stat.icon, 'h-3 w-3 text-muted-foreground')}
-            {label && (
-              <>
-                <span>
-                  {label}
-                  <span>:</span>
-                </span>{' '}
-                {/* the space keeps "Pets: 2" one phrase for screen readers (flex drops it visually) */}
-              </>
-            )}
-            <span className='font-semibold'>{resolveValue(item, stat.value, text)}</span>
+        <StatLink key={i} item={item} stat={stat} className='min-w-0 max-w-full rounded-md'>
+          <Badge variant='secondary' data-slot='detail-stat' className='max-w-full gap-1 font-normal'>
+            {renderIcon(stat.icon, 'h-3 w-3 shrink-0 text-muted-foreground')}
+            <span className='truncate' title={label ? `${label}: ${value}` : `${value}`}>
+              {label && (
+                <>
+                  <span>
+                    {label}
+                    <span>:</span>
+                  </span>{' '}
+                </>
+              )}
+              <span className='font-semibold'>{value}</span>
+            </span>
           </Badge>
         </StatLink>
       )

@@ -75,6 +75,20 @@ describe('the tabs of a form', () => {
     expect(onSubmitValues).not.toHaveBeenCalled()
   })
 
+  it('the strip moves to a tab that opens out of sight, and only it', async () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.id === 'tab-1' ? { left: 350, right: 480 } : { left: 0, right: 375 }) as DOMRect
+    })
+    const scrollBy = vi.fn()
+    show(form({ validation: z.object({ address: z.string().min(3) }) }))
+    screen.getByRole('tablist').scrollBy = scrollBy
+    expect(scrollBy).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByLabelText(/Address/)
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: 161, behavior: 'smooth' })
+    rect.mockRestore()
+  })
+
   it('no footer when both the buttons and the navigation are off', () => {
     const { unmount } = show(form({ tabsNavigation: false, hideButtons: true }))
     expect(footer()).toBeNull()

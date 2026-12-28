@@ -240,8 +240,6 @@ export function BulkActionsToolbar<TData>({
     a.display ? a.display === 'menu' : !isStandard(a) && custom.length > 1
   const buttonActions = ordered.filter(a => !inMenu(a))
   const menuActions = ordered.filter(inMenu)
-  // Only an app that chose its buttons can have more than the ones that always fitted
-  const wraps = visibleActions.some(a => a.display === 'button')
   const iconOf = (a: BulkAction<TData>) =>
     a.icon || (a.id === 'delete' ? Trash2 : a.id === 'export' ? Download : null)
 
@@ -280,12 +278,13 @@ export function BulkActionsToolbar<TData>({
 
   return (
     <>
-      <div className={cn('flex items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50', wraps && 'min-w-0 flex-wrap')}>
-        <span className='text-sm font-medium text-foreground/70'>
+      <div className='flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 border rounded-lg bg-muted/50'>
+        {/* the space is here, not on the buttons: on a line of their own they start at the edge */}
+        <span className='pr-2 text-sm font-medium text-foreground/70'>
           {t('list.itemsSelected', { count: selectedCount })}
         </span>
 
-        <div className={cn('flex items-center gap-1 ml-2', wraps && 'min-w-0 flex-wrap max-md:ml-0 max-md:gap-2')}>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2'>
           {buttonActions.map(action => {
             const Icon = iconOf(action)
             return (
@@ -296,10 +295,10 @@ export function BulkActionsToolbar<TData>({
                 onClick={() => handleActionClick(action)}
                 disabled={busy}
                 data-testid={`bulk-action-${action.id}`}
-                className={cn(wraps && 'max-w-full')}
+                className='max-w-full'
               >
                 {Icon && <Icon className='h-4 w-4 mr-1.5' />}
-                {wraps ? <span className='truncate'>{text(action.label)}</span> : text(action.label)}
+                <span className='truncate'>{text(action.label)}</span>
               </Button>
             )
           })}

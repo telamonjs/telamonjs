@@ -134,6 +134,14 @@ describe('BulkActionsToolbar', () => {
       expect((await screen.findAllByRole('menuitem')).map(i => i.textContent)).toEqual(['Send reminder', 'Delete'])
     })
 
+    it('the bar wraps with or without `display`, and a long label is cut', () => {
+      renderToolbar([{ id: 'delete', label: 'Delete', handler: vi.fn() }])
+      const button = screen.getByTestId('bulk-action-delete')
+      expect(button).toHaveClass('max-w-full')
+      expect(button.parentElement).toHaveClass('flex-wrap')
+      expect(button.parentElement!.parentElement).toHaveClass('flex-wrap')
+    })
+
     it("a single action with `display: 'menu'` goes in the menu", () => {
       renderToolbar([{ id: 'pay', label: 'Mark as paid', display: 'menu', handler: vi.fn() }])
       expect(screen.getByRole('button', { name: 'Mais ações em lote' })).toBeInTheDocument()

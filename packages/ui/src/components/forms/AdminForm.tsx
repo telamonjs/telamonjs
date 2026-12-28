@@ -8,7 +8,7 @@ import { whileSaving } from '../../hooks/leave-guard'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { MobileDialogContext, useInMobileDialog } from '../dialog/mobile-fullscreen'
 import { ConfirmActionDialog } from '../dialog/confirm-action-dialog'
-import { useScrollableNav } from '../../hooks/use-scrollable-nav'
+import { scrollToTab, useScrollableNav } from '../../hooks/use-scrollable-nav'
 import {
   FieldErrors,
   FieldValues,
@@ -320,6 +320,11 @@ export function AdminForm<T extends Record<string, unknown>>({
     startHoverScroll,
     stopHoverScroll,
   } = useScrollableNav()
+  // Next, or an error of the submit, may open a tab that is out of sight
+  useEffect(() => {
+    const tab = navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (tab) scrollToTab(navRef.current!, tab)
+  }, [currentSectionIndex, navRef])
   const formRef = useRef<ReturnType<typeof useForm> | null>(null)
   const isMobile = useIsMobile()
   // Full-screen CRUD dialog on a phone: pinned footer, like a custom header's

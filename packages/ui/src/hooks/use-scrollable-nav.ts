@@ -2,6 +2,17 @@
 
 import { useRef, useState, useCallback, useEffect } from 'react'
 
+// The chevrons lie over the edges (32 px), and the first to show shifts the tabs
+const PAST_CHEVRON = 56
+
+/** Brings a tab into sight by moving only its strip (`scrollIntoView` would move the page too). @internal */
+export function scrollToTab(nav: HTMLElement, tab: HTMLElement) {
+  const box = nav.getBoundingClientRect()
+  const { left, right } = tab.getBoundingClientRect()
+  if (left < box.left) nav.scrollBy({ left: left - box.left - PAST_CHEVRON, behavior: 'smooth' })
+  else if (right > box.right) nav.scrollBy({ left: right - box.right + PAST_CHEVRON, behavior: 'smooth' })
+}
+
 /**
  * Hook for horizontal scrollable navigation with scroll detection.
  * Used by ContentTabs and AdminForm tabbed layout.

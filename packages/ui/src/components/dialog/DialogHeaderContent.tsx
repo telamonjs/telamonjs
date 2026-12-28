@@ -99,7 +99,7 @@ export function DialogHeaderContent<T>({
     </div>
   )
   const chips = config.stats && item && position === 'chips' && (
-    <div data-slot='dialog-header-chips' className='mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden [&_svg]:shrink-0'>
+    <div data-slot='dialog-header-chips' className='mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden'>
       <StatBadges item={item} stats={config.stats} />
     </div>
   )
@@ -121,7 +121,14 @@ export function DialogHeaderContent<T>({
       >
         {/* clears the dialog's close button and, with `navigation`, the two beside it */}
         <div className='flex items-center gap-3 pr-[calc(2.5rem+var(--dialog-nav,0px))]'>
-          <div className={cn('flex-shrink-0', circle && ['rounded-full p-2', iconColors.bg])}>
+          <div
+            className={cn(
+              'flex-shrink-0',
+              // beside several lines, on the title's
+              (badgesLine || chips) && 'self-start',
+              circle && ['rounded-full p-2', iconColors.bg]
+            )}
+          >
             {renderIcon(config.icon, iconClass)}
           </div>
           <div className='min-w-0 flex-1'>

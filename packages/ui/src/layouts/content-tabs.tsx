@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import { Badge, type badgeVariants } from '../ui/badge'
 import { cn } from '../utils'
-import { useScrollableNav } from '../hooks/use-scrollable-nav'
+import { scrollToTab, useScrollableNav } from '../hooks/use-scrollable-nav'
 import { useTelamonjsT, useText } from '../i18n/use-t'
 import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
@@ -218,19 +218,7 @@ export function ContentTabs({
       `[data-tab-value="${currentValue}"]`
     ) as HTMLElement | null
     if (!activeBtn) return
-    const navRect = nav.getBoundingClientRect()
-    const btnRect = activeBtn.getBoundingClientRect()
-    if (btnRect.left < navRect.left) {
-      nav.scrollBy({
-        left: btnRect.left - navRect.left - 12,
-        behavior: 'smooth',
-      })
-    } else if (btnRect.right > navRect.right) {
-      nav.scrollBy({
-        left: btnRect.right - navRect.right + 12,
-        behavior: 'smooth',
-      })
-    }
+    scrollToTab(nav, activeBtn)
   }, [currentValue, navRef])
 
   // Recalculate scroll state when tabs change

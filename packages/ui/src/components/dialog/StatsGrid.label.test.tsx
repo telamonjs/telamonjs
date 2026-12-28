@@ -40,3 +40,10 @@ describe.each<[string, (p: StatsGridProps<Doc>) => ReactNode]>([
     expect(container.querySelector('p:empty, span:empty')).toBeNull()
   })
 })
+
+it('a badge is one line: a long value is cut, whole in the title', () => {
+  render(<StatBadges {...props('Type')} />)
+  const line = screen.getByTitle('Type: Estimate')
+  expect(line).toHaveClass('truncate')
+  expect(line.parentElement).toHaveClass('max-w-full')
+})
