@@ -55,7 +55,10 @@ export interface FileUploadProps {
   disabled?: boolean
   /** Allow multiple files */
   multiple?: boolean
-  /** Show preview (the full look only: the compact one has the names, and no pictures) */
+  /**
+   * Show the chosen files (default `true`). With `false`, only one that was refused or failed, with its error.
+   * The full look only: the compact one always has the names, and no pictures
+   */
   showPreview?: boolean
   /**
    * One line, for a form with little room: a button, the file's name, its progress and the X that removes it.
@@ -652,6 +655,9 @@ export function FileUpload({
   const count = multiple ? t('form.maxFiles', { count: maxFiles }) : t('form.singleFileOnly')
   const ownHint = isMessageRef(hint) ? text(hint) : hint
 
+  // Without the preview a file still shows when it was refused, or failed: its error, and the X
+  const isListed = (file: FileItem) => showPreview || ('error' in file && Boolean(file.error))
+
   const errorLine = (validationError || error) && (
     <div className='flex items-center gap-2 text-sm text-red-600 dark:text-red-300'>
       <AlertCircle className='h-4 w-4' />
@@ -769,15 +775,18 @@ export function FileUpload({
 
         {/* Right Column: File List/Preview */}
         <div className='flex flex-col gap-2'>
-          {showPreview && files.length > 0 ? (
-            files.map((file, fileIdx) => (
-              <FilePreview
-                key={file.name}
-                file={file}
-                onRemove={() => handleRemoveFile(fileIdx)}
-                disabled={disabled}
-              />
-            ))
+          {files.some(isListed) ? (
+            files.map(
+              (file, fileIdx) =>
+                isListed(file) && (
+                  <FilePreview
+                    key={file.name}
+                    file={file}
+                    onRemove={() => handleRemoveFile(fileIdx)}
+                    disabled={disabled}
+                  />
+                )
+            )
           ) : (
             <div className='flex items-center justify-center h-full rounded-lg border-2 border-dashed bg-muted/20 p-6'>
               <p className='text-sm text-muted-foreground'>

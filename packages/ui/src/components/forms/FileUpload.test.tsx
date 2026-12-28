@@ -29,6 +29,24 @@ describe('FileUpload', () => {
     vi.restoreAllMocks()
   })
 
+  describe('showPreview={false}', () => {
+    it('shows a refused file with its error and its X, and not the others', () => {
+      render(<FileUpload showPreview={false} accept='.pdf' maxFiles={2} onChange={mockOnChange} />)
+      const fine = new File(['x'], 'fine.pdf', { type: 'application/pdf' })
+      fireEvent.change(screen.getByLabelText('Selecionar arquivo'), {
+        target: { files: [fine, new File(['x'], 'wrong.txt', { type: 'text/plain' })] },
+      })
+      expect(screen.getByText('Tipo de arquivo não aceito. Extensões: PDF')).toBeInTheDocument()
+      expect(screen.getByText('wrong.txt')).toBeInTheDocument()
+      expect(screen.queryByText('fine.pdf')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByLabelText('Remover arquivo'))
+      expect(screen.queryByText('wrong.txt')).not.toBeInTheDocument()
+      expect(screen.getByText('Nenhum arquivo selecionado')).toBeInTheDocument()
+      expect(mockOnChange).toHaveBeenLastCalledWith([fine])
+    })
+  })
+
   describe('Rendering', () => {
     it('renders drop zone', () => {
       render(<FileUpload value={[]} onChange={mockOnChange} />)
