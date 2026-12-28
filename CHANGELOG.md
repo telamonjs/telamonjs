@@ -1,5 +1,32 @@
 # Changelog
 
+## ui 1.85.0, cli 1.36.0 (2026-12-28)
+
+**Read before updating:**
+
+- `toolbar.collapse: false` wraps the toolbar from 768 to 1023 px. In 1.84.0 the row scrolled sideways there, with its last buttons out of sight.
+- A `BulkAction` with `preview` and `confirmDialog` now uses the `confirmDialog` (title, icon, colour, button texts), which was ignored. Remove it to keep the old look.
+- A form refuses a date outside `minDate`/`maxDate` in a field with a dotted name (`period.end`): these limits were not checked on submit.
+- The field type `'month'` is no longer the browser's input: it is `MonthInput`, with the same `YYYY-MM` value.
+- The bar of the bulk actions wraps when its buttons do not fit, the description of `EmptyState` is wider, and a value cut in a `SelectTrigger` starts at the left.
+- `generate module`: a boolean `list.status` whose `labels` has `false` first gets its two buttons swapped the next time it is generated.
+- `generate module`: the tab of a parent passes the parent's name to `<name>ConfigFor(id, name)`. An app that owns that `config.tsx` adds the optional argument to its factory before generating again.
+
+New in `@telamonjs/ui`:
+
+- `MonthInput`, and the field type `month` with `minDate` and `maxDate`; `useFormat().month`.
+- `toolbarMenu` on `ListPage`: items of the app in the "⋯" menu of the toolbar, on a desktop and on a phone.
+- The view dialog: actions of the row in its footer (`footer: 'start' | 'end'`), and `footerClose` for a "Close" that is always there.
+- `BulkAction.display`: a button of its own or an item of the menu.
+- `stats.position: 'chips'` in a dialog header, `tabsVariant: 'underline'` and `tabsNavigation: false` in a form with tabs. The three have a default for the whole app in `DialogDefaultsProvider`.
+- `toolbar.search.width: 'sm'`, `toolbar.filterIcon`, `toolbar.filterSeparators` and `showAll: 'start'`; `emptyValue` on `AuditChangesViewer`.
+- `FileUpload compact`: one line, as high as an input. `showPreview={false}` no longer hides the error of a file.
+
+New in `@telamonjs/cli`:
+
+- `list.toolbarFilters`: the filters in sight, a select each in the toolbar; the others stay in the Filters panel. A `boolean` field may be a filter without being the status.
+- The create dialog in the tab of a parent shows the name of that parent.
+
 ## ui 1.84.0, cli 1.35.1 (2026-12-26)
 
 **One way to choose a period, everywhere.** [Choosing a period](https://telamonjs.com/docs/components/date-range) says which of the three to use.

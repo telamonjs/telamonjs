@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.85.0
+
+### Minor Changes
+
+- d056c97: `display: 'button' | 'menu'` on a `BulkAction`: a button of its own, or an item of the "⋯" menu, whatever the other actions do. Buttons that do not fit the width go to another line. Without it, the rule is the same: `delete`, `export` and a single other action are buttons, two or more others go in the menu.
+- d754afb: A `BulkAction` with `preview` now uses its `confirmDialog`, which was ignored: the preview dialog takes `title`, `subtitle`, `icon`, `iconColor`, `confirmText` and `cancelText` from it, and keeps `summary` as the description. An action that already had both changes its look: remove `confirmDialog` to keep the old one.
+
+  - `confirmText` and `cancelText` may be functions of the rows ("Accept 2 proposals"), with or without `preview`.
+  - With `preview`, the functions get only the rows that will run, and are not called when every row is blocked.
+  - `description` is optional.
+
+- be29073: `<FileUpload compact>`, and `compact: true` on a `fileupload` field: one line, as high as an input, with a button, the name of the file, its progress and the X that removes it. The rules, the errors and the props are those of the full look, and a file can still be dropped on it.
+- fda8ef9: Two options for a form with `useTabs`, on `dialogs.create`, `dialogs.edit`, `CreateDialog`, `EditDialog`, `AdminForm`, `CreateForm` and `EditForm`:
+
+  - `tabsVariant: 'underline'`: the tabs with a line under the active one, the look of `ContentTabs` and `AdminTabs`.
+  - `tabsNavigation: false`: no Previous, Next and dots in the footer, only Cancel and the submit button. An error still opens its tab.
+
+  `formTabsVariant` and `formTabsNavigation` on `DialogDefaultsProvider` set them for the whole app. Without them nothing changes.
+
+- becf04e: `stats.position: 'chips'` in a `DialogHeaderConfig` shows the numbers of a dialog header as small badges under the subtitle ("Orders: 3"), wrapping, on a phone too. `headerStatsPosition='chips'` on `DialogDefaultsProvider` does it for every dialog of the app; a header's own `position` wins. The badges are the ones `DetailHeader` already shows.
+- f08465f: `toolbarMenu` on `ListPage`: items of the app (`DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`) in the "⋯" menu of the list's toolbar, after the list's own. With it the menu always shows, on a desktop and on a phone, with `enableExport` or not, and Export and Refresh are inside it. `ExportMenu` takes `itemsAfter`, the items below its formats.
+- d6ba440: A month field. `MonthInput` takes a month and a year, typed (`MM/YYYY`) or chosen in a panel, by mouse or keyboard; the value is the string `YYYY-MM`, with `min`, `max` and `clearable`.
+
+  The field type `'month'` uses it instead of the browser's `<input type="month">`, which is a plain text box in some of them. The value is the same `YYYY-MM`. New in it:
+
+  - `minDate` and `maxDate`, read by the month (`'today'`, `{ field: 'start' }`). `AdminForm` refuses a month outside them and a text that is not a month, with or without a schema rule.
+  - A record that brings a `Date` or a `YYYY-MM-DD` gives its month.
+
+  `useFormat().month('2026-03')` writes it: `03/2026`, or `March 2026` with `'long'`.
+
+- fba5c59: `toolbar.search.width: 'sm'`, a search field of 13rem on a desktop, on a list or in `<ListDefaultsProvider toolbar>`. A list whose `toolbar.search` leaves the width out keeps the one of the provider: `search` is merged field by field.
+- 03af396: Options for the look of a list's toolbar, also in `<ListDefaultsProvider toolbar>`:
+
+  - `toolbar.filterIcon: false`: no funnel on the `select` filters, before their label (`filterIcon` on `TabToolbar.FilterSelect` and `TabToolbar.FilterButtons`).
+  - `toolbar.filterSeparators: false`: no thin line between the filters.
+  - `showAll: 'start'` on a status filter: "All" is the first button. `true` keeps it last.
+
+  `AuditChangesViewer` takes `emptyValue`, what `null` and an empty text read as.
+
+  Fixes: the description of `EmptyState` is up to 24rem wide (it was 200 px, four lines for a sentence), and a value cut in a `SelectTrigger` starts at the left instead of being centred, and no longer shrinks the arrow.
+
+- 6dd0a2a: The footer of the view dialog:
+
+  - `footer: 'start' | 'end'` on an action of `actionsConfig.custom` puts it in the footer of the dialog too (`dialogs.view`, with `renderContent` or `portal`), at the left or at the right, with the `permission`, `visible`, `enabled`, `tooltip`, `confirmDialog` and progress of the row. The list and the record are read again when it succeeds. On a phone the buttons are 44 px high and go to another line when they do not fit.
+  - `footerClose` on `dialogs.view` (also a prop of `ViewDialog` and `ViewPortalDialog`, and of `DialogDefaultsProvider` for the whole app) shows "Close" in the footer even with nothing to edit or delete: `true` always, `'desktop'` always but on a phone, which has the close button of the header. The default, `false`, is what it was.
+  - `ViewDialog` takes `footerActions`, as `ViewPortalDialog` already did; `CrudViewDialog` takes `row`.
+
+### Patch Changes
+
+- 8344c3e: - The bar of the bulk actions goes to another line when its buttons do not fit: on a phone "Export", "Delete" and "Clear selection" ran out of the screen, and in a list with pages the bar pushed the add button out. Where they fit nothing changes.
+  - A stat as a badge (`position: 'chips'` of a dialog header, `DetailHeader`) is one line, never wider than its container: a long value is cut, with the whole text in its `title`. On a phone the icon of a dialog header with badges or chips is on the line of the title.
+  - The strip of tabs of a form moves to the tab that opens out of sight, with an error of the submit for example. The active tab is also no longer under the chevron, in `ContentTabs` too.
+- 39ec9f7: `minDate` and `maxDate` of a field with a dotted name (`period.end`) are checked on submit, and a `{ field: 'period.start' }` limit follows a nested field, in `date` and `month` fields. **A form can now refuse a date it used to let through** on submit, typed or already in the record: these limits were ignored there.
+- 651dd08: `FileUpload showPreview={false}` shows a file that was refused or failed to upload, with its error and the X that removes it. The error was hidden with the list, and the file still counted for `maxFiles`.
+- 637129c: A toolbar select with `loadOptions` keeps the label of the chosen option when another filter changes the `queryKey` of the list. It read as "All" until the options loaded again.
+- 9812115: `MultiSelect` and `DetailPage` leave no timer running after they unmount (the screen reader announcement, the 2 s of "Copied!"). Copying a field again starts the 2 s again.
+- 67e02db: A list with `toolbar.collapse: false` wraps its toolbar from 768 to 1023 px, where the row scrolled sideways with its last buttons out of sight. From 1024 px nothing changes.
+
 ## 1.84.0
 
 ### Minor Changes

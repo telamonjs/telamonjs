@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.36.0
+
+### Minor Changes
+
+- 1dd73e1: `generate module`: the two buttons of a boolean `list.status` follow the order of `labels` in the definition, `{ false: 'To pay', true: 'Paid' }` draws "To pay" first. A definition that already wrote `false` first gets its buttons swapped the next time it is generated; `default` does not change, and neither does anything for `true` first.
+- a64a220: `generate module`: in the tab of a parent, the create dialog shows the name of that parent as its subtitle ("New task" / "Website redesign"), in place of the module's `description`. The tab reads the record the detail page has already loaded, with no request of its own, and the name is the parent's `display`: the label of an enum, a date in the app's language or the name a `ref` shows. Until the record arrives, and in the module's own list, the dialog is as before.
+
+  The factory in `config.tsx` takes the name as an optional second argument, `tasksConfigFor(projectId, name)`. An app that owns that `config.tsx` adds the argument to its factory before generating the tab again.
+
+- 3d2d011: `generate module`: `list.toolbarFilters: ['unit', 'urgent']` puts filters of `list.filters` in sight, a toolbar select each after the status buttons, and leaves the others in the Filters panel. The URL parameter does not change, the select has no chip, "Clear filters" empties it and the status counts follow it. It takes `ref`, `enum` and `boolean` fields and needs `@telamonjs/ui` 1.77.0 or later. Without it the page is generated as before.
+
+  A `boolean` field is now accepted in `list.filters` without being the status: a Yes/No filter, `?<field>=true|false` in the API.
+
+### Patch Changes
+
+- fda8ef9: Two options for a form with `useTabs`, on `dialogs.create`, `dialogs.edit`, `CreateDialog`, `EditDialog`, `AdminForm`, `CreateForm` and `EditForm`:
+
+  - `tabsVariant: 'underline'`: the tabs with a line under the active one, the look of `ContentTabs` and `AdminTabs`.
+  - `tabsNavigation: false`: no Previous, Next and dots in the footer, only Cancel and the submit button. An error still opens its tab.
+
+  `formTabsVariant` and `formTabsNavigation` on `DialogDefaultsProvider` set them for the whole app. Without them nothing changes.
+
+- becf04e: `stats.position: 'chips'` in a `DialogHeaderConfig` shows the numbers of a dialog header as small badges under the subtitle ("Orders: 3"), wrapping, on a phone too. `headerStatsPosition='chips'` on `DialogDefaultsProvider` does it for every dialog of the app; a header's own `position` wins. The badges are the ones `DetailHeader` already shows.
+- f08465f: `toolbarMenu` on `ListPage`: items of the app (`DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`) in the "⋯" menu of the list's toolbar, after the list's own. With it the menu always shows, on a desktop and on a phone, with `enableExport` or not, and Export and Refresh are inside it. `ExportMenu` takes `itemsAfter`, the items below its formats.
+- d6ba440: A month field. `MonthInput` takes a month and a year, typed (`MM/YYYY`) or chosen in a panel, by mouse or keyboard; the value is the string `YYYY-MM`, with `min`, `max` and `clearable`.
+
+  The field type `'month'` uses it instead of the browser's `<input type="month">`, which is a plain text box in some of them. The value is the same `YYYY-MM`. New in it:
+
+  - `minDate` and `maxDate`, read by the month (`'today'`, `{ field: 'start' }`). `AdminForm` refuses a month outside them and a text that is not a month, with or without a schema rule.
+  - A record that brings a `Date` or a `YYYY-MM-DD` gives its month.
+
+  `useFormat().month('2026-03')` writes it: `03/2026`, or `March 2026` with `'long'`.
+
+- fba5c59: `toolbar.search.width: 'sm'`, a search field of 13rem on a desktop, on a list or in `<ListDefaultsProvider toolbar>`. A list whose `toolbar.search` leaves the width out keeps the one of the provider: `search` is merged field by field.
+- 03af396: Options for the look of a list's toolbar, also in `<ListDefaultsProvider toolbar>`:
+
+  - `toolbar.filterIcon: false`: no funnel on the `select` filters, before their label (`filterIcon` on `TabToolbar.FilterSelect` and `TabToolbar.FilterButtons`).
+  - `toolbar.filterSeparators: false`: no thin line between the filters.
+  - `showAll: 'start'` on a status filter: "All" is the first button. `true` keeps it last.
+
+  `AuditChangesViewer` takes `emptyValue`, what `null` and an empty text read as.
+
+  Fixes: the description of `EmptyState` is up to 24rem wide (it was 200 px, four lines for a sentence), and a value cut in a `SelectTrigger` starts at the left instead of being centred, and no longer shrinks the arrow.
+
+- 6dd0a2a: The footer of the view dialog:
+
+  - `footer: 'start' | 'end'` on an action of `actionsConfig.custom` puts it in the footer of the dialog too (`dialogs.view`, with `renderContent` or `portal`), at the left or at the right, with the `permission`, `visible`, `enabled`, `tooltip`, `confirmDialog` and progress of the row. The list and the record are read again when it succeeds. On a phone the buttons are 44 px high and go to another line when they do not fit.
+  - `footerClose` on `dialogs.view` (also a prop of `ViewDialog` and `ViewPortalDialog`, and of `DialogDefaultsProvider` for the whole app) shows "Close" in the footer even with nothing to edit or delete: `true` always, `'desktop'` always but on a phone, which has the close button of the header. The default, `false`, is what it was.
+  - `ViewDialog` takes `footerActions`, as `ViewPortalDialog` already did; `CrudViewDialog` takes `row`.
+
 ## 1.35.1
 
 ### Patch Changes
