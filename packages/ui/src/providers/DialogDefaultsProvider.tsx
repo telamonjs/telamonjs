@@ -78,7 +78,26 @@ export interface DialogDefaultsProviderProps {
    * @default false
    */
   footerClose?: boolean | 'desktop'
+  /**
+   * `'underline'`: the tabs of every form of the library with `useTabs` (create, edit, `AdminForm` on
+   * a page) with a line under the active one, as in `ContentTabs`. A form's own `tabsVariant` wins; a
+   * nested provider without it keeps the outer one's.
+   * @default 'default'
+   */
+  formTabsVariant?: 'default' | 'underline'
+  /**
+   * `false`: the footer of those forms with only Cancel and the submit button, without Previous,
+   * Next and the dots. A form's own `tabsNavigation` wins; a nested provider without it keeps the
+   * outer one's.
+   * @default true
+   */
+  formTabsNavigation?: boolean
   children: ReactNode
+}
+
+interface FormTabs {
+  variant: 'default' | 'underline'
+  navigation: boolean
 }
 
 interface HeaderLook {
@@ -94,6 +113,7 @@ interface DialogDefaults {
   boxedSwitches: boolean
   headerLook: HeaderLook
   footerClose: boolean | 'desktop'
+  formTabs: FormTabs
 }
 
 const DialogDefaultsContext = createContext<DialogDefaults>({
@@ -103,6 +123,7 @@ const DialogDefaultsContext = createContext<DialogDefaults>({
   boxedSwitches: false,
   headerLook: { iconStyle: 'circle', statsPosition: 'beside' },
   footerClose: false,
+  formTabs: { variant: 'default', navigation: true },
 })
 
 /**
@@ -127,6 +148,8 @@ export function DialogDefaultsProvider({
   headerIconStyle,
   headerStatsPosition,
   footerClose,
+  formTabsVariant,
+  formTabsNavigation,
   children,
 }: DialogDefaultsProviderProps) {
   const outer = useContext(DialogDefaultsContext)
@@ -137,6 +160,8 @@ export function DialogDefaultsProvider({
   const iconStyle = headerIconStyle ?? outer.headerLook.iconStyle
   const statsPosition = headerStatsPosition ?? outer.headerLook.statsPosition
   const close = footerClose ?? outer.footerClose
+  const tabsVariant = formTabsVariant ?? outer.formTabs.variant
+  const tabsNavigation = formTabsNavigation ?? outer.formTabs.navigation
   const value = useMemo(
     () => ({
       headerActions,
@@ -146,8 +171,9 @@ export function DialogDefaultsProvider({
       boxedSwitches: boxed,
       headerLook: { iconStyle, statsPosition },
       footerClose: close,
+      formTabs: { variant: tabsVariant, navigation: tabsNavigation },
     }),
-    [headerActions, mode, icons, confirm, boxed, iconStyle, statsPosition, close]
+    [headerActions, mode, icons, confirm, boxed, iconStyle, statsPosition, close, tabsVariant, tabsNavigation]
   )
   return (
     <DialogDefaultsContext.Provider value={value}>
@@ -196,6 +222,16 @@ export function useBoxedSwitches(): boolean {
 export function useFooterClose(own: boolean | 'desktop' | undefined): boolean | 'desktop' {
   const { footerClose } = useContext(DialogDefaultsContext)
   return own ?? footerClose
+}
+
+/**
+ * How the app shows the tabs of a form.
+ *
+ * @internal
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- same as useHeaderActionsResolver
+export function useFormTabs(): FormTabs {
+  return useContext(DialogDefaultsContext).formTabs
 }
 
 /**

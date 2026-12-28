@@ -349,6 +349,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   address, contact), each with a `label`, an `icon` (a Lucide name string) and, when it helps, a
   `description`. With two or more sections the labels render as headings (tabs with `useTabs`);
   `form.sectionTitles: 'always'` shows the one of a single section too.
+  With tabs, `formTabsVariant='underline'` and `formTabsNavigation={false}` on `DialogDefaultsProvider` change the strip and
+  leave only Cancel and Save in the footer (`tabsVariant`/`tabsNavigation` for one dialog): no CSS for it.
   A long form reads better in two columns than in tabs: `column: 1` on the sections of the left, then `column: 2` on
   those of the right (one column on a phone).
 - **Help text that depends on the record**: `description: values => msg(...)` on the field (`undefined` for none), not a

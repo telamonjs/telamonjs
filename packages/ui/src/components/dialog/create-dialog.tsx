@@ -132,6 +132,10 @@ export interface CreateDialogProps<T extends Record<string, unknown>> {
    * than one section and more than 20 fields; shorter forms are one page
    */
   useTabs?: boolean
+  /** Look of the tabs. Default: the app's (`DialogDefaultsProvider`), else `'default'` */
+  tabsVariant?: 'default' | 'underline'
+  /** `false`: no Previous, Next and dots in the footer. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  tabsNavigation?: boolean
   /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
   sectionTitles?: 'auto' | 'always'
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */
@@ -199,6 +203,8 @@ export function CreateDialog<T extends Record<string, unknown>>({
   size = 'auto',
   useTabs,
   sectionTitles,
+  tabsVariant,
+  tabsNavigation,
   buttonIcons,
   defaultValues,
   onFieldChange,
@@ -349,6 +355,8 @@ export function CreateDialog<T extends Record<string, unknown>>({
               defaultValues={defaultValues as Partial<T>}
               cancelAction={handleCancel}
               useTabs={effectiveUseTabs}
+              tabsVariant={tabsVariant}
+              tabsNavigation={tabsNavigation}
               sectionTitles={sectionTitles}
               buttonIcons={buttonIcons}
               flush={hasCustomHeader}

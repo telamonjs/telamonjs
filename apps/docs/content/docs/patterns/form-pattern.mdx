@@ -403,7 +403,7 @@ interface AdminFormProps<T> {
   submitText?: I18nText // Default: localized "Save"
   cancelAction?: () => void
   grid?: string // '1', '2', '3', '4'
-  hideButtons?: boolean // With tabs, Previous and Next stay
+  hideButtons?: boolean // With tabs, Previous and Next stay, unless tabsNavigation={false}
   formId?: string // id of the <form> element, for a submit button out of it
   useTabs?: boolean // Use tabs for sections
   flush?: boolean // No border/shadow — inside a dialog

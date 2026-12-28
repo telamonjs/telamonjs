@@ -498,6 +498,18 @@ export interface AdminFormProps<T = Record<string, unknown>> {
   useTabs?: boolean
 
   /**
+   * Look of the tabs: `'underline'` is a line under the active one, as in `ContentTabs`.
+   * Default: the app's (`DialogDefaultsProvider`), else `'default'`
+   */
+  tabsVariant?: 'default' | 'underline'
+
+  /**
+   * `false`: the footer of a form with tabs without Previous, Next and the dots, only Cancel and the
+   * submit button. Default: the app's (`DialogDefaultsProvider`), else `true`
+   */
+  tabsNavigation?: boolean
+
+  /**
    * Titles of the sections: `'auto'` shows them from two sections on, `'always'` also shows the
    * title of a single one. With tabs the title is the tab's.
    * @default 'auto'
@@ -510,7 +522,7 @@ export interface AdminFormProps<T = Record<string, unknown>> {
    */
   formId?: string
 
-  /** Hide submit/cancel buttons (with tabs, Previous and Next stay). For a button of your own: `formId`. */
+  /** Hide submit/cancel buttons (with tabs, Previous and Next stay, unless `tabsNavigation={false}`). For a button of your own: `formId`. */
   hideButtons?: boolean
 
   /** `false`: the Cancel and submit buttons without their icons. Default: the app's (`DialogDefaultsProvider`), else `true` */

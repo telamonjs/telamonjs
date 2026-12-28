@@ -787,6 +787,16 @@ export interface DialogConfig<T> {
   /** Use tabs for sections (default: true for edit and create dialogs) */
   useTabs?: boolean
   /**
+   * Create and edit: look of the tabs, `'underline'` as in `ContentTabs`. Default: the app's
+   * (`DialogDefaultsProvider`), else `'default'`.
+   */
+  tabsVariant?: 'default' | 'underline'
+  /**
+   * Create and edit: `false` leaves only Cancel and the submit button in the footer of a form with
+   * tabs, without Previous, Next and the dots. Default: the app's (`DialogDefaultsProvider`), else `true`.
+   */
+  tabsNavigation?: boolean
+  /**
    * `false`: Cancel and the submit button of the form without their icons (in `view`, the form
    * of a section of the `portal`). Default: the app's (`DialogDefaultsProvider`), else `true`.
    */

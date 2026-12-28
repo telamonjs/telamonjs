@@ -21,7 +21,7 @@ import {
   validateFormSections,
 } from './validators/config-validator'
 import { toast } from 'sonner'
-import { useBoxedSwitches } from '../../providers/DialogDefaultsProvider'
+import { useBoxedSwitches, useFormTabs } from '../../providers/DialogDefaultsProvider'
 import { usePermissionChecker } from '../../providers/PermissionsProvider'
 import { actionGranted } from '../data/action-access'
 import { wasToasted } from '../../utils/toasted-error'
@@ -29,6 +29,7 @@ import { getErrorMessage } from '../../utils/error-message'
 import { Button } from '../../ui/button'
 import { cn } from '../../utils'
 import { renderIcon } from '../../utils/icon'
+import { UNDERLINE_TAB } from '../../utils/underline-tabs'
 import { ValidationErrors } from './ValidationErrors'
 import { createFormDebugLogger } from '../../utils/debug/debug-logger'
 import { logger } from '../../utils/logger'
@@ -274,6 +275,8 @@ export function AdminForm<T extends Record<string, unknown>>({
   id,
   grid,
   useTabs,
+  tabsVariant,
+  tabsNavigation,
   sectionTitles = 'auto',
   formId,
   hideButtons,
@@ -674,6 +677,7 @@ export function AdminForm<T extends Record<string, unknown>>({
   // receiving plain strings. `sections`/`fields` above (hooks, validation,
   // debug logging) intentionally use the raw props — structure only, no text.
   const boxedSwitches = useBoxedSwitches()
+  const appTabs = useFormTabs()
   const renderSections = useMemo(
     () => resolveFormSections(sections, text, boxedSwitches),
     [sections, text, boxedSwitches]
@@ -706,6 +710,9 @@ export function AdminForm<T extends Record<string, unknown>>({
       const tab = shownTabs[next]
       if (tab !== undefined) setCurrentSectionIndex(tab)
     }
+    const underline = (tabsVariant ?? appTabs.variant) === 'underline'
+    // A phone never had it: no room beside the submit button
+    const navigation = !isMobile && (tabsNavigation ?? appTabs.navigation)
 
     return (
       <FormProvider {...form}>
@@ -723,7 +730,8 @@ export function AdminForm<T extends Record<string, unknown>>({
           {/* Modern tabs - scrollable with chevrons when many tabs */}
           <div
             className={cn(
-              'relative flex-shrink-0 border-b border-border bg-gradient-to-r from-muted/40 to-muted/30',
+              'relative flex-shrink-0 border-b border-border',
+              !underline && 'bg-gradient-to-r from-muted/40 to-muted/30',
               !flush && 'rounded-t-2xl'
             )}
           >
@@ -733,7 +741,10 @@ export function AdminForm<T extends Record<string, unknown>>({
                 onClick={() => scroll('left')}
                 onMouseEnter={() => startHoverScroll('left')}
                 onMouseLeave={stopHoverScroll}
-                className='absolute left-0 top-0 bottom-0 z-10 flex items-center pl-1 pr-3 bg-gradient-to-r from-muted/40 via-muted/40 to-transparent'
+                className={cn(
+                  'absolute left-0 top-0 bottom-0 z-10 flex items-center pl-1 pr-3 bg-gradient-to-r to-transparent',
+                  underline ? 'from-card via-card' : 'from-muted/40 via-muted/40'
+                )}
                 aria-label={t('shell.scrollTabsLeft')}
               >
                 <ChevronLeft className='h-4 w-4 text-muted-foreground' />
@@ -744,7 +755,9 @@ export function AdminForm<T extends Record<string, unknown>>({
               ref={navRef}
               className={cn(
                 // md+: wrap onto extra rows (never cuts the last tab); below md: scroll + chevrons
-                'flex flex-nowrap overflow-x-auto scrollbar-hide gap-3 p-3 md:flex-wrap',
+                'flex flex-nowrap overflow-x-auto scrollbar-hide md:flex-wrap',
+                // underline: the labels start where the fields do
+                underline ? (flush ? 'px-3' : 'px-5') : 'gap-3 p-3',
                 canScrollLeft && 'pl-8',
                 canScrollRight && 'pr-8'
               )}
@@ -767,28 +780,37 @@ export function AdminForm<T extends Record<string, unknown>>({
                     }
                     id={`tab-${sectionIdx}`}
                     onClick={() => setCurrentSectionIndex(sectionIdx)}
+                    data-state={isActive ? 'active' : 'inactive'}
                     className={cn(
-                      'flex shrink-0 items-center gap-2 px-7 py-3 rounded-xl font-medium text-sm transition-all duration-200',
-                      'hover:bg-card/80 hover:shadow-md hover:scale-105',
-                      isActive
-                        ? 'bg-card shadow-lg text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-900 scale-105'
-                        : 'text-muted-foreground hover:text-foreground'
+                      'flex shrink-0 items-center gap-2 font-medium text-sm transition-all duration-200',
+                      underline
+                        ? ['h-10 max-md:h-11 px-3 pt-1.5', UNDERLINE_TAB]
+                        : [
+                            'px-7 py-3 rounded-xl hover:bg-card/80 hover:shadow-md hover:scale-105',
+                            isActive
+                              ? 'bg-card shadow-lg text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-900 scale-105'
+                              : 'text-muted-foreground hover:text-foreground',
+                          ]
                     )}
                   >
-                    <span
-                      className={cn(
-                        'transition-colors',
-                        isActive
-                          ? 'text-blue-600 dark:text-blue-300'
-                          : 'text-muted-foreground'
-                      )}
-                    >
-                      {section.icon ? (
-                        renderIcon(section.icon, 'w-4 h-4')
-                      ) : (
-                        <FileText className='w-4 h-4' />
-                      )}
-                    </span>
+                    {underline ? (
+                      section.icon && renderIcon(section.icon, 'w-4 h-4')
+                    ) : (
+                      <span
+                        className={cn(
+                          'transition-colors',
+                          isActive
+                            ? 'text-blue-600 dark:text-blue-300'
+                            : 'text-muted-foreground'
+                        )}
+                      >
+                        {section.icon ? (
+                          renderIcon(section.icon, 'w-4 h-4')
+                        ) : (
+                          <FileText className='w-4 h-4' />
+                        )}
+                      </span>
+                    )}
                     <span className='whitespace-nowrap'>{section.label}</span>
                   </button>
                 )
@@ -801,7 +823,10 @@ export function AdminForm<T extends Record<string, unknown>>({
                 onClick={() => scroll('right')}
                 onMouseEnter={() => startHoverScroll('right')}
                 onMouseLeave={stopHoverScroll}
-                className='absolute right-0 top-0 bottom-0 z-10 flex items-center pr-1 pl-3 bg-gradient-to-l from-muted/30 via-muted/30 to-transparent'
+                className={cn(
+                  'absolute right-0 top-0 bottom-0 z-10 flex items-center pr-1 pl-3 bg-gradient-to-l to-transparent',
+                  underline ? 'from-card via-card' : 'from-muted/30 via-muted/30'
+                )}
                 aria-label={t('shell.scrollTabsRight')}
               >
                 <ChevronRight className='h-4 w-4 text-muted-foreground' />
@@ -851,19 +876,19 @@ export function AdminForm<T extends Record<string, unknown>>({
           </div>
 
           {/* Footer with navigation and actions - flex-shrink-0 to prevent compression */}
-          {(!hideButtons || !isMobile) && (
+          {(!hideButtons || navigation) && (
             <div
               data-slot='form-tabs-footer'
               className={cn(
                 'flex-shrink-0 flex items-center border-t px-6 py-4 bg-muted/50',
-                isMobile ? 'justify-end' : 'justify-between',
+                navigation ? 'justify-between' : 'justify-end',
                 // Too many to sit beside the navigation: a line of their own
                 extraSubmits?.length && 'flex-wrap gap-y-3',
                 footerClassName
               )}
             >
               {/* Navigation buttons on left - hidden on mobile */}
-              {!isMobile && (
+              {navigation && (
                 <div className='flex gap-2'>
                   <Button
                     type='button'
@@ -902,7 +927,7 @@ export function AdminForm<T extends Record<string, unknown>>({
               )}
 
               {/* Progress indicator - hidden on mobile */}
-              {!isMobile && (
+              {navigation && (
                 <div
                   className='flex gap-1'
                   role='status'

@@ -12,6 +12,7 @@ import type { I18nText } from '../i18n/msg'
 import type { IconComponent } from '../types/menu'
 import { getIcon } from '../utils/icon'
 import { STATUS_TONE_BADGE } from '../utils/color-presets'
+import { UNDERLINE_TAB } from '../utils/underline-tabs'
 import type { StatusTone } from '../types/dialog-header'
 import type { VariantProps } from 'class-variance-authority'
 import { PAGE_CHROME, PageTabsContext } from './shell/page-chrome'
@@ -95,16 +96,7 @@ const listStyles: Record<Exclude<ContentTabsVariant, 'default'>, string> = {
 }
 
 const triggerStyles: Record<Exclude<ContentTabsVariant, 'default'>, string> = {
-  underline: `
-    relative pb-3 rounded-none bg-transparent
-    text-muted-foreground hover:text-foreground
-    after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0
-    after:h-0.5 after:bg-primary after:rounded-full
-    after:scale-x-0 after:transition-transform after:duration-300 after:origin-center
-    data-[state=active]:bg-transparent data-[state=active]:text-primary
-    data-[state=active]:after:scale-x-100
-    data-[state=active]:shadow-none
-  `,
+  underline: UNDERLINE_TAB,
   pill: `
     rounded-md px-4 py-2 text-muted-foreground
     transition-all duration-200

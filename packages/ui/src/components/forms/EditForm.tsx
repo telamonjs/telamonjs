@@ -26,6 +26,10 @@ export interface EditFormProps<T = Record<string, unknown>> {
   confirmSave?: AdminFormProps<T>['confirmSave']
   grid?: string
   useTabs?: boolean
+  /** Look of the tabs. Default: the app's (`DialogDefaultsProvider`), else `'default'` */
+  tabsVariant?: 'default' | 'underline'
+  /** `false`: no Previous, Next and dots in the footer. Default: the app's (`DialogDefaultsProvider`), else `true` */
+  tabsNavigation?: boolean
   /** `'always'`: the title of a single section too. Default `'auto'`: from two sections on */
   sectionTitles?: 'auto' | 'always'
   /** `id` of the `<form>` element, for a submit button out of it (see `AdminFormProps.formId`) */
@@ -99,6 +103,8 @@ export function EditForm<T extends Record<string, unknown>>({
   sectionTitles,
   formId,
   hideButtons,
+  tabsVariant,
+  tabsNavigation,
   buttonIcons,
   flush = false,
   onFieldChange,
@@ -162,6 +168,8 @@ export function EditForm<T extends Record<string, unknown>>({
       confirmSave={confirmSave}
       grid={grid}
       useTabs={useTabs}
+      tabsVariant={tabsVariant}
+      tabsNavigation={tabsNavigation}
       sectionTitles={sectionTitles}
       formId={formId}
       hideButtons={hideButtons}

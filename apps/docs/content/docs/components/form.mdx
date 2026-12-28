@@ -90,6 +90,8 @@ export function UserForm() {
     grid: { description: 'Default grid columns for field layout', type: 'string', default: "'2'" },
     useTabs: { description: 'Show sections as tabs instead of stacked', type: 'boolean' },
     sectionTitles: { description: "'always' shows the title of a single section too; 'auto' only from two sections on", type: "'auto' | 'always'", default: "'auto'" },
+    tabsVariant: { description: "Look of the tabs: 'underline' as in ContentTabs. Default: the app's (DialogDefaultsProvider), else 'default'", type: "'default' | 'underline'" },
+    tabsNavigation: { description: "false: no Previous, Next and dots in the footer. Default: the app's (DialogDefaultsProvider), else true", type: 'boolean' },
     activeTab: { description: "Index of the initially active tab with useTabs ('0', '1', ...)", type: 'string' },
     hideButtons: { description: 'Hide Cancel and the submit button; with tabs, Previous and Next stay', type: 'boolean' },
     formId: { description: "id of the <form> element, for a submit button out of it: <Button type='submit' form='...'>", type: 'string' },

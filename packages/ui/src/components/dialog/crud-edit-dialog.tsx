@@ -107,6 +107,8 @@ export function CrudEditDialog<TData>({
         dialogHeight={edit.dialogHeight}
         maximizable={edit.maximizable}
         useTabs={edit.useTabs ?? form?.useTabs}
+        tabsVariant={edit.tabsVariant}
+        tabsNavigation={edit.tabsNavigation}
         sectionTitles={form?.sectionTitles}
         buttonIcons={edit.buttonIcons}
         lockedFields={edit.lockedFields}

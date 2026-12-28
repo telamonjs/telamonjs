@@ -3163,7 +3163,9 @@ const bulkActions: BulkAction<Order>[] = [
   fetched are never part of the selection, and the status bar says "N selected of M loaded".
 - Selection is kept by row `id`; it is cleared after a successful action, and the list refetches.
 - The ids `delete` and `export` render as direct buttons, and so does a single other action;
-  two or more other actions go into a "more" menu.
+  two or more other actions go into a "more" menu. `display: 'button'` or `'menu'` on an action
+  decides for it, whatever the others do: `display: 'button'` on the one everybody uses keeps it in
+  sight. Buttons that do not fit go to another line.
 - `handler` resolves nothing, `{ success, message? }` or `{ message?, batchId? }`: only
   `success: false` (or a throw) counts as a failure.
 
@@ -3200,8 +3202,12 @@ const markPaid: BulkAction<Invoice> = {
   becomes an error toast and nothing runs). It opens a dialog with `summary` and the `blocked` rows
   with their reasons (named by `rowLabel`, or "Row N" by their position in the selection). Confirm
   runs `handler` with the selection **minus the blocked rows**; when every row is blocked, Confirm
-  is disabled and the dialog says why. `preview` takes precedence over `confirmDialog`: with both,
-  only the preview dialog shows.
+  is disabled and the dialog says why.
+- **`confirmDialog` with `preview`** dresses that same dialog: `title`, `subtitle`, `icon`, `iconColor`,
+  `confirmText` and `cancelText`, while `summary` takes the place of `description`. Texts may be functions of
+  the rows, `confirmText: rows => msg('proposals.accept', { count: rows.length })` for "Accept 2 proposals":
+  with a preview they get only the rows that will run, and are not called when every row is blocked.
+  Without `confirmDialog` the title is the action's `label`.
 - **`undo`** turns the success toast into "Done on N items" with an **Undo** button for a few
   seconds. Undo calls `undo(batchId, rows)` with the `batchId` the handler returned and the rows
   that actually ran, toasts the outcome, and refetches the list again. Without `undo`, the success
@@ -3854,6 +3860,8 @@ first open, so a list that never opens one never pays for the form code.
 | `dialogClassName` | all | Extra classes, merged **over** the `size` preset |
 | `urlParam` | all | Deep link query param — see [Deep links](#deep-links) |
 | `useTabs` | create, edit | Force tabs on or off (default: automatic) |
+| `tabsVariant` | create, edit | `'underline'`: the tabs with a line under the active one, as in `ContentTabs`. Default: the app's (`formTabsVariant` of `DialogDefaultsProvider`), else `'default'` |
+| `tabsNavigation` | create, edit | `false`: a form with tabs without Previous, Next and the dots in the footer, only Cancel and the submit button. Default: the app's (`formTabsNavigation`), else `true` |
 | `submitText` | create, edit | Label of the submit button (`I18nText`). Default: localized "Create" / "Save" |
 | `buttonIcons` | create, edit, view | `false` takes the icons off Cancel and the submit button (in `view`, the section forms of the portal). Default: the app's, set on `DialogDefaultsProvider`, else `true` |
 | `defaultValues` | create | Initial form values; keys outside `T` (form-only fields such as `categoryId`) are accepted |
@@ -3864,6 +3872,7 @@ first open, so a list that never opens one never pays for the form code.
 | `renderContent` | view, create | The dialog body. In `create`, in place of the form — see [A create of your own](#a-create-of-your-own-rendercontent) |
 | `portal` | view | Grid launcher + rail instead of `renderContent` — see [Portal view](#portal-view-6-sections) |
 | `navigation` | view | Previous/next buttons — see [Previous and next](#previous-and-next) |
+| `footerClose` | view | "Close" in the footer even with nothing to edit or delete — see [Footer](#footer). Default: the app's, set on `DialogDefaultsProvider`, else `false` |
 
 ---
 
@@ -4167,8 +4176,10 @@ for a record leave the default alone.
 
 The title, its badge and the subtitle come first: stats that do not fit beside them in the dialog go to a
 line of their own below. `stats: { position: 'below', ... }` always puts them there, in `columns` equal columns.
+`position: 'chips'` shows them as small badges under the subtitle ("Orders: 3"), wrapping, on a phone too: for numbers that
+should not take a line of cards.
 `iconStyle: 'plain'` shows the icon in its color, without the filled circle.
-`<DialogDefaultsProvider headerStatsPosition='below' headerIconStyle='plain'>` does both in every rich header of the app.
+`<DialogDefaultsProvider headerStatsPosition='chips' headerIconStyle='plain'>` does both in every rich header of the app.
 
 <Callout type='info' title='Stats are view-only'>
   Reuse the same `headerConfig` in `create`, `edit` and `view`: the form dialogs drop `stats`
@@ -4429,7 +4440,10 @@ Errors: Zod errors from `form.validation` render per field before submit; a reje
 
 - The body is `renderContent(item)`; the record comes from `mutations.getForView`, falling
   back to `getForEdit`.
-- The footer is automatic and follows the row actions. **Edit** appears when `dialogs.edit`
+
+### Footer
+
+- It is automatic and follows the row actions. **Edit** appears when `dialogs.edit`
   exists and `actionsConfig.standard.edit` is not `false`, and hands over to the edit dialog.
   **Delete** appears when `actionsConfig.standard.delete` is set and reuses its label, icon and
   confirmation. Both honor the action's `permission` (checked with `actionsConfig.can` or
@@ -4437,6 +4451,32 @@ Errors: Zod errors from `form.validation` render per field before submit; a reje
   `visible`/`enabled` for the record — evaluated against the list row, or against the fetched
   record when the dialog opens from a deep link to a row outside the loaded page. A user who
   cannot edit or delete a row from the table does not get the button in the footer either.
+- An action of `actionsConfig.custom` with **`footer`** is there too: `'start'` at the left, after Delete, or `'end'`
+  at the right, before Edit. It is the action of the row, with its `permission`, `visible`, `enabled`, `tooltip` and
+  `confirmDialog`; when it succeeds the record and the list are read again. Its functions get the record of the dialog over
+  the row of the list. Without `label` the text is the `tooltip`, and without `variant` the button is `'outline'`.
+- **"Close"** is beside those buttons on a desktop; a phone has the close button of the header. With no button there is no
+  footer. `footerClose: true` shows it always, on a phone too; `'desktop'` always but on a phone.
+  `<DialogDefaultsProvider footerClose='desktop'>` does it for every view dialog, `portal` included, and
+  `footerClose: false` on a dialog goes back to the automatic one.
+
+```tsx
+actionsConfig: {
+  standard: { edit: true },
+  custom: [
+    { id: 'print', label: 'Print', icon: Printer, href: o => `/orders/${o.id}/print`, footer: 'start' },
+    {
+      id: 'approve',
+      label: 'Approve',
+      footer: 'end',
+      permission: 'orders.approve',
+      visible: o => o.status === 'open',
+      confirmDialog: { title: o => `Approve ${o.number}?` },
+      handler: o => ordersApi.approve(o.id),
+    },
+  ],
+},
+```
 
 ### Previous and next
 
@@ -4567,11 +4607,12 @@ dialogs: {
 - Per-section validation is derived from `form.validation` — do not repeat it.
 - `portal` and `renderContent` are mutually exclusive; with both, `portal` wins and a dev
   warning is logged.
-- The portal has no Close/Edit/Delete footer: editing is per section, deleting lives in the row actions.
+- The portal has no Edit/Delete footer: editing is per section, deleting lives in the row actions.
   The record's main actions go in `footerActions`, a fixed footer at the right. They are row actions
   (`id`, `label`, `visible: row => …`, `permission`, `confirmDialog`, `handler`), checked with the
-  config's own checker, and the record is read again after one succeeds. There is no footer without an
-  action to show, nor while a section is being edited. Keep secondary and destructive actions in the
+  config's own checker, and the record is read again after one succeeds. `footer: 'start'` puts one at the left.
+  The row actions with [`footer`](#footer) come after them. There is no footer without an
+  action to show (nor `footerClose`), nor while a section is being edited. Keep secondary and destructive actions in the
   header's menu (`headerConfig.actions`).
 - With `config.permissions.edit` set, only users granted it get the section pencils
   (`onSaveSection` is dropped otherwise) — in `ListPage` and in `CrudViewDialog`.
@@ -4604,7 +4645,8 @@ import { CrudViewDialog } from '@telamonjs/ui'
 
 It renders nothing when the config has no `dialogs.view`. The optional `footer` prop takes
 the classic footer actions (`onEdit`, `onDelete`, `deleteLabel`, `deleteIcon`,
-`deleteConfirmation`).
+`deleteConfirmation`); the row actions with `footer` are there without it. `row` is the row already in memory, for
+the fields of those actions that `getForView` does not answer.
 
 `CrudEditDialog` does the same for the edit dialog: the form sections, `dialogs.edit`
 (title, header, size, `useTabs` falling back to `form.useTabs`, locked fields),
@@ -4654,9 +4696,9 @@ Outside a `ListPage`, render the components directly: `CreateDialog`, `EditDialo
 only, never the record's `id` (a whitelisted PATCH body refuses it): the id comes apart, as the
 second argument, the same way `ListPage` gets it. The other props mirror the config options above (`sections`, `validation`, `title`,
 `headerConfig`, `renderHeader`, `size`, `dialogHeight`, `maximizable`, `dialogClassName`, `useTabs`,
-`sectionTitles`, `buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
+`tabsVariant`, `tabsNavigation`, `sectionTitles`, `buttonIcons`, `lockedFields`, `defaultValues`). `EditDialog` also takes `headerRow` (the row merged under the
 fetch, as `ListPage` does) and `headerData` (replaces the fetched record for the header). `ViewDialog` and
-`ViewPortalDialog` take `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).
+`ViewPortalDialog` take `footerClose`, `footerActions` (row actions, see [Footer](#footer)) and `actions`, the header controls (see [precedence](#header-actions-in-every-dialog)).
 
 ```tsx
 'use client'
@@ -5143,7 +5185,7 @@ interface AdminFormProps<T> {
   submitText?: I18nText // Default: localized "Save"
   cancelAction?: () => void
   grid?: string // '1', '2', '3', '4'
-  hideButtons?: boolean // With tabs, Previous and Next stay
+  hideButtons?: boolean // With tabs, Previous and Next stay, unless tabsNavigation={false}
   formId?: string // id of the <form> element, for a submit button out of it
   useTabs?: boolean // Use tabs for sections
   flush?: boolean // No border/shadow — inside a dialog
@@ -5982,6 +6024,8 @@ See [Header actions in every dialog](/docs/patterns/dialogs#header-actions-in-ev
 
 The same provider takes `buttonIcons={false}`, for an app whose form buttons carry no icons: it reaches
 every form of the library under it, in a dialog or on a page. `dialogs.*.buttonIcons` changes one dialog.
+`formTabsVariant='underline'` and `formTabsNavigation={false}` give the forms with tabs an underlined strip and a
+footer with only Cancel and the submit button; `tabsVariant` and `tabsNavigation` change one form or dialog.
 `boxedSwitches` shows every `boolean` field of those forms as a bordered row; `boxed` on a field changes one.
 
 `confirmHeader='tinted'` gives every confirmation a header with an icon and a close button: see
@@ -6547,7 +6591,7 @@ of the item/row may return `msg()`.
 | --- | --- |
 | `headerConfig.stats.items[].label/value` | `value: v => msg('assets.total', { count: v.n })` |
 | `headerConfig.title/subtitle(item)` | |
-| `confirmDialog.title/description` | static or `row => msg(...)`; `BulkAction` likewise with `rows` |
+| `confirmDialog.title/description` | static or `row => msg(...)`; `BulkAction` likewise with `rows`, `confirmText` and `cancelText` too |
 | `ActionConfig.successMessage/errorMessage` | |
 | `list.toolbar.counterLabel` | a message using `{count}` receives it and drops the numeric prefix: `'{count, plural, one {# order} other {# orders}}'` |
 | `IOption.label`, `StatusOption.label` | resolved when the options load |
@@ -15212,6 +15256,8 @@ export function UserForm() {
     grid: { description: 'Default grid columns for field layout', type: 'string', default: "'2'" },
     useTabs: { description: 'Show sections as tabs instead of stacked', type: 'boolean' },
     sectionTitles: { description: "'always' shows the title of a single section too; 'auto' only from two sections on", type: "'auto' | 'always'", default: "'auto'" },
+    tabsVariant: { description: "Look of the tabs: 'underline' as in ContentTabs. Default: the app's (DialogDefaultsProvider), else 'default'", type: "'default' | 'underline'" },
+    tabsNavigation: { description: "false: no Previous, Next and dots in the footer. Default: the app's (DialogDefaultsProvider), else true", type: 'boolean' },
     activeTab: { description: "Index of the initially active tab with useTabs ('0', '1', ...)", type: 'string' },
     hideButtons: { description: 'Hide Cancel and the submit button; with tabs, Previous and Next stay', type: 'boolean' },
     formId: { description: "id of the <form> element, for a submit button out of it: <Button type='submit' form='...'>", type: 'string' },
@@ -15546,7 +15592,7 @@ Same submit contract as [`Form`](/docs/components/form#submitting).
 - `cancelAction?: () => void` - Cancel button handler
 - `onSuccess?: (result) => void | Promise<void>` - Called after a successful submit
 - `useTabs?: boolean` - Sections as tabs (default: `false` for creation)
-- `grid`, `sectionTitles`, `hideButtons`, `formId`, `buttonIcons`, `flush`, `onFieldChange`, `onDirtyChange` - Same as `Form`
+- `grid`, `tabsVariant`, `tabsNavigation`, `sectionTitles`, `hideButtons`, `formId`, `buttonIcons`, `flush`, `onFieldChange`, `onDirtyChange` - Same as `Form`
 
 ---
 
@@ -16063,7 +16109,7 @@ Same submit contract as [`Form`](/docs/components/form#submitting), with **requi
 - `cancelAction?: () => void` - Cancel button handler
 - `onSuccess?: (result) => void | Promise<void>` - Called after a successful submit
 - `useTabs?: boolean` - Sections as tabs (default: `true`)
-- `grid`, `sectionTitles`, `hideButtons`, `formId`, `buttonIcons`, `flush`, `footerClassName`, `contentClassName`, `onFieldChange`, `onDirtyChange` - Same as `Form`
+- `grid`, `tabsVariant`, `tabsNavigation`, `sectionTitles`, `hideButtons`, `formId`, `buttonIcons`, `flush`, `footerClassName`, `contentClassName`, `onFieldChange`, `onDirtyChange` - Same as `Form`
 
 ---
 
