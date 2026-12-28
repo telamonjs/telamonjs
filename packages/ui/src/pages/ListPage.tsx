@@ -111,6 +111,7 @@ export function ListPage<TData>({
   toolbarPrepend,
   toolbarContent,
   toolbarEnd,
+  toolbarMenu,
   footerContent,
   filtersPanel,
   activeFilters,
@@ -584,6 +585,7 @@ export function ListPage<TData>({
               toolbarPrepend={toolbarPrepend}
               toolbarContent={resolvedToolbarContent}
               toolbarEnd={toolbarEnd}
+              toolbarMenu={toolbarMenu}
               embedded={embedded}
               filtersPanel={filtersPanel}
               activeFilters={activeFilters}

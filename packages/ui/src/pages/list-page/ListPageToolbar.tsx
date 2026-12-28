@@ -1,7 +1,7 @@
 'use client'
 
 import { prefetchCreateDialog } from './prefetch-create-dialog'
-import { Children, Fragment, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Children, Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import type { QueryKey } from '@tanstack/react-query'
 import { TabToolbar, type TabToolbarCollapseStage } from '../../components/toolbar/TabToolbar'
@@ -14,7 +14,7 @@ import type {
   ToolbarConfig,
   ToolbarFilterConfig,
 } from '../../types/crud'
-import { ExportMenu } from '../../data/ExportMenu'
+import { ExportMenu, type ExportMenuProps } from '../../data/ExportMenu'
 import type { DataTableExportMenuProps } from '../../data/datatable/types'
 import { Button } from '../../ui/button'
 import { Badge } from '../../ui/badge'
@@ -23,6 +23,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
@@ -115,6 +116,8 @@ interface ListPageToolbarProps<TData> {
   toolbarContent?: ReactNode
   /** Custom React content to render after every other control */
   toolbarEnd?: ReactNode
+  /** Items of the app in the "⋯" menu, after the list's own */
+  toolbarMenu?: ReactNode
   /** The list is not the page: `toolbar.title` is an `h2` */
   embedded?: boolean
   /** Debounced local search value */
@@ -211,6 +214,7 @@ export function ListPageToolbar<TData>({
   toolbarPrepend,
   toolbarContent,
   toolbarEnd,
+  toolbarMenu,
   embedded = false,
   localSearch,
   onSearchChange,
@@ -369,8 +373,9 @@ export function ListPageToolbar<TData>({
   const panelSelectsActive = panelSelects.filter(f => valueOf(f) !== resetOf(f)).length
   const showFiltersButton =
     Boolean(filtersPanel) || moreFilters.length > 0 || panelSelects.length > 0
-  const actionsMenu = list.toolbar?.actionsMenu && exportEnabled
-  // Desktop "⋯": `toolbar.actionsMenu`, or a row that still did not fit
+  // Items of the app keep the "⋯" there, with the list's own actions inside
+  const actionsMenu = Children.toArray(toolbarMenu).length > 0 || (list.toolbar?.actionsMenu && exportEnabled)
+  // Desktop "⋯": `actionsMenu`, or a row that still did not fit
   const desktopMenu = actionsMenu || actionsCollapsed
   const showRefresh = list.toolbar?.showRefresh !== false
   const showCounter = list.toolbar?.showCounter !== false
@@ -380,6 +385,21 @@ export function ListPageToolbar<TData>({
     [exportEnabled && helpTargets?.export, showRefresh && helpTargets?.refresh]
       .filter(Boolean)
       .join(' ') || undefined
+
+  const exportMenuProps: ExportMenuProps<TData> | false = exportEnabled && {
+    data: exportData ?? [],
+    columns: exportColumns,
+    currentPageRows: exportData ?? [],
+    filename: list.exportFilename || exportFilename,
+    formats: list.exportFormats,
+    ...exportMenu,
+  }
+  const refreshItem = showRefresh && (
+    <DropdownMenuItem onClick={() => void onRefresh()}>
+      <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
+      <span className='ml-2'>{t('list.refresh')}</span>
+    </DropdownMenuItem>
+  )
 
   // Active filters: what is cutting the list, removable one by one
   const activeChips = chips.length > 0 && (
@@ -511,19 +531,6 @@ export function ListPageToolbar<TData>({
     const activeCount =
       chips.length + selectFilters.filter(f => valueOf(f) !== resetOf(f)).length
     const iconButton = 'h-10 w-10 shrink-0 p-0'
-    const exportMenuNode = (trigger: ReactNode, children?: ReactNode) => (
-      <ExportMenu<TData>
-        data={exportData ?? []}
-        columns={exportColumns}
-        currentPageRows={exportData ?? []}
-        filename={list.exportFilename || exportFilename}
-        formats={list.exportFormats}
-        {...exportMenu}
-        trigger={trigger}
-      >
-        {children}
-      </ExportMenu>
-    )
 
     return (
       <>
@@ -639,20 +646,23 @@ export function ListPageToolbar<TData>({
 
             {columnChooser(iconButton, false)}
 
-            {exportEnabled &&
-              !actionsMenu &&
-              exportMenuNode(
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className={iconButton}
-                  aria-label={t('data.export')}
-                  data-testid='export-menu-trigger'
-                  data-help-target={helpTargets?.export}
-                >
-                  <Download className='h-4 w-4' />
-                </Button>
-              )}
+            {exportMenuProps && !actionsMenu && (
+              <ExportMenu<TData>
+                {...exportMenuProps}
+                trigger={
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className={iconButton}
+                    aria-label={t('data.export')}
+                    data-testid='export-menu-trigger'
+                    data-help-target={helpTargets?.export}
+                  >
+                    <Download className='h-4 w-4' />
+                  </Button>
+                }
+              />
+            )}
 
             <ListToolbarSlot />
 
@@ -672,27 +682,26 @@ export function ListPageToolbar<TData>({
               </Button>
             )}
 
-            {actionsMenu &&
-              exportMenuNode(
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className={iconButton}
-                  aria-label={t('list.moreActions')}
-                  data-testid='list-actions-menu'
-                  data-help-target={menuHelpTarget}
-                >
-                  <MoreHorizontal className='h-4 w-4' />
-                </Button>,
-                list.toolbar?.showRefresh !== false && (
-                  <DropdownMenuItem onClick={() => void onRefresh()}>
-                    <RefreshCw
-                      className={cn('h-4 w-4', isFetching && 'animate-spin')}
-                    />
-                    <span className='ml-2'>{t('list.refresh')}</span>
-                  </DropdownMenuItem>
-                )
-              )}
+            {actionsMenu && (
+              <ActionsMenu
+                exportMenu={exportMenuProps}
+                itemsAfter={toolbarMenu}
+                trigger={
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className={iconButton}
+                    aria-label={t('list.moreActions')}
+                    data-testid='list-actions-menu'
+                    data-help-target={menuHelpTarget}
+                  >
+                    <MoreHorizontal className='h-4 w-4' />
+                  </Button>
+                }
+              >
+                {refreshItem}
+              </ActionsMenu>
+            )}
 
             {showAddButton && list.toolbar?.showAdd !== false && (
               // eslint-disable-next-line telamonjs-accessibility/button-accessibility -- AddButton hardcodes its own data-testid internally (TabToolbar.tsx)
@@ -902,17 +911,8 @@ export function ListPageToolbar<TData>({
 
           {/* Export (Excel/CSV/PDF, locale-aware) — the TabToolbar path had none since
             infinite became the default; DataTable's paginated toolbar always had it. */}
-          {exportEnabled && !desktopMenu && (
-            <ExportMenu<TData>
-              data={exportData ?? []}
-              columns={exportColumns}
-              currentPageRows={exportData ?? []}
-              filename={list.exportFilename || exportFilename}
-              formats={list.exportFormats}
-              {...exportMenu}
-              className='h-8'
-              helpTarget={helpTargets?.export}
-            />
+          {exportMenuProps && !desktopMenu && (
+            <ExportMenu<TData> {...exportMenuProps} className='h-8' helpTarget={helpTargets?.export} />
           )}
 
           {/* A compact AdminHeader's actions (ListPage inside a section) */}
@@ -927,16 +927,8 @@ export function ListPageToolbar<TData>({
           {/* Third level: counter, export and refresh in one "⋯" menu */}
           {desktopMenu && (
             <ActionsMenu
-              exportMenu={
-                exportEnabled && {
-                  data: exportData ?? [],
-                  columns: exportColumns,
-                  currentPageRows: exportData ?? [],
-                  filename: list.exportFilename || exportFilename,
-                  formats: list.exportFormats,
-                  ...exportMenu,
-                }
-              }
+              exportMenu={exportMenuProps}
+              itemsAfter={toolbarMenu}
               trigger={
                 <Button
                   variant='outline'
@@ -961,14 +953,7 @@ export function ListPageToolbar<TData>({
                   />
                 </DropdownMenuLabel>
               )}
-              {showRefresh && (
-                <DropdownMenuItem onClick={() => void onRefresh()}>
-                  <RefreshCw
-                    className={cn('h-4 w-4', isFetching && 'animate-spin')}
-                  />
-                  <span className='ml-2'>{t('list.refresh')}</span>
-                </DropdownMenuItem>
-              )}
+              {refreshItem}
             </ActionsMenu>
           )}
 
@@ -983,30 +968,36 @@ export function ListPageToolbar<TData>({
 }
 
 /**
- * The desktop "⋯" menu: the export menu with `children` on top when the list
- * exports, else a plain menu of `children` (nothing when they are all off).
+ * The "⋯" menu: the export menu with `children` on top when the list exports, else a plain menu of
+ * `children`; the app's items (`itemsAfter`) last. Nothing when there is none of them.
  */
 function ActionsMenu<TData>({
   exportMenu,
   trigger,
   children,
+  itemsAfter,
 }: {
-  exportMenu: false | ComponentProps<typeof ExportMenu<TData>>
+  exportMenu: false | ExportMenuProps<TData>
   trigger: ReactNode
   children: ReactNode
+  itemsAfter: ReactNode
 }) {
   if (exportMenu)
     return (
-      <ExportMenu<TData> {...exportMenu} trigger={trigger}>
+      <ExportMenu<TData> {...exportMenu} trigger={trigger} itemsAfter={itemsAfter}>
         {children}
       </ExportMenu>
     )
-  if (!Children.toArray(children).length) return null
+  const own = Children.toArray(children).length > 0
+  const others = Children.toArray(itemsAfter).length > 0
+  if (!own && !others) return null
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-56'>
         {children}
+        {own && others && <DropdownMenuSeparator />}
+        {itemsAfter}
       </DropdownMenuContent>
     </DropdownMenu>
   )

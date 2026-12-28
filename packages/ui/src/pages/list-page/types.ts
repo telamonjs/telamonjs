@@ -109,6 +109,13 @@ export interface ListPageProps<TData> {
   toolbarEnd?: ReactNode
 
   /**
+   * Items of the app (`DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`) in the "⋯" menu of
+   * the embedded TabToolbar, after the list's own. With it the "⋯" always shows, at every width and without
+   * an export too, and Export and Refresh are inside it. `null`, `undefined` or `false`: nothing changes.
+   */
+  toolbarMenu?: ReactNode
+
+  /**
    * Second level of the toolbar: content of the "Filters" popover
    * (selects of client, period…). The button shows how many `activeFilters`.
    */

@@ -167,6 +167,7 @@ export default function UsersPage() {
 | `enableBulkActions` / `bulkActions` | `boolean` / `BulkAction<T>[]` | Checkbox column and toolbar for selected rows |
 | `headerActions` | `{ label, icon?, onClick, variant?, loading? }[]` | Extra buttons in the toolbar of a standalone paginated table |
 | `toolbarPrepend` / `toolbarContent` / `toolbarEnd` | `ReactNode` | Custom toolbar content before search / after filters / after every other control |
+| `toolbarMenu` | `ReactNode` | Items of your own in the "⋯" menu, after the list's: see [ListPage](/docs/components/list-page#items-of-your-own-in-the--menu) |
 | `filtersPanel`, `activeFilters`, `onClearFilters`, `footerContent` | | Second toolbar level (see below) |
 | `cardComponent` | `ComponentType<{ data; onClick? }>` | Custom card for the mobile view: the paginated table, and an infinite list with `list.mobile: 'cards'` |
 | `embedded` | `boolean` | Render inside a container that owns the toolbar (e.g. a tab) |

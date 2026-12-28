@@ -367,7 +367,7 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
       })
     )
   }
-  function renderSelect(l: ListConfig<unknown> = selectList) {
+  function renderSelect(l: ListConfig<unknown> = selectList, props: { toolbarMenu?: ReactNode } = {}) {
     render(
       <ListPageToolbar
         list={l}
@@ -381,9 +381,21 @@ describe('ListPageToolbar (row too narrow on desktop)', () => {
         showAddButton
         onAdd={vi.fn()}
         onRefresh={vi.fn(async () => undefined)}
+        {...props}
       />
     )
   }
+
+  it.each([true, false])('a row that collapsed still has one "⋯", with the items of the app last (export: %s)', enableExport => {
+    overflow({ none: 1600, filters: 1300, actions: 1000 }, 1100)
+    renderSelect({ ...selectList, columns: [], enableExport } as unknown as ListConfig<unknown>, {
+      toolbarMenu: <span>Import</span>,
+    })
+    expect(screen.getAllByTestId('list-actions-menu')).toHaveLength(1)
+    const inOrder = screen.getByText('3 resultados').compareDocumentPosition(screen.getByText('Import'))
+    expect(inOrder).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getAllByText('Atualizar')).toHaveLength(1)
+  })
 
   it('moves the select filters into the Filters panel; status buttons and actions stay', () => {
     overflow({ none: 1600, filters: 1000 }, 1100)

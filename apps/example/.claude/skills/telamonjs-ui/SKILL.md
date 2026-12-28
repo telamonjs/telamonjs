@@ -321,7 +321,8 @@ A list is not done with a plain title on a white dialog. Every module gets:
   list's button, `list.onAdd: () => ...` (no `dialogs.create` needed, `permissions.create` still applies). Recent: check the `.d.ts`.
 - **The page's title in the list's row**: a page that is only a list may drop the `AdminHeader`:
   `list.toolbar: { title: msg('orders.title'), icon: 'Package', titleAddon? }`, and `toolbarEnd` (a `ListPage` prop) for a
-  control of your own at the end. Never both a title there and an `AdminHeader`: that is two `h1`.
+  control of your own at the end. Items of your own in the "⋯" menu (reports, import): `toolbarMenu`, also a `ListPage` prop, with
+  `DropdownMenuItem`, `DropdownMenuLabel` and `DropdownMenuSeparator`; never a second "⋯" beside the list's. Never both a title there and an `AdminHeader`: that is two `h1`.
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh`,
   `search: { width: 'lg' | 'fill' }`, `filtersMenu` (phone: one "Filters" button holds the status buttons too, with
   "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay) and

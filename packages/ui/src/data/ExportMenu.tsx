@@ -104,6 +104,8 @@ export interface ExportMenuProps<T> {
   trigger?: ReactNode
   /** Extra items above the export section (e.g. "Refresh") */
   children?: ReactNode
+  /** Extra items below the export section */
+  itemsAfter?: ReactNode
 }
 
 export function ExportMenu<T>({
@@ -129,6 +131,7 @@ export function ExportMenu<T>({
   helpTarget,
   trigger,
   children,
+  itemsAfter,
 }: ExportMenuProps<T>) {
   const t = useTelamonjsT()
   const locale = useLocale()
@@ -414,6 +417,12 @@ export function ExportMenu<T>({
         <div className='px-2 py-1.5 text-xs text-muted-foreground'>
           {t('data.filtersAppliedHint')}
         </div>
+        {itemsAfter && (
+          <>
+            <DropdownMenuSeparator />
+            {itemsAfter}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

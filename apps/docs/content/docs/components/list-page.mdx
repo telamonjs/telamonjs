@@ -121,6 +121,7 @@ interface ListPageProps<TData> {
   toolbarPrepend?: ReactNode
   toolbarContent?: ReactNode | ((state: ListQueryState) => ReactNode)
   toolbarEnd?: ReactNode
+  toolbarMenu?: ReactNode
   filtersPanel?: ReactNode
   activeFilters?: Array<{ key: string; label: string; onRemove: () => void; apiKey?: string; isDefault?: boolean; isAll?: boolean }>
   onClearFilters?: () => void
@@ -424,8 +425,29 @@ list: {
 - `toolbar.titleAddon` goes right after it. Without one, the page's title gets the addon of
   [`AdminHeaderDefaultsProvider`](/docs/components/admin-header#a-control-on-every-page-header), as a page header does.
 - `toolbarEnd` is a control of your own, the last of the row at every width.
+- `toolbarMenu` puts items of your own in the "⋯" menu, after the list's: see below.
 - In a section (`AdminTabs`, `AdminPortal`) the title does not show: the tab names the list.
 - The toolbar of a standalone paginated table (`infiniteScroll: false`) has none of this: keep the `AdminHeader`.
+
+### Items of your own in the "⋯" menu
+
+```tsx
+<ListPage
+  config={ordersConfig}
+  toolbarMenu={
+    <>
+      <DropdownMenuLabel>{t('reports')}</DropdownMenuLabel>
+      <DropdownMenuItem onSelect={openDailyReport}>{t('dailyReport')}</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={openImport}>{t('import')}</DropdownMenuItem>
+    </>
+  }
+/>
+```
+
+With it the menu always shows, on a phone too, and there is only one: the counter (when the row collapsed), Refresh and
+Export are in it first, whatever `enableExport` and `toolbar.actionsMenu` say, and your items after them. Pass nothing
+(`undefined`, `null` or `false`) when the person has no item to see: a component that renders nothing still counts.
 
 ---
 
