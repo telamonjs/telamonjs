@@ -97,6 +97,7 @@ function useCounterLabel(counterLabel: ToolbarConfig['counterLabel']): {
 
 /** Over the row's own `shrink-0` and `min-w-0`: the search gives its extra width back before the row collapses */
 const SEARCH_WIDTH = {
+  sm: 'md:flex-none md:shrink-0 md:w-52',
   md: 'md:flex-none md:shrink-0 md:w-64',
   lg: 'md:!shrink md:w-96 md:!min-w-64',
   fill: 'md:grow md:w-64 md:!min-w-64',

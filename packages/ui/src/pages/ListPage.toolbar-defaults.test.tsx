@@ -115,6 +115,24 @@ describe('ListDefaultsProvider toolbar', () => {
     expect(box()).not.toHaveClass('md:grow')
   })
 
+  it("search.width 'sm', and `search` merges field by field", async () => {
+    const box = () => screen.getByPlaceholderText('Search...').parentElement!
+    const small = (list: ReactNode) => <ListDefaultsProvider toolbar={{ search: { width: 'sm' } }}>{list}</ListDefaultsProvider>
+    // a list that has a `search` but says no width keeps the app's
+    for (const search of [undefined, {}, { width: undefined }]) {
+      const { unmount } = await renderList({ search }, small)
+      expect(box()).toHaveClass('md:w-52')
+      unmount()
+    }
+    const own = await renderList({ search: { width: 'lg' } }, small)
+    expect(box()).toHaveClass('md:w-96')
+    own.unmount()
+    await renderList({ search: { width: 'sm' } }, list => (
+      <ListDefaultsProvider toolbar={{ search: {} }}>{list}</ListDefaultsProvider>
+    ))
+    expect(box()).toHaveClass('md:w-52')
+  })
+
   it("search.width 'fill' takes the free space of the row, without the spacer", async () => {
     await renderList({ search: { width: 'fill' } }, list => list)
     expect(screen.getByPlaceholderText('Search...').parentElement).toHaveClass('md:grow')

@@ -28,7 +28,7 @@ export interface ListDefaultsProviderProps {
   actionsDisplay?: ActionsDisplayConfig
   /**
    * How a `ListPage` toolbar looks when the list's own `list.toolbar` leaves it out, field
-   * by field (the list's value wins, `false` included). E.g. `{ actionsMenu: true, addPosition: 'end' }`.
+   * by field (the list's value wins, `false` included; `search` by its own fields too). E.g. `{ actionsMenu: true, addPosition: 'end' }`.
    * The table's own toolbar (`infiniteScroll: false`, standalone) does not read it, as it does not read `list.toolbar`.
    */
   toolbar?: ToolbarDefaults

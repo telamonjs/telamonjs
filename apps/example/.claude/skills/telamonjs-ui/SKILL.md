@@ -324,7 +324,7 @@ A list is not done with a plain title on a white dialog. Every module gets:
   control of your own at the end. Items of your own in the "⋯" menu (reports, import): `toolbarMenu`, also a `ListPage` prop, with
   `DropdownMenuItem`, `DropdownMenuLabel` and `DropdownMenuSeparator`; never a second "⋯" beside the list's. Never both a title there and an `AdminHeader`: that is two `h1`.
 - **The same toolbar in every list**: `actionsMenu`, `addPosition: 'end'`, `showCounter`, `showRefresh`,
-  `search: { width: 'lg' | 'fill' }`, `filtersMenu` (phone: one "Filters" button holds the status buttons too, with
+  `search: { width: 'sm' | 'lg' | 'fill' }`, `filtersMenu` (phone: one "Filters" button holds the status buttons too, with
   "Clear" and "Show N"), `showColumns` (a chooser of columns; `enableHiding: false` on the ones that must stay) and
   `collapse` go once in `<ListDefaultsProvider toolbar={{ ... }}>` around the shell, not in each config. Same place for
   the status bar (`statusBar={{ count, allLoaded, separator }}`, or `list.statusBar`) and the look of the tables: `frame={false}` (paginated tables without border and card background) and

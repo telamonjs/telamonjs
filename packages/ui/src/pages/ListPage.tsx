@@ -151,7 +151,13 @@ export function ListPage<TData>({
   const list = useMemo(
     () =>
       toolbarDefaults
-        ? { ...ownList, toolbar: underDefaults<ToolbarConfig>(toolbarDefaults, ownList.toolbar) }
+        ? {
+            ...ownList,
+            toolbar: {
+              ...underDefaults<ToolbarConfig>(toolbarDefaults, ownList.toolbar),
+              search: underDefaults(toolbarDefaults.search ?? {}, ownList.toolbar?.search),
+            },
+          }
         : ownList,
     [ownList, toolbarDefaults]
   )
